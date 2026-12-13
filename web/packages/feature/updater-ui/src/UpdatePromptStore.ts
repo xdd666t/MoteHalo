@@ -71,7 +71,7 @@ export function deriveUpdatePromptView(
         statusBannerText = "已完成 Ed25519 验签与本地热替换，重启即可生效。";
         break;
       default:
-        statusBannerText = `正在后台下载并校验更新包 (${progressPercent}%)...`;
+        statusBannerText = "正在后台下载并校验更新包...";
         break;
     }
   }
@@ -99,7 +99,7 @@ export function deriveUpdatePromptView(
         primaryButtonText = "正在重启...";
         break;
       case "downloading":
-        primaryButtonText = `正在下载 ${progressPercent}%`;
+        primaryButtonText = "正在下载...";
         break;
       default:
         primaryButtonText = "立即重启更新";

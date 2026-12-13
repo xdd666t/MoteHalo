@@ -133,11 +133,36 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
       <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-4">
         <div
           data-testid={`updater-phase-${statusKind}`}
-          className="flex items-center gap-2 rounded-[11px] px-3.5 py-2.5 text-xs font-medium leading-5"
+          className="flex items-center justify-between gap-3 rounded-[11px] px-3.5 py-2.5 text-xs font-medium leading-5"
           style={bannerStyle}
         >
-          {statusIcon}
-          <span className="break-words">{view.statusBannerText}</span>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {statusIcon}
+            <span className="min-w-0 break-words">{view.statusBannerText}</span>
+          </div>
+          {statusKind === "downloading" && (
+            <div data-testid="updater-progress" className="flex shrink-0 items-center gap-2">
+              <div
+                className="h-1.5 w-16 overflow-hidden rounded-full"
+                style={{ backgroundColor: "var(--mote-accent-soft-strong)" }}
+              >
+                <div
+                  data-testid="updater-progress-bar"
+                  className="h-full rounded-full transition-[width] duration-200"
+                  style={{
+                    width: `${view.progressPercent}%`,
+                    backgroundColor: "var(--mote-accent)",
+                  }}
+                />
+              </div>
+              <span
+                data-testid="updater-progress-text"
+                className="min-w-[3.4ch] text-right font-mono text-[11px] font-semibold leading-none tabular-nums"
+              >
+                {view.progressPercent}%
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -198,6 +223,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
           size="sm"
           variant={view.canRetry ? "danger" : "primary"}
           disabled={view.isPrimaryDisabled}
+          className="min-w-[104px]"
           data-testid="updater-primary-btn"
           onClick={() => store.getState().triggerPrimary()}
         >

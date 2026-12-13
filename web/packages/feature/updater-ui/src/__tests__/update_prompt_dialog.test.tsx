@@ -21,10 +21,12 @@ describe("UpdatePromptModalContent", () => {
       />,
     );
 
-    expect(screen.queryByTestId("updater-progress-bar")).toBeNull();
+    expect(screen.getByTestId("updater-progress")).toBeTruthy();
+    expect(screen.getByTestId("updater-progress-bar").style.width).toBe("64%");
+    expect(screen.getByTestId("updater-progress-text").textContent).toBe("64%");
     const primaryBtn = screen.getByTestId("updater-primary-btn") as HTMLButtonElement;
     expect(primaryBtn.disabled).toBe(true);
-    expect(primaryBtn.textContent).toBe("正在下载 64%");
+    expect(primaryBtn.textContent).toBe("正在下载...");
     const notes = screen.getByTestId("updater-release-notes");
     expect(notes.querySelector("ul li")?.textContent).toBe("新增免 Token 更新");
   });
@@ -87,6 +89,7 @@ describe("UpdatePromptModalContent", () => {
       />,
     );
 
+    expect(screen.queryByTestId("updater-progress")).toBeNull();
     fireEvent.click(screen.getByTestId("updater-primary-btn"));
     expect(onInstall).toHaveBeenCalledTimes(1);
 
@@ -146,7 +149,8 @@ describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("mote-updater-modal")).toBeTruthy();
-      expect(screen.getByTestId("updater-primary-btn").textContent).toBe("正在下载 40%");
+      expect(screen.getByTestId("updater-progress-text").textContent).toBe("40%");
+      expect(screen.getByTestId("updater-primary-btn").textContent).toBe("正在下载...");
     });
 
     // 同 tag 原地更新为 Ready，不重播入场动画
@@ -166,6 +170,8 @@ describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("updater-phase-ready")).toBeTruthy();
+      expect(screen.queryByTestId("updater-progress")).toBeNull();
+      expect(screen.getByTestId("updater-primary-btn").textContent).toBe("立即重启更新");
     });
 
     fireEvent.keyDown(window, { key: "Escape" });
