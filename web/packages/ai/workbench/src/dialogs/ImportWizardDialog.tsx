@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
   FileArchive,
   FolderInput,
@@ -15,6 +14,7 @@ import {
   MoteBadge,
   MoteButton,
   MoteDialogFrame,
+  MoteInlineFeedback,
   MoteInput,
   MoteSegmentedTabs,
   showMoteToast,
@@ -86,12 +86,12 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
   const loadPlatform = useAIStore((s) => s.loadPlatform);
 
   const plugins = getAllAIPlatformPlugins();
-  const catalogIds = useMemo(() => {
-    if (overview?.catalog && overview.catalog.length > 0) {
-      return overview.catalog.map((c) => c.id);
-    }
-    return plugins.map((p) => p.id);
-  }, [overview?.catalog, plugins]);
+  const rawCatalogIds =
+    overview?.catalog && overview.catalog.length > 0
+      ? overview.catalog.map((c) => c.id)
+      : plugins.map((p) => p.id);
+  const catalogKey = rawCatalogIds.join(",");
+  const catalogIds = useMemo(() => (catalogKey ? catalogKey.split(",") : []), [catalogKey]);
 
   const [platform, setPlatform] = useState<string>(initialPlatform || catalogIds[0] || "");
   const [tab, setTabState] = useState<ImportWizardTab>(() =>
@@ -135,44 +135,62 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
     setImportGroups(true);
     setRefreshAfter(true);
     setLocalSession(null);
-  }, [open, initialPlatform, initialTab, catalogIds]);
+    // 仅在弹窗打开或外部显式切换目标平台/初始页签时重置表单，
+    // 严禁依赖 catalogIds / overview，避免后台刷新配额推送 overview 时把预览结果与主密码输入框清空。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialPlatform, initialTab]);
+
+  useEffect(() => {
+    if (!open || platform) return;
+    if (catalogIds[0]) {
+      setPlatform(catalogIds[0]);
+    }
+  }, [open, platform, catalogIds]);
 
   const runPreview = async (params: PreviewRequest) => {
     setParsing(true);
     setPreviewError("");
     try {
-      const res = (await env.backend.call("ai.previewImport", {
+      const rawRes = (await env.backend.call("ai.previewImport", {
         filePaths: params.filePaths,
         fileName: params.fileName,
         fileBytesBase64: params.fileBytesBase64,
         rawText: params.rawText,
         passphrase: params.passphrase,
       })) as unknown as ImportPreviewResult;
+      const platforms = Array.isArray(rawRes?.platforms) ? rawRes.platforms : [];
+      const res: ImportPreviewResult = { ...rawRes, platforms };
       setPendingParams(params);
       setPreview(res);
       const sel: Record<string, boolean> = {};
-      for (const p of res.platforms) {
+      for (const p of platforms) {
         if (p.count > 0) sel[p.platform] = true;
       }
       setSelectedPlatforms(sel);
     } catch (err) {
-      setPreview(null);
+      if (!params.passphrase) {
+        setPreview(null);
+      }
       setPreviewError(err instanceof Error ? err.message : "解析导入文件失败");
     } finally {
       setParsing(false);
     }
   };
 
-  const handleNativePick = async () => {
+  const handlePickFiles = async () => {
     try {
       const res = await env.backend.call("host.pickFiles", {
         title: "选择 cockpit-tools 或 Mote 备份文件",
         extensions: ["zip", "json", "txt", "mote"],
       });
-      if (!res?.paths || res.paths.length === 0) return;
+      if (!res || !Array.isArray(res.paths)) {
+        fileInputRef.current?.click();
+        return;
+      }
+      if (res.paths.length === 0) return;
       await runPreview({ filePaths: res.paths });
-    } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : "选择文件失败");
+    } catch {
+      fileInputRef.current?.click();
     }
   };
 
@@ -189,7 +207,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
 
   const handleCommit = async () => {
     if (!preview || !preview.previewId) return;
-    const chosen = preview.platforms
+    const chosen = (preview.platforms ?? [])
       .filter((p) => p.count > 0 && selectedPlatforms[p.platform])
       .map((p) => p.platform);
     if (chosen.length === 0) return;
@@ -228,7 +246,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
   const isImportingLocal = importingPlatform === platform;
 
   const chosenCount = preview
-    ? preview.platforms.reduce((sum, p) => (selectedPlatforms[p.platform] ? sum + p.count : sum), 0)
+    ? (preview.platforms ?? []).reduce((sum, p) => (selectedPlatforms[p.platform] ? sum + p.count : sum), 0)
     : 0;
   const registeredNames = plugins
     .map((p) => p.displayName)
@@ -241,7 +259,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
       onClose={onClose}
       title="导入与添加"
       maxWidth="min(620px, 94vw)"
-      fixedHeight="580px"
+      fixedHeight="490px"
       scrollResetKey={tab}
       testId="ai-import-wizard-dialog"
       headerExtra={
@@ -276,7 +294,9 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 setDragActive(false);
                 void handleBrowserFile(e.dataTransfer.files[0]);
               }}
-              className="flex flex-col items-center justify-center gap-2 rounded-[12px] px-4 py-5 text-center transition-colors"
+              className={`flex flex-col items-center justify-center gap-2 rounded-[12px] px-4 text-center transition-all duration-200 ${
+                preview ? "py-4" : "py-9"
+              }`}
               style={{
                 backgroundColor: dragActive ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
                 border: dragActive ? "1.5px dashed var(--mote-accent)" : "1.5px dashed var(--mote-border-strong)",
@@ -290,17 +310,20 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 全面兼容 {registeredNames || "全部已注册 AI 平台"} 全量备份并保留分组与标签
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                <MoteButton size="sm" variant="primary" disabled={parsing} onClick={() => void handleNativePick()}>
-                  {parsing ? "解析中..." : "选择本机文件"}
-                </MoteButton>
-                <MoteButton size="sm" variant="secondary" disabled={parsing} onClick={() => fileInputRef.current?.click()}>
-                  浏览上传
+                <MoteButton
+                  size="sm"
+                  variant="primary"
+                  data-testid="import-pick-file-btn"
+                  disabled={parsing}
+                  onClick={() => void handlePickFiles()}
+                >
+                  {parsing ? "解析中..." : "选择备份文件"}
                 </MoteButton>
                 <input
                   ref={fileInputRef}
                   data-testid="import-file-input"
                   type="file"
-                  accept=".zip,.json,.txt"
+                  accept=".zip,.json,.txt,.mote"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
@@ -310,17 +333,6 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 />
               </div>
             </div>
-
-            {previewError && (
-              <div
-                data-testid="import-preview-error"
-                className="flex items-center gap-1.5 rounded-[9px] px-3 py-2 text-xs"
-                style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-              >
-                <AlertTriangle size={13} className="shrink-0" />
-                <span>{previewError}</span>
-              </div>
-            )}
 
             {preview?.needsPassphrase && (
               <div
@@ -333,12 +345,24 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <MoteInput
+                    data-testid="import-passphrase-input"
                     type="password"
                     value={passphrase}
                     onChange={(e) => setPassphrase(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !parsing && passphrase.trim()) {
+                        e.preventDefault();
+                        void handleDecryptPreview();
+                      }
+                    }}
                     placeholder="输入导出时设置的主密码"
                   />
-                  <MoteButton variant="primary" disabled={parsing || !passphrase.trim()} onClick={() => void handleDecryptPreview()}>
+                  <MoteButton
+                    data-testid="import-decrypt-btn"
+                    variant="primary"
+                    disabled={parsing || !passphrase.trim()}
+                    onClick={() => void handleDecryptPreview()}
+                  >
                     解密预览
                   </MoteButton>
                 </div>
@@ -364,7 +388,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
-                  {preview.platforms.map((p) => {
+                  {(preview.platforms ?? []).map((p) => {
                     const pPlugin = getAIPlatformPlugin(p.platform);
                     const checked = Boolean(selectedPlatforms[p.platform]);
                     return (
@@ -432,7 +456,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                         onChange={(e) => setRefreshAfter(e.target.checked)}
                         className="h-3.5 w-3.5 accent-[var(--mote-accent)]"
                       />
-                      入库后后台并发刷新配额
+                      入库后刷新导入账号配额
                     </label>
                   </div>
                   <MoteButton
@@ -447,11 +471,17 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 </div>
               </div>
             )}
+
+            <MoteInlineFeedback
+              message={previewError}
+              tone="danger"
+              testId="import-preview-error"
+            />
           </div>
         )}
 
-        {/* 平台选择条（仅本机/OAuth/Token 模式显示） */}
-        {tab !== "file" && (
+        {/* 平台选择条（仅本机读取 / OAuth 模式显示；Token/Key 页签自动识别平台） */}
+        {(tab === "local" || tab === "oauth") && (
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {catalogIds.map((pid) => {
               const pPlugin = getAIPlatformPlugin(pid);
@@ -617,23 +647,22 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
           />
         )}
 
-        {/* Tab 4: Token / Key */}
+        {/* Tab 4: Token / Key（跨全平台自动识别 + 加密授权解密） */}
         {tab === "token" && (
           <ImportWizardTokenTab
             open={open}
             platform={platform}
+            catalogIds={catalogIds}
             partitionKey={partitionKey}
             onChangePartitionKey={setPartitionKey}
-            onImportTokens={async (p, raw, pKey) => {
-              try {
-                await importTokens(p, raw, { partitionKey: pKey, refreshAfter: true });
-                showMoteToast("Token 导入成功");
-                return true;
-              } catch (err) {
-                showMoteToast(err instanceof Error ? err.message : "Token 解析导入失败");
-                return false;
-              }
-            }}
+            onImportTokens={(p, raw, opts) =>
+              importTokens(p, raw, {
+                partitionKey: opts?.partitionKey,
+                passphrase: opts?.passphrase,
+                forcePlatform: opts?.forcePlatform,
+                refreshAfter: true,
+              })
+            }
             onClose={onClose}
           />
         )}

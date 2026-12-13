@@ -240,7 +240,7 @@ export const HostsPanel: React.FC = () => {
   const [snap, setSnap] = useState<HostsSnapshot | null>(null);
   const [editor, setEditor] = useState("");
   const [newName, setNewName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<null | "save_profile" | "apply_hosts">(null);
   const [deleteTarget, setDeleteTarget] = useState<HostsProfile | null>(null);
 
   const load = useCallback(async () => {
@@ -303,9 +303,9 @@ export const HostsPanel: React.FC = () => {
             size="sm"
             variant="primary"
             icon={<Plus size={12} />}
-            disabled={!newName.trim() || busy}
+            disabled={!newName.trim() || busyAction === "save_profile"}
             onClick={async () => {
-              setBusy(true);
+              setBusyAction("save_profile");
               try {
                 const res = (await env.backend.call("systools.upsertHostsProfile", {
                   name: newName.trim(),
@@ -318,7 +318,7 @@ export const HostsPanel: React.FC = () => {
               } catch (err) {
                 showMoteToast(err instanceof Error ? err.message : "保存方案失败");
               } finally {
-                setBusy(false);
+                setBusyAction((cur) => (cur === "save_profile" ? null : cur));
               }
             }}
           >
@@ -383,9 +383,9 @@ export const HostsPanel: React.FC = () => {
               size="sm"
               variant="primary"
               icon={<Save size={12} />}
-              disabled={busy}
+              disabled={busyAction === "apply_hosts"}
               onClick={async () => {
-                setBusy(true);
+                setBusyAction("apply_hosts");
                 try {
                   const res = await env.backend.call("systools.applyHosts", { content: editor });
                   showMoteToast(res.message || "已写入系统 Hosts");
@@ -393,7 +393,7 @@ export const HostsPanel: React.FC = () => {
                 } catch (err) {
                   showMoteToast(err instanceof Error ? err.message : String(err));
                 } finally {
-                  setBusy(false);
+                  setBusyAction((cur) => (cur === "apply_hosts" ? null : cur));
                 }
               }}
             >
@@ -419,7 +419,9 @@ export const EnvVaultPanel: React.FC = () => {
   const [newPath, setNewPath] = useState("");
   const [newKey, setNewKey] = useState("");
   const [newVal, setNewVal] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<
+    null | "clean_dead" | "add_path" | "remove_path" | "upsert_env" | "delete_env"
+  >(null);
   const [deleteEnvKey, setDeleteEnvKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -452,10 +454,10 @@ export const EnvVaultPanel: React.FC = () => {
                 size="sm"
                 variant="danger"
                 icon={<ShieldAlert size={12} />}
-                disabled={busy}
+                disabled={busyAction === "clean_dead"}
                 onClick={async () => {
                   if (!snap) return;
-                  setBusy(true);
+                  setBusyAction("clean_dead");
                   try {
                     const alive = snap.userPathEntries.filter((e) => e.exists).map((e) => e.path);
                     await env.backend.call("systools.saveUserPath", { entries: alive });
@@ -464,7 +466,7 @@ export const EnvVaultPanel: React.FC = () => {
                   } catch (err) {
                     showMoteToast(err instanceof Error ? err.message : "清理死链失败");
                   } finally {
-                    setBusy(false);
+                    setBusyAction((cur) => (cur === "clean_dead" ? null : cur));
                   }
                 }}
               >
@@ -477,10 +479,10 @@ export const EnvVaultPanel: React.FC = () => {
             <MoteButton
               size="sm"
               variant="primary"
-              disabled={!newPath.trim() || busy}
+              disabled={!newPath.trim() || busyAction === "add_path"}
               onClick={async () => {
                 if (!snap) return;
-                setBusy(true);
+                setBusyAction("add_path");
                 try {
                   await env.backend.call("systools.saveUserPath", { entries: [...snap.userPathEntries.map((e) => e.path), newPath.trim()] });
                   setNewPath("");
@@ -489,7 +491,7 @@ export const EnvVaultPanel: React.FC = () => {
                 } catch (err) {
                   showMoteToast(err instanceof Error ? err.message : "追加用户 PATH 失败");
                 } finally {
-                  setBusy(false);
+                  setBusyAction((cur) => (cur === "add_path" ? null : cur));
                 }
               }}
             >
@@ -505,11 +507,11 @@ export const EnvVaultPanel: React.FC = () => {
                   <MoteIconButton
                     size="sm"
                     variant="danger"
-                    disabled={busy}
+                    disabled={busyAction === "remove_path"}
                     title={`移除 PATH 项 ${e.path}`}
                     onClick={async () => {
-                      if (!snap || busy) return;
-                      setBusy(true);
+                      if (!snap || busyAction === "remove_path") return;
+                      setBusyAction("remove_path");
                       try {
                         await env.backend.call("systools.saveUserPath", {
                           entries: snap.userPathEntries.filter((_, idx) => idx !== i).map((x) => x.path),
@@ -519,7 +521,7 @@ export const EnvVaultPanel: React.FC = () => {
                       } catch (err) {
                         showMoteToast(err instanceof Error ? err.message : "移除 PATH 项失败");
                       } finally {
-                        setBusy(false);
+                        setBusyAction((cur) => (cur === "remove_path" ? null : cur));
                       }
                     }}
                   >
@@ -558,10 +560,10 @@ export const EnvVaultPanel: React.FC = () => {
           <MoteButton
             size="sm"
             variant="primary"
-            disabled={!newKey.trim() || busy}
+            disabled={!newKey.trim() || busyAction === "upsert_env"}
             onClick={async () => {
-              if (busy) return;
-              setBusy(true);
+              if (busyAction === "upsert_env") return;
+              setBusyAction("upsert_env");
               try {
                 await env.backend.call("systools.upsertUserEnv", { key: newKey.trim(), value: newVal });
                 setNewKey("");
@@ -571,7 +573,7 @@ export const EnvVaultPanel: React.FC = () => {
               } catch (err) {
                 showMoteToast(err instanceof Error ? err.message : "写入用户环境变量失败");
               } finally {
-                setBusy(false);
+                setBusyAction((cur) => (cur === "upsert_env" ? null : cur));
               }
             }}
           >
@@ -596,7 +598,7 @@ export const EnvVaultPanel: React.FC = () => {
                       <td className="break-all px-2.5 py-1.5 font-mono" style={{ color: "var(--mote-text-secondary)" }}>{v.value}</td>
                       <td className="w-10 px-2 py-1.5 text-right">
                         {v.scope === "user" && (
-                          <MoteIconButton size="sm" variant="danger" disabled={busy} title={`删除用户变量 ${v.key}`} onClick={() => setDeleteEnvKey(v.key)}>
+                          <MoteIconButton size="sm" variant="danger" disabled={busyAction === "delete_env"} title={`删除用户变量 ${v.key}`} onClick={() => setDeleteEnvKey(v.key)}>
                             <Trash2 size={11} />
                           </MoteIconButton>
                         )}
@@ -628,7 +630,7 @@ export const EnvVaultPanel: React.FC = () => {
           const targetKey = deleteEnvKey;
           setDeleteEnvKey(null);
           if (!targetKey) return;
-          setBusy(true);
+          setBusyAction("delete_env");
           try {
             await env.backend.call("systools.deleteUserEnv", { key: targetKey });
             showMoteToast(`已删除用户环境变量「${targetKey}」`);
@@ -636,7 +638,7 @@ export const EnvVaultPanel: React.FC = () => {
           } catch (err) {
             showMoteToast(err instanceof Error ? err.message : "删除环境变量失败");
           } finally {
-            setBusy(false);
+            setBusyAction((cur) => (cur === "delete_env" ? null : cur));
           }
         }}
       />

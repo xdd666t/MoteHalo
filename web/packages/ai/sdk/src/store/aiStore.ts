@@ -4,6 +4,7 @@ import type {
   CheckinLogRecord,
   CheckinState,
   GlobalAISettings,
+  ImportCommitResult,
   OAuthSessionView,
   OverviewSnapshot,
   PlatformSnapshot,
@@ -193,16 +194,24 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
 
     async importTokens(platform, rawText, opts) {
       const key = platform.trim().toLowerCase();
-      set({ importingPlatform: key });
+      set({ importingPlatform: key || "auto" });
       try {
         const res = (await backend.call("ai.importTokens", {
-          platform: key,
+          platform: key || undefined,
           rawText,
           partitionKey: opts?.partitionKey,
+          passphrase: opts?.passphrase,
+          forcePlatform: opts?.forcePlatform,
           refreshAfter: opts?.refreshAfter,
-        })) as Record<string, unknown>;
-        void get().loadPlatform(key);
-        void get().loadOverview();
+        })) as unknown as ImportCommitResult;
+        if (!res.needsPassphrase) {
+          const touched = new Set<string>(res.platforms ?? []);
+          if (key) touched.add(key);
+          for (const pid of touched) {
+            if (pid) void get().loadPlatform(pid);
+          }
+          void get().loadOverview();
+        }
         return res;
       } finally {
         set({ importingPlatform: null });

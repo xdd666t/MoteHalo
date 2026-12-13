@@ -55,7 +55,6 @@ export interface CodexWakeupEngineSectionProps {
   readonly running: boolean;
   readonly checkingCli: boolean;
   readonly cliStatus: CodexCLIStatus | null;
-  readonly selectedCount: number;
   readonly onSelectEngine: (next: CodexWakeupEngine) => void;
   readonly onProbeCli: () => void;
   readonly onInstallCli: () => void;
@@ -67,7 +66,6 @@ export const CodexWakeupEngineSection: React.FC<CodexWakeupEngineSectionProps> =
   running,
   checkingCli,
   cliStatus,
-  selectedCount,
   onSelectEngine,
   onProbeCli,
   onInstallCli,
@@ -237,22 +235,6 @@ export const CodexWakeupEngineSection: React.FC<CodexWakeupEngineSectionProps> =
               改用 API 直连
             </button>
           </div>
-        </div>
-      )}
-
-      {selectedCount >= 3 && (
-        <div
-          data-testid="codex-wakeup-batch-warning"
-          className="flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[11px]"
-          style={{
-            backgroundColor: "var(--mote-warning-soft)",
-            color: "var(--mote-warning)",
-          }}
-        >
-          <AlertTriangle size={12} className="shrink-0" />
-          <span>
-            当前已选 {selectedCount} 个账号，将串行并附带随机间隔执行；若多个账号共用同一出口 IP，建议分批唤醒或绑定独立代理。
-          </span>
         </div>
       )}
     </>

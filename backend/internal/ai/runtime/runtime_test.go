@@ -550,3 +550,77 @@ func TestSwitchAccountPropagatesAccountProxyContext(t *testing.T) {
 		t.Fatalf("expected SwitchAccount ctx to carry account proxy direct, got has=%v spec=%+v", gotHasProxy, gotSpec)
 	}
 }
+
+func TestCommitImportRefreshesOnlyImportedAccounts(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatalf("OpenSecretVault: %v", err)
+	}
+	var (
+		refreshedMu  sync.Mutex
+		refreshedIDs []string
+	)
+	doneCh := make(chan string, 4)
+	pA := &fakePlugin{
+		id:    "alpha",
+		order: 1,
+		refreshHook: func(_ context.Context, acc spi.StoredAccount, _ bool) (spi.AccountMutation, error) {
+			refreshedMu.Lock()
+			refreshedIDs = append(refreshedIDs, acc.ID)
+			refreshedMu.Unlock()
+			doneCh <- acc.ID
+			return spi.AccountMutation{Quota: json.RawMessage(`{"pct":88}`), TouchedRefreshed: true}, nil
+		},
+	}
+	rt, err := NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir, BackupsDir: filepath.Join(dir, "backups")}, nil, vault, nil, nil, pA)
+	if err != nil {
+		t.Fatalf("NewRuntimeWithHome: %v", err)
+	}
+	defer rt.Close()
+
+	ctx := context.Background()
+	old1, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{Platform: "alpha", Identity: "old1@alpha.test"})
+	if err != nil {
+		t.Fatalf("seed old1: %v", err)
+	}
+	old2, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{Platform: "alpha", Identity: "old2@alpha.test"})
+	if err != nil {
+		t.Fatalf("seed old2: %v", err)
+	}
+
+	bundleJSON := `{"schema":"mote.ai.bundle.v2","platform":"alpha","accounts":[{"id":"imp_only_1","platform":"alpha","identity":"imported@alpha.test"}]}`
+	prev, err := rt.Transfer.PreviewImportBytes(ctx, "single.json", []byte(bundleJSON), "alpha", "")
+	if err != nil {
+		t.Fatalf("PreviewImportBytes: %v", err)
+	}
+	if _, err := rt.Transfer.CommitImport(ctx, spi.ImportCommitInput{
+		PreviewID:    prev.PreviewID,
+		Platforms:    []string{"alpha"},
+		ImportGroups: false,
+		RefreshAfter: true,
+	}); err != nil {
+		t.Fatalf("CommitImport: %v", err)
+	}
+
+	select {
+	case id := <-doneCh:
+		if id != "imp_only_1" {
+			t.Fatalf("expected only imp_only_1 to be refreshed, got %s", id)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for imported account refresh")
+	}
+
+	// Ensure neither of the two pre-existing accounts gets refreshed.
+	select {
+	case extra := <-doneCh:
+		t.Fatalf("unexpected refresh of non-imported account %s (old1=%s old2=%s)", extra, old1.ID, old2.ID)
+	case <-time.After(250 * time.Millisecond):
+	}
+	refreshedMu.Lock()
+	defer refreshedMu.Unlock()
+	if len(refreshedIDs) != 1 || refreshedIDs[0] != "imp_only_1" {
+		t.Fatalf("expected exactly [imp_only_1] refreshed, got %v", refreshedIDs)
+	}
+}

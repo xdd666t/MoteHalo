@@ -189,7 +189,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
       onClose={onClose}
       title="分组与标签"
       maxWidth="min(480px, 94vw)"
-      fixedHeight="460px"
+      fixedHeight="420px"
       scrollResetKey={tab}
       testId="group-tag-manager-dialog"
       headerExtra={
@@ -216,7 +216,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
       }
     >
       <div
-        className="flex flex-col gap-3.5"
+        className="flex min-h-full flex-col gap-3.5"
         data-testid={tab === "tags" ? "tag-manager-dialog" : "group-manager-dialog"}
       >
         <div className="flex flex-wrap gap-1.5">
@@ -275,10 +275,14 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
 
             {scopedGroups.length === 0 ? (
               <div
-                className="py-10 text-center text-xs"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                className="flex flex-1 items-center justify-center rounded-[10px] px-5 py-6 text-center text-xs leading-5"
+                style={{
+                  backgroundColor: "var(--mote-surface-subtle)",
+                  border: "1px dashed var(--mote-border)",
+                  color: "var(--mote-text-tertiary)",
+                }}
               >
-                该平台暂无分组，可在上方新建或导入备份自动同步分组（删除分组不会移除组内账号）。
+                该平台暂无分组，可在上方新建或导入备份自动同步（删除分组不会移除账号）。
               </div>
             ) : (
               <div className="flex flex-col gap-1.5">
@@ -396,10 +400,14 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
 
             {scopedTags.length === 0 ? (
               <div
-                className="py-10 text-center text-xs"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                className="flex flex-1 items-center justify-center rounded-[10px] px-5 py-6 text-center text-xs leading-5"
+                style={{
+                  backgroundColor: "var(--mote-surface-subtle)",
+                  border: "1px dashed var(--mote-border)",
+                  color: "var(--mote-text-tertiary)",
+                }}
               >
-                该平台暂无自定义标签，可在上方新建后直接在编辑账号、批量打标与筛选中点选。
+                该平台暂无自定义标签，可在上方新建后用于账号编辑、批量打标与筛选。
               </div>
             ) : (
               <div className="flex flex-col gap-1.5">

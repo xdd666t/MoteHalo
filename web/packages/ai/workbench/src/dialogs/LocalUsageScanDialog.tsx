@@ -5,6 +5,7 @@ import {
   MoteBadge,
   MoteButton,
   MoteDialogFrame,
+  MoteInlineFeedback,
   MoteProgressBar,
   MoteSelect,
   showMoteToast,
@@ -178,15 +179,17 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         if (!running) onClose();
       }}
       title={title}
-      maxWidth="min(620px, calc(100vw - 32px))"
+      maxWidth="min(560px, calc(100vw - 32px))"
+      fixedHeight="430px"
       dismissible={!running}
       testId="local-usage-scan-dialog"
       footer={
         result ? (
-          <div className="flex w-full items-center justify-between gap-2">
+          <div className="flex w-full items-center justify-between gap-3">
             <MoteButton
               size="sm"
               variant="secondary"
+              className="shrink-0"
               disabled={running}
               icon={<RefreshCw size={13} />}
               onClick={() => {
@@ -196,9 +199,15 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
             >
               重新全量扫描
             </MoteButton>
+            <MoteInlineFeedback
+              message={errorText}
+              tone="danger"
+              testId="usage-recovery-error"
+            />
             <MoteButton
               size="sm"
               variant="primary"
+              className="shrink-0"
               data-testid="usage-recovery-done-btn"
               onClick={onClose}
             >
@@ -206,47 +215,41 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
             </MoteButton>
           </div>
         ) : (
-          <div className="flex w-full items-center justify-end gap-2">
-            <MoteButton
-              size="sm"
-              variant="secondary"
-              data-testid="usage-recovery-dismiss-btn"
-              onClick={running ? handleCancelScan : onClose}
-            >
-              {running ? "终止扫描" : "取消"}
-            </MoteButton>
-            <MoteButton
-              size="sm"
-              variant="primary"
-              data-testid="usage-recovery-start-btn"
-              disabled={running || loadingStatus}
-              icon={<Sparkles size={13} />}
-              onClick={() => void handleStartScan()}
-            >
-              {running ? "正在扫描校准..." : "立即扫描并校准"}
-            </MoteButton>
+          <div className="flex w-full items-center justify-between gap-3">
+            <MoteInlineFeedback
+              message={errorText}
+              tone="danger"
+              testId="usage-recovery-error"
+            />
+            <div className="flex shrink-0 items-center gap-2">
+              <MoteButton
+                size="sm"
+                variant="secondary"
+                data-testid="usage-recovery-dismiss-btn"
+                onClick={running ? handleCancelScan : onClose}
+              >
+                {running ? "终止扫描" : "取消"}
+              </MoteButton>
+              <MoteButton
+                size="sm"
+                variant="primary"
+                data-testid="usage-recovery-start-btn"
+                disabled={running || loadingStatus}
+                icon={<Sparkles size={13} />}
+                onClick={() => void handleStartScan()}
+              >
+                {running ? "正在扫描校准..." : "立即扫描并校准"}
+              </MoteButton>
+            </div>
           </div>
         )
       }
     >
-      <div className="flex flex-col gap-3.5 text-xs">
-        {errorText && (
-          <div
-            className="rounded-[10px] px-3 py-2 text-xs"
-            style={{
-              backgroundColor: "var(--mote-danger-soft)",
-              color: "var(--mote-danger)",
-              border: "1px solid color-mix(in srgb, var(--mote-danger) 28%, var(--mote-border))",
-            }}
-          >
-            {errorText}
-          </div>
-        )}
-
+      <div className="flex min-h-full flex-col gap-3.5 text-xs">
         {running ? (
           <div
             data-testid="usage-recovery-running"
-            className="flex flex-col gap-2.5 rounded-[12px] p-4"
+            className="my-auto flex flex-col gap-2.5 rounded-[12px] p-4"
             style={{
               backgroundColor: "var(--mote-surface-subtle)",
               border: "1px solid var(--mote-border)",
@@ -358,7 +361,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
           <>
             {loadingStatus ? (
               <div
-                className="flex items-center gap-2 rounded-[12px] p-4"
+                className="flex flex-1 items-center justify-center gap-2 rounded-[12px] p-4"
                 style={{
                   backgroundColor: "var(--mote-surface-subtle)",
                   border: "1px solid var(--mote-border)",
@@ -369,7 +372,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
                 <span>正在轻量探测本机历史会话文件...</span>
               </div>
             ) : (
-              <div className="flex max-h-[230px] flex-col gap-2 overflow-y-auto pr-0.5">
+              <div className="flex max-h-[168px] flex-col gap-2 overflow-y-auto pr-0.5">
                 {(status?.platforms ?? []).map((p) => (
                   <div
                     key={p.platform}

@@ -386,16 +386,16 @@ func (p *Plugin) DedupeImportKey(cmd spi.UpsertAccountCmd) string {
 	return strings.ToLower(spi.NonEmptyOr(pl.PrincipalID, spi.NonEmptyOr(pl.UserID, spi.NonEmptyOr(pl.Email, cmd.Identity))))
 }
 
-func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, mode string) spi.PortableAccount {
-	if mode == "sanitized" {
-		acc.Credentials = nil
-	}
+func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, _ string) spi.PortableAccount {
 	return acc
 }
 
 func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAccountCmd, bool, error) {
 	lowHint := strings.ToLower(strings.TrimSpace(hint))
-	// 支持官方 ~/.grok/auth.json 注册表包装
+	// 支持官方 ~/.grok/auth.json 注册表包装及裸 xai- API Key 自动识别
+	if rawTok := hostenv.FirstString(raw, "raw_token"); strings.HasPrefix(rawTok, "xai-") {
+		raw = map[string]any{"auth_mode": AuthModeAPIKey, "api_key": rawTok}
+	}
 	if entry, ok := raw[defaultAuthRegistryKey].(map[string]any); ok {
 		raw = entry
 	}

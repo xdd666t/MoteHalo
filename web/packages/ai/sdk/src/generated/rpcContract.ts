@@ -78,7 +78,7 @@ declare module "@mote/app-desktop-ipc" {
     "ai.focusInstance": { req: { id: string }; resp: { focused: boolean } };
     "ai.exportData": { req: Record<string, unknown>; resp: Record<string, unknown> };
     "ai.previewImport": { req: { filePaths?: string[]; fileName?: string; fileBytesBase64?: string; rawText?: string; platformHint?: string; passphrase?: string }; resp: Record<string, unknown> };
-    "ai.importTokens": { req: { platform: string; rawText: string; partitionKey?: string; refreshAfter?: boolean }; resp: Record<string, unknown> };
+    "ai.importTokens": { req: { platform?: string; rawText: string; partitionKey?: string; passphrase?: string; forcePlatform?: boolean; refreshAfter?: boolean }; resp: Record<string, unknown> };
     "ai.commitImport": { req: { previewId: string; platforms?: string[]; importGroups?: boolean; refreshAfter?: boolean }; resp: Record<string, unknown> };
     "ai.listBackups": { req: Record<string, never>; resp: { backupDir: string; items: unknown[] } };
     "ai.createBackup": { req: { format?: string; passphrase?: string }; resp: Record<string, unknown> };

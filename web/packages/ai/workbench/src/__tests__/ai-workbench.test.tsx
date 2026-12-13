@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
 import type { OperationTraceManager } from "@mote/core-persistence";
 import {
@@ -360,8 +360,7 @@ describe("@mote/ai-workbench", () => {
       </AppEnvironmentProvider>,
     );
 
-    fireEvent.change(screen.getByPlaceholderText(/至少 4 位加密口令/), { target: { value: "secret123" } });
-    fireEvent.change(screen.getByPlaceholderText(/再次输入主密码/), { target: { value: "secret123" } });
+    fireEvent.change(screen.getByTestId("export-passphrase-input"), { target: { value: "secret123" } });
     fireEvent.click(screen.getByTestId("export-save-file-btn"));
 
     await waitFor(() => {
@@ -1138,6 +1137,150 @@ describe("@mote/ai-workbench", () => {
     expect(screen.getByRole("tab", { name: /多端联动/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /自动签到/ })).toBeTruthy();
     expect(screen.queryByText(/配置切号行为/)).toBeNull();
+  });
+
+  it("handles encrypted backup preview with null platforms, survives overview refreshes, keeps single picker button, and commits after decrypt", async () => {
+    clearAIPlatformPlugins();
+    registerAIPlatformPlugin({
+      id: "demo",
+      displayName: "Demo AI",
+      shortName: "Demo",
+      route: "/ai/demo",
+      brandColorLight: "#2563EB",
+      brandColorDark: "#60A5FA",
+      brandSoftBg: "rgba(37,99,235,0.1)",
+      order: 1,
+      renderIcon: () => null,
+      renderAccountCard: (ctx) => <div>{ctx.account.projection.title}</div>,
+    });
+    const listeners = new Map<string, Set<(payload: unknown) => void>>();
+    let overviewSeq = 0;
+    const makeFreshOverview = () => ({
+      ...MOCK_OVERVIEW,
+      generatedAt: Date.now() + ++overviewSeq,
+      catalog: MOCK_OVERVIEW.catalog.map((c) => ({ ...c })),
+      globalSettings: {
+        ...MOCK_OVERVIEW.globalSettings,
+        autoBackup: { ...MOCK_OVERVIEW.globalSettings.autoBackup },
+      },
+    });
+    const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "ai.getOverview") return makeFreshOverview();
+      if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
+      if (method === "host.pickFiles") return { paths: ["C:\\Downloads\\mote_ai_encrypted_test.json"] };
+      if (method === "ai.previewImport") {
+        const pass = String(params?.passphrase ?? "");
+        if (!pass) {
+          return {
+            previewId: "",
+            detectedFormat: "mote-ai-encrypted-v2",
+            sourceLabel: "mote_ai_encrypted_test.json",
+            encrypted: true,
+            needsPassphrase: true,
+            totalAccounts: 0,
+            groupCount: 0,
+            platforms: null,
+          };
+        }
+        if (pass !== "secret123") {
+          throw new Error("主密码错误或加密文件已损坏");
+        }
+        return {
+          previewId: "imp_test_1",
+          detectedFormat: "mote-ai-encrypted-v2",
+          sourceLabel: "mote_ai_encrypted_test.json",
+          encrypted: true,
+          needsPassphrase: false,
+          totalAccounts: 1,
+          groupCount: 0,
+          platforms: [{ platform: "demo", label: "Demo AI", count: 1, newCount: 1, mergeCount: 0, samples: ["alice@demo.test"] }],
+        };
+      }
+      if (method === "ai.commitImport") {
+        return { importedCount: 1, updatedCount: 0, groupCount: 0, skippedCount: 0, platforms: ["demo"] };
+      }
+      return {};
+    });
+    const backend = {
+      call,
+      subscribe: vi.fn((event: string, cb: (payload: unknown) => void) => {
+        if (!listeners.has(event)) listeners.set(event, new Set());
+        listeners.get(event)!.add(cb);
+        return () => listeners.get(event)?.delete(cb);
+      }),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+    const traceMgr = {
+      get: () => "",
+      set: () => {},
+      subscribe: () => () => {},
+    } as unknown as OperationTraceManager;
+    const onClose = vi.fn();
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: traceMgr }}>
+        <AIRuntimeProvider>
+          <ImportWizardDialog open platform="demo" initialTab="file" onClose={onClose} />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    // Merged single file picker button (no duplicate "浏览上传" button).
+    expect(screen.queryByRole("button", { name: "浏览上传" })).toBeNull();
+    fireEvent.click(screen.getByTestId("import-pick-file-btn"));
+    const passInput = (await screen.findByTestId("import-passphrase-input")) as HTMLInputElement;
+    expect(screen.queryByTestId("import-preview-error")).toBeNull();
+
+    // Simulate background overview SSE push while user is typing passphrase:
+    // passphrase box and typed value must NOT flash and disappear.
+    fireEvent.change(passInput, { target: { value: "wrongpass" } });
+    const pushedOverview = makeFreshOverview();
+    act(() => {
+      for (const cb of listeners.get("ai.overview.updated") ?? []) {
+        cb(pushedOverview);
+      }
+    });
+    expect(listeners.get("ai.overview.updated")?.size ?? 0).toBeGreaterThan(0);
+    expect((screen.getByTestId("import-passphrase-input") as HTMLInputElement).value).toBe("wrongpass");
+
+    // Wrong passphrase should show error while keeping the passphrase prompt open.
+    fireEvent.click(screen.getByTestId("import-decrypt-btn"));
+    expect((await screen.findByTestId("import-preview-error")).textContent).toContain("主密码错误");
+    expect(screen.getByTestId("import-passphrase-input")).toBeTruthy();
+
+    // Correct passphrase decrypts and allows commit.
+    fireEvent.change(screen.getByTestId("import-passphrase-input"), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByTestId("import-decrypt-btn"));
+    const commitBtn = await screen.findByTestId("import-commit-btn");
+    expect(screen.queryByTestId("import-preview-error")).toBeNull();
+    fireEvent.click(commitBtn);
+    await waitFor(() => {
+      expect(call).toHaveBeenCalledWith(
+        "ai.commitImport",
+        expect.objectContaining({ previewId: "imp_test_1", platforms: ["demo"] }),
+      );
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    // Also verify BackupExportDialog does not clear typed passphrase on background overview push.
+    cleanup();
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: traceMgr }}>
+        <AIRuntimeProvider>
+          <BackupExportDialog open platform="demo" onClose={() => {}} />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+    const passField = (await screen.findByTestId("export-passphrase-input")) as HTMLInputElement;
+    fireEvent.change(passField, { target: { value: "exportSecret99" } });
+    const nextOverview = makeFreshOverview();
+    act(() => {
+      for (const cb of listeners.get("ai.overview.updated") ?? []) {
+        cb(nextOverview);
+      }
+    });
+    expect(passField.value).toBe("exportSecret99");
   });
 
   it("renders 自动切号 pro panel with 0px collapsed off-state, dry-run, collapsible advanced guard, and splits 定时唤醒 subtab", async () => {
@@ -2512,5 +2655,205 @@ describe("@mote/ai-workbench", () => {
 
     fireEvent.click(screen.getByText("t1@demo.test"));
     expect(onTableToggle).toHaveBeenCalledWith("demo", "t1");
+  });
+
+  it("removes sanitized export track, uses single 6-char passphrase with visibility toggle, keeps password on copy, and shows copied state", async () => {
+    const encryptedEnvelope = JSON.stringify({
+      format: "mote-ai-encrypted-v2",
+      kdf: "PBKDF2-SHA256",
+      cipher: "AES-256-GCM",
+      iterations: 200000,
+      salt: "abc",
+      nonce: "def",
+      ciphertext: "ghi",
+    });
+    const backendCall = vi.fn(async (method: string) => {
+      if (method === "ai.getOverview") return MOCK_OVERVIEW;
+      if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
+      if (method === "ai.listBackups") return { backupDir: "", items: [] };
+      if (method === "ai.exportData") {
+        return { mode: "encrypted", format: "mote-ai-encrypted-v2", accountCount: 1, encrypted: true, content: encryptedEnvelope };
+      }
+      if (method === "host.writeClipboard") return { ok: true };
+      return {};
+    });
+    const backend = {
+      call: backendCall,
+      subscribe: vi.fn(() => () => {}),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: fakeTraceManager }}>
+        <AIRuntimeProvider>
+          <BackupExportDialog
+            open
+            initialTab="export"
+            platform="demo"
+            accountIds={["acc-1"]}
+            singleAccountLabel="user@demo.test"
+            onClose={() => {}}
+          />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    // 零凭据脱敏清单已移除，仅保留加密压缩与 Cockpit 迁移两个模式
+    expect(screen.queryByTestId("export-mode-sanitized")).toBeNull();
+    expect(screen.getByTestId("export-mode-encrypted")).toBeTruthy();
+    expect(screen.getByTestId("export-mode-cockpit_json")).toBeTruthy();
+
+    // 单主密码输入框，支持明文显示切换，最低 6 位
+    const passInput = screen.getByTestId("export-passphrase-input") as HTMLInputElement;
+    expect(passInput.type).toBe("password");
+    expect(passInput.placeholder).toContain("6 位");
+    fireEvent.click(screen.getByTestId("export-passphrase-toggle"));
+    expect(passInput.type).toBe("text");
+
+    fireEvent.change(passInput, { target: { value: "12345" } });
+    fireEvent.click(screen.getByTestId("export-copy-btn"));
+    const inlineErr = await screen.findByTestId("export-inline-error");
+    expect(inlineErr.textContent).toContain("至少 6 位主密码");
+    // 校验错误必须放在按钮行右侧槽内，且弹窗保持紧凑宽度（570px）与稳定高度
+    expect(screen.getByTestId("export-action-row").contains(inlineErr)).toBe(true);
+    expect(screen.getByTestId("ai-backup-export-dialog").style.maxWidth).toBe("min(570px, 94vw)");
+
+    fireEvent.change(passInput, { target: { value: "secret123" } });
+    const saveFileBtn = screen.getByTestId("export-save-file-btn") as HTMLButtonElement;
+    const copyBtn = screen.getByTestId("export-copy-btn") as HTMLButtonElement;
+    fireEvent.click(copyBtn);
+    // 点击「复制到剪贴板」时绝不禁用/闪灰相邻的「导出保存到文件」按钮，也不闪灰复制按钮本身
+    expect(saveFileBtn.disabled).toBe(false);
+    expect(copyBtn.disabled).toBe(false);
+
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith(
+        "ai.exportData",
+        expect.objectContaining({ mode: "encrypted", passphrase: "secret123", stripPersonalMeta: true }),
+      );
+      expect(backendCall).toHaveBeenCalledWith("host.writeClipboard", { text: encryptedEnvelope });
+    });
+
+    // 复制成功后按钮提示已复制，且绝不清空已输入的密码
+    expect(screen.getByTestId("export-copy-btn").textContent).toContain("已复制");
+    expect(passInput.value).toBe("secret123");
+  });
+
+  it("hides platform grid in Token/Key tab, auto-detects encrypted text with passphrase prompt, renders platform result card, and offers fallback on error", async () => {
+    const encryptedEnvelope = JSON.stringify({
+      format: "mote-ai-encrypted-v2",
+      kdf: "PBKDF2-SHA256",
+      cipher: "AES-256-GCM",
+      iterations: 200000,
+      salt: "abc",
+      nonce: "def",
+      ciphertext: "cipher-payload",
+    });
+    const backendCall = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "ai.getOverview") return MOCK_OVERVIEW;
+      if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
+      if (method === "ai.importTokens") {
+        if (params?.rawText === "unknown-bare-token" && !params?.forcePlatform) {
+          throw new Error("未识别到有效的 AI 平台账号数据");
+        }
+        if (params?.passphrase === "secret123") {
+          return {
+            importedCount: 1,
+            updatedCount: 0,
+            groupCount: 0,
+            skippedCount: 0,
+            platforms: ["demo"],
+            encrypted: true,
+            platformSummaries: [
+              {
+                platform: "demo",
+                label: "Demo AI",
+                count: 1,
+                newCount: 1,
+                mergeCount: 0,
+                samples: ["alice@demo.test"],
+              },
+            ],
+          };
+        }
+        return {
+          importedCount: 1,
+          updatedCount: 0,
+          groupCount: 0,
+          skippedCount: 0,
+          platforms: ["demo"],
+          platformSummaries: [
+            { platform: "demo", label: "Demo AI", count: 1, newCount: 1, mergeCount: 0, samples: ["bob@demo.test"] },
+          ],
+        };
+      }
+      return {};
+    });
+    const backend = {
+      call: backendCall,
+      subscribe: vi.fn(() => () => {}),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+    const onClose = vi.fn();
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: fakeTraceManager }}>
+        <AIRuntimeProvider>
+          <ImportWizardDialog open platform="demo" initialTab="token" onClose={onClose} />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    // Token / Key 页签不显示顶部 15 平台选择网格
+    expect(screen.queryByTestId("add-platform-demo")).toBeNull();
+
+    // 提交按钮位于右上角，底部加密主密码输入框默认直接显示，主输入框保持固定高度不随识别态变化
+    const submitBtn = screen.getByTestId("token-import-submit-btn");
+    expect(screen.getByTestId("token-import-header-row").contains(submitBtn)).toBe(true);
+    expect(screen.getByTestId("token-encrypted-passphrase-box")).toBeTruthy();
+    const textarea = screen.getByTestId("token-import-textarea") as HTMLTextAreaElement;
+    const initialClass = textarea.className;
+    const passInput = screen.getByTestId("token-passphrase-input") as HTMLInputElement;
+    expect(passInput).toBeTruthy();
+
+    // 粘贴加密授权文本后自动识别并保持主输入框高度不变
+    fireEvent.change(textarea, { target: { value: encryptedEnvelope } });
+    expect(textarea.className).toBe(initialClass);
+    expect(submitBtn.textContent).toContain("解密并导入账号");
+
+    fireEvent.change(passInput, { target: { value: "secret123" } });
+    fireEvent.click(screen.getByTestId("token-import-submit-btn"));
+
+    // 一步解密入库后展示优雅的平台结果卡片（不直接闪退关闭）
+    const resultCard = await screen.findByTestId("token-import-result-card");
+    expect(resultCard.textContent).toContain("识别并导入完成");
+    expect(resultCard.textContent).toContain("Demo AI");
+    expect(resultCard.textContent).toContain("alice@demo.test");
+    expect(onClose).not.toHaveBeenCalled();
+
+    // 点击「继续导入」回到空输入态，测试无法自动识别时按需弹出手动指定平台兜底
+    fireEvent.click(screen.getByTestId("token-import-more-btn"));
+    const nextTextarea = screen.getByTestId("token-import-textarea") as HTMLTextAreaElement;
+    fireEvent.change(nextTextarea, { target: { value: "unknown-bare-token" } });
+    fireEvent.click(screen.getByTestId("token-import-submit-btn"));
+
+    const tokenErr = await screen.findByTestId("token-import-error");
+    expect(tokenErr).toBeTruthy();
+    expect(screen.getByTestId("token-import-action-row").contains(tokenErr)).toBe(true);
+    expect(screen.getByTestId("token-fallback-platform-select")).toBeTruthy();
+
+    // 按指定平台重新导入成功
+    fireEvent.click(screen.getByTestId("token-import-submit-btn"));
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith(
+        "ai.importTokens",
+        expect.objectContaining({ rawText: "unknown-bare-token", forcePlatform: true, platform: "demo" }),
+      );
+    });
+    expect(await screen.findByTestId("token-import-result-card")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("token-import-done-btn"));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

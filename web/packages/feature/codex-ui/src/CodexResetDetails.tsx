@@ -223,6 +223,7 @@ export const CodexResetDetails: React.FC<ResetProps> = ({ account, title, quota,
         subtitle={title}
         size="sm"
         maxWidth="min(480px, 94vw)"
+        fixedHeight="min(420px, 82vh)"
         icon={<RotateCcw size={17} />}
       >
         <div className="flex flex-col gap-4 text-xs tabular-nums">

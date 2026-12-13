@@ -40,6 +40,7 @@ func (s *Service) PreviewImport(ctx context.Context, filePaths []string, rawText
 			return spi.ImportPreviewResult{
 				DetectedFormat: EncryptedEnvelopeFormatV2, SourceLabel: filepath.Base(clean),
 				Encrypted: true, NeedsPassphrase: true,
+				Platforms: []spi.ImportPlatformPreview{},
 			}, nil
 		} else if err != nil {
 			return spi.ImportPreviewResult{}, err
@@ -52,6 +53,7 @@ func (s *Service) PreviewImport(ctx context.Context, filePaths []string, rawText
 			return spi.ImportPreviewResult{
 				DetectedFormat: EncryptedEnvelopeFormatV2, SourceLabel: "加密备份内容",
 				Encrypted: true, NeedsPassphrase: true,
+				Platforms: []spi.ImportPlatformPreview{},
 			}, nil
 		} else if err != nil {
 			return spi.ImportPreviewResult{}, err
@@ -83,6 +85,7 @@ func (s *Service) PreviewImportBytes(ctx context.Context, fileName string, data 
 		return spi.ImportPreviewResult{
 			DetectedFormat: EncryptedEnvelopeFormatV2, SourceLabel: cleanName,
 			Encrypted: true, NeedsPassphrase: true,
+			Platforms: []spi.ImportPlatformPreview{},
 		}, nil
 	} else if err != nil {
 		return spi.ImportPreviewResult{}, err
@@ -142,6 +145,8 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 
 	imported, updated, skipped := 0, 0, 0
 	var touched []string
+	importedIDsByPlat := make(map[string][]string)
+	summariesByPlat := make(map[string]spi.ImportPlatformPreview)
 	for plat, cmds := range pv.Commands {
 		if len(allowPlat) > 0 && !allowPlat[plat] {
 			skipped += len(cmds)
@@ -149,22 +154,61 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 		}
 		touched = append(touched, plat)
 		mMap := memberGroupByPlat[plat]
+		seenIDs := make(map[string]bool, len(cmds))
+		pNew, pUpdated := 0, 0
+		samples := make([]string, 0, 3)
 		for _, cmd := range cmds {
 			if cmd.GroupID == "" && len(mMap) > 0 {
 				cmd.GroupID = matchCommandGroupID(cmd, mMap)
 			}
-			_, isNew, err := s.repo.UpsertAccount(ctx, cmd)
+			saved, isNew, err := s.repo.UpsertAccount(ctx, cmd)
 			if err != nil {
 				skipped++
 				continue
 			}
+			if saved.ID != "" && !seenIDs[saved.ID] {
+				seenIDs[saved.ID] = true
+				importedIDsByPlat[plat] = append(importedIDsByPlat[plat], saved.ID)
+			}
 			if isNew {
 				imported++
+				pNew++
 			} else {
 				updated++
+				pUpdated++
+			}
+			if len(samples) < 3 {
+				if lbl := spi.NonEmptyOr(cmd.DisplayName, spi.NonEmptyOr(cmd.Identity, cmd.ID)); lbl != "" {
+					samples = append(samples, lbl)
+				}
+			}
+		}
+		if pNew+pUpdated > 0 {
+			label := plat
+			if plug, ok := s.host.Plugin(plat); ok {
+				label = spi.NonEmptyOr(plug.Descriptor().DisplayName, plat)
+			}
+			summariesByPlat[plat] = spi.ImportPlatformPreview{
+				Platform:   plat,
+				Label:      label,
+				Count:      pNew + pUpdated,
+				NewCount:   pNew,
+				MergeCount: pUpdated,
+				Samples:    samples,
 			}
 		}
 		s.host.NotifyPlatformChanged(plat)
+	}
+	var platformSummaries []spi.ImportPlatformPreview
+	for _, plug := range s.host.AllPlugins() {
+		id := plug.Descriptor().ID
+		if sum, ok := summariesByPlat[id]; ok {
+			platformSummaries = append(platformSummaries, sum)
+			delete(summariesByPlat, id)
+		}
+	}
+	for _, sum := range summariesByPlat {
+		platformSummaries = append(platformSummaries, sum)
 	}
 	if len(pv.UsagePrefs) > 0 {
 		var filteredPrefs []spi.AccountUsagePref
@@ -188,20 +232,19 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 			s.importUsageCalibrationMemories(filteredMems, "merge", nil)
 		}
 	}
-	if in.RefreshAfter {
-		scope := "all"
-		if len(touched) == 1 {
-			scope = touched[0]
-		}
-		s.host.TriggerRefreshAll(ctx, scope)
+	if in.RefreshAfter && len(importedIDsByPlat) > 0 {
+		s.host.TriggerRefreshAccounts(ctx, importedIDsByPlat)
 	}
 	return spi.ImportCommitResult{
-		ImportedCount: imported,
-		UpdatedCount:  updated,
-		GroupCount:    groupCount,
-		SkippedCount:  skipped,
-		Platforms:     touched,
-		Overview:      s.host.BuildOverview(ctx),
+		ImportedCount:     imported,
+		UpdatedCount:      updated,
+		GroupCount:        groupCount,
+		SkippedCount:      skipped,
+		Platforms:         touched,
+		DetectedFormat:    pv.DetectedFormat,
+		Encrypted:         pv.Encrypted,
+		PlatformSummaries: platformSummaries,
+		Overview:          s.host.BuildOverview(ctx),
 	}, nil
 }
 
@@ -227,6 +270,7 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 			return false, decErr
 		}
 		raw = plain
+		pv.Encrypted = true
 		pv.DetectedFormat = EncryptedEnvelopeFormatV2
 	}
 
@@ -430,6 +474,7 @@ func (s *Service) buildPreviewResult(ctx context.Context, pv *pendingPreview) sp
 		ExportedAt:       pv.ExportedAt,
 		TotalAccounts:    pv.totalCount(),
 		GroupCount:       len(pv.Groups),
+		Platforms:        []spi.ImportPlatformPreview{},
 		SkippedPlatforms: pv.Skipped,
 		Warnings:         pv.Warnings,
 	}

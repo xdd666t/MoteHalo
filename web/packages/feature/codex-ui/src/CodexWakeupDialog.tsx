@@ -12,6 +12,7 @@ import {
   MoteBadge,
   MoteButton,
   MoteDialogFrame,
+  MoteInlineFeedback,
   MoteInput,
   showMoteToast,
 } from "@mote/core-design-system";
@@ -372,11 +373,22 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
       fixedHeight="640px"
       testId="codex-wakeup-dialog"
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            已选 {selectedIds.length} / {sortedAccounts.length} 个 OAuth 账号 · 唤醒后自动刷新配额
-          </span>
-          <div className="flex items-center gap-2">
+        <div className="flex w-full items-center justify-between gap-3">
+          {selectedIds.length >= 3 ? (
+            <MoteInlineFeedback
+              message={`已选 ${selectedIds.length} 个账号，将串行随机间隔执行；同 IP 建议分批或绑独立代理`}
+              tone="warning"
+              testId="codex-wakeup-batch-warning"
+              title={`当前已选 ${selectedIds.length} 个账号，将串行并附带随机间隔执行；若多个账号共用同一出口 IP，建议分批唤醒或绑定独立代理。`}
+            />
+          ) : (
+            <div className="flex min-h-8 min-w-0 flex-1 items-center">
+              <span className="truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                已选 {selectedIds.length} / {sortedAccounts.length} 个 OAuth 账号 · 唤醒后自动刷新配额
+              </span>
+            </div>
+          )}
+          <div className="flex shrink-0 items-center gap-2">
             {running ? (
               <MoteButton
                 variant="secondary"
@@ -413,7 +425,6 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
           running={running}
           checkingCli={checkingCli}
           cliStatus={cliStatus}
-          selectedCount={selectedIds.length}
           onSelectEngine={setEngineRaw}
           onProbeCli={() => void probeCliStatus()}
           onInstallCli={() => void handleInstallCli()}

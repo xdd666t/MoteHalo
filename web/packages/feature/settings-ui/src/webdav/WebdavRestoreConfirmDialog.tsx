@@ -1,11 +1,11 @@
 import React from "react";
-import { AlertTriangle, CheckCircle2, KeyRound, Lock } from "lucide-react";
+import { CheckCircle2, KeyRound, Lock } from "lucide-react";
 import { formatBytes } from "@mote/core-foundation";
 import {
   formatWebdavDateTime,
   type WebdavRestorePreviewResult,
 } from "@mote/domain";
-import { MoteButton, MoteDialogFrame, MoteInput } from "@mote/core-design-system";
+import { MoteButton, MoteDialogFrame, MoteInlineFeedback, MoteInput } from "@mote/core-design-system";
 import { WebdavDiffPreviewPanel } from "./WebdavDiffPreviewPanel";
 
 export interface WebdavRestoreConfirmDialogProps {
@@ -37,35 +37,54 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
   onCancel,
   onConfirm,
 }) => {
-  if (!preview) return null;
-
-  const { manifest } = preview;
-  const st = manifest.stats;
-  const totalAccounts = Object.values(st.aiPlatformCounts ?? {}).reduce(
+  const manifest = preview?.manifest;
+  const st = manifest?.stats;
+  const totalAccounts = Object.values(st?.aiPlatformCounts ?? {}).reduce(
     (sum, n) => sum + (Number.isFinite(n) ? n : 0),
     0,
   );
-  const summaryParts = [
-    `设置 ${st.hasSettings ? "✓" : "—"}`,
-    st.hasTaskbarConfig ? "任务栏 ✓" : "",
-    `AI 账号 ${totalAccounts} 个`,
-    st.proxyCount ? `代理 ${st.proxyCount}` : "",
-    st.instanceCount ? `多开 ${st.instanceCount}` : "",
-    `分组 ${st.groupCount}`,
-    `Hosts ${st.hostsProfileCount}`,
-    st.freebiesKeyCount ? `羊毛 Key ${st.freebiesKeyCount}` : "",
-    st.traceKeyCount ? `现场记忆 ${st.traceKeyCount}` : "",
-  ].filter(Boolean);
+  const summaryParts = st
+    ? [
+        `设置 ${st.hasSettings ? "✓" : "—"}`,
+        st.hasTaskbarConfig ? "任务栏 ✓" : "",
+        `AI 账号 ${totalAccounts} 个`,
+        st.proxyCount ? `代理 ${st.proxyCount}` : "",
+        st.instanceCount ? `多开 ${st.instanceCount}` : "",
+        `分组 ${st.groupCount}`,
+        `Hosts ${st.hostsProfileCount}`,
+        st.freebiesKeyCount ? `羊毛 Key ${st.freebiesKeyCount}` : "",
+        st.traceKeyCount ? `现场记忆 ${st.traceKeyCount}` : "",
+      ].filter(Boolean)
+    : [];
   const summaryText = summaryParts.join(" · ");
-  const activeDiff = restoreMode === "replace" ? preview.replaceDiff : preview.mergeDiff;
-  const usingVaultAuto = preview.unlocked && preview.autoUnlockedVault && !useCustomDecryptPwd;
-  const algoText = [
-    formatBytes(preview.sizeBytes),
-    manifest.compression ? manifest.compression.toUpperCase() : "",
-    `${manifest.kdf} / ${manifest.cipher}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const activeDiff = restoreMode === "replace" ? preview?.replaceDiff : preview?.mergeDiff;
+  const usingVaultAuto = Boolean(preview?.unlocked && preview.autoUnlockedVault && !useCustomDecryptPwd);
+  const algoText = preview && manifest
+    ? [
+        formatBytes(preview.sizeBytes),
+        manifest.compression ? manifest.compression.toUpperCase() : "",
+        `${manifest.kdf} / ${manifest.cipher}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+
+  const decryptErrorText = !usingVaultAuto ? (preview?.decryptError ?? "") : "";
+  const replaceWarningText =
+    restoreMode === "replace"
+      ? "当前已选「完整覆盖」：快照外账号、分组与 Hosts 将被移除，本机路径保留"
+      : "";
+  const footerFeedbackMessage = decryptErrorText || replaceWarningText;
+  const footerFeedbackTestId = decryptErrorText
+    ? "webdav-decrypt-error"
+    : replaceWarningText
+      ? "webdav-replace-warning"
+      : undefined;
+  const footerFeedbackTitle = decryptErrorText
+    ? decryptErrorText
+    : replaceWarningText
+      ? "当前已选「完整覆盖」：本机未包含在此快照中的账号、分组与 Hosts 方案将被移除，本机客户端路径保留不变。"
+      : undefined;
 
   const handleClose = () => {
     if (!applyBusy) {
@@ -75,33 +94,21 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
 
   return (
     <MoteDialogFrame
-      open
+      open={Boolean(preview)}
       onClose={handleClose}
       dismissible={!applyBusy}
       title="确认从云端快照恢复"
       subtitle="已完成归档完整性校验 · 请核对来源设备、模块差异与恢复模式，本机自定义路径将自动保留"
       size="lg"
+      fixedHeight="min(590px, 84vh)"
       footer={
         <div className="flex w-full items-center justify-between gap-4">
-          <div className="flex min-h-8 min-w-0 flex-1 items-center">
-            {restoreMode === "replace" && (
-              <div
-                data-testid="webdav-replace-warning"
-                title="当前已选「完整覆盖」：本机未包含在此快照中的账号、分组与 Hosts 方案将被移除，本机客户端路径保留不变。"
-                className="inline-flex max-w-full items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] leading-4"
-                style={{
-                  backgroundColor: "var(--mote-danger-soft)",
-                  border: "1px solid color-mix(in srgb, var(--mote-danger) 24%, transparent)",
-                  color: "var(--mote-danger)",
-                }}
-              >
-                <AlertTriangle size={12.5} className="shrink-0" />
-                <span className="truncate font-medium">
-                  当前已选「完整覆盖」：快照外账号、分组与 Hosts 将被移除，本机路径保留
-                </span>
-              </div>
-            )}
-          </div>
+          <MoteInlineFeedback
+            message={footerFeedbackMessage}
+            tone="danger"
+            testId={footerFeedbackTestId}
+            title={footerFeedbackTitle}
+          />
           <div className="flex shrink-0 items-center gap-2">
             <MoteButton size="sm" variant="secondary" disabled={applyBusy} onClick={handleClose}>
               取消
@@ -122,6 +129,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
         </div>
       }
     >
+      {preview && manifest ? (
       <div className="flex flex-col gap-3.5" data-testid="webdav-restore-confirm-dialog">
         {/* 4 格元数据摘要 */}
         <div
@@ -278,14 +286,10 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                 {previewBusy ? "解密中..." : "解密预览差异"}
               </MoteButton>
             </div>
-            {preview.decryptError && (
-              <div className="text-xs font-medium" style={{ color: "var(--mote-danger)" }}>
-                {preview.decryptError}
-              </div>
-            )}
           </div>
         )}
       </div>
+      ) : null}
     </MoteDialogFrame>
   );
 };

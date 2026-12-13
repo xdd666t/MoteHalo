@@ -110,10 +110,7 @@ func (p *Plugin) DedupeImportKey(cmd spi.UpsertAccountCmd) string {
 	return strings.ToLower(spi.NonEmptyOr(pl.UserID, spi.NonEmptyOr(pl.GitHubLogin, spi.NonEmptyOr(cmd.Identity, cmd.ID))))
 }
 
-func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, mode string) spi.PortableAccount {
-	if mode == "sanitized" {
-		acc.Credentials = nil
-	}
+func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, _ string) spi.PortableAccount {
 	return acc
 }
 

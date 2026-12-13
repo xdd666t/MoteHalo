@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Archive,
+  Check,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   FolderOpen,
   Lock,
   RotateCcw,
@@ -17,6 +20,7 @@ import {
   MoteButton,
   MoteDialogFrame,
   MoteIconButton,
+  MoteInlineFeedback,
   MoteInput,
   MoteSegmentedTabs,
   MoteSwitch,
@@ -43,7 +47,7 @@ export interface BackupExportDialogProps {
   readonly onClose: () => void;
 }
 
-type ExportMode = "encrypted" | "sanitized" | "cockpit_json";
+type ExportMode = "encrypted" | "cockpit_json";
 
 interface ExportTrackMeta {
   readonly id: ExportMode;
@@ -62,14 +66,6 @@ const ExportTracks: readonly ExportTrackMeta[] = [
     singleDesc: "内置精简安全结构（不含个人分组/标签/备注）+ gzip 压缩与 AES-256-GCM 主密码加密，适合安全分享。",
     badge: "加密推荐",
     tone: "success",
-  },
-  {
-    id: "sanitized",
-    title: "零凭据脱敏清单",
-    desc: "仅导出邮箱、套餐与配额统计，不含任何 Token 或 API Key，适合排障或对账分享。",
-    singleDesc: "仅导出邮箱、套餐与配额统计（不含凭据、分组、标签与备注），适合对账或状态核对。",
-    badge: "无凭据",
-    tone: "neutral",
   },
   {
     id: "cockpit_json",
@@ -107,13 +103,14 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     raw === "backups" ? "backups" : "export";
 
   const normalizeExportMode = (raw: string | undefined): ExportMode =>
-    raw === "sanitized" || raw === "cockpit_json" ? raw : "encrypted";
+    raw === "cockpit_json" ? "cockpit_json" : "encrypted";
 
   const [tab, setTabState] = useState<"export" | "backups">(() =>
     initialTab ?? normalizeBackupTab(env.traceManager?.get(AITraceKeys.aiBackupDialogActiveTab)),
   );
   const setTab = (next: "export" | "backups") => {
     setTabState(next);
+    setErrorText("");
     env.traceManager?.set(AITraceKeys.aiBackupDialogActiveTab, next);
   };
   const [mode, setModeState] = useState<ExportMode>(() =>
@@ -125,11 +122,17 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
   };
   const [platform, setPlatform] = useState<string>(initialPlatform || "all");
   const [passphrase, setPassphrase] = useState("");
-  const [passConfirm, setPassConfirm] = useState("");
+  const [showPassphrase, setShowPassphrase] = useState(false);
   const [cockpitRiskAck, setCockpitRiskAck] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [showBackupPassphrase, setShowBackupPassphrase] = useState(false);
+  const [activeAction, setActiveAction] = useState<
+    null | "save_file" | "create_backup" | "restore_backup"
+  >(null);
+  const [copied, setCopied] = useState(false);
   const [errorText, setErrorText] = useState("");
+  const copyingRef = useRef(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [backupDir, setBackupDir] = useState("");
   const [backups, setBackups] = useState<readonly AutoBackupEntry[]>([]);
@@ -150,6 +153,21 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     }
   };
 
+  const clearCopiedState = () => {
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+    setCopied(false);
+  };
+
+  useEffect(() => () => {
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     setTabState(
@@ -158,9 +176,11 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     setModeState(normalizeExportMode(env.traceManager?.get(AITraceKeys.aiBackupExportMode)));
     setPlatform(initialPlatform || "all");
     setPassphrase("");
-    setPassConfirm("");
+    setShowPassphrase(false);
     setCockpitRiskAck(false);
     setBackupPassphrase("");
+    setShowBackupPassphrase(false);
+    clearCopiedState();
     setErrorText("");
     setRestoreConfirm(null);
     setAbEnabled(autoBackupSettings.enabled);
@@ -169,20 +189,35 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     setAbMaxCount(autoBackupSettings.maxCount);
     setAbFormat(normalizeBackupFormat(autoBackupSettings.format));
     void loadBackups();
-  }, [open, initialTab, initialPlatform, autoBackupSettings]);
+    // 仅在弹窗打开或外部切换初始参数时重置导出表单，
+    // 避免后台推送 overview 更新 autoBackupSettings 引用时清空用户输入的主密码与确认项。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialTab, initialPlatform]);
 
   const scopedIds = accountIds && accountIds.length > 0 ? accountIds : undefined;
   const isSingleAccount = Boolean(singleAccountLabel && scopedIds?.length === 1);
 
   const validateExport = (): string | null => {
     if (mode === "encrypted") {
-      if (passphrase.trim().length < 4) return "请设置至少 4 位主密码用于 AES-256-GCM 加密";
-      if (passphrase !== passConfirm) return "两次输入的主密码不一致";
+      if (passphrase.trim().length < 6) return "请设置至少 6 位主密码";
     }
     if (mode === "cockpit_json" && !cockpitRiskAck) {
       return "请先勾选确认明文凭据导出风险";
     }
     return null;
+  };
+
+  const writeClipboardText = async (text: string): Promise<void> => {
+    try {
+      await env.backend.call("host.writeClipboard", { text });
+      return;
+    } catch {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      throw new Error("写入剪贴板失败，请改用「导出保存到文件」");
+    }
   };
 
   const handleExport = async (toFile: boolean) => {
@@ -191,8 +226,14 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
       setErrorText(err);
       return;
     }
+    if (!toFile) {
+      if (copyingRef.current) return;
+      copyingRef.current = true;
+    } else {
+      if (activeAction === "save_file") return;
+      setActiveAction("save_file");
+    }
     setErrorText("");
-    setBusy(true);
     try {
       let savePath: string | undefined;
       if (toFile) {
@@ -202,9 +243,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         const defName =
           mode === "encrypted"
             ? `mote_ai_encrypted_${stamp}.json`
-            : mode === "cockpit_json"
-              ? `cockpit_${platform === "all" ? "all" : platform}_${stamp}.json`
-              : `mote_ai_sanitized_${stamp}.json`;
+            : `cockpit_${platform === "all" ? "all" : platform}_${stamp}.json`;
         const picked = await env.backend.call("host.pickSavePath", {
           title: "选择导出保存位置",
           defaultName: defName,
@@ -220,15 +259,28 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         mode,
         platform: platform === "all" ? undefined : platform,
         accountIds: scopedIds ? [...scopedIds] : undefined,
-        passphrase: mode === "encrypted" ? passphrase : undefined,
+        passphrase: mode === "encrypted" ? passphrase.trim() : undefined,
         savePath,
         stripPersonalMeta: isSingleAccount,
       })) as unknown as ExportResult;
 
-      if (!toFile && res.content) {
-        await env.backend.call("host.writeClipboard", { text: res.content }).catch(() => {});
-        showMoteToast(`已复制 ${res.accountCount} 个账号导出内容到剪贴板`);
-      } else if (toFile && res.savedPath) {
+      if (!toFile) {
+        if (!res.content) {
+          throw new Error("未生成可复制的导出内容");
+        }
+        await writeClipboardText(res.content);
+        if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+        setCopied(true);
+        copiedTimerRef.current = setTimeout(() => {
+          setCopied(false);
+          copiedTimerRef.current = null;
+        }, 2200);
+        showMoteToast(
+          mode === "encrypted"
+            ? `已复制 ${res.accountCount} 个账号的加密文本到剪贴板`
+            : `已复制 ${res.accountCount} 个账号导出内容到剪贴板`,
+        );
+      } else if (res.savedPath) {
         const decHint = res.decryptorPath ? "（已同目录生成离线解密器）" : "";
         showMoteToast(`已导出 ${res.accountCount} 个账号至 ${res.savedPath}${decHint}`);
       } else {
@@ -237,17 +289,21 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "导出失败");
     } finally {
-      setBusy(false);
+      if (!toFile) {
+        copyingRef.current = false;
+      } else {
+        setActiveAction((cur) => (cur === "save_file" ? null : cur));
+      }
     }
   };
 
   const handleCreateManagedBackup = async () => {
-    if (abFormat === "encrypted" && backupPassphrase.trim().length < 4) {
-      setErrorText("主密码加密备份需输入至少 4 位主密码（或切换为本机密钥库加密）");
+    if (abFormat === "encrypted" && backupPassphrase.trim().length < 6) {
+      setErrorText("主密码加密备份需输入至少 6 位主密码（或切换为本机密钥库加密）");
       return;
     }
     setErrorText("");
-    setBusy(true);
+    setActiveAction("create_backup");
     try {
       await env.backend.call("ai.createBackup", {
         format: abFormat,
@@ -258,12 +314,12 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "创建备份失败");
     } finally {
-      setBusy(false);
+      setActiveAction((cur) => (cur === "create_backup" ? null : cur));
     }
   };
 
   const handleRestoreEntry = async (entry: AutoBackupEntry) => {
-    setBusy(true);
+    setActiveAction("restore_backup");
     try {
       const prev = (await env.backend.call("ai.previewImport", {
         filePaths: [entry.filePath],
@@ -287,7 +343,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "还原备份失败");
     } finally {
-      setBusy(false);
+      setActiveAction((cur) => (cur === "restore_backup" ? null : cur));
     }
   };
 
@@ -301,8 +357,8 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
       open={open}
       onClose={onClose}
       title={isSingleAccount ? "导出账号" : "备份与导出"}
-      size="lg"
-      fixedHeight={isSingleAccount ? undefined : "590px"}
+      maxWidth="min(570px, 94vw)"
+      fixedHeight={isSingleAccount ? undefined : "460px"}
       scrollResetKey={tab}
       testId="ai-backup-export-dialog"
       headerExtra={
@@ -320,18 +376,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         ) : undefined
       }
     >
-      <div className="flex flex-col gap-3.5">
-
-        {errorText && (
-          <div
-            className="flex items-center gap-1.5 rounded-[9px] px-3 py-2 text-xs"
-            style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-          >
-            <AlertTriangle size={13} className="shrink-0" />
-            <span>{errorText}</span>
-          </div>
-        )}
-
+      <div className="flex min-h-full flex-col gap-3.5">
         {(isSingleAccount || tab === "export") && (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -363,7 +408,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {ExportTracks.map((tr) => {
                 const selected = mode === tr.id;
                 return (
@@ -374,6 +419,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                     onClick={() => {
                       setMode(tr.id);
                       setCockpitRiskAck(false);
+                      clearCopiedState();
                       setErrorText("");
                     }}
                     className="mote-focus-ring flex flex-col gap-1 rounded-[11px] p-3 text-left cursor-pointer transition-colors"
@@ -398,19 +444,42 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
 
             {mode === "encrypted" && (
               <div
-                className="grid grid-cols-2 gap-2.5 rounded-[11px] p-3"
+                className="flex min-h-[90px] flex-col justify-center gap-1.5 rounded-[11px] p-3 mote-animate-fade"
                 style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
               >
-                <div>
-                  <label className="mb-1 flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
                     <Lock size={11} />
                     主密码 *
                   </label>
-                  <MoteInput type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} placeholder="至少 4 位加密口令" />
+                  <span className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                    用于加密导出文件或剪贴板密文（至少 6 位）
+                  </span>
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>确认主密码 *</label>
-                  <MoteInput type="password" value={passConfirm} onChange={(e) => setPassConfirm(e.target.value)} placeholder="再次输入主密码" />
+                <div className="relative">
+                  <MoteInput
+                    data-testid="export-passphrase-input"
+                    type={showPassphrase ? "text" : "password"}
+                    value={passphrase}
+                    onChange={(e) => {
+                      setPassphrase(e.target.value);
+                      if (copied) clearCopiedState();
+                      if (errorText) setErrorText("");
+                    }}
+                    placeholder="至少 6 位加密口令"
+                    className="pr-9"
+                  />
+                  <button
+                    type="button"
+                    data-testid="export-passphrase-toggle"
+                    aria-label={showPassphrase ? "隐藏主密码" : "显示主密码"}
+                    title={showPassphrase ? "隐藏主密码" : "显示主密码"}
+                    onClick={() => setShowPassphrase((v) => !v)}
+                    className="mote-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-surface)]"
+                    style={{ color: "var(--mote-text-tertiary)" }}
+                  >
+                    {showPassphrase ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
                 </div>
               </div>
             )}
@@ -418,7 +487,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
             {mode === "cockpit_json" && (
               <div
                 data-testid="export-cockpit-warning"
-                className="flex flex-col gap-2 rounded-[11px] p-3 text-xs"
+                className="flex min-h-[90px] flex-col justify-center gap-2 rounded-[11px] p-3 text-xs mote-animate-fade"
                 style={{
                   backgroundColor: "var(--mote-warning-soft, rgba(217, 119, 6, 0.1))",
                   border: "1px solid var(--mote-warning)",
@@ -448,31 +517,48 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <MoteButton
-                variant="primary"
-                data-testid="export-save-file-btn"
-                disabled={busy || (mode === "cockpit_json" && !cockpitRiskAck)}
-                icon={<Download size={13} />}
-                onClick={() => void handleExport(true)}
-              >
-                导出保存到文件
-              </MoteButton>
-              <MoteButton
-                variant="secondary"
-                data-testid="export-copy-btn"
-                disabled={busy || (mode === "cockpit_json" && !cockpitRiskAck)}
-                icon={<Copy size={13} />}
-                onClick={() => void handleExport(false)}
-              >
-                复制到剪贴板
-              </MoteButton>
+            <div className="flex items-center gap-2.5 pt-1" data-testid="export-action-row">
+              <div className="flex shrink-0 items-center gap-2">
+                <MoteButton
+                  variant="primary"
+                  data-testid="export-save-file-btn"
+                  disabled={activeAction === "save_file" || (mode === "cockpit_json" && !cockpitRiskAck)}
+                  icon={<Download size={13} />}
+                  onClick={() => void handleExport(true)}
+                >
+                  导出保存到文件
+                </MoteButton>
+                <MoteButton
+                  variant="secondary"
+                  data-testid="export-copy-btn"
+                  disabled={mode === "cockpit_json" && !cockpitRiskAck}
+                  icon={copied ? <Check size={13} /> : <Copy size={13} />}
+                  className="min-w-[126px]"
+                  style={
+                    copied
+                      ? {
+                          border: "1px solid var(--mote-success)",
+                          color: "var(--mote-success)",
+                          backgroundColor: "var(--mote-success-soft)",
+                        }
+                      : undefined
+                  }
+                  onClick={() => void handleExport(false)}
+                >
+                  {copied ? "已复制" : "复制到剪贴板"}
+                </MoteButton>
+              </div>
+              <MoteInlineFeedback
+                message={errorText}
+                tone="danger"
+                testId="export-inline-error"
+              />
             </div>
           </div>
         )}
 
         {!isSingleAccount && tab === "backups" && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-1 flex-col gap-3">
             <div
               className="flex flex-col gap-2.5 rounded-[11px] p-3"
               style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
@@ -504,8 +590,11 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                   加密方式
                   <select
                     value={abFormat}
-                    onChange={(e) => setAbFormat(normalizeBackupFormat(e.target.value))}
-                    className="h-8 rounded-[8px] px-2 text-xs outline-none"
+                    onChange={(e) => {
+                      setAbFormat(normalizeBackupFormat(e.target.value));
+                      if (errorText) setErrorText("");
+                    }}
+                    className="h-9 rounded-[8px] px-2 text-xs outline-none"
                     style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
                   >
                     <option value="vault">本机密钥库</option>
@@ -520,12 +609,27 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                     <Lock size={11} />
                     手动加密备份主密码（定时自动备份默认使用本机密钥库加密）
                   </label>
-                  <MoteInput
-                    type="password"
-                    value={backupPassphrase}
-                    onChange={(e) => setBackupPassphrase(e.target.value)}
-                    placeholder="至少 4 位加密口令"
-                  />
+                  <div className="relative">
+                    <MoteInput
+                      type={showBackupPassphrase ? "text" : "password"}
+                      value={backupPassphrase}
+                      onChange={(e) => {
+                        setBackupPassphrase(e.target.value);
+                        if (errorText) setErrorText("");
+                      }}
+                      placeholder="至少 6 位加密口令"
+                      className="pr-9"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showBackupPassphrase ? "隐藏备份主密码" : "显示备份主密码"}
+                      onClick={() => setShowBackupPassphrase((v) => !v)}
+                      className="mote-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-surface)]"
+                      style={{ color: "var(--mote-text-tertiary)" }}
+                    >
+                      {showBackupPassphrase ? <EyeOff size={13} /> : <Eye size={13} />}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -534,7 +638,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                   <MoteButton
                     size="sm"
                     variant="primary"
-                    disabled={busy}
+                    disabled={activeAction === "create_backup"}
                     icon={<Archive size={12} />}
                     onClick={() => void handleCreateManagedBackup()}
                   >
@@ -584,9 +688,16 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
               </div>
             </div>
 
-            <div className="flex max-h-[210px] flex-col gap-1.5 overflow-y-auto pr-1">
+            <div className="flex min-h-[120px] flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
               {backups.length === 0 ? (
-                <div className="py-8 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+                <div
+                  className="flex flex-1 items-center justify-center rounded-[10px] px-4 py-6 text-center text-xs"
+                  style={{
+                    backgroundColor: "var(--mote-surface-subtle)",
+                    border: "1px dashed var(--mote-border)",
+                    color: "var(--mote-text-tertiary)",
+                  }}
+                >
                   尚无本地托管备份，点击「立即加密备份」生成首份 AES-256-GCM 密文快照。
                 </div>
               ) : (
@@ -613,7 +724,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                     <div className="flex shrink-0 items-center gap-1">
                       {restoreConfirm?.fileName === b.fileName ? (
                         <>
-                          <MoteButton size="sm" variant="primary" disabled={busy} onClick={() => void handleRestoreEntry(b)}>
+                          <MoteButton size="sm" variant="primary" disabled={activeAction === "restore_backup"} onClick={() => void handleRestoreEntry(b)}>
                             确认还原
                           </MoteButton>
                           <MoteButton size="sm" variant="ghost" onClick={() => setRestoreConfirm(null)}>
@@ -644,6 +755,13 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                 ))
               )}
             </div>
+
+            <MoteInlineFeedback
+              message={errorText}
+              tone="danger"
+              testId="backup-inline-error"
+              className="mt-auto shrink-0"
+            />
           </div>
         )}
       </div>

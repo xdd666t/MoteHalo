@@ -153,6 +153,47 @@ func (r *Runtime) TriggerRefreshAll(ctx context.Context, scope string) {
 	r.Automation.LaunchAsyncRefreshTargets("refresh_all", targets, true)
 }
 
+// TriggerRefreshAccounts 仅定向刷新指定平台下给定的账号 ID 列表（如导入入库后仅刷新刚导入的账号，不触发全量刷新）。
+func (r *Runtime) TriggerRefreshAccounts(ctx context.Context, accountsByPlatform map[string][]string) {
+	if len(accountsByPlatform) == 0 {
+		return
+	}
+	nowMs := time.Now().UnixMilli()
+	var targets []automation.RefreshTarget
+	for _, plug := range r.AllPlugins() {
+		plat := plug.Descriptor().ID
+		rawIDs := accountsByPlatform[plat]
+		if len(rawIDs) == 0 {
+			continue
+		}
+		seen := make(map[string]bool, len(rawIDs))
+		for _, rawID := range rawIDs {
+			cleanID := strings.TrimSpace(rawID)
+			if cleanID == "" || seen[cleanID] {
+				continue
+			}
+			seen[cleanID] = true
+			acc, found, err := r.Repo.GetAccount(ctx, plat, cleanID)
+			if err != nil || !found {
+				continue
+			}
+			proj := plug.ProjectAccount(acc, nowMs)
+			if !proj.CanRefresh {
+				continue
+			}
+			targets = append(targets, automation.RefreshTarget{
+				Platform:  plat,
+				AccountID: acc.ID,
+				Label:     spi.NonEmptyOr(proj.Title, spi.NonEmptyOr(acc.DisplayName, acc.Identity)),
+			})
+		}
+	}
+	if len(targets) == 0 {
+		return
+	}
+	r.Automation.LaunchAsyncRefreshTargets("batch_refresh", targets, true)
+}
+
 func (r *Runtime) SwitchAccount(ctx context.Context, platformID, accountID string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	plug, ok := r.Plugin(plat)

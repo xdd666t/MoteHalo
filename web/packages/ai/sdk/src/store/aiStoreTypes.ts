@@ -4,6 +4,7 @@ import type {
   CheckinLogRecord,
   CheckinState,
   GlobalAISettings,
+  ImportCommitResult,
   OAuthSessionView,
   OverviewSnapshot,
   PlatformSnapshot,
@@ -85,8 +86,13 @@ export interface AIStoreState {
   readonly importTokens: (
     platform: string,
     rawText: string,
-    opts?: { readonly partitionKey?: string; readonly refreshAfter?: boolean },
-  ) => Promise<Record<string, unknown>>;
+    opts?: {
+      readonly partitionKey?: string;
+      readonly passphrase?: string;
+      readonly forcePlatform?: boolean;
+      readonly refreshAfter?: boolean;
+    },
+  ) => Promise<ImportCommitResult>;
   readonly switchAccount: (opts: SwitchOptions) => Promise<SwitchResult>;
   readonly refreshAccount: (platform: string, id: string, force?: boolean) => Promise<PlatformSnapshot>;
   readonly refreshAll: (

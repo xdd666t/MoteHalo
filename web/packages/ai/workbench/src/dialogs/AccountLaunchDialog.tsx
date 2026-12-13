@@ -83,10 +83,8 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
     setWorkDirState(traceManager?.get(AITraceKeys.aiLaunchDialogWorkdir) ?? "");
   }, [target, traceManager]);
 
-  if (!target) return null;
-
-  const platform = target.platform;
-  const plugin = getAIPlatformPlugin(platform);
+  const platform = target?.platform ?? "";
+  const plugin = platform ? getAIPlatformPlugin(platform) : undefined;
   const label = plugin?.displayName ?? platform;
   const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
   const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
@@ -123,6 +121,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
   };
 
   const handleConfirm = async () => {
+    if (!target) return;
     const opts: SwitchOptions =
       mode === "ide"
         ? { platform, id: target.accountId, target: "ide", trigger: "manual" }
@@ -153,9 +152,9 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
       open={Boolean(target)}
       onClose={onClose}
       title={`切号与启动选项 · ${label}`}
-      subtitle={`目标账号：${target.accountLabel}`}
-      size="md"
-      fixedHeight="490px"
+      subtitle={target ? `目标账号：${target.accountLabel}` : undefined}
+      maxWidth="min(520px, 94vw)"
+      fixedHeight="430px"
       footer={
         <>
           <MoteButton variant="secondary" onClick={onClose}>

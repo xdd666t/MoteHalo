@@ -329,10 +329,14 @@ export interface ImportCommitResult {
   readonly groupCount: number;
   readonly skippedCount: number;
   readonly platforms: readonly string[];
+  readonly detectedFormat?: string;
+  readonly encrypted?: boolean;
+  readonly needsPassphrase?: boolean;
+  readonly platformSummaries?: readonly ImportPlatformPreview[];
 }
 
 export interface ExportRequest {
-  readonly mode: "encrypted" | "sanitized";
+  readonly mode: "encrypted" | "cockpit_json";
   readonly platform?: string;
   readonly accountIds?: readonly string[];
   readonly passphrase?: string;

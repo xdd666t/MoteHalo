@@ -49,7 +49,8 @@ func (m *mockTransferPlugin) StopClient(_ context.Context, _ string) error   { r
 func (m *mockTransferPlugin) LaunchClient(_ context.Context, _ string) error { return nil }
 
 type mockTransferHost struct {
-	plugins []spi.PlatformPlugin
+	plugins             []spi.PlatformPlugin
+	refreshedByPlatform map[string][]string
 }
 
 func (h *mockTransferHost) AllPlugins() []spi.PlatformPlugin { return h.plugins }
@@ -64,8 +65,13 @@ func (h *mockTransferHost) Plugin(id string) (spi.PlatformPlugin, bool) {
 func (h *mockTransferHost) BuildOverview(_ context.Context) spi.OverviewSnapshot {
 	return spi.OverviewSnapshot{}
 }
-func (h *mockTransferHost) TriggerRefreshAll(_ context.Context, _ string) {}
-func (h *mockTransferHost) NotifyPlatformChanged(_ string)                {}
+func (h *mockTransferHost) TriggerRefreshAccounts(_ context.Context, accountsByPlatform map[string][]string) {
+	h.refreshedByPlatform = make(map[string][]string, len(accountsByPlatform))
+	for k, v := range accountsByPlatform {
+		h.refreshedByPlatform[k] = append([]string(nil), v...)
+	}
+}
+func (h *mockTransferHost) NotifyPlatformChanged(_ string) {}
 
 func TestExportImportEncryptedV2RoundTrip(t *testing.T) {
 	dir := t.TempDir()
@@ -135,6 +141,19 @@ func TestExportImportEncryptedV2RoundTrip(t *testing.T) {
 	if !needPass.Encrypted || !needPass.NeedsPassphrase {
 		t.Fatalf("expected needs passphrase: %+v", needPass)
 	}
+	if needPass.Platforms == nil {
+		t.Fatalf("expected non-nil empty Platforms slice when needsPassphrase=true")
+	}
+	if encoded, mErr := json.Marshal(needPass); mErr != nil || !strings.Contains(string(encoded), `"platforms":[]`) {
+		t.Fatalf("expected serialized platforms:[] for needsPassphrase preview, got %s (err=%v)", string(encoded), mErr)
+	}
+	needPassPath, err := svc.PreviewImport(ctx, []string{outPath}, "", "", "")
+	if err != nil {
+		t.Fatalf("preview file path without pass: %v", err)
+	}
+	if !needPassPath.NeedsPassphrase || needPassPath.Platforms == nil {
+		t.Fatalf("expected non-nil Platforms on file path encrypted preview: %+v", needPassPath)
+	}
 	prev, err := svc.PreviewImportBytes(ctx, "backup.mote.json", raw, "", "password123")
 	if err != nil {
 		t.Fatalf("preview with pass: %v", err)
@@ -142,23 +161,42 @@ func TestExportImportEncryptedV2RoundTrip(t *testing.T) {
 	if prev.TotalAccounts != 1 || prev.PreviewID == "" {
 		t.Fatalf("expected 1 preview account, got %+v", prev)
 	}
+	// Seed an unrelated existing account so we can confirm RefreshAfter only targets the imported account.
+	existingAcc, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform: "alpha", Identity: "existing@alpha.dev", DisplayName: "Existing",
+	})
+	if err != nil {
+		t.Fatalf("seed existing account: %v", err)
+	}
 	res, err := svc.CommitImport(ctx, spi.ImportCommitInput{
 		PreviewID:    prev.PreviewID,
 		ImportGroups: true,
+		RefreshAfter: true,
 	})
 	if err != nil {
 		t.Fatalf("commit import: %v", err)
 	}
-	if res.ImportedCount != 1 {
-		t.Fatalf("expected 1 imported, got %+v", res)
+	if res.ImportedCount != 1 || !res.Encrypted || len(res.PlatformSummaries) != 1 ||
+		res.PlatformSummaries[0].Platform != "alpha" || res.PlatformSummaries[0].NewCount != 1 {
+		t.Fatalf("expected 1 imported encrypted summary, got %+v", res)
+	}
+	if got := host.refreshedByPlatform["alpha"]; len(got) != 1 || got[0] != acc.ID || got[0] == existingAcc.ID {
+		t.Fatalf("expected post-import refresh to target only imported account %s, got %+v", acc.ID, host.refreshedByPlatform)
 	}
 	list, err := repo.ListAccounts(ctx, "alpha")
-	if err != nil || len(list) != 1 {
-		t.Fatalf("expected 1 restored account, got %d (%v)", len(list), err)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("expected 2 accounts (1 existing + 1 restored), got %d (%v)", len(list), err)
+	}
+	var restored spi.StoredAccount
+	for _, item := range list {
+		if item.ID == acc.ID {
+			restored = item
+			break
+		}
 	}
 	var gotCreds map[string]string
-	if err := json.Unmarshal([]byte(env.OpenSecret(list[0].CredentialsSealed)), &gotCreds); err != nil || gotCreds["accessToken"] != "tok-secret-123" {
-		t.Fatalf("restored credentials mismatch: %s (err=%v)", env.OpenSecret(list[0].CredentialsSealed), err)
+	if err := json.Unmarshal([]byte(env.OpenSecret(restored.CredentialsSealed)), &gotCreds); err != nil || gotCreds["accessToken"] != "tok-secret-123" {
+		t.Fatalf("restored credentials mismatch: %s (err=%v)", env.OpenSecret(restored.CredentialsSealed), err)
 	}
 }
 
@@ -169,11 +207,7 @@ type mockSanitizingPlugin struct {
 func (m *mockSanitizingPlugin) ClaimImportItem(_ map[string]any, _ string) (spi.UpsertAccountCmd, bool, error) {
 	return spi.UpsertAccountCmd{}, false, nil
 }
-func (m *mockSanitizingPlugin) SanitizeExportAccount(acc spi.PortableAccount, mode string) spi.PortableAccount {
-	if mode == "sanitized" {
-		acc.Credentials = nil
-		return acc
-	}
+func (m *mockSanitizingPlugin) SanitizeExportAccount(acc spi.PortableAccount, _ string) spi.PortableAccount {
 	acc.Credentials = hostenv.StripJSONKeys(acc.Credentials, "quotaRaw", "usageRaw")
 	return acc
 }
@@ -674,5 +708,86 @@ func TestSyncBundlePerPlatformStrategiesIsolation(t *testing.T) {
 	}
 	if got.PlatformStrategies["beta"].Strategy.Mode != "manual_only" {
 		t.Fatalf("merge mode must preserve local beta strategy, got %+v", got.PlatformStrategies["beta"])
+	}
+}
+
+func TestExportSanitizedRejectedAndEncryptedPasteSummaries(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatalf("open vault: %v", err)
+	}
+	repo, err := store.NewRepository(nil, nil)
+	if err != nil {
+		t.Fatalf("new repo: %v", err)
+	}
+	defer repo.Close()
+
+	env := &hostenv.Env{
+		AppPaths:    foundation.AppPaths{DataDir: dir, BackupsDir: filepath.Join(dir, "backups")},
+		Home:        dir,
+		Isolated:    true,
+		SecretVault: vault,
+	}
+	host := &mockTransferHost{plugins: []spi.PlatformPlugin{
+		&mockTransferPlugin{id: "alpha"},
+		&mockTransferPlugin{id: "beta"},
+	}}
+	svc := NewService(repo, env, host, context.Background(), nil)
+	ctx := context.Background()
+
+	if _, err := svc.ExportData(ctx, spi.ExportRequest{Mode: "sanitized"}); err == nil {
+		t.Fatalf("expected sanitized export mode to be rejected")
+	}
+
+	sealed, err := env.SealSecret(`{"accessToken":"tok-beta-1"}`)
+	if err != nil {
+		t.Fatalf("seal secret: %v", err)
+	}
+	acc, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform:          "beta",
+		Identity:          "beta@example.com",
+		DisplayName:       "Beta User",
+		CredentialsSealed: sealed,
+	})
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	exp, err := svc.ExportData(ctx, spi.ExportRequest{
+		Mode:       "encrypted",
+		Platform:   "beta",
+		AccountIDs: []string{acc.ID},
+		Passphrase: "secret66",
+	})
+	if err != nil || exp.Content == "" {
+		t.Fatalf("expected encrypted content for clipboard copy, got res=%+v err=%v", exp, err)
+	}
+	if _, err := repo.DeleteAccountsToRecycle(ctx, "beta", []string{acc.ID}, nil); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+
+	// Simulate pasting encrypted text from another platform page (hint="alpha"):
+	// must ask for passphrase first, then auto-identify "beta" on decrypt + commit.
+	needPass, err := svc.PreviewImport(ctx, nil, exp.Content, "alpha", "")
+	if err != nil || !needPass.NeedsPassphrase || !needPass.Encrypted {
+		t.Fatalf("expected encrypted paste to require passphrase, got %+v err=%v", needPass, err)
+	}
+	prev, err := svc.PreviewImport(ctx, nil, exp.Content, "alpha", "secret66")
+	if err != nil || prev.TotalAccounts != 1 {
+		t.Fatalf("expected decrypted preview with 1 account, got %+v err=%v", prev, err)
+	}
+	commitRes, err := svc.CommitImport(ctx, spi.ImportCommitInput{
+		PreviewID:    prev.PreviewID,
+		RefreshAfter: false,
+	})
+	if err != nil {
+		t.Fatalf("commit import: %v", err)
+	}
+	if commitRes.ImportedCount != 1 || !commitRes.Encrypted || len(commitRes.PlatformSummaries) != 1 {
+		t.Fatalf("unexpected commit result: %+v", commitRes)
+	}
+	sum := commitRes.PlatformSummaries[0]
+	if sum.Platform != "beta" || sum.Count != 1 || sum.NewCount != 1 || len(sum.Samples) != 1 || sum.Samples[0] != "Beta User" {
+		t.Fatalf("unexpected platform summary: %+v", sum)
 	}
 }

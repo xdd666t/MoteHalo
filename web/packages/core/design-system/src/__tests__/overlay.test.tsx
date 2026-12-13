@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MoteInlineFeedback } from "../MoteInlineFeedback";
 import {
   checkMoteOverlayExist,
   dismissMoteDialog,
@@ -319,5 +320,36 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
 
     fireEvent.click(screen.getByText("撤销"));
     expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders MoteInlineFeedback in a stable slot without shifting layout when toggled", () => {
+    const { rerender } = render(
+      <MoteInlineFeedback message="" tone="danger" slotTestId="fb-slot" testId="fb-pill" />,
+    );
+    expect(screen.getByTestId("fb-slot")).toBeTruthy();
+    expect(screen.queryByTestId("fb-pill")).toBeNull();
+
+    rerender(
+      <MoteInlineFeedback
+        message="请设置至少 6 位主密码"
+        tone="danger"
+        slotTestId="fb-slot"
+        testId="fb-pill"
+      />,
+    );
+    const pill = screen.getByTestId("fb-pill");
+    expect(pill.getAttribute("role")).toBe("alert");
+    expect(pill.getAttribute("title")).toBe("请设置至少 6 位主密码");
+    expect(pill.textContent).toContain("请设置至少 6 位主密码");
+
+    rerender(
+      <MoteInlineFeedback
+        message="即将覆盖本地配置"
+        tone="warning"
+        slotTestId="fb-slot"
+        testId="fb-pill"
+      />,
+    );
+    expect(screen.getByTestId("fb-pill").getAttribute("role")).toBe("status");
   });
 });

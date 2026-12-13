@@ -515,10 +515,7 @@ func buildAGBucketsFromModels(models []ModelQuota) []QuotaBucket {
 	return out
 }
 
-func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, mode string) spi.PortableAccount {
-	if mode == "sanitized" {
-		acc.Credentials = nil
-	}
+func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, _ string) spi.PortableAccount {
 	return acc
 }
 

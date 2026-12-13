@@ -70,10 +70,10 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
       open={open}
       onClose={onClose}
       title="切号审计与快照回滚"
-      size="md"
-      fixedHeight="490px"
+      maxWidth="min(540px, 94vw)"
+      fixedHeight="430px"
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex min-h-full flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {["all", ...plugins.map((p) => p.id)].map((p) => (
             <button
@@ -92,11 +92,18 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="flex flex-1 items-center justify-center py-8 text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
             正在加载切号记录...
           </div>
         ) : entries.length === 0 ? (
-          <div className="py-12 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div
+            className="flex flex-1 items-center justify-center rounded-[11px] py-8 text-center text-xs"
+            style={{
+              backgroundColor: "var(--mote-surface-subtle)",
+              border: "1px dashed var(--mote-border)",
+              color: "var(--mote-text-tertiary)",
+            }}
+          >
             暂无切号记录
           </div>
         ) : (

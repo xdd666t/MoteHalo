@@ -6,6 +6,7 @@ import {
   MoteButton,
   MoteConfirmDialog,
   MoteDialogFrame,
+  MoteInlineFeedback,
   MoteIconButton,
   MoteInput,
   MoteSwitch,
@@ -362,14 +363,22 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
         size="sm"
         fixedHeight="450px"
         footer={
-          <>
-            <MoteButton variant="secondary" onClick={() => setTaskDialogOpen(false)}>
-              取消
-            </MoteButton>
-            <MoteButton variant="primary" disabled={savingTask || !taskName.trim() || invalidTimes} onClick={() => void submitTask()}>
-              {savingTask ? "保存中..." : "保存任务"}
-            </MoteButton>
-          </>
+          <div className="flex w-full items-center justify-between gap-3">
+            <MoteInlineFeedback
+              message={invalidTimes ? "请输入有效的 24 小时时间" : ""}
+              tone="danger"
+              testId="wakeup-task-times-error"
+              title="请输入有效的 24 小时时间，例如 08:00, 13:30"
+            />
+            <div className="flex shrink-0 items-center gap-2">
+              <MoteButton variant="secondary" onClick={() => setTaskDialogOpen(false)}>
+                取消
+              </MoteButton>
+              <MoteButton variant="primary" disabled={savingTask || !taskName.trim() || invalidTimes} onClick={() => void submitTask()}>
+                {savingTask ? "保存中..." : "保存任务"}
+              </MoteButton>
+            </div>
+          </div>
         }
       >
         <div className="flex flex-col gap-3 text-xs">
@@ -410,7 +419,6 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
                 触发时间点（逗号分隔 24 小时制 HH:MM）
               </span>
               <MoteInput aria-invalid={invalidTimes} value={taskTimes} onChange={(e) => setTaskTimes(e.target.value)} placeholder="07:30, 13:00, 18:30" />
-              {invalidTimes && <span role="alert">请输入有效的 24 小时时间，例如 08:00, 13:30</span>}
             </label>
           )}
 

@@ -424,11 +424,7 @@ func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAcc
 	}, true, nil
 }
 
-func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, mode string) spi.PortableAccount {
-	if mode == "sanitized" {
-		acc.Credentials = nil
-		return acc
-	}
+func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, _ string) spi.PortableAccount {
 	acc.Credentials = hostenv.StripJSONKeys(acc.Credentials, "quotaRaw")
 	return acc
 }

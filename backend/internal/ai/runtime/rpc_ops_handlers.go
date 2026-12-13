@@ -154,25 +154,50 @@ func (r *Runtime) registerOpsRPC(reg contract.RPCRegistrar, deps RPCDeps) {
 	})
 	reg.Register("ai.importTokens", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		p, err := contract.DecodeParams[struct {
-			Platform     string `json:"platform"`
-			RawText      string `json:"rawText"`
-			PartitionKey string `json:"partitionKey"`
-			RefreshAfter bool   `json:"refreshAfter"`
+			Platform      string `json:"platform"`
+			RawText       string `json:"rawText"`
+			PartitionKey  string `json:"partitionKey"`
+			Passphrase    string `json:"passphrase"`
+			ForcePlatform bool   `json:"forcePlatform"`
+			RefreshAfter  bool   `json:"refreshAfter"`
 		}](raw)
 		if err != nil {
 			return nil, err
 		}
-		hint := spi.NonEmptyOr(p.PartitionKey, p.Platform)
-		prev, err := r.Transfer.PreviewImport(ctx, nil, p.RawText, hint, "")
+		hint := ""
+		if p.ForcePlatform || strings.TrimSpace(p.PartitionKey) != "" {
+			hint = spi.NonEmptyOr(p.PartitionKey, p.Platform)
+		}
+		prev, err := r.Transfer.PreviewImport(ctx, nil, p.RawText, hint, p.Passphrase)
 		if err != nil {
 			return nil, err
 		}
-		return r.Transfer.CommitImport(ctx, spi.ImportCommitInput{
+		if prev.NeedsPassphrase {
+			return spi.ImportCommitResult{
+				DetectedFormat:  prev.DetectedFormat,
+				Encrypted:       true,
+				NeedsPassphrase: true,
+			}, nil
+		}
+		var platforms []string
+		if p.ForcePlatform {
+			if target := strings.ToLower(strings.TrimSpace(p.Platform)); target != "" {
+				platforms = []string{target}
+			}
+		}
+		res, err := r.Transfer.CommitImport(ctx, spi.ImportCommitInput{
 			PreviewID:    prev.PreviewID,
-			Platforms:    []string{strings.ToLower(strings.TrimSpace(p.Platform))},
-			ImportGroups: false,
+			Platforms:    platforms,
+			ImportGroups: prev.GroupCount > 0,
 			RefreshAfter: p.RefreshAfter,
 		})
+		if err != nil {
+			return nil, err
+		}
+		if len(platforms) > 0 && res.ImportedCount == 0 && res.UpdatedCount == 0 {
+			return nil, fmt.Errorf("未匹配到指定平台（%s）的有效账号凭据，请核对平台或分区选择", platforms[0])
+		}
+		return res, nil
 	})
 	reg.Register("ai.commitImport", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		in, err := contract.DecodeParams[spi.ImportCommitInput](raw)

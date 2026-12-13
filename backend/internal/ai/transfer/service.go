@@ -28,7 +28,7 @@ type PluginHost interface {
 	AllPlugins() []spi.PlatformPlugin
 	Plugin(platformID string) (spi.PlatformPlugin, bool)
 	BuildOverview(ctx context.Context) spi.OverviewSnapshot
-	TriggerRefreshAll(ctx context.Context, scope string)
+	TriggerRefreshAccounts(ctx context.Context, accountsByPlatform map[string][]string)
 	NotifyPlatformChanged(platformID string)
 }
 
@@ -40,10 +40,11 @@ type pendingImportGroup struct {
 }
 
 type pendingPreview struct {
-	ID             string
-	CreatedAt      time.Time
-	DetectedFormat string
-	SourceLabel    string
+	ID                  string
+	CreatedAt           time.Time
+	DetectedFormat      string
+	Encrypted           bool
+	SourceLabel         string
 	ExportedAt     string
 	Commands       map[string][]spi.UpsertAccountCmd
 	Groups              []pendingImportGroup
@@ -133,7 +134,7 @@ func (s *Service) BuildPortableBundle(ctx context.Context, platformFilter string
 			LastRefreshedAt:   a.LastRefreshedAt,
 			MetadataUpdatedAt: a.MetadataUpdatedAt,
 		}
-		if mode != "sanitized" && a.CredentialsSealed != "" {
+		if a.CredentialsSealed != "" {
 			if plain := s.env.OpenSecret(a.CredentialsSealed); plain != "" {
 				pa.Credentials = json.RawMessage(plain)
 			}
@@ -185,52 +186,39 @@ func (s *Service) ExportData(ctx context.Context, req spi.ExportRequest) (spi.Ex
 	if mode == "cockpit_json" {
 		return s.exportCockpitJSON(ctx, req)
 	}
+	if mode == "sanitized" {
+		return spi.ExportResult{}, errors.New("零凭据脱敏清单导出已移除，请改用 Mote 加密压缩备份或 Cockpit 通用迁移")
+	}
 	if mode == "mote_json" && strings.TrimSpace(req.Passphrase) == "" {
-		return spi.ExportResult{}, errors.New("含凭据导出必须通过主密码加密，请使用 encrypted 模式并提供主密码，或改用 sanitized 零凭据清单")
+		return spi.ExportResult{}, errors.New("含凭据导出必须通过主密码加密，请使用 encrypted 模式并提供主密码")
 	}
 	bundle, err := s.BuildPortableBundle(ctx, req.Platform, req.AccountIDs, mode, req.StripPersonalMeta)
 	if err != nil {
 		return spi.ExportResult{}, err
 	}
-	var output []byte
-	encrypted := false
-	format := spi.BundleSchemaV2
-	if mode == "sanitized" {
-		plainBytes, mErr := json.MarshalIndent(bundle, "", "  ")
-		if mErr != nil {
-			return spi.ExportResult{}, mErr
-		}
-		output = plainBytes
-		format = "mote.ai.sanitized.v2"
-	} else {
-		plainBytes, mErr := json.Marshal(bundle)
-		if mErr != nil {
-			return spi.ExportResult{}, mErr
-		}
-		output, err = SealWithPassphrase(plainBytes, req.Passphrase)
-		if err != nil {
-			return spi.ExportResult{}, err
-		}
-		encrypted = true
-		format = EncryptedEnvelopeFormatV2
+	plainBytes, mErr := json.Marshal(bundle)
+	if mErr != nil {
+		return spi.ExportResult{}, mErr
+	}
+	output, err := SealWithPassphrase(plainBytes, req.Passphrase)
+	if err != nil {
+		return spi.ExportResult{}, err
 	}
 	res := spi.ExportResult{
-		Mode:         mode,
-		Format:       format,
+		Mode:         "encrypted",
+		Format:       EncryptedEnvelopeFormatV2,
 		AccountCount: len(bundle.Accounts),
-		Encrypted:    encrypted,
+		Encrypted:    true,
 	}
 	if savePath := strings.TrimSpace(req.SavePath); savePath != "" {
 		if err = persistence.AtomicWriteFile(savePath, output, 0o600); err != nil {
 			return spi.ExportResult{}, fmt.Errorf("写入导出文件失败: %w", err)
 		}
 		res.SavedPath = savePath
-		if encrypted {
-			decPath := filepath.Join(filepath.Dir(savePath), "mote-offline-decryptor.html")
-			html := persistence.BuildOfflineDecryptorHTML(string(output))
-			if persistence.AtomicWriteFile(decPath, []byte(html), 0o600) == nil {
-				res.DecryptorPath = decPath
-			}
+		decPath := filepath.Join(filepath.Dir(savePath), "mote-offline-decryptor.html")
+		html := persistence.BuildOfflineDecryptorHTML(string(output))
+		if persistence.AtomicWriteFile(decPath, []byte(html), 0o600) == nil {
+			res.DecryptorPath = decPath
 		}
 	} else {
 		res.Content = string(output)

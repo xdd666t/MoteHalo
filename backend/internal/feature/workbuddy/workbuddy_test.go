@@ -125,9 +125,6 @@ func TestWorkBuddyEncryptedSwitchAndCreditsAndScanner(t *testing.T) {
 	if got["accessToken"] != "at" || got["authRaw"] != "{}" || got["profileRaw"] != "{}" {
 		t.Fatalf("expected essential creds preserved, got %+v", got)
 	}
-	if zero := plug.SanitizeExportAccount(spi.PortableAccount{Credentials: san.Credentials}, "sanitized"); zero.Credentials != nil {
-		t.Fatalf("expected nil credentials in sanitized mode")
-	}
 }
 
 func TestWorkBuddyInternationalPartitionIsolationAndSwitch(t *testing.T) {

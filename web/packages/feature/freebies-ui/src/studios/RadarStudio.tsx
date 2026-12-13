@@ -464,8 +464,10 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({
         title="情报订阅源管理"
         subtitle="内置官方源遵守 gzip + ETag 304 与 60 分钟防刷冷却，你也可以新增自定义 Markdown / JSON 羊毛清单"
         size="md"
+        fixedHeight="380px"
       >
         <div className="flex flex-col gap-3">
+          <div className="flex max-h-[148px] flex-col gap-2 overflow-y-auto pr-0.5">
           {(snapshot?.feeds ?? []).map((f) => (
             <div
               key={f.id}
@@ -498,7 +500,8 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({
               </div>
             </div>
           ))}
-          <div className="mt-2 flex flex-col gap-2 rounded-[10px] p-3" style={{ border: "1px solid var(--mote-border)" }}>
+          </div>
+          <div className="flex flex-col gap-2 rounded-[10px] p-3" style={{ border: "1px solid var(--mote-border)" }}>
             <div className="text-xs font-semibold">添加自定义订阅源</div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <MoteInput

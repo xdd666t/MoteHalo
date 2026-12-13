@@ -69,8 +69,8 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
       open={open}
       onClose={onClose}
       title="加密回收站"
-      size="md"
-      fixedHeight="490px"
+      maxWidth="min(540px, 94vw)"
+      fixedHeight="430px"
       footer={
         entries.length > 0 ? (
           <div className="flex w-full items-center justify-end gap-2">
@@ -98,7 +98,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
         ) : undefined
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex min-h-full flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {["all", ...plugins.map((p) => p.id)].map((p) => (
             <button
@@ -117,14 +117,18 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="flex flex-1 items-center justify-center py-8 text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
             正在加载回收站...
           </div>
         ) : entries.length === 0 ? (
           <div
             data-testid="recycle-bin-empty"
-            className="py-12 text-center text-xs"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            className="flex flex-1 items-center justify-center rounded-[11px] py-8 text-center text-xs"
+            style={{
+              backgroundColor: "var(--mote-surface-subtle)",
+              border: "1px dashed var(--mote-border)",
+              color: "var(--mote-text-tertiary)",
+            }}
           >
             回收站为空
           </div>

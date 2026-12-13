@@ -271,7 +271,9 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
       subtitle="按 ULTRA → PRO → FREE 排序（FREE 默认不自动选中），支持按套餐、分组、标签组合筛选"
       icon={<UserCheck size={16} />}
       size="lg"
-      maxHeight="min(82vh, 720px)"
+      fixedHeight="min(640px, 82vh)"
+      scrollable={false}
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4"
       testId="autoswitch-candidate-picker-modal"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -312,9 +314,9 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
         </div>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         {/* 搜索 + 状态标签 + 详细多维筛选（套餐 / 分组 / 标签）+ 快捷操作栏 */}
-        <div className="flex flex-col gap-2">
+        <div className="flex shrink-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] flex-1">
               <Search
@@ -509,10 +511,11 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
           )}
         </div>
 
-        {/* 详细账号列表 */}
+        {/* 详细账号列表（内部滚动，筛选时弹窗外框与顶部筛选栏零跳动） */}
+        <div className="mote-scroll-stable min-h-0 flex-1 overflow-y-auto pr-0.5">
         {filteredAccounts.length === 0 ? (
           <div
-            className="flex flex-col items-center justify-center gap-1.5 rounded-[12px] px-4 py-10 text-center text-xs"
+            className="flex h-full flex-col items-center justify-center gap-1.5 rounded-[12px] px-4 py-10 text-center text-xs"
             style={{
               backgroundColor: "var(--mote-surface-subtle)",
               border: "1px dashed var(--mote-border)",
@@ -692,6 +695,7 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
             })}
           </div>
         )}
+        </div>
       </div>
     </MoteDialogFrame>
   );

@@ -49,8 +49,6 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
     setCopied(false);
   }, [item?.id, hasHtml, hasTrace]);
 
-  if (!item) return null;
-
   const effectiveTab =
     tab === "preview" && !hasHtml
       ? hasTrace
@@ -64,7 +62,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
           ? "raw"
           : tab;
 
-  const rawText = artifact?.rawReply ?? item.replyPreview ?? item.error ?? "";
+  const rawText = artifact?.rawReply ?? item?.replyPreview ?? item?.error ?? "";
   const copySource = effectiveTab === "html" && artifact?.html ? artifact.html : rawText;
 
   const handleCopy = () => {
@@ -75,7 +73,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
   };
 
   const handleExportHtml = () => {
-    if (!artifact?.html) return;
+    if (!artifact?.html || !item) return;
     const safeName = accountLabel.replace(/[^a-zA-Z0-9._-]+/g, "_") || item.id;
     downloadDegradeHtmlFile(`codex-pelican-${safeName}.html`, artifact.html);
     showMoteToast("已导出原始 HTML（注意：应用外打开不再受沙盒隔离保护）");
@@ -83,19 +81,21 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
 
   return (
     <MoteDialogFrame
-      open={open}
+      open={Boolean(open && item)}
       onClose={onClose}
       title={`${accountLabel} · 检测详情`}
       subtitle={
-        [
-          item.responseModel ? `响应模型：${item.responseModel}` : "CLI 只读沙盒回复",
-          item.usage?.totalTokens ? `${item.usage.totalTokens} tokens` : "",
-          item.startedAt && item.finishedAt
-            ? `耗时 ${((item.finishedAt - item.startedAt) / 1000).toFixed(1)}s`
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" · ")
+        item
+          ? [
+              item.responseModel ? `响应模型：${item.responseModel}` : "CLI 只读沙盒回复",
+              item.usage?.totalTokens ? `${item.usage.totalTokens} tokens` : "",
+              item.startedAt && item.finishedAt
+                ? `耗时 ${((item.finishedAt - item.startedAt) / 1000).toFixed(1)}s`
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : undefined
       }
       tier="lightbox"
       size="lg"
@@ -120,6 +120,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
             <MoteButton
               size="sm"
               variant="secondary"
+              className="min-w-[92px]"
               icon={copied ? <Check size={12} /> : <Copy size={12} />}
               disabled={!copySource}
               onClick={handleCopy}

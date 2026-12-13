@@ -96,9 +96,10 @@ export const T3CodeProviderBindingsModal: React.FC<{
       onClose={onClose}
       title="T3 Code Provider 绑定与只读用量"
       subtitle="将 Mote 中的 Codex / Antigravity 账号一键落盘绑定到 T3 Code 的 settings.json 与独立 shadow/acp 目录。"
-      size="lg"
+      maxWidth="min(580px, 94vw)"
+      fixedHeight="450px"
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex min-h-full flex-col gap-4">
         <div className="flex items-center justify-between gap-2 text-xs">
           <div className="truncate font-mono" style={{ color: "var(--mote-text-tertiary)" }}>
             状态目录：{workspace?.stateDir || "--"}
@@ -108,6 +109,21 @@ export const T3CodeProviderBindingsModal: React.FC<{
             刷新
           </MoteButton>
         </div>
+
+        {loading && !workspace ? (
+          <div
+            className="flex flex-1 items-center justify-center gap-2 rounded-[10px] border p-6 text-xs"
+            style={{
+              borderColor: "var(--mote-border)",
+              backgroundColor: "var(--mote-surface-subtle)",
+              color: "var(--mote-text-secondary)",
+            }}
+          >
+            <Loader2 size={14} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+            <span>正在加载 T3 Code Provider 工作区...</span>
+          </div>
+        ) : (
+        <>
 
         <div className="flex flex-col gap-2.5">
           {(workspace?.providers ?? []).map((prov) => {
@@ -217,6 +233,8 @@ export const T3CodeProviderBindingsModal: React.FC<{
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </MoteDialogFrame>
   );

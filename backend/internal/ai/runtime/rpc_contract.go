@@ -112,7 +112,7 @@ func CoreContract() contract.FeatureContract {
 			// 导出、导入与定时加密备份
 			{Method: "ai.exportData", ReqTS: "Record<string, unknown>", RespTS: "Record<string, unknown>"},
 			{Method: "ai.previewImport", ReqTS: "{ filePaths?: string[]; fileName?: string; fileBytesBase64?: string; rawText?: string; platformHint?: string; passphrase?: string }", RespTS: "Record<string, unknown>"},
-			{Method: "ai.importTokens", ReqTS: "{ platform: string; rawText: string; partitionKey?: string; refreshAfter?: boolean }", RespTS: "Record<string, unknown>"},
+			{Method: "ai.importTokens", ReqTS: "{ platform?: string; rawText: string; partitionKey?: string; passphrase?: string; forcePlatform?: boolean; refreshAfter?: boolean }", RespTS: "Record<string, unknown>"},
 			{Method: "ai.commitImport", ReqTS: "{ previewId: string; platforms?: string[]; importGroups?: boolean; refreshAfter?: boolean }", RespTS: "Record<string, unknown>"},
 			{Method: "ai.listBackups", ReqTS: "Record<string, never>", RespTS: "{ backupDir: string; items: unknown[] }"},
 			{Method: "ai.createBackup", ReqTS: "{ format?: string; passphrase?: string }", RespTS: "Record<string, unknown>"},

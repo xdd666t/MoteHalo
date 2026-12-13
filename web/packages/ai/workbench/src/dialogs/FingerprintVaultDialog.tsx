@@ -63,7 +63,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
   const [sqmId, setSqmId] = useState("");
   const [serviceMachineId, setServiceMachineId] = useState("");
   const [cliMachineId, setCliMachineId] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<null | "capture" | "generate" | "save">(null);
 
   const label = getAIPlatformPlugin(platform)?.displayName ?? platform;
 
@@ -92,26 +92,26 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
   };
 
   const handleQuickGenerate = async () => {
-    setBusy(true);
+    setBusyAction("generate");
     try {
       await onGenerate(`${label} 隔离指纹 #${profiles.length + 1}`, platform);
     } finally {
-      setBusy(false);
+      setBusyAction((cur) => (cur === "generate" ? null : cur));
     }
   };
 
   const handleCaptureHost = async () => {
-    setBusy(true);
+    setBusyAction("capture");
     try {
       await onCaptureHost(platform, `${label} 宿主采集指纹`);
     } finally {
-      setBusy(false);
+      setBusyAction((cur) => (cur === "capture" ? null : cur));
     }
   };
 
   const handleSave = async () => {
     if (!name.trim()) return;
-    setBusy(true);
+    setBusyAction("save");
     try {
       const saved = await onUpsert({
         id: editingId,
@@ -127,7 +127,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
       });
       if (saved) resetForm();
     } finally {
-      setBusy(false);
+      setBusyAction((cur) => (cur === "save" ? null : cur));
     }
   };
 
@@ -149,8 +149,8 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
           <MoteButton
             size="sm"
             variant="secondary"
-            disabled={busy}
-            icon={busy ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+            disabled={busyAction === "capture"}
+            icon={busyAction === "capture" ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
             onClick={() => void handleCaptureHost()}
           >
             只读采集 {label} 宿主指纹
@@ -158,8 +158,8 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
           <MoteButton
             size="sm"
             variant="secondary"
-            disabled={busy}
-            icon={<Sparkles size={12} />}
+            disabled={busyAction === "generate"}
+            icon={busyAction === "generate" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
             data-testid="fingerprint-generate-btn"
             onClick={() => void handleQuickGenerate()}
           >
@@ -329,7 +329,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
             <MoteButton
               size="sm"
               variant="primary"
-              disabled={busy || !name.trim()}
+              disabled={busyAction === "save" || !name.trim()}
               onClick={() => void handleSave()}
             >
               {editingId ? "保存修改" : "保存档案"}

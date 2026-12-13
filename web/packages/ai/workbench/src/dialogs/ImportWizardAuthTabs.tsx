@@ -241,93 +241,9 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
   );
 };
 
-export interface ImportWizardTokenTabProps {
-  readonly open: boolean;
-  readonly platform: string;
-  readonly partitionKey: string;
-  readonly onChangePartitionKey: (key: string) => void;
-  readonly onImportTokens: (platform: string, raw: string, partitionKey?: string) => Promise<boolean>;
-  readonly onClose: () => void;
-}
-
-export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
-  open,
-  platform,
-  partitionKey,
-  onChangePartitionKey,
-  onImportTokens,
-  onClose,
-}) => {
-  const [rawToken, setRawToken] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [subMode, setSubMode] = useState<"token" | "custom">("token");
-
-  const plugin = getAIPlatformPlugin(platform);
-  const hasCustomTab = Boolean(plugin?.renderImportTab);
-
-  useEffect(() => {
-    if (!open) return;
-    setRawToken("");
-    setSubMode("token");
-  }, [open, platform]);
-
-  return (
-    <div className="flex flex-col gap-3">
-      {hasCustomTab && (
-        <div className="flex items-center gap-2">
-          <MoteButton size="sm" variant={subMode === "token" ? "soft" : "ghost"} onClick={() => setSubMode("token")}>
-            导入 Refresh Token / JSON
-          </MoteButton>
-          <MoteButton size="sm" variant={subMode === "custom" ? "soft" : "ghost"} onClick={() => setSubMode("custom")}>
-            添加 API Key / 自定义凭据
-          </MoteButton>
-        </div>
-      )}
-
-      {hasCustomTab && subMode === "custom" && plugin?.renderImportTab ? (
-        plugin.renderImportTab({ platform, onDone: onClose, onClose })
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          {plugin?.renderImportTokenExtras?.({
-            platform,
-            partitionKey,
-            onChangePartitionKey,
-            onDone: onClose,
-          })}
-          <textarea
-            value={rawToken}
-            onChange={(e) => setRawToken(e.target.value)}
-            rows={6}
-            placeholder={
-              plugin?.tokenImportPlaceholder ??
-              "粘贴 Refresh Token、Access Token 或账号 JSON（支持每行一条或 JSON 数组）..."
-            }
-            className="mote-focus-ring w-full resize-none rounded-[10px] p-3 font-mono text-xs outline-none"
-            style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-primary)",
-              border: "1px solid var(--mote-border)",
-            }}
-          />
-          <div>
-            <MoteButton
-              variant="primary"
-              disabled={submitting || !rawToken.trim()}
-              onClick={async () => {
-                setSubmitting(true);
-                try {
-                  const ok = await onImportTokens(platform, rawToken, partitionKey || undefined);
-                  if (ok) onClose();
-                } finally {
-                  setSubmitting(false);
-                }
-              }}
-            >
-              {submitting ? "正在解析并导入..." : "解析并导入账号"}
-            </MoteButton>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
+export {
+  ImportWizardTokenTab,
+  detectEncryptedEnvelopeText,
+  type ImportWizardTokenTabProps,
+  type TokenImportOptions,
+} from "./ImportWizardTokenTab";

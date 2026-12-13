@@ -54,7 +54,10 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   const [editingInstance, setEditingInstance] = useState<ManagedInstance | null>(null);
   const [proxyDialogOpen, setProxyDialogOpen] = useState(false);
   const [fpDialogOpen, setFpDialogOpen] = useState(false);
-  const [busyInstanceId, setBusyInstanceId] = useState<string | null>(null);
+  const [busyInstance, setBusyInstance] = useState<{
+    id: string;
+    action: "start" | "stop" | "preflight" | "clone" | "delete" | "reset";
+  } | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
   const [preflightReport, setPreflightReport] = useState<{ name: string; report: InstancePreflightReport } | null>(null);
   const [resetTarget, setResetTarget] = useState<ManagedInstance | null>(null);
@@ -96,15 +99,19 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     plugin?.isolationHint ??
     "独立 --user-data-dir + 粘性设备指纹 + 加密代理池回环桥 + 遥测收敛；停机自动回采最新 Token，禁止同号并发双开。";
 
-  const withInstanceBusy = async <T,>(id: string, fn: () => Promise<T>): Promise<T | null> => {
-    setBusyInstanceId(id);
+  const withInstanceBusy = async <T,>(
+    id: string,
+    action: "start" | "stop" | "preflight" | "clone" | "delete" | "reset",
+    fn: () => Promise<T>,
+  ): Promise<T | null> => {
+    setBusyInstance({ id, action });
     try {
       return await fn();
     } catch (err) {
       showMoteToast(err instanceof Error ? err.message : "实例操作失败");
       return null;
     } finally {
-      setBusyInstanceId(null);
+      setBusyInstance((cur) => (cur?.id === id && cur.action === action ? null : cur));
     }
   };
 
@@ -124,7 +131,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   };
 
   const handleStartInstance = async (id: string, unboundBootstrap = false) => {
-    await withInstanceBusy(id, async () => {
+    await withInstanceBusy(id, "start", async () => {
       await env.backend.call("ai.startInstance", { id, unboundBootstrap });
       await loadPlatform(platform, true);
       showMoteToast(unboundBootstrap ? "隔离实例已初始化并启动" : "实例已启动");
@@ -132,7 +139,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   };
 
   const handleStopInstance = async (id: string, force = false) => {
-    await withInstanceBusy(id, async () => {
+    await withInstanceBusy(id, "stop", async () => {
       await env.backend.call("ai.stopInstance", { id, force });
       await loadPlatform(platform, true);
       showMoteToast(force ? "已强制结束实例进程" : "实例已停止");
@@ -153,7 +160,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   };
 
   const handlePreflight = async (inst: ManagedInstance) => {
-    const report = await withInstanceBusy(inst.id, async () => {
+    const report = await withInstanceBusy(inst.id, "preflight", async () => {
       return (await env.backend.call("ai.preflightInstance", {
         id: inst.id,
         probeNetwork: true,
@@ -163,7 +170,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   };
 
   const handleClone = async (inst: ManagedInstance) => {
-    await withInstanceBusy(inst.id, async () => {
+    await withInstanceBusy(inst.id, "clone", async () => {
       await env.backend.call("ai.cloneInstance", { id: inst.id });
       await loadPlatform(platform, true);
       showMoteToast("已克隆为新隔离实例");
@@ -171,7 +178,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   };
 
   const handleDelete = async (inst: ManagedInstance) => {
-    await withInstanceBusy(inst.id, async () => {
+    await withInstanceBusy(inst.id, "delete", async () => {
       await env.backend.call("ai.deleteInstance", { id: inst.id });
       await loadPlatform(platform, true);
       showMoteToast("已删除实例");
@@ -179,7 +186,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   };
 
   const handleResetProfile = async (id: string, preserveEditorPrefs: boolean) => {
-    await withInstanceBusy(id, async () => {
+    await withInstanceBusy(id, "reset", async () => {
       await env.backend.call("ai.resetInstanceProfile", { id, preserveEditorPrefs });
       await loadPlatform(platform, true);
       showMoteToast("已重置实例隔离目录");
@@ -289,7 +296,12 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
       ) : (
         <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
           {scopedInstances.map((inst) => {
-            const busy = busyInstanceId === inst.id;
+            const instBusyAction = busyInstance?.id === inst.id ? busyInstance.action : null;
+            const busyLifecycle =
+              instBusyAction === "start" ||
+              instBusyAction === "stop" ||
+              instBusyAction === "delete" ||
+              instBusyAction === "reset";
             const boundLabel = inst.bindAccountId
               ? accountLabelById.get(inst.bindAccountId) || inst.bindAccountId
               : "未绑定（实例内手动登录）";
@@ -414,8 +426,8 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                         <MoteButton
                           size="sm"
                           variant="secondary"
-                          disabled={busy}
-                          icon={busy ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
+                          disabled={busyLifecycle}
+                          icon={instBusyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
                           onClick={() => void handleStopInstance(inst.id, false)}
                         >
                           停止
@@ -425,7 +437,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                           variant="danger"
                           title="强制结束实例进程树"
                           aria-label="强制结束实例"
-                          disabled={busy}
+                          disabled={busyLifecycle}
                           onClick={() => void handleStopInstance(inst.id, true)}
                         >
                           <ZapOff size={12} />
@@ -437,8 +449,8 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                           <MoteButton
                             size="sm"
                             variant="primary"
-                            disabled={busy}
-                            icon={busy ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
+                            disabled={busyLifecycle}
+                            icon={instBusyAction === "start" ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
                             onClick={() => void handleStartInstance(inst.id, true)}
                           >
                             一键初始化
@@ -447,8 +459,8 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                           <MoteButton
                             size="sm"
                             variant="primary"
-                            disabled={busy}
-                            icon={busy ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
+                            disabled={busyLifecycle}
+                            icon={instBusyAction === "start" ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
                             onClick={() => void handleStartInstance(inst.id, false)}
                           >
                             启动实例
@@ -458,10 +470,10 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                           size="sm"
                           title="启动前 6 步合规与代理预检"
                           aria-label={`预检实例 ${inst.name}`}
-                          disabled={busy}
+                          disabled={instBusyAction === "preflight"}
                           onClick={() => void handlePreflight(inst)}
                         >
-                          <ShieldAlert size={12} />
+                          {instBusyAction === "preflight" ? <Loader2 size={12} className="animate-spin" /> : <ShieldAlert size={12} />}
                         </MoteIconButton>
                       </>
                     )}
@@ -471,16 +483,16 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                       size="sm"
                       title="克隆为新隔离实例（自动生成全新指纹）"
                       aria-label={`克隆实例 ${inst.name}`}
-                      disabled={busy}
+                      disabled={instBusyAction === "clone"}
                       onClick={() => void handleClone(inst)}
                     >
-                      <CopyPlus size={12} />
+                      {instBusyAction === "clone" ? <Loader2 size={12} className="animate-spin" /> : <CopyPlus size={12} />}
                     </MoteIconButton>
                     <MoteIconButton
                       size="sm"
                       title="重置实例隔离目录"
                       aria-label={`重置实例目录 ${inst.name}`}
-                      disabled={busy || inst.running}
+                      disabled={busyLifecycle || inst.running}
                       onClick={() => {
                         setResetKeepPrefs(true);
                         setResetTarget(inst);
@@ -488,7 +500,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                     >
                       <RotateCcw size={12} />
                     </MoteIconButton>
-                    <MoteIconButton size="sm" title="编辑实例" aria-label="编辑实例" disabled={busy || inst.running} onClick={() => openEdit(inst)}>
+                    <MoteIconButton size="sm" title="编辑实例" aria-label="编辑实例" disabled={busyLifecycle || inst.running} onClick={() => openEdit(inst)}>
                       <Edit3 size={12} />
                     </MoteIconButton>
                     {!inst.isDefault && (
@@ -497,7 +509,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                         variant="danger"
                         title="删除实例"
                         aria-label="删除实例"
-                        disabled={busy || inst.running}
+                        disabled={busyLifecycle || inst.running}
                         onClick={() => void handleDelete(inst)}
                       >
                         <Trash2 size={12} />

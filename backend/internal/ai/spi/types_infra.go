@@ -466,16 +466,20 @@ type ImportCommitInput struct {
 }
 
 type ImportCommitResult struct {
-	ImportedCount int              `json:"importedCount"`
-	UpdatedCount  int              `json:"updatedCount"`
-	GroupCount    int              `json:"groupCount"`
-	SkippedCount  int              `json:"skippedCount"`
-	Platforms     []string         `json:"platforms"`
-	Overview      OverviewSnapshot `json:"overview"`
+	ImportedCount     int                     `json:"importedCount"`
+	UpdatedCount      int                     `json:"updatedCount"`
+	GroupCount        int                     `json:"groupCount"`
+	SkippedCount      int                     `json:"skippedCount"`
+	Platforms         []string                `json:"platforms"`
+	DetectedFormat    string                  `json:"detectedFormat,omitempty"`
+	Encrypted         bool                    `json:"encrypted,omitempty"`
+	NeedsPassphrase   bool                    `json:"needsPassphrase,omitempty"`
+	PlatformSummaries []ImportPlatformPreview `json:"platformSummaries,omitempty"`
+	Overview          OverviewSnapshot        `json:"overview"`
 }
 
 type ExportRequest struct {
-	Mode              string   `json:"mode"` // mote_json | encrypted | sanitized
+	Mode              string   `json:"mode"` // encrypted | cockpit_json
 	Platform          string   `json:"platform,omitempty"`
 	AccountIDs        []string `json:"accountIds,omitempty"`
 	Passphrase        string   `json:"passphrase,omitempty"`
