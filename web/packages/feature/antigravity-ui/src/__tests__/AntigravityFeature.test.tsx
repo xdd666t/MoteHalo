@@ -304,6 +304,24 @@ describe("@mote/feature-antigravity-ui", () => {
     );
     expect(forbidden.buckets[0]?.effective.percentage).toBe(15);
 
+    const mixedPools = getEffectiveAntigravityQuota(
+      [
+        { key: "gemini:5h", group: "gemini", period: "5h", label: "Gemini · 5h", percentage: 100, resetAt: 5_000_000 },
+        { key: "gemini:weekly", group: "gemini", period: "weekly", label: "Gemini · Weekly", percentage: 99, resetAt: 9_000_000 },
+        { key: "claude:5h", group: "claude", period: "5h", label: "Claude · 5h", percentage: 100, resetAt: 5_000_000 },
+        { key: "claude:weekly", group: "claude", period: "weekly", label: "Claude · Weekly", percentage: 54, resetAt: 6_000_000 },
+      ],
+      nowMs,
+    );
+    expect(mixedPools.buckets).toHaveLength(4);
+    expect(mixedPools.minPercentage).toBe(99);
+
+    const claudeOnly = getEffectiveAntigravityQuota(
+      [{ key: "claude:weekly", group: "claude", period: "weekly", label: "Claude · Weekly", percentage: 35, resetAt: 6_000_000 }],
+      nowMs,
+    );
+    expect(claudeOnly.minPercentage).toBe(35);
+
     render(
       <AntigravityDetailBody
         ctx={{

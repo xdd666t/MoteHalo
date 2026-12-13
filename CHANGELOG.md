@@ -9,6 +9,9 @@
 - **发版联动**：`go -C backend run ./cmd/mote-cli release ship --bump`（或双击 `docs/installer/a_publish_cloud_release.bat`）会自动封版推进 `version.properties` / `mygo.config.ts` / `web/package.json`、推送分支与 `v*` 标签并触发 GitHub Actions 全平台构建发布，完整读取待发章节累积的全部条目作为 GitHub Release 与热更新弹窗说明；若走 GitHub Actions 手动发版（`workflow_dispatch`），提交前先执行 `go -C backend run ./cmd/mote-cli changelog bump` 完成封版。
 - **面向用户的写作规范**：更新日志直接展示给软件用户，必须用中文按功能点拆分为简洁短句（推荐 `新增：...` / `优化：...` / `修复：...`，每条 1 句话），严禁堆砌源码文件路径、内部符号名或长篇技术细节；禁止修改已有的历史版本标题。
 
+## v0.2.13 (2026-12-13)
+- 优化：Antigravity 状态栏、快捷切号列表与推荐评分不再将 Claude 配额计入汇总，避免极小的 Claude 额度拉低主余量显示与误触发切号推荐
+
 ## v0.2.12 (2026-12-13)
 - 修复：导入主密码加密的 AI 账号备份文件时出现 platforms 不可迭代报错，并在主密码输入错误后保留密码输入框以便直接重试
 - 修复：导入加密备份时主密码输入框与预览卡片因后台刷新而一闪而逝，同时避免导出弹窗已输入主密码被后台刷新清空
@@ -82,7 +85,3 @@
 
 ## v0.2.3 (2026-12-11)
 - 移除：彻底下线并移除 Gemini Desktop 平台管理模块，避免直连非公开内部接口引发 Google 账号风控隐患
-
-## v0.2.2 (2026-12-11)
-- 优化：Antigravity 后台、前台、智能与全量刷新严格仅执行官方只读配额查询，移除非单卡手动强刷外的模型列表与 Credits 附加会话探测，并按账号复用稳定隔离目录以降低风控风险
-- 优化：Antigravity 与 Gemini Desktop 默认关闭后台全池定时巡检与切回前台自动刷新，开启后也强制单路串行、拉大随机间隔并自动跳过已满额闲置账号

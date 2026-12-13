@@ -61,6 +61,11 @@ function normalizeAGGroupKey(b: AntigravityQuotaBucket): string {
   return k;
 }
 
+function isClaudeAntigravityBucket(b: AntigravityQuotaBucket): boolean {
+  const combined = `${b.group ?? ""} ${b.key ?? ""} ${b.label ?? ""}`.toLowerCase();
+  return combined.includes("claude") || combined.includes("3p") || combined.includes("gpt");
+}
+
 function normalizeAGPeriod(b: AntigravityQuotaBucket): "weekly" | "5h" {
   const p = (b.period ?? "").trim().toLowerCase();
   if (p === "weekly" || p.includes("week")) return "weekly";
@@ -165,9 +170,12 @@ export function getEffectiveAntigravityQuota(
     };
   });
 
+  const nonClaudeItems = items.filter(({ bucket }) => !isClaudeAntigravityBucket(bucket));
+  const summaryItems = nonClaudeItems.length > 0 ? nonClaudeItems : items;
+
   return {
     buckets: items,
-    minPercentage: Math.min(...items.map((x) => x.effective.percentage)),
+    minPercentage: Math.min(...summaryItems.map((x) => x.effective.percentage)),
     anyExpired: items.some((x) => x.effective.expiredReset),
   };
 }

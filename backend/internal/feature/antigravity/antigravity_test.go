@@ -94,8 +94,8 @@ func TestParseCLIUsageAndProjectAccount(t *testing.T) {
 		Quota:             hostenv.MustMarshalJSON(q),
 	}
 	proj := p.ProjectAccount(acc, time.Now().UnixMilli())
-	if proj.PlanLabel != "PRO" || proj.RemainingPct == nil || *proj.RemainingPct != 45 || proj.PrimaryMetric != "72%/45%" {
-		t.Fatalf("unexpected projection: %+v", proj)
+	if proj.PlanLabel != "PRO" || proj.RemainingPct == nil || *proj.RemainingPct != 72 || proj.PrimaryMetric != "72%" {
+		t.Fatalf("unexpected projection (should ignore Claude/3p when Gemini/carbon bucket exists): %+v", proj)
 	}
 	if proj.Title != "dev@gmail.com" || proj.Subtitle != "小呆呆a" {
 		t.Fatalf("expected email-first Title=dev@gmail.com Subtitle=小呆呆a, got title=%q subtitle=%q", proj.Title, proj.Subtitle)
@@ -106,6 +106,71 @@ func TestParseCLIUsageAndProjectAccount(t *testing.T) {
 	noIdentityProj := p.ProjectAccount(spi.StoredAccount{ID: "ag_2", Platform: PlatformID, DisplayName: "FallbackName"}, time.Now().UnixMilli())
 	if noIdentityProj.Title != "FallbackName" || noIdentityProj.Subtitle != "" {
 		t.Fatalf("expected fallback to DisplayName when Identity empty, got title=%q subtitle=%q", noIdentityProj.Title, noIdentityProj.Subtitle)
+	}
+}
+
+func TestTaskbarQuotaAndProjectionIgnoreClaudeWhenGeminiPresent(t *testing.T) {
+	p, _, _ := newTestAntigravityPlugin(t)
+	nowMs := int64(1_800_000_000_000)
+	claudeReset := nowMs + 30*60*1000
+	gemini5hReset := nowMs + 2*60*60*1000
+	geminiWkReset := nowMs + 6*24*60*60*1000
+
+	acc := spi.StoredAccount{
+		ID:       "ag_ultra_1",
+		Platform: PlatformID,
+		Identity: "ultra@outlook.com",
+		Quota: hostenv.MustMarshalJSON(Quota{
+			SubscriptionTier: "ULTRA LITE",
+			Buckets: []QuotaBucket{
+				{Key: "gemini:5h", Group: "gemini", Period: "5h", Label: "Gemini · 5h", Percentage: 100, ResetAt: gemini5hReset},
+				{Key: "gemini:weekly", Group: "gemini", Period: "weekly", Label: "Gemini · Weekly", Percentage: 99, ResetAt: geminiWkReset},
+				{Key: "claude:5h", Group: "claude", Period: "5h", Label: "Claude · 5h", Percentage: 0, ResetAt: claudeReset, Exhausted: true},
+				{Key: "claude:weekly", Group: "claude", Period: "weekly", Label: "Claude · Weekly", Percentage: 12, ResetAt: claudeReset},
+			},
+		}),
+	}
+
+	proj := p.ProjectAccount(acc, nowMs)
+	if proj.PlanLabel != "ULTRA 5X" {
+		t.Fatalf("expected PlanLabel=ULTRA 5X, got %q", proj.PlanLabel)
+	}
+	if proj.PrimaryMetric != "100%/99%" || proj.RemainingPct == nil || *proj.RemainingPct != 99 {
+		t.Fatalf("expected Gemini-only projection 100%%/99%% (remaining=99), got metric=%q remaining=%v", proj.PrimaryMetric, proj.RemainingPct)
+	}
+	if proj.RecommendReason != "5h 100% · 7d 99%" || proj.Score != 99.6 || proj.SecondaryScore != 99 {
+		t.Fatalf("expected Gemini-only score/reason, got score=%v sec=%v reason=%q", proj.Score, proj.SecondaryScore, proj.RecommendReason)
+	}
+	if proj.ResetAtMs != gemini5hReset {
+		t.Fatalf("expected ResetAtMs from Gemini (%d), not Claude (%d), got %d", gemini5hReset, claudeReset, proj.ResetAtMs)
+	}
+
+	tb := p.FormatTaskbarQuota(contract.TaskbarAIPlatformQuota{Platform: PlatformID}, acc, proj, nowMs)
+	if tb.PrimaryLabel != "5h" || tb.PrimaryPct != 100 || tb.PrimaryText != "100%" ||
+		tb.SecondaryLabel != "7d" || tb.SecondaryPct != 99 || tb.SecondaryText != "99%" || tb.HasAlert {
+		t.Fatalf("expected taskbar quota to ignore Claude and stay alert-free, got %+v", tb)
+	}
+
+	// 仅存在 Claude 桶时平滑回退，避免显示 --
+	claudeOnlyAcc := spi.StoredAccount{
+		ID:       "ag_claude_only",
+		Platform: PlatformID,
+		Identity: "claude-only@outlook.com",
+		Quota: hostenv.MustMarshalJSON(Quota{
+			SubscriptionTier: "PRO",
+			Buckets: []QuotaBucket{
+				{Key: "claude:5h", Group: "claude", Period: "5h", Label: "Claude · 5h", Percentage: 40, ResetAt: claudeReset},
+				{Key: "claude:weekly", Group: "claude", Period: "weekly", Label: "Claude · Weekly", Percentage: 10, ResetAt: claudeReset},
+			},
+		}),
+	}
+	claudeOnlyProj := p.ProjectAccount(claudeOnlyAcc, nowMs)
+	if claudeOnlyProj.PrimaryMetric != "40%/10%" || claudeOnlyProj.RemainingPct == nil || *claudeOnlyProj.RemainingPct != 10 {
+		t.Fatalf("expected fallback to Claude buckets when no Gemini buckets exist, got %+v", claudeOnlyProj)
+	}
+	claudeOnlyTB := p.FormatTaskbarQuota(contract.TaskbarAIPlatformQuota{Platform: PlatformID}, claudeOnlyAcc, claudeOnlyProj, nowMs)
+	if claudeOnlyTB.PrimaryPct != 40 || claudeOnlyTB.SecondaryPct != 10 || !claudeOnlyTB.HasAlert {
+		t.Fatalf("expected fallback taskbar quota with alert, got %+v", claudeOnlyTB)
 	}
 }
 

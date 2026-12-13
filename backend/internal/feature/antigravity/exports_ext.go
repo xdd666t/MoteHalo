@@ -251,7 +251,7 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 	if len(q.Buckets) == 0 {
 		return item
 	}
-	min5h, has5h, minWk, hasWk, minAll, _ := effectiveBuckets(q, nowMs)
+	min5h, has5h, minWk, hasWk, minAll, effList := effectiveBuckets(q, nowMs)
 	if has5h || hasWk {
 		if has5h {
 			item.PrimaryLabel = "5h"
@@ -279,21 +279,14 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 		}
 		return item
 	}
-	if minAll >= 0 {
-		effPct := func(b QuotaBucket) int {
-			pct := hostenv.ClampQuotaInt(b.Percentage)
-			if b.ResetAt > 0 && nowMs >= b.ResetAt && (b.Live == nil || !b.Live.AnchorFromReset) {
-				pct = 100
-			}
-			return pct
-		}
-		p0 := effPct(q.Buckets[0])
-		item.PrimaryLabel = shortAGBucketTag(q.Buckets[0])
+	if minAll >= 0 && len(effList) > 0 {
+		p0 := effList[0].Percentage
+		item.PrimaryLabel = shortAGBucketTag(effList[0].Bucket)
 		item.PrimaryPct = p0
 		item.PrimaryText = fmt.Sprintf("%d%%", p0)
-		if len(q.Buckets) >= 2 {
-			p1 := effPct(q.Buckets[1])
-			item.SecondaryLabel = shortAGBucketTag(q.Buckets[1])
+		if len(effList) >= 2 {
+			p1 := effList[1].Percentage
+			item.SecondaryLabel = shortAGBucketTag(effList[1].Bucket)
 			item.SecondaryPct = p1
 			item.SecondaryText = fmt.Sprintf("%d%%", p1)
 		} else {

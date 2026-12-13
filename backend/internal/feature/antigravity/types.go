@@ -298,9 +298,32 @@ func decodeQuota(acc spi.StoredAccount) *Quota {
 	return &q
 }
 
+func isClaudeAGBucket(b QuotaBucket) bool {
+	if bucketPoolKey(b.Group, b.Key) == "claude" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(b.Label), "claude")
+}
+
+// primaryEffectiveBuckets 过滤出用于状态栏、账号摘要与推荐评分的主额度桶：
+// 只要存在非 Claude 桶（如 Gemini），即忽略 Claude 池，避免极小的 Claude 配额拉低整体显示与推荐；
+// 仅当账号不存在任何非 Claude 桶时才回退至全量桶。
+func primaryEffectiveBuckets(eff []effectiveAGBucket) []effectiveAGBucket {
+	nonClaude := make([]effectiveAGBucket, 0, len(eff))
+	for _, eb := range eff {
+		if !isClaudeAGBucket(eb.Bucket) {
+			nonClaude = append(nonClaude, eb)
+		}
+	}
+	if len(nonClaude) > 0 {
+		return nonClaude
+	}
+	return eff
+}
+
 func effectiveBuckets(q *Quota, nowMs int64) (min5h int, has5h bool, minWk int, hasWk bool, minAll int, eff []effectiveAGBucket) {
 	min5h, minWk, minAll = 100, 100, -1
-	eff = computeEffectiveAntigravityBuckets(q, nowMs, false)
+	eff = primaryEffectiveBuckets(computeEffectiveAntigravityBuckets(q, nowMs, false))
 	for _, eb := range eff {
 		pct := eb.Percentage
 		if minAll < 0 || pct < minAll {
@@ -409,25 +432,27 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 				proj.PrimaryMetric = fmt.Sprintf("%d%%/%d%%", min5h, minWk)
 				proj.Score = float64(min5h)*0.6 + float64(minWk)*0.4
 				proj.RecommendReason = fmt.Sprintf("5h %d%% · 7d %d%%", min5h, minWk)
+				proj.SecondaryScore = float64(minWk)
 			} else {
 				proj.PrimaryMetric = fmt.Sprintf("%d%%", minAll)
 				proj.Score = float64(minAll)
 				proj.RecommendReason = fmt.Sprintf("剩余 %d%%", minAll)
+				proj.SecondaryScore = float64(minAll)
 			}
-			claudeMin, hasClaude := minAll, false
-			for _, eb := range effList {
-				if strings.Contains(strings.ToLower(eb.Bucket.Group+" "+eb.Bucket.Key), "claude") {
-					if !hasClaude || eb.Percentage < claudeMin {
-						claudeMin, hasClaude = eb.Percentage, true
-					}
-				}
-			}
-			proj.SecondaryScore = float64(claudeMin)
 		}
-		for _, b := range q.Buckets {
+		for _, eb := range effList {
+			b := eb.Bucket
 			if b.ResetAt > nowMs && (proj.ResetAtMs == 0 || b.ResetAt < proj.ResetAtMs) {
 				proj.ResetAtMs = b.ResetAt
 				proj.ResetHint = hostenv.FormatShortResetDuration(b.ResetAt - nowMs)
+			}
+		}
+		if proj.ResetAtMs == 0 {
+			for _, b := range q.Buckets {
+				if b.ResetAt > nowMs && (proj.ResetAtMs == 0 || b.ResetAt < proj.ResetAtMs) {
+					proj.ResetAtMs = b.ResetAt
+					proj.ResetHint = hostenv.FormatShortResetDuration(b.ResetAt - nowMs)
+				}
 			}
 		}
 	}
