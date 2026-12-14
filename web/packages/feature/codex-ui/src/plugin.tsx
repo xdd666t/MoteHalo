@@ -51,9 +51,8 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
   tokenImportPlaceholder:
     "粘贴 Codex refresh_token / auth.json 内容 / sk- API Key，或 JSON 数组批量导入",
   oauthButtonLabel: "ChatGPT OAuth 浏览器授权",
-  supportsDeviceOAuth: true,
   supportsManualOAuthCallback: true,
-  oauthNote: "优先走本机 loopback 回调；如代理环境受阻，可切换设备码授权或粘贴回调 URL。",
+  oauthNote: "优先走本机 loopback 回调；也可点击「复制授权链接」粘贴到目标浏览器登录，或手动粘贴回调 URL。",
   isolationHint:
     "支持 App / CLI 隔离多开 + 独立 CODEX_HOME + 代理回环桥 + WSL 目录联动；切号停机自动回采最新 Token。",
   supportsCliInstance: true,

@@ -87,6 +87,8 @@ export interface BucketEstimate {
   readonly predictedTotalUsd: number;
   readonly remainingUsd: number;
   readonly observedCostUsd: number;
+  readonly syncedOtherCostUsd?: number;
+  readonly syncedDeviceCount?: number;
   readonly estimatedGapCostUsd?: number;
   readonly estimatedTotalCostUsd?: number;
   readonly observedTokens: number;
@@ -98,6 +100,8 @@ export interface BucketEstimate {
   readonly cleanDeltaFraction?: number;
   readonly cleanObservedCostUsd?: number;
   readonly cleanRequests?: number;
+  readonly totalCleanDeltaFraction?: number;
+  readonly calibratedCycleCount?: number;
   readonly ratioHintSource?: string;
   readonly tierPoolSource?: boolean;
   readonly expectedPacePct?: number;
@@ -163,6 +167,8 @@ export interface AccountUsageSummary {
   readonly cacheHitPercent?: number;
   readonly costUsd: number;
   readonly observedCostUsd?: number;
+  readonly syncedOtherCostUsd?: number;
+  readonly syncedDeviceCount?: number;
   readonly estimatedGapCostUsd?: number;
   readonly estimatedTotalCostUsd?: number;
   readonly hasRemoteGap?: boolean;
@@ -174,6 +180,8 @@ export interface AccountUsageSummary {
   readonly predicted5hUsd: number;
   readonly predictionSource: string;
   readonly predictionConfidence: string;
+  readonly totalCleanDeltaFraction?: number;
+  readonly calibratedCycleCount?: number;
   readonly budgetScopeLabel?: string;
   readonly calibrationNote?: string;
   readonly buckets?: readonly BucketEstimate[];
@@ -278,6 +286,8 @@ export interface UsageDashboardResult {
   readonly cacheHitPercent?: number;
   readonly costUsd?: number;
   readonly observedCostUsd?: number;
+  readonly syncedOtherCostUsd?: number;
+  readonly syncedDeviceCount?: number;
   readonly estimatedGapCostUsd?: number;
   readonly estimatedTotalCostUsd?: number;
   readonly hasRemoteGap?: boolean;
@@ -300,7 +310,65 @@ export interface UsageDashboardResult {
   readonly dailyBurnCredits?: number;
   readonly estDaysLeft?: number;
   readonly creditsLedger?: readonly CreditsDeltaEntry[];
+  readonly weeklyHistory?: readonly WeeklyBudgetHistoryEntry[];
+  readonly officialShifts?: readonly OfficialQuotaShiftEvent[];
   readonly extra?: Record<string, unknown>;
+}
+
+export interface WeeklyBudgetHistoryEntry {
+  readonly id: string;
+  readonly platform: string;
+  readonly accountKey: string;
+  readonly bucketKey: string;
+  readonly poolKey?: string;
+  readonly label?: string;
+  readonly tier?: string;
+  readonly pricingMode?: string;
+  readonly cycleStartMs: number;
+  readonly resetTimeMs: number;
+  readonly impliedBudgetUsd: number;
+  readonly finalBudgetUsd: number;
+  readonly baselineBeforeUsd?: number;
+  readonly shiftKind?: string;
+  readonly shiftPct?: number;
+  readonly cleanCostUsd: number;
+  readonly cleanDeltaFraction: number;
+  readonly cleanRequests: number;
+  readonly cleanSegments: number;
+  readonly observedLocalUsd: number;
+  readonly syncedOtherUsd?: number;
+  readonly estimatedGapUsd?: number;
+  readonly hasRemoteGap?: boolean;
+  readonly confidence: string;
+  readonly updatedAt: number;
+}
+
+export interface OfficialQuotaShiftEvent {
+  readonly id: string;
+  readonly platform: string;
+  readonly accountKey: string;
+  readonly bucketKey: string;
+  readonly poolKey?: string;
+  readonly label?: string;
+  readonly tier?: string;
+  readonly pricingMode?: string;
+  readonly cycleStartMs: number;
+  readonly resetTimeMs: number;
+  readonly detectedAtMs: number;
+  readonly kind: "shrink" | "expand" | string;
+  readonly baselineBeforeUsd: number;
+  readonly newBudgetUsd: number;
+  readonly shiftPct: number;
+  readonly cleanDeltaFraction: number;
+  readonly cleanRequests: number;
+  readonly evidence?: string;
+}
+
+export interface WeeklyBudgetHistoryResult {
+  readonly platform: string;
+  readonly accountKey: string;
+  readonly entries: readonly WeeklyBudgetHistoryEntry[];
+  readonly officialShifts: readonly OfficialQuotaShiftEvent[];
 }
 
 export interface UsageEventsQuery {

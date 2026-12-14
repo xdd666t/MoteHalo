@@ -55,30 +55,36 @@ func TestCodexWeeklyEstimate(t *testing.T) {
 	p := New()
 	p.calibrator = usage.NewQuotaCalibrator("")
 	now := time.Now().UnixMilli()
+	resetAt := now + 3*86400000
+	cycStart := resetAt - codexSevenDaysMs
 	acc := spi.StoredAccount{
 		ID: "test", Identity: "team@example.test",
 		Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}),
 		Quota: hostenv.MustMarshalJSON(Quota{
-			WeeklyPresent: true, WeeklyPercentage: 90, WeeklyResetAt: now + 3*86400000, UpdatedAt: now,
+			WeeklyPresent: true, WeeklyPercentage: 90, WeeklyResetAt: resetAt, UpdatedAt: now,
 		}),
 	}
 	var events []spi.UsageEvent
 	for i := range 10 {
-		events = append(events, spi.UsageEvent{AccountEmail: acc.Identity, TimestampMs: now - 10000 + int64(i), Model: "gpt-6.3-astra", OutputTokens: 50000, Status: "success"})
+		events = append(events, spi.UsageEvent{
+			ID: fmt.Sprintf("ev-%d", i), AccountEmail: acc.Identity,
+			TimestampMs: cycStart + int64(i+1)*60_000, Model: "gpt-6.3-astra", OutputTokens: 50000, Status: "success",
+		})
 	}
 	summary := func(n int) spi.AccountUsageSummary {
 		return p.BuildAccountUsageSummary(t.Context(), acc, events[:n], p.PricingRates(), "standard", now)
 	}
-	if s := summary(1); s.MetricMode != "usd_budget" || s.PredictedWeeklyUsd != 20 || s.EstimatedTotalCostUsd != 2 || s.EstimatedGapCostUsd != 0 {
-		t.Errorf("first sample: %s budget %v total %v gap %v", s.MetricMode, s.PredictedWeeklyUsd, s.EstimatedTotalCostUsd, s.EstimatedGapCostUsd)
+	// 单次极低样本不强行用 $2 / 10% = $20 冒充周额
+	if s := summary(1); s.MetricMode != "usd_spent_only" || s.EstimatedGapCostUsd != 0 {
+		t.Errorf("single-request cold start should stay honest usd_spent_only: %+v", s)
 	}
-	if s := summary(10); s.PredictionSource != "calibrated" || s.PredictedWeeklyUsd != 200 || s.ObservedCostUsd != 20 {
+	if s := summary(10); s.PredictionSource != "calibrated" || s.PredictedWeeklyUsd < 190 || s.PredictedWeeklyUsd > 220 || s.ObservedCostUsd != 20 {
 		t.Errorf("weekly %v (%s), observed %v", s.PredictedWeeklyUsd, s.PredictionSource, s.ObservedCostUsd)
 	}
 	for i := range events {
 		events[i].OutputTokens *= 2
 	}
-	if s := summary(10); s.PredictedWeeklyUsd != 400 || s.ObservedCostUsd != 40 {
+	if s := summary(10); s.PredictionSource != "calibrated" || s.PredictedWeeklyUsd < 350 || s.ObservedCostUsd != 40 {
 		t.Errorf("weekly estimate did not follow increased local usage: %v", s.PredictedWeeklyUsd)
 	}
 }

@@ -610,11 +610,17 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             partitionKey={partitionKey}
             onChangePartitionKey={setPartitionKey}
             activeOAuth={activeOAuth}
-            onStartOAuth={async (p, mode, extra) => {
+            onStartOAuth={async (p, mode, extra, options) => {
               try {
                 const sess = await startOAuth(p, { mode, extra });
                 setLocalSession(sess);
-                if (sess.authUrl && !sess.builtinWindow && sess.mode !== "qr" && !sess.authUrl.startsWith("data:image/")) {
+                if (
+                  options?.autoOpenBrowser !== false &&
+                  sess.authUrl &&
+                  !sess.builtinWindow &&
+                  sess.mode !== "qr" &&
+                  !sess.authUrl.startsWith("data:image/")
+                ) {
                   await env.backend.call("host.openExternal", { url: sess.authUrl }).catch(() => {});
                 }
                 return sess;
@@ -640,8 +646,10 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             }}
             onOpenExternal={(url) => void env.backend.call("host.openExternal", { url }).catch(() => {})}
             onCopyText={(text, lbl) => {
-              void env.backend.call("host.writeClipboard", { text }).catch(() => {});
-              showMoteToast(`已复制${lbl || ""}`);
+              void env.backend
+                .call("host.writeClipboard", { text })
+                .then(() => showMoteToast(`已复制${lbl || ""}`))
+                .catch(() => showMoteToast("复制失败"));
             }}
             onClose={onClose}
           />

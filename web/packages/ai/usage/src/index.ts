@@ -7,5 +7,6 @@ export * from "./UsageCharts";
 export * from "./UsageOverviewTab";
 export * from "./UsageEventsTab";
 export * from "./UsageQuotaPricingTab";
+export * from "./UsageWeeklyHistoryTab";
 export * from "./PlatformUsageView";
 export * from "./PlatformUsageWindowApp";

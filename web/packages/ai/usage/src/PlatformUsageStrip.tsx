@@ -307,14 +307,18 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
   const rangeShort = summary?.activeRangeLabel || formatUsagePresetShortLabel(activePreset);
   const rangeTitle = formatUsagePresetTitle(activePreset);
   const observedCostUsd = summary?.observedCostUsd ?? summary?.costUsd ?? 0;
+  const syncedOtherCostUsd = !isCustomRange ? (summary?.syncedOtherCostUsd ?? 0) : 0;
+  const syncedDeviceCount = !isCustomRange ? (summary?.syncedDeviceCount ?? 0) : 0;
   const gapCostUsd = !isCustomRange ? (summary?.estimatedGapCostUsd ?? 0) : 0;
+  const hasSyncedOther = !isCustomRange && syncedOtherCostUsd > 0;
   const hasGap = !isCustomRange && gapCostUsd > 0;
-  const displayCostUsd = hasGap
-    ? (summary?.estimatedTotalCostUsd ?? observedCostUsd + gapCostUsd)
+  const hasMultiPart = hasGap || hasSyncedOther;
+  const displayCostUsd = hasMultiPart
+    ? (summary?.estimatedTotalCostUsd ?? observedCostUsd + syncedOtherCostUsd + gapCostUsd)
     : (summary?.costUsd ?? 0);
   const hasTokenUsage = Boolean(summary && summary.requestCount > 0);
   const hasOfficialSpend = summary?.officialCostUsd != null && summary.officialCostUsd > 0;
-  const hasUsage = hasTokenUsage || hasOfficialSpend || hasGap;
+  const hasUsage = hasTokenUsage || hasOfficialSpend || hasMultiPart;
   const fallbackBudget = plugin?.usagePriorBudgetFallback?.(tier) ?? genericPriorBudgetFallback(tier);
   const predictedBudget = summary?.predictedWeeklyUsd ?? fallbackBudget;
   const remainingBudget = summary?.remainingWeeklyUsd ?? predictedBudget;
@@ -400,12 +404,12 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
       ) : null}
 
       <div className="flex flex-col gap-1">
-        {hasGap && summary ? (
+        {hasMultiPart && summary ? (
           <>
             <TooltipMetricRow
               label="本轮综合估算"
-              value={`≈${formatUsageMoney(displayCostUsd, currency, fxRate)}`}
-              sub="含跨端/历史断层"
+              value={`${hasGap ? "≈" : ""}${formatUsageMoney(displayCostUsd, currency, fxRate)}`}
+              sub={hasGap && hasSyncedOther ? "含他机同步与断档" : hasSyncedOther ? "含他机同步" : "含跨端断档弥补"}
             />
             <TooltipMetricRow
               label="本机实测"
@@ -416,12 +420,22 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
                   : "0 次本地记录"
               }
             />
-            <TooltipMetricRow
-              label="跨端/历史断层估算"
-              value={formatUsageMoney(gapCostUsd, currency, fxRate)}
-              valueColor="var(--mote-warning)"
-              sub={summary.gapRatioPct ? `占 ${summary.gapRatioPct.toFixed(0)}%` : undefined}
-            />
+            {hasSyncedOther && (
+              <TooltipMetricRow
+                label="他机同步"
+                value={formatUsageMoney(syncedOtherCostUsd, currency, fxRate)}
+                valueColor="var(--mote-accent)"
+                sub={syncedDeviceCount > 0 ? `${syncedDeviceCount} 台已同步设备` : "云端账本拼合"}
+              />
+            )}
+            {hasGap && (
+              <TooltipMetricRow
+                label="断档弥补"
+                value={formatUsageMoney(gapCostUsd, currency, fxRate)}
+                valueColor="var(--mote-warning)"
+                sub={summary.gapRatioPct ? `占 ${summary.gapRatioPct.toFixed(0)}%` : undefined}
+              />
+            )}
           </>
         ) : hasUsage && summary ? (
           <TooltipMetricRow
@@ -527,14 +541,14 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
                 </span>
               )}
             </>
-          ) : hasGap || !hasUsage ? (
+          ) : !hasUsage ? (
             <span
               className="truncate font-mono text-[10px] leading-none tabular-nums"
               style={{ color: "var(--mote-text-tertiary)" }}
             >
               {spentOnly
-                ? `${periodLabel} ${formatUsageMoney(hasGap ? displayCostUsd : 0, currency, fxRate)}`
-                : `本轮 ${formatUsageMoney(hasGap ? displayCostUsd : 0, currency, fxRate)} · ${periodLabel} ${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`}
+                ? `${periodLabel} ${formatUsageMoney(0, currency, fxRate)}`
+                : `本轮 ${formatUsageMoney(0, currency, fxRate)} · ${periodLabel} ${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`}
             </span>
           ) : (
             <>

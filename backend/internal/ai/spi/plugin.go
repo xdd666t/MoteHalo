@@ -335,9 +335,36 @@ type UsageRecoveryCapable interface {
 	RebuildUsageCalibration(ctx context.Context, accs []StoredAccount, events []UsageEvent, rates []PricingRate, pricingMode string, nowMs int64) int
 }
 
-// UsageCalibrationCapable 允许平台在加密备份与云同步时导出/导入纯数值预算校准记忆。
+// UsageCalibrationCapable 允许平台在加密备份与云同步时导出/导入纯数值预算校准数据包，并支持周额历史查询与单号重置。
 type UsageCalibrationCapable interface {
 	FlushUsageCalibration()
-	ExportUsageCalibration() []PortableCalibrationMemory
-	ImportUsageCalibration(items []PortableCalibrationMemory, mode string) int
+	ExportUsageCalibrationBundle() PortableCalibrationBundle
+	ImportUsageCalibrationBundle(bundle PortableCalibrationBundle, mode string) int
+	GetWeeklyBudgetHistory(accountKey string) WeeklyBudgetHistoryResult
+	ResetAccountCalibration(accountKey string) int
+}
+
+// TokenKeepaliveStatus 描述单次后台 OAuth 令牌保活尝试的结果状态。
+type TokenKeepaliveStatus string
+
+const (
+	TokenKeepaliveUnchanged TokenKeepaliveStatus = "unchanged"
+	TokenKeepaliveUpdated   TokenKeepaliveStatus = "updated"
+	TokenKeepaliveDeferred  TokenKeepaliveStatus = "deferred"
+)
+
+// TokenKeepaliveResult 描述单账号后台令牌保活执行结果（零平台硬编码）。
+type TokenKeepaliveResult struct {
+	Status       TokenKeepaliveStatus
+	Mutation     AccountMutation
+	HasMutation  bool
+	BackoffAfter time.Duration // 可选自定义失败退避时长（<=0 时采用默认 15 分钟）
+	Detail       string
+}
+
+// TokenKeepaliveCapable 允许支持 OAuth 令牌续期的平台接入后台静默保活（TokenKeeper）。
+// 未实现该接口的平台绝不会产生任何后台令牌刷新请求。
+type TokenKeepaliveCapable interface {
+	IsTokenKeepaliveDue(ctx context.Context, acc StoredAccount, nowMs int64) bool
+	KeepaliveToken(ctx context.Context, acc StoredAccount, isActive bool, nowMs int64) (TokenKeepaliveResult, error)
 }

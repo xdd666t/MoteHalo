@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
-import { PlatformUsageStrip, PlatformUsageView, PlatformUsageWindowApp, buildPlatformUsageWindowURL } from "../index";
+import {
+  PlatformUsageStrip,
+  PlatformUsageView,
+  PlatformUsageWindowApp,
+  UsageQuotaPricingTab,
+  UsageWeeklyHistoryTab,
+  buildPlatformUsageWindowURL,
+} from "../index";
 
 afterEach(() => {
   cleanup();
@@ -230,12 +237,9 @@ describe("@mote/ai-usage", () => {
     );
     const stripEl = screen.getByTestId("alpha-usage-strip-u1");
     const gapText = stripEl.textContent ?? "";
-    expect(gapText).toContain("本轮 $324.00");
+    expect(gapText).toContain("$324.00");
     expect(gapText).not.toContain("≈$324.00");
-    expect(gapText).toContain("· 周额 ~$600");
-    const gapSpan = screen.getByText("本轮 $324.00 · 周额 ~$600");
-    expect(gapSpan.className).toContain("text-[10px]");
-    expect(gapSpan.className).not.toContain("font-semibold");
+    expect(gapText).toContain("/ ~$600");
 
     // 实测校准与双窗比例推导均显示 ≈ 前缀
     rerender(
@@ -483,5 +487,239 @@ describe("@mote/ai-usage", () => {
     const calledMethods = call.mock.calls.map((c) => c[0]);
     expect(calledMethods).not.toContain("ai.getOverview");
     expect(calledMethods.filter((m) => m === "ai.getUsageDashboard").length).toBe(1);
+  });
+
+  it("renders weekly history trend chart, official shift alerts, and per-cycle table", () => {
+    const now = Date.now();
+    const weekMs = 7 * 24 * 3600 * 1000;
+    const onChangeAccount = vi.fn();
+    render(
+      <UsageWeeklyHistoryTab
+        entries={[
+          {
+            id: "h2",
+            platform: "alpha",
+            accountKey: "alice@example.com",
+            bucketKey: "7d",
+            label: "7 天窗口",
+            tier: "TEAM",
+            pricingMode: "standard",
+            cycleStartMs: now - weekMs,
+            resetTimeMs: now,
+            impliedBudgetUsd: 100,
+            finalBudgetUsd: 108,
+            baselineBeforeUsd: 200,
+            shiftKind: "shrink",
+            shiftPct: -50,
+            cleanCostUsd: 25,
+            cleanDeltaFraction: 0.25,
+            cleanRequests: 25,
+            cleanSegments: 4,
+            observedLocalUsd: 15,
+            syncedOtherUsd: 10,
+            estimatedGapUsd: 0,
+            confidence: "high",
+            updatedAt: now,
+          },
+          {
+            id: "h1",
+            platform: "alpha",
+            accountKey: "alice@example.com",
+            bucketKey: "7d",
+            label: "7 天窗口",
+            tier: "TEAM",
+            pricingMode: "standard",
+            cycleStartMs: now - 2 * weekMs,
+            resetTimeMs: now - weekMs,
+            impliedBudgetUsd: 200,
+            finalBudgetUsd: 200,
+            cleanCostUsd: 80,
+            cleanDeltaFraction: 0.4,
+            cleanRequests: 30,
+            cleanSegments: 6,
+            observedLocalUsd: 80,
+            confidence: "high",
+            updatedAt: now - weekMs,
+          },
+        ]}
+        officialShifts={[
+          {
+            id: "shift|h2",
+            platform: "alpha",
+            accountKey: "alice@example.com",
+            bucketKey: "7d",
+            tier: "TEAM",
+            pricingMode: "standard",
+            cycleStartMs: now - weekMs,
+            resetTimeMs: now,
+            detectedAtMs: now,
+            kind: "shrink",
+            baselineBeforeUsd: 200,
+            newBudgetUsd: 100,
+            shiftPct: -50,
+            cleanDeltaFraction: 0.25,
+            cleanRequests: 25,
+            evidence: "同套餐实测疑似缩水（纯净覆盖 25.0% · 25 次请求）",
+          },
+        ]}
+        availableAccounts={["alice@example.com"]}
+        accountEmail="alice@example.com"
+        currency="USD"
+        fxRate={1}
+        privacyMode={false}
+        onChangeAccount={onChangeAccount}
+      />,
+    );
+
+    expect(screen.getByTestId("usage-weekly-history-tab")).toBeTruthy();
+    expect(screen.getByTestId("weekly-history-trend-chart")).toBeTruthy();
+    expect(screen.getByTestId("weekly-history-shifts").textContent).toContain("疑似官方缩水");
+    expect(screen.getByTestId("official-shift-item-shrink").textContent).toContain("-50.0%");
+    expect(screen.getByTestId("weekly-history-table").textContent).toContain("缩水 -50.0%");
+  });
+
+  it("renders three-part spend breakdown and two-step calibration reset in quota tab", () => {
+    const onReset = vi.fn();
+    render(
+      <UsageQuotaPricingTab
+        buckets={[
+          {
+            bucketKey: "7d",
+            poolKey: "main",
+            period: "weekly",
+            label: "7 天窗口",
+            remainingFraction: 0.45,
+            cycleStartMs: Date.now() - 3600_000,
+            resetTimeMs: Date.now() + 86400_000,
+            predictedTotalUsd: 200,
+            remainingUsd: 90,
+            observedCostUsd: 30,
+            syncedOtherCostUsd: 50,
+            syncedDeviceCount: 1,
+            estimatedGapCostUsd: 30,
+            estimatedTotalCostUsd: 110,
+            observedTokens: 500_000,
+            observedRequests: 12,
+            cleanDeltaFraction: 0.15,
+            cleanSegmentCount: 3,
+            cleanObservedCostUsd: 30,
+            cleanRequests: 12,
+            totalCleanDeltaFraction: 1.4,
+            calibratedCycleCount: 3,
+            confidence: "high",
+            source: "calibrated",
+            hasRemoteGap: true,
+          },
+        ]}
+        smartRefresh={null}
+        pricing={null}
+        refreshingPricing={false}
+        currency="USD"
+        fxRate={1}
+        pricingMode="standard"
+        privacyMode={false}
+        canResetCalibration
+        onResetCalibration={onReset}
+        onRefreshPricing={vi.fn()}
+        onChangePricingMode={vi.fn()}
+      />,
+    );
+
+    const gapBar = screen.getByTestId("usage-estimate-gap-7d").textContent ?? "";
+    expect(gapBar).toContain("本机实测 $30.00");
+    expect(gapBar).toContain("他机同步 $50.00 (1台)");
+    expect(gapBar).toContain("断档弥补 $30.00");
+
+    const resetBtn = screen.getByTestId("usage-reset-calibration-btn");
+    fireEvent.click(resetBtn);
+    expect(onReset).not.toHaveBeenCalled();
+    expect(resetBtn.textContent).toContain("确认重置记忆");
+    fireEvent.click(resetBtn);
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("switches to weekly_history tab in PlatformUsageView and persists activeTab", async () => {
+    window.localStorage?.clear?.();
+    const call = vi.fn(async (method: string, params: Record<string, unknown>) => {
+      if (method === "ai.getAccountUsagePref") {
+        return {
+          platform: "alpha",
+          accountKey: String(params.accountKey ?? "all"),
+          preset: "weeklyQuota",
+          activeTab: "overview",
+          heatmapMetric: "tokens",
+          updatedAt: 1,
+        };
+      }
+      if (method === "ai.setAccountUsagePref") {
+        return { ...params, preset: "weeklyQuota", heatmapMetric: "tokens", updatedAt: Date.now() };
+      }
+      if (method === "ai.getUsageDashboard") {
+        return {
+          platform: "alpha",
+          capabilities: {
+            platform: "alpha",
+            mode: "token_full",
+            sourceKind: "local",
+            sourceLabel: "DB",
+            hasCacheMetrics: true,
+            hasLatencyMetrics: false,
+            hasErrorEvents: true,
+            hasBucketPrediction: true,
+            hasPricingTable: true,
+            hasSmartRefresh: false,
+            canManualSync: true,
+            dataSourceHint: "",
+          },
+          updatedAtMs: 1,
+          preset: "weeklyQuota",
+          rangeStartMs: 1,
+          rangeEndMs: 2,
+          rangeStatus: "active",
+          selectedAccount: "alice@example.com",
+          availableAccounts: ["alice@example.com"],
+          hasUnattributed: false,
+          totalRequests: 5,
+          successCount: 5,
+          errorCount: 0,
+          recordedCount: 0,
+          retryErrorCount: 0,
+          totalTokens: 1000,
+          inputTokens: 800,
+          cacheReadTokens: 0,
+          outputTokens: 200,
+          thinkingTokens: 0,
+          pricedCount: 5,
+          cacheSavingsUsd: 0,
+          currency: "USD",
+          fxRate: 1,
+          pricingMode: "standard",
+          series: [],
+          heatmap: [],
+          models: [],
+          weeklyHistory: [],
+          officialShifts: [],
+        };
+      }
+      return {};
+    });
+    const env = {
+      backend: { call, subscribe: vi.fn(() => () => {}), close: vi.fn() },
+    } as unknown as AppEnvironment;
+
+    render(
+      <PlatformUsageView platform="alpha" env={env} initialAccountKey="alice@example.com" onClose={vi.fn()} />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("platform-usage-tab-weekly_history")).toBeTruthy();
+    });
+    fireEvent.click(screen.getByTestId("platform-usage-tab-weekly_history"));
+    await waitFor(() => {
+      expect(screen.getByTestId("usage-weekly-history-tab")).toBeTruthy();
+      expect(call).toHaveBeenCalledWith(
+        "ai.setAccountUsagePref",
+        expect.objectContaining({ platform: "alpha", accountKey: "alice@example.com", activeTab: "weekly_history" }),
+      );
+    });
   });
 });

@@ -436,8 +436,8 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 	}
 	if p.calibrator != nil {
 		in := usage.QuotaBucketInput{
-			HistoryID: "workbuddy::" + key + "::cycle", TierPoolKey: workBuddyTierPoolKey(tier),
-			BucketKey: "workbuddy:cycle", PoolKey: "workbuddy",
+			HistoryID: "workbuddy::" + key + "::cycle", Platform: PlatformID, AccountKey: key, Tier: tier, PricingMode: pricingMode,
+			TierPoolKey: workBuddyTierPoolKey(tier), BucketKey: "workbuddy:cycle", PoolKey: "workbuddy",
 			Period: "monthly", Label: "WorkBuddy · 积分包折算", RemainingFraction: remFrac,
 			ResetTimeMs: resetAt, WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: workBuddyPriorBudgetUsd(tier),
 		}
@@ -490,8 +490,8 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 	}
 	st := usage.AggregateEventsForAccount(res.Events, key, win.StartMs, nowMs, p.PricingRates(), pricingMode, nil)
 	p.calibrator.ObserveAndEstimate(usage.QuotaBucketInput{
-		HistoryID: "workbuddy::" + key + "::cycle", TierPoolKey: workBuddyTierPoolKey(q.PlanBadge),
-		BucketKey: "workbuddy:cycle", PoolKey: "workbuddy",
+		HistoryID: "workbuddy::" + key + "::cycle", Platform: PlatformID, AccountKey: key, Tier: q.PlanBadge, PricingMode: pricingMode,
+		TierPoolKey: workBuddyTierPoolKey(q.PlanBadge), BucketKey: "workbuddy:cycle", PoolKey: "workbuddy",
 		Period: "monthly", Label: "WorkBuddy · 积分包折算", RemainingFraction: remFrac,
 		ResetTimeMs: q.NextExpiryAt, WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: workBuddyPriorBudgetUsd(q.PlanBadge),
 	}, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
@@ -549,9 +549,9 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 		key := p.UsageAccountKey(acc)
 		remFrac := math.Max(0, math.Min(1, (totCr-usedCr)/totCr))
 		in := usage.QuotaBucketInput{
-			HistoryID: "workbuddy::" + key + "::cycle", TierPoolKey: workBuddyTierPoolKey(q.PlanBadge),
-			BucketKey: "workbuddy:cycle", PoolKey: "workbuddy", Period: "monthly", Label: "WorkBuddy · 积分包折算",
-			RemainingFraction: remFrac, ResetTimeMs: q.NextExpiryAt, WindowMs: usage.DefaultMonthSpanMs,
+			HistoryID: "workbuddy::" + key + "::cycle", Platform: PlatformID, AccountKey: key, Tier: q.PlanBadge, PricingMode: pricingMode,
+			TierPoolKey: workBuddyTierPoolKey(q.PlanBadge), BucketKey: "workbuddy:cycle", PoolKey: "workbuddy", Period: "monthly",
+			Label: "WorkBuddy · 积分包折算", RemainingFraction: remFrac, ResetTimeMs: q.NextExpiryAt, WindowMs: usage.DefaultMonthSpanMs,
 			PriorBudgetUsd: workBuddyPriorBudgetUsd(q.PlanBadge),
 		}
 		est := p.calibrator.ReevaluateCycleCheckpoints(in, func(sMs, eMs int64) (float64, int64, int, int) {
@@ -565,18 +565,21 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 	return calibrated
 }
 
-func (p *Plugin) ExportUsageCalibration() []spi.PortableCalibrationMemory {
-	if p.calibrator == nil {
-		return nil
-	}
-	return p.calibrator.ExportPortableMemories(PlatformID)
+func (p *Plugin) ExportUsageCalibrationBundle() spi.PortableCalibrationBundle {
+	if p.calibrator == nil { return spi.PortableCalibrationBundle{} }
+	return p.calibrator.ExportPortableBundle(PlatformID)
 }
-
-func (p *Plugin) ImportUsageCalibration(items []spi.PortableCalibrationMemory, mode string) int {
-	if p.calibrator == nil {
-		return 0
-	}
-	return p.calibrator.ImportPortableMemories(items, mode)
+func (p *Plugin) ImportUsageCalibrationBundle(b spi.PortableCalibrationBundle, mode string) int {
+	if p.calibrator == nil { return 0 }
+	return p.calibrator.ImportPortableBundle(b, mode)
+}
+func (p *Plugin) GetWeeklyBudgetHistory(k string) spi.WeeklyBudgetHistoryResult {
+	if p.calibrator == nil { return spi.WeeklyBudgetHistoryResult{Platform: PlatformID, AccountKey: spi.NonEmptyOr(k, "all")} }
+	return p.calibrator.GetWeeklyBudgetHistory(PlatformID, k)
+}
+func (p *Plugin) ResetAccountCalibration(k string) int {
+	if p.calibrator == nil { return 0 }
+	return p.calibrator.ResetAccountCalibration(PlatformID, k)
 }
 func (p *Plugin) CreditsLedger(_ context.Context, _ string) []spi.CreditsDeltaEntry { return nil }
 func (p *Plugin) SmartRefreshTelemetry() *spi.SmartRefreshStatus                    { return nil }

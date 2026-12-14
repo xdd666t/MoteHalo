@@ -1,5 +1,5 @@
-import React from "react";
-import { Gauge, RefreshCw, Settings2, ShieldCheck, Sparkles } from "lucide-react";
+import React, { useState } from "react";
+import { Gauge, RefreshCw, RotateCcw, Settings2, ShieldCheck, Sparkles } from "lucide-react";
 import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
 import {
   formatBucketCalibrationEvidence,
@@ -31,6 +31,9 @@ export interface UsageQuotaPricingTabProps {
   readonly onRefreshPricing: () => void;
   readonly onChangePricingMode: (mode: "standard" | "promo") => void;
   readonly onOpenSettings?: () => void;
+  readonly canResetCalibration?: boolean;
+  readonly resettingCalibration?: boolean;
+  readonly onResetCalibration?: () => void;
 }
 
 const ProfileLabels: Readonly<Record<string, string>> = {
@@ -55,7 +58,12 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
   onRefreshPricing,
   onChangePricingMode,
   onOpenSettings,
+  canResetCalibration = false,
+  resettingCalibration = false,
+  onResetCalibration,
 }) => {
+  // @ephemeral-state: 二次点击防误触确认态，关闭弹窗即复位
+  const [confirmReset, setConfirmReset] = useState(false);
   const drop5hRatio =
     smartRefresh && smartRefresh.threshold5hPct > 0
       ? Math.min(100, Math.round((smartRefresh.estDrop5hPct / smartRefresh.threshold5hPct) * 100))
@@ -75,16 +83,38 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
           border: "1px solid var(--usage-card-border, var(--mote-border))",
         }}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles size={14} style={{ color: "var(--usage-primary, var(--mote-accent))" }} />
             <span className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
               {sectionTitle}
             </span>
           </div>
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            融合实测检查点分段校准与套餐先验兜底
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              多周期累计纯净实测 · 自动隔离跨机断档
+            </span>
+            {canResetCalibration && onResetCalibration && (
+              <MoteButton
+                size="sm"
+                variant={confirmReset ? "danger" : "secondary"}
+                data-testid="usage-reset-calibration-btn"
+                disabled={resettingCalibration}
+                icon={<RotateCcw size={12} className={resettingCalibration ? "animate-spin" : ""} />}
+                onClick={() => {
+                  if (!confirmReset) {
+                    setConfirmReset(true);
+                    return;
+                  }
+                  setConfirmReset(false);
+                  onResetCalibration();
+                }}
+                onBlur={() => setConfirmReset(false)}
+              >
+                {resettingCalibration ? "重置中..." : confirmReset ? "确认重置记忆？" : "重置本号校准"}
+              </MoteButton>
+            )}
+          </div>
         </div>
 
         {buckets.length === 0 ? (
@@ -166,12 +196,13 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                     </div>
                     <div className="text-right">
                       <div style={{ color: "var(--mote-text-tertiary)" }}>
-                        {(b.estimatedGapCostUsd ?? 0) > 0 ? "本轮综合估算" : "本轮已观测"}
+                        {(b.estimatedGapCostUsd ?? 0) > 0 || (b.syncedOtherCostUsd ?? 0) > 0 ? "本轮综合估算" : "本轮已观测"}
                       </div>
                       <div style={{ color: "var(--mote-text-secondary)" }}>
-                        {(b.estimatedGapCostUsd ?? 0) > 0
-                          ? `≈${formatUsageMoney(
-                              b.estimatedTotalCostUsd ?? b.observedCostUsd + (b.estimatedGapCostUsd ?? 0),
+                        {(b.estimatedGapCostUsd ?? 0) > 0 || (b.syncedOtherCostUsd ?? 0) > 0
+                          ? `${(b.estimatedGapCostUsd ?? 0) > 0 ? "≈" : ""}${formatUsageMoney(
+                              b.estimatedTotalCostUsd ??
+                                b.observedCostUsd + (b.syncedOtherCostUsd ?? 0) + (b.estimatedGapCostUsd ?? 0),
                               currency,
                               fxRate,
                             )}`
@@ -180,10 +211,10 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                     </div>
                   </div>
 
-                  {(b.estimatedGapCostUsd ?? 0) > 0 && (
+                  {((b.estimatedGapCostUsd ?? 0) > 0 || (b.syncedOtherCostUsd ?? 0) > 0) && (
                     <div
                       data-testid={`usage-estimate-gap-${b.bucketKey}`}
-                      className="flex flex-wrap items-center justify-between gap-1 rounded-[8px] px-2.5 py-1 text-[11px] tabular-nums"
+                      className="flex flex-wrap items-center justify-between gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] tabular-nums"
                       style={{
                         backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
                         color: "var(--mote-text-secondary)",
@@ -191,9 +222,17 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                       }}
                     >
                       <span>本机实测 {formatUsageMoney(b.observedCostUsd, currency, fxRate)}</span>
-                      <span style={{ color: "var(--mote-warning)" }}>
-                        断层估算 {formatUsageMoney(b.estimatedGapCostUsd, currency, fxRate)}
-                      </span>
+                      {(b.syncedOtherCostUsd ?? 0) > 0 && (
+                        <span style={{ color: "var(--mote-accent)" }}>
+                          他机同步 {formatUsageMoney(b.syncedOtherCostUsd, currency, fxRate)}
+                          {(b.syncedDeviceCount ?? 0) > 0 ? ` (${b.syncedDeviceCount}台)` : ""}
+                        </span>
+                      )}
+                      {(b.estimatedGapCostUsd ?? 0) > 0 && (
+                        <span style={{ color: "var(--mote-warning)" }}>
+                          断档弥补 {formatUsageMoney(b.estimatedGapCostUsd, currency, fxRate)}
+                        </span>
+                      )}
                     </div>
                   )}
 

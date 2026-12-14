@@ -2,6 +2,7 @@ package codex
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,44 +15,67 @@ import (
 	"mote/backend/internal/core/foundation"
 )
 
-func TestCodexWeeklyRatio(t *testing.T) {
+func TestCodexWeeklyRatioAndConvergence(t *testing.T) {
 	p := New()
 	p.calibrator = usage.NewQuotaCalibrator("")
 	now := time.Now().UnixMilli()
-	for _, tc := range []struct {
-		remaining         int
-		cost, total, left float64
-	}{
-		{85, 17.24, 114.93, 97.69}, {93, 2.11, 30.14, 28.03}, {99, 0.12, 12, 11.88}, {0, 15, 15, 0},
-	} {
-		q := Quota{WeeklyPresent: true, WeeklyPercentage: tc.remaining, WeeklyResetAt: now + 86400000, UpdatedAt: now}
-		acc := spi.StoredAccount{Identity: "test@example.test", Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}), Quota: hostenv.MustMarshalJSON(q)}
-		events := []spi.UsageEvent{
-			{AccountEmail: acc.Identity, TimestampMs: now - 5000, InputTokens: 1, CostUsd: &tc.cost},
-			{AccountEmail: "other", TimestampMs: now - 4000, InputTokens: 1, CostUsd: &tc.cost},
-			{AccountEmail: acc.Identity, TimestampMs: now - codexSevenDaysMs, InputTokens: 1, CostUsd: &tc.cost},
-		}
-		s := p.BuildAccountUsageSummary(t.Context(), acc, events, p.PricingRates(), "standard", now)
-		if s.PredictedWeeklyUsd != tc.total || s.RemainingWeeklyUsd != tc.left || s.MetricMode != "usd_budget" || s.EstimatedGapCostUsd != 0 || s.Buckets[0].PredictedTotalUsd != tc.total {
-			t.Errorf("remaining %d: got %v / %v, mode %s, gap %v", tc.remaining, s.RemainingWeeklyUsd, s.PredictedWeeklyUsd, s.MetricMode, s.EstimatedGapCostUsd)
-		}
+	resetAt := now + 5*24*3600*1000
+	cycStart := resetAt - codexSevenDaysMs
+
+	// 100% 满额起点到 80% 剩余（消耗 20%），本机 10 笔请求共 $40 => 真实周额约 $200
+	q := Quota{WeeklyPresent: true, WeeklyPercentage: 80, WeeklyUsedPercent: 20, WeeklyResetAt: resetAt, UpdatedAt: now}
+	acc := spi.StoredAccount{Identity: "test@example.test", Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}), Quota: hostenv.MustMarshalJSON(q)}
+	events := make([]spi.UsageEvent, 0, 12)
+	each := 4.0
+	for i := range 10 {
+		events = append(events, spi.UsageEvent{
+			ID:           fmt.Sprintf("ev-%d", i),
+			AccountEmail: acc.Identity,
+			TimestampMs:  cycStart + int64(i+1)*60_000,
+			InputTokens:  1000,
+			CostUsd:      &each,
+		})
+	}
+	// 其他账号与上周期旧事件必须被排除
+	otherCost := 99.0
+	events = append(events,
+		spi.UsageEvent{ID: "other", AccountEmail: "other", TimestampMs: now - 4000, InputTokens: 1000, CostUsd: &otherCost},
+		spi.UsageEvent{ID: "stale", AccountEmail: acc.Identity, TimestampMs: cycStart - 1000, InputTokens: 1000, CostUsd: &otherCost},
+	)
+
+	s := p.BuildAccountUsageSummary(t.Context(), acc, events, p.PricingRates(), "standard", now)
+	if s.MetricMode != "usd_budget" || s.PredictionSource != "calibrated" {
+		t.Fatalf("expected calibrated usd_budget, got mode=%s src=%s pred=%.2f", s.MetricMode, s.PredictionSource, s.PredictedWeeklyUsd)
+	}
+	if math.Abs(s.PredictedWeeklyUsd-200) > 6 {
+		t.Fatalf("expected predicted weekly near $200, got %.2f", s.PredictedWeeklyUsd)
+	}
+	if math.Abs(s.RemainingWeeklyUsd-s.PredictedWeeklyUsd*0.80) > 0.05 {
+		t.Fatalf("remaining mismatch: rem=%.2f pred=%.2f", s.RemainingWeeklyUsd, s.PredictedWeeklyUsd)
+	}
+	if s.EstimatedGapCostUsd != 0 {
+		t.Fatalf("expected zero gap on clean single-pc cycle, got %.2f", s.EstimatedGapCostUsd)
 	}
 }
 
-func TestCodexWeeklyFractionalQuota(t *testing.T) {
+func TestCodexWeeklyColdStartHidesGuessedPrior(t *testing.T) {
 	p := New()
 	p.calibrator = usage.NewQuotaCalibrator("")
 	used := 0.25
 	q := normalizeQuota(&usageResponse{RateLimit: &rateLimitInfo{SecondaryWindow: &windowInfo{UsedPercent: &used}}})
-	acc := spi.StoredAccount{Identity: "test@example.test", Quota: hostenv.MustMarshalJSON(q)}
-	ev := spi.UsageEvent{AccountEmail: acc.Identity, TimestampMs: q.UpdatedAt - 1, Model: "gpt-6.3-astra", OutputTokens: 6250}
+	acc := spi.StoredAccount{Identity: "test@example.test", Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}), Quota: hostenv.MustMarshalJSON(q)}
+	ev := spi.UsageEvent{ID: "tiny-1", AccountEmail: acc.Identity, TimestampMs: q.UpdatedAt - 1000, Model: "gpt-6.3-astra", OutputTokens: 6250}
 	s := p.BuildAccountUsageSummary(t.Context(), acc, []spi.UsageEvent{ev}, p.PricingRates(), "standard", q.UpdatedAt)
-	if s.PredictedWeeklyUsd != 100 || s.RemainingWeeklyUsd != 99.75 {
-		t.Fatalf("fraction lost: %v / %v", s.RemainingWeeklyUsd, s.PredictedWeeklyUsd)
+	// 极小单次样本（0.25% / 1 req）绝不拿硬编码先验或单点噪声冒充周总额
+	if s.MetricMode != "usd_spent_only" || s.PredictionSource != "prior" {
+		t.Fatalf("expected honest usd_spent_only on tiny cold start, got mode=%s src=%s pred=%.2f", s.MetricMode, s.PredictionSource, s.PredictedWeeklyUsd)
+	}
+	if s.EstimatedGapCostUsd != 0 {
+		t.Fatalf("expected zero fabricated gap on cold start prior, got %.2f", s.EstimatedGapCostUsd)
 	}
 }
 
-func TestCodexWeeklyRollout(t *testing.T) {
+func TestCodexWeeklyRolloutStreamAndHomeToOfficeGap(t *testing.T) {
 	home := t.TempDir()
 	p := New()
 	rt, err := runtime.NewRuntimeWithHome(home, foundation.AppPaths{DataDir: home}, nil, nil, nil, nil, p)
@@ -59,68 +83,94 @@ func TestCodexWeeklyRollout(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rt.Close()
+
 	now := time.Now().Truncate(time.Second)
 	reset := now.Add(72 * time.Hour).Unix()
-	q := Quota{WeeklyPresent: true, WeeklyPercentage: 90, WeeklyResetAt: reset * 1000, UpdatedAt: now.Add(-time.Minute).UnixMilli()}
-	acc, _, err := rt.Repo.UpsertAccount(t.Context(), spi.UpsertAccountCmd{Platform: PlatformID, Identity: "test@example.test", Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}), Quota: hostenv.MustMarshalJSON(q), SetActive: true})
+	// 场景：家里电脑已用掉 40%（本地无日志），换到公司电脑后 Mote 远端快照仍停留在 60% 剩余（40% 已用），
+	// 随后用户在公司电脑跑了多笔会话请求，rollout JSONL 内置 rate_limits 忠实记录了 40% -> 45% -> 50% -> 55% 的连续变化，
+	// 每 5% 消耗 $10（真实周额 $200）。最后 1 笔 $2 在读数之后无新读数。
+	q := Quota{WeeklyPresent: true, WeeklyPercentage: 60, WeeklyUsedPercent: 40, WeeklyResetAt: reset * 1000, UpdatedAt: now.Add(-10 * time.Minute).UnixMilli()}
+	acc, _, err := rt.Repo.UpsertAccount(t.Context(), spi.UpsertAccountCmd{
+		Platform: PlatformID, Identity: "test@example.test",
+		Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}),
+		Quota:   hostenv.MustMarshalJSON(q), SetActive: true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(home, ".codex", "sessions")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write := func(name string, seconds, tokens, used int, resetAt int64) {
-		ts := now.Add(-time.Duration(seconds) * time.Second).Format(time.RFC3339)
-		data := fmt.Sprintf(`{"type":"session_meta","timestamp":"%s","payload":{"id":"%s","model":"gpt-6.3-astra"}}
-{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"output_tokens":%d}},"rate_limits":{"limit_id":"codex","secondary":{"used_percent":%d,"window_minutes":10080,"resets_at":%d}}}}
-`, ts, name, ts, tokens, used, resetAt)
-		if err := os.WriteFile(filepath.Join(dir, "rollout-"+name+".jsonl"), []byte(data), 0600); err != nil {
-			t.Fatal(err)
-		}
+
+	// gpt-6.3-astra output = $40 / 1M => 250,000 output tokens = $10; 50,000 = $2
+	sessionLines := fmt.Sprintf(`{"type":"session_meta","timestamp":"%s","payload":{"id":"office-s1","model":"gpt-6.3-astra"}}
+{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"output_tokens":50000}},"rate_limits":{"limit_id":"codex","secondary":{"used_percent":41,"window_minutes":10080,"resets_at":%d}}}}
+{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"output_tokens":250000}},"rate_limits":{"limit_id":"codex","secondary":{"used_percent":45,"window_minutes":10080,"resets_at":%d}}}}
+{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"output_tokens":500000}},"rate_limits":{"limit_id":"codex","secondary":{"used_percent":50,"window_minutes":10080,"resets_at":%d}}}}
+{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"output_tokens":750000}},"rate_limits":{"limit_id":"codex","secondary":{"used_percent":55,"window_minutes":10080,"resets_at":%d}}}}
+{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"output_tokens":800000}},"rate_limits":{"limit_id":"codex","secondary":{"used_percent":99,"window_minutes":10080,"resets_at":%d}}}}
+`,
+		now.Add(-5*time.Minute).Format(time.RFC3339),
+		now.Add(-4*time.Minute).Format(time.RFC3339), reset,
+		now.Add(-3*time.Minute).Format(time.RFC3339), reset,
+		now.Add(-2*time.Minute).Format(time.RFC3339), reset,
+		now.Add(-1*time.Minute).Format(time.RFC3339), reset,
+		now.Add(-10*time.Second).Format(time.RFC3339), reset+86400, // 不同 reset 必须忽略其百分比
+	)
+	if err := os.WriteFile(filepath.Join(dir, "rollout-office-s1.jsonl"), []byte(sessionLines), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	write("old", 120, 200000, 8, reset)
-	write("latest", 30, 175000, 15, reset)
-	write("later", 10, 25000, 60, reset+86400)
-	// $15 / 15% = $100. The last request adds $1 but its percentage belongs to a different reset.
+
 	raw, changed := p.ProjectLiveQuota(t.Context(), acc, now.UnixMilli())
 	if !changed {
 		t.Fatal("missing live estimate")
 	}
 	acc.Quota = raw
 	live := decodeQuota(acc)
-	if live.WeeklyLive == nil || live.WeeklyLive.BudgetUsd != 100 || live.WeeklyPercentage != 84 || live.WeeklyRemotePercentage == nil || *live.WeeklyRemotePercentage != 90 {
-		t.Errorf("projected %d, live %+v", live.WeeklyPercentage, live.WeeklyLive)
+	if live.WeeklyLive == nil || math.Abs(live.WeeklyLive.BudgetUsd-200) > 8 || live.WeeklyPercentage != 44 {
+		t.Fatalf("expected budget ~$200 and live remaining 44%% (55%% + $2/$200 = 56%%), got pct=%d live=%+v", live.WeeklyPercentage, live.WeeklyLive)
 	}
+
 	result, err := p.ScanOrFetchEvents(t.Context(), spi.UsageScanReq{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	summary := p.BuildAccountUsageSummary(t.Context(), acc, result.Events, p.PricingRates(), "standard", now.UnixMilli())
-	if summary.PredictedWeeklyUsd != 100 || summary.RemainingWeeklyUsd != 84 || summary.ObservedCostUsd != 16 {
-		t.Errorf("summary %v / %v, spent %v", summary.RemainingWeeklyUsd, summary.PredictedWeeklyUsd, summary.ObservedCostUsd)
+	// 本机实测 = $32（其中 $30 对应 40%->55% 的 15%，$2 在读数之后），家里断档 40% ≈ $80，综合已用 ≈ $112，预测周额 ≈ $200
+	if summary.ObservedCostUsd != 32 {
+		t.Fatalf("expected local observed $32, got %.2f", summary.ObservedCostUsd)
 	}
-	// 用旧格式缓存模拟升级，补读周窗后再次从磁盘加载，账号归属按每次扫描结果判定。
+	if math.Abs(summary.PredictedWeeklyUsd-200) > 8 {
+		t.Fatalf("expected calibrated weekly budget near $200 (not poisoned by home gap), got %.2f", summary.PredictedWeeklyUsd)
+	}
+	if !summary.HasRemoteGap || math.Abs(summary.EstimatedGapCostUsd-80) > 6 {
+		t.Fatalf("expected home-pc gap compensated near $80, got hasGap=%v gap=%.2f", summary.HasRemoteGap, summary.EstimatedGapCostUsd)
+	}
+	if math.Abs(summary.EstimatedTotalCostUsd-112) > 6 {
+		t.Fatalf("expected total cycle cost ~$112 ($32 local + $80 gap), got %.2f", summary.EstimatedTotalCostUsd)
+	}
+
+	// 验证旧版缓存（WeeklyStreamV2=false）升级时会自动补读全部周窗轨迹
 	cache := filepath.Dir(p.scanner.cachePath)
 	scanner := newRolloutScanner(cache)
-	if len(scanner.files) != 3 {
-		t.Fatalf("expected 3 persisted sessions, got %d", len(scanner.files))
+	if len(scanner.files) != 1 {
+		t.Fatalf("expected 1 persisted session, got %d", len(scanner.files))
 	}
 	for k, file := range scanner.files {
-		file.WeeklyScanned, file.Weekly = false, nil
+		file.WeeklyStreamV2, file.WeeklySamples, file.Weekly = false, nil, nil
 		scanner.files[k] = file
 	}
 	scanner.saveCacheSnapshot(scanner.files)
-	for range 2 {
-		check := New()
-		check.scanner = newRolloutScanner(cache)
-		events := check.scanner.ScanWithBoundRoots(t.Context(), nil, []boundRolloutRoot{{Dir: filepath.Dir(dir), AccountKey: acc.Identity}}, false)
-		if _, used := check.weeklyReading(&q, acc.Identity, events, q.UpdatedAt, now.UnixMilli()); used != 15 {
-			t.Errorf("weekly sample not restored: %v", used)
-		}
-		if _, used := check.weeklyReading(&q, "other", events, q.UpdatedAt, now.UnixMilli()); used != 10 {
-			t.Errorf("weekly sample leaked across accounts: %v", used)
-		}
+
+	reloaded := New()
+	reloaded.scanner = newRolloutScanner(cache)
+	events := reloaded.scanner.ScanWithBoundRoots(t.Context(), nil, []boundRolloutRoot{{Dir: filepath.Dir(dir), AccountKey: acc.Identity}}, false)
+	if _, used := reloaded.weeklyReading(&q, acc.Identity, events, q.UpdatedAt, now.UnixMilli()); used != 55 {
+		t.Fatalf("weekly stream not restored after cache upgrade: got %v", used)
+	}
+	if _, used := reloaded.weeklyReading(&q, "other", events, q.UpdatedAt, now.UnixMilli()); used != 40 {
+		t.Fatalf("weekly sample leaked across accounts: %v", used)
 	}
 }
 
@@ -131,8 +181,8 @@ func TestCodexWeeklyResetAndNoDrop(t *testing.T) {
 	acc := spi.StoredAccount{Identity: "test@example.test"}
 	cost := 5.0
 	events := []spi.UsageEvent{
-		{AccountEmail: acc.Identity, TimestampMs: now - 5000, InputTokens: 1, CostUsd: &cost},
-		{AccountEmail: acc.Identity, TimestampMs: now - 100, InputTokens: 1, CostUsd: &cost},
+		{ID: "e1", AccountEmail: acc.Identity, TimestampMs: now - 5000, InputTokens: 1, CostUsd: &cost},
+		{ID: "e2", AccountEmail: acc.Identity, TimestampMs: now - 100, InputTokens: 1, CostUsd: &cost},
 	}
 	for _, q := range []Quota{
 		{WeeklyPresent: true, WeeklyPercentage: 70, WeeklyResetAt: now - 1000, UpdatedAt: now - 2000},
@@ -140,21 +190,8 @@ func TestCodexWeeklyResetAndNoDrop(t *testing.T) {
 	} {
 		acc.Quota = hostenv.MustMarshalJSON(q)
 		s := p.BuildAccountUsageSummary(t.Context(), acc, events, p.PricingRates(), "standard", now)
-		if s.MetricMode != "usd_spent_only" || s.EstimatedTotalCostUsd != 5 || s.PredictionSource == "calibrated" {
-			t.Fatalf("stale or zero denominator: %+v", s)
+		if s.MetricMode != "usd_spent_only" || s.PredictionSource == "calibrated" {
+			t.Fatalf("stale or zero denominator should stay usd_spent_only: %+v", s)
 		}
-	}
-}
-
-func TestCodexWeeklyMissingHistory(t *testing.T) {
-	p := New()
-	p.calibrator = usage.NewQuotaCalibrator("")
-	now := time.Now().UnixMilli()
-	in := usage.QuotaBucketInput{HistoryID: "codex:7d:test", RemainingFraction: 0.9, ResetTimeMs: now + 86400000, WindowMs: codexSevenDaysMs, PriorBudgetUsd: 240}
-	p.calibrator.ObserveAndEstimate(in, 0, 0, 0, 0, now-10000)
-	in.RemainingFraction = 0.8
-	b := p.estimateWeekly(in, 20, 10000, 10, 0, now)
-	if b.PredictedTotalUsd != 200 || b.CleanSegmentCount != 1 || b.EstimatedGapCostUsd != 20 || b.ObservedCostUsd != 20 {
-		t.Fatalf("expected $20 / 10%% from the measured interval, got %+v", b)
 	}
 }

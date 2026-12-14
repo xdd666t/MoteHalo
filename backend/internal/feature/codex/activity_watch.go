@@ -253,10 +253,10 @@ func (p *Plugin) PrewarmCandidate(ctx context.Context, acc spi.StoredAccount, no
 	if strings.TrimSpace(creds.AccessToken) != "" && expSec > nowSec+codexPrewarmTokenLeadSec {
 		return spi.AccountMutation{}, false, nil
 	}
-	refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken)
+	refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
 	if err != nil {
 		class, reauth, revoked, friendly := classifyAuthError(errCode, err.Error())
-		if class != authErrTransient || reauth || revoked {
+		if class != authErrTransient && class != authErrReused {
 			p.recordAuthError(ctx, acc, pl, friendly, reauth, revoked)
 		}
 		return spi.AccountMutation{}, false, fmt.Errorf("预热刷新 Codex Token 失败: %s", friendly)

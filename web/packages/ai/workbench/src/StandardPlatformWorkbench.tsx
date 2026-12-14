@@ -278,9 +278,13 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
 
   const handleReauth = (accId: string) => {
     openDialog({ kind: "import", platform: cleanPlatform, initialTab: "oauth" });
-    void startOAuth(cleanPlatform, { mode: "browser", reauthAccountId: accId })
-      .then((sess) => { if (sess?.authUrl && !sess.builtinWindow && sess.mode !== "qr" && !sess.authUrl.startsWith("data:image/")) openExternal(sess.authUrl); })
-      .catch(() => {});
+    void startOAuth(cleanPlatform, {
+      mode: "browser",
+      reauthAccountId: accId,
+      extra: { useBuiltinWindow: false },
+    }).catch((err) => {
+      showMoteToast(err instanceof Error ? err.message : "启动重新授权失败");
+    });
   };
 
   const handleSwitch = async (id: string) => {

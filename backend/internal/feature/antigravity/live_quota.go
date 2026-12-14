@@ -114,18 +114,18 @@ func agPairRatioKey(tier, pool string) string {
 	return PlatformID + "::" + t + "::" + strings.ToLower(strings.TrimSpace(pool))
 }
 
-func resolveAGCrossWindow(cal *usage.QuotaCalibrator, key, tier, pool, period string) (float64, string) {
+func resolveAGCrossWindow(cal *usage.QuotaCalibrator, key, tier, pricingMode, pool, period string) (float64, string) {
 	if cal == nil || pool == "" {
 		return 0, ""
 	}
 	pairKey := agPairRatioKey(tier, pool)
 	if period == "5h" {
-		if bud, src, ok := cal.ResolveCrossWindowBudget(key+"::"+pool+":weekly", agTierPoolKey(tier, "weekly", pool), pairKey, true); ok {
+		if bud, src, ok := cal.ResolveCrossWindowBudgetScoped(key+"::"+pool+":weekly", tier, pricingMode, agTierPoolKey(tier, "weekly", pool), pairKey, true); ok {
 			return bud, src
 		}
 		return 0, ""
 	}
-	if bud, src, ok := cal.ResolveCrossWindowBudget(key+"::"+pool+":5h", agTierPoolKey(tier, "5h", pool), pairKey, false); ok {
+	if bud, src, ok := cal.ResolveCrossWindowBudgetScoped(key+"::"+pool+":5h", tier, pricingMode, agTierPoolKey(tier, "5h", pool), pairKey, false); ok {
 		return bud, src
 	}
 	return 0, ""
@@ -204,13 +204,16 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, prev
 		} else {
 			anyAnchorChanged = true
 		}
-		crossBud, crossSrc := resolveAGCrossWindow(p.calibrator, key, tier, pool, period)
+		normTier := normalizeSubscriptionTier(tier)
+		firstEv := agFirstPoolEventMs(mine, pool, cycStart, obsAtMs)
+		crossBud, crossSrc := resolveAGCrossWindow(p.calibrator, key, normTier, pricingMode, pool, period)
 		in := usage.QuotaBucketInput{
-			HistoryID: key + "::" + b.Key, TierPoolKey: agTierPoolKey(tier, period, pool),
+			HistoryID: key + "::" + b.Key, Platform: PlatformID, AccountKey: key,
+			Tier: normTier, PricingMode: pricingMode, TierPoolKey: agTierPoolKey(tier, period, pool),
 			BucketKey: b.Key, PoolKey: pool, Period: period, Label: b.Label,
 			RemainingFraction: nextFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs,
 			PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
-			CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
+			FirstLocalEventMs: firstEv, CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
 		}
 
 		suppressed := false
@@ -360,13 +363,19 @@ func (p *Plugin) ProjectLiveQuota(ctx context.Context, acc spi.StoredAccount, no
 				return eventPoolKey(ev.Model) == pool
 			}, cycStart, anchorAt)
 		}
-		crossBud, crossSrc := resolveAGCrossWindow(p.calibrator, key, tier, pool, period)
+		normTier := normalizeSubscriptionTier(tier)
+		var firstEv int64
+		if !anchorFromReset {
+			firstEv = agFirstPoolEventMs(mine, pool, cycStart, anchorAt)
+		}
+		crossBud, crossSrc := resolveAGCrossWindow(p.calibrator, key, normTier, pricingMode, pool, period)
 		in := usage.QuotaBucketInput{
-			HistoryID: key + "::" + b.Key, TierPoolKey: agTierPoolKey(tier, period, pool),
+			HistoryID: key + "::" + b.Key, Platform: PlatformID, AccountKey: key,
+			Tier: normTier, PricingMode: pricingMode, TierPoolKey: agTierPoolKey(tier, period, pool),
 			BucketKey: b.Key, PoolKey: pool, Period: period, Label: b.Label,
 			RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs,
 			PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
-			CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
+			FirstLocalEventMs: firstEv, CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
 		}
 		budUsd, budSrc, budConf := p.calibrator.ResolveBudgetForMode(in, cycCost, cycTok, cycReqs, cycUnp, anchorAt, budgetMode)
 

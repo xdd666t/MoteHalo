@@ -150,9 +150,10 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		Subtitle:        "MiniMax Code 国内 (CN) / 国际 (EN) PKCE 设备码登录、套餐积分监控、每日签到与 MINIMAX_DATA_DIR 隔离多开",
 		Order:           110,
 		DefaultPinned:   false,
-		SupportsOAuth:   true,
-		SupportsCheckin: true,
-		SupportsMulti:   true,
+		SupportsOAuth:          true,
+		SupportsCheckin:        true,
+		SupportsMulti:          true,
+		SupportsTokenKeepalive: true,
 		Partitions: []spi.PathKeySpec{
 			{Key: PartitionCN, Label: "国内区 (CN)"},
 			{Key: PartitionEN, Label: "国际区 (EN)"},

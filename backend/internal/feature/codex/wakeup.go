@@ -298,7 +298,8 @@ func (p *Plugin) wakeupSingleAccount(
 	credsDirty := false
 
 	if (creds.AccessToken == "" || isJWTExpired(creds.AccessToken)) && creds.RefreshToken != "" && !officialUsing {
-		refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken)
+		origCreds := creds
+		refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
 		if err != nil {
 			class, reauth, revoked, friendly := classifyAuthError(errCode, err.Error())
 			if class == authErrReused {
@@ -309,15 +310,15 @@ func (p *Plugin) wakeupSingleAccount(
 					err = nil
 				}
 			}
-			if err != nil && (reauth || creds.AccessToken == "") {
+			if err != nil && (reauth || class == authErrReused || creds.AccessToken == "") {
 				p.recordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
 				return finish(friendly)
 			}
 		} else {
 			creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-			pl.TokenGeneration++
-			pl.TokenUpdatedAt = time.Now().Unix()
-			credsDirty = true
+			acc, pl, creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, acc, origCreds, pl, creds, time.Now().Unix())
+			p.writeBackLocalAuthIfMatchingAndIdle(ctx, acc, origCreds, pl, creds)
+			credsDirty = false
 		}
 	}
 	if strings.TrimSpace(creds.AccessToken) == "" {
@@ -336,16 +337,17 @@ func (p *Plugin) wakeupSingleAccount(
 			reply, statusCode, retryAfter, err = p.sendWakeupResponsesRequest(ctx, acc.ID, creds.AccessToken, accountHeader, model, effort, prompt)
 		}
 		if err != nil && statusCode == http.StatusUnauthorized && !officialUsing {
-			refreshed, errCode, refErr := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken)
+			origCreds := creds
+			refreshed, errCode, refErr := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
 			if refErr != nil {
 				_, reauth, revoked, friendly := classifyAuthError(errCode, refErr.Error())
 				p.recordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
 				return finish(friendly)
 			}
 			creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-			pl.TokenGeneration++
-			pl.TokenUpdatedAt = time.Now().Unix()
-			credsDirty = true
+			acc, pl, creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, acc, origCreds, pl, creds, time.Now().Unix())
+			p.writeBackLocalAuthIfMatchingAndIdle(ctx, acc, origCreds, pl, creds)
+			credsDirty = false
 			accountHeader = spi.NonEmptyOr(pl.AccountID, ExtractIdentity(creds.IDToken, creds.AccessToken).AccountID)
 			reply, statusCode, retryAfter, err = p.sendWakeupResponsesRequest(ctx, acc.ID, creds.AccessToken, accountHeader, model, effort, prompt)
 		}

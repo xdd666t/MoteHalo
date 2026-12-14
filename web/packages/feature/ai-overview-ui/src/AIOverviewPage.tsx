@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useAppEnvironment, useTraceString } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
+import { MoteConfirmDialog, showMoteToast } from "@mote/core-design-system";
 import { useOptionalMoteNavigation } from "@mote/core-navigation";
 import {
   AITraceKeys,
@@ -58,6 +58,8 @@ const AIOverviewPageContent: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useTraceString(AITraceKeys.aiOverviewSearchQuery);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // @ephemeral-state: 重启客户端二次确认瞬态弹窗状态，不持久化
+  const [restartConfirmPlatform, setRestartConfirmPlatform] = useState<string | null>(null);
 
   useEffect(() => {
     if (!overview && !loadingOverview) {
@@ -240,11 +242,7 @@ const AIOverviewPageContent: React.FC = () => {
                 : undefined;
               void refreshAll(p, visibleKeys);
             }}
-            onRestartClient={(p) =>
-              void restartClient(p)
-                .then(() => showMoteToast("已重启客户端"))
-                .catch((e) => showMoteToast(e instanceof Error ? e.message : "重启失败"))
-            }
+            onRestartClient={(p) => setRestartConfirmPlatform(p)}
             onImportLocal={(p) => void handleImportLocal(p)}
             onOpenImport={(p) => openDialog({ kind: "import", platform: p, initialTab: "file" })}
             onCheckinAllPlatform={(p) => void handleCheckinAll(p)}
@@ -303,6 +301,26 @@ const AIOverviewPageContent: React.FC = () => {
           />
         )}
       </div>
+      {restartConfirmPlatform && (
+        <MoteConfirmDialog
+          open
+          title={`重启 ${
+            overview?.platforms.find((c) => c.descriptor.id === restartConfirmPlatform)?.descriptor
+              .displayName ?? restartConfirmPlatform
+          } 客户端`}
+          description="将关闭当前正在运行的客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？"
+          confirmLabel="确认重启"
+          danger
+          onCancel={() => setRestartConfirmPlatform(null)}
+          onConfirm={() => {
+            const target = restartConfirmPlatform;
+            setRestartConfirmPlatform(null);
+            void restartClient(target)
+              .then(() => showMoteToast("已重启客户端"))
+              .catch((e) => showMoteToast(e instanceof Error ? e.message : "重启失败"));
+          }}
+        />
+      )}
     </div>
   );
 };

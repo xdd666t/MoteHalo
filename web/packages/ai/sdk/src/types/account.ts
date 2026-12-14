@@ -42,6 +42,7 @@ export interface PlatformDescriptor {
   readonly supportsMulti: boolean;
   readonly supportsWakeup: boolean;
   readonly supportsTaskResume?: boolean;
+  readonly supportsTokenKeepalive?: boolean;
   readonly autoSwitchUnsupported?: boolean;
   readonly defaultAutoRefreshDisabled?: boolean;
   readonly defaultPollingOffInHybrid?: boolean;

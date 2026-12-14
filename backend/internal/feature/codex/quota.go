@@ -60,7 +60,8 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 	credsDirty := false
 
 	if (creds.AccessToken == "" || isJWTExpired(creds.AccessToken)) && creds.RefreshToken != "" && !officialUsing {
-		refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken)
+		origCreds := creds
+		refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
 		if err != nil {
 			class, reauth, revoked, friendly := classifyAuthError(errCode, err.Error())
 			if class == authErrReused {
@@ -72,15 +73,16 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 				}
 			}
 			if err != nil {
-				if reauth || creds.AccessToken == "" {
+				canReuseAT := creds.AccessToken != "" && !isJWTExpired(creds.AccessToken) && class != authErrRevoked
+				if !canReuseAT && (reauth || class == authErrReused || creds.AccessToken == "") {
 					p.recordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
 					return spi.AccountMutation{}, err
 				}
 			}
 		} else {
 			creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-			pl.TokenGeneration++
-			pl.TokenUpdatedAt = time.Now().Unix()
+			acc, pl, creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, acc, origCreds, pl, creds, time.Now().Unix())
+			p.writeBackLocalAuthIfMatchingAndIdle(ctx, acc, origCreds, pl, creds)
 			credsDirty = true
 		}
 	}
@@ -90,7 +92,12 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 	if errors.Is(err, errDeviceRestricted) {
 		pl.DeviceRestricted = true
 		pl.DeviceRestrictedReason = codexDeviceLimitMsg
-		return spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(codexDeviceLimitMsg)}, err
+		mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(codexDeviceLimitMsg)}
+		if credsDirty {
+			sealed := p.sealCredentials(creds)
+			mut.CredentialsSealed = &sealed
+		}
+		return mut, err
 	}
 	if err != nil && statusCode == http.StatusUnauthorized && creds.RefreshToken != "" {
 		if synced, changed := p.syncAccountFromLocalAuthority(ctx, acc); changed {
@@ -100,7 +107,8 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 			quota, planType, statusCode, retryAfter, err = p.fetchUsage(ctx, pl, creds.AccessToken, accountHeader)
 		}
 		if err != nil && statusCode == http.StatusUnauthorized && !officialUsing {
-			refreshed, errCode, refErr := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken)
+			origCreds := creds
+			refreshed, errCode, refErr := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
 			if refErr != nil {
 				class, reauth, revoked, friendly := classifyAuthError(errCode, refErr.Error())
 				if class == authErrReused {
@@ -119,8 +127,8 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 				}
 			} else {
 				creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-				pl.TokenGeneration++
-				pl.TokenUpdatedAt = time.Now().Unix()
+				acc, pl, creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, acc, origCreds, pl, creds, time.Now().Unix())
+				p.writeBackLocalAuthIfMatchingAndIdle(ctx, acc, origCreds, pl, creds)
 				credsDirty = true
 				accountHeader = spi.NonEmptyOr(pl.AccountID, ExtractIdentity(creds.IDToken, creds.AccessToken).AccountID)
 				quota, planType, statusCode, retryAfter, err = p.fetchUsage(ctx, pl, creds.AccessToken, accountHeader)
@@ -134,7 +142,12 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 	if errors.Is(err, errDeviceRestricted) {
 		pl.DeviceRestricted = true
 		pl.DeviceRestrictedReason = codexDeviceLimitMsg
-		return spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(codexDeviceLimitMsg)}, err
+		mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(codexDeviceLimitMsg)}
+		if credsDirty {
+			sealed := p.sealCredentials(creds)
+			mut.CredentialsSealed = &sealed
+		}
+		return mut, err
 	}
 	if err != nil {
 		if statusCode == http.StatusTooManyRequests && p.svc.Host != nil {
@@ -145,7 +158,12 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 			reauth = true
 		}
 		p.recordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
-		return spi.AccountMutation{}, err
+		mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(logging.RedactSecrets(friendly))}
+		if credsDirty {
+			sealed := p.sealCredentials(creds)
+			mut.CredentialsSealed = &sealed
+		}
+		return mut, err
 	}
 
 	nowMs := time.Now().UnixMilli()

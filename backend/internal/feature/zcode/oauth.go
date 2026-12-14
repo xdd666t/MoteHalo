@@ -139,7 +139,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 	if wantBuiltin {
 		view.Mode = "webview"
 		view.BuiltinWindow = true
-		view.CallbackHint = fmt.Sprintf("已在内置独立窗口打开 ZCode (%s) 登录页，登录成功后将自动拦截 zcode:// 回调并同步账号；如遇异常可点击“外部浏览器打开”后手动粘贴回调链接。", providerDisplayName(provider))
+		view.CallbackHint = fmt.Sprintf("已在内置独立窗口打开 ZCode (%s) 登录页，登录成功后将自动拦截 zcode:// 回调并同步账号；如遇异常可点击上方「复制授权链接」到外部浏览器登录后手动粘贴回调链接。", providerDisplayName(provider))
 	}
 
 	bgCtx := context.Background()

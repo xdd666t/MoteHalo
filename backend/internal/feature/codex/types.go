@@ -247,9 +247,10 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		SupportsOAuth:   true,
 		SupportsUsage:   true,
 		SupportsLive:    true,
-		SupportsWakeup:     true,
-		SupportsMulti:      true,
-		SupportsTaskResume: true,
+		SupportsWakeup:         true,
+		SupportsMulti:          true,
+		SupportsTaskResume:     true,
+		SupportsTokenKeepalive: true,
 		QuotaStrategySettingKeys: []string{"refreshPlanFilter", "smartRefresh"},
 		PathKeys: []spi.PathKeySpec{
 			{Key: "codex", Label: "Codex Desktop / CLI 路径"},

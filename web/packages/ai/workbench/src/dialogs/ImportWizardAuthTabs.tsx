@@ -1,16 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
   Copy,
   ExternalLink,
   Globe,
-  KeyRound,
   Loader2,
   XCircle,
 } from "lucide-react";
 import { MoteButton, MoteInput } from "@mote/core-design-system";
 import { getAIPlatformPlugin, type OAuthSessionView } from "@mote/ai-sdk";
+
+export interface StartOAuthOptions {
+  readonly autoOpenBrowser?: boolean;
+}
 
 export interface ImportWizardOAuthTabProps {
   readonly open: boolean;
@@ -22,6 +25,7 @@ export interface ImportWizardOAuthTabProps {
     platform: string,
     mode: string,
     extra?: Record<string, unknown>,
+    options?: StartOAuthOptions,
   ) => Promise<OAuthSessionView | null>;
   readonly onSubmitOAuthCallback: (platform: string, loginId: string, callbackUrl: string) => Promise<boolean>;
   readonly onCancelOAuth: (loginId: string) => Promise<void>;
@@ -43,20 +47,60 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
   onCopyText,
   onClose,
 }) => {
+  // @ephemeral-state: 手动回调 URL 草稿输入，关闭弹窗即丢弃
   const [callbackUrl, setCallbackUrl] = useState("");
+  // @ephemeral-state: 回调提交中加载瞬态
   const [submitting, setSubmitting] = useState(false);
+  // @ephemeral-state: 平台内 OAuth 子模式选择瞬态
   const [oauthModeOverride, setOAuthModeOverride] = useState("");
+  // @ephemeral-state: 平台内 OAuth 附加参数瞬态
   const [oauthExtra, setOAuthExtra] = useState<Record<string, unknown>>({});
+  // @ephemeral-state: 发起 OAuth / 复制链接按钮防重复点击加载瞬态
+  const [startingAction, setStartingAction] = useState<null | "open" | "copy">(null);
+  const sessionConfigRef = useRef<{ loginId: string; configKey: string } | null>(null);
 
   const plugin = getAIPlatformPlugin(platform);
   const label = plugin?.displayName ?? platform;
+  const effectiveMode = oauthModeOverride || "browser";
+  const isQrMode = effectiveMode === "qr" || effectiveMode.endsWith("_qr");
+  const configKey = JSON.stringify({
+    platform,
+    partitionKey,
+    mode: effectiveMode,
+    extra: oauthExtra,
+  });
 
   useEffect(() => {
     if (!open) return;
     setCallbackUrl("");
     setOAuthModeOverride("");
     setOAuthExtra({});
+    setStartingAction(null);
+    sessionConfigRef.current = null;
   }, [open, platform]);
+
+  useEffect(() => {
+    if (!activeOAuth || activeOAuth.status !== "pending") {
+      sessionConfigRef.current = null;
+      return;
+    }
+    if (!sessionConfigRef.current || sessionConfigRef.current.loginId !== activeOAuth.loginId) {
+      sessionConfigRef.current = { loginId: activeOAuth.loginId, configKey };
+    }
+  }, [activeOAuth, configKey]);
+
+  const hasCopyableActiveUrl = Boolean(
+    activeOAuth &&
+      activeOAuth.status === "pending" &&
+      activeOAuth.authUrl &&
+      activeOAuth.mode !== "qr" &&
+      !activeOAuth.authUrl.startsWith("data:image/"),
+  );
+  const canReusePending =
+    hasCopyableActiveUrl &&
+    (!sessionConfigRef.current ||
+      sessionConfigRef.current.loginId !== activeOAuth!.loginId ||
+      sessionConfigRef.current.configKey === configKey);
 
   const authExtras = plugin?.renderImportAuthExtras?.({
     platform,
@@ -69,13 +113,55 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
     onDone: onClose,
   });
 
-  const mergedExtra = (): Record<string, unknown> | undefined => {
-    const out: Record<string, unknown> = { ...oauthExtra };
+  const mergedExtra = (overrides?: Record<string, unknown>): Record<string, unknown> | undefined => {
+    const out: Record<string, unknown> = { ...oauthExtra, ...overrides };
     if (partitionKey) {
       out.variant = partitionKey;
       out.channel = partitionKey;
     }
     return Object.keys(out).length > 0 ? out : undefined;
+  };
+
+  const handleOpenOAuth = async () => {
+    if (startingAction !== null) return;
+    if (canReusePending && activeOAuth?.authUrl && !activeOAuth.builtinWindow) {
+      onOpenExternal(activeOAuth.authUrl);
+      return;
+    }
+    setStartingAction("open");
+    try {
+      const sess = await onStartOAuth(platform, effectiveMode, mergedExtra(), { autoOpenBrowser: true });
+      if (sess?.loginId) {
+        sessionConfigRef.current = { loginId: sess.loginId, configKey };
+      }
+    } finally {
+      setStartingAction(null);
+    }
+  };
+
+  const handleCopyAuthLink = async () => {
+    if (startingAction !== null) return;
+    if (canReusePending && activeOAuth?.authUrl) {
+      onCopyText(activeOAuth.authUrl, "授权链接");
+      return;
+    }
+    setStartingAction("copy");
+    try {
+      const sess = await onStartOAuth(
+        platform,
+        effectiveMode,
+        mergedExtra({ useBuiltinWindow: false }),
+        { autoOpenBrowser: false },
+      );
+      if (sess?.loginId) {
+        sessionConfigRef.current = { loginId: sess.loginId, configKey };
+      }
+      if (sess?.authUrl && sess.mode !== "qr" && !sess.authUrl.startsWith("data:image/")) {
+        onCopyText(sess.authUrl, "授权链接");
+      }
+    } finally {
+      setStartingAction(null);
+    }
   };
 
   return (
@@ -85,22 +171,21 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
       <div className="flex flex-wrap items-center gap-2">
         <MoteButton
           variant="primary"
-          icon={<Globe size={14} />}
-          onClick={() => {
-            void onStartOAuth(platform, oauthModeOverride || "browser", mergedExtra());
-          }}
+          disabled={startingAction !== null}
+          icon={startingAction === "open" ? <Loader2 size={14} className="animate-spin" /> : <Globe size={14} />}
+          onClick={() => void handleOpenOAuth()}
         >
           {plugin?.oauthButtonLabel ?? `打开 ${label} 浏览器授权`}
         </MoteButton>
-        {plugin?.supportsDeviceOAuth && (
+        {!isQrMode && (
           <MoteButton
             variant="secondary"
-            icon={<KeyRound size={14} />}
-            onClick={() => {
-              void onStartOAuth(platform, "device", mergedExtra());
-            }}
+            data-testid="oauth-copy-link-btn"
+            disabled={startingAction !== null}
+            icon={startingAction === "copy" ? <Loader2 size={14} className="animate-spin" /> : <Copy size={14} />}
+            onClick={() => void handleCopyAuthLink()}
           >
-            使用设备码登录
+            复制授权链接
           </MoteButton>
         )}
         {activeOAuth && activeOAuth.status === "pending" && (
@@ -131,16 +216,6 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
                     : "授权成功，账号已同步"
                   : activeOAuth.error || "授权失败"}
             </span>
-            {activeOAuth.status !== "completed" && activeOAuth.authUrl && !activeOAuth.authUrl.startsWith("data:image/") && (
-              <div className="flex items-center gap-1.5">
-                <MoteButton size="sm" variant="ghost" icon={<ExternalLink size={12} />} onClick={() => onOpenExternal(activeOAuth.authUrl)}>
-                  {activeOAuth.builtinWindow ? "外部浏览器打开" : "重开链接"}
-                </MoteButton>
-                <MoteButton size="sm" variant="ghost" icon={<Copy size={12} />} onClick={() => onCopyText(activeOAuth.authUrl, "授权链接")}>
-                  复制
-                </MoteButton>
-              </div>
-            )}
           </div>
           {activeOAuth.status === "pending" && activeOAuth.authUrl?.startsWith("data:image/") && (
             <div className="flex flex-col items-center gap-2 py-1">
@@ -233,7 +308,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
           className="rounded-[12px] p-3.5 text-xs leading-5"
           style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)" }}
         >
-          点击上方按钮将在系统默认浏览器打开官方登录页，所有 Token 直接与官方服务器交换并经本机 AES-256-GCM 加密存储，不经过任何第三方中转。
+          点击上方按钮可在系统默认浏览器打开官方登录页，或直接复制授权链接粘贴到任意浏览器 / 独立配置文件中完成登录；所有 Token 直接与官方服务器交换并经本机 AES-256-GCM 加密存储，不经过任何第三方中转。
           {plugin?.oauthNote ? `（${plugin.oauthNote}）` : ""}
         </div>
       )}

@@ -41,9 +41,11 @@ type cachedRolloutFile struct {
 	ProjName      string           `json:"projName,omitempty"`
 	Src           string           `json:"src,omitempty"`
 	CurModel      string           `json:"curModel,omitempty"`
-	Events        []spi.UsageEvent `json:"events"`
-	Weekly        *weeklySample    `json:"weekly,omitempty"`
-	WeeklyScanned bool             `json:"weeklyScanned,omitempty"`
+	Events         []spi.UsageEvent `json:"events"`
+	Weekly         *weeklySample    `json:"weekly,omitempty"`
+	WeeklySamples  []weeklySample   `json:"weeklySamples,omitempty"`
+	WeeklyScanned  bool             `json:"weeklyScanned,omitempty"`
+	WeeklyStreamV2 bool             `json:"weeklyStreamV2,omitempty"`
 }
 
 type rolloutScanner struct {
@@ -166,7 +168,7 @@ func (s *rolloutScanner) ScanWithBoundRoots(ctx context.Context, roots []string,
 	for _, cf := range cands {
 		c, ok := s.files[cf.key]
 		// 升级旧缓存时仅重读最近七天有请求的文件，之后继续按字节偏移增量扫描。
-		if ok && !c.WeeklyScanned && len(c.Events) > 0 && c.Events[len(c.Events)-1].TimestampMs >= nowMs-codexSevenDaysMs {
+		if ok && (!c.WeeklyScanned || !c.WeeklyStreamV2) && len(c.Events) > 0 && c.Events[len(c.Events)-1].TimestampMs >= nowMs-codexSevenDaysMs {
 			ok = false
 		}
 		if ok && !force && c.Stamp == cf.stamp {
@@ -243,8 +245,13 @@ func (s *rolloutScanner) ScanWithBoundRoots(ctx context.Context, roots []string,
 	unique := make(map[string]spi.UsageEvent, len(cands)*8)
 	weekly := make(map[string]weeklySample)
 	for _, cf := range cands {
-		if sample := s.files[cf.key].Weekly; sample != nil {
-			weekly[sample.EventID] = *sample
+		f := s.files[cf.key]
+		if len(f.WeeklySamples) > 0 {
+			for _, ws := range f.WeeklySamples {
+				weekly[ws.EventID] = ws
+			}
+		} else if f.Weekly != nil {
+			weekly[f.Weekly.EventID] = *f.Weekly
 		}
 		for _, ev := range cachedHits[cf.key] {
 			if cf.accountKey != "" {
@@ -446,6 +453,11 @@ func applyRolloutFastLine(st *cachedRolloutFile, line *rolloutFastLine) {
 			})
 			if sample := parseWeeklySample(line.Payload.RateLimits, st.Events[len(st.Events)-1].ID); sample != nil {
 				st.Weekly = sample
+				n := len(st.WeeklySamples)
+				if n == 0 || st.WeeklySamples[n-1].ResetMs != sample.ResetMs ||
+					sample.Used-st.WeeklySamples[n-1].Used >= 0.01 || st.WeeklySamples[n-1].Used-sample.Used >= 0.01 {
+					st.WeeklySamples = append(st.WeeklySamples, *sample)
+				}
 			}
 		} else if pType == "error" || pType == "turn_aborted" {
 			msg := spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.Message, line.Payload.Error), spi.NonEmptyOr(line.Payload.Reason, spi.NonEmptyOr(line.Message, spi.NonEmptyOr(line.Error, line.Reason))))
@@ -474,6 +486,7 @@ func parseRolloutIncremental(path, stamp string, size int64, prev *cachedRollout
 		state.Stamp = stamp
 		state.LastSize = size
 		state.Events = append([]spi.UsageEvent(nil), prev.Events...)
+		state.WeeklySamples = append([]weeklySample(nil), prev.WeeklySamples...)
 		startOff = prev.LastOffset
 	}
 	f, err := os.Open(path)
@@ -482,11 +495,13 @@ func parseRolloutIncremental(path, stamp string, size int64, prev *cachedRollout
 	}
 	defer f.Close()
 	state.WeeklyScanned = true
+	state.WeeklyStreamV2 = true
 	if startOff > 0 {
 		if _, sErr := f.Seek(startOff, io.SeekStart); sErr != nil {
 			startOff = 0
 			state.Events = nil
 			state.Weekly = nil
+			state.WeeklySamples = nil
 			state.PrevTotal, state.HasPrev, state.StepIdx, state.LineNo = tokTuple{}, false, 0, 0
 		}
 	}

@@ -176,25 +176,30 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	creds := p.openCredentials(acc)
 	var warns []string
 	if pl.AuthMode != "apikey" && isJWTExpired(creds.AccessToken) && creds.RefreshToken != "" {
-		refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken)
+		origCreds := creds
+		refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
 		if err != nil {
 			class, reauth, revoked, friendly := classifyAuthError(errCode, err.Error())
-			expUnix := hostenv.JWTExpUnix(creds.AccessToken)
-			if class == authErrTransient && !reauth && !revoked && expUnix > time.Now().Unix()+60 {
-				warns = append(warns, "切号前刷新临期 Token 遇临时故障，已沿用当前有效凭据继续切号")
-			} else {
-				p.recordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
-				return spi.SwitchResult{}, fmt.Errorf("切号前刷新过期 Codex Token 失败: %s", logging.RedactSecrets(friendly))
+			if class == authErrReused {
+				if synced, changed := p.syncAccountFromLocalAuthority(ctx, acc); changed {
+					acc = synced
+					pl = decodePayload(acc)
+					creds = p.openCredentials(acc)
+					err = nil
+				}
+			}
+			if err != nil {
+				expUnix := hostenv.JWTExpUnix(creds.AccessToken)
+				if class == authErrTransient && !reauth && !revoked && expUnix > time.Now().Unix()+60 {
+					warns = append(warns, "切号前刷新临期 Token 遇临时故障，已沿用当前有效凭据继续切号")
+				} else {
+					p.recordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
+					return spi.SwitchResult{}, fmt.Errorf("切号前刷新过期 Codex Token 失败: %s", logging.RedactSecrets(friendly))
+				}
 			}
 		} else {
 			creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-			pl.TokenGeneration++
-			pl.TokenUpdatedAt = time.Now().Unix()
-			sealed := p.sealCredentials(creds)
-			_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
-				CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
-				RequiresReauth: hostenv.BoolPtr(false), ReauthReason: hostenv.StrPtr(""),
-			})
+			acc, pl, creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, acc, origCreds, pl, creds, time.Now().Unix())
 		}
 	}
 
@@ -206,10 +211,11 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	cfgPath := p.configTOMLPath()
 	agePath := filepath.Join(home, "secrets", "codex_auth.age")
 	snapFiles := []string{authPath, agePath, cfgPath}
-	var wslAuthPath string
+	var wslAuthPath, wslCfgPath string
 	if cfg.SyncWSL && cfg.WSLConfigDir != "" {
 		wslAuthPath = filepath.Join(cfg.WSLConfigDir, "auth.json")
-		snapFiles = append(snapFiles, wslAuthPath)
+		wslCfgPath = filepath.Join(cfg.WSLConfigDir, "config.toml")
+		snapFiles = append(snapFiles, wslAuthPath, wslCfgPath)
 	}
 	if cfg.SyncOpenCodeOnSwitch && p.svc.Host != nil {
 		if ocPath := hostenv.ResolveOpenCodeAuthPath(p.svc.Host.HomeDir(), p.svc.Host.AppDataDir(), p.svc.Host.IsolatedHost()); ocPath != "" && hostenv.FileExistsRegular(ocPath) {
@@ -277,8 +283,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if err != nil {
 		return spi.SwitchResult{}, err
 	}
-	if pl.AuthMode == "apikey" && (pl.APIBaseURL != "" || pl.APIModel != "") {
-		_ = patchConfigTOML(cfgPath, pl.APIBaseURL, pl.APIModel)
+	cfgChanged, cfgErr := syncConfigTOMLForSwitch(cfgPath, pl, label)
+	if cfgErr != nil {
+		return spi.SwitchResult{}, fmt.Errorf("同步 Codex config.toml 失败: %w", cfgErr)
+	}
+	if cfgChanged {
+		writtenTargets = append(writtenTargets, cfgPath)
 	}
 	// 并发同步 WSL / OpenCode / OpenClaw / Hermes 外设凭据，消除串行阻塞拉长切号时间。
 	var syncWG sync.WaitGroup
@@ -304,8 +314,10 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 					addWarn("同步 WSL auth.json 失败: " + wErr.Error())
 				} else {
 					addTarget(wslAuthPath)
-					if pl.AuthMode == "apikey" && (pl.APIBaseURL != "" || pl.APIModel != "") {
-						_ = patchConfigTOML(filepath.Join(cfg.WSLConfigDir, "config.toml"), pl.APIBaseURL, pl.APIModel)
+					if wslCfgChanged, wslCfgErr := syncConfigTOMLForSwitch(wslCfgPath, pl, label); wslCfgErr != nil {
+						addWarn("同步 WSL config.toml 失败: " + wslCfgErr.Error())
+					} else if wslCfgChanged {
+						addTarget(wslCfgPath)
 					}
 				}
 			}

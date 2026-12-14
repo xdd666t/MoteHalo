@@ -50,9 +50,9 @@ type pendingPreview struct {
 	Groups              []pendingImportGroup
 	Tags                []spi.AccountTag
 	PlatformCfg         map[string]json.RawMessage
-	UsagePrefs          []spi.AccountUsagePref
-	CalibrationMemories []spi.PortableCalibrationMemory
-	Skipped             []spi.ImportSkippedPlatform
+	UsagePrefs        []spi.AccountUsagePref
+	CalibrationBundle spi.PortableCalibrationBundle
+	Skipped           []spi.ImportSkippedPlatform
 	Warnings       []string
 }
 

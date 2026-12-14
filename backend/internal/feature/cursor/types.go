@@ -103,7 +103,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphScale:  2.15,
 		Subtitle:    "单事务 state.vscdb 切号、Unified/Legacy 套餐与钱包余额、三路云端账单回退同步",
 		Order:       70, DefaultPinned: true,
-		SupportsOAuth: true, SupportsCheckin: false, SupportsUsage: true, SupportsMulti: true,
+		SupportsOAuth: true, SupportsCheckin: false, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		PathKeys: []spi.PathKeySpec{
 			{Key: PlatformID, Label: "Cursor 客户端路径"},
 		},

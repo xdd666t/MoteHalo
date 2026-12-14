@@ -226,7 +226,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphScale:  1.98,
 		Subtitle:    "腾讯 WorkBuddy 国内版 / WorkBuddy AI 国际版 5.6+/5.12+ 加密切号、积分包监控、CN 每日错峰签到与用量扫描",
 		Order:       30, DefaultPinned: true,
-		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true,
+		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		Partitions: []spi.PathKeySpec{
 			{Key: PartitionCN, Label: "WorkBuddy 国内版"},
 			{Key: PartitionGlobal, Label: "WorkBuddy AI 国际版"},

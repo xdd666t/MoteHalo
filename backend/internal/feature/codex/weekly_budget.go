@@ -3,28 +3,42 @@ package codex
 import (
 	"encoding/json"
 	"math"
+	"sort"
 	"strings"
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
 )
 
-// 仅在缺少可用读数或用户指定参考模式时，使用套餐基准外推。
-func codexPriorBudgetUsd(planType, period string) float64 {
+func codexNormTier(planType string) string {
 	u := strings.ToUpper(strings.TrimSpace(planType))
-	isWeekly := strings.EqualFold(period, "weekly") || strings.EqualFold(period, "7d")
 	switch {
 	case strings.Contains(u, "PRO"):
+		return "PRO"
+	case strings.Contains(u, "TEAM") || strings.Contains(u, "ENTERPRISE") || strings.Contains(u, "BUSINESS"):
+		return "TEAM"
+	case strings.Contains(u, "PLUS"):
+		return "PLUS"
+	default:
+		return "FREE"
+	}
+}
+
+// 仅在缺少可用实测或内部实时推算/防爆护栏兜底时，使用套餐基准。
+func codexPriorBudgetUsd(planType, period string) float64 {
+	isWeekly := strings.EqualFold(period, "weekly") || strings.EqualFold(period, "7d")
+	switch codexNormTier(planType) {
+	case "PRO":
 		if isWeekly {
 			return 1200
 		}
 		return 240
-	case strings.Contains(u, "TEAM") || strings.Contains(u, "ENTERPRISE") || strings.Contains(u, "BUSINESS"):
+	case "TEAM":
 		if isWeekly {
 			return 240
 		}
 		return 48
-	case strings.Contains(u, "PLUS"):
+	case "PLUS":
 		if isWeekly {
 			return 120
 		}
@@ -37,7 +51,7 @@ func codexPriorBudgetUsd(planType, period string) float64 {
 	}
 }
 
-// 每个会话文件仅保存最后一次带周窗读数的请求。按事件 ID 关联扫描后的账号归属，
+// 记录会话日志内带周窗读数的事件快照。按事件 ID 关联扫描后的账号归属，
 // 不按当前登录账号猜测归属，也不把日志里的百分比写回远端配额快照。
 type weeklySample struct {
 	EventID string  `json:"eventId"`
@@ -78,7 +92,7 @@ func (p *Plugin) weeklyReading(q *Quota, key string, events []spi.UsageEvent, at
 		return at, used
 	}
 	p.scanner.mu.Lock()
-	samples := p.scanner.weeklyByEvent // 扫描器只整体替换索引，已发布的 map 只读。
+	samples := p.scanner.weeklyByEvent
 	p.scanner.mu.Unlock()
 	if len(samples) == 0 {
 		return at, used
@@ -97,44 +111,132 @@ func (p *Plugin) weeklyReading(q *Quota, key string, events []spi.UsageEvent, at
 	return at, used
 }
 
-// 仅用同一时刻的累计费用和用量反推。低置信读数也可展示，不写入账号或套餐的长期记忆。
-func (p *Plugin) estimateWeekly(in usage.QuotaBucketInput, cost float64, tokens int64, requests, unpriced int, at int64) spi.BucketEstimate {
-	b := p.calibrator.EstimateOnly(in, cost, tokens, requests, unpriced, at)
-	used := 1 - in.RemainingFraction
-	if used <= 0 || cost <= 0 {
-		if b.Source != "prior" {
-			return b
-		}
-		b.EstimatedGapCostUsd, b.GapFraction = 0, 0
-		b.EstimatedTotalCostUsd = b.ObservedCostUsd
-		return b
+// codexWeeklyStreamCheckpoints 从本地 rollout JSONL 事件流中按时间顺序提取本周期内全部内置周窗读数检查点，
+// 同时返回本机该账号在当前周期内的首条事件时间戳（供校准器判定周期是否在他机启动）。
+func (p *Plugin) codexWeeklyStreamCheckpoints(
+	q *Quota,
+	key string,
+	events []spi.UsageEvent,
+	cycStart, endAt int64,
+	rates []spi.PricingRate,
+	pricingMode string,
+) (extra []usage.QuotaCheckpointInput, firstEventMs int64) {
+	if key == "" || len(events) == 0 {
+		return nil, 0
+	}
+	var samples map[string]weeklySample
+	if p.scanner != nil && q != nil && q.WeeklyResetAt > 0 {
+		p.scanner.mu.Lock()
+		samples = p.scanner.weeklyByEvent
+		p.scanner.mu.Unlock()
 	}
 
-	total := cost / used
-	// 不完整周期优先使用已有的分段校准样本，去掉只有远端扣量的区间。
-	// 至少覆盖两个百分点，避免整数百分比在单个跳点处放大误差。
-	segmented := b.Source == "calibrated" && b.CleanSegmentCount > 0 && b.CleanObservedCostUsd > 0 &&
-		b.CleanDeltaFraction >= 0.02 && b.CleanDeltaFraction < used-0.0001 &&
-		(in.HistoryTruncated || unpriced > 0 || b.HasRemoteGap)
-	if segmented {
-		total = math.Max(cost, b.CleanObservedCostUsd/b.CleanDeltaFraction)
-	} else {
-		if b.CleanSegmentCount == 0 || b.CleanDeltaFraction < used-0.0001 || unpriced > 0 || in.HistoryTruncated {
-			b.Confidence = "low"
+	var mine []spi.UsageEvent
+	for _, ev := range events {
+		if !strings.EqualFold(ev.AccountEmail, key) {
+			continue
 		}
-		b.CleanSegmentCount, b.CleanRequests = 0, 0
-		b.CleanDeltaFraction, b.CleanObservedCostUsd = 0, 0
+		if ev.TimestampMs <= cycStart || (endAt > 0 && ev.TimestampMs > endAt) {
+			continue
+		}
+		if ev.InputTokens+ev.CacheReadTokens+ev.OutputTokens <= 0 {
+			continue
+		}
+		mine = append(mine, ev)
+		if firstEventMs == 0 || ev.TimestampMs < firstEventMs {
+			firstEventMs = ev.TimestampMs
+		}
 	}
-	b.Source, b.TierPoolSource, b.RatioHintSource = "calibrated", false, ""
-	b.PredictedTotalUsd = math.Round(total*100) / 100
-	b.RemainingUsd = math.Round(total*in.RemainingFraction*100) / 100
-	// 仅在独立区间确实支持补算时保留差额，禁止沿用套餐参考值推导出的消费。
-	b.EstimatedGapCostUsd, b.GapFraction = 0, 0
-	if segmented && total*used-cost > math.Max(0.50, total*0.015) {
-		b.EstimatedGapCostUsd = math.Round((total*used-cost)*100) / 100
-		b.GapFraction = b.EstimatedGapCostUsd / total
+	if len(mine) == 0 || len(samples) == 0 || q == nil || q.WeeklyResetAt <= 0 {
+		return nil, firstEventMs
 	}
-	b.HasRemoteGap = b.EstimatedGapCostUsd > 0
-	b.EstimatedTotalCostUsd = math.Round((cost+b.EstimatedGapCostUsd)*100) / 100
-	return b
+	sort.Slice(mine, func(i, j int) bool {
+		if mine[i].TimestampMs != mine[j].TimestampMs {
+			return mine[i].TimestampMs < mine[j].TimestampMs
+		}
+		return mine[i].ID < mine[j].ID
+	})
+
+	matcher := usage.NewRateMatcher(rates)
+	var cumCost float64
+	var cumTokens int64
+	var cumReqs, cumUnp int
+	targetResetSec := q.WeeklyResetAt / 1000
+	for _, ev := range mine {
+		tok := ev.InputTokens + ev.CacheReadTokens + ev.OutputTokens
+		if ev.CostUsd != nil && *ev.CostUsd > 0 {
+			cumCost += *ev.CostUsd
+		} else if c, ok := usage.EstimateEventCostWithMatcher(ev, "", matcher, pricingMode); ok && c > 0 {
+			cumCost += c
+		} else if ev.Status != "error" {
+			cumUnp++
+		}
+		cumTokens += tok
+		cumReqs++
+
+		if s, ok := samples[ev.ID]; ok && s.ResetMs/1000 == targetResetSec {
+			extra = append(extra, usage.QuotaCheckpointInput{
+				AtMs:             ev.TimestampMs,
+				Fraction:         1 - s.Used/100,
+				ObservedCost:     cumCost,
+				ObservedTokens:   cumTokens,
+				ObservedRequests: cumReqs,
+				UnpricedRequests: cumUnp,
+			})
+		}
+	}
+	return extra, firstEventMs
+}
+
+func codexFirstEventInWindow(events []spi.UsageEvent, key string, startMs, endMs int64) int64 {
+	var first int64
+	for _, ev := range events {
+		if !strings.EqualFold(ev.AccountEmail, key) {
+			continue
+		}
+		if ev.TimestampMs <= startMs || (endMs > 0 && ev.TimestampMs > endMs) {
+			continue
+		}
+		if ev.InputTokens+ev.CacheReadTokens+ev.OutputTokens <= 0 {
+			continue
+		}
+		if first == 0 || ev.TimestampMs < first {
+			first = ev.TimestampMs
+		}
+	}
+	return first
+}
+
+func (p *Plugin) buildCodexBucketInput(
+	q *Quota,
+	key, planType, pricingMode, bucketKey, period, label string,
+	remainingFrac float64,
+	resetAt, winMs int64,
+	histTrunc bool,
+	firstEventMs int64,
+	extra []usage.QuotaCheckpointInput,
+) usage.QuotaBucketInput {
+	tier := codexNormTier(planType)
+	crossBud, crossSrc := resolveCodexCrossWindow(p.calibrator, key, tier, pricingMode, period)
+	return usage.QuotaBucketInput{
+		HistoryID:           "codex:" + bucketKey + ":" + key,
+		Platform:            PlatformID,
+		AccountKey:          key,
+		Tier:                tier,
+		PricingMode:         pricingMode,
+		TierPoolKey:         codexTierPoolKey(planType, period),
+		BucketKey:           bucketKey,
+		PoolKey:             "codex",
+		Period:              period,
+		Label:               label,
+		RemainingFraction:   remainingFrac,
+		ResetTimeMs:         resetAt,
+		WindowMs:            winMs,
+		PriorBudgetUsd:      codexPriorBudgetUsd(planType, period),
+		HistoryTruncated:    histTrunc,
+		FirstLocalEventMs:   firstEventMs,
+		CrossCheckBudgetUsd: crossBud,
+		CrossCheckSource:    crossSrc,
+		ExtraCheckpoints:    extra,
+	}
 }

@@ -333,11 +333,11 @@ func (e *Engine) GetSummaries(ctx context.Context, platformID string, forceScan 
 			s.SyncHint = scan.syncHint
 		}
 		s.UnattributedCount = unattrCount
-		if s.ObservedCostUsd == 0 && s.CostUsd > 0 && s.EstimatedGapCostUsd == 0 {
+		if s.ObservedCostUsd == 0 && s.CostUsd > 0 && s.EstimatedGapCostUsd == 0 && s.SyncedOtherCostUsd == 0 {
 			s.ObservedCostUsd = s.CostUsd
 		}
 		if s.EstimatedTotalCostUsd == 0 {
-			s.EstimatedTotalCostUsd = round2(s.ObservedCostUsd + s.EstimatedGapCostUsd)
+			s.EstimatedTotalCostUsd = round2(s.ObservedCostUsd + s.SyncedOtherCostUsd + s.EstimatedGapCostUsd)
 		}
 
 		normKey := strings.ToLower(strings.TrimSpace(s.AccountKey))
@@ -364,6 +364,8 @@ func (e *Engine) GetSummaries(ctx context.Context, platformID string, forceScan 
 			s.CacheHitPercent = st.CacheHitPercent
 			s.CostUsd = st.CostUsd
 			s.ObservedCostUsd = st.CostUsd
+			s.SyncedOtherCostUsd = 0
+			s.SyncedDeviceCount = 0
 			s.EstimatedGapCostUsd = 0
 			s.EstimatedTotalCostUsd = st.CostUsd
 			s.HasRemoteGap = false
@@ -566,16 +568,23 @@ func (e *Engine) GetDashboard(ctx context.Context, q spi.UsageDashboardQuery) (s
 		res.CreditsTotal = sum.CreditsTotal
 		res.DailyBurnCredits = sum.DailyBurnCredits
 		res.EstDaysLeft = sum.EstDaysLeft
-		if selectedAcc != "all" && (presetNorm == "" || presetNorm == "weeklyQuota") && sum.EstimatedGapCostUsd > 0 {
+		if selectedAcc != "all" && (presetNorm == "" || presetNorm == "weeklyQuota") && (sum.EstimatedGapCostUsd > 0 || sum.SyncedOtherCostUsd > 0) {
+			res.SyncedOtherCostUsd = sum.SyncedOtherCostUsd
+			res.SyncedDeviceCount = sum.SyncedDeviceCount
 			res.EstimatedGapCostUsd = sum.EstimatedGapCostUsd
 			res.HasRemoteGap = sum.HasRemoteGap
 			obsVal := sum.ObservedCostUsd
 			if res.ObservedCostUsd != nil {
 				obsVal = *res.ObservedCostUsd
 			}
-			totVal := round2(obsVal + sum.EstimatedGapCostUsd)
+			totVal := round2(obsVal + sum.SyncedOtherCostUsd + sum.EstimatedGapCostUsd)
 			res.EstimatedTotalCostUsd = &totVal
 		}
+	}
+	if cc, ok := plug.(spi.UsageCalibrationCapable); ok {
+		hist := cc.GetWeeklyBudgetHistory(selectedAcc)
+		res.WeeklyHistory = hist.Entries
+		res.OfficialShifts = hist.OfficialShifts
 	}
 	return res, nil
 }

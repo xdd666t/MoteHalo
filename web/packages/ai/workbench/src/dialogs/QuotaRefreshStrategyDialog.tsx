@@ -197,6 +197,23 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
     ) {
       autoPatch.platformLiveProjection = { [platform.id]: true };
     }
+    const keepaliveOnly =
+      Object.keys(autoPatch).length === 1 &&
+      autoPatch.tokenKeepaliveEnabled !== undefined &&
+      !options.pricing &&
+      !options.pluginPatch;
+    if (keepaliveOnly) {
+      const nextKeepalive = autoPatch.tokenKeepaliveEnabled;
+      const strategy: QuotaRefreshStrategySettings = {
+        ...entry.strategy,
+        tokenKeepaliveEnabled: nextKeepalive,
+      };
+      const customProfile = entry.customProfile
+        ? { ...entry.customProfile, tokenKeepaliveEnabled: nextKeepalive }
+        : undefined;
+      change(platform.id, { ...entry, strategy, customProfile }, false, !!options.debounce);
+      return;
+    }
     const strategy: QuotaRefreshStrategySettings = { ...entry.strategy, ...autoPatch, mode: "custom" };
     const pluginSettings = { ...getPluginSettings(platform, entry).snapshot, ...entry.pluginSettings, ...options.pluginPatch };
     change(platform.id, {
@@ -213,17 +230,25 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
     const { effective, snapshot } = getPluginSettings(platform, entry);
     const currentMode = entry.strategy.mode;
     if (mode === currentMode) return;
+    const preservedKeepalive = entry.strategy.tokenKeepaliveEnabled ?? true;
     const customProfile = currentMode === "custom" ? entry.strategy : entry.customProfile;
     const customPluginSettings = currentMode === "custom" ? snapshot : entry.customPluginSettings;
     if (mode === "custom") {
-      const strategy: QuotaRefreshStrategySettings = { ...(customProfile ?? entry.strategy), mode };
+      const strategy: QuotaRefreshStrategySettings = {
+        ...(customProfile ?? entry.strategy),
+        mode,
+        tokenKeepaliveEnabled: preservedKeepalive,
+      };
       const pluginSettings = customPluginSettings ?? snapshot;
       change(platform.id, {
         ...entry, strategy, customProfile: strategy, pluginSettings, customPluginSettings: pluginSettings,
       }, platform.supportsLive, false);
       return;
     }
-    const strategy = buildPresetStrategy(mode, platform);
+    const strategy: QuotaRefreshStrategySettings = {
+      ...buildPresetStrategy(mode, platform),
+      tokenKeepaliveEnabled: preservedKeepalive,
+    };
     const pluginSettings = getAIPlatformPlugin(platform.id)?.resolveRefreshPresetPatch?.(mode, effective) ?? undefined;
     change(platform.id, { ...entry, strategy, customProfile, pluginSettings, customPluginSettings }, platform.supportsLive, false);
   }

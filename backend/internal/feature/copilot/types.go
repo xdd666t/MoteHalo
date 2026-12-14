@@ -114,8 +114,9 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		Subtitle:        "GitHub Copilot 设备码授权、Premium / Chat / Inline 配额监控与 VS Code 加密切号多开",
 		Order:           80,
 		DefaultPinned:   false,
-		SupportsOAuth:   true,
-		SupportsMulti:   true,
+		SupportsOAuth:          true,
+		SupportsMulti:          true,
+		SupportsTokenKeepalive: true,
 		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: "VS Code 客户端路径"}},
 	}
 }

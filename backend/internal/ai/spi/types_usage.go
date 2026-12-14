@@ -118,6 +118,8 @@ type BucketEstimate struct {
 	PredictedTotalUsd     float64              `json:"predictedTotalUsd"`
 	RemainingUsd          float64              `json:"remainingUsd"`
 	ObservedCostUsd       float64              `json:"observedCostUsd"`
+	SyncedOtherCostUsd    float64              `json:"syncedOtherCostUsd,omitempty"`
+	SyncedDeviceCount     int                  `json:"syncedDeviceCount,omitempty"`
 	EstimatedGapCostUsd   float64              `json:"estimatedGapCostUsd,omitempty"`
 	EstimatedTotalCostUsd float64              `json:"estimatedTotalCostUsd,omitempty"`
 	GapFraction           float64              `json:"gapFraction,omitempty"`
@@ -127,6 +129,8 @@ type BucketEstimate struct {
 	CleanSegmentCount     int                  `json:"cleanSegmentCount,omitempty"`
 	CleanObservedCostUsd  float64              `json:"cleanObservedCostUsd,omitempty"`
 	CleanRequests         int                  `json:"cleanRequests,omitempty"`
+	TotalCleanDeltaFrac   float64              `json:"totalCleanDeltaFraction,omitempty"`
+	CalibratedCycleCount  int                  `json:"calibratedCycleCount,omitempty"`
 	RatioHintSource       string               `json:"ratioHintSource,omitempty"`
 	Confidence            string               `json:"confidence"`
 	Source                string               `json:"source"`
@@ -195,6 +199,8 @@ type AccountUsageSummary struct {
 	CacheHitPercent       *float64         `json:"cacheHitPercent,omitempty"`
 	CostUsd               float64          `json:"costUsd"`
 	ObservedCostUsd       float64          `json:"observedCostUsd,omitempty"`
+	SyncedOtherCostUsd    float64          `json:"syncedOtherCostUsd,omitempty"`
+	SyncedDeviceCount     int              `json:"syncedDeviceCount,omitempty"`
 	EstimatedGapCostUsd   float64          `json:"estimatedGapCostUsd,omitempty"`
 	EstimatedTotalCostUsd float64          `json:"estimatedTotalCostUsd,omitempty"`
 	HasRemoteGap          bool             `json:"hasRemoteGap,omitempty"`
@@ -206,6 +212,8 @@ type AccountUsageSummary struct {
 	Predicted5hUsd        float64          `json:"predicted5hUsd"`
 	PredictionSource      string           `json:"predictionSource"`
 	PredictionConfidence  string           `json:"predictionConfidence"`
+	TotalCleanDeltaFrac   float64          `json:"totalCleanDeltaFraction,omitempty"`
+	CalibratedCycleCount  int              `json:"calibratedCycleCount,omitempty"`
 	BudgetScopeLabel      string           `json:"budgetScopeLabel,omitempty"`
 	CalibrationNote       string           `json:"calibrationNote,omitempty"`
 	Buckets               []BucketEstimate `json:"buckets,omitempty"`
@@ -310,6 +318,8 @@ type UsageDashboardResult struct {
 	CacheHitPercent       *float64            `json:"cacheHitPercent,omitempty"`
 	CostUsd               *float64            `json:"costUsd,omitempty"`
 	ObservedCostUsd       *float64            `json:"observedCostUsd,omitempty"`
+	SyncedOtherCostUsd    float64             `json:"syncedOtherCostUsd,omitempty"`
+	SyncedDeviceCount     int                 `json:"syncedDeviceCount,omitempty"`
 	EstimatedGapCostUsd   float64             `json:"estimatedGapCostUsd,omitempty"`
 	EstimatedTotalCostUsd *float64            `json:"estimatedTotalCostUsd,omitempty"`
 	HasRemoteGap          bool                `json:"hasRemoteGap,omitempty"`
@@ -331,8 +341,10 @@ type UsageDashboardResult struct {
 	CreditsTotal      *float64            `json:"creditsTotal,omitempty"`
 	DailyBurnCredits  *float64            `json:"dailyBurnCredits,omitempty"`
 	EstDaysLeft       *float64            `json:"estDaysLeft,omitempty"`
-	CreditsLedger     []CreditsDeltaEntry `json:"creditsLedger,omitempty"`
-	Extra             json.RawMessage     `json:"extra,omitempty"`
+	CreditsLedger     []CreditsDeltaEntry       `json:"creditsLedger,omitempty"`
+	WeeklyHistory     []WeeklyBudgetHistoryEntry `json:"weeklyHistory,omitempty"`
+	OfficialShifts    []OfficialQuotaShiftEvent  `json:"officialShifts,omitempty"`
+	Extra             json.RawMessage           `json:"extra,omitempty"`
 }
 
 type UsageEventsQuery struct {
@@ -542,13 +554,5 @@ type UsageRecoveryRunResult struct {
 	Platforms         []PlatformRecoveryRunResult `json:"platforms"`
 }
 
-// PortableCalibrationMemory 描述可安全跨机/备份同步的周期预算校准记忆（纯数值，零对话内容）。
-type PortableCalibrationMemory struct {
-	Platform     string  `json:"platform"`
-	Key          string  `json:"key"`
-	Kind         string  `json:"kind"` // account | tier_pool
-	BudgetUsd    float64 `json:"budgetUsd"`
-	Confidence   string  `json:"confidence"`
-	SampleWeight float64 `json:"sampleWeight,omitempty"`
-	UpdatedAt    int64   `json:"updatedAt"`
-}
+// PortableCalibrationMemory、PortableDeviceCycleSummary、WeeklyBudgetHistoryEntry、
+// OfficialQuotaShiftEvent 与 PortableCalibrationBundle 定义在 types_usage_calibration.go。

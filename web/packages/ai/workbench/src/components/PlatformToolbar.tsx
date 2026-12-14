@@ -13,15 +13,15 @@ import {
   List,
   MoreHorizontal,
   Plus,
+  Power,
   RefreshCw,
-  RotateCw,
   ScanSearch,
   Settings2,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { getAIPlatformPlugin, type AIViewMode } from "@mote/ai-sdk";
-import { MoteButton, MoteIconButton, MotePopover } from "@mote/core-design-system";
+import { MoteButton, MoteConfirmDialog, MoteIconButton, MotePopover } from "@mote/core-design-system";
 import { AccountFilterPopover, type AccountFilterPopoverProps } from "./AccountFilterPopover";
 import {
   PlatformSubTabs,
@@ -107,6 +107,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
   onOpenSettings,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  // @ephemeral-state: 重启客户端二次确认瞬态弹窗状态，不持久化
+  const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
 
   const plugin = getAIPlatformPlugin(platform);
   const platformLabel = plugin?.displayName ?? platform;
@@ -307,12 +309,12 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               />
               {canRestartClient && onRestartClient && (
                 <ToolbarMenuItem
-                  icon={<RotateCw size={13} />}
+                  icon={<Power size={13} />}
                   label={`安全重启 ${platformLabel} 客户端`}
                   testId="ai-menu-restart-client"
                   onClick={() => {
                     setMenuOpen(false);
-                    onRestartClient();
+                    setRestartConfirmOpen(true);
                   }}
                 />
               )}
@@ -370,6 +372,20 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
           </div>
         </div>
       </div>
+      {restartConfirmOpen && onRestartClient && (
+        <MoteConfirmDialog
+          open
+          title={`重启 ${platformLabel} 客户端`}
+          description={`将关闭当前正在运行的 ${platformLabel} 客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？`}
+          confirmLabel="确认重启"
+          danger
+          onCancel={() => setRestartConfirmOpen(false)}
+          onConfirm={() => {
+            setRestartConfirmOpen(false);
+            onRestartClient();
+          }}
+        />
+      )}
     </div>
   );
 };

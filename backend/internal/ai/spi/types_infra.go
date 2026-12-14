@@ -416,6 +416,9 @@ type PortableBundleV2 struct {
 	Instances                []PortableManagedInstance       `json:"instances,omitempty"`
 	AccountUsagePrefs        []AccountUsagePref              `json:"accountUsagePrefs,omitempty"`
 	UsageCalibrationMemories []PortableCalibrationMemory     `json:"usageCalibrationMemories,omitempty"`
+	UsageDeviceCycleLedgers  []PortableDeviceCycleSummary    `json:"usageDeviceCycleLedgers,omitempty"`
+	UsageWeeklyHistory       []WeeklyBudgetHistoryEntry      `json:"usageWeeklyHistory,omitempty"`
+	UsageOfficialShifts      []OfficialQuotaShiftEvent       `json:"usageOfficialShifts,omitempty"`
 	Accounts                 []PortableAccount               `json:"accounts"`
 }
 

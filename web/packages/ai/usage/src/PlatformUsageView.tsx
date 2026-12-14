@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, Info, Minus, RefreshCw, Square, X } from "lucide-react";
+import { Info } from "lucide-react";
 import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteIconButton, showMoteToast } from "@mote/core-design-system";
+import { showMoteToast } from "@mote/core-design-system";
 import {
   useAIPlatformPlugin,
   type PricingState,
@@ -11,14 +11,13 @@ import {
   type UsageEventsPage,
 } from "@mote/ai-sdk";
 import type { UsageModalTab } from "./openUsageWindow";
+import { PlatformUsageHeader } from "./PlatformUsageHeader";
 import { UsageOverviewTab, type UsageDatePreset } from "./UsageOverviewTab";
 import { UsageEventsTab } from "./UsageEventsTab";
 import { UsageQuotaPricingTab } from "./UsageQuotaPricingTab";
+import { UsageWeeklyHistoryTab } from "./UsageWeeklyHistoryTab";
 import { UsageThemeStyle } from "./UsageSurfaceTokens";
 import { useAccountUsagePrefController, usageEventQueryTraceKey } from "./usagePrefs";
-
-const DragRegionStyle = { WebkitAppRegion: "drag" } as React.CSSProperties;
-const NoDragStyle = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
 
 export interface PlatformUsageViewProps {
   readonly platform: string;
@@ -57,10 +56,11 @@ const FALLBACK_CAPABILITIES: UsageCapabilities = {
 };
 
 const ALL_TABS: readonly {
-  readonly id: "overview" | "requests" | "errors" | "quota";
+  readonly id: "overview" | "weekly_history" | "requests" | "errors" | "quota";
   readonly label: string;
 }[] = [
   { id: "overview", label: "概览" },
+  { id: "weekly_history", label: "周额走势" },
   { id: "requests", label: "请求事件" },
   { id: "errors", label: "错误事件" },
   { id: "quota", label: "额度与价格" },
@@ -119,6 +119,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
   const [eventsLoading, setEventsLoading] = useState(false);
   const [pricing, setPricing] = useState<PricingState | null>(null);
   const [refreshingPricing, setRefreshingPricing] = useState(false);
+  const [resettingCalibration, setResettingCalibration] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [optimisticCurrency, setOptimisticCurrency] = useState<string | null>(null);
   const [optimisticPricingMode, setOptimisticPricingMode] = useState<"standard" | "promo" | null>(null);
@@ -199,6 +200,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
     }
     const base: Array<{ readonly id: string; readonly label: string }> = ALL_TABS.filter((t) => {
       if (t.id === "errors") return capabilities.hasErrorEvents;
+      if (t.id === "weekly_history") return capabilities.hasBucketPrediction;
       if (t.id === "quota") return capabilities.hasBucketPrediction || capabilities.hasPricingTable;
       return true;
     });
@@ -302,8 +304,10 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
     }
   }, [cleanPlatform, env, isSnapshotOnlyMode]);
 
+  const isDashTab = tab === "overview" || tab === "quota" || tab === "weekly_history" || isSnapshotOnlyMode;
+
   useEffect(() => {
-    if (tab === "overview" || tab === "quota" || isSnapshotOnlyMode) {
+    if (isDashTab) {
       if (skipPropReloadRef.current) {
         skipPropReloadRef.current = false;
       } else {
@@ -326,7 +330,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
       void loadPricing();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSnapshotOnlyMode, loadDashboard, loadPricing, propCurrencyInput, propPricingModeInput, tab, targetVersion]);
+  }, [isDashTab, isSnapshotOnlyMode, loadDashboard, loadPricing, propCurrencyInput, propPricingModeInput, tab, targetVersion]);
 
   useEffect(() => {
     if (isSnapshotOnlyMode || (tab !== "requests" && tab !== "errors")) return;
@@ -349,7 +353,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
-        if (tab === "overview" || tab === "quota" || isSnapshotOnlyMode) {
+        if (isDashTab) {
           void loadDashboard(false);
         } else if (tab === "requests" || tab === "errors") {
           void loadEvents({ errorsOnly: tab === "errors", offset: 0, append: false });
@@ -360,21 +364,16 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
       if (timer) clearTimeout(timer);
       unsub();
     };
-  }, [cleanPlatform, env, isSnapshotOnlyMode, loadDashboard, loadEvents, tab]);
+  }, [cleanPlatform, env, isDashTab, loadDashboard, loadEvents, tab]);
 
   const handleManualScan = async () => {
     setScanning(true);
     try {
       await env.backend.call("ai.triggerUsageScan", { platform: cleanPlatform, forceReparse: true });
-      if (tab === "overview" || tab === "quota" || isSnapshotOnlyMode) {
+      if (isDashTab) {
         await loadDashboard(true);
       } else {
-        await loadEvents({
-          errorsOnly: tab === "errors",
-          offset: 0,
-          append: false,
-          forceScan: true,
-        });
+        await loadEvents({ errorsOnly: tab === "errors", offset: 0, append: false, forceScan: true });
       }
       onAfterManualScan?.(cleanPlatform);
     } finally {
@@ -415,14 +414,12 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
         skipPropReloadRef.current = true;
         await onUpdateDisplayPrefs({ displayCurrency: nextCurrency });
       }
-      if (tab === "overview" || tab === "quota") {
+      if (isDashTab) {
         await loadDashboard(false);
       } else {
         await loadEvents({ errorsOnly: tab === "errors", offset: 0, append: false });
       }
-      if (tab === "quota") {
-        await loadPricing();
-      }
+      if (tab === "quota") await loadPricing();
     } catch {
       skipPropReloadRef.current = false;
       setOptimisticCurrency(null);
@@ -436,17 +433,36 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
         skipPropReloadRef.current = true;
         await onUpdateDisplayPrefs({ pricingMode: mode });
       }
-      if (tab === "overview" || tab === "quota") {
+      if (isDashTab) {
         await loadDashboard(false);
       } else {
         await loadEvents({ errorsOnly: tab === "errors", offset: 0, append: false });
       }
-      if (tab === "quota") {
-        await loadPricing();
-      }
+      if (tab === "quota") await loadPricing();
     } catch {
       skipPropReloadRef.current = false;
       setOptimisticPricingMode(null);
+    }
+  };
+
+  const resetTargetAccount =
+    accountKey && accountKey !== "all" ? accountKey : (dashboard?.activeAccountKey ?? "");
+
+  const handleResetCalibration = async () => {
+    if (!resetTargetAccount) return;
+    setResettingCalibration(true);
+    try {
+      await env.backend.call("ai.resetUsageCalibration", {
+        platform: cleanPlatform,
+        accountKey: resetTargetAccount,
+      });
+      await loadDashboard(false);
+      onAfterManualScan?.(cleanPlatform);
+      showMoteToast("已重置该账号校准记忆并基于本地记录重新评估");
+    } catch (e) {
+      showMoteToast(`重置失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setResettingCalibration(false);
     }
   };
 
@@ -495,169 +511,25 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
         border: standaloneWindow ? "1px solid var(--mote-border)" : undefined,
       }}
     >
-      <header
-        data-testid="platform-usage-header"
-        onMouseDown={
-          standaloneWindow
-            ? (e) => {
-                if (e.button !== 0) return;
-                if ((e.target as HTMLElement).closest('button, input, a, [role="tab"], [data-no-drag="true"]')) return;
-                env.backend.startWindowDrag?.();
-              }
-            : undefined
-        }
-        onDoubleClick={
-          standaloneWindow && onMaximize
-            ? (e) => {
-                if (e.button !== 0) return;
-                if ((e.target as HTMLElement).closest('button, input, a, [role="tab"], [data-no-drag="true"]')) return;
-                onMaximize();
-              }
-            : undefined
-        }
-        className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-6 pt-3.5 pb-3 select-none transition-[border-color] duration-150"
-        style={{
-          ...(standaloneWindow ? DragRegionStyle : undefined),
-          backgroundColor: "var(--usage-canvas)",
-          borderBottom: isScrolled
-            ? "1px solid var(--usage-card-border)"
-            : "1px solid transparent",
-        }}
-      >
-        <div className="flex min-w-0 items-center gap-2" data-testid="platform-usage-header-left-spacer">
-          <BarChart3 size={16} className="shrink-0" style={{ color: "var(--usage-primary)" }} />
-          <h2
-            className="truncate text-[15px] font-semibold tracking-[-0.02em]"
-            style={{ color: "var(--mote-text-primary)" }}
-          >
-            {platformLabel} 用量统计
-          </h2>
-        </div>
-
-        <div className="flex justify-center">
-          {visibleTabs.length > 0 && (
-            <div
-              role="tablist"
-              aria-label="统计视图切换"
-              data-no-drag="true"
-              style={{
-                ...(standaloneWindow ? NoDragStyle : undefined),
-                backgroundColor: "var(--usage-pill-track)",
-                border: "1px solid var(--usage-card-border)",
-              }}
-              className="inline-flex items-center gap-0.5 rounded-full p-[3px]"
-            >
-              {visibleTabs.map((t) => {
-                const active = tab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    data-testid={`platform-usage-tab-${t.id}`}
-                    onClick={() => setTab(t.id)}
-                    className="mote-focus-ring inline-flex h-[28px] items-center justify-center rounded-full px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors"
-                    style={{
-                      fontWeight: active ? 500 : 400,
-                      backgroundColor: active ? "var(--usage-pill-active)" : "transparent",
-                      color: active ? "var(--mote-text-primary)" : "var(--mote-text-secondary)",
-                      boxShadow: active ? "var(--mote-shadow-pill)" : "none",
-                    }}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-end" data-testid="platform-usage-header-right-spacer">
-          <div
-            className="inline-flex items-center gap-1.5"
-            data-no-drag="true"
-            style={standaloneWindow ? NoDragStyle : undefined}
-          >
-          {!isSnapshotOnlyMode && (
-            <button
-              type="button"
-              data-testid="platform-usage-toggle-currency"
-              title="切换参考费用显示币种 (USD / CNY)"
-              onClick={() => void handleToggleCurrency()}
-              className="mote-focus-ring inline-flex h-8 items-center rounded-full px-3 text-[12px] font-medium tabular-nums cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-              style={{
-                backgroundColor: "var(--usage-card-bg)",
-                color: "var(--mote-text-secondary)",
-                border: "1px solid var(--usage-card-border)",
-              }}
-            >
-              {currency === "USD" ? "USD $" : "CNY ¥"}
-            </button>
-          )}
-          <MoteIconButton
-            title={scanTitle}
-            aria-label="刷新用量统计"
-            data-testid="platform-usage-rescan"
-            disabled={scanning}
-            onClick={() => void handleManualScan()}
-            className="rounded-full"
-          >
-            <RefreshCw size={14} className={scanning ? "animate-spin" : ""} />
-          </MoteIconButton>
-
-          {standaloneWindow && (onMinimize || onMaximize) && (
-            <span
-              className="mx-0.5 h-4 w-px shrink-0"
-              style={{ backgroundColor: "var(--usage-card-border)" }}
-            />
-          )}
-
-          {standaloneWindow && onMinimize && (
-            <button
-              type="button"
-              aria-label="最小化统计窗口"
-              title="最小化"
-              data-testid="platform-usage-minimize"
-              onClick={onMinimize}
-              className="mote-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-              style={{ color: "var(--mote-text-secondary)" }}
-            >
-              <Minus size={14} />
-            </button>
-          )}
-          {standaloneWindow && onMaximize && (
-            <button
-              type="button"
-              aria-label="最大化或还原统计窗口"
-              title="最大化 / 还原"
-              data-testid="platform-usage-maximize"
-              onClick={onMaximize}
-              className="mote-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-              style={{ color: "var(--mote-text-secondary)" }}
-            >
-              <Square size={12} />
-            </button>
-          )}
-
-          <button
-            type="button"
-            aria-label="关闭统计窗口"
-            title="关闭窗口 (Esc)"
-            data-testid="platform-usage-close"
-            onClick={onClose}
-            className={`mote-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors ${
-              standaloneWindow
-                ? "hover:bg-[var(--mote-danger-soft)] hover:text-[var(--mote-danger)]"
-                : "hover:bg-[var(--mote-surface-subtle)]"
-            }`}
-            style={{ color: "var(--mote-text-secondary)" }}
-          >
-            <X size={16} />
-          </button>
-          </div>
-        </div>
-      </header>
+      <PlatformUsageHeader
+        platformLabel={platformLabel}
+        visibleTabs={visibleTabs}
+        activeTab={tab}
+        officialShiftCount={dashboard?.officialShifts?.length ?? 0}
+        isSnapshotOnlyMode={isSnapshotOnlyMode}
+        currency={currency}
+        scanTitle={scanTitle}
+        scanning={scanning}
+        standaloneWindow={standaloneWindow}
+        isScrolled={isScrolled}
+        onStartWindowDrag={() => env.backend.startWindowDrag?.()}
+        onSelectTab={setTab}
+        onToggleCurrency={() => void handleToggleCurrency()}
+        onManualScan={() => void handleManualScan()}
+        onMinimize={onMinimize}
+        onMaximize={onMaximize}
+        onClose={onClose}
+      />
 
       <div
         ref={scrollBodyRef}
@@ -773,6 +645,20 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                 />
               )}
 
+              {tab === "weekly_history" && (
+                <UsageWeeklyHistoryTab
+                  entries={dashboard?.weeklyHistory ?? []}
+                  officialShifts={dashboard?.officialShifts ?? []}
+                  availableAccounts={dashboard?.availableAccounts ?? []}
+                  accountEmail={accountKey || dashboard?.selectedAccount || "all"}
+                  currency={currency}
+                  fxRate={fxRate}
+                  privacyMode={privacyMode}
+                  loading={dashLoading}
+                  onChangeAccount={handleChangeAccountInWindow}
+                />
+              )}
+
               {tab === "quota" && (
                 <UsageQuotaPricingTab
                   buckets={dashboard?.bucketEstimates ?? []}
@@ -786,6 +672,9 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                   showPromoToggle={showPromoToggle}
                   sectionTitle={quotaSectionTitle}
                   smartRefreshNote={plugin?.usageSmartRefreshNote}
+                  canResetCalibration={Boolean(resetTargetAccount)}
+                  resettingCalibration={resettingCalibration}
+                  onResetCalibration={() => void handleResetCalibration()}
                   onRefreshPricing={() => void handleRefreshPricing()}
                   onChangePricingMode={(m) => void handleChangePricingMode(m)}
                   onOpenSettings={onOpenSettings}

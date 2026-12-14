@@ -125,6 +125,8 @@ func CoreContract() contract.FeatureContract {
 			{Method: "ai.getUsageDashboard", ReqTS: "{ platform: string; preset?: string; accountKey?: string; modelFilter?: string; forceScan?: boolean }", RespTS: "Record<string, unknown>"},
 			{Method: "ai.getUsageEvents", ReqTS: "{ platform: string; errorsOnly?: boolean; query?: string; accountKey?: string; model?: string; modelGroup?: string; status?: string; offset?: number; limit?: number; forceScan?: boolean }", RespTS: "Record<string, unknown>"},
 			{Method: "ai.getUsagePricing", ReqTS: "{ platform: string }", RespTS: "Record<string, unknown>"},
+			{Method: "ai.getWeeklyBudgetHistory", ReqTS: "{ platform: string; accountKey?: string }", RespTS: "Record<string, unknown>"},
+			{Method: "ai.resetUsageCalibration", ReqTS: "{ platform: string; accountKey: string }", RespTS: "{ removed: number }"},
 			{Method: "ai.refreshUsagePricing", ReqTS: "{ platform: string }", RespTS: "Record<string, unknown>"},
 			{Method: "ai.triggerUsageScan", ReqTS: "{ platform: string; forceReparse?: boolean }", RespTS: "{ ok: boolean }"},
 			{Method: "ai.getAccountUsagePref", ReqTS: "{ platform: string; accountKey: string }", RespTS: "Record<string, unknown>"},

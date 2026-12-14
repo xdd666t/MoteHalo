@@ -99,18 +99,18 @@ func (p *Plugin) ResolveActiveQuotaCycle(_ context.Context, acc spi.StoredAccoun
 	return startMs, nowMs, q.WeeklyResetAt, true
 }
 
-func resolveCodexCrossWindow(cal *usage.QuotaCalibrator, key, tier, period string) (float64, string) {
+func resolveCodexCrossWindow(cal *usage.QuotaCalibrator, key, tier, pricingMode, period string) (float64, string) {
 	if cal == nil {
 		return 0, ""
 	}
 	pairKey := codexTierPoolKey(tier, "pair")
 	if strings.EqualFold(period, "5h") {
-		if bud, src, ok := cal.ResolveCrossWindowBudget("codex:7d:"+key, codexTierPoolKey(tier, "weekly"), pairKey, true); ok {
+		if bud, src, ok := cal.ResolveCrossWindowBudgetScoped("codex:7d:"+key, tier, pricingMode, codexTierPoolKey(tier, "weekly"), pairKey, true); ok {
 			return bud, src
 		}
 		return 0, ""
 	}
-	if bud, src, ok := cal.ResolveCrossWindowBudget("codex:5h:"+key, codexTierPoolKey(tier, "5h"), pairKey, false); ok {
+	if bud, src, ok := cal.ResolveCrossWindowBudgetScoped("codex:5h:"+key, tier, pricingMode, codexTierPoolKey(tier, "5h"), pairKey, false); ok {
 		return bud, src
 	}
 	return 0, ""
@@ -195,14 +195,15 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, prev
 				dCost, dReqs, dUnp, budUsd, budSrc, kind, corrPct, suppressed)
 		}
 
-		crossBud, crossSrc := resolveCodexCrossWindow(p.calibrator, key, tier, period)
-		p.calibrator.ObserveAndEstimateWithOpts(usage.QuotaBucketInput{
-			HistoryID: "codex:" + bucketKey + ":" + key, TierPoolKey: codexTierPoolKey(tier, period),
-			BucketKey: bucketKey, PoolKey: "codex", Period: period, Label: label,
-			RemainingFraction: nextFrac, ResetTimeMs: nextReset, WindowMs: winMs,
-			PriorBudgetUsd: prior, HistoryTruncated: histTrunc,
-			CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
-		}, cost, toks, reqs, unp, obsAtMs, suppressed)
+		var extraCPs []usage.QuotaCheckpointInput
+		var firstEv int64
+		if bucketKey == "7d" {
+			extraCPs, firstEv = p.codexWeeklyStreamCheckpoints(q, key, res.Events, cycStart, obsAtMs, rates, pricingMode)
+		} else {
+			firstEv = codexFirstEventInWindow(res.Events, key, cycStart, obsAtMs)
+		}
+		in := p.buildCodexBucketInput(q, key, tier, pricingMode, bucketKey, period, label, nextFrac, nextReset, winMs, histTrunc, firstEv, extraCPs)
+		p.calibrator.ObserveAndEstimateWithOpts(in, cost, toks, reqs, unp, obsAtMs, suppressed)
 		return realDrop, isReset
 	}
 
@@ -339,22 +340,17 @@ func (p *Plugin) ProjectLiveQuota(ctx context.Context, acc spi.StoredAccount, no
 			cycCost, cycTok, cycReqs, cycUnp = usage.SumEventsWindowDESC(mine, nil, nil, cycStart, readingAt, matcher, pricingMode)
 			histTrunc = usage.HasUnattributedEventsWindowDESC(idx.UnattributedDESC, nil, cycStart, readingAt)
 		}
-		crossBud, crossSrc := resolveCodexCrossWindow(p.calibrator, key, tier, period)
-		in := usage.QuotaBucketInput{
-			HistoryID: "codex:" + bucketKey + ":" + key, TierPoolKey: codexTierPoolKey(tier, period),
-			BucketKey: bucketKey, PoolKey: "codex", Period: period, Label: label,
-			RemainingFraction: rFrac, ResetTimeMs: resetAt, WindowMs: winMs,
-			PriorBudgetUsd: codexPriorBudgetUsd(tier, period), HistoryTruncated: histTrunc,
-			CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
+		var extraCPs []usage.QuotaCheckpointInput
+		var firstEv int64
+		if !anchorFromReset {
+			if bucketKey == "7d" {
+				extraCPs, firstEv = p.codexWeeklyStreamCheckpoints(q, key, mine, cycStart, readingAt, usage.MergePricingRates(p.PricingRates(), usage.DefaultStandardLLMRates()), pricingMode)
+			} else {
+				firstEv = codexFirstEventInWindow(mine, key, cycStart, readingAt)
+			}
 		}
-		var budUsd float64
-		var budSrc, budConf string
-		if bucketKey == "7d" && (budgetMode == "auto" || budgetMode == "") {
-			b := p.estimateWeekly(in, cycCost, cycTok, cycReqs, cycUnp, readingAt)
-			budUsd, budSrc, budConf = b.PredictedTotalUsd, b.Source, b.Confidence
-		} else {
-			budUsd, budSrc, budConf = p.calibrator.ResolveBudgetForMode(in, cycCost, cycTok, cycReqs, cycUnp, readingAt, budgetMode)
-		}
+		in := p.buildCodexBucketInput(q, key, tier, pricingMode, bucketKey, period, label, rFrac, resetAt, winMs, histTrunc, firstEv, extraCPs)
+		budUsd, budSrc, budConf := p.calibrator.ResolveBudgetForMode(in, cycCost, cycTok, cycReqs, cycUnp, readingAt, budgetMode)
 
 		effAnchor := readingAt
 		var estResetAt int64

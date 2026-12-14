@@ -33,8 +33,6 @@ const (
 	oauthCallbackPort     = 1455
 	oauthFallbackPort     = 1457
 	tokenSkewSeconds      = 300
-	deviceVerifyURL       = "https://auth.openai.com/codex/device"
-	deviceRedirectURI     = "https://auth.openai.com/deviceauth/callback"
 	oauthScanChunkBytes   = 1024 * 1024
 	oauthScanOverlapBytes = 512
 )
@@ -59,9 +57,10 @@ type pendingOAuth struct {
 type authErrorClass string
 
 const (
-	authErrTransient authErrorClass = "transient"
-	authErrReused    authErrorClass = "reused"
-	authErrRevoked   authErrorClass = "revoked"
+	authErrTransient      authErrorClass = "transient"
+	authErrReused         authErrorClass = "reused"
+	authErrRefreshInvalid authErrorClass = "refresh_invalid"
+	authErrRevoked        authErrorClass = "revoked"
 )
 
 func (p *Plugin) desktopUserAgent(ctx context.Context) string {
@@ -113,6 +112,11 @@ func (p *Plugin) resolveOAuthClientID(ctx context.Context, hintIDToken ...string
 			}
 		}
 	}
+	for _, h := range hintIDToken {
+		if cid := extractClientIDFromJWT(h); cid != "" {
+			return cid, nil
+		}
+	}
 	hint := ""
 	if len(hintIDToken) > 0 {
 		hint = hintIDToken[0]
@@ -120,13 +124,10 @@ func (p *Plugin) resolveOAuthClientID(ctx context.Context, hintIDToken ...string
 	if cid := p.discoverClientIDFromLocal(ctx, hint); cid != "" {
 		return cid, nil
 	}
-	return "", fmt.Errorf("未自动发现 Codex OAuth Client ID，请先在本机登录 Codex，或配置 %s / 环境变量 %s", oauth.ExternalOAuthClientsFileName, envOAuthClientID)
+	return defaultCodexPublicClientID, nil
 }
 
 func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAuthSessionView, error) {
-	if strings.EqualFold(strings.TrimSpace(req.Mode), "device") {
-		return p.startDeviceOAuth(ctx, req.ReauthAccountID)
-	}
 	return p.startBrowserOAuth(ctx, req.ReauthAccountID)
 }
 
@@ -184,7 +185,7 @@ func (p *Plugin) startBrowserOAuth(ctx context.Context, reauthAccountID string) 
 	expiresAt := time.Now().Add(5 * time.Minute).UnixMilli()
 	hint := "完成浏览器授权后会自动回到 Mote；若未自动跳转，可复制地址栏回调链接粘贴至下方。"
 	if bindErr != nil {
-		hint = fmt.Sprintf("本地端口 %d/%d 均被占用，请登录后复制回调链接粘贴至下方，或改用设备码登录。", oauthCallbackPort, oauthFallbackPort)
+		hint = fmt.Sprintf("本地端口 %d/%d 均被占用，请完成浏览器授权后复制回调链接粘贴至下方。", oauthCallbackPort, oauthFallbackPort)
 	}
 	view := spi.OAuthSessionView{
 		Platform: PlatformID, Mode: "browser", LoginID: loginID, AuthURL: authURL,
@@ -241,120 +242,6 @@ func (p *Plugin) handleCallbackQuery(ctx context.Context, loginID string, q url.
 	return acc.Identity, nil
 }
 
-func (p *Plugin) startDeviceOAuth(ctx context.Context, reauthAccountID string) (spi.OAuthSessionView, error) {
-	clientID, err := p.resolveOAuthClientID(ctx)
-	if err != nil {
-		return spi.OAuthSessionView{}, err
-	}
-	reqBody, _ := json.Marshal(map[string]string{"client_id": clientID})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(p.AuthBaseURL, "/")+"/api/accounts/deviceauth/usercode", bytes.NewReader(reqBody))
-	if err != nil {
-		return spi.OAuthSessionView{}, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	p.applyAuthHeaders(ctx, req)
-	resp, err := p.svc.Host.HTTPClient().Do(req)
-	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("请求 Codex 设备授权码失败: %w", err)
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return spi.OAuthSessionView{}, fmt.Errorf("Codex 设备授权码请求失败 (HTTP %d)", resp.StatusCode)
-	}
-	var payload struct {
-		DeviceAuthID string `json:"device_auth_id"`
-		UserCode     string `json:"user_code"`
-		UsercodeAlt  string `json:"usercode"`
-		Interval     any    `json:"interval"`
-	}
-	if err = json.Unmarshal(body, &payload); err != nil {
-		return spi.OAuthSessionView{}, err
-	}
-	userCode := spi.NonEmptyOr(payload.UserCode, payload.UsercodeAlt)
-	deviceID := strings.TrimSpace(payload.DeviceAuthID)
-	if deviceID == "" || userCode == "" {
-		return spi.OAuthSessionView{}, errors.New("设备授权响应缺少 device_auth_id 或 user_code")
-	}
-	pollSec := oauth.ParseIntervalSeconds(payload.Interval, 5)
-	loginID := "codex_dev_" + spi.RandomHex(6)
-	view := spi.OAuthSessionView{
-		Platform: PlatformID, Mode: "device", LoginID: loginID, AuthURL: deviceVerifyURL,
-		UserCode: userCode, CallbackHint: "请在浏览器打开验证链接并输入上方设备码，完成后自动同步。",
-		ReauthAccountID: strings.TrimSpace(reauthAccountID), Status: "pending",
-		ExpiresAt: time.Now().Add(15 * time.Minute).UnixMilli(),
-	}
-	pollCtx := p.svc.OAuth.Begin(p.svc.Events.BackgroundContext(), view)
-	p.svc.Events.BackgroundWG().Add(1)
-	go func() {
-		defer p.svc.Events.BackgroundWG().Done()
-		p.pollDeviceToken(pollCtx, loginID, deviceID, userCode, time.Duration(pollSec)*time.Second, strings.TrimSpace(reauthAccountID))
-	}()
-	return view, nil
-}
-
-func (p *Plugin) pollDeviceToken(ctx context.Context, loginID, deviceID, userCode string, interval time.Duration, reauthID string) {
-	deadline := time.Now().Add(15 * time.Minute)
-	tokenURL := strings.TrimRight(p.AuthBaseURL, "/") + "/api/accounts/deviceauth/token"
-	for {
-		if time.Now().After(deadline) {
-			p.svc.OAuth.Finish(loginID, "failed", "设备码授权超时，请重新发起")
-			return
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(interval):
-		}
-		reqBody, _ := json.Marshal(map[string]string{"device_auth_id": deviceID, "user_code": userCode})
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, bytes.NewReader(reqBody))
-		if err != nil {
-			continue
-		}
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Accept", "application/json")
-		p.applyAuthHeaders(ctx, req)
-		resp, err := p.svc.Host.HTTPClient().Do(req)
-		if err != nil {
-			continue
-		}
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
-		resp.Body.Close()
-		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest {
-			if isDeviceLimitMessage(body) {
-				p.svc.OAuth.Finish(loginID, "failed", codexDeviceLimitMsg)
-				return
-			}
-			continue
-		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			p.svc.OAuth.Finish(loginID, "failed", fmt.Sprintf("设备码轮询返回 HTTP %d", resp.StatusCode))
-			return
-		}
-		var devResp struct {
-			AuthorizationCode string `json:"authorization_code"`
-			CodeVerifier      string `json:"code_verifier"`
-		}
-		if json.Unmarshal(body, &devResp) != nil || strings.TrimSpace(devResp.AuthorizationCode) == "" {
-			continue
-		}
-		tokens, exErr := p.exchangeCode(ctx, strings.TrimSpace(devResp.AuthorizationCode), strings.TrimSpace(devResp.CodeVerifier), deviceRedirectURI)
-		if exErr != nil {
-			p.svc.OAuth.Finish(loginID, "failed", logging.RedactSecrets(exErr.Error()))
-			return
-		}
-		acc, _, upErr := p.svc.Store.UpsertAccount(ctx, p.buildOAuthUpsertCmd(tokens, "", reauthID))
-		if upErr != nil {
-			p.svc.OAuth.Finish(loginID, "failed", logging.RedactSecrets(upErr.Error()))
-			return
-		}
-		_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
-		p.svc.OAuth.Finish(loginID, "completed", "")
-		return
-	}
-}
-
 func (p *Plugin) exchangeCode(ctx context.Context, code, verifier, redirectURI string) (tokenBundle, error) {
 	clientID, err := p.resolveOAuthClientID(ctx)
 	if err != nil {
@@ -392,8 +279,13 @@ func (p *Plugin) exchangeCode(ctx context.Context, code, verifier, redirectURI s
 	return tokenBundle{IDToken: strings.TrimSpace(tok.IDToken), AccessToken: strings.TrimSpace(tok.AccessToken), RefreshToken: strings.TrimSpace(tok.RefreshToken)}, nil
 }
 
-func (p *Plugin) refreshToken(ctx context.Context, refreshToken, currentIDToken string) (tokenBundle, string, error) {
-	clientID, err := p.resolveOAuthClientID(ctx, currentIDToken)
+func (p *Plugin) refreshToken(ctx context.Context, refreshToken, currentIDToken string, extraJWTHints ...string) (tokenBundle, string, error) {
+	hints := make([]string, 0, 1+len(extraJWTHints))
+	if currentIDToken != "" {
+		hints = append(hints, currentIDToken)
+	}
+	hints = append(hints, extraJWTHints...)
+	clientID, err := p.resolveOAuthClientID(ctx, hints...)
 	if err != nil {
 		return tokenBundle{}, "missing_oauth_config", err
 	}
@@ -485,10 +377,15 @@ func extractOrgID(auth map[string]any) string {
 	return ""
 }
 
-func extractClientIDFromJWT(idToken string) string {
-	claims := hostenv.DecodeJWTPayload(idToken)
+func extractClientIDFromJWT(token string) string {
+	claims := hostenv.DecodeJWTPayload(token)
 	if claims == nil {
 		return ""
+	}
+	for _, k := range []string{"client_id", "azp"} {
+		if s, ok := claims[k].(string); ok && strings.HasPrefix(strings.TrimSpace(s), "app_") && len(strings.TrimSpace(s)) >= 16 {
+			return strings.TrimSpace(s)
+		}
 	}
 	switch aud := claims["aud"].(type) {
 	case string:
@@ -576,12 +473,20 @@ func scanClientIDInBinary(binPath string) string {
 
 func classifyAuthError(errCode, errMsg string) (authErrorClass, bool, bool, string) {
 	lower := strings.ToLower(strings.TrimSpace(errCode + " " + errMsg))
-	if strings.Contains(lower, "refresh_token_reused") {
-		return authErrReused, true, true, "检测到官方客户端已轮换 refresh_token（refresh_token_reused），请从本机重新导入或重新 OAuth 登录"
+	if strings.Contains(lower, "unsupported_country_region") {
+		return authErrTransient, false, false, "当前网络地区不支持刷新 Codex 授权，请切换代理/网络地区后重试"
 	}
-	for _, kw := range []string{"token_revoked", "token_invalidated", "account_suspended", "account_deactivated", "refresh_token_expired", "invalid_grant", "invalid_refresh_token", "invalid_client"} {
+	if strings.Contains(lower, "refresh_token_reused") {
+		return authErrReused, false, false, "检测到官方客户端或其他实例已轮换 refresh_token（refresh_token_reused），请等待本地同步或重新登录"
+	}
+	for _, kw := range []string{"refresh_token_invalidated", "token_revoked", "token_invalidated", "account_suspended", "account_deactivated", "authentication token has been invalidated"} {
 		if strings.Contains(lower, kw) {
 			return authErrRevoked, true, true, "Codex 授权已被服务端撤销或失效（" + kw + "），请重新 OAuth 登录"
+		}
+	}
+	for _, kw := range []string{"refresh_token_expired", "invalid_grant", "invalid_refresh_token", "invalid_client"} {
+		if strings.Contains(lower, kw) {
+			return authErrRefreshInvalid, true, false, "Codex 刷新授权已失效（" + kw + "），请重新 OAuth 登录"
 		}
 	}
 	return authErrTransient, false, false, errMsg

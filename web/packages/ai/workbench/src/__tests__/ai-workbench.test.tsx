@@ -575,6 +575,65 @@ describe("@mote/ai-workbench", () => {
     expect(screen.getByTestId("qrs-mode-hybrid").getAttribute("aria-checked")).toBe("true");
   });
 
+  it("shows token keepalive toggle only for capable platforms and preserves mode and toggle across preset changes", async () => {
+    const keepaliveDesc: PlatformDescriptor = {
+      ...MOCK_DESC,
+      id: "keeperplat",
+      displayName: "Keeper AI",
+      supportsTokenKeepalive: true,
+    };
+    const noKeepaliveDesc: PlatformDescriptor = {
+      ...MOCK_DESC,
+      id: "nokeepr",
+      displayName: "Static AI",
+      supportsTokenKeepalive: false,
+    };
+    const onSaveStrategy = vi.fn(async () => {});
+    render(
+      <QuotaRefreshStrategyDialog
+        open
+        catalog={[keepaliveDesc, noKeepaliveDesc]}
+        settings={MOCK_SNAP.globalSettings}
+        onClose={() => {}}
+        onSaveStrategy={onSaveStrategy}
+      />,
+    );
+
+    const toggle = screen.getByRole("switch", { name: "Keeper AI 后台 OAuth 令牌自动保活" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(onSaveStrategy).toHaveBeenCalledWith(
+        "keeperplat",
+        expect.objectContaining({
+          strategy: expect.objectContaining({
+            mode: "hybrid",
+            tokenKeepaliveEnabled: false,
+          }),
+        }),
+      );
+    });
+
+    // 切换预设到 manual_only 时，必须保留已关闭的 tokenKeepaliveEnabled=false
+    fireEvent.click(screen.getByTestId("qrs-mode-manual_only"));
+    await waitFor(() => {
+      expect(onSaveStrategy).toHaveBeenLastCalledWith(
+        "keeperplat",
+        expect.objectContaining({
+          strategy: expect.objectContaining({
+            mode: "manual_only",
+            tokenKeepaliveEnabled: false,
+          }),
+        }),
+      );
+    });
+
+    // 不支持保活的平台绝不展示保活开关
+    fireEvent.click(screen.getByTestId("qrs-plat-tab-nokeepr"));
+    expect(screen.queryByRole("switch", { name: "Static AI 后台 OAuth 令牌自动保活" })).toBeNull();
+  });
+
   it("defaults platforms declaring defaultStrategyMode='local_first' to local mode while siblings default to hybrid and allow switching to hybrid", async () => {
     const localDefaultDesc: PlatformDescriptor = {
       ...MOCK_DESC,
@@ -2855,5 +2914,215 @@ describe("@mote/ai-workbench", () => {
     expect(await screen.findByTestId("token-import-result-card")).toBeTruthy();
     fireEvent.click(screen.getByTestId("token-import-done-btn"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces device-code flow with copy-auth-link button, removes waiting-panel action buttons, and reuses pending sessions", async () => {
+    clearAIPlatformPlugins();
+    registerAIPlatformPlugin({
+      id: "demo",
+      displayName: "Demo AI",
+      shortName: "Demo",
+      route: "/ai/demo",
+      brandColorLight: "#2563EB",
+      brandColorDark: "#60A5FA",
+      brandSoftBg: "rgba(37,99,235,0.1)",
+      order: 1,
+      oauthButtonLabel: "Demo 浏览器授权",
+      renderIcon: () => null,
+      renderAccountCard: (ctx) => <div>{ctx.account.projection.title}</div>,
+      renderImportAuthExtras: (ctx) => (
+        <button
+          type="button"
+          data-testid="toggle-qr-mode-btn"
+          onClick={() => ctx.onChangeOAuthMode?.(ctx.oauthMode === "wxide_qr" ? "browser" : "wxide_qr")}
+        >
+          切换扫码模式
+        </button>
+      ),
+    });
+
+    let seq = 0;
+    const backendCall = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "ai.getOverview") return MOCK_OVERVIEW;
+      if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
+      if (method === "ai.startOAuth") {
+        seq += 1;
+        return {
+          platform: "demo",
+          mode: "browser",
+          loginId: `login-${seq}`,
+          authUrl: `https://auth.demo.test/authorize?seq=${seq}`,
+          status: "pending",
+          expiresAt: Date.now() + 300_000,
+          callbackHint: "完成浏览器授权后自动同步。",
+        };
+      }
+      if (method === "ai.cancelOAuth") return { ok: true };
+      if (method === "host.writeClipboard") return { ok: true, text: params?.text };
+      if (method === "host.openExternal") return { ok: true };
+      return {};
+    });
+    const backend = {
+      call: backendCall,
+      subscribe: vi.fn(() => () => {}),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: fakeTraceManager }}>
+        <AIRuntimeProvider>
+          <ImportWizardDialog open platform="demo" initialTab="oauth" onClose={vi.fn()} />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    // 顶部显示「复制授权链接」，无「使用设备码登录」
+    const copyBtn = await screen.findByTestId("oauth-copy-link-btn");
+    expect(copyBtn.textContent).toContain("复制授权链接");
+    expect(screen.queryByText("使用设备码登录")).toBeNull();
+
+    // 首次点击「复制授权链接」：后台创建会话（禁用内置窗口）、不自动弹默认浏览器、直接复制链接
+    fireEvent.click(copyBtn);
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith(
+        "ai.startOAuth",
+        expect.objectContaining({
+          platform: "demo",
+          mode: "browser",
+          extra: expect.objectContaining({ useBuiltinWindow: false }),
+        }),
+      );
+      expect(backendCall).toHaveBeenCalledWith("host.writeClipboard", {
+        text: "https://auth.demo.test/authorize?seq=1",
+      });
+    });
+    expect(backendCall).not.toHaveBeenCalledWith("host.openExternal", expect.anything());
+
+    // 等待框展示状态，且右上角已移除「重开链接」与「复制」按钮
+    expect(await screen.findByText("等待浏览器完成授权...")).toBeTruthy();
+    expect(screen.queryByText("重开链接")).toBeNull();
+    expect(screen.queryByText("外部浏览器打开")).toBeNull();
+    expect(screen.queryByRole("button", { name: "复制" })).toBeNull();
+
+    // 再次点击「复制授权链接」：直接复用当前 pending 会话链接，不重新发起 startOAuth
+    fireEvent.click(screen.getByTestId("oauth-copy-link-btn"));
+    await waitFor(() => {
+      const copyCalls = backendCall.mock.calls.filter(([m]) => m === "host.writeClipboard");
+      expect(copyCalls).toHaveLength(2);
+      expect(copyCalls[1]?.[1]).toEqual({ text: "https://auth.demo.test/authorize?seq=1" });
+    });
+    expect(backendCall.mock.calls.filter(([m]) => m === "ai.startOAuth")).toHaveLength(1);
+
+    // 此时若点击主按钮，则直接用默认浏览器打开同一 pending 会话链接，不作废会话
+    fireEvent.click(screen.getByRole("button", { name: "Demo 浏览器授权" }));
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith("host.openExternal", {
+        url: "https://auth.demo.test/authorize?seq=1",
+      });
+    });
+    expect(backendCall.mock.calls.filter(([m]) => m === "ai.startOAuth")).toHaveLength(1);
+
+    // 取消授权后再点「复制授权链接」：重新生成新会话并复制新链接
+    fireEvent.click(screen.getByRole("button", { name: "取消授权" }));
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith("ai.cancelOAuth", { loginId: "login-1" });
+    });
+    fireEvent.click(screen.getByTestId("oauth-copy-link-btn"));
+    await waitFor(() => {
+      expect(backendCall.mock.calls.filter(([m]) => m === "ai.startOAuth")).toHaveLength(2);
+      expect(backendCall).toHaveBeenCalledWith("host.writeClipboard", {
+        text: "https://auth.demo.test/authorize?seq=2",
+      });
+    });
+
+    // 切到二维码模式（*_qr）时自动隐藏「复制授权链接」按钮
+    fireEvent.click(screen.getByTestId("toggle-qr-mode-btn"));
+    expect(screen.queryByTestId("oauth-copy-link-btn")).toBeNull();
+  });
+
+  it("prepares reauth session without auto-opening browser and lets user copy the reauth link", async () => {
+    clearAIPlatformPlugins();
+    registerAIPlatformPlugin({
+      id: "demo",
+      displayName: "Demo AI",
+      shortName: "Demo",
+      route: "/ai/demo",
+      brandColorLight: "#2563EB",
+      brandColorDark: "#60A5FA",
+      brandSoftBg: "rgba(37,99,235,0.1)",
+      order: 1,
+      oauthButtonLabel: "Demo 浏览器授权",
+      renderIcon: () => null,
+      renderAccountCard: (ctx) => (
+        <div>
+          <span>{ctx.account.projection.title}</span>
+          <button type="button" data-testid="card-reauth-btn" onClick={() => ctx.onReauth?.()}>
+            重新授权
+          </button>
+        </div>
+      ),
+    });
+
+    const backendCall = vi.fn(async (method: string) => {
+      if (method === "ai.getOverview") return MOCK_OVERVIEW;
+      if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
+      if (method === "ai.startOAuth") {
+        return {
+          platform: "demo",
+          mode: "browser",
+          loginId: "reauth-login-1",
+          authUrl: "https://auth.demo.test/reauth?acc=acc-1",
+          reauthAccountId: "acc-1",
+          status: "pending",
+          expiresAt: Date.now() + 300_000,
+        };
+      }
+      if (method === "host.writeClipboard") return { ok: true };
+      if (method === "host.openExternal") return { ok: true };
+      return {};
+    });
+    const backend = {
+      call: backendCall,
+      subscribe: vi.fn(() => () => {}),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: fakeTraceManager }}>
+        <AIRuntimeProvider>
+          <StandardPlatformWorkbench platform="demo" />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    const reauthBtn = await screen.findByTestId("card-reauth-btn");
+    fireEvent.click(reauthBtn);
+
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith(
+        "ai.startOAuth",
+        expect.objectContaining({
+          platform: "demo",
+          mode: "browser",
+          reauthAccountId: "acc-1",
+          extra: expect.objectContaining({ useBuiltinWindow: false }),
+        }),
+      );
+    });
+    // 不自动唤起默认浏览器
+    expect(backendCall).not.toHaveBeenCalledWith("host.openExternal", expect.anything());
+    expect(await screen.findByText("等待浏览器完成授权...")).toBeTruthy();
+
+    // 在弹窗中直接点「复制授权链接」即可复用该重授权链接
+    fireEvent.click(screen.getByTestId("oauth-copy-link-btn"));
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith("host.writeClipboard", {
+        text: "https://auth.demo.test/reauth?acc=acc-1",
+      });
+    });
+    expect(backendCall.mock.calls.filter(([m]) => m === "ai.startOAuth")).toHaveLength(1);
+    expect(backendCall).not.toHaveBeenCalledWith("host.openExternal", expect.anything());
   });
 });

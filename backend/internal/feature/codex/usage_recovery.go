@@ -223,22 +223,15 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 			histTrunc := usage.HasUnattributedEventsWindow(events, nil, cycStart, obsAtMs)
 			rPct := codexRemoteAnchorPct(pct, remotePtr, live)
 			remaining := float64(rPct) / 100
+			var extraCPs []usage.QuotaCheckpointInput
+			var firstEv int64
 			if bucketKey == "7d" {
 				remaining = 1 - q.weeklyUsed()/100
+				extraCPs, firstEv = p.codexWeeklyStreamCheckpoints(q, key, events, cycStart, obsAtMs, rates, pricingMode)
+			} else {
+				firstEv = codexFirstEventInWindow(events, key, cycStart, obsAtMs)
 			}
-			in := usage.QuotaBucketInput{
-				HistoryID:         "codex:" + bucketKey + ":" + key,
-				TierPoolKey:       codexTierPoolKey(tier, period),
-				BucketKey:         bucketKey,
-				PoolKey:           "codex",
-				Period:            period,
-				Label:             label,
-				RemainingFraction: remaining,
-				ResetTimeMs:       resetAt,
-				WindowMs:          winMs,
-				PriorBudgetUsd:    codexPriorBudgetUsd(tier, period),
-				HistoryTruncated:  histTrunc,
-			}
+			in := p.buildCodexBucketInput(q, key, tier, pricingMode, bucketKey, period, label, remaining, resetAt, winMs, histTrunc, firstEv, extraCPs)
 			est := p.calibrator.ReevaluateCycleCheckpoints(in, func(sMs, eMs int64) (float64, int64, int, int) {
 				return usage.SumEventsWindow(events, matchAcc, nil, sMs, eMs, rates, pricingMode)
 			}, obsAtMs)
@@ -259,16 +252,30 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 	return calibrated
 }
 
-func (p *Plugin) ExportUsageCalibration() []spi.PortableCalibrationMemory {
+func (p *Plugin) ExportUsageCalibrationBundle() spi.PortableCalibrationBundle {
 	if p.calibrator == nil {
-		return nil
+		return spi.PortableCalibrationBundle{}
 	}
-	return p.calibrator.ExportPortableMemories(PlatformID)
+	return p.calibrator.ExportPortableBundle(PlatformID)
 }
 
-func (p *Plugin) ImportUsageCalibration(items []spi.PortableCalibrationMemory, mode string) int {
+func (p *Plugin) ImportUsageCalibrationBundle(bundle spi.PortableCalibrationBundle, mode string) int {
 	if p.calibrator == nil {
 		return 0
 	}
-	return p.calibrator.ImportPortableMemories(items, mode)
+	return p.calibrator.ImportPortableBundle(bundle, mode)
+}
+
+func (p *Plugin) GetWeeklyBudgetHistory(accountKey string) spi.WeeklyBudgetHistoryResult {
+	if p.calibrator == nil {
+		return spi.WeeklyBudgetHistoryResult{Platform: PlatformID, AccountKey: spi.NonEmptyOr(accountKey, "all")}
+	}
+	return p.calibrator.GetWeeklyBudgetHistory(PlatformID, accountKey)
+}
+
+func (p *Plugin) ResetAccountCalibration(accountKey string) int {
+	if p.calibrator == nil {
+		return 0
+	}
+	return p.calibrator.ResetAccountCalibration(PlatformID, accountKey)
 }

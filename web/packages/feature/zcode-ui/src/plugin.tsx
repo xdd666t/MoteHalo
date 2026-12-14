@@ -39,7 +39,7 @@ export const zcodeAIPlugin: AIPlatformClientPlugin<ZCodePayload, ZCodeQuota, ZCo
     "自动解密本机 ~/.zcode/v2/credentials.json（支持 enc:v1 与 enc:v2）并扫描 config.json 内已托管的 API Key。",
   tokenImportPlaceholder: "粘贴 ZCode Cockpit 导出 JSON、credentials.json 或带 zcode_jwt_token 的对象",
   oauthButtonLabel: "ZCode 内置窗口一键授权",
-  oauthNote: "默认弹出内置无痕窗口自动拦截 zcode:// 回调并同步账号，也可点击外部浏览器打开后手动粘贴回调链接",
+  oauthNote: "默认弹出内置无痕窗口自动拦截 zcode:// 回调并同步账号，也可点击「复制授权链接」到外部浏览器登录后手动粘贴回调链接",
   isolationHint:
     "每个 ZCode 多开实例独占 electron/session 与 data/.zcode/v2 目录，并通过 ZCODE_* 环境变量严格隔离。",
   refreshProfileTags: ["BigModel / Z.ai 双区", "个人账单 & Team MCP 配额", "AES-256-GCM 凭据加密"],

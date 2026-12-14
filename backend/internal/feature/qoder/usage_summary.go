@@ -65,6 +65,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 	if p.calibrator != nil {
 		est := p.calibrator.EstimateOnly(usage.QuotaBucketInput{
 			HistoryID:   "qoder::" + NormalizeChannel(pl.Channel) + "::" + key,
+			Platform:    PlatformID, AccountKey: key, Tier: tier, PricingMode: pricingMode,
 			TierPoolKey: qoderTierPoolKey(pl.Channel, tier),
 			BucketKey:   "qoder:cycle", PoolKey: "qoder", Period: "monthly",
 			Label: "Qoder · 周期套餐折算", RemainingFraction: remFrac, ResetTimeMs: resetAt,
@@ -110,6 +111,7 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 	tier := spi.NonEmptyOr(q.PlanTag, spi.NonEmptyOr(pl.PlanType, "FREE"))
 	p.calibrator.ObserveAndEstimate(usage.QuotaBucketInput{
 		HistoryID:   "qoder::" + NormalizeChannel(pl.Channel) + "::" + key,
+		Platform:    PlatformID, AccountKey: key, Tier: tier, PricingMode: pricingMode,
 		TierPoolKey: qoderTierPoolKey(pl.Channel, tier),
 		BucketKey:   "qoder:cycle", PoolKey: "qoder", Period: "monthly",
 		Label: "Qoder · 周期套餐折算", RemainingFraction: math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0)),
@@ -197,6 +199,10 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 		tier := spi.NonEmptyOr(q.PlanTag, spi.NonEmptyOr(pl.PlanType, "FREE"))
 		in := usage.QuotaBucketInput{
 			HistoryID:         "qoder::" + NormalizeChannel(pl.Channel) + "::" + key,
+			Platform:          PlatformID,
+			AccountKey:        key,
+			Tier:              tier,
+			PricingMode:       pricingMode,
 			TierPoolKey:       qoderTierPoolKey(pl.Channel, tier),
 			BucketKey:         "qoder:cycle",
 			PoolKey:           "qoder",
@@ -218,18 +224,32 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 	return calibrated
 }
 
-func (p *Plugin) ExportUsageCalibration() []spi.PortableCalibrationMemory {
+func (p *Plugin) ExportUsageCalibrationBundle() spi.PortableCalibrationBundle {
 	if p.calibrator == nil {
-		return nil
+		return spi.PortableCalibrationBundle{}
 	}
-	return p.calibrator.ExportPortableMemories(PlatformID)
+	return p.calibrator.ExportPortableBundle(PlatformID)
 }
 
-func (p *Plugin) ImportUsageCalibration(items []spi.PortableCalibrationMemory, mode string) int {
+func (p *Plugin) ImportUsageCalibrationBundle(bundle spi.PortableCalibrationBundle, mode string) int {
 	if p.calibrator == nil {
 		return 0
 	}
-	return p.calibrator.ImportPortableMemories(items, mode)
+	return p.calibrator.ImportPortableBundle(bundle, mode)
+}
+
+func (p *Plugin) GetWeeklyBudgetHistory(accountKey string) spi.WeeklyBudgetHistoryResult {
+	if p.calibrator == nil {
+		return spi.WeeklyBudgetHistoryResult{Platform: PlatformID, AccountKey: spi.NonEmptyOr(accountKey, "all")}
+	}
+	return p.calibrator.GetWeeklyBudgetHistory(PlatformID, accountKey)
+}
+
+func (p *Plugin) ResetAccountCalibration(accountKey string) int {
+	if p.calibrator == nil {
+		return 0
+	}
+	return p.calibrator.ResetAccountCalibration(PlatformID, accountKey)
 }
 
 func (p *Plugin) CreditsLedger(_ context.Context, _ string) []spi.CreditsDeltaEntry { return nil }

@@ -218,6 +218,7 @@ type QuotaRefreshStrategySettings struct {
 	RemoteGapAntiPollution   bool            `json:"remoteGapAntiPollution"`
 	LowQuotaPreGuardVerify   bool            `json:"lowQuotaPreGuardVerify"`
 	LocalCalcDebugLog        bool            `json:"localCalcDebugLog"`
+	TokenKeepaliveEnabled    *bool           `json:"tokenKeepaliveEnabled,omitempty"`
 	PlatformAutoRefresh      map[string]bool `json:"platformAutoRefresh,omitempty"`
 	PlatformLiveProjection   map[string]bool `json:"platformLiveProjection,omitempty"`
 }
@@ -270,6 +271,7 @@ func DefaultGlobalAISettings() GlobalAISettings {
 			RemoteGapAntiPollution:   true,
 			LowQuotaPreGuardVerify:   true,
 			LocalCalcDebugLog:        false,
+			TokenKeepaliveEnabled:    boolPtr(true),
 			PlatformAutoRefresh:      map[string]bool{},
 			PlatformLiveProjection:   map[string]bool{},
 		},
@@ -406,28 +408,9 @@ func normalizeRefreshStrategy(rs *QuotaRefreshStrategySettings) {
 	if rs.PlatformLiveProjection == nil {
 		rs.PlatformLiveProjection = map[string]bool{}
 	}
-}
-
-func IsPlatformAutoRefreshEnabled(cfg QuotaRefreshStrategySettings, platformID string) bool {
-	if len(cfg.PlatformAutoRefresh) == 0 {
-		return true
+	if rs.TokenKeepaliveEnabled == nil {
+		rs.TokenKeepaliveEnabled = boolPtr(true)
 	}
-	v, ok := cfg.PlatformAutoRefresh[strings.ToLower(strings.TrimSpace(platformID))]
-	if !ok {
-		return true
-	}
-	return v
-}
-
-func IsPlatformLiveProjectionEnabled(cfg QuotaRefreshStrategySettings, platformID string) bool {
-	if len(cfg.PlatformLiveProjection) == 0 {
-		return true
-	}
-	v, ok := cfg.PlatformLiveProjection[strings.ToLower(strings.TrimSpace(platformID))]
-	if !ok {
-		return true
-	}
-	return v
 }
 
 // ProgressTrack 与 ProgressEvent 描述长耗时批量刷新/切号/导入进度。

@@ -5,7 +5,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -15,14 +14,30 @@ import (
 )
 
 const (
-	maxQuotaSamples = 160
-	maxCheckpoints  = 48
+	maxQuotaSamples    = 160
+	maxCheckpoints     = 96
+	maxCycleHistory    = 52
+	maxOfficialShifts  = 64
+	deviceLedgerMaxAge = 14 * 24 * 60 * 60 * 1000
 )
 
-// --- 平台无关 EWMA 预算校准器 ---
+// QuotaCheckpointInput 允许平台向校准器注入高密度内置读数（如本地会话日志自带的官方百分比轨迹）。
+type QuotaCheckpointInput struct {
+	AtMs             int64
+	Fraction         float64
+	ObservedCost     float64
+	ObservedTokens   int64
+	ObservedRequests int
+	UnpricedRequests int
+}
 
+// QuotaBucketInput 是跨平台通用的单个配额桶校准输入。
 type QuotaBucketInput struct {
 	HistoryID           string
+	Platform            string
+	AccountKey          string
+	Tier                string
+	PricingMode         string
 	TierPoolKey         string
 	BucketKey           string
 	PoolKey             string
@@ -33,8 +48,10 @@ type QuotaBucketInput struct {
 	WindowMs            int64
 	PriorBudgetUsd      float64
 	HistoryTruncated    bool
+	FirstLocalEventMs   int64
 	CrossCheckBudgetUsd float64
 	CrossCheckSource    string
+	ExtraCheckpoints    []QuotaCheckpointInput
 }
 
 type quotaCheckpoint struct {
@@ -56,10 +73,17 @@ type quotaSample struct {
 }
 
 type calibratedMemory struct {
-	BudgetUsd    float64 `json:"budgetUsd"`
-	UpdatedAt    int64   `json:"updatedAt"`
-	Confidence   string  `json:"confidence"`
-	SampleWeight float64 `json:"sampleWeight,omitempty"`
+	BudgetUsd      float64 `json:"budgetUsd"`
+	UpdatedAt      int64   `json:"updatedAt"`
+	Confidence     string  `json:"confidence"`
+	SampleWeight   float64 `json:"sampleWeight,omitempty"`
+	CleanCostUsd   float64 `json:"cleanCostUsd,omitempty"`
+	CleanDeltaFrac float64 `json:"cleanDeltaFraction,omitempty"`
+	CleanRequests  int     `json:"cleanRequests,omitempty"`
+	CycleCount     int     `json:"cycleCount,omitempty"`
+	Tier           string  `json:"tier,omitempty"`
+	PricingMode    string  `json:"pricingMode,omitempty"`
+	AccountKey     string  `json:"accountKey,omitempty"`
 }
 
 type calibratedRatio struct {
@@ -68,24 +92,62 @@ type calibratedRatio struct {
 	SampleWeight float64 `json:"sampleWeight,omitempty"`
 }
 
-type calibratorDisk struct {
-	Version      int                         `json:"version,omitempty"`
-	Samples      []quotaSample               `json:"samples"`
-	Memories     map[string]calibratedMemory `json:"memories"`
-	TierMemories map[string]calibratedMemory `json:"tierMemories,omitempty"`
-	PairRatios   map[string]calibratedRatio  `json:"pairRatios,omitempty"`
+type cycleLedgerRecord struct {
+	HistoryID         string  `json:"historyId"`
+	Platform          string  `json:"platform"`
+	AccountKey        string  `json:"accountKey"`
+	BucketKey         string  `json:"bucketKey"`
+	PoolKey           string  `json:"poolKey,omitempty"`
+	Period            string  `json:"period,omitempty"`
+	Label             string  `json:"label,omitempty"`
+	Tier              string  `json:"tier,omitempty"`
+	PricingMode       string  `json:"pricingMode,omitempty"`
+	CycleStartMs      int64   `json:"cycleStartMs"`
+	ResetTimeMs       int64   `json:"resetTimeMs"`
+	CleanCostUsd      float64 `json:"cleanCostUsd"`
+	CleanDeltaFrac    float64 `json:"cleanDeltaFraction"`
+	CleanRequests     int     `json:"cleanRequests"`
+	CleanSegments     int     `json:"cleanSegments"`
+	ImpliedBudgetUsd  float64 `json:"impliedBudgetUsd"`
+	FinalBudgetUsd    float64 `json:"finalBudgetUsd"`
+	BaselineBeforeUsd float64 `json:"baselineBeforeUsd,omitempty"`
+	ShiftKind         string  `json:"shiftKind,omitempty"`
+	ShiftPct          float64 `json:"shiftPct,omitempty"`
+	Confidence        string  `json:"confidence"`
+	HasRemoteGap      bool    `json:"hasRemoteGap,omitempty"`
+	ObservedLocalUsd  float64 `json:"observedLocalUsd,omitempty"`
+	SyncedOtherUsd    float64 `json:"syncedOtherUsd,omitempty"`
+	EstimatedGapUsd   float64 `json:"estimatedGapUsd,omitempty"`
+	UpdatedAt         int64   `json:"updatedAt"`
 }
 
-// QuotaCalibrator 提供跨平台可复用的分段防 RemoteGap 配额校准、同套餐群体共享与 EWMA 预算记忆。
+type calibratorDisk struct {
+	Version        int                                       `json:"version,omitempty"`
+	LocalDeviceID  string                                    `json:"localDeviceId,omitempty"`
+	Samples        []quotaSample                             `json:"samples"`
+	Memories       map[string]calibratedMemory               `json:"memories"`
+	TierMemories   map[string]calibratedMemory               `json:"tierMemories,omitempty"`
+	PairRatios     map[string]calibratedRatio                `json:"pairRatios,omitempty"`
+	CycleLedger    map[string][]cycleLedgerRecord            `json:"cycleLedger,omitempty"`
+	DeviceLedgers  map[string]spi.PortableDeviceCycleSummary `json:"deviceLedgers,omitempty"`
+	OfficialShifts []spi.OfficialQuotaShiftEvent             `json:"officialShifts,omitempty"`
+}
+
+// QuotaCalibrator 提供跨平台可复用的多周期累积统计校准、双层换机断档弥补与官方暗改检测。
 type QuotaCalibrator struct {
-	mu           sync.RWMutex
-	path         string
-	samples      []quotaSample
-	memories     map[string]calibratedMemory
-	tierMemories map[string]calibratedMemory
-	pairRatios   map[string]calibratedRatio
-	dirty        bool
-	flushTimer   *time.Timer
+	mu              sync.RWMutex
+	path            string
+	localDeviceID   string
+	localDeviceName string
+	samples         []quotaSample
+	memories        map[string]calibratedMemory
+	tierMemories    map[string]calibratedMemory
+	pairRatios      map[string]calibratedRatio
+	cycleLedger     map[string][]cycleLedgerRecord
+	deviceLedgers   map[string]spi.PortableDeviceCycleSummary
+	officialShifts  []spi.OfficialQuotaShiftEvent
+	dirty           bool
+	flushTimer      *time.Timer
 }
 
 func NewQuotaCalibrator(cacheDir string) *QuotaCalibrator {
@@ -93,14 +155,50 @@ func NewQuotaCalibrator(cacheDir string) *QuotaCalibrator {
 	if strings.TrimSpace(cacheDir) != "" {
 		p = filepath.Join(cacheDir, "ai_quota_calibration_v1.json")
 	}
+	hostName, _ := os.Hostname()
+	hostName = strings.TrimSpace(hostName)
+	if hostName == "" {
+		hostName = "Mote-Desktop"
+	}
 	c := &QuotaCalibrator{
-		path:         p,
-		memories:     make(map[string]calibratedMemory),
-		tierMemories: make(map[string]calibratedMemory),
-		pairRatios:   make(map[string]calibratedRatio),
+		path:            p,
+		localDeviceName: hostName,
+		memories:        make(map[string]calibratedMemory),
+		tierMemories:    make(map[string]calibratedMemory),
+		pairRatios:      make(map[string]calibratedRatio),
+		cycleLedger:     make(map[string][]cycleLedgerRecord),
+		deviceLedgers:   make(map[string]spi.PortableDeviceCycleSummary),
 	}
 	c.load()
+	if strings.TrimSpace(c.localDeviceID) == "" {
+		c.localDeviceID = "dev_" + spi.RandomHex(8)
+	}
 	return c
+}
+
+// LocalDeviceID 返回本机持久化稳定设备标识（仅本机生成与保留，跨机导入绝不覆盖）。
+func (c *QuotaCalibrator) LocalDeviceID() string {
+	if c == nil {
+		return ""
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.localDeviceID
+}
+
+// SetLocalDeviceID 仅用于测试或多机模拟场景注入固定设备 ID。
+func (c *QuotaCalibrator) SetLocalDeviceID(id, name string) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	if strings.TrimSpace(id) != "" {
+		c.localDeviceID = strings.TrimSpace(id)
+	}
+	if strings.TrimSpace(name) != "" {
+		c.localDeviceName = strings.TrimSpace(name)
+	}
+	c.mu.Unlock()
 }
 
 func (c *QuotaCalibrator) load() {
@@ -113,6 +211,7 @@ func (c *QuotaCalibrator) load() {
 	}
 	var d calibratorDisk
 	if json.Unmarshal(raw, &d) == nil {
+		c.localDeviceID = strings.TrimSpace(d.LocalDeviceID)
 		c.samples = d.Samples
 		if d.Memories != nil {
 			c.memories = d.Memories
@@ -122,6 +221,15 @@ func (c *QuotaCalibrator) load() {
 		}
 		if d.PairRatios != nil {
 			c.pairRatios = d.PairRatios
+		}
+		if d.CycleLedger != nil {
+			c.cycleLedger = d.CycleLedger
+		}
+		if d.DeviceLedgers != nil {
+			c.deviceLedgers = d.DeviceLedgers
+		}
+		if len(d.OfficialShifts) > 0 {
+			c.officialShifts = d.OfficialShifts
 		}
 		c.compactSamplesLocked(0)
 	}
@@ -148,7 +256,6 @@ func (c *QuotaCalibrator) Flush() {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// 快照和落盘共用同一把锁，退出时也等待已开始的定时刷盘。
 	if c.dirty {
 		c.saveLocked()
 	}
@@ -164,16 +271,20 @@ func (c *QuotaCalibrator) saveLocked() {
 		c.flushTimer = nil
 	}
 	b, err := json.Marshal(calibratorDisk{
-		Version:      3,
-		Samples:      c.samples,
-		Memories:     c.memories,
-		TierMemories: c.tierMemories,
-		PairRatios:   c.pairRatios,
+		Version:        4,
+		LocalDeviceID:  c.localDeviceID,
+		Samples:        c.samples,
+		Memories:       c.memories,
+		TierMemories:   c.tierMemories,
+		PairRatios:     c.pairRatios,
+		CycleLedger:    c.cycleLedger,
+		DeviceLedgers:  c.deviceLedgers,
+		OfficialShifts: c.officialShifts,
 	})
 	if err != nil {
 		return
 	}
-	if os.MkdirAll(filepath.Dir(c.path), 0700) == nil && persistence.AtomicWriteFile(c.path, b, 0600) == nil {
+	if os.MkdirAll(filepath.Dir(c.path), 0o700) == nil && persistence.AtomicWriteFile(c.path, b, 0o600) == nil {
 		c.dirty = false
 	}
 }
@@ -188,12 +299,14 @@ func clamp01(v float64) float64 {
 	return v
 }
 
-// ObserveAndEstimate 记录桶配额快照并估算本周期总美元预算，写回 EWMA 记忆。
+// ResetAccountCalibration、RecordLocalCycleSummary 与设备周期账本辅助方法位于 calibration_device.go。
+
+// ObserveAndEstimate 记录桶配额快照并估算本周期总美元预算，写回多周期统计记忆。
 func (c *QuotaCalibrator) ObserveAndEstimate(in QuotaBucketInput, obsCost float64, obsTokens int64, obsReqs, unpriced int, nowMs int64) spi.BucketEstimate {
 	return c.ObserveAndEstimateWithOpts(in, obsCost, obsTokens, obsReqs, unpriced, nowMs, false)
 }
 
-// ObserveAndEstimateWithOpts 记录桶配额快照，支持在检测到跨端消费断层时阻断写入 EWMA 记忆。
+// ObserveAndEstimateWithOpts 记录桶配额快照，支持在检测到跨端消费断层时阻断写入统计记忆。
 func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCost float64, obsTokens int64, obsReqs, unpriced int, nowMs int64, suppressMemoryWrite bool) spi.BucketEstimate {
 	cycleStart := nowMs - in.WindowMs
 	if in.ResetTimeMs > 0 && in.WindowMs > 0 {
@@ -207,17 +320,13 @@ func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCos
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	idx := -1
-	for i := range c.samples {
-		if c.samples[i].HistoryID == in.HistoryID && absInt64(c.samples[i].ResetTimeMs-in.ResetTimeMs) <= 10*60*1000 {
-			idx = i
-			break
-		}
-	}
+	scopedID := scopedHistoryID(in)
+	idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs)
 	if idx < 0 && isIdleCheckpoint(cp) {
 		for i := range c.samples {
-			if c.samples[i].HistoryID == in.HistoryID && isIdleSample(c.samples[i]) {
+			if (c.samples[i].HistoryID == scopedID || c.samples[i].HistoryID == in.HistoryID) && isIdleSample(c.samples[i]) {
 				idx = i
+				c.samples[i].HistoryID = scopedID
 				c.samples[i].CycleStartMs = cycleStart
 				c.samples[i].ResetTimeMs = in.ResetTimeMs
 				break
@@ -229,12 +338,14 @@ func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCos
 			c.trimSamplesLocked(maxQuotaSamples-1, nowMs)
 		}
 		c.samples = append(c.samples, quotaSample{
-			HistoryID: in.HistoryID, CycleStartMs: cycleStart, ResetTimeMs: in.ResetTimeMs,
+			HistoryID: scopedID, CycleStartMs: cycleStart, ResetTimeMs: in.ResetTimeMs,
 		})
 		idx = len(c.samples) - 1
 	}
 	s := &c.samples[idx]
-	est, hasGap, gapSegs := computeBucketEstimateV2(in, s.CycleStartMs, nowMs, cp, s.Checkpoints, s.RemoteGapLocked, c.memories, c.tierMemories, !suppressMemoryWrite)
+	s.HistoryID = scopedID
+	otherUsd, otherDevs := c.sumOtherDeviceSpendLocked(in, nowMs)
+	est, hasGap, gapSegs := c.computeEstimateLocked(in, scopedID, s.CycleStartMs, nowMs, cp, s.Checkpoints, s.RemoteGapLocked, otherUsd, otherDevs, !suppressMemoryWrite)
 	s.RemoteGapLocked = s.RemoteGapLocked || hasGap
 	if len(gapSegs) > 0 {
 		s.GapSegments = gapSegs
@@ -243,18 +354,23 @@ func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCos
 		s.CycleStartMs = cycleStart
 		s.ResetTimeMs = in.ResetTimeMs
 		s.Checkpoints = []quotaCheckpoint{cp}
-	} else if len(s.Checkpoints) == 0 || s.Checkpoints[len(s.Checkpoints)-1].Fraction != cp.Fraction || s.Checkpoints[len(s.Checkpoints)-1].ObservedRequests != cp.ObservedRequests {
+	} else if len(s.Checkpoints) == 0 ||
+		math.Abs(s.Checkpoints[len(s.Checkpoints)-1].Fraction-cp.Fraction) > 1e-6 ||
+		s.Checkpoints[len(s.Checkpoints)-1].ObservedRequests != cp.ObservedRequests {
 		s.Checkpoints = append(s.Checkpoints, cp)
 		if len(s.Checkpoints) > maxCheckpoints {
-			s.Checkpoints = s.Checkpoints[len(s.Checkpoints)-maxCheckpoints:]
+			s.Checkpoints = compactCheckpoints(s.Checkpoints, maxCheckpoints)
 		}
+	}
+	if in.ResetTimeMs > 0 && (obsCost > 0 || obsReqs > 0) && strings.TrimSpace(in.Platform) != "" && strings.TrimSpace(in.AccountKey) != "" {
+		c.upsertLocalDeviceLedgerLocked(in, obsCost, obsTokens, obsReqs, nowMs)
 	}
 	c.scheduleSaveLocked()
 	return est
 }
 
 // ReevaluateCycleCheckpoints 在历史扫描或手动归并后回算当前周期的全部检查点，
-// 自动解除重装前空扫描导致的 RemoteGapLocked 误锁，并立即产出/更新账号与套餐池周额校准记忆。
+// 自动解除重装前空扫描导致的 RemoteGapLocked 误锁，并立即产出/更新多周期统计记忆。
 func (c *QuotaCalibrator) ReevaluateCycleCheckpoints(
 	in QuotaBucketInput,
 	measureFn func(startMs, endMs int64) (cost float64, tokens int64, reqs, unpriced int),
@@ -273,17 +389,13 @@ func (c *QuotaCalibrator) ReevaluateCycleCheckpoints(
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	idx := -1
-	for i := range c.samples {
-		if c.samples[i].HistoryID == in.HistoryID && absInt64(c.samples[i].ResetTimeMs-in.ResetTimeMs) <= 10*60*1000 {
-			idx = i
-			break
-		}
-	}
+	scopedID := scopedHistoryID(in)
+	idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs)
 	if idx < 0 && isIdleCheckpoint(curCP) {
 		for i := range c.samples {
-			if c.samples[i].HistoryID == in.HistoryID && isIdleSample(c.samples[i]) {
+			if (c.samples[i].HistoryID == scopedID || c.samples[i].HistoryID == in.HistoryID) && isIdleSample(c.samples[i]) {
 				idx = i
+				c.samples[i].HistoryID = scopedID
 				c.samples[i].CycleStartMs = cycleStart
 				c.samples[i].ResetTimeMs = in.ResetTimeMs
 				break
@@ -295,11 +407,12 @@ func (c *QuotaCalibrator) ReevaluateCycleCheckpoints(
 			c.trimSamplesLocked(maxQuotaSamples-1, nowMs)
 		}
 		c.samples = append(c.samples, quotaSample{
-			HistoryID: in.HistoryID, CycleStartMs: cycleStart, ResetTimeMs: in.ResetTimeMs,
+			HistoryID: scopedID, CycleStartMs: cycleStart, ResetTimeMs: in.ResetTimeMs,
 		})
 		idx = len(c.samples) - 1
 	}
 	s := &c.samples[idx]
+	s.HistoryID = scopedID
 	if s.CycleStartMs <= 0 {
 		s.CycleStartMs = cycleStart
 	}
@@ -314,16 +427,21 @@ func (c *QuotaCalibrator) ReevaluateCycleCheckpoints(
 		s.Checkpoints[i].ObservedRequests = cr
 		s.Checkpoints[i].UnpricedRequests = cu
 	}
-	// 基于回算后的真实历史重新判定 RemoteGapLocked，彻底清除扫描前的误锁。
 	s.RemoteGapLocked = false
-	est, hasGap, gapSegs := computeBucketEstimateV2(in, s.CycleStartMs, nowMs, curCP, s.Checkpoints, false, c.memories, c.tierMemories, true)
+	otherUsd, otherDevs := c.sumOtherDeviceSpendLocked(in, nowMs)
+	est, hasGap, gapSegs := c.computeEstimateLocked(in, scopedID, s.CycleStartMs, nowMs, curCP, s.Checkpoints, false, otherUsd, otherDevs, true)
 	s.RemoteGapLocked = hasGap
 	s.GapSegments = gapSegs
-	if len(s.Checkpoints) == 0 || s.Checkpoints[len(s.Checkpoints)-1].Fraction != curCP.Fraction || s.Checkpoints[len(s.Checkpoints)-1].ObservedRequests != curCP.ObservedRequests {
+	if len(s.Checkpoints) == 0 ||
+		math.Abs(s.Checkpoints[len(s.Checkpoints)-1].Fraction-curCP.Fraction) > 1e-6 ||
+		s.Checkpoints[len(s.Checkpoints)-1].ObservedRequests != curCP.ObservedRequests {
 		s.Checkpoints = append(s.Checkpoints, curCP)
 		if len(s.Checkpoints) > maxCheckpoints {
-			s.Checkpoints = s.Checkpoints[len(s.Checkpoints)-maxCheckpoints:]
+			s.Checkpoints = compactCheckpoints(s.Checkpoints, maxCheckpoints)
 		}
+	}
+	if in.ResetTimeMs > 0 && (curCost > 0 || curReqs > 0) && strings.TrimSpace(in.Platform) != "" && strings.TrimSpace(in.AccountKey) != "" {
+		c.upsertLocalDeviceLedgerLocked(in, curCost, curTok, curReqs, nowMs)
 	}
 	c.scheduleSaveLocked()
 	return est
@@ -341,11 +459,13 @@ func (c *QuotaCalibrator) ResolveBudgetForMode(in QuotaBucketInput, obsCost floa
 	}
 	if mode == "ewma_prior" {
 		if c != nil {
+			scopedID := scopedHistoryID(in)
+			scopedTier := scopedTierPoolKey(in)
 			c.mu.RLock()
-			mem, ok := c.memories[in.HistoryID]
+			mem, ok := c.lookupAccountMemoryLocked(scopedID, in.HistoryID, in.PricingMode)
 			tmem, tok := calibratedMemory{}, false
-			if !ok && strings.TrimSpace(in.TierPoolKey) != "" {
-				tmem, tok = c.tierMemories[strings.TrimSpace(in.TierPoolKey)]
+			if !ok {
+				tmem, tok = c.lookupTierMemoryLocked(scopedTier, in.TierPoolKey, in.PricingMode)
 			}
 			c.mu.RUnlock()
 			if ok && mem.BudgetUsd > 0 {
@@ -386,18 +506,34 @@ func (c *QuotaCalibrator) EstimateOnly(in QuotaBucketInput, obsCost float64, obs
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	scopedID := scopedHistoryID(in)
 	var cps []quotaCheckpoint
 	locked := false
-	for _, s := range c.samples {
-		if s.HistoryID == in.HistoryID && absInt64(s.ResetTimeMs-in.ResetTimeMs) <= 10*60*1000 {
-			cps = s.Checkpoints
-			locked = s.RemoteGapLocked
-			cycleStart = s.CycleStartMs
-			break
-		}
+	if idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs); idx >= 0 {
+		s := c.samples[idx]
+		cps = s.Checkpoints
+		locked = s.RemoteGapLocked
+		cycleStart = s.CycleStartMs
 	}
-	est, _, _ := computeBucketEstimateV2(in, cycleStart, nowMs, cp, cps, locked, c.memories, c.tierMemories, false)
+	otherUsd, otherDevs := c.sumOtherDeviceSpendLocked(in, nowMs)
+	est, _, _ := c.computeEstimateLocked(in, scopedID, cycleStart, nowMs, cp, cps, locked, otherUsd, otherDevs, false)
 	return est
+}
+
+// ApplyPostAnchorSpend 将锚点之后的本机新增消费实时投影到 BucketEstimate，保证「已用 + 剩余 = 预测总额」严格自洽。
+func ApplyPostAnchorSpend(est *spi.BucketEstimate, nowLocalCost float64, nowLocalTokens int64, nowLocalReqs int, anchorLocalCost float64) {
+	if est == nil {
+		return
+	}
+	est.ObservedCostUsd = round4(nowLocalCost)
+	est.ObservedTokens = nowLocalTokens
+	est.ObservedRequests = nowLocalReqs
+	postDelta := math.Max(0, nowLocalCost-anchorLocalCost)
+	if postDelta > 0 && est.PredictedTotalUsd > 0 {
+		est.RemainingFraction = round4(clamp01(est.RemainingFraction - postDelta/est.PredictedTotalUsd))
+		est.RemainingUsd = round2(est.PredictedTotalUsd * est.RemainingFraction)
+	}
+	est.EstimatedTotalCostUsd = round2(nowLocalCost + est.SyncedOtherCostUsd + est.EstimatedGapCostUsd)
 }
 
 // WindowGapCost 返回指定历史桶在 [startMs, endMs] 区间内已记录的跨端断层分段估算费用。
@@ -409,7 +545,7 @@ func (c *QuotaCalibrator) WindowGapCost(historyID string, predictedBudget float6
 	defer c.mu.RUnlock()
 	var total float64
 	for _, s := range c.samples {
-		if s.HistoryID != historyID || len(s.GapSegments) == 0 {
+		if (s.HistoryID != historyID && !strings.HasPrefix(s.HistoryID, historyID+"::")) || len(s.GapSegments) == 0 {
 			continue
 		}
 		total += EstimateWindowGapCost(s.GapSegments, predictedBudget, startMs, endMs)
@@ -417,87 +553,4 @@ func (c *QuotaCalibrator) WindowGapCost(historyID string, predictedBudget float6
 	return round2(total)
 }
 
-// ExportPortableMemories 导出可跨机/备份同步的纯数值账号 EWMA 与同套餐群体校准记忆。
-func (c *QuotaCalibrator) ExportPortableMemories(platform string) []spi.PortableCalibrationMemory {
-	if c == nil {
-		return nil
-	}
-	plat := strings.ToLower(strings.TrimSpace(platform))
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	out := make([]spi.PortableCalibrationMemory, 0, len(c.memories)+len(c.tierMemories))
-	for k, m := range c.memories {
-		if m.BudgetUsd <= 0 {
-			continue
-		}
-		out = append(out, spi.PortableCalibrationMemory{
-			Platform: plat, Key: k, Kind: "account",
-			BudgetUsd: round2(m.BudgetUsd), Confidence: m.Confidence,
-			SampleWeight: m.SampleWeight, UpdatedAt: m.UpdatedAt,
-		})
-	}
-	for k, m := range c.tierMemories {
-		if m.BudgetUsd <= 0 {
-			continue
-		}
-		out = append(out, spi.PortableCalibrationMemory{
-			Platform: plat, Key: k, Kind: "tier_pool",
-			BudgetUsd: round2(m.BudgetUsd), Confidence: m.Confidence,
-			SampleWeight: m.SampleWeight, UpdatedAt: m.UpdatedAt,
-		})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Kind != out[j].Kind {
-			return out[i].Kind < out[j].Kind
-		}
-		return out[i].Key < out[j].Key
-	})
-	return out
-}
-
-// ImportPortableMemories 将备份或云端同步的校准记忆合入本机校准器。
-func (c *QuotaCalibrator) ImportPortableMemories(items []spi.PortableCalibrationMemory, mode string) int {
-	if c == nil {
-		return 0
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if mode == "replace" {
-		c.memories = make(map[string]calibratedMemory)
-		c.tierMemories = make(map[string]calibratedMemory)
-	}
-	applied := 0
-	for _, it := range items {
-		k := strings.TrimSpace(it.Key)
-		if k == "" || it.BudgetUsd <= 0 {
-			continue
-		}
-		dst := c.memories
-		if it.Kind == "tier_pool" {
-			dst = c.tierMemories
-		}
-		if mode != "replace" {
-			if cur, exists := dst[k]; exists && cur.UpdatedAt > it.UpdatedAt {
-				continue
-			}
-		}
-		dst[k] = calibratedMemory{
-			BudgetUsd:    round2(it.BudgetUsd),
-			UpdatedAt:    it.UpdatedAt,
-			Confidence:   spi.NonEmptyOr(it.Confidence, "medium"),
-			SampleWeight: it.SampleWeight,
-		}
-		applied++
-	}
-	if applied > 0 || mode == "replace" {
-		c.saveLocked()
-	}
-	return applied
-}
-
-func absInt64(v int64) int64 {
-	if v < 0 {
-		return -v
-	}
-	return v
-}
+// 设备周期账本与单号重置实现见 calibration_device.go。

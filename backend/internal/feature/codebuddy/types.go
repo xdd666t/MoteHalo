@@ -209,9 +209,10 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		Subtitle:        "CodeBuddy 国内版 (CN) / 国际版 (Global) 严格双区隔离、资源包积分监控、CN 每日签到与加密多开",
 		Order:           100,
 		DefaultPinned:   false,
-		SupportsOAuth:   true,
-		SupportsCheckin: true,
-		SupportsMulti:   true,
+		SupportsOAuth:          true,
+		SupportsCheckin:        true,
+		SupportsMulti:          true,
+		SupportsTokenKeepalive: true,
 		Partitions: []spi.PathKeySpec{
 			{Key: PartitionCN, Label: "CodeBuddy CN"},
 			{Key: PartitionGlobal, Label: "CodeBuddy Global"},

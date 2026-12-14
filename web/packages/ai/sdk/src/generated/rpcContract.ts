@@ -89,6 +89,8 @@ declare module "@mote/app-desktop-ipc" {
     "ai.getUsageDashboard": { req: { platform: string; preset?: string; accountKey?: string; modelFilter?: string; forceScan?: boolean }; resp: Record<string, unknown> };
     "ai.getUsageEvents": { req: { platform: string; errorsOnly?: boolean; query?: string; accountKey?: string; model?: string; modelGroup?: string; status?: string; offset?: number; limit?: number; forceScan?: boolean }; resp: Record<string, unknown> };
     "ai.getUsagePricing": { req: { platform: string }; resp: Record<string, unknown> };
+    "ai.getWeeklyBudgetHistory": { req: { platform: string; accountKey?: string }; resp: Record<string, unknown> };
+    "ai.resetUsageCalibration": { req: { platform: string; accountKey: string }; resp: { removed: number } };
     "ai.refreshUsagePricing": { req: { platform: string }; resp: Record<string, unknown> };
     "ai.triggerUsageScan": { req: { platform: string; forceReparse?: boolean }; resp: { ok: boolean } };
     "ai.getAccountUsagePref": { req: { platform: string; accountKey: string }; resp: Record<string, unknown> };

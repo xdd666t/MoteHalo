@@ -439,4 +439,27 @@ describe("AIOverviewPage (data-driven zero platform hardcode)", () => {
     fireEvent.click(screen.getByTestId("ai-more-menu"));
     expect(screen.getByTestId("ai-open-refresh-strategy").textContent).toContain("多策略");
   });
+
+  it("requires confirmation before restarting client from overview card", async () => {
+    const { backend, callMock } = createBackend();
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: createStatefulTraceManager() }}>
+        <AIRuntimeProvider>
+          <AIOverviewPage />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("overview-restart-alpha")).toBeTruthy();
+    });
+    fireEvent.click(screen.getByTestId("overview-restart-alpha"));
+    expect(callMock).not.toHaveBeenCalledWith("ai.restartClient", expect.anything());
+    expect(screen.getByText("重启 Alpha AI 客户端")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "确认重启" }));
+    await waitFor(() => {
+      expect(callMock).toHaveBeenCalledWith("ai.restartClient", { platform: "alpha" });
+    });
+  });
 });

@@ -36,6 +36,7 @@ type PlatformDescriptor struct {
 	SupportsMulti         bool          `json:"supportsMulti"`
 	SupportsWakeup             bool          `json:"supportsWakeup"`
 	SupportsTaskResume         bool          `json:"supportsTaskResume,omitempty"`
+	SupportsTokenKeepalive     bool          `json:"supportsTokenKeepalive,omitempty"`
 	AutoSwitchUnsupported      bool          `json:"autoSwitchUnsupported,omitempty"`
 	DefaultAutoRefreshDisabled bool          `json:"defaultAutoRefreshDisabled,omitempty"`
 	DefaultPollingOffInHybrid  bool          `json:"defaultPollingOffInHybrid,omitempty"`

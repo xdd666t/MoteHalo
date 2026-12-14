@@ -154,7 +154,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphScale:  2.18,
 		Subtitle:    "Trae CN / Global / SOLO 四变体隔离、ByteCrypto 切号、国内签到与云端账单分析",
 		Order:       40, DefaultPinned: true,
-		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true,
+		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		Partitions: []spi.PathKeySpec{
 			{Key: VariantCN, Label: "Trae CN"},
 			{Key: VariantGlobal, Label: "Trae Global"},

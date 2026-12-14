@@ -1,0 +1,537 @@
+package codex
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+
+	"mote/backend/internal/core/persistence"
+)
+
+const (
+	moteCustomProviderID   = "mote_custom"
+	moteCustomProviderName = "Mote Custom API"
+)
+
+type tomlSection struct {
+	header string // 原始表头行（不含换行），Root 顶层区为空串
+	path   string // 去掉外层 [...] 与行尾注释后的表路径，Root 为空串
+	lines  []string
+}
+
+type tomlDoc struct {
+	crlf     bool
+	sections []tomlSection // sections[0] 永远是顶层 Root 区
+}
+
+func parseTOMLDoc(text string) *tomlDoc {
+	crlf := strings.Contains(text, "\r\n")
+	rawLines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	if len(rawLines) > 0 && rawLines[len(rawLines)-1] == "" {
+		rawLines = rawLines[:len(rawLines)-1]
+	}
+	doc := &tomlDoc{crlf: crlf, sections: []tomlSection{{}}}
+	cur, inMultiline := 0, ""
+	for _, line := range rawLines {
+		if inMultiline != "" {
+			doc.sections[cur].lines = append(doc.sections[cur].lines, line)
+			inMultiline = advanceTOMLMultilineState(line, inMultiline)
+			continue
+		}
+		if path, ok := parseTOMLTableHeader(line); ok {
+			doc.sections = append(doc.sections, tomlSection{header: line, path: path})
+			cur = len(doc.sections) - 1
+			continue
+		}
+		doc.sections[cur].lines = append(doc.sections[cur].lines, line)
+		inMultiline = advanceTOMLMultilineState(line, "")
+	}
+	return doc
+}
+
+func (d *tomlDoc) render() string {
+	out := trimTrailingBlankLines(d.sections[0].lines)
+	for i := 1; i < len(d.sections); i++ {
+		if len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+			out = append(out, "")
+		}
+		out = append(out, d.sections[i].header)
+		out = append(out, trimTrailingBlankLines(d.sections[i].lines)...)
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	sep := "\n"
+	if d.crlf {
+		sep = "\r\n"
+	}
+	return strings.Join(out, sep) + sep
+}
+
+func trimTrailingBlankLines(lines []string) []string {
+	end := len(lines)
+	for end > 0 && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+	return append([]string(nil), lines[:end]...)
+}
+
+// indexTOMLUnquoted 查找第一个不在单/双引号内的目标字符位置，未找到返回 -1。
+func indexTOMLUnquoted(s string, target byte) int {
+	inSingle, inDouble, escaped := false, false, false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if inDouble {
+			if escaped {
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inDouble = false
+			}
+			continue
+		}
+		if inSingle {
+			if c == '\'' {
+				inSingle = false
+			}
+			continue
+		}
+		if c == target {
+			return i
+		}
+		switch c {
+		case '"':
+			inDouble = true
+		case '\'':
+			inSingle = true
+		}
+	}
+	return -1
+}
+
+func stripTOMLComment(line string) string {
+	if idx := indexTOMLUnquoted(line, '#'); idx >= 0 {
+		return strings.TrimSpace(line[:idx])
+	}
+	return strings.TrimSpace(line)
+}
+
+func advanceTOMLMultilineState(line, current string) string {
+	for i := 0; i < len(line); {
+		if current != "" {
+			if current == `"""` && line[i] == '\\' && i+1 < len(line) {
+				i += 2
+				continue
+			}
+			if strings.HasPrefix(line[i:], current) {
+				current = ""
+				i += 3
+				continue
+			}
+			i++
+			continue
+		}
+		c := line[i]
+		if c == '#' {
+			break
+		}
+		if strings.HasPrefix(line[i:], `"""`) || strings.HasPrefix(line[i:], `'''`) {
+			current = line[i : i+3]
+			i += 3
+			continue
+		}
+		if c == '"' {
+			i++
+			for i < len(line) {
+				if line[i] == '\\' && i+1 < len(line) {
+					i += 2
+					continue
+				}
+				if line[i] == '"' {
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+		if c == '\'' {
+			i++
+			for i < len(line) && line[i] != '\'' {
+				i++
+			}
+			if i < len(line) {
+				i++
+			}
+			continue
+		}
+		i++
+	}
+	return current
+}
+
+func parseTOMLTableHeader(line string) (string, bool) {
+	clean := stripTOMLComment(line)
+	if len(clean) < 3 || clean[0] != '[' || clean[len(clean)-1] != ']' {
+		return "", false
+	}
+	if strings.HasPrefix(clean, "[[") && strings.HasSuffix(clean, "]]") {
+		if inner := strings.TrimSpace(clean[2 : len(clean)-2]); inner != "" {
+			return "[[" + inner + "]]", true
+		}
+		return "", false
+	}
+	inner := strings.TrimSpace(clean[1 : len(clean)-1])
+	return inner, inner != ""
+}
+
+func splitTOMLTablePath(path string) []string {
+	var parts []string
+	var cur strings.Builder
+	inSingle, inDouble, escaped := false, false, false
+	for i := 0; i < len(path); i++ {
+		c := path[i]
+		if inDouble {
+			if escaped {
+				cur.WriteByte(c)
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inDouble = false
+			} else {
+				cur.WriteByte(c)
+			}
+			continue
+		}
+		if inSingle {
+			if c == '\'' {
+				inSingle = false
+			} else {
+				cur.WriteByte(c)
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inDouble = true
+		case '\'':
+			inSingle = true
+		case '.':
+			parts = append(parts, strings.TrimSpace(cur.String()))
+			cur.Reset()
+		default:
+			cur.WriteByte(c)
+		}
+	}
+	if s := strings.TrimSpace(cur.String()); s != "" {
+		parts = append(parts, s)
+	}
+	return parts
+}
+
+func parseTOMLKeyValue(line string) (key, rawVal string, ok bool) {
+	clean := stripTOMLComment(line)
+	eqIdx := indexTOMLUnquoted(clean, '=')
+	if eqIdx <= 0 {
+		return "", "", false
+	}
+	key = strings.Trim(strings.TrimSpace(clean[:eqIdx]), `"'`)
+	if key == "" {
+		return "", "", false
+	}
+	return key, strings.TrimSpace(clean[eqIdx+1:]), true
+}
+
+func parseTOMLStringValue(rawVal string) (string, bool) {
+	rawVal = strings.TrimSpace(rawVal)
+	if len(rawVal) >= 2 && rawVal[0] == '"' && rawVal[len(rawVal)-1] == '"' {
+		if u, err := strconv.Unquote(rawVal); err == nil {
+			return u, true
+		}
+		return rawVal[1 : len(rawVal)-1], true
+	}
+	if len(rawVal) >= 2 && rawVal[0] == '\'' && rawVal[len(rawVal)-1] == '\'' {
+		return rawVal[1 : len(rawVal)-1], true
+	}
+	return "", false
+}
+
+func (s *tomlSection) getString(targetKey string) (string, bool) {
+	inMultiline := ""
+	for _, line := range s.lines {
+		if inMultiline != "" {
+			inMultiline = advanceTOMLMultilineState(line, inMultiline)
+			continue
+		}
+		if k, rv, ok := parseTOMLKeyValue(line); ok && strings.EqualFold(k, targetKey) {
+			if val, okStr := parseTOMLStringValue(rv); okStr {
+				return val, true
+			}
+		}
+		inMultiline = advanceTOMLMultilineState(line, "")
+	}
+	return "", false
+}
+
+func (s *tomlSection) setString(targetKey, val string) bool {
+	formatted := fmt.Sprintf("%s = %q", targetKey, val)
+	inMultiline, replaced, changed := "", false, false
+	out := make([]string, 0, len(s.lines)+1)
+	for _, line := range s.lines {
+		if inMultiline != "" {
+			out = append(out, line)
+			inMultiline = advanceTOMLMultilineState(line, inMultiline)
+			continue
+		}
+		if k, _, ok := parseTOMLKeyValue(line); ok && strings.EqualFold(k, targetKey) {
+			if !replaced {
+				if strings.TrimSpace(line) != formatted {
+					changed = true
+				}
+				out = append(out, formatted)
+				replaced = true
+			} else {
+				changed = true
+			}
+			inMultiline = advanceTOMLMultilineState(line, "")
+			continue
+		}
+		out = append(out, line)
+		inMultiline = advanceTOMLMultilineState(line, "")
+	}
+	if !replaced {
+		changed = true
+		insertAt := len(out)
+		for insertAt > 0 && strings.TrimSpace(out[insertAt-1]) == "" {
+			insertAt--
+		}
+		next := make([]string, 0, len(out)+1)
+		next = append(next, out[:insertAt]...)
+		next = append(next, formatted)
+		next = append(next, out[insertAt:]...)
+		out = next
+	}
+	s.lines = out
+	return changed
+}
+
+func (s *tomlSection) deleteKey(targetKey string) bool {
+	inMultiline, removed := "", false
+	out := make([]string, 0, len(s.lines))
+	for _, line := range s.lines {
+		if inMultiline != "" {
+			out = append(out, line)
+			inMultiline = advanceTOMLMultilineState(line, inMultiline)
+			continue
+		}
+		if k, _, ok := parseTOMLKeyValue(line); ok && strings.EqualFold(k, targetKey) {
+			removed = true
+			inMultiline = advanceTOMLMultilineState(line, "")
+			continue
+		}
+		out = append(out, line)
+		inMultiline = advanceTOMLMultilineState(line, "")
+	}
+	s.lines = out
+	return removed
+}
+
+func isAnyProviderSection(path string) bool {
+	parts := splitTOMLTablePath(path)
+	return len(parts) >= 1 && strings.EqualFold(parts[0], "model_providers")
+}
+
+func isExactProviderSection(path, providerID string) bool {
+	parts := splitTOMLTablePath(path)
+	return len(parts) == 2 && strings.EqualFold(parts[0], "model_providers") && strings.EqualFold(parts[1], providerID)
+}
+
+func isProjectsSection(path string) bool {
+	parts := splitTOMLTablePath(path)
+	return len(parts) >= 1 && strings.EqualFold(parts[0], "projects")
+}
+
+func isOfficialOpenAIURL(u string) bool {
+	low := strings.ToLower(strings.TrimSpace(u))
+	return low == "" || strings.Contains(low, "api.openai.com") || strings.Contains(low, "chatgpt.com")
+}
+
+func sectionsEqualLines(a, b []string) bool {
+	ta, tb := trimTrailingBlankLines(a), trimTrailingBlankLines(b)
+	if len(ta) != len(tb) {
+		return false
+	}
+	for i := range ta {
+		if strings.TrimSpace(ta[i]) != strings.TrimSpace(tb[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func (d *tomlDoc) removeAllProviderSections() bool {
+	removed := false
+	kept := make([]tomlSection, 0, len(d.sections))
+	kept = append(kept, d.sections[0])
+	for i := 1; i < len(d.sections); i++ {
+		if isAnyProviderSection(d.sections[i].path) {
+			removed = true
+			continue
+		}
+		kept = append(kept, d.sections[i])
+	}
+	d.sections = kept
+	return removed
+}
+
+func (d *tomlDoc) upsertCustomProviderSection(name, baseURL string) bool {
+	cleanName := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(name, "\r", " "), "\n", " "))
+	if cleanName == "" {
+		cleanName = moteCustomProviderName
+	}
+	newSec := tomlSection{
+		header: fmt.Sprintf("[model_providers.%s]", moteCustomProviderID),
+		path:   "model_providers." + moteCustomProviderID,
+		lines: []string{
+			fmt.Sprintf("name = %q", cleanName),
+			fmt.Sprintf("base_url = %q", baseURL),
+			`wire_api = "responses"`,
+			"requires_openai_auth = true",
+		},
+	}
+	inserted, changed := false, false
+	kept := make([]tomlSection, 0, len(d.sections)+1)
+	kept = append(kept, d.sections[0])
+	for i := 1; i < len(d.sections); i++ {
+		if isAnyProviderSection(d.sections[i].path) {
+			if !inserted && isExactProviderSection(d.sections[i].path, moteCustomProviderID) {
+				if strings.TrimSpace(d.sections[i].header) != newSec.header || !sectionsEqualLines(d.sections[i].lines, newSec.lines) {
+					changed = true
+				}
+				kept = append(kept, newSec)
+				inserted = true
+			} else {
+				changed = true
+			}
+			continue
+		}
+		kept = append(kept, d.sections[i])
+	}
+	if !inserted {
+		kept = append(kept, newSec)
+		changed = true
+	}
+	d.sections = kept
+	return changed
+}
+
+func (d *tomlDoc) cleanLegacyBrokenBaseURLs() bool {
+	changed := d.sections[0].deleteKey("base_url")
+	for i := 1; i < len(d.sections); i++ {
+		if isProjectsSection(d.sections[i].path) && d.sections[i].deleteKey("base_url") {
+			changed = true
+		}
+	}
+	return changed
+}
+
+// parseConfigTOML 按 TOML 节区准确读取当前激活的自定义 Base URL 与顶层默认模型。
+func parseConfigTOML(path string) (baseURL, model string) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", ""
+	}
+	doc := parseTOMLDoc(string(raw))
+	root := &doc.sections[0]
+	if m, ok := root.getString("model"); ok {
+		model = strings.TrimSpace(m)
+	}
+	provider, _ := root.getString("model_provider")
+	provider = strings.TrimSpace(provider)
+	if provider != "" && !strings.EqualFold(provider, "openai") {
+		for i := 1; i < len(doc.sections); i++ {
+			if isExactProviderSection(doc.sections[i].path, provider) {
+				if u, ok := doc.sections[i].getString("base_url"); ok && strings.TrimSpace(u) != "" {
+					return strings.TrimSpace(u), model
+				}
+			}
+		}
+	} else {
+		for i := 1; i < len(doc.sections); i++ {
+			if isExactProviderSection(doc.sections[i].path, "openai") {
+				if u, ok := doc.sections[i].getString("base_url"); ok && !isOfficialOpenAIURL(u) {
+					return strings.TrimSpace(u), model
+				}
+			}
+		}
+	}
+	if u, ok := root.getString("openai_base_url"); ok && strings.TrimSpace(u) != "" {
+		return strings.TrimSpace(u), model
+	}
+	if u, ok := root.getString("base_url"); ok && strings.TrimSpace(u) != "" {
+		baseURL = strings.TrimSpace(u)
+	}
+	return baseURL, model
+}
+
+// syncConfigTOMLForSwitch 在切号时按目标账号类型自动增删自定义 API 配置：
+//   - 自定义 BaseURL API Key：顶层添加 model_provider = "mote_custom" 并维护 [model_providers.mote_custom]（含 wire_api="responses" 与 requires_openai_auth=true）
+//   - 官方直连 API Key / ChatGPT OAuth (SSO)：自动删除顶层 model_provider 与所有 [model_providers.*] 组，并清理 openai_base_url、冲突 preferred_auth_method 及旧版残留裸 base_url。
+func syncConfigTOMLForSwitch(path string, pl Payload, accountLabel string) (bool, error) {
+	raw, readErr := os.ReadFile(path)
+	existed := readErr == nil
+	if readErr != nil && !os.IsNotExist(readErr) {
+		return false, readErr
+	}
+	isAPIKey := strings.EqualFold(pl.AuthMode, "apikey")
+	baseURL := strings.TrimSpace(pl.APIBaseURL)
+	model := strings.TrimSpace(pl.APIModel)
+	if !existed && (!isAPIKey || (baseURL == "" && model == "")) {
+		return false, nil
+	}
+
+	origText := string(raw)
+	doc := parseTOMLDoc(origText)
+	root := &doc.sections[0]
+	mutated := !existed
+
+	if isAPIKey && baseURL != "" {
+		mutated = root.setString("model_provider", moteCustomProviderID) || mutated
+		if model != "" {
+			mutated = root.setString("model", model) || mutated
+		}
+		mutated = root.deleteKey("openai_base_url") || mutated
+		mutated = root.deleteKey("preferred_auth_method") || mutated
+		mutated = doc.cleanLegacyBrokenBaseURLs() || mutated
+		mutated = doc.upsertCustomProviderSection(accountLabel, baseURL) || mutated
+	} else {
+		mutated = root.deleteKey("model_provider") || mutated
+		mutated = root.deleteKey("openai_base_url") || mutated
+		if pref, hasPref := root.getString("preferred_auth_method"); hasPref {
+			prefLow := strings.ToLower(strings.TrimSpace(pref))
+			if (!isAPIKey && prefLow == "apikey") || (isAPIKey && prefLow == "chatgpt") {
+				mutated = root.deleteKey("preferred_auth_method") || mutated
+			}
+		}
+		if isAPIKey && model != "" {
+			mutated = root.setString("model", model) || mutated
+		}
+		mutated = doc.cleanLegacyBrokenBaseURLs() || mutated
+		mutated = doc.removeAllProviderSections() || mutated
+	}
+
+	if !mutated {
+		return false, nil
+	}
+	nextText := doc.render()
+	if existed && nextText == origText {
+		return false, nil
+	}
+	if err := persistence.AtomicWriteFile(path, []byte(nextText), 0o600); err != nil {
+		return false, err
+	}
+	return true, nil
+}

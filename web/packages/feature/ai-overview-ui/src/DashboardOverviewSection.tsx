@@ -7,8 +7,8 @@ import {
   Loader2,
   Play,
   Plus,
+  Power,
   RefreshCw,
-  RotateCw,
   Sparkles,
 } from "lucide-react";
 import {
@@ -436,11 +436,12 @@ const PlatformSplitCard: React.FC<{
           {canRestart && (
             <MoteIconButton
               size="sm"
-              title={`安全重启 ${label} 客户端`}
-              aria-label={`重启 ${label}`}
+              data-testid={`overview-restart-${pid}`}
+              title={`重启 ${label} 客户端（将关闭当前进程并重新启动）`}
+              aria-label={`重启 ${label} 客户端`}
               onClick={onRestart}
             >
-              <RotateCw size={13} />
+              <Power size={13} />
             </MoteIconButton>
           )}
         </div>

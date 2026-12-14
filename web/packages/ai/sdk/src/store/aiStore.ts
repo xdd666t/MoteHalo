@@ -368,12 +368,25 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
     },
 
     async startOAuth(platform, opts) {
-      return (await backend.call("ai.startOAuth", {
-        platform: platform.trim().toLowerCase(),
+      const key = platform.trim().toLowerCase();
+      const res = (await backend.call("ai.startOAuth", {
+        platform: key,
         mode: opts?.mode,
         reauthAccountId: opts?.reauthAccountId,
         extra: opts?.extra,
       })) as unknown as OAuthSessionView;
+      if (res && typeof res === "object" && res.loginId) {
+        set((s) => {
+          const curPlat = s.platforms[key];
+          return {
+            overview: s.overview ? { ...s.overview, oauthSession: res } : s.overview,
+            platforms: curPlat
+              ? { ...s.platforms, [key]: { ...curPlat, oauthSession: res } }
+              : s.platforms,
+          };
+        });
+      }
+      return res;
     },
 
     async submitOAuthCallback(platform, loginId, callbackUrl) {
@@ -386,6 +399,24 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
 
     async cancelOAuth(loginId) {
       await backend.call("ai.cancelOAuth", { loginId });
+      set((s) => {
+        const nextPlatforms = { ...s.platforms };
+        let touched = false;
+        for (const [k, snap] of Object.entries(nextPlatforms)) {
+          if (snap?.oauthSession?.loginId === loginId) {
+            nextPlatforms[k] = { ...snap, oauthSession: undefined };
+            touched = true;
+          }
+        }
+        const nextOverview =
+          s.overview && s.overview.oauthSession?.loginId === loginId
+            ? { ...s.overview, oauthSession: undefined }
+            : s.overview;
+        return {
+          overview: nextOverview,
+          platforms: touched ? nextPlatforms : s.platforms,
+        };
+      });
     },
 
     async getCheckinStatus(platform, id) {

@@ -43,6 +43,7 @@ var (
 	_ spi.CustomRPCCapable       = (*Plugin)(nil)
 	_ spi.RefreshFilterCapable   = (*Plugin)(nil)
 	_ spi.TaskbarQuotaCapable    = (*Plugin)(nil)
+	_ spi.TokenKeepaliveCapable  = (*Plugin)(nil)
 )
 
 func New() *Plugin {

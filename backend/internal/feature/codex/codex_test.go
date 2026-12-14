@@ -58,25 +58,33 @@ func TestCodexLiveProjectionSmartRefreshPlanFilterAndWindowBudgets(t *testing.T)
 		t.Fatalf("expected plus allowed when RefreshPlanFilter=[PRO,PLUS]")
 	}
 
-	// 2. 5h/7d 独立统计，周额只用远端快照之前的 $30 / 10%，不混入之后的 $12。
+	// 2. 5h/7d 独立统计，周额只用远端快照之前的 $120 / 10%（贴近周期起点的 6 笔干净请求），不混入之后的 $12。
 	nowMs := time.Now().UnixMilli()
-	c5h, cOld := 12.0, 30.0
+	c5h, cOld := 12.0, 20.0
+	wkReset := nowMs + 5*24*3600*1000
+	wkStart := wkReset - codexSevenDaysMs
 	proAcc := spi.StoredAccount{
 		ID: "pro1", Platform: PlatformID, Identity: "pro@codex.dev",
 		Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", PlanType: "pro"}),
 		Quota: hostenv.MustMarshalJSON(Quota{
 			HourlyPresent: true, HourlyPercentage: 80, HourlyResetAt: nowMs + 3*3600*1000,
-			WeeklyPresent: true, WeeklyPercentage: 90, WeeklyResetAt: nowMs + 5*24*3600*1000,
+			WeeklyPresent: true, WeeklyPercentage: 90, WeeklyResetAt: wkReset,
 			UpdatedAt: nowMs - 30*60*1000,
 		}),
 	}
 	events := []spi.UsageEvent{
 		{ID: "e5h", AccountEmail: "pro@codex.dev", TimestampMs: nowMs - 10*60*1000, Model: "gpt-5.3-codex", InputTokens: 5000, OutputTokens: 1000, CostUsd: &c5h, Status: "success"},
-		{ID: "e7d", AccountEmail: "pro@codex.dev", TimestampMs: nowMs - 24*3600*1000, Model: "gpt-5.3-codex", InputTokens: 9000, OutputTokens: 2000, CostUsd: &cOld, Status: "success"},
+	}
+	for i := range 6 {
+		events = append(events, spi.UsageEvent{
+			ID: fmt.Sprintf("e7d-%d", i), AccountEmail: "pro@codex.dev",
+			TimestampMs: wkStart + int64(i+1)*60_000, Model: "gpt-5.3-codex",
+			InputTokens: 9000, OutputTokens: 2000, CostUsd: &cOld, Status: "success",
+		})
 	}
 	sum := plug.BuildAccountUsageSummary(ctx, proAcc, events, plug.PricingRates(), "standard", nowMs)
-	if sum.PredictedWeeklyUsd != 300 || sum.ObservedCostUsd != 42 {
-		t.Fatalf("expected weekly budget $300 and spend $42, got %.2f and %.2f", sum.PredictedWeeklyUsd, sum.ObservedCostUsd)
+	if sum.PredictionSource != "calibrated" || sum.PredictedWeeklyUsd < 1100 || sum.PredictedWeeklyUsd > 1300 || sum.ObservedCostUsd != 132 {
+		t.Fatalf("expected calibrated weekly budget ~$1200 (not mixing post-anchor $12) and spend $132, got %.2f (%s) and %.2f", sum.PredictedWeeklyUsd, sum.PredictionSource, sum.ObservedCostUsd)
 	}
 	if len(sum.Buckets) < 2 {
 		t.Fatalf("expected 5h and 7d bucket estimates, got %+v", sum.Buckets)
@@ -668,5 +676,42 @@ func TestCodexRemainingPctValidationAndOfficialUsing401Error(t *testing.T) {
 	})
 	if !qGood.HourlyPresent || qGood.HourlyPercentage != 76 || !qGood.WeeklyPresent || qGood.WeeklyPercentage != 0 {
 		t.Fatalf("unexpected valid quota calculation: %+v", qGood)
+	}
+}
+
+func TestCodexStartOAuthAlwaysUsesBrowserFlow(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatalf("vault: %v", err)
+	}
+	plug := New()
+	plug.OAuthClientID = "app_test12345678901234567890"
+	plug.AuthBaseURL = "https://auth.example.test"
+
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatalf("runtime: %v", err)
+	}
+	defer rt.Close()
+
+	ctx := context.Background()
+	view, err := plug.StartOAuth(ctx, spi.StartOAuthReq{Platform: PlatformID, Mode: "device"})
+	if err != nil {
+		t.Fatalf("StartOAuth: %v", err)
+	}
+	defer rt.OAuth.Cancel(view.LoginID)
+
+	if view.Mode != "browser" {
+		t.Fatalf("expected browser mode even when device mode requested, got %q", view.Mode)
+	}
+	if view.UserCode != "" {
+		t.Fatalf("expected no device userCode, got %q", view.UserCode)
+	}
+	if !strings.HasPrefix(view.AuthURL, "https://auth.example.test/oauth/authorize?") {
+		t.Fatalf("expected browser authorize URL, got %q", view.AuthURL)
+	}
+	if strings.Contains(view.CallbackHint, "设备码") {
+		t.Fatalf("expected callback hint not to mention device code, got %q", view.CallbackHint)
 	}
 }

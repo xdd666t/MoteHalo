@@ -100,7 +100,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphScale:  2.15,
 		Subtitle:    "AWS Social / Builder ID / Enterprise IdC 鉴权、Prompt Credits 消耗账本与隔离多开",
 		Order:       60, DefaultPinned: true,
-		SupportsOAuth: true, SupportsCheckin: false, SupportsUsage: true, SupportsMulti: true,
+		SupportsOAuth: true, SupportsCheckin: false, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		PathKeys: []spi.PathKeySpec{
 			{Key: PlatformID, Label: "Kiro 客户端路径"},
 		},

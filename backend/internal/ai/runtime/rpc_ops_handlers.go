@@ -310,6 +310,30 @@ func (r *Runtime) registerOpsRPC(reg contract.RPCRegistrar, deps RPCDeps) {
 		}
 		return r.Usage.GetPricing(ctx, p.Platform)
 	})
+	reg.Register("ai.getWeeklyBudgetHistory", func(ctx context.Context, raw json.RawMessage) (any, error) {
+		p, err := contract.DecodeParams[struct {
+			Platform   string `json:"platform"`
+			AccountKey string `json:"accountKey"`
+		}](raw)
+		if err != nil {
+			return nil, err
+		}
+		return r.Usage.GetWeeklyBudgetHistory(ctx, p.Platform, p.AccountKey)
+	})
+	reg.Register("ai.resetUsageCalibration", func(ctx context.Context, raw json.RawMessage) (any, error) {
+		p, err := contract.DecodeParams[struct {
+			Platform   string `json:"platform"`
+			AccountKey string `json:"accountKey"`
+		}](raw)
+		if err != nil {
+			return nil, err
+		}
+		removed, err := r.Usage.ResetAccountCalibration(ctx, p.Platform, p.AccountKey)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"removed": removed}, nil
+	})
 	reg.Register("ai.refreshUsagePricing", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		p, err := contract.DecodeParams[struct {
 			Platform string `json:"platform"`

@@ -129,6 +129,7 @@ export interface QuotaRefreshStrategySettings {
   readonly remoteGapAntiPollution: boolean;
   readonly lowQuotaPreGuardVerify: boolean;
   readonly localCalcDebugLog: boolean;
+  readonly tokenKeepaliveEnabled?: boolean;
   readonly platformAutoRefresh?: Readonly<Record<string, boolean>>;
   readonly platformLiveProjection?: Readonly<Record<string, boolean>>;
 }

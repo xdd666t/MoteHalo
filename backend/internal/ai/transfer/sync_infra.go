@@ -97,8 +97,11 @@ func (s *Service) exportUsagePortableData(ctx context.Context, platformFilter st
 			if plat != "" && plat != "all" && pid != plat {
 				continue
 			}
-			if mems := cc.ExportUsageCalibration(); len(mems) > 0 {
-				bundle.UsageCalibrationMemories = append(bundle.UsageCalibrationMemories, mems...)
+			if b := cc.ExportUsageCalibrationBundle(); len(b.Memories) > 0 || len(b.DeviceLedgers) > 0 || len(b.WeeklyHistory) > 0 || len(b.OfficialShifts) > 0 {
+				bundle.UsageCalibrationMemories = append(bundle.UsageCalibrationMemories, b.Memories...)
+				bundle.UsageDeviceCycleLedgers = append(bundle.UsageDeviceCycleLedgers, b.DeviceLedgers...)
+				bundle.UsageWeeklyHistory = append(bundle.UsageWeeklyHistory, b.WeeklyHistory...)
+				bundle.UsageOfficialShifts = append(bundle.UsageOfficialShifts, b.OfficialShifts...)
 			}
 		}
 	}
@@ -255,17 +258,30 @@ func (s *Service) diffInfraSyncModules(
 	if s.host != nil {
 		for _, plug := range s.host.AllPlugins() {
 			if cc, ok := plug.(spi.UsageCalibrationCapable); ok {
-				for _, m := range cc.ExportUsageCalibration() {
+				b := cc.ExportUsageCalibrationBundle()
+				for _, m := range b.Memories {
 					locCalSet[strings.ToLower(m.Platform)+"::"+m.Kind+"::"+m.Key] = true
+				}
+				for _, d := range b.DeviceLedgers {
+					locCalSet[strings.ToLower(d.Platform)+"::dev::"+d.DeviceID+"::"+d.AccountKey+"::"+d.BucketKey] = true
+				}
+				for _, h := range b.WeeklyHistory {
+					locCalSet[strings.ToLower(h.Platform)+"::hist::"+h.ID] = true
 				}
 			}
 		}
 	}
-	inCalSet := make(map[string]bool, len(incoming.UsageCalibrationMemories))
+	inCalSet := make(map[string]bool, len(incoming.UsageCalibrationMemories)+len(incoming.UsageDeviceCycleLedgers)+len(incoming.UsageWeeklyHistory))
 	for _, m := range incoming.UsageCalibrationMemories {
 		inCalSet[strings.ToLower(m.Platform)+"::"+m.Kind+"::"+m.Key] = true
 	}
-	diffIDs("周额校准记忆", locCalSet, inCalSet)
+	for _, d := range incoming.UsageDeviceCycleLedgers {
+		inCalSet[strings.ToLower(d.Platform)+"::dev::"+d.DeviceID+"::"+d.AccountKey+"::"+d.BucketKey] = true
+	}
+	for _, h := range incoming.UsageWeeklyHistory {
+		inCalSet[strings.ToLower(h.Platform)+"::hist::"+h.ID] = true
+	}
+	diffIDs("周额校准记忆与历史", locCalSet, inCalSet)
 	_ = mode
 }
 
@@ -510,32 +526,10 @@ func (s *Service) applyInfraSyncBundle(ctx context.Context, incoming spi.Portabl
 			}
 		}
 	}
-	s.importUsageCalibrationMemories(incoming.UsageCalibrationMemories, mode, touched)
-}
-
-func (s *Service) importUsageCalibrationMemories(items []spi.PortableCalibrationMemory, mode string, touched map[string]bool) {
-	if s.host == nil || (len(items) == 0 && mode != "replace") {
-		return
-	}
-	byPlat := make(map[string][]spi.PortableCalibrationMemory)
-	for _, it := range items {
-		pl := strings.ToLower(strings.TrimSpace(it.Platform))
-		if pl != "" {
-			byPlat[pl] = append(byPlat[pl], it)
-		}
-	}
-	for _, plug := range s.host.AllPlugins() {
-		cc, ok := plug.(spi.UsageCalibrationCapable)
-		if !ok {
-			continue
-		}
-		pid := strings.ToLower(strings.TrimSpace(plug.Descriptor().ID))
-		mems := byPlat[pid]
-		if len(mems) == 0 && mode != "replace" {
-			continue
-		}
-		if applied := cc.ImportUsageCalibration(mems, mode); applied > 0 && touched != nil {
-			touched[pid] = true
-		}
-	}
+	s.importUsageCalibrationBundle(spi.PortableCalibrationBundle{
+		Memories:       incoming.UsageCalibrationMemories,
+		DeviceLedgers:  incoming.UsageDeviceCycleLedgers,
+		WeeklyHistory:  incoming.UsageWeeklyHistory,
+		OfficialShifts: incoming.UsageOfficialShifts,
+	}, mode, touched)
 }

@@ -60,8 +60,9 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 		if err = persistence.AtomicWriteFile(authPath, append(enc, '\n'), 0o600); err != nil {
 			return spi.InstanceLaunchSpec{}, err
 		}
-		if pl.AuthMode == "apikey" && (pl.APIBaseURL != "" || pl.APIModel != "") {
-			_ = patchConfigTOML(filepath.Join(req.Instance.ProfileDir, "config.toml"), pl.APIBaseURL, pl.APIModel)
+		instLabel := spi.NonEmptyOr(req.BoundAccount.DisplayName, req.BoundAccount.Identity)
+		if _, cfgErr := syncConfigTOMLForSwitch(filepath.Join(req.Instance.ProfileDir, "config.toml"), pl, instLabel); cfgErr != nil {
+			return spi.InstanceLaunchSpec{}, fmt.Errorf("同步实例 config.toml 失败: %w", cfgErr)
 		}
 	}
 
@@ -312,24 +313,18 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 			cCost, cTok, cReqs, cUnp := usage.SumEventsWindow(events, matchAcc, nil, cycStart, anchorAt, rates, pricingMode)
 			histTrunc := usage.HasUnattributedEventsWindow(events, nil, cycStart, anchorAt)
 			rPct := codexRemoteAnchorPct(q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive)
-			crossBud5h, crossSrc5h := resolveCodexCrossWindow(p.calibrator, key, pl.PlanType, "5h")
-			b := p.calibrator.EstimateOnly(usage.QuotaBucketInput{
-				HistoryID: "codex:5h:" + key, TierPoolKey: codexTierPoolKey(pl.PlanType, "5h"),
-				BucketKey: "5h", PoolKey: "codex", Period: "5h", Label: "5 小时窗口",
-				RemainingFraction: float64(rPct) / 100.0, ResetTimeMs: q.HourlyResetAt, WindowMs: winMs,
-				PriorBudgetUsd: codexPriorBudgetUsd(pl.PlanType, "5h"), HistoryTruncated: histTrunc,
-				CrossCheckBudgetUsd: crossBud5h, CrossCheckSource: crossSrc5h,
-			}, cCost, cTok, cReqs, cUnp, anchorAt)
+			first5h := codexFirstEventInWindow(events, key, cycStart, anchorAt)
+			b := p.calibrator.EstimateOnly(p.buildCodexBucketInput(
+				q, key, pl.PlanType, pricingMode, "5h", "5h", "5 小时窗口",
+				float64(rPct)/100.0, q.HourlyResetAt, winMs, histTrunc, first5h, nil,
+			), cCost, cTok, cReqs, cUnp, anchorAt)
 			if anchorAt < nowMs {
 				nowStart := nowMs - winMs
 				if q.HourlyResetAt > nowMs {
 					nowStart = q.HourlyResetAt - winMs
 				}
 				nCost, nTok, nReqs, _ := usage.SumEventsWindow(events, matchAcc, nil, nowStart, nowMs, rates, pricingMode)
-				b.ObservedCostUsd = math.Round(nCost*10000) / 10000
-				b.ObservedTokens = nTok
-				b.ObservedRequests = nReqs
-				b.EstimatedTotalCostUsd = math.Round((nCost+b.EstimatedGapCostUsd)*100) / 100
+				usage.ApplyPostAnchorSpend(&b, nCost, nTok, nReqs, cCost)
 			}
 			b.Live = q.HourlyLive
 			if q.HourlyLive != nil && q.HourlyLive.Projected {
@@ -347,42 +342,34 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 			}
 			cCost, cTok, cReqs, cUnp := usage.SumEventsWindow(events, matchAcc, nil, cycStart, at, rates, pricingMode)
 			histTrunc := usage.HasUnattributedEventsWindow(events, nil, cycStart, at)
-			crossBud7d, crossSrc7d := resolveCodexCrossWindow(p.calibrator, key, pl.PlanType, "weekly")
-			b := p.estimateWeekly(usage.QuotaBucketInput{
-				HistoryID: "codex:7d:" + key, TierPoolKey: codexTierPoolKey(pl.PlanType, "weekly"),
-				BucketKey: "7d", PoolKey: "codex", Period: "weekly", Label: "7 天窗口",
-				RemainingFraction: 1 - used/100, ResetTimeMs: q.WeeklyResetAt, WindowMs: winSpan,
-				PriorBudgetUsd: codexPriorBudgetUsd(pl.PlanType, "weekly"), HistoryTruncated: histTrunc,
-				CrossCheckBudgetUsd: crossBud7d, CrossCheckSource: crossSrc7d,
-			}, cCost, cTok, cReqs, cUnp, at)
-			b.ObservedCostUsd, b.ObservedTokens, b.ObservedRequests = st.CostUsd, st.TotalTokens, st.RequestCount
-			b.EstimatedTotalCostUsd = math.Round((st.CostUsd+b.EstimatedGapCostUsd)*100) / 100
-			b.Live = q.WeeklyLive
-			// 读数后的消费只扣减余额，不参与同一个读数的周额反推。
-			if at < nowMs && b.PredictedTotalUsd > 0 {
-				delta := math.Max(0, st.CostUsd-cCost)
-				b.RemainingFraction = math.Max(0, b.RemainingFraction-delta/b.PredictedTotalUsd)
-				b.RemainingUsd = math.Round(b.PredictedTotalUsd*b.RemainingFraction*100) / 100
+			extraCPs, firstWk := p.codexWeeklyStreamCheckpoints(q, key, events, cycStart, at, rates, pricingMode)
+			b := p.calibrator.EstimateOnly(p.buildCodexBucketInput(
+				q, key, pl.PlanType, pricingMode, "7d", "weekly", "7 天窗口",
+				1-used/100, q.WeeklyResetAt, winSpan, histTrunc, firstWk, extraCPs,
+			), cCost, cTok, cReqs, cUnp, at)
+			if q.WeeklyResetAt > nowMs && (st.CostUsd > 0 || st.RequestCount > 0) {
+				p.calibrator.RecordLocalCycleSummary(PlatformID, key, "7d", pricingMode, q.WeeklyResetAt, st.CostUsd, st.TotalTokens, st.RequestCount, firstWk, nowMs, nowMs)
 			}
+			usage.ApplyPostAnchorSpend(&b, st.CostUsd, st.TotalTokens, st.RequestCount, cCost)
+			b.Live = q.WeeklyLive
 			sum.Buckets = append(sum.Buckets, b)
 			sum.PredictedWeeklyUsd = b.PredictedTotalUsd
 			sum.RemainingWeeklyUsd = b.RemainingUsd
 			sum.PredictionSource = b.Source
 			sum.PredictionConfidence = b.Confidence
+			sum.TotalCleanDeltaFrac = b.TotalCleanDeltaFrac
+			sum.CalibratedCycleCount = b.CalibratedCycleCount
 			sum.BudgetScopeLabel = "7 天周额"
 			sum.CalibrationNote = usage.FormatBucketCalibrationNote(b)
-			if b.Source == "calibrated" && b.CleanSegmentCount == 0 {
-				sum.CalibrationNote = fmt.Sprintf("本周 $%.2f ÷ 已用 %g%%", cCost, used)
-				if histTrunc || cUnp > 0 {
-					sum.SyncHint = "有未归属或未计价的请求，周额估算可能偏低"
-				}
+			if b.Source == "calibrated" && (histTrunc || cUnp > 0) {
+				sum.SyncHint = "有未归属或未计价的请求，周额估算可能偏低"
 			}
-			if b.EstimatedGapCostUsd > 0 {
-				sum.EstimatedGapCostUsd = b.EstimatedGapCostUsd
-				sum.EstimatedTotalCostUsd = b.EstimatedTotalCostUsd
-				if sum.EstimatedTotalCostUsd > 0 {
-					sum.GapRatioPct = math.Round((b.EstimatedGapCostUsd/sum.EstimatedTotalCostUsd*100)*10) / 10
-				}
+			sum.SyncedOtherCostUsd = b.SyncedOtherCostUsd
+			sum.SyncedDeviceCount = b.SyncedDeviceCount
+			sum.EstimatedGapCostUsd = b.EstimatedGapCostUsd
+			sum.EstimatedTotalCostUsd = b.EstimatedTotalCostUsd
+			if sum.EstimatedTotalCostUsd > 0 && b.EstimatedGapCostUsd > 0 {
+				sum.GapRatioPct = math.Round((b.EstimatedGapCostUsd/sum.EstimatedTotalCostUsd*100)*10) / 10
 			}
 			sum.HasRemoteGap = b.HasRemoteGap || b.EstimatedGapCostUsd > 0
 		}

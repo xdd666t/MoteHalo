@@ -10,17 +10,27 @@ import (
 )
 
 const (
-	gapDeadbandMinUsd    = 0.50
-	gapDeadbandRatio     = 0.015
-	coarseShrinkageK     = 0.06
-	fineShrinkageK       = 0.03
-	strongEvidenceShrink = 0.25
-	asymmetricLowFactor  = 0.35
-	wholeCycleLowFactor  = 0.55
-	outlierHighFactor    = 3.5
-	medianTrimFactor     = 2.2
-	sanityMinFactor      = 0.10
-	sanityMaxFactor      = 12.0
+	gapDeadbandMinUsd        = 0.50
+	gapDeadbandRatio         = 0.015
+	coarseShrinkageK         = 0.045
+	fineShrinkageK           = 0.025
+	decoupleScaleDelta       = 0.08
+	asymmetricLowFactor      = 0.35
+	wholeCycleLowFactor      = 0.55
+	outlierHighFactor        = 3.5
+	sanityMinFactor          = 0.10
+	sanityMaxFactor          = 12.0
+	strongSanityMinFactor    = 0.05
+	strongSanityMaxFactor    = 25.0
+	remoteStartToleranceMs   = 15 * 60 * 1000
+	cycleDecayHalfLifeWeeks  = 6.0
+	singleCycleShiftDeltaMin = 0.15
+	singleCycleShiftReqsMin  = 15
+	singleCycleShiftRatio    = 0.35
+	twoCycleShiftDeltaMin    = 0.08
+	twoCycleShiftReqsMin     = 8
+	twoCycleShiftRatio       = 0.25
+	postShiftDecayFactor     = 0.15
 )
 
 // GapSegment 记录两个远端检查点之间确认发生的跨端/断层配额跌幅区间。
@@ -52,6 +62,8 @@ func PresetShortLabel(preset string) string {
 }
 
 type cleanCalibSeg struct {
+	startMs int64
+	endMs   int64
 	dFrac   float64
 	dCost   float64
 	dTok    int64
@@ -59,195 +71,164 @@ type cleanCalibSeg struct {
 	implied float64
 }
 
-func weightedMedianImplied(segs []cleanCalibSeg) float64 {
-	if len(segs) == 0 {
-		return 0
-	}
-	cp := append([]cleanCalibSeg(nil), segs...)
-	sort.Slice(cp, func(i, j int) bool { return cp[i].implied < cp[j].implied })
-	totalW := 0.0
-	for _, s := range cp {
-		totalW += s.dFrac
-	}
-	if totalW <= 0 {
-		return cp[len(cp)/2].implied
-	}
-	acc := 0.0
-	half := totalW * 0.5
-	for _, s := range cp {
-		acc += s.dFrac
-		if acc >= half {
-			return s.implied
-		}
-	}
-	return cp[len(cp)-1].implied
-}
+// 辅助函数（分位统计、时间线归并、跨周期聚合、断层区间统计与窗口锚点指纹匹配）见 gap_helpers.go。
 
-func hasFinePrecision(pts []quotaCheckpoint) bool {
-	for _, p := range pts {
-		scaled := p.Fraction * 100.0
-		if math.Abs(scaled-math.Round(scaled)) > 0.01 {
-			return true
-		}
-	}
-	return false
-}
-
-func resolveRefBudget(in QuotaBucketInput, prior float64, memories, tierMemories map[string]calibratedMemory) float64 {
-	lo, hi := prior*sanityMinFactor, prior*sanityMaxFactor
-	if mem, ok := memories[in.HistoryID]; ok && mem.BudgetUsd > 0 {
-		return math.Max(lo, math.Min(hi, mem.BudgetUsd))
-	}
-	if in.CrossCheckBudgetUsd > 0 {
-		return math.Max(lo, math.Min(hi, in.CrossCheckBudgetUsd))
-	}
-	if tk := strings.TrimSpace(in.TierPoolKey); tk != "" {
-		if tmem, ok := tierMemories[tk]; ok && tmem.BudgetUsd > 0 {
-			return math.Max(lo, math.Min(hi, tmem.BudgetUsd))
-		}
-	}
-	return prior
-}
-
-// computeBucketEstimateV2 执行防双端断层污染的稳健分段校准、四级层次化基准选择与断层费用补算。
-func computeBucketEstimateV2(
-	in QuotaBucketInput, cycleStartMs, nowMs int64, cur quotaCheckpoint,
-	history []quotaCheckpoint, remoteGapLocked bool,
-	memories, tierMemories map[string]calibratedMemory, allowWrite bool,
+// computeEstimateLocked 执行统一的多周期累积统计校准、物理不对称防污染过滤、双层跨机拼合与官方暗改检测。
+func (c *QuotaCalibrator) computeEstimateLocked(
+	in QuotaBucketInput, scopedID string, cycleStartMs, nowMs int64,
+	cur quotaCheckpoint, history []quotaCheckpoint, remoteGapLocked bool,
+	syncedOtherUsd float64, syncedDevCount int, allowWrite bool,
 ) (spi.BucketEstimate, bool, []GapSegment) {
 	prior := in.PriorBudgetUsd
 	if prior <= 0 {
 		prior = 50.0
 	}
-	refBudget := resolveRefBudget(in, prior, memories, tierMemories)
+	hist := c.aggregateHistoryCyclesLocked(scopedID, in.HistoryID, in.PricingMode, in.ResetTimeMs)
+	refBudget, hasEmpRef := c.resolveEmpiricalRefLocked(in, scopedID, hist, prior)
 
 	frac := clamp01(in.RemainingFraction)
 	delta := 1.0 - frac
 	hasRemoteGap := remoteGapLocked
-	hasEst := false
-	var estUsd float64
 	var gapSegs []GapSegment
 
-	effDelta, effReqs := delta, cur.ObservedRequests
-	cleanSegCount := 0
-	cleanDelta := 0.0
-	cleanCost := 0.0
-	cleanReqs := 0
-	usedWholeFallback := false
-	hasFullStart := false
+	pts := mergeTimelineCheckpoints(history, in.ExtraCheckpoints, cur, cycleStartMs)
+	// 若历史中出现重置跳升，仅保留最近一次重置后的检查点序列。
+	startIdx := 0
+	for i := 1; i < len(pts); i++ {
+		if pts[i].Fraction-pts[i-1].Fraction >= 0.05 {
+			startIdx = i
+		}
+	}
+	pts = pts[startIdx:]
+	hasFullStart := len(pts) > 0 && pts[0].Fraction >= 0.995
+	finePrec := hasFinePrecision(pts)
+	minStepFrac := 0.005
+	minEmpDelta := 0.03
+	if finePrec {
+		minStepFrac = 0.002
+		minEmpDelta = 0.02
+	}
 
-	if delta > 0 {
-		pts := append([]quotaCheckpoint(nil), history...)
-		pts = append(pts, cur)
-		// 若历史中出现重置跳升，仅保留最近一次重置后的检查点序列。
-		startIdx := 0
+	// 物理证据：若本机记录到的首条事件晚于官方窗口起点 15 分钟以上，说明周期在他机启动，严禁整周期盲除。
+	startedRemotely := in.FirstLocalEventMs > 0 && cycleStartMs > 0 && in.FirstLocalEventMs-cycleStartMs > remoteStartToleranceMs
+	if !hasFullStart && len(pts) > 0 && pts[0].Fraction < 0.995 && pts[0].ObservedRequests == 0 && syncedOtherUsd <= 0 {
+		hasRemoteGap = true
+	}
+	if startedRemotely && syncedOtherUsd <= 0 && delta >= 0.01 {
+		hasRemoteGap = true
+	}
+
+	var cleanSegs []cleanCalibSeg
+	if delta > 0 && len(pts) >= 2 {
+		// 使用 stepAnchor 游标累积步长，彻底解决每次请求仅跌 0.2% 时相邻对比被阈值吞掉的漏洞。
+		anchor := pts[0]
 		for i := 1; i < len(pts); i++ {
-			if pts[i].Fraction-pts[i-1].Fraction >= 0.05 {
-				startIdx = i
-			}
-		}
-		pts = pts[startIdx:]
-		hasFullStart = len(pts) > 0 && pts[0].Fraction >= 0.995
-
-		if pts[0].Fraction < 0.995 && pts[0].ObservedRequests == 0 {
-			hasRemoteGap = true
-		}
-
-		kappa := coarseShrinkageK
-		if hasFinePrecision(pts) {
-			kappa = fineShrinkageK
-		}
-
-		var cleanSegs []cleanCalibSeg
-		for i := 1; i < len(pts); i++ {
-			prev, next := pts[i-1], pts[i]
-			dFrac := prev.Fraction - next.Fraction
-			if dFrac < 0.005 {
+			next := pts[i]
+			if next.UnpricedRequests > anchor.UnpricedRequests {
+				anchor = next
 				continue
 			}
-			dReqs := next.ObservedRequests - prev.ObservedRequests
-			dTok := next.ObservedTokens - prev.ObservedTokens
-			dCost := next.ObservedCost - prev.ObservedCost
+			dFrac := anchor.Fraction - next.Fraction
+			if dFrac < minStepFrac {
+				continue
+			}
+			dReqs := next.ObservedRequests - anchor.ObservedRequests
+			dTok := next.ObservedTokens - anchor.ObservedTokens
+			dCost := next.ObservedCost - anchor.ObservedCost
 
 			// 1. 纯跨端断层：远端掉额但本机零增量消费
 			if dReqs <= 0 || dTok <= 0 || dCost <= 0 {
 				hasRemoteGap = true
 				gapSegs = append(gapSegs, GapSegment{
-					StartMs: prev.AtMs, EndMs: next.AtMs, DeltaFrac: round4(dFrac), Kind: "remote_gap",
+					StartMs: anchor.AtMs, EndMs: next.AtMs, DeltaFrac: round4(dFrac), Kind: "remote_gap",
 				})
-				continue
-			}
-			// 存在未计价模型时跳过校准拟合
-			if next.UnpricedRequests-prev.UnpricedRequests != 0 {
+				anchor = next
 				continue
 			}
 
 			implied := dCost / dFrac
-			// 2. 物理不对称性过滤：并发双端消耗只会导致本机观测费用异常偏低（implied 远低于参考周额）
+			// 2. 物理不对称性初筛：远端并发消耗只会导致 implied 异常偏低
 			if dFrac >= 0.03 && implied < refBudget*asymmetricLowFactor {
 				hasRemoteGap = true
 				estLocalFrac := math.Min(dFrac, dCost/math.Max(1, refBudget))
 				if remGap := dFrac - estLocalFrac; remGap > 0.005 {
 					gapSegs = append(gapSegs, GapSegment{
-						StartMs: prev.AtMs, EndMs: next.AtMs, DeltaFrac: round4(remGap), Kind: "suspected_remote_gap",
+						StartMs: anchor.AtMs, EndMs: next.AtMs, DeltaFrac: round4(remGap), Kind: "suspected_remote_gap",
 					})
 				}
+				anchor = next
 				continue
 			}
-			// 3. 极端上界毛刺过滤：小跌幅毛刺按严格倍数拦截，大跌幅且请求充分的真实大额套餐放宽至 sanityMaxFactor。
+
+			// 3. 极端上界毛刺过滤
 			highLimit := outlierHighFactor
 			if dFrac >= 0.03 && dReqs >= 3 {
 				highLimit = sanityMaxFactor
 			}
-			if implied > refBudget*highLimit {
+			if (hasEmpRef && implied > refBudget*highLimit) || (!hasEmpRef && implied > prior*strongSanityMaxFactor) {
+				anchor = next
 				continue
 			}
+
 			cleanSegs = append(cleanSegs, cleanCalibSeg{
+				startMs: anchor.AtMs, endMs: next.AtMs,
 				dFrac: dFrac, dCost: dCost, dTok: dTok, dReqs: dReqs, implied: implied,
 			})
+			anchor = next
 		}
 
-		// 对多段干净样本执行加权中位数离群剔除
+		// 4. 多段物理不对称上集群离群过滤：采用 65% 上偏加权分位数，保护纯净单机段不被双机并发段拖低
 		if len(cleanSegs) >= 3 {
-			med := weightedMedianImplied(cleanSegs)
-			if med > 0 {
-				var trimmed []cleanCalibSeg
+			upperConsensus := weightedQuantileImplied(cleanSegs, 0.65)
+			if upperConsensus > 0 {
+				var kept []cleanCalibSeg
 				for _, s := range cleanSegs {
-					if s.implied >= med/medianTrimFactor && s.implied <= med*medianTrimFactor {
-						trimmed = append(trimmed, s)
+					if s.implied < upperConsensus*0.55 {
+						if s.dFrac >= 0.02 {
+							hasRemoteGap = true
+							estLocalFrac := math.Min(s.dFrac, s.dCost/math.Max(1, upperConsensus))
+							if remGap := s.dFrac - estLocalFrac; remGap > 0.005 {
+								gapSegs = append(gapSegs, GapSegment{
+									StartMs: s.startMs, EndMs: s.endMs, DeltaFrac: round4(remGap), Kind: "suspected_remote_gap",
+								})
+							}
+						}
+						continue
 					}
+					if s.implied > upperConsensus*2.2 {
+						continue
+					}
+					kept = append(kept, s)
 				}
-				if len(trimmed) > 0 {
-					cleanSegs = trimmed
+				if len(kept) > 0 {
+					cleanSegs = kept
 				}
 			}
 		}
+	}
 
-		var segDelta, segCost float64
-		segReqs := 0
-		for _, s := range cleanSegs {
-			segDelta += s.dFrac
-			segCost += s.dCost
-			segReqs += s.dReqs
-		}
-		cleanSegCount = len(cleanSegs)
-		cleanDelta = segDelta
+	var segDelta, segCost float64
+	segReqs := 0
+	for _, s := range cleanSegs {
+		segDelta += s.dFrac
+		segCost += s.dCost
+		segReqs += s.dReqs
+	}
+	cleanSegCount := len(cleanSegs)
+	curCleanDelta := segDelta
+	curCleanCost := segCost
+	curCleanReqs := segReqs
+	usedWholeFallback := false
 
-		if segDelta >= 0.01 && segReqs >= 3 && segCost > 0 {
-			rawEst := segCost / segDelta
-			// 样本足够充分时显著淡化先验收缩，让真实官方限额快速主导估算而非被先验长期拉住。
-			effKappa := kappa
-			if (len(cleanSegs) >= 2 && segDelta >= 0.08 && segReqs >= 10) || (segDelta >= 0.15 && segReqs >= 15) {
-				effKappa = kappa * strongEvidenceShrink
-			}
-			w := segDelta / (segDelta + effKappa)
-			estUsd = w*rawEst + (1.0-w)*refBudget
-			hasEst = true
-			effDelta, effReqs = segDelta, segReqs
-			cleanCost = segCost
-			cleanReqs = segReqs
-		} else if !hasRemoteGap && !in.HistoryTruncated && delta >= 0.01 && cur.ObservedRequests >= 3 && cur.ObservedTokens > 0 && cur.UnpricedRequests == 0 && cur.ObservedCost > 0 {
-			rawWhole := cur.ObservedCost / delta
+	// 5. 整周期交叉验证放行：
+	//    - 观测到 100% 满额起点且无断档时，整周期数据干净可靠；
+	//    - 未观测到 100% 起点但未在他机启动（或已由他机同步账本补齐），且与增量分段/历史一致时允许合并提升精度。
+	combinedCost := cur.ObservedCost + syncedOtherUsd
+	wholeEligible := delta >= 0.01 && cur.ObservedRequests >= 3 && cur.ObservedTokens > 0 && cur.UnpricedRequests == 0 && !in.HistoryTruncated && combinedCost > 0
+	if wholeEligible {
+		rawWhole := combinedCost / delta
+		admitWhole := false
+		if !hasRemoteGap && (hasFullStart || (!startedRemotely && syncedOtherUsd == 0)) {
 			lowFactor := asymmetricLowFactor
 			if !hasFullStart {
 				lowFactor = wholeCycleLowFactor
@@ -256,111 +237,254 @@ func computeBucketEstimateV2(
 			if delta >= 0.05 && cur.ObservedRequests >= 6 {
 				wholeHigh = sanityMaxFactor
 			}
-			if delta >= 0.03 && rawWhole < refBudget*lowFactor {
-				// 本机记录仅能解释远端跌幅的一部分：判定存在真实断层，阻断污染校准。
+			if segDelta >= minEmpDelta && segCost > 0 {
+				segImplied := segCost / segDelta
+				// 只有整周期比值与增量纯净段高度一致（±25%）才放行整周期，否则证明前面存在隐藏断档！
+				if rawWhole >= segImplied*0.75 && rawWhole <= segImplied*1.35 {
+					admitWhole = true
+				} else if rawWhole < segImplied*0.75 {
+					hasRemoteGap = true
+				}
+			} else if delta >= 0.03 && rawWhole < refBudget*lowFactor {
 				hasRemoteGap = true
 			} else if rawWhole <= refBudget*wholeHigh {
-				w := delta / (delta + kappa)
-				estUsd = w*rawWhole + (1.0-w)*refBudget
-				hasEst = true
-				usedWholeFallback = true
-				cleanDelta = delta
-				cleanSegCount = 1
-				cleanCost = cur.ObservedCost
-				cleanReqs = cur.ObservedRequests
+				admitWhole = true
+			}
+		} else if syncedOtherUsd > 0 && segDelta >= minEmpDelta && segCost > 0 {
+			// 双层协同验证：本机实测 + 已同步他机实测若与增量单价吻合（±25%），说明跨机全量已无缝拼齐！
+			segImplied := segCost / segDelta
+			if rawWhole >= segImplied*0.75 && rawWhole <= segImplied*1.35 {
+				admitWhole = true
 			}
 		}
+
+		if admitWhole && delta > curCleanDelta+0.005 {
+			curCleanDelta = delta
+			curCleanCost = combinedCost
+			curCleanReqs = cur.ObservedRequests
+			if cleanSegCount == 0 {
+				cleanSegCount = 1
+			}
+			usedWholeFallback = !hasFullStart && segDelta < minEmpDelta
+		}
+	}
+
+	// 6. 官方暗改（Regime-Shift）检测与多周期融合
+	hasCurClean := curCleanDelta >= minEmpDelta && curCleanReqs >= 3 && curCleanCost > 0
+	// 若已有历史周期记忆，允许本周期较小纯净增量（≥1%）立即参与平滑更新
+	if !hasCurClean && hist.weightDelta >= 0.05 && curCleanDelta >= 0.01 && curCleanReqs >= 3 && curCleanCost > 0 {
+		hasCurClean = true
+	}
+
+	shiftKind := ""
+	shiftPct := 0.0
+	baselineBefore := hist.baselineUsd
+	effHistCost := hist.weightCost
+	effHistDelta := hist.weightDelta
+
+	if hasCurClean && hist.baselineUsd > 0 && hist.weightDelta >= 0.15 {
+		curImplied := curCleanCost / curCleanDelta
+		relDiff := (curImplied - hist.baselineUsd) / hist.baselineUsd
+		absDiff := math.Abs(relDiff)
+
+		singleShift := curCleanDelta >= singleCycleShiftDeltaMin && curCleanReqs >= singleCycleShiftReqsMin && absDiff > singleCycleShiftRatio
+		twoCycleShift := false
+		if !singleShift && curCleanDelta >= twoCycleShiftDeltaMin && curCleanReqs >= twoCycleShiftReqsMin &&
+			hist.latestPrev != nil && hist.latestPrev.CleanDeltaFrac >= twoCycleShiftDeltaMin && hist.olderBaseline > 0 {
+			prevRel := (hist.latestPrev.ImpliedBudgetUsd - hist.olderBaseline) / hist.olderBaseline
+			curVsOld := (curImplied - hist.olderBaseline) / hist.olderBaseline
+			if math.Abs(prevRel) > twoCycleShiftRatio && math.Abs(curVsOld) > twoCycleShiftRatio &&
+				((prevRel > 0 && curVsOld > 0) || (prevRel < 0 && curVsOld < 0)) {
+				twoCycleShift = true
+				baselineBefore = hist.olderBaseline
+				relDiff = curVsOld
+			}
+		}
+
+		if singleShift || twoCycleShift {
+			if relDiff < 0 {
+				shiftKind = "shrink"
+			} else {
+				shiftKind = "expand"
+			}
+			shiftPct = math.Round(relDiff*1000) / 10
+			effHistCost *= postShiftDecayFactor
+			effHistDelta *= postShiftDecayFactor
+		}
+	}
+
+	// 7. 计算融合周总额与快速脱钩先验收缩
+	totalEmpCost := effHistCost
+	totalEmpDelta := effHistDelta
+	totalEmpReqs := hist.totalReqs
+	cycleCount := hist.cycleCount
+	if hasCurClean {
+		totalEmpCost += curCleanCost
+		totalEmpDelta += curCleanDelta
+		totalEmpReqs += curCleanReqs
+		cycleCount++
 	}
 
 	confidence, source, predicted := "prior", "prior", prior
 	tierPoolSource := false
 	ratioHintSrc := ""
 	loSanity, hiSanity := prior*sanityMinFactor, prior*sanityMaxFactor
-	if hasEst {
-		clamped := math.Max(loSanity, math.Min(hiSanity, estUsd))
-		predicted = clamped
+	if totalEmpDelta >= 0.25 && totalEmpReqs >= 15 {
+		loSanity, hiSanity = prior*strongSanityMinFactor, prior*strongSanityMaxFactor
+	}
+
+	if hasCurClean {
+		rawEmp := totalEmpCost / totalEmpDelta
+		// 已有真实历史周期时直接由累积充分统计量主导；仅首周冷启动小样本用二次脱钩收缩平滑，随 ΔF 增大快速归零
+		estUsd := rawEmp
+		if effHistDelta < 0.03 {
+			k0 := coarseShrinkageK
+			if finePrec {
+				k0 = fineShrinkageK
+			}
+			effK := k0 / (1.0 + math.Pow(totalEmpDelta/decoupleScaleDelta, 2))
+			w := totalEmpDelta / (totalEmpDelta + effK)
+			estUsd = w*rawEmp + (1.0-w)*refBudget
+		}
+		predicted = math.Max(loSanity, math.Min(hiSanity, estUsd))
 		source = "calibrated"
 		switch {
-		case usedWholeFallback && !hasFullStart:
-			// 未观测到 100% 周期起点的单点全周期反推，仅作临时低置信估算、不覆盖持久 EWMA 记忆。
+		case usedWholeFallback && !hasFullStart && hist.cycleCount == 0:
 			confidence = "low"
-		case effDelta >= 0.10 && effReqs >= 12:
+		case totalEmpDelta >= 0.15 && totalEmpReqs >= 12:
 			confidence = "high"
-		case effDelta >= 0.05 && effReqs >= 6:
+		case totalEmpDelta >= 0.05 && totalEmpReqs >= 6:
 			confidence = "medium"
 		default:
 			confidence = "low"
 		}
-		if allowWrite && (confidence == "high" || confidence == "medium") {
-			mem := memories[in.HistoryID]
-			nextBudget := clamped
-			nextWeight := effDelta
-			if mem.BudgetUsd > 0 {
-				oldW := mem.SampleWeight
-				if oldW <= 0 {
-					oldW = 0.12
-				}
-				alpha := math.Max(0.25, math.Min(0.75, effDelta/(effDelta+oldW*0.6)))
-				nextBudget = alpha*clamped + (1.0-alpha)*mem.BudgetUsd
-				nextWeight = math.Min(1.0, oldW*0.7+effDelta)
-			}
-			memories[in.HistoryID] = calibratedMemory{
-				BudgetUsd:    round2(nextBudget),
-				UpdatedAt:    nowMs,
-				Confidence:   confidence,
-				SampleWeight: round4(nextWeight),
-			}
-			if tk := strings.TrimSpace(in.TierPoolKey); tk != "" && tierMemories != nil {
-				tmem := tierMemories[tk]
-				nextTierBud := clamped
-				nextTierW := effDelta
-				if tmem.BudgetUsd > 0 {
-					alpha := 0.35
-					if confidence == "high" {
-						alpha = 0.45
-					}
-					nextTierBud = alpha*clamped + (1.0-alpha)*tmem.BudgetUsd
-					nextTierW = math.Min(5.0, tmem.SampleWeight+effDelta)
-				}
-				tierMemories[tk] = calibratedMemory{
-					BudgetUsd:    round2(nextTierBud),
-					UpdatedAt:    nowMs,
-					Confidence:   confidence,
-					SampleWeight: round4(nextTierW),
-				}
-			}
-		}
-	} else if mem, ok := memories[in.HistoryID]; ok && mem.BudgetUsd > 0 {
-		predicted = math.Max(loSanity, math.Min(hiSanity, mem.BudgetUsd))
+	} else if hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
+		predicted = math.Max(loSanity, math.Min(hiSanity, hist.baselineUsd))
 		source = "ewma"
-		confidence = spi.NonEmptyOr(mem.Confidence, "medium")
+		switch {
+		case hist.weightDelta >= 0.20:
+			confidence = "high"
+		case hist.weightDelta >= 0.06:
+			confidence = "medium"
+		default:
+			confidence = "low"
+		}
 	} else if in.CrossCheckBudgetUsd > 0 {
 		predicted = math.Max(loSanity, math.Min(hiSanity, in.CrossCheckBudgetUsd))
 		source = "cross_window"
 		confidence = "medium"
 		ratioHintSrc = spi.NonEmptyOr(in.CrossCheckSource, "pair_ratio")
-	} else if tk := strings.TrimSpace(in.TierPoolKey); tk != "" {
-		if tmem, ok := tierMemories[tk]; ok && tmem.BudgetUsd > 0 {
-			predicted = math.Max(loSanity, math.Min(hiSanity, tmem.BudgetUsd))
-			source = "tier_pool"
-			confidence = "medium"
-			tierPoolSource = true
-		}
+	} else if tmem, ok := c.lookupTierMemoryLocked(scopedTierPoolKey(in), in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
+		predicted = math.Max(loSanity, math.Min(hiSanity, tmem.BudgetUsd))
+		source = "tier_pool"
+		confidence = "medium"
+		tierPoolSource = true
 	}
 
-	// 断层消费估算：将官方确认已消耗额度与本机已观测费用做差值补算（带防量化噪声死区）。
+	// 8. 三段当前周期已用构成：本机实测 + 已同步他机 + 动态断档弥补
+	//    纯先验冷启动阶段绝不拿硬编码先验伪造断档美元金额，仅标 HasRemoteGap 等待实测校准后自动动态补算。
 	predictedRounded := round2(predicted)
-	impliedUsedUsd := predictedRounded * delta
-	deadband := math.Max(gapDeadbandMinUsd, predictedRounded*gapDeadbandRatio)
+	knownObserved := cur.ObservedCost + syncedOtherUsd
 	var estGapUsd, gapFrac float64
-	estTotalUsd := round2(cur.ObservedCost)
-	if delta >= 0.01 && impliedUsedUsd-cur.ObservedCost > deadband {
-		estGapUsd = round2(impliedUsedUsd - cur.ObservedCost)
-		estTotalUsd = round2(cur.ObservedCost + estGapUsd)
-		if predictedRounded > 0 {
+	if source != "prior" && delta >= 0.01 && predictedRounded > 0 {
+		impliedUsedUsd := predictedRounded * delta
+		deadband := math.Max(gapDeadbandMinUsd, predictedRounded*gapDeadbandRatio)
+		if impliedUsedUsd-knownObserved > deadband {
+			estGapUsd = round2(impliedUsedUsd - knownObserved)
 			gapFrac = round4(clamp01(estGapUsd / predictedRounded))
+			hasRemoteGap = true
 		}
+	} else if delta >= 0.01 && knownObserved <= 0 {
 		hasRemoteGap = true
+	}
+	estTotalUsd := round2(knownObserved + estGapUsd)
+
+	// 9. 写回周期唯一统计桶、账号摘要记忆、同套餐实测池与官方暗改事件（零单周重复计权！）
+	if allowWrite && hasCurClean && (confidence == "high" || confidence == "medium") {
+		curImplied := round2(curCleanCost / curCleanDelta)
+		if in.ResetTimeMs > 0 {
+			// 检测相对上一周期是否属于套餐/定价切换（而非官方暗改）
+			recShiftKind := shiftKind
+			recShiftPct := shiftPct
+			if recShiftKind == "" && baselineBefore > 0 {
+				recShiftPct = math.Round((curImplied-baselineBefore)/baselineBefore*1000) / 10
+			}
+			rec := cycleLedgerRecord{
+				HistoryID:         scopedID,
+				Platform:          strings.ToLower(strings.TrimSpace(in.Platform)),
+				AccountKey:        strings.ToLower(strings.TrimSpace(in.AccountKey)),
+				BucketKey:         in.BucketKey,
+				PoolKey:           in.PoolKey,
+				Period:            in.Period,
+				Label:             in.Label,
+				Tier:              normalizeTierTag(in.Tier),
+				PricingMode:       normalizePricingTag(in.PricingMode),
+				CycleStartMs:      cycleStartMs,
+				ResetTimeMs:       in.ResetTimeMs,
+				CleanCostUsd:      round2(curCleanCost),
+				CleanDeltaFrac:    round4(curCleanDelta),
+				CleanRequests:     curCleanReqs,
+				CleanSegments:     cleanSegCount,
+				ImpliedBudgetUsd:  curImplied,
+				FinalBudgetUsd:    predictedRounded,
+				BaselineBeforeUsd: round2(baselineBefore),
+				ShiftKind:         recShiftKind,
+				ShiftPct:          recShiftPct,
+				Confidence:        confidence,
+				HasRemoteGap:      hasRemoteGap,
+				ObservedLocalUsd:  round2(cur.ObservedCost),
+				SyncedOtherUsd:    round2(syncedOtherUsd),
+				EstimatedGapUsd:   estGapUsd,
+				UpdatedAt:         nowMs,
+			}
+			c.upsertCycleLedgerDirectLocked(scopedID, rec)
+		}
+
+		c.memories[scopedID] = calibratedMemory{
+			BudgetUsd:      predictedRounded,
+			UpdatedAt:      nowMs,
+			Confidence:     confidence,
+			SampleWeight:   round4(math.Min(6.0, totalEmpDelta)),
+			CleanCostUsd:   round2(totalEmpCost),
+			CleanDeltaFrac: round4(totalEmpDelta),
+			CleanRequests:  totalEmpReqs,
+			CycleCount:     max(1, cycleCount),
+			Tier:           normalizeTierTag(in.Tier),
+			PricingMode:    normalizePricingTag(in.PricingMode),
+			AccountKey:     strings.ToLower(strings.TrimSpace(in.AccountKey)),
+		}
+
+		if tk := scopedTierPoolKey(in); tk != "" && c.tierMemories != nil {
+			c.updateTierPoolMemoryLocked(tk, predictedRounded, curCleanDelta, curCleanReqs, confidence, normalizeTierTag(in.Tier), normalizePricingTag(in.PricingMode), nowMs)
+		}
+
+		if (shiftKind == "shrink" || shiftKind == "expand") && !strings.EqualFold(in.Period, "5h") && in.ResetTimeMs > 0 {
+			evID := fmt.Sprintf("shift|%s|%d", scopedID, in.ResetTimeMs)
+			actionText := "缩水"
+			if shiftKind == "expand" {
+				actionText = "扩容"
+			}
+			c.upsertOfficialShiftLocked(spi.OfficialQuotaShiftEvent{
+				ID:                evID,
+				Platform:          strings.ToLower(strings.TrimSpace(in.Platform)),
+				AccountKey:        strings.ToLower(strings.TrimSpace(in.AccountKey)),
+				BucketKey:         in.BucketKey,
+				PoolKey:           in.PoolKey,
+				Label:             in.Label,
+				Tier:              normalizeTierTag(in.Tier),
+				PricingMode:       normalizePricingTag(in.PricingMode),
+				CycleStartMs:      cycleStartMs,
+				ResetTimeMs:       in.ResetTimeMs,
+				DetectedAtMs:      nowMs,
+				Kind:              shiftKind,
+				BaselineBeforeUsd: round2(baselineBefore),
+				NewBudgetUsd:      curImplied,
+				ShiftPct:          shiftPct,
+				CleanDeltaFrac:    round4(curCleanDelta),
+				CleanRequests:     curCleanReqs,
+				Evidence:          fmt.Sprintf("同套餐实测疑似%s（纯净覆盖 %.1f%% · %d 次请求）", actionText, curCleanDelta*100.0, curCleanReqs),
+			})
+		}
 	}
 
 	var expectedPace *float64
@@ -380,15 +504,19 @@ func computeBucketEstimateV2(
 		PredictedTotalUsd:     predictedRounded,
 		RemainingUsd:          round2(predictedRounded * frac),
 		ObservedCostUsd:       round4(cur.ObservedCost),
+		SyncedOtherCostUsd:    round2(syncedOtherUsd),
+		SyncedDeviceCount:     syncedDevCount,
 		EstimatedGapCostUsd:   estGapUsd,
 		EstimatedTotalCostUsd: estTotalUsd,
 		GapFraction:           gapFrac,
 		ObservedTokens:        cur.ObservedTokens,
 		ObservedRequests:      cur.ObservedRequests,
-		CleanDeltaFraction:    round4(cleanDelta),
+		CleanDeltaFraction:    round4(curCleanDelta),
 		CleanSegmentCount:     cleanSegCount,
-		CleanObservedCostUsd:  round2(cleanCost),
-		CleanRequests:         cleanReqs,
+		CleanObservedCostUsd:  round2(curCleanCost),
+		CleanRequests:         curCleanReqs,
+		TotalCleanDeltaFrac:   round4(totalEmpDelta),
+		CalibratedCycleCount:  cycleCount,
 		RatioHintSource:       ratioHintSrc,
 		Confidence:            confidence,
 		Source:                source,
@@ -398,141 +526,46 @@ func computeBucketEstimateV2(
 	}, hasRemoteGap, gapSegs
 }
 
-// EstimateWindowGapCost 计算落在 [startMs, endMs] 内的已观测断层分段估算费用。
-func EstimateWindowGapCost(segs []GapSegment, predictedBudget float64, startMs, endMs int64) float64 {
-	if len(segs) == 0 || predictedBudget <= 0 || endMs <= startMs {
-		return 0
+func (c *QuotaCalibrator) upsertCycleLedgerDirectLocked(hid string, rec cycleLedgerRecord) {
+	if c.cycleLedger == nil {
+		c.cycleLedger = make(map[string][]cycleLedgerRecord)
 	}
-	totalFrac := 0.0
-	for _, s := range segs {
-		if s.DeltaFrac <= 0 {
-			continue
-		}
-		anchor := s.EndMs
-		if anchor <= 0 {
-			anchor = s.StartMs
-		}
-		if anchor >= startMs && anchor <= endMs {
-			totalFrac += s.DeltaFrac
+	list := c.cycleLedger[hid]
+	for i := range list {
+		if absInt64(list[i].ResetTimeMs-rec.ResetTimeMs) <= 10*60*1000 {
+			list[i] = rec
+			c.cycleLedger[hid] = list
+			return
 		}
 	}
-	if totalFrac <= 0 {
-		return 0
+	list = append(list, rec)
+	sort.Slice(list, func(i, j int) bool { return list[i].ResetTimeMs > list[j].ResetTimeMs })
+	if len(list) > maxCycleHistory {
+		list = list[:maxCycleHistory]
 	}
-	return round2(predictedBudget * clamp01(totalFrac))
+	c.cycleLedger[hid] = list
 }
 
-// FormatBucketCalibrationNote 为单个配额桶生成面向用户的简洁实测反推证据说明。
-func FormatBucketCalibrationNote(b spi.BucketEstimate) string {
-	switch b.Source {
-	case "official":
-		return "官方账单限额"
-	case "calibrated":
-		if b.CleanSegmentCount > 0 && b.CleanDeltaFraction > 0 && b.CleanObservedCostUsd > 0 {
-			return fmt.Sprintf("%d 段实测 · Δ$%.2f / Δ%.1f%%", b.CleanSegmentCount, b.CleanObservedCostUsd, b.CleanDeltaFraction*100.0)
-		}
-		return "本周期实测反推"
-	case "ewma":
-		return "本号历史周期记忆"
-	case "cross_window":
-		return "双窗同步跌幅比例推导"
-	case "tier_pool":
-		return "同套餐实测群体参考"
-	default:
-		return "套餐先验 · 待实测校准"
+func (c *QuotaCalibrator) updateTierPoolMemoryLocked(tk string, budgetUsd, deltaFrac float64, reqs int, confidence, tier, pricingMode string, nowMs int64) {
+	tmem := c.tierMemories[tk]
+	nextBud := budgetUsd
+	nextW := deltaFrac
+	if tmem.BudgetUsd > 0 {
+		oldW := math.Max(0.08, tmem.SampleWeight)
+		alpha := math.Max(0.12, math.Min(0.45, deltaFrac/(deltaFrac+oldW*0.7)))
+		nextBud = alpha*budgetUsd + (1.0-alpha)*tmem.BudgetUsd
+		nextW = math.Min(8.0, oldW*0.85+deltaFrac)
+	}
+	c.tierMemories[tk] = calibratedMemory{
+		BudgetUsd:      round2(nextBud),
+		UpdatedAt:      nowMs,
+		Confidence:     higherConfidence(tmem.Confidence, confidence),
+		SampleWeight:   round4(nextW),
+		CleanDeltaFrac: round4(nextW),
+		CleanRequests:  max(tmem.CleanRequests, reqs),
+		Tier:           tier,
+		PricingMode:    pricingMode,
 	}
 }
 
-// WindowAnchorCandidate 描述单个账号已激活配额窗口的起点指纹（用于重装后历史归属恢复）。
-type WindowAnchorCandidate struct {
-	AccountKey    string
-	PoolKey       string
-	WindowStartMs int64
-}
-
-// MatchWindowStartAnchors 通过 5h/7d 官方配额窗口精确起点与本机未归属事件时间戳匹配，
-// 跳过窗口起点间距 < 120s 的模糊候选以避免多号误归属，仅产出高置信度历史时间线锚点。
-func MatchWindowStartAnchors(
-	candidates []WindowAnchorCandidate,
-	events []spi.UsageEvent,
-	poolOfModel func(string) string,
-) []spi.UsageTimelineHint {
-	if len(candidates) == 0 || len(events) == 0 {
-		return nil
-	}
-	const (
-		ambiguityGapMs = 120_000
-		matchWindowMs  = 90_000
-		leadBufferMs   = 5_000
-	)
-	valid := make([]WindowAnchorCandidate, 0, len(candidates))
-	for _, c := range candidates {
-		k := strings.ToLower(strings.TrimSpace(c.AccountKey))
-		if k == "" || c.WindowStartMs <= 0 {
-			continue
-		}
-		valid = append(valid, WindowAnchorCandidate{
-			AccountKey:    k,
-			PoolKey:       strings.ToLower(strings.TrimSpace(c.PoolKey)),
-			WindowStartMs: c.WindowStartMs,
-		})
-	}
-	if len(valid) == 0 {
-		return nil
-	}
-
-	// 过滤掉彼此间距过近的不同账号窗口起点，防止串号。
-	unambiguous := make([]WindowAnchorCandidate, 0, len(valid))
-	for i, c := range valid {
-		ambiguous := false
-		for j, other := range valid {
-			if i == j || other.AccountKey == c.AccountKey {
-				continue
-			}
-			if c.PoolKey != "" && other.PoolKey != "" && c.PoolKey != other.PoolKey {
-				continue
-			}
-			if absInt64(c.WindowStartMs-other.WindowStartMs) < ambiguityGapMs {
-				ambiguous = true
-				break
-			}
-		}
-		if !ambiguous {
-			unambiguous = append(unambiguous, c)
-		}
-	}
-
-	var hints []spi.UsageTimelineHint
-	for _, c := range unambiguous {
-		bestDiff := int64(matchWindowMs + 1)
-		bestTs := int64(0)
-		for _, ev := range events {
-			if ev.TimestampMs <= 0 || strings.TrimSpace(ev.AccountEmail) != "" {
-				continue
-			}
-			if c.PoolKey != "" && poolOfModel != nil {
-				if ep := strings.ToLower(strings.TrimSpace(poolOfModel(ev.Model))); ep != "" && ep != c.PoolKey {
-					continue
-				}
-			}
-			diff := absInt64(ev.TimestampMs - c.WindowStartMs)
-			if diff <= matchWindowMs && diff < bestDiff {
-				bestDiff = diff
-				bestTs = ev.TimestampMs
-			}
-		}
-		if bestTs > 0 {
-			since := bestTs - leadBufferMs
-			if since < 1 {
-				since = 1
-			}
-			hints = append(hints, spi.UsageTimelineHint{
-				AccountKey: c.AccountKey,
-				SinceMs:    since,
-				Source:     "window_fingerprint",
-			})
-		}
-	}
-	sort.Slice(hints, func(i, j int) bool { return hints[i].SinceMs < hints[j].SinceMs })
-	return hints
-}
+// EstimateWindowGapCost、FormatBucketCalibrationNote 与 MatchWindowStartAnchors 位于 gap_helpers.go。

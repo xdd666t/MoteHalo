@@ -290,6 +290,10 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 			_, rFrac := remoteBucketAnchor(b)
 			in := usage.QuotaBucketInput{
 				HistoryID:         key + "::" + b.Key,
+				Platform:          PlatformID,
+				AccountKey:        key,
+				Tier:              normalizeSubscriptionTier(tier),
+				PricingMode:       pricingMode,
 				TierPoolKey:       agTierPoolKey(tier, period, pool),
 				BucketKey:         b.Key,
 				PoolKey:           pool,
@@ -300,6 +304,7 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 				WindowMs:          winMs,
 				PriorBudgetUsd:    priorTierBudgetUsd(tier, period, pool),
 				HistoryTruncated:  histTrunc,
+				FirstLocalEventMs: agFirstPoolEventMs(mine, poolCopy, cycStart, obsAtMs),
 			}
 			est := p.calibrator.ReevaluateCycleCheckpoints(in, func(sMs, eMs int64) (float64, int64, int, int) {
 				return p.measurePoolWindow(mine, poolCopy, sMs, eMs, rates, pricingMode)
@@ -315,19 +320,34 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 	return calibrated
 }
 
-func (p *Plugin) ExportUsageCalibration() []spi.PortableCalibrationMemory {
+func (p *Plugin) ExportUsageCalibrationBundle() spi.PortableCalibrationBundle {
 	if p.calibrator == nil {
-		return nil
+		return spi.PortableCalibrationBundle{}
 	}
-	return p.calibrator.ExportPortableMemories(PlatformID)
+	return p.calibrator.ExportPortableBundle(PlatformID)
 }
 
-func (p *Plugin) ImportUsageCalibration(items []spi.PortableCalibrationMemory, mode string) int {
+func (p *Plugin) ImportUsageCalibrationBundle(bundle spi.PortableCalibrationBundle, mode string) int {
 	if p.calibrator == nil {
 		return 0
 	}
 	defer p.invalidateCalibration()
-	return p.calibrator.ImportPortableMemories(items, mode)
+	return p.calibrator.ImportPortableBundle(bundle, mode)
+}
+
+func (p *Plugin) GetWeeklyBudgetHistory(accountKey string) spi.WeeklyBudgetHistoryResult {
+	if p.calibrator == nil {
+		return spi.WeeklyBudgetHistoryResult{Platform: PlatformID, AccountKey: spi.NonEmptyOr(accountKey, "all")}
+	}
+	return p.calibrator.GetWeeklyBudgetHistory(PlatformID, accountKey)
+}
+
+func (p *Plugin) ResetAccountCalibration(accountKey string) int {
+	if p.calibrator == nil {
+		return 0
+	}
+	defer p.invalidateCalibration()
+	return p.calibrator.ResetAccountCalibration(PlatformID, accountKey)
 }
 
 func parseAGClientLogHints(path string, knownEmails map[string]bool) []spi.UsageTimelineHint {

@@ -292,3 +292,35 @@ func LegacyQuotaPollingOptedIn(desc PlatformDescriptor, raw json.RawMessage) boo
 	return desc.LegacyPollingOptInKey != "" && json.Unmarshal(raw, &values) == nil &&
 		string(values[desc.LegacyPollingOptInKey]) == "true"
 }
+
+func boolPtr(v bool) *bool { return &v }
+
+// IsTokenKeepaliveEnabled 判断该平台策略是否启用后台 OAuth 令牌自动保活（默认开启，不受纯手动模式或静默时段约束）。
+func IsTokenKeepaliveEnabled(cfg QuotaRefreshStrategySettings) bool {
+	if cfg.TokenKeepaliveEnabled == nil {
+		return true
+	}
+	return *cfg.TokenKeepaliveEnabled
+}
+
+func IsPlatformAutoRefreshEnabled(cfg QuotaRefreshStrategySettings, platformID string) bool {
+	if len(cfg.PlatformAutoRefresh) == 0 {
+		return true
+	}
+	v, ok := cfg.PlatformAutoRefresh[strings.ToLower(strings.TrimSpace(platformID))]
+	if !ok {
+		return true
+	}
+	return v
+}
+
+func IsPlatformLiveProjectionEnabled(cfg QuotaRefreshStrategySettings, platformID string) bool {
+	if len(cfg.PlatformLiveProjection) == 0 {
+		return true
+	}
+	v, ok := cfg.PlatformLiveProjection[strings.ToLower(strings.TrimSpace(platformID))]
+	if !ok {
+		return true
+	}
+	return v
+}

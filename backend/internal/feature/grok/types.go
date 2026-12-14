@@ -128,8 +128,9 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		Subtitle:        "Grok CLI xAI OIDC 设备码授权、API Key / 第三方兼容模型配置、账单额度监控与 GROK_HOME 终端多开",
 		Order:           95,
 		DefaultPinned:   false,
-		SupportsOAuth:   true,
-		SupportsMulti:   true,
+		SupportsOAuth:          true,
+		SupportsMulti:          true,
+		SupportsTokenKeepalive: true,
 		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: "Grok CLI 可执行文件路径"}},
 	}
 }

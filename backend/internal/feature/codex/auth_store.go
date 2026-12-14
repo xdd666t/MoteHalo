@@ -40,8 +40,6 @@ const (
 var (
 	reCredStoreLine   = regexp.MustCompile(`(?i)^\s*cli_auth_credentials_store\s*=\s*"([^"]+)"`)
 	reSecretAuthFalse = regexp.MustCompile(`(?m)^\s*secret_auth_storage\s*=\s*false\b`)
-	reTOMLBaseURL     = regexp.MustCompile(`(?m)^\s*base_url\s*=\s*"([^"]+)"`)
-	reTOMLModel       = regexp.MustCompile(`(?m)^\s*model\s*=\s*"([^"]+)"`)
 )
 
 func parseCredStoreMode(baseDir string) credStoreMode {
@@ -376,52 +374,19 @@ func (p *Plugin) discoverClientIDFromInstalledBinaries(ctx context.Context) stri
 	return ""
 }
 
-func parseConfigTOML(path string) (baseURL, model string) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "", ""
-	}
-	if m := reTOMLBaseURL.FindStringSubmatch(string(raw)); len(m) > 1 {
-		baseURL = m[1]
-	}
-	if m := reTOMLModel.FindStringSubmatch(string(raw)); len(m) > 1 {
-		model = m[1]
-	}
-	return baseURL, model
-}
-
-func patchConfigTOML(path, baseURL, model string) error {
-	raw, _ := os.ReadFile(path)
-	text := string(raw)
-	if model != "" {
-		line := fmt.Sprintf("model = %q", model)
-		if reTOMLModel.MatchString(text) {
-			text = reTOMLModel.ReplaceAllString(text, line)
-		} else {
-			text = line + "\n" + text
-		}
-	}
-	if baseURL != "" {
-		line := fmt.Sprintf("base_url = %q", baseURL)
-		if reTOMLBaseURL.MatchString(text) {
-			text = reTOMLBaseURL.ReplaceAllString(text, line)
-		} else {
-			text = strings.TrimRight(text, "\n") + "\n" + line + "\n"
-		}
-	}
-	return persistence.AtomicWriteFile(path, []byte(text), 0o600)
-}
-
 func rawMatchesAccount(raw []byte, acc spi.StoredAccount, pl Payload, creds Credentials) bool {
 	var af authFile
 	if json.Unmarshal(raw, &af) != nil {
 		return false
 	}
 	if pl.AuthMode == "apikey" {
+		if af.AuthMode != "" && !strings.EqualFold(af.AuthMode, "apikey") {
+			return false
+		}
 		k, _ := af.OpenAIAPIKey.(string)
 		return creds.APIKey != "" && strings.TrimSpace(k) == creds.APIKey
 	}
-	if af.Tokens == nil {
+	if strings.EqualFold(af.AuthMode, "apikey") || af.Tokens == nil {
 		return false
 	}
 	if creds.RefreshToken != "" && strings.TrimSpace(af.Tokens.RefreshToken) == creds.RefreshToken {

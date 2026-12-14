@@ -38,8 +38,9 @@ var (
 	_ spi.UsageRecoveryCapable    = (*Plugin)(nil)
 	_ spi.UsageCalibrationCapable = (*Plugin)(nil)
 	_ spi.TransferCapable  = (*Plugin)(nil)
-	_ spi.SettingsCapable  = (*Plugin)(nil)
-	_ spi.CustomRPCCapable = (*Plugin)(nil)
+	_ spi.SettingsCapable       = (*Plugin)(nil)
+	_ spi.CustomRPCCapable      = (*Plugin)(nil)
+	_ spi.TokenKeepaliveCapable = (*Plugin)(nil)
 )
 
 func New() *Plugin {

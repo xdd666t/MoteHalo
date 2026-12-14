@@ -221,16 +221,10 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 			_ = s.repo.MergeAccountUsagePrefs(ctx, filteredPrefs, "merge")
 		}
 	}
-	if len(pv.CalibrationMemories) > 0 {
-		var filteredMems []spi.PortableCalibrationMemory
-		for _, mem := range pv.CalibrationMemories {
-			if len(allowPlat) == 0 || allowPlat[strings.ToLower(strings.TrimSpace(mem.Platform))] {
-				filteredMems = append(filteredMems, mem)
-			}
-		}
-		if len(filteredMems) > 0 {
-			s.importUsageCalibrationMemories(filteredMems, "merge", nil)
-		}
+	if len(pv.CalibrationBundle.Memories) > 0 || len(pv.CalibrationBundle.DeviceLedgers) > 0 ||
+		len(pv.CalibrationBundle.WeeklyHistory) > 0 || len(pv.CalibrationBundle.OfficialShifts) > 0 {
+		filtered := filterCalibrationBundleByPlatforms(pv.CalibrationBundle, allowPlat)
+		s.importUsageCalibrationBundle(filtered, "merge", nil)
 	}
 	if in.RefreshAfter && len(importedIDsByPlat) > 0 {
 		s.host.TriggerRefreshAccounts(ctx, importedIDsByPlat)
@@ -307,7 +301,10 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 		}
 		pv.Tags = append(pv.Tags, bundle.Tags...)
 		pv.UsagePrefs = append(pv.UsagePrefs, bundle.AccountUsagePrefs...)
-		pv.CalibrationMemories = append(pv.CalibrationMemories, bundle.UsageCalibrationMemories...)
+		pv.CalibrationBundle.Memories = append(pv.CalibrationBundle.Memories, bundle.UsageCalibrationMemories...)
+		pv.CalibrationBundle.DeviceLedgers = append(pv.CalibrationBundle.DeviceLedgers, bundle.UsageDeviceCycleLedgers...)
+		pv.CalibrationBundle.WeeklyHistory = append(pv.CalibrationBundle.WeeklyHistory, bundle.UsageWeeklyHistory...)
+		pv.CalibrationBundle.OfficialShifts = append(pv.CalibrationBundle.OfficialShifts, bundle.UsageOfficialShifts...)
 		for _, pa := range bundle.Accounts {
 			var sealed string
 			if len(pa.Credentials) > 0 && string(pa.Credentials) != "null" {

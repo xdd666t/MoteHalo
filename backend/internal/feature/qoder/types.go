@@ -282,7 +282,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		Subtitle:      "Qoder CN / Global 严格区隔、Desktop/CLI/IDE 凭据同步、CN 活动签到与双源用量扫描",
 		Order:         50,
 		DefaultPinned: true,
-		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true,
+		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		Partitions: []spi.PathKeySpec{
 			{Key: ChannelCN, Label: "Qoder CN"},
 			{Key: ChannelGlobal, Label: "Qoder Global"},

@@ -4,6 +4,7 @@ import { MoteInput } from "@mote/core-design-system";
 import {
   getAIPlatformPlugin,
   isPlatformAutoRefreshEnabled,
+  isTokenKeepaliveEnabled,
   type PlatformDescriptor,
   type QuotaRefreshStrategySettings,
 } from "@mote/ai-sdk";
@@ -75,6 +76,16 @@ export const PlatformScheduleSection: React.FC<{
             checked={strategy.resetDueAutoVerify}
             onChange={(v) => onPatchStrategy({ resetDueAutoVerify: v })}
             ariaLabel="窗口重置到期自动远端核验"
+          />
+        )}
+        {descriptor.supportsTokenKeepalive && (
+          <ToggleRow
+            borderTop
+            title="后台 OAuth 令牌自动保活"
+            desc="令牌临期或到达保活周期时静默用 refresh_token 续期，不拉取配额，不受纯手动模式和静默时段限制；官方客户端占用时自动避让防冲突"
+            checked={isTokenKeepaliveEnabled(strategy)}
+            onChange={(v) => onPatchStrategy({ tokenKeepaliveEnabled: v })}
+            ariaLabel={`${descriptor.displayName} 后台 OAuth 令牌自动保活`}
           />
         )}
         <div className="flex flex-col gap-2 pt-2" style={{ borderTop: "1px solid var(--mote-border)" }}>

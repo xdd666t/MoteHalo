@@ -483,6 +483,14 @@ func (r *Runtime) TriggerRefreshAccount(ctx context.Context, platformID, account
 	return r.RefreshAccount(ctx, platformID, accountID, force)
 }
 
+// WithAccountProxy 供后台调度器（如 TokenKeeper）在执行平台请求前绑定账号专属代理。
+func (r *Runtime) WithAccountProxy(ctx context.Context, platformID, accountID string) context.Context {
+	if r == nil || r.Proxy == nil {
+		return ctx
+	}
+	return r.Proxy.WithAccountProxy(ctx, platformID, accountID)
+}
+
 func (r *Runtime) BackgroundContext() context.Context { return r.bgCtx }
 func (r *Runtime) BackgroundWG() *sync.WaitGroup      { return &r.bgWG }
 

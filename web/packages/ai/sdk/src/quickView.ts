@@ -37,6 +37,7 @@ export const DefaultGlobalAISettings: GlobalAISettings = {
     remoteGapAntiPollution: true,
     lowQuotaPreGuardVerify: true,
     localCalcDebugLog: false,
+    tokenKeepaliveEnabled: true,
     platformAutoRefresh: {},
     platformLiveProjection: {},
   },
@@ -101,6 +102,10 @@ export function isPlatformAutoRefreshEnabled(
 ): boolean {
   return strategy.mode !== "manual_only" &&
     (strategy.platformAutoRefresh?.[descriptor.id] ?? (strategy.mode === "remote_first" || !descriptor.defaultAutoRefreshDisabled));
+}
+
+export function isTokenKeepaliveEnabled(strategy: QuotaRefreshStrategySettings): boolean {
+  return strategy.tokenKeepaliveEnabled ?? true;
 }
 
 export interface UnifiedRecommendedAccount {

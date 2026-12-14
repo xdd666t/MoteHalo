@@ -357,10 +357,12 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             className="text-[26px] font-semibold leading-[1.2] tracking-[-0.025em] tabular-nums"
             style={{ color: "var(--mote-text-primary)" }}
           >
-            {preset === "weeklyQuota" && (dashboard.estimatedGapCostUsd ?? 0) > 0
-              ? `≈${formatUsageMoney(
+            {preset === "weeklyQuota" && ((dashboard.estimatedGapCostUsd ?? 0) > 0 || (dashboard.syncedOtherCostUsd ?? 0) > 0)
+              ? `${(dashboard.estimatedGapCostUsd ?? 0) > 0 ? "≈" : ""}${formatUsageMoney(
                   dashboard.estimatedTotalCostUsd ??
-                    (dashboard.observedCostUsd ?? dashboard.costUsd ?? 0) + (dashboard.estimatedGapCostUsd ?? 0),
+                    (dashboard.observedCostUsd ?? dashboard.costUsd ?? 0) +
+                      (dashboard.syncedOtherCostUsd ?? 0) +
+                      (dashboard.estimatedGapCostUsd ?? 0),
                   currency,
                   fxRate,
                 )}`
@@ -370,10 +372,15 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             className="flex flex-col gap-0.5 text-[12px] leading-[1.45] tabular-nums"
             style={{ color: "var(--mote-text-secondary)" }}
           >
-            {preset === "weeklyQuota" && (dashboard.estimatedGapCostUsd ?? 0) > 0 ? (
+            {preset === "weeklyQuota" && ((dashboard.estimatedGapCostUsd ?? 0) > 0 || (dashboard.syncedOtherCostUsd ?? 0) > 0) ? (
               <span data-testid="usage-kpi-cost-gap-breakdown">
-                本机实测 {formatUsageMoney(dashboard.observedCostUsd ?? dashboard.costUsd ?? 0, currency, fxRate)} · 跨端/断层{" "}
-                {formatUsageMoney(dashboard.estimatedGapCostUsd, currency, fxRate)}
+                本机实测 {formatUsageMoney(dashboard.observedCostUsd ?? dashboard.costUsd ?? 0, currency, fxRate)}
+                {(dashboard.syncedOtherCostUsd ?? 0) > 0
+                  ? ` · 他机同步 ${formatUsageMoney(dashboard.syncedOtherCostUsd, currency, fxRate)}`
+                  : ""}
+                {(dashboard.estimatedGapCostUsd ?? 0) > 0
+                  ? ` · 断档弥补 ${formatUsageMoney(dashboard.estimatedGapCostUsd, currency, fxRate)}`
+                  : ""}
               </span>
             ) : (
               <span>

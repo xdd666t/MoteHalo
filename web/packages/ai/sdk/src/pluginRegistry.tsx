@@ -206,7 +206,6 @@ export interface AIPlatformClientPlugin<
   readonly localImportDesc?: string;
   readonly tokenImportPlaceholder?: string;
   readonly oauthButtonLabel?: string;
-  readonly supportsDeviceOAuth?: boolean;
   readonly supportsManualOAuthCallback?: boolean;
   readonly oauthNote?: string;
   readonly isolationHint?: string;

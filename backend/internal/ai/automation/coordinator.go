@@ -73,6 +73,12 @@ type Coordinator struct {
 	turnMu       sync.Mutex
 	pendingTurns map[string]*pendingTurnSwitch
 
+	keepaliveMu          sync.Mutex
+	keepaliveNextAttempt map[string]time.Time
+	keepaliveNextScan    map[string]time.Time
+	keepaliveStartupWait time.Duration
+	keepaliveTick        time.Duration
+
 	tasks hostenv.TaskRegistry
 
 	bgCtx       context.Context
@@ -86,6 +92,7 @@ type Coordinator struct {
 	wakeRunning map[string]bool
 	liveWk      chan struct{}
 	watchWk     chan struct{}
+	keepaliveWk chan struct{}
 }
 
 func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgCtx context.Context, bgWG *sync.WaitGroup) *Coordinator {
@@ -113,18 +120,23 @@ func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgC
 		watchSpecs:       make(map[string][]spi.WatchDirSpec),
 		lastSignalAt:     make(map[string]int64),
 		turnActiveUntil:  make(map[string]int64),
-		prewarmCache:     make(map[string]prewarmEntry),
-		prewarmInFlight:  make(map[string]bool),
-		pendingTurns:     make(map[string]*pendingTurnSwitch),
-		bgCtx:            bgCtx,
-		bgWG:             bgWG,
-		schedWake:        make(chan struct{}, 1),
-		activeWake:       make(chan struct{}, 1),
-		guardWake:        make(chan struct{}, 1),
-		checkinWk:        make(chan struct{}, 1),
-		wakeupWk:         make(chan struct{}, 1),
-		liveWk:           make(chan struct{}, 1),
-		watchWk:          make(chan struct{}, 1),
+		prewarmCache:         make(map[string]prewarmEntry),
+		prewarmInFlight:      make(map[string]bool),
+		pendingTurns:         make(map[string]*pendingTurnSwitch),
+		keepaliveNextAttempt: make(map[string]time.Time),
+		keepaliveNextScan:    make(map[string]time.Time),
+		keepaliveStartupWait: tokenKeeperStartupDelay,
+		keepaliveTick:        tokenKeeperTickInterval,
+		bgCtx:                bgCtx,
+		bgWG:                 bgWG,
+		schedWake:            make(chan struct{}, 1),
+		activeWake:           make(chan struct{}, 1),
+		guardWake:            make(chan struct{}, 1),
+		checkinWk:            make(chan struct{}, 1),
+		wakeupWk:             make(chan struct{}, 1),
+		liveWk:               make(chan struct{}, 1),
+		watchWk:              make(chan struct{}, 1),
+		keepaliveWk:          make(chan struct{}, 1),
 	}
 }
 
@@ -149,6 +161,7 @@ func (c *Coordinator) StartAll() {
 	c.spawn(c.runWakeupLoop)
 	c.spawn(c.runLiveQuotaLoop)
 	c.spawn(c.runLocalActivityWatcherLoop)
+	c.spawn(c.runTokenKeepaliveLoop)
 }
 
 func (c *Coordinator) spawn(fn func()) {
@@ -171,6 +184,8 @@ func (c *Coordinator) WakeAll() {
 	wakeChan(c.wakeupWk)
 	wakeChan(c.liveWk)
 	wakeChan(c.watchWk)
+	c.resetTokenKeepaliveScanSchedule()
+	wakeChan(c.keepaliveWk)
 }
 
 func (c *Coordinator) WakeWakeupLoop()  { wakeChan(c.wakeupWk) }
