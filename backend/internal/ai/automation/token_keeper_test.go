@@ -147,7 +147,7 @@ func TestTokenKeeperRunsUnderManualOnlyAndQuietHoursAndRespectsToggle(t *testing
 	// 显式关闭该平台保活开关后，即使到期也必须跳过。
 	keeperPlug.dueIDs["a1"] = true
 	keeperPlug.calledIDs = nil
-	coord.resetTokenKeepaliveScanSchedule()
+	coord.ResetTokenKeepaliveScanSchedule()
 	off := false
 	_, _ = repo.UpdateGlobalSettings(ctx, func(gs *spi.GlobalAISettings) {
 		entry := gs.PlatformStrategies["alpha"]
@@ -212,7 +212,7 @@ func TestTokenKeeperCapDeferredAndFailureBackoff(t *testing.T) {
 	}
 
 	// 重置平台扫描计划后，u4 应执行，而失败的 f3 仍在 1 小时退避期被跳过。
-	coord.resetTokenKeepaliveScanSchedule()
+	coord.ResetTokenKeepaliveScanSchedule()
 	if !coord.RunTokenKeepaliveCycle(ctx) {
 		t.Fatalf("expected u4 refreshed on second cycle")
 	}

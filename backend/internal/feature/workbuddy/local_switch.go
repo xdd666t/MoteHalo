@@ -10,12 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"mote/backend/internal/ai/fingerprint"
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/workbuddy/codec"
 )
 
 func (p *Plugin) detectLocalCredential() (bool, string) {
@@ -139,52 +139,6 @@ func (p *Plugin) parseLocalSecretFor(ctx context.Context, partition, secret stri
 	return wbUpsertInput{Email: spi.NonEmptyOr(uidFromTok, "unknown"), UID: uidFromTok, AccessToken: cleanTok, TokenType: "Bearer"}, nil
 }
 
-func extractWBJSONAccessToken(v any) string {
-	switch obj := v.(type) {
-	case string:
-		return strings.TrimSpace(obj)
-	case []any:
-		for _, it := range obj {
-			if tok := extractWBJSONAccessToken(it); tok != "" {
-				return tok
-			}
-		}
-	case map[string]any:
-		if tok := hostenv.FirstString(obj, "token", "access_token", "accessToken"); tok != "" {
-			return tok
-		}
-		if auth, ok := obj["auth"].(map[string]any); ok {
-			if tok := hostenv.FirstString(auth, "accessToken", "access_token"); tok != "" {
-				return tok
-			}
-		}
-		for _, k := range []string{"session", "data"} {
-			if sub, ok := obj[k]; ok {
-				if tok := extractWBJSONAccessToken(sub); tok != "" {
-					return tok
-				}
-			}
-		}
-	}
-	return ""
-}
-
-func extractWBTokenParts(raw string) (uid, token string) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return "", ""
-	}
-	if prefix, suffix, ok := strings.Cut(trimmed, "+"); ok && strings.TrimSpace(suffix) != "" {
-		return strings.TrimSpace(prefix), strings.TrimSpace(suffix)
-	}
-	if claims := hostenv.DecodeJWTPayload(trimmed); claims != nil {
-		if sub, _ := claims["sub"].(string); strings.TrimSpace(sub) != "" {
-			return strings.TrimSpace(sub), trimmed
-		}
-	}
-	return "", trimmed
-}
-
 func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	creds := p.openCredentials(acc)
 	if strings.TrimSpace(creds.AccessToken) == "" {
@@ -244,65 +198,23 @@ func (p *Plugin) writeSessionToFile(ctx context.Context, authFile string, acc sp
 		return fmt.Errorf("准备 WorkBuddy 凭据目录失败: %w", err)
 	}
 	markerPath := logoutMarkerPath(authFile)
-	var markerHashBefore [32]byte
-	hasMarkerBefore := false
-	if rawMarker, err := os.ReadFile(markerPath); err == nil {
-		markerHashBefore = sha256.Sum256(rawMarker)
-		hasMarkerBefore = true
+	markerHashBefore, hasMarkerBefore := codec.ReadFileSHA256(markerPath)
+	existingBytes, existingHash, existingJSON, hasExisting, err := codec.ReadExistingSessionFile(authFile)
+	if err != nil {
+		return err
 	}
-	var existingBytes []byte
-	var existingHash [32]byte
-	var existingJSON map[string]any
-	hasExisting := false
-	if raw, err := os.ReadFile(authFile); err == nil {
-		existingBytes, existingHash, hasExisting = raw, sha256.Sum256(raw), true
-		if uErr := json.Unmarshal(raw, &existingJSON); uErr != nil {
-			return fmt.Errorf("现有 WorkBuddy 登录信息不是有效 JSON，已停止覆盖: %w", uErr)
-		}
-	}
-	var authRaw, profileRaw map[string]any
-	if creds.AuthRaw != "" {
-		_ = json.Unmarshal([]byte(creds.AuthRaw), &authRaw)
-	}
-	if creds.ProfileRaw != "" {
-		_ = json.Unmarshal([]byte(creds.ProfileRaw), &profileRaw)
-	}
-
+	authRaw, profileRaw := codec.UnmarshalOptionalJSON(creds.AuthRaw), codec.UnmarshalOptionalJSON(creds.ProfileRaw)
 	pl := decodePayload(acc)
 	encrypt := containsWBEncryptedWrapper(existingJSON) || containsWBEncryptedWrapper(authRaw) || containsWBEncryptedWrapper(profileRaw)
-	var wbKey *wbOfficialKey
-	if encrypt {
-		var kErr error
-		wbKey, kErr = p.getOfficialKeyFor(ctx, pl.Partition)
-		if kErr != nil {
-			return kErr
-		}
-		if existingJSON != nil {
-			if err := decodeWBSessionWithKey(existingJSON, wbKey); err != nil {
-				return err
-			}
-		}
-		if authRaw != nil {
-			if err := decodeWBSessionWithKey(authRaw, wbKey); err != nil {
-				return err
-			}
-		}
-		if profileRaw != nil {
-			wrap := map[string]any{"account": profileRaw}
-			if err := decodeWBSessionWithKey(wrap, wbKey); err != nil {
-				return err
-			}
-			profileRaw, _ = wrap["account"].(map[string]any)
-		}
+	wbKey, err := p.decryptWBSessionInputs(ctx, pl.Partition, encrypt, existingJSON, authRaw, &profileRaw)
+	if err != nil {
+		return err
 	}
-
-	session := buildWBClientSession(pl, accessToken, creds.RefreshToken, authRaw, profileRaw, existingJSON)
-	toWrite := session
+	toWrite := buildWBClientSession(pl, accessToken, creds.RefreshToken, authRaw, profileRaw, existingJSON)
 	if encrypt {
-		var eErr error
-		toWrite, eErr = encodeWBSessionWithKey(session, wbKey)
-		if eErr != nil {
-			return eErr
+		toWrite, err = encodeWBSessionWithKey(toWrite, wbKey)
+		if err != nil {
+			return err
 		}
 	}
 	encoded, err := json.MarshalIndent(toWrite, "", "  ")
@@ -318,159 +230,39 @@ func (p *Plugin) writeSessionToFile(ctx context.Context, authFile string, acc sp
 		return fmt.Errorf("写入 WorkBuddy 登录文件失败: %w", err)
 	}
 	if hasMarkerBefore {
-		if curMarker, mErr := os.ReadFile(markerPath); mErr == nil && sha256.Sum256(curMarker) == markerHashBefore {
+		if curHash, ok := codec.ReadFileSHA256(markerPath); ok && curHash == markerHashBefore {
 			_ = os.Remove(markerPath)
 		}
 	}
-	verifyBytes, err := os.ReadFile(authFile)
-	if err != nil {
-		return fmt.Errorf("回读校验 WorkBuddy 登录文件失败: %w", err)
-	}
-	var verified map[string]any
-	if err = json.Unmarshal(verifyBytes, &verified); err != nil {
-		return fmt.Errorf("回读校验 WorkBuddy JSON 失败: %w", err)
-	}
-	if encrypt {
-		if err = decodeWBSessionWithKey(verified, wbKey); err != nil {
-			return err
-		}
-	}
-	authObj, _ := verified["auth"].(map[string]any)
-	if hostenv.FirstString(authObj, "accessToken") != accessToken {
-		return errors.New("校验 WorkBuddy 登录信息失败，未写入目标账号")
-	}
-	for _, reqKey := range []string{"account", "auth", "accounts", "allAccounts"} {
-		if _, exists := verified[reqKey]; !exists {
-			return fmt.Errorf("校验 WorkBuddy 登录信息失败，缺少官方字段 %s", reqKey)
-		}
-	}
-	return nil
+	return codec.VerifyWrittenSessionFile(authFile, accessToken, encrypt, wbKey)
 }
 
-func buildWBClientSession(pl Payload, accessToken, refreshToken string, authRaw, profileRaw, existing map[string]any) map[string]any {
-	accObj := hostenv.DeepCloneJSONMap(profileRaw)
-	if accObj == nil && authRaw != nil {
-		if nested, ok := authRaw["account"].(map[string]any); ok {
-			accObj = hostenv.DeepCloneJSONMap(nested)
+func (p *Plugin) decryptWBSessionInputs(ctx context.Context, partition string, encrypt bool, existingJSON, authRaw map[string]any, profileRaw *map[string]any) (*wbOfficialKey, error) {
+	if !encrypt {
+		return nil, nil
+	}
+	wbKey, err := p.getOfficialKeyFor(ctx, partition)
+	if err != nil {
+		return nil, err
+	}
+	if existingJSON != nil {
+		if err := decodeWBSessionWithKey(existingJSON, wbKey); err != nil {
+			return nil, err
 		}
 	}
-	if accObj == nil {
-		accObj = map[string]any{}
-	}
-	if pl.UID != "" {
-		accObj["uid"] = pl.UID
-	}
-	if pl.Nickname != "" {
-		accObj["nickname"] = pl.Nickname
-	}
-	if pl.EnterpriseID != "" {
-		accObj["enterpriseId"] = pl.EnterpriseID
-	}
-	if pl.EnterpriseName != "" {
-		accObj["enterpriseName"] = pl.EnterpriseName
-	}
-	setDef := func(m map[string]any, k string, v any) {
-		if _, ok := m[k]; !ok {
-			m[k] = v
-		}
-	}
-	setDef(accObj, "type", "personal")
-	setDef(accObj, "accountType", "")
-	setDef(accObj, "idp", "")
-	setDef(accObj, "oneidAccountId", "")
-	setDef(accObj, "areaInfoComplete", false)
-	setDef(accObj, "isCurrentOneIdEnterprise", false)
-	setDef(accObj, "isFirstLogin", false)
-	accObj["lastLogin"], accObj["pluginEnabled"] = true, true
-	setDef(accObj, "deployStatus", map[string]any{"statusCode": 0, "statusMsg": "", "detailMsg": ""})
-	setDef(accObj, "sso", map[string]any{"domain": "", "domainModifiedTimes": 0})
-
-	var authObj map[string]any
 	if authRaw != nil {
-		if nested, ok := authRaw["auth"].(map[string]any); ok {
-			authObj = hostenv.DeepCloneJSONMap(nested)
-		} else if _, hasTok := authRaw["accessToken"]; hasTok {
-			authObj = hostenv.DeepCloneJSONMap(authRaw)
+		if err := decodeWBSessionWithKey(authRaw, wbKey); err != nil {
+			return nil, err
 		}
 	}
-	if authObj == nil {
-		authObj = map[string]any{}
-	}
-	nowMs := time.Now().UnixMilli()
-	authObj["accessToken"], authObj["refreshToken"] = accessToken, refreshToken
-	authObj["tokenType"], authObj["domain"], authObj["lastRefreshTime"] = spi.NonEmptyOr(pl.TokenType, "Bearer"), pl.Domain, nowMs
-	if pl.ExpiresAt > 0 {
-		authObj["expiresAt"] = pl.ExpiresAt
-		authObj["expiresIn"] = max(int64(0), (pl.ExpiresAt-nowMs)/1000)
-		refExp, ok := hostenv.JSONInt64Field(authObj, "refreshExpiresAt", "refresh_expires_at")
-		if !ok || refExp <= 0 {
-			refExp = pl.ExpiresAt
+	if *profileRaw != nil {
+		wrap := map[string]any{"account": *profileRaw}
+		if err := decodeWBSessionWithKey(wrap, wbKey); err != nil {
+			return nil, err
 		}
-		authObj["refreshExpiresAt"] = refExp
-		authObj["refreshExpiresIn"] = max(int64(0), (refExp-nowMs)/1000)
-	} else {
-		setDef(authObj, "expiresIn", 0)
-		setDef(authObj, "refreshExpiresIn", 0)
+		*profileRaw, _ = wrap["account"].(map[string]any)
 	}
-	setDef(authObj, "scope", "openid profile offline_access email")
-
-	base := existing
-	if base == nil {
-		base = authRaw
-	}
-	session := hostenv.DeepCloneJSONMap(base)
-	if session == nil {
-		session = map[string]any{}
-	}
-	mergeList := func(key string) []any {
-		rawList, _ := session[key].([]any)
-		out := make([]any, 0, len(rawList)+1)
-		found := false
-		for _, item := range rawList {
-			m, ok := item.(map[string]any)
-			if !ok {
-				out = append(out, item)
-				continue
-			}
-			if pl.UID != "" && hostenv.FirstString(m, "uid") == pl.UID {
-				out = append(out, hostenv.DeepCloneJSONMap(accObj))
-				found = true
-			} else {
-				cp := hostenv.DeepCloneJSONMap(m)
-				cp["lastLogin"] = false
-				out = append(out, cp)
-			}
-		}
-		if !found {
-			out = append(out, hostenv.DeepCloneJSONMap(accObj))
-		}
-		return out
-	}
-	for _, pair := range [][2]string{
-		{"accessToken", "accessToken"}, {"access_token", "accessToken"}, {"token", "accessToken"},
-		{"refreshToken", "refreshToken"}, {"refresh_token", "refreshToken"},
-		{"tokenType", "tokenType"}, {"token_type", "tokenType"}, {"domain", "domain"}, {"scope", "scope"},
-		{"expiresAt", "expiresAt"}, {"expires_at", "expiresAt"}, {"refreshExpiresAt", "refreshExpiresAt"},
-		{"expiresIn", "expiresIn"}, {"refreshExpiresIn", "refreshExpiresIn"}, {"lastRefreshTime", "lastRefreshTime"},
-	} {
-		if _, exists := session[pair[0]]; exists {
-			if val, ok := authObj[pair[1]]; ok && val != nil {
-				session[pair[0]] = val
-			} else {
-				delete(session, pair[0])
-			}
-		}
-	}
-	for _, idKey := range []string{"uid", "nickname", "enterpriseId", "enterpriseName"} {
-		if _, exists := session[idKey]; exists {
-			if val, ok := accObj[idKey]; ok {
-				session[idKey] = val
-			}
-		}
-	}
-	session["account"], session["auth"] = accObj, authObj
-	session["accounts"], session["allAccounts"] = mergeList("accounts"), mergeList("allAccounts")
-	return session
+	return wbKey, nil
 }
 
 // --- InstanceCapable ---

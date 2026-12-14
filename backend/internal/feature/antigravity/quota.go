@@ -8,9 +8,15 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/antigravity/proto"
 )
 
-const agCacheTTL = 60 * time.Second
+const (
+	agCacheTTL                       = 60 * time.Second
+	agBackgroundRefreshMinIntervalMs = 60 * 60 * 1000
+	agForegroundRefreshMinIntervalMs = 15 * 60 * 1000
+	agIdleFullSkipIntervalMs         = 12 * 60 * 60 * 1000
+)
 
 // RefreshAccount 严格仅通过官方 agy CLI 查额，绝不直连或回退至 Cloud Code 内部 HTTP 接口。
 func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, force bool) (spi.AccountMutation, error) {
@@ -22,7 +28,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 	creds := p.openCredentials(acc)
 	autoVerify := spi.IsAutoVerifyRefresh(ctx)
 
-	if !force && !autoVerify && !hasPriorDenialState(acc, pl, prevQ) && acc.QuotaError == "" && (prevQ == nil || !prevQ.Stale) {
+	if !force && !autoVerify && !proto.HasPriorDenialState(acc, pl, prevQ) && acc.QuotaError == "" && (prevQ == nil || !prevQ.Stale) {
 		p.cacheMu.Lock()
 		cached, hit := p.qCache[acc.Identity]
 		p.cacheMu.Unlock()
@@ -31,7 +37,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 		}
 	}
 
-	cliOut, cliErr := p.fetchQuotaViaCLI(ctx, acc, pl, creds, force)
+	cliOut, cliErr := p.FetchQuotaViaCLI(ctx, acc, pl, creds, force)
 	if cliErr != nil {
 		pl.AgyError = sanitizeAgyDiagnosticText(cliErr.Code+": "+cliErr.Message, creds.AccessToken, creds.RefreshToken, creds.IDToken)
 		isForbidden := cliErr.Code == "VALIDATION_REQUIRED" || cliErr.Code == "ACCOUNT_DISABLED" || cliErr.Code == "SUBSCRIPTION_REQUIRED"
@@ -71,7 +77,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 }
 
 func (p *Plugin) buildQuotaMutation(pl Payload, prevQ, q *Quota, errMsg string, errCode int, reason, valURL string, reauth, summaryStale, preserveDenial bool) spi.AccountMutation {
-	preservePreviousQuota(q, prevQ, summaryStale)
+	proto.PreservePreviousQuota(q, prevQ, summaryStale)
 	if q.ProjectID != "" {
 		pl.ProjectID = q.ProjectID
 	}
@@ -143,30 +149,6 @@ func validProjectID(pid string) string {
 	return t
 }
 
-func normalizeSubscriptionTier(raw string) string {
-	u := strings.ToUpper(strings.TrimSpace(raw))
-	switch {
-	case u == "" || u == "UNKNOWN":
-		return ""
-	case strings.Contains(u, "ULTRA") && (strings.Contains(u, "LITE") || strings.Contains(u, "5X")):
-		return "ULTRA LITE"
-	case strings.Contains(u, "ULTRA"):
-		return "ULTRA"
-	case strings.Contains(u, "PRO"):
-		return "PRO"
-	case strings.Contains(u, "FREE") || strings.Contains(u, "LEGACY") || strings.Contains(u, "STANDARD"):
-		return "FREE"
-	default:
-		return u
-	}
-}
-
-const (
-	agBackgroundRefreshMinIntervalMs = 60 * 60 * 1000
-	agForegroundRefreshMinIntervalMs = 15 * 60 * 1000
-	agIdleFullSkipIntervalMs         = 12 * 60 * 60 * 1000
-)
-
 func (p *Plugin) RefreshMaxConcurrency() int { return 1 }
 
 func (p *Plugin) RefreshSpacingMs() (int, int) { return 2000, 4500 }
@@ -176,7 +158,7 @@ func allAGRemoteBucketsFull(q *Quota) bool {
 		return false
 	}
 	for _, b := range q.Buckets {
-		pct, _ := remoteBucketAnchor(b)
+		pct, _ := proto.RemoteBucketAnchor(b)
 		if pct < 100 || b.Exhausted {
 			return false
 		}
@@ -189,48 +171,58 @@ func (p *Plugin) shouldAllowAGAutoRefresh(ctx context.Context, acc spi.StoredAcc
 	if pl.PendingOAuth {
 		return false
 	}
-	if !force {
-		if acc.RequiresReauth || acc.Status == "disabled" || acc.Status == "banned" {
-			return false
-		}
-		if strings.EqualFold(pl.ErrorReason, "ACCOUNT_DISABLED") ||
-			strings.EqualFold(pl.ErrorReason, "INVALID_GRANT") ||
-			pl.QuotaErrorCode == 403 {
-			return false
-		}
-		src := spi.AutoRefreshSource(ctx)
-		if src == spi.RefreshSourceBackground || src == spi.RefreshSourceActiveOnly || src == spi.RefreshSourceForeground {
-			strategy, _ := p.strategyAndPricing(ctx)
-			if !spi.IsPlatformAutoRefreshEnabledForDescriptor(strategy, p.Descriptor()) ||
-				(src == spi.RefreshSourceBackground && strategy.AutoRefreshMinutes == 0) ||
-				(src == spi.RefreshSourceActiveOnly && strategy.ActiveRefreshMinutes == 0) ||
-				(src == spi.RefreshSourceForeground && !strategy.ForegroundRefreshEnabled) {
-				return false
-			}
-			nowMs := time.Now().UnixMilli()
-			if acc.LastRefreshedAt > 0 {
-				minGap := int64(agBackgroundRefreshMinIntervalMs)
-				if src == spi.RefreshSourceForeground {
-					minGap = int64(agForegroundRefreshMinIntervalMs)
-				}
-				if nowMs-acc.LastRefreshedAt < minGap {
-					return false
-				}
-				q := decodeQuota(acc)
-				if allAGRemoteBucketsFull(q) && nowMs-acc.LastRefreshedAt < agIdleFullSkipIntervalMs {
-					if src == spi.RefreshSourceForeground {
-						return false
-					}
-					activeID := ""
-					if p.svc.Store != nil {
-						activeID = p.svc.Store.GetActiveAccountID(ctx)
-					}
-					if activeID == "" || acc.ID != activeID {
-						return false
-					}
-				}
-			}
-		}
+	if force {
+		return true
 	}
-	return true
+	if acc.RequiresReauth || acc.Status == "disabled" || acc.Status == "banned" {
+		return false
+	}
+	if strings.EqualFold(pl.ErrorReason, "ACCOUNT_DISABLED") || strings.EqualFold(pl.ErrorReason, "INVALID_GRANT") || pl.QuotaErrorCode == 403 {
+		return false
+	}
+	return p.shouldAllowAutoRefreshBySource(ctx, acc)
+}
+
+func (p *Plugin) shouldAllowAutoRefreshBySource(ctx context.Context, acc spi.StoredAccount) bool {
+	src := spi.AutoRefreshSource(ctx)
+	if src != spi.RefreshSourceBackground && src != spi.RefreshSourceActiveOnly && src != spi.RefreshSourceForeground {
+		return true
+	}
+	gs := spi.DefaultGlobalAISettings()
+	if p.svc.Store != nil {
+		gs = p.svc.Store.GetGlobalSettings(ctx)
+	}
+	strategy, _ := spi.ResolvePlatformQuotaStrategy(gs, p.Descriptor())
+	if !spi.IsPlatformAutoRefreshEnabledForDescriptor(strategy, p.Descriptor()) ||
+		(src == spi.RefreshSourceBackground && strategy.AutoRefreshMinutes == 0) ||
+		(src == spi.RefreshSourceActiveOnly && strategy.ActiveRefreshMinutes == 0) ||
+		(src == spi.RefreshSourceForeground && !strategy.ForegroundRefreshEnabled) {
+		return false
+	}
+	if acc.LastRefreshedAt <= 0 {
+		return true
+	}
+	nowMs := time.Now().UnixMilli()
+	minGap := int64(agBackgroundRefreshMinIntervalMs)
+	if src == spi.RefreshSourceForeground {
+		minGap = int64(agForegroundRefreshMinIntervalMs)
+	}
+	if nowMs-acc.LastRefreshedAt < minGap {
+		return false
+	}
+	return !p.shouldSkipIdleFullAutoRefresh(ctx, acc, src, nowMs)
+}
+
+func (p *Plugin) shouldSkipIdleFullAutoRefresh(ctx context.Context, acc spi.StoredAccount, src string, nowMs int64) bool {
+	if !allAGRemoteBucketsFull(decodeQuota(acc)) || nowMs-acc.LastRefreshedAt >= agIdleFullSkipIntervalMs {
+		return false
+	}
+	if src == spi.RefreshSourceForeground {
+		return true
+	}
+	activeID := ""
+	if p.svc.Store != nil {
+		activeID = p.svc.Store.GetActiveAccountID(ctx)
+	}
+	return activeID == "" || acc.ID != activeID
 }

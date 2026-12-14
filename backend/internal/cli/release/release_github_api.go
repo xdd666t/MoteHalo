@@ -195,6 +195,47 @@ func doGitHubJSONRequest(client *http.Client, method, reqURL, token string, payl
 	return nil
 }
 
+func prepareExistingReleaseAsset(
+	apiClient *http.Client,
+	owner, repo string,
+	releaseID int64,
+	token, fileName string,
+	expectedSize int64,
+	overwriteExisting bool,
+) bool {
+	assets, listErr := fetchGitHubReleaseAssets(apiClient, owner, repo, releaseID, token)
+	if listErr != nil {
+		return false
+	}
+	for _, a := range assets {
+		if a.Name != fileName {
+			continue
+		}
+		if !overwriteExisting && a.Size == expectedSize {
+			fmt.Printf("[publish-release] 资产 %s 已完整存在于 GitHub (大小一致: %d 字节)，跳过重复传输\n", fileName, expectedSize)
+			return true
+		}
+		_ = deleteGitHubReleaseAsset(apiClient, owner, repo, a.ID, token)
+		time.Sleep(500 * time.Millisecond)
+		return false
+	}
+	return false
+}
+
+func isReleaseAssetUploaded(apiClient *http.Client, owner, repo string, releaseID int64, token, fileName string, expectedSize int64) bool {
+	freshAssets, aErr := fetchGitHubReleaseAssets(apiClient, owner, repo, releaseID, token)
+	if aErr != nil {
+		return false
+	}
+	for _, fa := range freshAssets {
+		if fa.Name == fileName && fa.Size == expectedSize {
+			fmt.Printf("[publish-release] 资产 %s 经远端核验已完整接收 (%d 字节)\n", fileName, expectedSize)
+			return true
+		}
+	}
+	return false
+}
+
 func uploadGitHubReleaseAssetWithRetry(
 	apiClient *http.Client,
 	uploadClient *http.Client,
@@ -218,66 +259,53 @@ func uploadGitHubReleaseAssetWithRetry(
 
 	const maxAttempts = 4
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		assets, listErr := fetchGitHubReleaseAssets(apiClient, owner, repo, releaseID, token)
-		if listErr == nil {
-			for _, a := range assets {
-				if a.Name == fileName {
-					if !overwriteExisting && a.Size == expectedSize {
-						fmt.Printf("[publish-release] 资产 %s 已完整存在于 GitHub (大小一致: %d 字节)，跳过重复传输\n", fileName, expectedSize)
-						return nil
-					}
-					_ = deleteGitHubReleaseAsset(apiClient, owner, repo, a.ID, token)
-					time.Sleep(500 * time.Millisecond)
-					break
-				}
-			}
+		if prepareExistingReleaseAsset(apiClient, owner, repo, releaseID, token, fileName, expectedSize, overwriteExisting) {
+			return nil
 		}
 
-		f, oErr := os.Open(filePath)
-		if oErr != nil {
-			return oErr
-		}
-		req, rErr := http.NewRequest(http.MethodPost, fullURL, f)
-		if rErr != nil {
-			_ = f.Close()
-			return rErr
-		}
-		req.ContentLength = expectedSize
-		req.Header.Set("Accept", "application/vnd.github+json")
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-		req.Header.Set("Content-Type", "application/octet-stream")
-
-		resp, doErr := uploadClient.Do(req)
-		_ = f.Close()
-
+		doErr := uploadReleaseAssetOnce(uploadClient, fullURL, token, filePath, expectedSize)
 		if doErr == nil {
-			respBytes, _ := io.ReadAll(resp.Body)
-			_ = resp.Body.Close()
-			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				return nil
-			}
-			doErr = fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
+			return nil
 		}
-
-		if freshAssets, aErr := fetchGitHubReleaseAssets(apiClient, owner, repo, releaseID, token); aErr == nil {
-			for _, fa := range freshAssets {
-				if fa.Name == fileName && fa.Size == expectedSize {
-					fmt.Printf("[publish-release] 资产 %s 经远端核验已完整接收 (%d 字节)\n", fileName, expectedSize)
-					return nil
-				}
-			}
+		if isReleaseAssetUploaded(apiClient, owner, repo, releaseID, token, fileName, expectedSize) {
+			return nil
 		}
-
-		if attempt < maxAttempts {
-			backoff := time.Duration(1<<uint(attempt)) * time.Second
-			fmt.Printf("[publish-release] 上传 %s 遇到网络波动 (%v)，等待 %v 后第 %d/%d 次重试...\n", fileName, doErr, backoff, attempt+1, maxAttempts)
-			time.Sleep(backoff)
-		} else {
+		if attempt >= maxAttempts {
 			return fmt.Errorf("上传资产 %s 失败 (已重试 %d 次): %w", fileName, maxAttempts, doErr)
 		}
+		backoff := time.Duration(1<<uint(attempt)) * time.Second
+		fmt.Printf("[publish-release] 上传 %s 遇到网络波动 (%v)，等待 %v 后第 %d/%d 次重试...\n", fileName, doErr, backoff, attempt+1, maxAttempts)
+		time.Sleep(backoff)
 	}
 	return nil
+}
+
+func uploadReleaseAssetOnce(uploadClient *http.Client, fullURL, token, filePath string, expectedSize int64) error {
+	f, oErr := os.Open(filePath)
+	if oErr != nil {
+		return oErr
+	}
+	defer f.Close()
+	req, rErr := http.NewRequest(http.MethodPost, fullURL, f)
+	if rErr != nil {
+		return rErr
+	}
+	req.ContentLength = expectedSize
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("Content-Type", "application/octet-stream")
+
+	resp, doErr := uploadClient.Do(req)
+	if doErr != nil {
+		return doErr
+	}
+	respBytes, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		return nil
+	}
+	return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
 }
 
 func isReleaseManifestAsset(name string) bool {

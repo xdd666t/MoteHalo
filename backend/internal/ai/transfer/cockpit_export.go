@@ -38,6 +38,34 @@ func (s *Service) exportCockpitJSON(ctx context.Context, req spi.ExportRequest) 
 		return spi.ExportResult{}, err
 	}
 
+	byPlat, total := s.collectCockpitExportItems(accounts, idSet, stripPersonal)
+	if total == 0 {
+		return spi.ExportResult{}, errors.New("当前筛选范围内没有可导出的账号")
+	}
+
+	payload := s.buildCockpitExportPayload(ctx, plat, byPlat, stripPersonal)
+	encoded, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
+		return spi.ExportResult{}, err
+	}
+	res := spi.ExportResult{
+		Mode:         "cockpit_json",
+		Format:       "cockpit_json",
+		AccountCount: total,
+		Encrypted:    false,
+	}
+	if savePath := strings.TrimSpace(req.SavePath); savePath != "" {
+		if err = persistence.AtomicWriteFile(savePath, append(encoded, '\n'), 0o600); err != nil {
+			return spi.ExportResult{}, fmt.Errorf("写入 Cockpit 导出文件失败: %w", err)
+		}
+		res.SavedPath = savePath
+	} else {
+		res.Content = string(encoded)
+	}
+	return res, nil
+}
+
+func (s *Service) collectCockpitExportItems(accounts []spi.StoredAccount, idSet map[string]struct{}, stripPersonal bool) (map[string][]map[string]any, int) {
 	byPlat := make(map[string][]map[string]any)
 	total := 0
 	for _, acc := range accounts {
@@ -72,53 +100,31 @@ func (s *Service) exportCockpitJSON(ctx context.Context, req spi.ExportRequest) 
 		byPlat[acc.Platform] = append(byPlat[acc.Platform], item)
 		total++
 	}
-	if total == 0 {
-		return spi.ExportResult{}, errors.New("当前筛选范围内没有可导出的账号")
-	}
+	return byPlat, total
+}
 
-	var payload any
+func (s *Service) buildCockpitExportPayload(ctx context.Context, plat string, byPlat map[string][]map[string]any, stripPersonal bool) any {
 	if plat != "all" {
-		payload = byPlat[plat]
-	} else {
-		platformsObj := make(map[string]any, len(byPlat))
-		for pID, items := range byPlat {
-			platformsObj[pID] = map[string]any{"accounts": items}
-		}
-		root := map[string]any{
-			"type":        "account-transfer",
-			"version":     "1.0",
-			"source":      "mote",
-			"app_version": foundation.AppVersion(),
-			"exported_at": time.Now().UTC().Format(time.RFC3339),
-			"platforms":   platformsObj,
-		}
-		if !stripPersonal {
-			if groups, gErr := s.repo.ListGroups(ctx, "all"); gErr == nil && len(groups) > 0 {
-				root["groups"] = groups
-			}
-		}
-		payload = root
+		return byPlat[plat]
 	}
-
-	encoded, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		return spi.ExportResult{}, err
+	platformsObj := make(map[string]any, len(byPlat))
+	for pID, items := range byPlat {
+		platformsObj[pID] = map[string]any{"accounts": items}
 	}
-	res := spi.ExportResult{
-		Mode:         "cockpit_json",
-		Format:       "cockpit_json",
-		AccountCount: total,
-		Encrypted:    false,
+	root := map[string]any{
+		"type":        "account-transfer",
+		"version":     "1.0",
+		"source":      "mote",
+		"app_version": foundation.AppVersion(),
+		"exported_at": time.Now().UTC().Format(time.RFC3339),
+		"platforms":   platformsObj,
 	}
-	if savePath := strings.TrimSpace(req.SavePath); savePath != "" {
-		if err = persistence.AtomicWriteFile(savePath, append(encoded, '\n'), 0o600); err != nil {
-			return spi.ExportResult{}, fmt.Errorf("写入 Cockpit 导出文件失败: %w", err)
+	if !stripPersonal {
+		if groups, gErr := s.repo.ListGroups(ctx, "all"); gErr == nil && len(groups) > 0 {
+			root["groups"] = groups
 		}
-		res.SavedPath = savePath
-	} else {
-		res.Content = string(encoded)
 	}
-	return res, nil
+	return root
 }
 
 func fallbackCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessage) map[string]any {

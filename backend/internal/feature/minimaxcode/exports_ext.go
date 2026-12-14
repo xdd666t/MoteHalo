@@ -143,6 +143,33 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 	return item
 }
 
+func extractMinimaxJSONItems(trimmed string) ([]map[string]any, bool) {
+	var root any
+	if json.Unmarshal([]byte(trimmed), &root) != nil {
+		return nil, false
+	}
+	var rawList []any
+	switch v := root.(type) {
+	case []any:
+		rawList = v
+	case map[string]any:
+		if arr, ok := v["accounts"].([]any); ok {
+			rawList = arr
+		} else {
+			return []map[string]any{v}, true
+		}
+	default:
+		return nil, true
+	}
+	items := make([]map[string]any, 0, len(rawList))
+	for _, it := range rawList {
+		if m, ok := it.(map[string]any); ok {
+			items = append(items, m)
+		}
+	}
+	return items, true
+}
+
 func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
@@ -150,57 +177,14 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (i
 	}
 	region := NormalizeRegion(partitionKey)
 	var cmds []spi.UpsertAccountCmd
-	var root any
-	if err := json.Unmarshal([]byte(trimmed), &root); err == nil {
-		switch v := root.(type) {
-		case []any:
-			for _, it := range v {
-				if m, ok := it.(map[string]any); ok {
-					if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
-						cmds = append(cmds, cmd)
-					}
-				}
-			}
-		case map[string]any:
-			if arr, ok := v["accounts"].([]any); ok {
-				for _, it := range arr {
-					if m, ok := it.(map[string]any); ok {
-						if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
-							cmds = append(cmds, cmd)
-						}
-					}
-				}
-			} else if cmd, claimed, _ := p.ClaimImportItem(v, PlatformID); claimed {
+	if items, isJSON := extractMinimaxJSONItems(trimmed); isJSON {
+		for _, m := range items {
+			if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
 				cmds = append(cmds, cmd)
 			}
 		}
 	} else {
-		// Treat lines as raw access tokens
-		for _, line := range strings.Split(trimmed, "\n") {
-			tok := strings.TrimSpace(line)
-			if tok == "" {
-				continue
-			}
-			uid, nick, email, _ := p.fetchUserInfo(ctx, tok, region)
-			identity := spi.NonEmptyOr(email, spi.NonEmptyOr(nick, spi.NonEmptyOr(uid, region+"_tok_"+spi.RandomHex(3))))
-			pl := Payload{Region: region, Email: email, UID: uid, Nickname: nick, TokenType: "Bearer"}
-			var quotaRaw json.RawMessage
-			if q, qErr := p.fetchQuota(ctx, tok, region); qErr == nil {
-				pl.PlanType = q.Plan
-				quotaRaw = hostenv.MustMarshalJSON(q)
-			}
-			cmds = append(cmds, spi.UpsertAccountCmd{
-				ID:                accountIDFromSeed(region + ":" + spi.NonEmptyOr(uid, identity)),
-				Platform:          PlatformID,
-				PartitionKey:      region,
-				Identity:          identity,
-				DisplayName:       spi.NonEmptyOr(nick, identity),
-				CredentialsSealed: p.sealCredentials(Credentials{AccessToken: tok}),
-				Payload:           hostenv.MustMarshalJSON(pl),
-				Quota:             quotaRaw,
-				LastRefreshedAt:   time.Now().UnixMilli(),
-			})
-		}
+		cmds = p.buildMinimaxLineTokenCmds(ctx, trimmed, region)
 	}
 	if len(cmds) == 0 {
 		return 0, 0, errors.New("未解析到可导入的 MiniMax Code 账号")
@@ -222,4 +206,29 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (i
 		}
 	}
 	return added, updated, nil
+}
+
+func (p *Plugin) buildMinimaxLineTokenCmds(ctx context.Context, trimmed, region string) []spi.UpsertAccountCmd {
+	var cmds []spi.UpsertAccountCmd
+	for _, line := range strings.Split(trimmed, "\n") {
+		tok := strings.TrimSpace(line)
+		if tok == "" {
+			continue
+		}
+		uid, nick, email, _ := p.fetchUserInfo(ctx, tok, region)
+		identity := spi.NonEmptyOr(email, spi.NonEmptyOr(nick, spi.NonEmptyOr(uid, region+"_tok_"+spi.RandomHex(3))))
+		pl := Payload{Region: region, Email: email, UID: uid, Nickname: nick, TokenType: "Bearer"}
+		var quotaRaw json.RawMessage
+		if q, qErr := p.fetchQuota(ctx, tok, region); qErr == nil {
+			pl.PlanType = q.Plan
+			quotaRaw = hostenv.MustMarshalJSON(q)
+		}
+		cmds = append(cmds, spi.UpsertAccountCmd{
+			ID:                accountIDFromSeed(region + ":" + spi.NonEmptyOr(uid, identity)),
+			Platform:          PlatformID, PartitionKey: region, Identity: identity, DisplayName: spi.NonEmptyOr(nick, identity),
+			CredentialsSealed: p.sealCredentials(Credentials{AccessToken: tok}),
+			Payload:           hostenv.MustMarshalJSON(pl), Quota: quotaRaw, LastRefreshedAt: time.Now().UnixMilli(),
+		})
+	}
+	return cmds
 }

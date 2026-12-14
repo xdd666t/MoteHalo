@@ -239,47 +239,54 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		return proj
 	}
 	if q.HasUsage {
-		rem := hostenv.ClampQuotaInt(q.RemainingPercent)
-		proj.RemainingPct = hostenv.IntPtr(rem)
-		proj.Score = float64(rem)
-		proj.PrimaryMetric = fmt.Sprintf("%d%%", rem)
-		appendMetricChip := func(m QuotaMetric) {
-			if !m.HasData {
-				return
-			}
-			pct := hostenv.ClampQuotaInt(m.Percentage)
-			valText := fmt.Sprintf("%d%%", pct)
-			tone := "success"
-			if m.Unlimited {
-				pct = 100
-				valText = "无限"
-			} else if pct < 15 {
-				tone = "danger"
-			} else if pct < 35 {
-				tone = "warning"
-			}
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: m.Key, Label: m.Label, Percentage: pct, ValueText: valText,
-				ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: tone,
-			})
-		}
-		appendMetricChip(q.Premium)
-		appendMetricChip(q.Chat)
-		appendMetricChip(q.Inline)
-		if len(proj.QuotaChips) == 0 {
-			tone := "success"
-			if rem < 15 {
-				tone = "danger"
-			} else if rem < 35 {
-				tone = "warning"
-			}
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: "quota", Label: "配额", Percentage: rem, ValueText: proj.PrimaryMetric,
-				ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: tone,
-			})
-		}
+		applyCopilotUsageProjection(&proj, q, resetHint)
 	}
 	return proj
+}
+
+func applyCopilotUsageProjection(proj *spi.AccountProjection, q *Quota, resetHint string) {
+	rem := hostenv.ClampQuotaInt(q.RemainingPercent)
+	proj.RemainingPct = hostenv.IntPtr(rem)
+	proj.Score = float64(rem)
+	proj.PrimaryMetric = fmt.Sprintf("%d%%", rem)
+	for _, m := range []QuotaMetric{q.Premium, q.Chat, q.Inline} {
+		if chip, ok := buildCopilotMetricChip(m, q.ResetAtMs, resetHint); ok {
+			proj.QuotaChips = append(proj.QuotaChips, chip)
+		}
+	}
+	if len(proj.QuotaChips) == 0 {
+		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
+			Key: "quota", Label: "配额", Percentage: rem, ValueText: proj.PrimaryMetric,
+			ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: copilotQuotaTone(rem),
+		})
+	}
+}
+
+func buildCopilotMetricChip(m QuotaMetric, resetAtMs int64, resetHint string) (spi.QuotaChip, bool) {
+	if !m.HasData {
+		return spi.QuotaChip{}, false
+	}
+	pct := hostenv.ClampQuotaInt(m.Percentage)
+	valText := fmt.Sprintf("%d%%", pct)
+	tone := copilotQuotaTone(pct)
+	if m.Unlimited {
+		pct, valText, tone = 100, "无限", "success"
+	}
+	return spi.QuotaChip{
+		Key: m.Key, Label: m.Label, Percentage: pct, ValueText: valText,
+		ResetAtMs: resetAtMs, ResetHint: resetHint, Tone: tone,
+	}, true
+}
+
+func copilotQuotaTone(pct int) string {
+	switch {
+	case pct < 15:
+		return "danger"
+	case pct < 35:
+		return "warning"
+	default:
+		return "success"
+	}
 }
 
 func (p *Plugin) ProjectSummary(accs []spi.StoredAccount, activeID string, nowMs int64) spi.PlatformSummary {

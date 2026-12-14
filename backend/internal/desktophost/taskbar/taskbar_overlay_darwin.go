@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/desktophost/taskbar/overlay"
 )
 
 // TaskbarOverlayManager 在 macOS 上复用单一主托盘状态项实时展示精简 AI 额度与网速，
@@ -261,7 +262,7 @@ func (m *TaskbarOverlayManager) refreshMenuBarTitle() {
 	if tc == nil || !cfg.Enabled {
 		return
 	}
-	title := formatCompactMenuBarTitle(cfg, sample, snap, plat)
+	title := overlay.FormatCompactMenuBarTitle(cfg, sample, snap, plat)
 	if title == prev {
 		return
 	}

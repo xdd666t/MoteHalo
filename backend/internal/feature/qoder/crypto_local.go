@@ -1,13 +1,8 @@
 package qoder
 
 import (
-	"bytes"
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,14 +14,14 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/platform"
+	"mote/backend/internal/feature/qoder/codec"
 )
 
 const (
-	qoderDesktopAuthFile = "auth.v1.dat"
-	qoderCLIUserFile     = "user"
-	qoderCLIMachineFile  = "machine_id"
+	qoderDesktopAuthFile = codec.DesktopAuthFile
+	qoderCLIUserFile     = codec.CLIUserFile
+	qoderCLIMachineFile  = codec.CLIMachineFile
 
 	qoderIDEKeyUserInfo        = "secret://aicoding.auth.userInfo"
 	qoderIDEKeyUserPlan        = "secret://aicoding.auth.userPlan"
@@ -34,187 +29,13 @@ const (
 	qoderIDEKeyEnterpriseUsage = "secret://aicoding.auth.enterpriseUsage"
 )
 
-var qoderDesktopOverlayFiles = []string{
-	"auth-profile-overlays.v1.dat",
-	"channel-activation.v1.json",
-}
+var (
+	qoderDesktopOverlayFiles = codec.DesktopOverlayFiles
+	fromClientProfile        = codec.FromClientProfile
+	parseQoderImportItems    = codec.ParseImportItems
+)
 
-type upsertInput struct {
-	Email               string
-	UserID              string
-	DisplayName         string
-	Channel             string
-	PlanType            string
-	VerifiedOpenAPIHost string
-	ExpiresAt           int64
-	AccessToken         string
-	RefreshToken        string
-	UserInfoRaw         map[string]any
-	UserPlanRaw         map[string]any
-	CreditUsageRaw      map[string]any
-}
-
-func encryptQoderSafeStorage(dataRoot string, ch string, plaintext []byte) ([]byte, error) {
-	hints := specForChannel(ch).SafeStorageHints
-	enc, err := platform.EncryptElectronSafeStorageForApp(dataRoot, hints, plaintext)
-	if err != nil {
-		return nil, err
-	}
-	dec, err := platform.DecryptElectronSafeStorageForApp(dataRoot, hints, enc)
-	if err != nil || !bytes.Equal(dec, plaintext) {
-		return nil, errors.New("QODER_NATIVE_ROUNDTRIP_FAILED")
-	}
-	return enc, nil
-}
-
-func encryptV10WithKey(aesKey, plaintext []byte) ([]byte, error) {
-	block, err := aes.NewCipher(aesKey)
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-	nonce := make([]byte, 12)
-	if _, err := rand.Read(nonce); err != nil {
-		return nil, err
-	}
-	ct := gcm.Seal(nil, nonce, plaintext, nil)
-	out := make([]byte, 0, 3+len(nonce)+len(ct))
-	out = append(out, []byte("v10")...)
-	out = append(out, nonce...)
-	out = append(out, ct...)
-	dec, err := decryptV10WithKey(aesKey, out)
-	if err != nil || !bytes.Equal(dec, plaintext) {
-		return nil, errors.New("QODER_NATIVE_ROUNDTRIP_FAILED")
-	}
-	return out, nil
-}
-
-func decryptV10WithKey(aesKey, encrypted []byte) ([]byte, error) {
-	if len(encrypted) < 31 || string(encrypted[:3]) != "v10" {
-		return nil, errors.New("不是有效的 Qoder v10 加密数据")
-	}
-	block, err := aes.NewCipher(aesKey)
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-	return gcm.Open(nil, encrypted[3:15], encrypted[15:], nil)
-}
-
-func decryptCLIBytes(cliDir string, raw []byte) ([]byte, error) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return nil, errors.New("Qoder CLI 凭据文件为空")
-	}
-	if trimmed[0] == '{' {
-		return trimmed, nil
-	}
-	midBytes, err := os.ReadFile(filepath.Join(cliDir, qoderCLIMachineFile))
-	if err != nil {
-		return nil, fmt.Errorf("读取 Qoder CLI machine_id 失败: %w", err)
-	}
-	mid := strings.TrimSpace(string(midBytes))
-	if len(mid) < 16 {
-		return nil, errors.New("QODER_NATIVE_MACHINE_ID_INVALID")
-	}
-	key := []byte(mid[:16])
-	ct, err := base64.StdEncoding.DecodeString(string(trimmed))
-	if err != nil || len(ct) == 0 || len(ct)%aes.BlockSize != 0 {
-		return nil, errors.New("QODER_NATIVE_ENVELOPE_INVALID")
-	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	plain := make([]byte, len(ct))
-	cipher.NewCBCDecrypter(block, key).CryptBlocks(plain, ct)
-	unpadded, ok := hostenv.PKCS7Unpad(plain, aes.BlockSize)
-	if !ok {
-		return nil, errors.New("QODER_NATIVE_DECRYPT_FAILED")
-	}
-	return unpadded, nil
-}
-
-func encryptCLIBytes(cliDir string, plaintext []byte) ([]byte, error) {
-	if err := os.MkdirAll(cliDir, 0o700); err != nil {
-		return nil, err
-	}
-	midPath := filepath.Join(cliDir, qoderCLIMachineFile)
-	midBytes, err := os.ReadFile(midPath)
-	if err != nil {
-		newMid := spi.RandomUUIDv4()
-		if wErr := persistence.AtomicWriteFile(midPath, []byte(newMid), 0o600); wErr != nil {
-			return nil, wErr
-		}
-		midBytes = []byte(newMid)
-	}
-	mid := strings.TrimSpace(string(midBytes))
-	if len(mid) < 16 {
-		return nil, errors.New("QODER_NATIVE_MACHINE_ID_INVALID")
-	}
-	key := []byte(mid[:16])
-	padded := hostenv.PKCS7Pad(plaintext, aes.BlockSize)
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	ct := make([]byte, len(padded))
-	cipher.NewCBCEncrypter(block, key).CryptBlocks(ct, padded)
-	encoded := []byte(base64.StdEncoding.EncodeToString(ct))
-	if dec, dErr := decryptCLIBytes(cliDir, encoded); dErr != nil || !bytes.Equal(dec, plaintext) {
-		return nil, errors.New("QODER_NATIVE_ROUNDTRIP_FAILED")
-	}
-	return encoded, nil
-}
-
-func fromClientProfile(profile map[string]any, channel string) (upsertInput, error) {
-	spec := specForChannel(channel)
-	tok := hostenv.FirstString(profile, "token", "accessToken", "access_token", "security_oauth_token", "securityOauthToken")
-	if tok == "" {
-		return upsertInput{}, errors.New("QODER_NATIVE_TOKEN_MISSING")
-	}
-	userObj, _ := profile["user"].(map[string]any)
-	if err := validateChannelMarker(userObj, profile, spec.Channel); err != nil {
-		return upsertInput{}, err
-	}
-	uid := spi.NonEmptyOr(hostenv.FirstString(userObj, "id", "user_id"), hostenv.FirstString(profile, "uid", "user_id", "id"))
-	email := spi.NonEmptyOr(hostenv.FirstString(userObj, "email"), hostenv.FirstString(profile, "email"))
-	if email == "" {
-		email = "unknown@qoder.local"
-	}
-	name := spi.NonEmptyOr(hostenv.FirstString(userObj, "name", "nickname"), hostenv.FirstString(profile, "name", "nickname"))
-	refreshTok := hostenv.FirstString(profile, "refreshToken", "refresh_token")
-	expiresAt := parseQoderMillis(profile["expiresAt"])
-	for _, k := range []string{"expires_at", "expire_time", "expireTime"} {
-		if expiresAt == 0 {
-			expiresAt = parseQoderMillis(profile[k])
-		}
-	}
-
-	info := map[string]any{
-		"id": uid, "email": email, "name": name, "token": tok, "login_source": spec.Marker,
-	}
-	if refreshTok != "" {
-		info["refreshToken"] = refreshTok
-	}
-	if expiresAt > 0 {
-		info["expireTime"] = fmt.Sprintf("%d", expiresAt)
-	}
-	if userObj != nil {
-		info["cockpit_native_user"] = userObj
-	}
-	return upsertInput{
-		Email: strings.ToLower(strings.TrimSpace(email)), UserID: uid, DisplayName: name,
-		Channel: spec.Channel, ExpiresAt: expiresAt, AccessToken: tok, RefreshToken: refreshTok,
-		UserInfoRaw: info,
-	}, nil
-}
+type upsertInput = codec.UpsertInput
 
 func (p *Plugin) detectLocalCredential(ch string) (bool, string) {
 	spec := specForChannel(ch)
@@ -280,41 +101,13 @@ func (p *Plugin) readIDEStateDBForChannel(ch string) (upsertInput, error) {
 	}
 	defer db.Close()
 
-	readSecretJSON := func(key string) map[string]any {
-		var val string
-		if err := db.QueryRow(`SELECT value FROM ItemTable WHERE key = ?`, key).Scan(&val); err != nil {
-			return nil
-		}
-		var m map[string]any
-		if json.Unmarshal([]byte(val), &m) == nil && m != nil {
-			if m["type"] == "Buffer" {
-				if arr, ok := m["data"].([]any); ok {
-					buf := make([]byte, 0, len(arr))
-					for _, x := range arr {
-						if f, ok := x.(float64); ok {
-							buf = append(buf, byte(f))
-						}
-					}
-					if dec, dErr := platform.DecryptElectronSafeStorage(ideRoot, buf); dErr == nil {
-						var inner map[string]any
-						if json.Unmarshal(dec, &inner) == nil {
-							return inner
-						}
-					}
-				}
-				return nil
-			}
-			return m
-		}
-		return nil
-	}
-	info := readSecretJSON(qoderIDEKeyUserInfo)
+	info := codec.ReadIDESecretJSON(db, ideRoot, qoderIDEKeyUserInfo)
 	if info == nil {
 		return upsertInput{}, errors.New("Qoder IDE state.vscdb 未包含有效登录凭据")
 	}
-	plan := readSecretJSON(qoderIDEKeyUserPlan)
-	personalUsage := readSecretJSON(qoderIDEKeyCreditUsage)
-	enterpriseUsage := readSecretJSON(qoderIDEKeyEnterpriseUsage)
+	plan := codec.ReadIDESecretJSON(db, ideRoot, qoderIDEKeyUserPlan)
+	personalUsage := codec.ReadIDESecretJSON(db, ideRoot, qoderIDEKeyCreditUsage)
+	enterpriseUsage := codec.ReadIDESecretJSON(db, ideRoot, qoderIDEKeyEnterpriseUsage)
 	usage := personalUsage
 	if enterpriseUsage != nil {
 		mode := "enterprise"
@@ -435,23 +228,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, channelHint string) (in
 	if trimmed == "" {
 		return 0, 0, errors.New("请输入 Qoder 导出 JSON 或凭据")
 	}
-	var items []map[string]any
-	if strings.HasPrefix(trimmed, "[") {
-		_ = json.Unmarshal([]byte(trimmed), &items)
-	} else if strings.HasPrefix(trimmed, "{") {
-		var obj map[string]any
-		if json.Unmarshal([]byte(trimmed), &obj) == nil && obj != nil {
-			if arr, ok := obj["accounts"].([]any); ok {
-				for _, it := range arr {
-					if m, ok := it.(map[string]any); ok {
-						items = append(items, m)
-					}
-				}
-			} else {
-				items = []map[string]any{obj}
-			}
-		}
-	}
+	items := parseQoderImportItems(trimmed)
 	if len(items) == 0 {
 		return 0, 0, errors.New("未识别到有效的 Qoder JSON 凭据")
 	}

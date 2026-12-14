@@ -41,22 +41,22 @@ type CaptureResult struct {
 	ExitCode int
 }
 
-// RunCaptured 以隐藏窗口 + 进程树隔离（JobObject/PGID）运行一次性 CLI，独立捕获有界 stdout/stderr。
-func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error) {
-	if strings.TrimSpace(opts.Executable) == "" {
-		return CaptureResult{}, fmt.Errorf("子进程可执行文件路径为空 (%s)", opts.Name)
-	}
-	limit := opts.MaxOutputBytes
-	if limit <= 0 {
-		limit = defaultMaxCaptureBytes
-	}
+type capturedProcSession struct {
+	cmd        *exec.Cmd
+	stdoutPipe io.ReadCloser
+	stderrPipe io.ReadCloser
+	closeStdin func()
+	jobHandle  platformJobHandle
+}
 
+func startCapturedCommand(opts CaptureOptions) (*capturedProcSession, error) {
 	cmd := exec.Command(opts.Executable, opts.Args...)
 	configurePlatformCommand(cmd)
 	if strings.TrimSpace(opts.WorkDir) != "" {
 		cmd.Dir = opts.WorkDir
 	}
 	cmd.Env = filterAndAppendEnv(os.Environ(), opts.RemoveEnvKeys, opts.ExtraEnv)
+
 	var stdinPipe io.WriteCloser
 	var closeStdinOnce sync.Once
 	closeStdin := func() {
@@ -70,7 +70,7 @@ func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error
 		var sErr error
 		stdinPipe, sErr = cmd.StdinPipe()
 		if sErr != nil {
-			return CaptureResult{}, sErr
+			return nil, sErr
 		}
 	} else if len(opts.Stdin) > 0 {
 		cmd.Stdin = bytes.NewReader(opts.Stdin)
@@ -79,163 +79,214 @@ func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error
 	stdoutPipe, err := cmd.StdoutPipe()
 	if err != nil {
 		closeStdin()
-		return CaptureResult{}, err
+		return nil, err
 	}
 	stderrPipe, err := cmd.StderrPipe()
 	if err != nil {
 		closeStdin()
-		return CaptureResult{}, err
+		return nil, err
 	}
-
 	if err = cmd.Start(); err != nil {
 		closeStdin()
-		return CaptureResult{}, fmt.Errorf("启动子进程 %s 失败: %w", opts.Name, err)
+		return nil, fmt.Errorf("启动子进程 %s 失败: %w", opts.Name, err)
 	}
-	defer closeStdin()
 	if opts.KeepStdinOpen && len(opts.Stdin) > 0 {
-		go func() {
-			_, _ = stdinPipe.Write(opts.Stdin)
-		}()
+		go func() { _, _ = stdinPipe.Write(opts.Stdin) }()
 	}
+	return &capturedProcSession{
+		cmd:        cmd,
+		stdoutPipe: stdoutPipe,
+		stderrPipe: stderrPipe,
+		closeStdin: closeStdin,
+		jobHandle:  attachProcessTreeGuard(cmd.Process),
+	}, nil
+}
 
-	jobHandle := attachProcessTreeGuard(cmd.Process)
-	defer releaseProcessTreeGuard(jobHandle)
+type boundedPipeReader struct {
+	name            string
+	limit           int64
+	stopWhenStdout  func([]byte) bool
+	closeStdin      func()
+	activityCh      chan struct{}
+	stopMarkerCh    chan struct{}
+	stoppedByMarker *atomic.Bool
+	readErrMu       *sync.Mutex
+	overflowErr     *error
+}
 
-	var stdoutBuf, stderrBuf bytes.Buffer
-	var readErrMu sync.Mutex
-	var overflowErr error
-	var pipeWG sync.WaitGroup
-	pipeWG.Add(2)
+func (b *boundedPipeReader) readLoop(r io.Reader, dst *bytes.Buffer, isStdout bool, wg *sync.WaitGroup) {
+	defer wg.Done()
+	buf := make([]byte, 32*1024)
+	var total int64
+	for {
+		n, rErr := r.Read(buf)
+		if n > 0 {
+			b.signalActivity()
+			b.appendChunk(dst, buf[:n], total, isStdout)
+			total += int64(n)
+			if total > b.limit {
+				b.recordOverflow()
+				return
+			}
+		}
+		if rErr != nil {
+			return
+		}
+	}
+}
 
-	var activityCh chan struct{}
-	var idleTimer *time.Timer
-	var idleC <-chan time.Time
+func (b *boundedPipeReader) signalActivity() {
+	if b.activityCh == nil {
+		return
+	}
+	select {
+	case b.activityCh <- struct{}{}:
+	default:
+	}
+}
+
+func (b *boundedPipeReader) appendChunk(dst *bytes.Buffer, chunk []byte, total int64, isStdout bool) {
+	remaining := b.limit - total
+	if remaining <= 0 {
+		return
+	}
+	toWrite := int64(len(chunk))
+	if toWrite > remaining {
+		toWrite = remaining
+	}
+	_, _ = dst.Write(chunk[:toWrite])
+	if !isStdout || b.stopWhenStdout == nil || b.stoppedByMarker.Load() || !b.stopWhenStdout(dst.Bytes()) {
+		return
+	}
+	b.stoppedByMarker.Store(true)
+	b.closeStdin()
+	select {
+	case b.stopMarkerCh <- struct{}{}:
+	default:
+	}
+}
+
+func (b *boundedPipeReader) recordOverflow() {
+	b.readErrMu.Lock()
+	if *b.overflowErr == nil {
+		*b.overflowErr = fmt.Errorf("子进程 %s 输出超过上限 %d 字节", b.name, b.limit)
+	}
+	b.readErrMu.Unlock()
+}
+
+func resetTimerSafe(t *time.Timer, d time.Duration) {
+	if t == nil {
+		return
+	}
+	if !t.Stop() {
+		select {
+		case <-t.C:
+		default:
+		}
+	}
+	t.Reset(d)
+}
+
+func waitCapturedLoop(
+	ctx context.Context,
+	opts CaptureOptions,
+	sess *capturedProcSession,
+	waitCh <-chan error,
+	activityCh <-chan struct{},
+	stopMarkerCh <-chan struct{},
+	stdoutBuf, stderrBuf *bytes.Buffer,
+	overflowErr *error,
+) (waitErr error, earlyRes *CaptureResult, earlyErr error) {
+	var idleTimer, stopGraceTimer *time.Timer
+	var idleC, stopGraceC <-chan time.Time
 	if opts.IdleTimeout > 0 {
-		activityCh = make(chan struct{}, 1)
 		idleTimer = time.NewTimer(opts.IdleTimeout)
 		defer idleTimer.Stop()
 		idleC = idleTimer.C
 	}
-
-	var stoppedByMarker atomic.Bool
-	var stopMarkerCh chan struct{}
-	if opts.StopWhenStdout != nil {
-		stopMarkerCh = make(chan struct{}, 1)
-	}
-
-	readBounded := func(r io.Reader, dst *bytes.Buffer, isStdout bool) {
-		defer pipeWG.Done()
-		buf := make([]byte, 32*1024)
-		var total int64
-		for {
-			n, rErr := r.Read(buf)
-			if n > 0 {
-				if activityCh != nil {
-					select {
-					case activityCh <- struct{}{}:
-					default:
-					}
-				}
-				remaining := limit - total
-				if remaining > 0 {
-					toWrite := int64(n)
-					if toWrite > remaining {
-						toWrite = remaining
-					}
-					_, _ = dst.Write(buf[:toWrite])
-					if isStdout && opts.StopWhenStdout != nil && !stoppedByMarker.Load() && opts.StopWhenStdout(dst.Bytes()) {
-						stoppedByMarker.Store(true)
-						closeStdin()
-						select {
-						case stopMarkerCh <- struct{}{}:
-						default:
-						}
-					}
-				}
-				total += int64(n)
-				if total > limit {
-					readErrMu.Lock()
-					if overflowErr == nil {
-						overflowErr = fmt.Errorf("子进程 %s 输出超过上限 %d 字节", opts.Name, limit)
-					}
-					readErrMu.Unlock()
-					return
-				}
-			}
-			if rErr != nil {
-				return
-			}
-		}
-	}
-	go readBounded(stdoutPipe, &stdoutBuf, true)
-	go readBounded(stderrPipe, &stderrBuf, false)
-
-	waitCh := make(chan error, 1)
-	go func() {
-		pipeWG.Wait()
-		waitCh <- cmd.Wait()
-	}()
-
-	var stopGraceTimer *time.Timer
-	var stopGraceC <-chan time.Time
 	defer func() {
 		if stopGraceTimer != nil {
 			stopGraceTimer.Stop()
 		}
 	}()
-
-	var waitErr error
-	for done := false; !done; {
+	for {
 		select {
 		case waitErr = <-waitCh:
-			done = true
+			return waitErr, nil, nil
 		case <-stopMarkerCh:
 			if stopGraceTimer == nil {
 				stopGraceTimer = time.NewTimer(1500 * time.Millisecond)
 				stopGraceC = stopGraceTimer.C
 			}
 		case <-stopGraceC:
-			_ = terminateProcessTree(cmd.Process, jobHandle)
+			_ = terminateProcessTree(sess.cmd.Process, sess.jobHandle)
 			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
-			return CaptureResult{
-				Stdout:   stdoutBuf.Bytes(),
-				Stderr:   stderrBuf.Bytes(),
-				ExitCode: 0,
-			}, overflowErr
+			res := CaptureResult{Stdout: stdoutBuf.Bytes(), Stderr: stderrBuf.Bytes(), ExitCode: 0}
+			return nil, &res, *overflowErr
 		case <-activityCh:
-			if idleTimer != nil {
-				if !idleTimer.Stop() {
-					select {
-					case <-idleTimer.C:
-					default:
-					}
-				}
-				idleTimer.Reset(opts.IdleTimeout)
-			}
+			resetTimerSafe(idleTimer, opts.IdleTimeout)
 		case <-idleC:
-			_ = terminateProcessTree(cmd.Process, jobHandle)
+			_ = terminateProcessTree(sess.cmd.Process, sess.jobHandle)
 			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
-			return CaptureResult{
-				Stdout:   stdoutBuf.Bytes(),
-				Stderr:   stderrBuf.Bytes(),
-				ExitCode: -1,
-			}, fmt.Errorf("%w (%s 超过 %s 无输出)", ErrIdleTimeout, opts.Name, opts.IdleTimeout)
+			res := CaptureResult{Stdout: stdoutBuf.Bytes(), Stderr: stderrBuf.Bytes(), ExitCode: -1}
+			return nil, &res, fmt.Errorf("%w (%s 超过 %s 无输出)", ErrIdleTimeout, opts.Name, opts.IdleTimeout)
 		case <-ctx.Done():
-			_ = terminateProcessTree(cmd.Process, jobHandle)
+			_ = terminateProcessTree(sess.cmd.Process, sess.jobHandle)
 			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
-			return CaptureResult{
-				Stdout:   stdoutBuf.Bytes(),
-				Stderr:   stderrBuf.Bytes(),
-				ExitCode: -1,
-			}, ctx.Err()
+			res := CaptureResult{Stdout: stdoutBuf.Bytes(), Stderr: stderrBuf.Bytes(), ExitCode: -1}
+			return nil, &res, ctx.Err()
 		}
 	}
+}
 
-	res := CaptureResult{
-		Stdout:   stdoutBuf.Bytes(),
-		Stderr:   stderrBuf.Bytes(),
-		ExitCode: 0,
+// RunCaptured 以隐藏窗口 + 进程树隔离（JobObject/PGID）运行一次性 CLI，独立捕获有界 stdout/stderr。
+func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error) {
+	if strings.TrimSpace(opts.Executable) == "" {
+		return CaptureResult{}, fmt.Errorf("子进程可执行文件路径为空 (%s)", opts.Name)
 	}
+	limit := opts.MaxOutputBytes
+	if limit <= 0 {
+		limit = defaultMaxCaptureBytes
+	}
+	sess, err := startCapturedCommand(opts)
+	if err != nil {
+		return CaptureResult{}, err
+	}
+	defer sess.closeStdin()
+	defer releaseProcessTreeGuard(sess.jobHandle)
+
+	var stdoutBuf, stderrBuf bytes.Buffer
+	var readErrMu sync.Mutex
+	var overflowErr error
+	var stoppedByMarker atomic.Bool
+	var activityCh, stopMarkerCh chan struct{}
+	if opts.IdleTimeout > 0 {
+		activityCh = make(chan struct{}, 1)
+	}
+	if opts.StopWhenStdout != nil {
+		stopMarkerCh = make(chan struct{}, 1)
+	}
+	reader := &boundedPipeReader{
+		name: opts.Name, limit: limit, stopWhenStdout: opts.StopWhenStdout,
+		closeStdin: sess.closeStdin, activityCh: activityCh, stopMarkerCh: stopMarkerCh,
+		stoppedByMarker: &stoppedByMarker, readErrMu: &readErrMu, overflowErr: &overflowErr,
+	}
+	var pipeWG sync.WaitGroup
+	pipeWG.Add(2)
+	go reader.readLoop(sess.stdoutPipe, &stdoutBuf, true, &pipeWG)
+	go reader.readLoop(sess.stderrPipe, &stderrBuf, false, &pipeWG)
+
+	waitCh := make(chan error, 1)
+	go func() {
+		pipeWG.Wait()
+		waitCh <- sess.cmd.Wait()
+	}()
+
+	waitErr, earlyRes, earlyErr := waitCapturedLoop(ctx, opts, sess, waitCh, activityCh, stopMarkerCh, &stdoutBuf, &stderrBuf, &overflowErr)
+	if earlyRes != nil {
+		return *earlyRes, earlyErr
+	}
+	res := CaptureResult{Stdout: stdoutBuf.Bytes(), Stderr: stderrBuf.Bytes(), ExitCode: 0}
 	if waitErr != nil {
 		if stoppedByMarker.Load() {
 			return res, overflowErr

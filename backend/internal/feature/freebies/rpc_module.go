@@ -60,8 +60,13 @@ func Contract() contract.FeatureContract {
 
 // RegisterRPC 自治注册羊毛雷达模块全部 JSON-RPC 方法。
 func (rt *Runtime) RegisterRPC(reg contract.RPCRegistrar) {
-	bind := reg.Register
+	rt.registerOverviewAndFeedRPC(reg)
+	rt.registerVaultRPC(reg)
+	rt.registerPolicyAndProxyRPC(reg)
+}
 
+func (rt *Runtime) registerOverviewAndFeedRPC(reg contract.RPCRegistrar) {
+	bind := reg.Register
 	bind("freebies.snapshot", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		return rt.Snapshot(ctx)
 	})
@@ -87,9 +92,7 @@ func (rt *Runtime) RegisterRPC(reg contract.RPCRegistrar) {
 		return res, nil
 	})
 	bind("freebies.cancelTask", func(_ context.Context, raw json.RawMessage) (any, error) {
-		p, err := contract.DecodeParams[struct {
-			TaskID string `json:"taskId"`
-		}](raw)
+		p, err := contract.DecodeParams[struct{ TaskID string `json:"taskId"` }](raw)
 		if err != nil {
 			return nil, err
 		}
@@ -144,6 +147,10 @@ func (rt *Runtime) RegisterRPC(reg contract.RPCRegistrar) {
 		}
 		return map[string]any{"ok": true}, rt.DeleteCustomOffer(ctx, p.ID)
 	})
+}
+
+func (rt *Runtime) registerVaultRPC(reg contract.RPCRegistrar) {
+	bind := reg.Register
 	bind("freebies.upsertVaultKey", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		p, err := contract.DecodeParams[VaultKeyUpsertInput](raw)
 		if err != nil {
@@ -196,6 +203,10 @@ func (rt *Runtime) RegisterRPC(reg contract.RPCRegistrar) {
 		}
 		return map[string]any{"snippet": snippet}, nil
 	})
+}
+
+func (rt *Runtime) registerPolicyAndProxyRPC(reg contract.RPCRegistrar) {
+	bind := reg.Register
 	bind("freebies.updatePolicy", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		p, err := contract.DecodeParams[PolicyConfig](raw)
 		if err != nil {

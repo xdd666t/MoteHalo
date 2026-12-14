@@ -12,9 +12,9 @@ import { openPlatformUsageWindow, usageLastAccountTraceKey } from "@mote/ai-usag
 import { AIHubLoadingSkeleton } from "./components/AIHubLoadingSkeleton";
 import { BatchActionBar } from "./components/BatchActionBar";
 import { PlatformToolbar } from "./components/PlatformToolbar";
-import { QuotaRefreshModeBadges } from "./dialogs/QuotaRefreshStrategyDialog";
-import { AutomationPanel } from "./panels/AutomationPanel";
-import { InstancesPanel } from "./panels/InstancesPanel";
+import { QuotaRefreshModeBadges } from "./dialogs/settings/QuotaRefreshStrategyDialog";
+import { AutomationPanel } from "./panels/automation/AutomationPanel";
+import { InstancesPanel } from "./panels/instances/InstancesPanel";
 import { WakeupPanel } from "./panels/WakeupPanel";
 import { useWorkbenchController } from "./useWorkbenchController";
 import { WorkbenchAccountsView } from "./WorkbenchAccountsView";

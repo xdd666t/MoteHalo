@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"mote/backend/internal/ai/oauth"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/logging"
+	"mote/backend/internal/feature/codex/proto"
 )
 
 const (
@@ -32,7 +34,6 @@ const (
 	webUserAgent          = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36"
 	oauthCallbackPort     = 1455
 	oauthFallbackPort     = 1457
-	tokenSkewSeconds      = 300
 	oauthScanChunkBytes   = 1024 * 1024
 	oauthScanOverlapBytes = 512
 )
@@ -53,15 +54,6 @@ type pendingOAuth struct {
 	ReauthAccountID string
 	ExpiresAt       int64
 }
-
-type authErrorClass string
-
-const (
-	authErrTransient      authErrorClass = "transient"
-	authErrReused         authErrorClass = "reused"
-	authErrRefreshInvalid authErrorClass = "refresh_invalid"
-	authErrRevoked        authErrorClass = "revoked"
-)
 
 func (p *Plugin) desktopUserAgent(ctx context.Context) string {
 	ver := defaultClientVer
@@ -162,9 +154,7 @@ func (p *Plugin) startBrowserOAuth(ctx context.Context, reauthAccountID string) 
 	listener, bindErr := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 	if bindErr != nil {
 		if alt, altErr := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", oauthFallbackPort)); altErr == nil {
-			listener = alt
-			bindErr = nil
-			port = oauthFallbackPort
+			listener, bindErr, port = alt, nil, oauthFallbackPort
 		}
 	}
 	redirectURI := fmt.Sprintf("http://localhost:%d/auth/callback", port)
@@ -323,58 +313,9 @@ func (p *Plugin) refreshToken(ctx context.Context, refreshToken, currentIDToken 
 	}, "", nil
 }
 
-func isJWTExpired(jwt string) bool {
-	exp := hostenv.JWTExpUnix(jwt)
-	return exp > 0 && exp <= time.Now().Unix()+tokenSkewSeconds
-}
-
-func ExtractIdentity(idToken, accessToken string) Identity {
-	var out Identity
-	apply := func(claims map[string]any) {
-		if claims == nil {
-			return
-		}
-		if out.Email == "" {
-			if e := hostenv.FirstString(claims, "email"); e != "" {
-				out.Email = e
-			} else if prof, ok := claims["https://api.openai.com/profile"].(map[string]any); ok {
-				out.Email = hostenv.FirstString(prof, "email")
-			}
-		}
-		if auth, ok := claims["https://api.openai.com/auth"].(map[string]any); ok {
-			out.AccountID = spi.NonEmptyOr(out.AccountID, hostenv.FirstString(auth, "chatgpt_account_id", "account_id"))
-			out.UserID = spi.NonEmptyOr(out.UserID, hostenv.FirstString(auth, "chatgpt_user_id", "user_id"))
-			out.PlanType = spi.NonEmptyOr(out.PlanType, hostenv.FirstString(auth, "chatgpt_plan_type"))
-			out.OrganizationID = spi.NonEmptyOr(out.OrganizationID, extractOrgID(auth))
-			out.SubscriptionActiveUntil = spi.NonEmptyOr(out.SubscriptionActiveUntil, hostenv.FirstString(auth, "chatgpt_subscription_active_until", "subscription_active_until"))
-		}
-		out.UserID = spi.NonEmptyOr(out.UserID, hostenv.FirstString(claims, "sub"))
-	}
-	apply(hostenv.DecodeJWTPayload(accessToken))
-	apply(hostenv.DecodeJWTPayload(idToken))
-	return out
-}
-
-func extractOrgID(auth map[string]any) string {
-	if direct := hostenv.FirstString(auth, "organization_id", "chatgpt_organization_id", "chatgpt_org_id", "org_id", "poid", "POID"); direct != "" {
-		return direct
-	}
-	orgs, _ := auth["organizations"].([]any)
-	for _, raw := range orgs {
-		if m, ok := raw.(map[string]any); ok {
-			if isDef, _ := m["is_default"].(bool); isDef {
-				if id := hostenv.FirstString(m, "id"); id != "" {
-					return id
-				}
-			}
-		}
-	}
-	if len(orgs) > 0 {
-		if m, ok := orgs[0].(map[string]any); ok {
-			return hostenv.FirstString(m, "id")
-		}
-	}
-	return ""
+func (p *Plugin) refreshTokenProto(ctx context.Context, refreshToken, currentIDToken, currentAccessToken string) (proto.RefreshedToken, string, error) {
+	tb, errCode, err := p.refreshToken(ctx, refreshToken, currentIDToken, currentAccessToken)
+	return proto.RefreshedToken{IDToken: tb.IDToken, AccessToken: tb.AccessToken, RefreshToken: tb.RefreshToken}, errCode, err
 }
 
 func extractClientIDFromJWT(token string) string {
@@ -406,24 +347,11 @@ func (p *Plugin) discoverClientIDFromLocal(ctx context.Context, hintIDToken stri
 	if cid := extractClientIDFromJWT(hintIDToken); cid != "" {
 		return cid
 	}
-	if p.svc.Store != nil {
-		if accs, err := p.svc.Store.ListAccounts(ctx); err == nil {
-			for _, a := range accs {
-				if decodePayload(a).AuthMode != "apikey" {
-					if cid := extractClientIDFromJWT(p.openCredentials(a).IDToken); cid != "" {
-						return cid
-					}
-				}
-			}
-		}
+	if cid := p.discoverClientIDFromStoredAccounts(ctx); cid != "" {
+		return cid
 	}
-	if raw, err := p.readLocalAuthRaw(); err == nil {
-		var af authFile
-		if json.Unmarshal(raw, &af) == nil && af.Tokens != nil {
-			if cid := extractClientIDFromJWT(af.Tokens.IDToken); cid != "" {
-				return cid
-			}
-		}
+	if cid := p.discoverClientIDFromAuthFile(); cid != "" {
+		return cid
 	}
 	p.oauthDiscoveryMu.Lock()
 	defer p.oauthDiscoveryMu.Unlock()
@@ -435,6 +363,84 @@ func (p *Plugin) discoverClientIDFromLocal(ctx context.Context, hintIDToken stri
 		return cid
 	}
 	return ""
+}
+
+func (p *Plugin) discoverClientIDFromStoredAccounts(ctx context.Context) string {
+	if p.svc.Store == nil {
+		return ""
+	}
+	accs, err := p.svc.Store.ListAccounts(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, a := range accs {
+		if proto.DecodePayload(a).AuthMode == "apikey" {
+			continue
+		}
+		if cid := extractClientIDFromJWT(p.openCredentials(a).IDToken); cid != "" {
+			return cid
+		}
+	}
+	return ""
+}
+
+func (p *Plugin) discoverClientIDFromAuthFile() string {
+	raw, err := p.readLocalAuthRaw()
+	if err != nil {
+		return ""
+	}
+	var af proto.AuthFile
+	if json.Unmarshal(raw, &af) != nil || af.Tokens == nil {
+		return ""
+	}
+	return extractClientIDFromJWT(af.Tokens.IDToken)
+}
+
+func (p *Plugin) discoverClientIDFromInstalledBinaries(ctx context.Context) string {
+	var cands []string
+	if runtime.GOOS == "windows" && p.svc.Host != nil && p.svc.Host.AppDataDir() != "" {
+		cands = append(cands,
+			filepath.Join(p.svc.Host.AppDataDir(), "npm", "node_modules", "@openai", "codex", "node_modules", "@openai", "codex-win32-x64", "vendor", "x86_64-pc-windows-msvc", "bin", "codex.exe"),
+			filepath.Join(p.svc.Host.AppDataDir(), "npm", "node_modules", "@openai", "codex", "node_modules", "@openai", "codex-win32-arm64", "vendor", "aarch64-pc-windows-msvc", "bin", "codex.exe"),
+		)
+	}
+	if p.svc.Host != nil && !p.svc.Host.IsolatedHost() {
+		var customPaths map[string]string
+		if p.svc.Store != nil {
+			customPaths = p.svc.Store.GetGlobalSettings(ctx).CustomClientPaths
+		}
+		if tgt := p.ResolveExecutable(customPaths); tgt.ExePath != "" {
+			cands = append(cands, binaryCandidatesForTarget(tgt.ExePath)...)
+		}
+		if runtime.GOOS != "windows" {
+			cands = append(cands, "/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/usr/bin/codex")
+		}
+	}
+	for _, bp := range cands {
+		if hostenv.FileExistsRegular(bp) {
+			if cid := scanClientIDInBinary(bp); cid != "" {
+				return cid
+			}
+		}
+	}
+	return ""
+}
+
+func binaryCandidatesForTarget(exePath string) []string {
+	dir := filepath.Dir(exePath)
+	cands := []string{
+		exePath,
+		filepath.Join(dir, "resources", "app.asar"),
+		filepath.Join(dir, "resources", "codex.exe"),
+		filepath.Join(dir, "resources", "codex"),
+	}
+	if strings.HasSuffix(strings.ToLower(exePath), ".app") {
+		cands = append(cands,
+			filepath.Join(exePath, "Contents", "Resources", "codex"),
+			filepath.Join(exePath, "Contents", "Resources", "app.asar"),
+		)
+	}
+	return cands
 }
 
 func scanClientIDInBinary(binPath string) string {
@@ -450,13 +456,8 @@ func scanClientIDInBinary(binPath string) string {
 		n, rErr := r.Read(buf)
 		if n > 0 {
 			win := append(append([]byte(nil), tail...), buf[:n]...)
-			if idx := strings.Index(string(win), "https://auth.openai.com"); idx >= 0 {
-				lo, hi := max(0, idx-4096), min(len(win), idx+4096)
-				for _, m := range reCodexClientID.FindAll(win[lo:hi], 16) {
-					if s := string(m); strings.HasPrefix(s, "app_") {
-						return s
-					}
-				}
+			if cid := findClientIDNearAuthHost(win); cid != "" {
+				return cid
 			}
 			if len(win) > oauthScanOverlapBytes {
 				tail = append(tail[:0], win[len(win)-oauthScanOverlapBytes:]...)
@@ -471,23 +472,16 @@ func scanClientIDInBinary(binPath string) string {
 	return ""
 }
 
-func classifyAuthError(errCode, errMsg string) (authErrorClass, bool, bool, string) {
-	lower := strings.ToLower(strings.TrimSpace(errCode + " " + errMsg))
-	if strings.Contains(lower, "unsupported_country_region") {
-		return authErrTransient, false, false, "当前网络地区不支持刷新 Codex 授权，请切换代理/网络地区后重试"
+func findClientIDNearAuthHost(win []byte) string {
+	idx := strings.Index(string(win), "https://auth.openai.com")
+	if idx < 0 {
+		return ""
 	}
-	if strings.Contains(lower, "refresh_token_reused") {
-		return authErrReused, false, false, "检测到官方客户端或其他实例已轮换 refresh_token（refresh_token_reused），请等待本地同步或重新登录"
-	}
-	for _, kw := range []string{"refresh_token_invalidated", "token_revoked", "token_invalidated", "account_suspended", "account_deactivated", "authentication token has been invalidated"} {
-		if strings.Contains(lower, kw) {
-			return authErrRevoked, true, true, "Codex 授权已被服务端撤销或失效（" + kw + "），请重新 OAuth 登录"
+	lo, hi := max(0, idx-4096), min(len(win), idx+4096)
+	for _, m := range reCodexClientID.FindAll(win[lo:hi], 16) {
+		if s := string(m); strings.HasPrefix(s, "app_") {
+			return s
 		}
 	}
-	for _, kw := range []string{"refresh_token_expired", "invalid_grant", "invalid_refresh_token", "invalid_client"} {
-		if strings.Contains(lower, kw) {
-			return authErrRefreshInvalid, true, false, "Codex 刷新授权已失效（" + kw + "），请重新 OAuth 登录"
-		}
-	}
-	return authErrTransient, false, false, errMsg
+	return ""
 }

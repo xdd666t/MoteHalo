@@ -250,49 +250,54 @@ func (r *Runtime) UpdateFromBackup(ctx context.Context, next AppSettings) (Snaps
 	return r.applySettings(ctx, next, true)
 }
 
+func syncOpenAtLoginSetting(desired, prev, tolerantStartup bool) (bool, error) {
+	if !foundation.IsDesktopNativeReady() {
+		if desired == prev {
+			return desired, nil
+		}
+		if tolerantStartup {
+			return prev, nil
+		}
+		return prev, fmt.Errorf("当前为开发或无头模式，无法同步系统开机自启，请使用安装版运行")
+	}
+	live := foundation.InspectOpenAtLogin()
+	needSync := desired != prev ||
+		(desired && live.State != foundation.StartupStateEnabled) ||
+		(!desired && live.State == foundation.StartupStateEnabled)
+	if !needSync {
+		return desired, nil
+	}
+	if err := foundation.SetOpenAtLogin(desired); err != nil {
+		if tolerantStartup {
+			return live.Enabled, nil
+		}
+		return prev, fmt.Errorf("同步系统开机自启状态失败: %w", err)
+	}
+	verified := foundation.InspectOpenAtLogin()
+	if verified.Enabled == desired {
+		return desired, nil
+	}
+	if tolerantStartup {
+		return verified.Enabled, nil
+	}
+	reason := strings.TrimSpace(verified.Detail)
+	if reason == "" {
+		reason = "请检查系统启动应用权限或安全软件拦截"
+	}
+	return prev, fmt.Errorf("开机自启写入后校验未生效：%s", reason)
+}
+
 func (r *Runtime) applySettings(ctx context.Context, next AppSettings, tolerantStartup bool) (Snapshot, error) {
 	normalized := normalizeSettings(next)
 	r.mu.RLock()
 	prevOpenAtLogin := r.current.Behavior.OpenAtLogin
 	r.mu.RUnlock()
 
-	nativeReady := foundation.IsDesktopNativeReady()
-	if !nativeReady {
-		if normalized.Behavior.OpenAtLogin != prevOpenAtLogin {
-			if tolerantStartup {
-				normalized.Behavior.OpenAtLogin = prevOpenAtLogin
-			} else {
-				return r.Snapshot(), fmt.Errorf("当前为开发或无头模式，无法同步系统开机自启，请使用安装版运行")
-			}
-		}
-	} else {
-		live := foundation.InspectOpenAtLogin()
-		needSync := normalized.Behavior.OpenAtLogin != prevOpenAtLogin ||
-			(normalized.Behavior.OpenAtLogin && live.State != foundation.StartupStateEnabled) ||
-			(!normalized.Behavior.OpenAtLogin && live.State == foundation.StartupStateEnabled)
-		if needSync {
-			if err := foundation.SetOpenAtLogin(normalized.Behavior.OpenAtLogin); err != nil {
-				if tolerantStartup {
-					normalized.Behavior.OpenAtLogin = live.Enabled
-				} else {
-					return r.Snapshot(), fmt.Errorf("同步系统开机自启状态失败: %w", err)
-				}
-			} else {
-				verified := foundation.InspectOpenAtLogin()
-				if verified.Enabled != normalized.Behavior.OpenAtLogin {
-					if tolerantStartup {
-						normalized.Behavior.OpenAtLogin = verified.Enabled
-					} else {
-						reason := verified.Detail
-						if strings.TrimSpace(reason) == "" {
-							reason = "请检查系统启动应用权限或安全软件拦截"
-						}
-						return r.Snapshot(), fmt.Errorf("开机自启写入后校验未生效：%s", reason)
-					}
-				}
-			}
-		}
+	syncedOpenAtLogin, err := syncOpenAtLoginSetting(normalized.Behavior.OpenAtLogin, prevOpenAtLogin, tolerantStartup)
+	if err != nil {
+		return r.Snapshot(), err
 	}
+	normalized.Behavior.OpenAtLogin = syncedOpenAtLogin
 
 	if err := r.persistDocument(ctx, normalized); err != nil {
 		return r.Snapshot(), err

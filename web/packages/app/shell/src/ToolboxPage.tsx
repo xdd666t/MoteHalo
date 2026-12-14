@@ -7,7 +7,7 @@ import {
   type MainRouteId,
   type RouteMeta,
 } from "@mote/core-navigation";
-import { RouteGlyph } from "./NavIcons";
+import { RouteGlyph } from "./sidebar/NavIcons";
 import { getToolboxRouteMetas, ShellTestTags } from "./ShellContracts";
 
 function buildRouteSearchableText(route: RouteMeta): string {

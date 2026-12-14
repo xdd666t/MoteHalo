@@ -15,6 +15,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/wakeup"
 )
 
 func TestAuditCancel(t *testing.T) {
@@ -82,7 +83,7 @@ func TestAuditCancel(t *testing.T) {
 	wait(b)
 }
 func TestAuditPartial(t *testing.T) {
-	v, e := parseWakeupResponsesReply([]byte("data: {\"type\":\"response.output_text.delta\",\"delta\":\"hel\"}\n\n"))
+	v, e := wakeup.ParseWakeupResponsesReply([]byte("data: {\"type\":\"response.output_text.delta\",\"delta\":\"hel\"}\n\n"))
 	if e == nil {
 		t.Errorf("partial stream reported success: %q", v)
 	}

@@ -18,6 +18,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/proto"
 )
 
 func newCodexKeepaliveTestPlugin(t *testing.T) (*Plugin, spi.PlatformStore, string) {
@@ -236,20 +237,20 @@ func TestCodexTokenKeepaliveDefersDefaultProfileAndRefreshesStaleStandby(t *test
 }
 
 func TestCodexClassifyAuthErrorDoesNotPermanentlyLockReused(t *testing.T) {
-	class, reauth, revoked, _ := classifyAuthError("refresh_token_reused", "HTTP 401")
-	if class != authErrReused || reauth || revoked {
+	class, reauth, revoked, _ := proto.ClassifyAuthError("refresh_token_reused", "HTTP 401")
+	if class != proto.AuthErrReused || reauth || revoked {
 		t.Fatalf("refresh_token_reused should not mark permanent revoked/reauth: class=%s reauth=%v revoked=%v", class, reauth, revoked)
 	}
-	class, reauth, revoked, _ = classifyAuthError("refresh_token_expired", "HTTP 400")
-	if class != authErrRefreshInvalid || !reauth || revoked {
+	class, reauth, revoked, _ = proto.ClassifyAuthError("refresh_token_expired", "HTTP 400")
+	if class != proto.AuthErrRefreshInvalid || !reauth || revoked {
 		t.Fatalf("refresh_token_expired should mark reauth without permanent revoked: class=%s reauth=%v revoked=%v", class, reauth, revoked)
 	}
-	class, reauth, revoked, _ = classifyAuthError("token_revoked", "HTTP 401")
-	if class != authErrRevoked || !reauth || !revoked {
+	class, reauth, revoked, _ = proto.ClassifyAuthError("token_revoked", "HTTP 401")
+	if class != proto.AuthErrRevoked || !reauth || !revoked {
 		t.Fatalf("token_revoked should mark reauth+revoked: class=%s reauth=%v revoked=%v", class, reauth, revoked)
 	}
-	class, reauth, revoked, _ = classifyAuthError("unsupported_country_region_territory", "HTTP 403")
-	if class != authErrTransient || reauth || revoked {
+	class, reauth, revoked, _ = proto.ClassifyAuthError("unsupported_country_region_territory", "HTTP 403")
+	if class != proto.AuthErrTransient || reauth || revoked {
 		t.Fatalf("region error should be transient: class=%s reauth=%v revoked=%v", class, reauth, revoked)
 	}
 }

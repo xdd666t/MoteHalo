@@ -13,14 +13,16 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/core/foundation"
+	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/rollout"
 )
 
 func TestCodexWeeklyRatioAndConvergence(t *testing.T) {
 	p := New()
-	p.calibrator = usage.NewQuotaCalibrator("")
+	p.Calibrator = usage.NewQuotaCalibrator("")
 	now := time.Now().UnixMilli()
 	resetAt := now + 5*24*3600*1000
-	cycStart := resetAt - codexSevenDaysMs
+	cycStart := resetAt - proto.SevenDaysMs
 
 	// 100% 满额起点到 80% 剩余（消耗 20%），本机 10 笔请求共 $40 => 真实周额约 $200
 	q := Quota{WeeklyPresent: true, WeeklyPercentage: 80, WeeklyUsedPercent: 20, WeeklyResetAt: resetAt, UpdatedAt: now}
@@ -60,7 +62,7 @@ func TestCodexWeeklyRatioAndConvergence(t *testing.T) {
 
 func TestCodexWeeklyColdStartHidesGuessedPrior(t *testing.T) {
 	p := New()
-	p.calibrator = usage.NewQuotaCalibrator("")
+	p.Calibrator = usage.NewQuotaCalibrator("")
 	used := 0.25
 	q := normalizeQuota(&usageResponse{RateLimit: &rateLimitInfo{SecondaryWindow: &windowInfo{UsedPercent: &used}}})
 	acc := spi.StoredAccount{Identity: "test@example.test", Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}), Quota: hostenv.MustMarshalJSON(q)}
@@ -127,7 +129,7 @@ func TestCodexWeeklyRolloutStreamAndHomeToOfficeGap(t *testing.T) {
 		t.Fatal("missing live estimate")
 	}
 	acc.Quota = raw
-	live := decodeQuota(acc)
+	live := proto.DecodeQuota(acc)
 	if live.WeeklyLive == nil || math.Abs(live.WeeklyLive.BudgetUsd-200) > 8 || live.WeeklyPercentage != 44 {
 		t.Fatalf("expected budget ~$200 and live remaining 44%% (55%% + $2/$200 = 56%%), got pct=%d live=%+v", live.WeeklyPercentage, live.WeeklyLive)
 	}
@@ -152,31 +154,27 @@ func TestCodexWeeklyRolloutStreamAndHomeToOfficeGap(t *testing.T) {
 	}
 
 	// 验证旧版缓存（WeeklyStreamV2=false）升级时会自动补读全部周窗轨迹
-	cache := filepath.Dir(p.scanner.cachePath)
-	scanner := newRolloutScanner(cache)
-	if len(scanner.files) != 1 {
-		t.Fatalf("expected 1 persisted session, got %d", len(scanner.files))
+	cache := filepath.Dir(p.Scanner.CachePath())
+	scanner := rollout.NewScanner(cache)
+	if scanner.CachedFileCount() != 1 {
+		t.Fatalf("expected 1 persisted session, got %d", scanner.CachedFileCount())
 	}
-	for k, file := range scanner.files {
-		file.WeeklyStreamV2, file.WeeklySamples, file.Weekly = false, nil, nil
-		scanner.files[k] = file
-	}
-	scanner.saveCacheSnapshot(scanner.files)
+	scanner.DowngradeWeeklyStreamCacheV1()
 
 	reloaded := New()
-	reloaded.scanner = newRolloutScanner(cache)
-	events := reloaded.scanner.ScanWithBoundRoots(t.Context(), nil, []boundRolloutRoot{{Dir: filepath.Dir(dir), AccountKey: acc.Identity}}, false)
-	if _, used := reloaded.weeklyReading(&q, acc.Identity, events, q.UpdatedAt, now.UnixMilli()); used != 55 {
+	reloaded.Scanner = rollout.NewScanner(cache)
+	events := reloaded.Scanner.ScanWithBoundRoots(t.Context(), nil, []rollout.BoundRolloutRoot{{Dir: filepath.Dir(dir), AccountKey: acc.Identity}}, false)
+	if _, used := reloaded.WeeklyReading(&q, acc.Identity, events, q.UpdatedAt, now.UnixMilli()); used != 55 {
 		t.Fatalf("weekly stream not restored after cache upgrade: got %v", used)
 	}
-	if _, used := reloaded.weeklyReading(&q, "other", events, q.UpdatedAt, now.UnixMilli()); used != 40 {
+	if _, used := reloaded.WeeklyReading(&q, "other", events, q.UpdatedAt, now.UnixMilli()); used != 40 {
 		t.Fatalf("weekly sample leaked across accounts: %v", used)
 	}
 }
 
 func TestCodexWeeklyResetAndNoDrop(t *testing.T) {
 	p := New()
-	p.calibrator = usage.NewQuotaCalibrator("")
+	p.Calibrator = usage.NewQuotaCalibrator("")
 	now := time.Now().UnixMilli()
 	acc := spi.StoredAccount{Identity: "test@example.test"}
 	cost := 5.0
@@ -186,7 +184,7 @@ func TestCodexWeeklyResetAndNoDrop(t *testing.T) {
 	}
 	for _, q := range []Quota{
 		{WeeklyPresent: true, WeeklyPercentage: 70, WeeklyResetAt: now - 1000, UpdatedAt: now - 2000},
-		{WeeklyPresent: true, WeeklyPercentage: 100, WeeklyResetAt: now + codexSevenDaysMs - 1000, UpdatedAt: now},
+		{WeeklyPresent: true, WeeklyPercentage: 100, WeeklyResetAt: now + proto.SevenDaysMs - 1000, UpdatedAt: now},
 	} {
 		acc.Quota = hostenv.MustMarshalJSON(q)
 		s := p.BuildAccountUsageSummary(t.Context(), acc, events, p.PricingRates(), "standard", now)

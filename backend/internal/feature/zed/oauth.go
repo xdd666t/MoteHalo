@@ -76,8 +76,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 	if err != nil {
 		return spi.OAuthSessionView{}, fmt.Errorf("生成 Zed RSA-2048 密钥对失败: %w", err)
 	}
-	pubDER := x509.MarshalPKCS1PublicKey(&priv.PublicKey)
-	pubB64 := base64.RawURLEncoding.EncodeToString(pubDER)
+	pubB64 := base64.RawURLEncoding.EncodeToString(x509.MarshalPKCS1PublicKey(&priv.PublicKey))
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -114,18 +113,27 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	pend.Server = srv
+	mux.HandleFunc("/", p.newZedOAuthCallbackHandler(sessCtx, pend))
 
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	p.oauthMu.Lock()
+	p.pending = pend
+	p.oauthMu.Unlock()
+
+	p.startZedOAuthWorkers(sessCtx, loginID, srv, ln)
+	return view, nil
+}
+
+func (p *Plugin) newZedOAuthCallbackHandler(sessCtx context.Context, pend *pendingOAuth) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if errCode := strings.TrimSpace(q.Get("error")); errCode != "" {
-			desc := strings.TrimSpace(q.Get("error_description"))
 			msg := "Zed 授权失败: " + errCode
-			if desc != "" {
+			if desc := strings.TrimSpace(q.Get("error_description")); desc != "" {
 				msg += " (" + desc + ")"
 			}
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(msg))
-			p.svc.OAuth.Finish(loginID, "failed", msg)
+			p.svc.OAuth.Finish(pend.LoginID, "failed", msg)
 			go p.ClearPendingOAuth()
 			return
 		}
@@ -139,7 +147,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 		if err := p.completeOAuthCredentials(sessCtx, pend, userID, encTok); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte(err.Error()))
-			p.svc.OAuth.Finish(loginID, "failed", err.Error())
+			p.svc.OAuth.Finish(pend.LoginID, "failed", err.Error())
 			go p.ClearPendingOAuth()
 			return
 		}
@@ -147,12 +155,10 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(zedCallbackSuccessHTML))
 		go p.ClearPendingOAuth()
-	})
+	}
+}
 
-	p.oauthMu.Lock()
-	p.pending = pend
-	p.oauthMu.Unlock()
-
+func (p *Plugin) startZedOAuthWorkers(sessCtx context.Context, loginID string, srv *http.Server, ln net.Listener) {
 	p.svc.Events.BackgroundWG().Add(1)
 	go func() {
 		defer p.svc.Events.BackgroundWG().Done()
@@ -172,8 +178,6 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 			p.closePendingIfMatch(loginID)
 		}
 	}()
-
-	return view, nil
 }
 
 func (p *Plugin) closePendingIfMatch(loginID string) {

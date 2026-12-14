@@ -517,35 +517,44 @@ func (p *Plugin) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (s
 		return spi.UsageScanResult{SyncStatus: "ok"}, nil
 	}
 	if req.ForceReparseAll || req.BypassThrottle {
-		if accs, err := p.svc.Store.ListAccounts(ctx); err == nil {
-			var targets []spi.StoredAccount
-			for _, a := range accs {
-				if req.AccountID == "" || req.AccountID == a.ID {
-					targets = append(targets, a)
-				}
-			}
-			if len(targets) == 1 {
-				_ = p.syncAccountUsage(ctx, targets[0], req.ForceReparseAll)
-			} else if len(targets) > 1 {
-				sem := make(chan struct{}, 3)
-				var wg sync.WaitGroup
-				for _, acc := range targets {
-					a := acc
-					wg.Add(1)
-					go func() {
-						defer wg.Done()
-						select {
-						case sem <- struct{}{}:
-							defer func() { <-sem }()
-						case <-ctx.Done():
-							return
-						}
-						_ = p.syncAccountUsage(ctx, a, req.ForceReparseAll)
-					}()
-				}
-				wg.Wait()
-			}
-		}
+		p.syncRequestedUsageTargets(ctx, req)
 	}
 	return spi.UsageScanResult{Events: p.fetcher.cachedEvents(), SyncStatus: "ok"}, nil
+}
+
+func (p *Plugin) syncRequestedUsageTargets(ctx context.Context, req spi.UsageScanReq) {
+	accs, err := p.svc.Store.ListAccounts(ctx)
+	if err != nil {
+		return
+	}
+	var targets []spi.StoredAccount
+	for _, a := range accs {
+		if req.AccountID == "" || req.AccountID == a.ID {
+			targets = append(targets, a)
+		}
+	}
+	if len(targets) == 0 {
+		return
+	}
+	if len(targets) == 1 {
+		_ = p.syncAccountUsage(ctx, targets[0], req.ForceReparseAll)
+		return
+	}
+	sem := make(chan struct{}, 3)
+	var wg sync.WaitGroup
+	for _, acc := range targets {
+		a := acc
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			_ = p.syncAccountUsage(ctx, a, req.ForceReparseAll)
+		}()
+	}
+	wg.Wait()
 }

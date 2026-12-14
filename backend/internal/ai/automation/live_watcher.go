@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/platform"
+	"mote/backend/internal/core/platform/fswatch"
 )
 
 const (
@@ -24,7 +24,7 @@ func (c *Coordinator) runLocalActivityWatcherLoop() {
 	if c == nil || c.host == nil || c.bgCtx == nil {
 		return
 	}
-	fw, err := platform.NewFileWatcher(watchDebounceDuration, func(paths []string) {
+	fw, err := fswatch.NewFileWatcher(watchDebounceDuration, func(paths []string) {
 		c.handleWatchedFilesChanged(paths)
 	})
 	if err != nil {
@@ -61,11 +61,11 @@ func (c *Coordinator) runLocalActivityWatcherLoop() {
 	}
 }
 
-func (c *Coordinator) syncWatchTargets(fw *platform.FileWatcher) {
+func (c *Coordinator) syncWatchTargets(fw *fswatch.FileWatcher) {
 	if c == nil || c.host == nil || fw == nil {
 		return
 	}
-	var allTargets []platform.WatchTarget
+	var allTargets []fswatch.WatchTarget
 	specsByPlat := make(map[string][]spi.WatchDirSpec)
 	activeByPlat := make(map[string]bool)
 
@@ -86,7 +86,7 @@ func (c *Coordinator) syncWatchTargets(fw *platform.FileWatcher) {
 			if st, err := os.Stat(sp.Dir); err == nil && st.IsDir() {
 				hasExisting = true
 			}
-			allTargets = append(allTargets, platform.WatchTarget{
+			allTargets = append(allTargets, fswatch.WatchTarget{
 				Dir:       sp.Dir,
 				Recursive: sp.Recursive,
 				Suffixes:  sp.Suffixes,

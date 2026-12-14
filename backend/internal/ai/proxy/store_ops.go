@@ -358,29 +358,37 @@ func (s *Service) MaterializeBinding(ctx context.Context, cfg spi.ProxyBindingCo
 		}
 		return base
 	case spi.ProxyModeCustom:
-		if parsed, err := ParseAddress(strings.TrimSpace(cfg.CustomURL)); err == nil {
-			base.Mode = spi.ProxyModeCustom
-			base.Label = spi.FormatRedactedProxyEndpoint(parsed.Scheme, parsed.Host, parsed.Port, "", false)
-			base.Scheme, base.Host, base.Port = parsed.Scheme, parsed.Host, parsed.Port
-			base.Username, base.Password = parsed.Username, parsed.Password
-			if cfg.CustomAuthSealed != "" {
-				var authDoc struct {
-					U string `json:"u"`
-					P string `json:"p"`
-				}
-				if json.Unmarshal([]byte(s.env.OpenSecret(cfg.CustomAuthSealed)), &authDoc) == nil {
-					if authDoc.U != "" {
-						base.Username = authDoc.U
-					}
-					if authDoc.P != "" {
-						base.Password = authDoc.P
-					}
-				}
-			}
-		}
+		s.applyCustomProxySpec(&base, cfg)
 		return base
 	default:
 		return base
+	}
+}
+
+func (s *Service) applyCustomProxySpec(base *spi.ResolvedProxySpec, cfg spi.ProxyBindingConfig) {
+	parsed, err := ParseAddress(strings.TrimSpace(cfg.CustomURL))
+	if err != nil {
+		return
+	}
+	base.Mode = spi.ProxyModeCustom
+	base.Label = spi.FormatRedactedProxyEndpoint(parsed.Scheme, parsed.Host, parsed.Port, "", false)
+	base.Scheme, base.Host, base.Port = parsed.Scheme, parsed.Host, parsed.Port
+	base.Username, base.Password = parsed.Username, parsed.Password
+	if cfg.CustomAuthSealed == "" {
+		return
+	}
+	var authDoc struct {
+		U string `json:"u"`
+		P string `json:"p"`
+	}
+	if json.Unmarshal([]byte(s.env.OpenSecret(cfg.CustomAuthSealed)), &authDoc) != nil {
+		return
+	}
+	if authDoc.U != "" {
+		base.Username = authDoc.U
+	}
+	if authDoc.P != "" {
+		base.Password = authDoc.P
 	}
 }
 

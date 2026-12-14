@@ -9,10 +9,10 @@ import {
 } from "@mote/ai-sdk";
 import { AIStoreBoundary, StandardPlatformWorkbench } from "@mote/ai-workbench";
 import { CodexDegradeHost } from "../degrade/CodexDegradeHost";
-import { CodexWakeupToolbarExtra } from "../CodexWakeupToolbarExtra";
-import { gradeDegradeReply } from "../degrade/scoring";
-import { analyzeModelTraceOutputs, loadModelTraceBank } from "../degrade/modeltraceCore";
-import { buildDegradeSandboxDocument } from "../degrade/previewSandbox";
+import { CodexWakeupToolbarExtra } from "../wakeup/CodexWakeupToolbarExtra";
+import { gradeDegradeReply } from "../degrade/engine/scoring";
+import { analyzeModelTraceOutputs, loadModelTraceBank } from "../degrade/engine/modeltraceCore";
+import { buildDegradeSandboxDocument } from "../degrade/engine/previewSandbox";
 import { resetCodexDegradeStoreForTest } from "../degrade/useCodexDegradeStore";
 import { codexAIPlugin } from "../plugin";
 import type { CodexDegradeBatch, CodexPayload, CodexQuota, CodexSettings } from "../types";

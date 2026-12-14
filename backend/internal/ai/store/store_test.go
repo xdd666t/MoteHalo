@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/store/schema"
 )
 
 func TestAccountMetadataMigrationKeepsExistingRows(t *testing.T) {
@@ -21,7 +22,7 @@ func TestAccountMetadataMigrationKeepsExistingRows(t *testing.T) {
 	if _, err := repo.db.Exec(`ALTER TABLE ai_accounts DROP COLUMN metadata_updated_at`); err != nil {
 		t.Fatal(err)
 	}
-	if err := InitSchema(repo.db); err != nil {
+	if err := schema.InitSchema(repo.db); err != nil {
 		t.Fatal(err)
 	}
 	accounts, err := repo.ListAllAccounts(ctx)

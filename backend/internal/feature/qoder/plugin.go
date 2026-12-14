@@ -311,22 +311,9 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		}
 		var tMatch, tLabel string
 		if credOK {
-			if local, err := p.readLocalForChannel(ch); err == nil {
-				for _, a := range accs {
-					pl := decodePayload(a)
-					if pl.Channel != ch {
-						continue
-					}
-					if (pl.UserID != "" && local.UserID != "" && strings.EqualFold(pl.UserID, local.UserID)) ||
-						(a.Identity != "" && !strings.EqualFold(a.Identity, "unknown@qoder.local") && strings.EqualFold(a.Identity, local.Email)) {
-						tMatch = a.ID
-						tLabel = spi.NonEmptyOr(pl.DisplayName, spi.NonEmptyOr(a.DisplayName, a.Identity))
-						if matchedID == "" || a.ID == activeID {
-							matchedID = a.ID
-						}
-						break
-					}
-				}
+			tMatch, tLabel = p.matchChannelLocalAccount(ch, accs)
+			if tMatch != "" && (matchedID == "" || tMatch == activeID) {
+				matchedID = tMatch
 			}
 		}
 		targets = append(targets, spi.ClientTargetStatus{
@@ -353,6 +340,25 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		}
 	}
 	return st, matchedID
+}
+
+func (p *Plugin) matchChannelLocalAccount(ch string, accs []spi.StoredAccount) (string, string) {
+	local, err := p.readLocalForChannel(ch)
+	if err != nil {
+		return "", ""
+	}
+	for _, a := range accs {
+		pl := decodePayload(a)
+		if pl.Channel != ch {
+			continue
+		}
+		sameUID := pl.UserID != "" && local.UserID != "" && strings.EqualFold(pl.UserID, local.UserID)
+		sameEmail := a.Identity != "" && !strings.EqualFold(a.Identity, "unknown@qoder.local") && strings.EqualFold(a.Identity, local.Email)
+		if sameUID || sameEmail {
+			return a.ID, spi.NonEmptyOr(pl.DisplayName, spi.NonEmptyOr(a.DisplayName, a.Identity))
+		}
+	}
+	return "", ""
 }
 
 func (p *Plugin) ImportAliases() []string {

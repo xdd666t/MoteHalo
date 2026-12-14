@@ -262,7 +262,7 @@ gh attestation verify Mote-Setup-<version>.exe --repo xdd666t/mote
 
 ```powershell
 go -C backend run ./cmd/mote-cli arch gen-contracts   # 同步 Go → TS 强类型 RPC / OperationTrace 契约
-go -C backend run ./cmd/mote-cli arch check           # 单向 DAG、零平台硬编码 AST、行数棘轮与测试门禁
+go -C backend run ./cmd/mote-cli arch check           # 单向 DAG、零平台硬编码 AST、零豁免质量硬门禁与测试门禁
 go -C backend test -race -count=1 ./...               # Go 竞态单测
 pnpm --dir web install && pnpm --dir web typecheck && pnpm --dir web test && pnpm --dir web build
 go -C backend run ./cmd/mote-cli windows build-exe    # 零 CGO 打包桌面端（亦支持 macos / linux 子命令）

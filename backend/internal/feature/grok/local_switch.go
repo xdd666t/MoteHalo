@@ -477,6 +477,31 @@ func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAcc
 	}, true, nil
 }
 
+func extractGrokJSONItems(trimmed string) []map[string]any {
+	var anyVal any
+	if json.Unmarshal([]byte(trimmed), &anyVal) != nil {
+		return nil
+	}
+	var rawList []any
+	switch x := anyVal.(type) {
+	case []any:
+		rawList = x
+	case map[string]any:
+		if arr, ok := x["accounts"].([]any); ok {
+			rawList = arr
+		} else {
+			return []map[string]any{x}
+		}
+	}
+	items := make([]map[string]any, 0, len(rawList))
+	for _, el := range rawList {
+		if m, ok := el.(map[string]any); ok {
+			items = append(items, m)
+		}
+	}
+	return items
+}
+
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
@@ -485,49 +510,16 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 	var cmds []spi.UpsertAccountCmd
 	var apiKeyAdded int
 	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		var anyVal any
-		if err := json.Unmarshal([]byte(trimmed), &anyVal); err == nil {
-			var items []map[string]any
-			switch x := anyVal.(type) {
-			case []any:
-				for _, el := range x {
-					if m, ok := el.(map[string]any); ok {
-						items = append(items, m)
-					}
-				}
-			case map[string]any:
-				if arr, ok := x["accounts"].([]any); ok {
-					for _, el := range arr {
-						if m, ok := el.(map[string]any); ok {
-							items = append(items, m)
-						}
-					}
-				} else {
-					items = append(items, x)
-				}
-			}
-			for _, it := range items {
-				if cmd, ok, err := p.ClaimImportItem(it, PlatformID); err == nil && ok {
-					cmds = append(cmds, cmd)
-				}
+		for _, it := range extractGrokJSONItems(trimmed) {
+			if cmd, ok, err := p.ClaimImportItem(it, PlatformID); err == nil && ok {
+				cmds = append(cmds, cmd)
 			}
 		}
 	} else {
-		for _, line := range strings.Split(trimmed, "\n") {
-			tok := strings.TrimSpace(line)
-			if tok == "" {
-				continue
-			}
-			if strings.HasPrefix(tok, "xai-") {
-				if _, err := p.AddAPIKeyAccount(ctx, tok, "", "", ""); err != nil {
-					return apiKeyAdded, 0, err
-				}
-				apiKeyAdded++
-				continue
-			}
-			if cmd, ok, err := p.ClaimImportItem(map[string]any{"access_token": tok}, PlatformID); err == nil && ok {
-				cmds = append(cmds, cmd)
-			}
+		var err error
+		cmds, apiKeyAdded, err = p.parseGrokLineTokens(ctx, trimmed)
+		if err != nil {
+			return apiKeyAdded, 0, err
 		}
 	}
 	if len(cmds) == 0 && apiKeyAdded == 0 {
@@ -546,4 +538,26 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 	}
 	return added, updated, nil
+}
+
+func (p *Plugin) parseGrokLineTokens(ctx context.Context, trimmed string) ([]spi.UpsertAccountCmd, int, error) {
+	var cmds []spi.UpsertAccountCmd
+	var apiKeyAdded int
+	for _, line := range strings.Split(trimmed, "\n") {
+		tok := strings.TrimSpace(line)
+		if tok == "" {
+			continue
+		}
+		if strings.HasPrefix(tok, "xai-") {
+			if _, err := p.AddAPIKeyAccount(ctx, tok, "", "", ""); err != nil {
+				return cmds, apiKeyAdded, err
+			}
+			apiKeyAdded++
+			continue
+		}
+		if cmd, ok, err := p.ClaimImportItem(map[string]any{"access_token": tok}, PlatformID); err == nil && ok {
+			cmds = append(cmds, cmd)
+		}
+	}
+	return cmds, apiKeyAdded, nil
 }

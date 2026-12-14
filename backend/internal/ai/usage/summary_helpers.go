@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/usage/analytics"
 )
 
 const DefaultMonthSpanMs int64 = 30 * 24 * 60 * 60 * 1000
@@ -122,7 +123,7 @@ func AggregateEventsForAccount(
 
 // ExpandRetryErrorEvents 将单条事件中附带的重试失败信息展开为独立错误明细行（去重于主错误）。
 func ExpandRetryErrorEvents(ev spi.UsageEvent) []spi.UsageEvent {
-	errs := retryErrorList(ev)
+	errs := analytics.RetryErrorList(ev)
 	if len(errs) == 0 {
 		return nil
 	}

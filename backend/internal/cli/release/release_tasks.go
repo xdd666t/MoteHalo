@@ -2,6 +2,8 @@ package release
 
 import (
 	"mote/backend/internal/cli/cliutil"
+	"mote/backend/internal/cli/release/changelog"
+	"mote/backend/internal/cli/release/pkgbuild"
 	"fmt"
 	"os"
 	"os/exec"
@@ -90,10 +92,7 @@ func resolveGitCredentialToken(repoRoot string) string {
 }
 
 func extractChangelogNotesForVersion(repoRoot string, version string) string {
-	if body, ok := findChangelogSectionBody(repoRoot, version); ok {
-		return body
-	}
-	return "- 常规体验优化与问题修复"
+	return changelog.ExtractChangelogNotesForVersion(repoRoot, version)
 }
 
 func buildReleaseBody(notes string) string {
@@ -169,14 +168,14 @@ func buildReleaseBodyWithCI(notes string, ci ciProvenanceInfo) string {
 }
 
 // BuildAndPackageRelease 构建 Windows 安装包与 MyGo Ed25519 签名热更新套件并汇总产物摘要。
-func BuildAndPackageRelease(repoRoot string, opts WindowsBuildOptions) int {
-	version, err := ReadVersionName(repoRoot)
+func BuildAndPackageRelease(repoRoot string, opts pkgbuild.WindowsBuildOptions) int {
+	version, err := changelog.ReadVersionName(repoRoot)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[release] %v\n", err)
 		return 1
 	}
 	fmt.Printf("[release] 开始构建发布产物 (v%s)...\n", version)
-	if code := BuildWindowsInstaller(repoRoot, opts); code != 0 {
+	if code := pkgbuild.BuildWindowsInstaller(repoRoot, opts); code != 0 {
 		return code
 	}
 	installerPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("Mote-Setup-%s.exe", version))
@@ -186,8 +185,8 @@ func BuildAndPackageRelease(repoRoot string, opts WindowsBuildOptions) int {
 		return 1
 	}
 	notes := extractChangelogNotesForVersion(repoRoot, version)
-	forceUpdate := ReadForceUpdateFlag(repoRoot)
-	updateFiles, bundleErr := buildMygoUpdateBundle(repoRoot, version, notes, forceUpdate)
+	forceUpdate := changelog.ReadForceUpdateFlag(repoRoot)
+	updateFiles, bundleErr := pkgbuild.BuildMygoUpdateBundle(repoRoot, version, notes, forceUpdate)
 	if bundleErr != nil {
 		fmt.Fprintf(os.Stderr, "[release] 生成 MyGo 热更新归档失败: %v\n", bundleErr)
 		return 1
@@ -213,28 +212,58 @@ func BuildAndPackageRelease(repoRoot string, opts WindowsBuildOptions) int {
 	return 0
 }
 
+type resolvedPublishPlan struct {
+	version              string
+	tag                  string
+	releaseName          string
+	owner                string
+	repo                 string
+	installerPath        string
+	effectiveForceUpdate bool
+	notes                string
+}
+
 // PublishGitHubRelease 一键封版递增版本/构建安装包与 MyGo 签名更新包并发布到公开 GitHub Releases。
 func PublishGitHubRelease(repoRoot string, opts PublishReleaseOptions) int {
 	if opts.BumpVersion && !opts.DryRun {
-		if _, code := BumpReleaseVersion(repoRoot, opts.Notes); code != 0 {
+		if _, code := changelog.BumpReleaseVersion(repoRoot, opts.Notes); code != 0 {
 			return code
 		}
 	}
-
-	if code := ValidateChangelogConsistency(repoRoot); code != 0 {
+	if code := changelog.ValidateChangelogConsistency(repoRoot); code != 0 {
 		return code
 	}
 
+	plan, code := resolvePublishPlan(repoRoot, opts)
+	if code != 0 {
+		return code
+	}
+	if code := ensurePublishInstaller(repoRoot, plan.version, plan.installerPath, opts); code != 0 {
+		return code
+	}
+	assetsMeta, assetsToUpload, err := buildPublishReleaseAssets(repoRoot, plan)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[publish-release] %v\n", err)
+		return 1
+	}
+	body := buildReleaseBody(plan.notes)
+	if opts.DryRun {
+		printPublishDryRun(plan, assetsMeta, body)
+		return 0
+	}
+	return executeGitHubReleasePublish(repoRoot, plan, opts, body, assetsToUpload)
+}
+
+func resolvePublishPlan(repoRoot string, opts PublishReleaseOptions) (resolvedPublishPlan, int) {
 	version := strings.TrimPrefix(strings.TrimSpace(opts.Version), "v")
 	if version == "" || (opts.BumpVersion && !opts.DryRun) {
-		v, err := ReadVersionName(repoRoot)
+		v, err := changelog.ReadVersionName(repoRoot)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "[publish-release] %v\n", err)
-			return 1
+			return resolvedPublishPlan{}, 1
 		}
 		version = v
 	}
-
 	tag := strings.TrimSpace(opts.Tag)
 	if tag == "" || (opts.BumpVersion && !opts.DryRun) {
 		tag = "v" + version
@@ -243,34 +272,31 @@ func PublishGitHubRelease(repoRoot string, opts PublishReleaseOptions) int {
 	if releaseName == "" || (opts.BumpVersion && !opts.DryRun) {
 		releaseName = "Mote " + tag
 	}
-	owner := strings.TrimSpace(opts.RepoOwner)
-	repo := strings.TrimSpace(opts.RepoName)
-	if owner == "" || repo == "" {
-		if _, gh, err := mygoUpdateConfig(repoRoot); err == nil {
-			if parts := strings.SplitN(gh, "/", 2); len(parts) == 2 {
-				if owner == "" {
-					owner = parts[0]
-				}
-				if repo == "" {
-					repo = parts[1]
-				}
-			}
-		}
-	}
-	if owner == "" {
-		owner = "xdd666t"
-	}
-	if repo == "" {
-		repo = "mote"
-	}
-
+	owner, repo := resolveRepoOwnerName(repoRoot, opts.RepoOwner, opts.RepoName)
 	installerPath := strings.TrimSpace(opts.InstallerPath)
 	if installerPath == "" || (opts.BumpVersion && !opts.DryRun) {
 		installerPath = filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("Mote-Setup-%s.exe", version))
 	}
+	notes := strings.TrimSpace(opts.Notes)
+	if (opts.BumpVersion && !opts.DryRun) || notes == "" {
+		notes = extractChangelogNotesForVersion(repoRoot, version)
+	}
+	return resolvedPublishPlan{
+		version:              version,
+		tag:                  tag,
+		releaseName:          releaseName,
+		owner:                owner,
+		repo:                 repo,
+		installerPath:        installerPath,
+		effectiveForceUpdate: opts.ForceUpdate || changelog.ReadForceUpdateFlag(repoRoot),
+		notes:                notes,
+	}, 0
+}
+
+func ensurePublishInstaller(repoRoot, version, installerPath string, opts PublishReleaseOptions) int {
 	if opts.Rebuild || !cliutil.FileExists(installerPath) {
 		fmt.Printf("[publish-release] 自动构建 Windows 安装包 (v%s)...\n", version)
-		if code := BuildWindowsInstaller(repoRoot, WindowsBuildOptions{
+		if code := pkgbuild.BuildWindowsInstaller(repoRoot, pkgbuild.WindowsBuildOptions{
 			SkipTests:   opts.SkipTests,
 			SkipWeb:     opts.SkipWeb,
 			SkipBuild:   opts.SkipBuild,
@@ -284,42 +310,26 @@ func PublishGitHubRelease(repoRoot string, opts PublishReleaseOptions) int {
 		fmt.Fprintf(os.Stderr, "[publish-release] 缺少安装包文件: %s\n", installerPath)
 		return 1
 	}
+	return 0
+}
 
-	effectiveForceUpdate := opts.ForceUpdate || ReadForceUpdateFlag(repoRoot)
-	var notes string
-	if opts.BumpVersion && !opts.DryRun {
-		notes = extractChangelogNotesForVersion(repoRoot, version)
-	} else {
-		notes = strings.TrimSpace(opts.Notes)
-		if notes == "" {
-			notes = extractChangelogNotesForVersion(repoRoot, version)
-		}
-	}
-
-	updateFiles, bundleErr := buildMygoUpdateBundle(repoRoot, version, notes, effectiveForceUpdate)
+func buildPublishReleaseAssets(repoRoot string, plan resolvedPublishPlan) ([]ReleaseAssetMeta, []string, error) {
+	updateFiles, bundleErr := pkgbuild.BuildMygoUpdateBundle(repoRoot, plan.version, plan.notes, plan.effectiveForceUpdate)
 	if bundleErr != nil {
-		fmt.Fprintf(os.Stderr, "[publish-release] %v\n", bundleErr)
-		return 1
+		return nil, nil, bundleErr
 	}
-
-	baseAssets := append([]string{installerPath}, updateFiles...)
+	baseAssets := append([]string{plan.installerPath}, updateFiles...)
 	assetsMeta := make([]ReleaseAssetMeta, 0, len(baseAssets))
 	for _, p := range baseAssets {
 		h, hErr := cliutil.Sha256File(p)
 		if hErr != nil {
-			fmt.Fprintf(os.Stderr, "[publish-release] 计算资产 %s SHA-256 失败: %v\n", filepath.Base(p), hErr)
-			return 1
+			return nil, nil, fmt.Errorf("计算资产 %s SHA-256 失败: %w", filepath.Base(p), hErr)
 		}
-		assetsMeta = append(assetsMeta, ReleaseAssetMeta{
-			Name:   filepath.Base(p),
-			SHA256: h,
-		})
+		assetsMeta = append(assetsMeta, ReleaseAssetMeta{Name: filepath.Base(p), SHA256: h})
 	}
-
 	sumsPath := filepath.Join(repoRoot, "dist", "installer", "SHA256SUMS.txt")
 	if err := writeSHA256SumsFile(sumsPath, assetsMeta); err != nil {
-		fmt.Fprintf(os.Stderr, "[publish-release] 写入 SHA256SUMS.txt 失败: %v\n", err)
-		return 1
+		return nil, nil, fmt.Errorf("写入 SHA256SUMS.txt 失败: %w", err)
 	}
 	// 严格保持 update-*.json 排在最后上传：Setup.exe -> .tar.gz -> SHA256SUMS.txt -> update-windows-amd64.json
 	assetsToUpload := make([]string, 0, len(baseAssets)+1)
@@ -331,49 +341,43 @@ func PublishGitHubRelease(repoRoot string, opts PublishReleaseOptions) int {
 		assetsToUpload = append(assetsToUpload, baseAssets...)
 		assetsToUpload = append(assetsToUpload, sumsPath)
 	}
+	return assetsMeta, assetsToUpload, nil
+}
 
-	body := buildReleaseBody(notes)
-
-	if opts.DryRun {
-		fmt.Printf("[publish-release] Dry-Run 预演（未修改线上 GitHub Release）:\n  Repo: %s/%s\n  Tag: %s\n  Title: %s\n  ForceUpdate: %v\n  Upload Order:\n",
-			owner, repo, tag, releaseName, effectiveForceUpdate)
-		for i, am := range assetsMeta {
-			fmt.Printf("    %d. %s (SHA-256: %s)\n", i+1, am.Name, am.SHA256)
-		}
-		fmt.Printf("\n%s\n", body)
-		return 0
+func printPublishDryRun(plan resolvedPublishPlan, assetsMeta []ReleaseAssetMeta, body string) {
+	fmt.Printf("[publish-release] Dry-Run 预演（未修改线上 GitHub Release）:\n  Repo: %s/%s\n  Tag: %s\n  Title: %s\n  ForceUpdate: %v\n  Upload Order:\n",
+		plan.owner, plan.repo, plan.tag, plan.releaseName, plan.effectiveForceUpdate)
+	for i, am := range assetsMeta {
+		fmt.Printf("    %d. %s (SHA-256: %s)\n", i+1, am.Name, am.SHA256)
 	}
+	fmt.Printf("\n%s\n", body)
+}
 
+func executeGitHubReleasePublish(repoRoot string, plan resolvedPublishPlan, opts PublishReleaseOptions, body string, assetsToUpload []string) int {
 	token := resolveGitHubPublishToken(repoRoot, opts.Token)
 	if token == "" {
 		fmt.Fprintln(os.Stderr, "[publish-release] 未检测到发布用 GitHub 写权限凭据，请设置 GITHUB_TOKEN / GH_TOKEN、配置 local.properties (github.token) 或登录 Git Credential Manager")
 		return 1
 	}
-
-	// 封版提交必须先推送到远端，GitHub 才会把 tag 打在包含新版本号的提交上。
 	targetCommitish := ""
 	if opts.BumpVersion {
-		sha, syncErr := syncReleaseBumpToRemote(repoRoot, version)
+		sha, syncErr := syncReleaseBumpToRemote(repoRoot, plan.version)
 		if syncErr != nil {
 			fmt.Fprintf(os.Stderr, "[publish-release] 推送封版提交失败: %v\n", syncErr)
 			return 1
 		}
 		targetCommitish = sha
 	}
-
 	apiClient, uploadClient := newGitHubHTTPClients()
-	relResp, err := upsertGitHubRelease(apiClient, owner, repo, token, tag, releaseName, body, targetCommitish, opts.Draft, opts.Prerelease)
+	relResp, err := upsertGitHubRelease(apiClient, plan.owner, plan.repo, token, plan.tag, plan.releaseName, body, targetCommitish, opts.Draft, opts.Prerelease)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[publish-release] 创建或更新 GitHub Release 失败: %v\n", err)
 		return 1
 	}
-
-	// 并发上传安装包与归档，全部完成后再安全串行上传 SHA256SUMS.txt 与 update-windows-amd64.json，确保客户端永远不会读到缺少归档的清单。
-	if err := uploadGitHubReleaseAssetsConcurrent(apiClient, uploadClient, owner, repo, relResp.ID, relResp.UploadURL, token, assetsToUpload, opts.OverwriteExisting, 4); err != nil {
+	if err := uploadGitHubReleaseAssetsConcurrent(apiClient, uploadClient, plan.owner, plan.repo, relResp.ID, relResp.UploadURL, token, assetsToUpload, opts.OverwriteExisting, 4); err != nil {
 		fmt.Fprintf(os.Stderr, "[publish-release] %v\n", err)
 		return 1
 	}
-
 	fmt.Printf("[publish-release] 发布成功: %s\n", relResp.HTMLURL)
 	return 0
 }

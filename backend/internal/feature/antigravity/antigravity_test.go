@@ -26,6 +26,10 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/antigravity/agcli"
+	"mote/backend/internal/feature/antigravity/convdb"
+	"mote/backend/internal/feature/antigravity/proto"
+	"mote/backend/internal/feature/antigravity/telemetry"
 )
 
 func newTestAntigravityPlugin(t *testing.T) (*Plugin, *runtime.Runtime, string) {
@@ -42,9 +46,9 @@ func newTestAntigravityPlugin(t *testing.T) (*Plugin, *runtime.Runtime, string) 
 	}
 	t.Cleanup(func() {
 		rt.Close()
-		if p.scanner != nil {
-			p.scanner.CloseAllROConns()
-			p.scanner.FlushPendingDelta()
+		if p.Scanner != nil {
+			p.Scanner.CloseAllROConns()
+			p.Scanner.FlushPendingDelta()
 		}
 	})
 	return p, rt, root
@@ -52,16 +56,16 @@ func newTestAntigravityPlugin(t *testing.T) (*Plugin, *runtime.Runtime, string) 
 
 func TestProtobufUnifiedOAuthRoundTrip(t *testing.T) {
 	info := agCreateOAuthInfo("ya29.access", "1//refresh-test", time.Now().Unix()+3600, false, "id.tok", "dev@gmail.com")
-	topic := agCreateUnifiedTopicEntry(agOAuthTokenSentinelKey, info)
+	topic := agCreateUnifiedTopicEntry(proto.OAuthTokenSentinelKey, info)
 	got := agExtractRefreshTokenFromUnifiedOAuth(topic)
 	if got != "1//refresh-test" {
 		t.Fatalf("expected 1//refresh-test, got %q", got)
 	}
-	removed, err := agRemoveUnifiedTopicEntry(topic, agOAuthTokenSentinelKey)
+	removed, err := agRemoveUnifiedTopicEntry(topic, proto.OAuthTokenSentinelKey)
 	if err != nil || agExtractRefreshTokenFromUnifiedOAuth(removed) != "" {
 		t.Fatalf("expected removed sentinel, err=%v", err)
 	}
-	userTopic := agCreateUnifiedTopicEntry(agUserStatusSentinelKey, agCreateMinimalUserStatusPayload("dev@gmail.com"))
+	userTopic := agCreateUnifiedTopicEntry(proto.UserStatusSentinelKey, agCreateMinimalUserStatusPayload("dev@gmail.com"))
 	if email := agExtractUserStatusEmail(userTopic); email != "dev@gmail.com" {
 		t.Fatalf("expected dev@gmail.com, got %q", email)
 	}
@@ -451,12 +455,8 @@ func TestAntigravityLiveProjectionIdempotentAndClearAndRefreshFilter(t *testing.
 		TimestampMs: nowMs - 60_000, Model: "gemini-2.5-pro",
 		InputTokens: 10000, OutputTokens: 2000, CostUsd: &cost, Status: "success",
 	}
-	p.scanner.mu.Lock()
-	p.scanner.loaded = true
-	p.scanner.lastScanAt = nowMs
-	p.scanner.cached = []spi.UsageEvent{ev}
-	p.scanner.archiveConvs = map[string][]spi.UsageEvent{"test-conv": {ev}}
-	p.scanner.mu.Unlock()
+	p.Scanner.SeedCached(nowMs, []spi.UsageEvent{ev})
+	p.Scanner.SetArchiveEvents("test-conv", []spi.UsageEvent{ev})
 
 	qBytes1, changed1 := p.ProjectLiveQuota(ctx, acc, nowMs)
 	if !changed1 {
@@ -533,12 +533,8 @@ func TestAntigravityLive5hProjectionDoesNotInflateBudgetWithPostAnchorSpend(t *t
 			InputTokens: 50000, OutputTokens: 10000, CostUsd: &c, Status: "success",
 		})
 	}
-	p.scanner.mu.Lock()
-	p.scanner.loaded = true
-	p.scanner.lastScanAt = nowMs
-	p.scanner.cached = events
-	p.scanner.archiveConvs = map[string][]spi.UsageEvent{"test-conv": events}
-	p.scanner.mu.Unlock()
+	p.Scanner.SeedCached(nowMs, events)
+	p.Scanner.SetArchiveEvents("test-conv", events)
 
 	qBytes, changed := p.ProjectLiveQuota(ctx, acc, nowMs)
 	if !changed {
@@ -570,14 +566,14 @@ func TestAntigravityMultiPoolSummaryDoesNotLetUnusedClaudeOverrideGemini(t *test
 
 	// 预先为 PRO::gemini::weekly 写入实测校准记忆 $90（低于先验 $120）
 	peerIn := usage.QuotaBucketInput{
-		HistoryID: "peer@gmail.com::gemini:weekly", TierPoolKey: agTierPoolKey("PRO", "weekly", "gemini"),
+		HistoryID: "peer@gmail.com::gemini:weekly", TierPoolKey: telemetry.TierPoolKey("PRO", "weekly", "gemini"),
 		BucketKey: "gemini:weekly", PoolKey: "gemini", Period: "weekly", Label: "Gemini · Weekly",
-		ResetTimeMs: resetWk, WindowMs: agSevenDaysMs, PriorBudgetUsd: 120,
+		ResetTimeMs: resetWk, WindowMs: telemetry.SevenDaysMs, PriorBudgetUsd: 120,
 	}
 	peerIn.RemainingFraction = 1.0
-	p.calibrator.ObserveAndEstimate(peerIn, 0, 0, 0, 0, anchorAt-2*3600*1000)
+	p.Calibrator.ObserveAndEstimate(peerIn, 0, 0, 0, 0, anchorAt-2*3600*1000)
 	peerIn.RemainingFraction = 0.80
-	p.calibrator.ObserveAndEstimate(peerIn, 18.0, 600_000, 15, 0, anchorAt-3600*1000)
+	p.Calibrator.ObserveAndEstimate(peerIn, 18.0, 600_000, 15, 0, anchorAt-3600*1000)
 
 	// 1. 单池活跃场景：Gemini 已消耗 25%（75% 剩余），Claude 100% 未使用（先验 $120）；
 	// 卡片周额分母必须是 Gemini 的实测/群体基准（~$90-$95），严禁被未使用的 Claude 先验 $120 覆盖！
@@ -662,7 +658,7 @@ func TestMacOSAppBundleOAuthDiscoveryAndImportLocal(t *testing.T) {
 	badSecret := "GOCSPX" + "-" + strings.Repeat("a", 28)
 	wantSecret := "GOCSPX" + "-" + strings.Repeat("b", 28)
 
-	asarPayload := otherCID + strings.Repeat(" ", 8192) + wantCID + " " + agAICodeScopeMarker
+	asarPayload := otherCID + strings.Repeat(" ", 8192) + wantCID + " " + proto.AICodeScopeMarker
 	if err := os.WriteFile(filepath.Join(resDir, "app.asar"), []byte(asarPayload), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1046,7 +1042,7 @@ func TestIngestChangedPathsDetectsInPlaceTailGenMetadataUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scanner := newConvDBScanner(root, filepath.Join(root, "cache"), true)
+	scanner := convdb.NewScanner(root, filepath.Join(root, "cache"), true)
 	defer scanner.CloseAllROConns()
 
 	nowMs := time.Now().UnixMilli()
@@ -1063,8 +1059,9 @@ func TestIngestChangedPathsDetectsInPlaceTailGenMetadataUpdate(t *testing.T) {
 	if len(new2) != 1 || new2[0].InputTokens != 411000 || new2[0].OutputTokens != 3000 {
 		t.Fatalf("expected updated tail gen_metadata tokens (411000/3000), got %+v", new2)
 	}
-	if len(scanner.cached) != 1 || scanner.cached[0].InputTokens != 411000 {
-		t.Fatalf("expected scanner.cached updated in-place, got %+v", scanner.cached)
+	cachedSnap := scanner.CachedSnapshot()
+	if len(cachedSnap) != 1 || cachedSnap[0].InputTokens != 411000 {
+		t.Fatalf("expected scanner.cached updated in-place, got %+v", cachedSnap)
 	}
 }
 
@@ -1146,7 +1143,7 @@ func TestAntigravityQuotaOnlyRefreshPersistentHomeAndDefaultPollingOff(t *testin
 	}
 
 	// 3. ACP initialize 载荷严禁包含 clientInfo（既不冒充 Zed，也不暴露自定义名称）
-	stdinBytes := buildACPProbeStdin(seenWorkDirs[0])
+	stdinBytes := agcli.BuildACPProbeStdin(seenWorkDirs[0])
 	if strings.Contains(string(stdinBytes), "clientInfo") {
 		seenClientInfo = true
 	}

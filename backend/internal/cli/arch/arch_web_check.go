@@ -30,11 +30,6 @@ var sharedPlatformRPCPrefixes = map[string]bool{
 	"diagnostics": true,
 }
 
-func loadWebLineBaseline(repoRoot string) quality.LineBaselineConfig {
-	cfg, _ := quality.LoadLineBaseline(repoRoot)
-	return cfg
-}
-
 type packageManifestJSON struct {
 	Name             string            `json:"name"`
 	Exports          any               `json:"exports"`
@@ -141,17 +136,27 @@ func checkWebZeroPlatformLeak(slashRel, stripped string) []string {
 	return errs
 }
 
-// checkWebBoundaries 执行前端全矩阵依赖隔离、公开出口、相对路径防越狱、跨模块 RPC 禁调、零平台泄露与 800 行棘轮检查。
+type webBoundaryCheckState struct {
+	repoRoot           string
+	packagesRoot       string
+	depCache           map[string]map[string]bool
+	twPatterns         []*regexp.Regexp
+	missingTailwindPkg map[string]bool
+}
+
+// checkWebBoundaries 执行前端全矩阵依赖隔离、公开出口、相对路径防越狱、跨模块 RPC 禁调、零平台泄露与 800 行硬上限检查。
 func checkWebBoundaries(repoRoot, packagesRoot string) []string {
 	if !cliutil.FileExists(filepath.Join(packagesRoot, "desktop-app", "package.json")) {
 		return nil
 	}
-	baseline := loadWebLineBaseline(repoRoot)
-	depCache := make(map[string]map[string]bool)
-	twPatterns := loadTailwindContentPatterns(repoRoot)
-	missingTailwindPkgs := make(map[string]bool)
+	st := &webBoundaryCheckState{
+		repoRoot:           repoRoot,
+		packagesRoot:       packagesRoot,
+		depCache:           make(map[string]map[string]bool),
+		twPatterns:         loadTailwindContentPatterns(repoRoot),
+		missingTailwindPkg: make(map[string]bool),
+	}
 	var errs []string
-
 	_ = filepath.WalkDir(packagesRoot, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -170,89 +175,83 @@ func checkWebBoundaries(repoRoot, packagesRoot string) []string {
 		if strings.Contains(slashFull, "/__tests__/") || strings.HasSuffix(slashFull, ".test.ts") || strings.HasSuffix(slashFull, ".test.tsx") {
 			return nil
 		}
-		rel, _ := filepath.Rel(packagesRoot, p)
-		slashRel := filepath.ToSlash(rel)
-		repoRel, _ := filepath.Rel(repoRoot, p)
-		repoSlashRel := filepath.ToSlash(repoRel)
-
-		raw, readErr := os.ReadFile(p)
-		if readErr != nil {
-			return nil
-		}
-
-		// 1. 前端单文件 800 行硬上限 + 存量超标文件 delta <= 0 棘轮（自动生成文件跳过）
-		if !strings.Contains(slashRel, "/src/generated/") && !strings.HasSuffix(slashRel, "/RpcContractMap.ts") && !strings.HasSuffix(slashRel, "/OperationTraceKeys.ts") {
-			lines := report.CountPhysicalLines(raw)
-			capLimit := baseline.MaxWebLines
-			if legacyCap, ok := baseline.LegacyAllowances[repoSlashRel]; ok && legacyCap > capLimit {
-				capLimit = legacyCap
-			}
-			if lines > capLimit {
-				errs = append(errs, fmt.Sprintf("Web 单文件超行数上限 (%d > %d): %s", lines, capLimit, repoSlashRel))
-			}
-		}
-
-		if strings.HasPrefix(slashRel, "domain/") && strings.HasSuffix(slashRel, ".tsx") {
-			errs = append(errs, fmt.Sprintf("domain 包禁止包含 .tsx 文件: %s", slashRel))
-		}
-
-		pkgRoot, layer, pkgName := classifyWebPackage(packagesRoot, slashRel)
-		if len(twPatterns) > 0 && strings.HasSuffix(slashRel, ".tsx") {
-			webRel := "./packages/" + slashRel
-			if !matchesAnyTailwindPattern(twPatterns, webRel) {
-				pkgKey := layer + "/" + pkgName
-				if layer == pkgName {
-					pkgKey = pkgName
-				}
-				if !missingTailwindPkgs[pkgKey] {
-					missingTailwindPkgs[pkgKey] = true
-					errs = append(errs, fmt.Sprintf("web/tailwind.config.ts 的 content 未覆盖组件包 %s（例如 %s），生产构建会丢失 Tailwind 样式", pkgKey, webRel))
-				}
-			}
-		}
-		stripped := report.StripTSComments(string(raw))
-		specifiers := extractTSSpecifiers(stripped)
-
-		declaredDeps, enforceDeps := loadPackageDeclaredDeps(pkgRoot, depCache)
-		for _, spec := range specifiers {
-			errs = append(errs, validateWebSpecifier(p, pkgRoot, slashRel, layer, pkgName, spec)...)
-			if enforceDeps {
-				if depPkg := specifierToPackageName(spec); depPkg != "" && !declaredDeps[depPkg] {
-					errs = append(errs, fmt.Sprintf("禁止幽灵依赖：包 %s/%s 的 package.json 未声明 %s（引用自 %s）", layer, pkgName, depPkg, slashRel))
-				}
-			}
-		}
-
-		// 2. 独立业务模块（含共享 ai/* 内核包）禁止私调其他业务模块的 RPC / SSE 事件
-		if layer == "feature" {
-			if allowedPrefixes, isWorkshop := activePlatformManifest(repoRoot).autonomousWorkshopRPCPrefx[pkgName]; isWorkshop {
-				for _, m := range tsBackendCallRe.FindAllStringSubmatch(stripped, -1) {
-					callPrefix := m[1]
-					if !isAllowedWorkshopRPCPrefix(allowedPrefixes, callPrefix) && !sharedPlatformRPCPrefixes[callPrefix] {
-						errs = append(errs, fmt.Sprintf("禁止模块 %s 跨模块调用 %s.* RPC/事件 (%s)", pkgName, callPrefix, slashRel))
-					}
-				}
-			}
-		} else if layer == "ai" {
-			for _, m := range tsBackendCallRe.FindAllStringSubmatch(stripped, -1) {
-				callPrefix := m[1]
-				if callPrefix != "ai" && !sharedPlatformRPCPrefixes[callPrefix] {
-					errs = append(errs, fmt.Sprintf("禁止 ai/%s 跨模块调用 %s.* RPC/事件 (%s)", pkgName, callPrefix, slashRel))
-				}
-			}
-		}
-
-		// 3. 零平台泄露静态门禁
-		if isWebZeroPlatformLeakZone(layer, pkgName) && !strings.Contains(slashRel, "/src/generated/") {
-			errs = append(errs, checkWebZeroPlatformLeak(slashRel, stripped)...)
-		}
-
-		// 4. OperationTrace 持久化防绕过门禁（禁止野 localStorage/sessionStorage 与裸 useState 持久态）
-		errs = append(errs, checkWebBrowserStorageGuard(slashRel, stripped)...)
-		errs = append(errs, checkWebOperationTraceHygiene(slashRel, layer, string(raw))...)
-
+		errs = append(errs, st.checkFile(p)...)
 		return nil
 	})
+	return errs
+}
+
+func (st *webBoundaryCheckState) checkFile(p string) []string {
+	rel, _ := filepath.Rel(st.packagesRoot, p)
+	slashRel := filepath.ToSlash(rel)
+	repoRel, _ := filepath.Rel(st.repoRoot, p)
+	repoSlashRel := filepath.ToSlash(repoRel)
+
+	raw, readErr := os.ReadFile(p)
+	if readErr != nil {
+		return nil
+	}
+	var errs []string
+	if !strings.Contains(slashRel, "/src/generated/") && !strings.HasSuffix(slashRel, "/RpcContractMap.ts") && !strings.HasSuffix(slashRel, "/OperationTraceKeys.ts") {
+		lines := report.CountPhysicalLines(raw)
+		if lines > quality.DefaultMaxWebLines {
+			errs = append(errs, fmt.Sprintf("Web 单文件超行数上限 (%d > %d): %s", lines, quality.DefaultMaxWebLines, repoSlashRel))
+		}
+	}
+	if strings.HasPrefix(slashRel, "domain/") && strings.HasSuffix(slashRel, ".tsx") {
+		errs = append(errs, fmt.Sprintf("domain 包禁止包含 .tsx 文件: %s", slashRel))
+	}
+
+	pkgRoot, layer, pkgName := classifyWebPackage(st.packagesRoot, slashRel)
+	if len(st.twPatterns) > 0 && strings.HasSuffix(slashRel, ".tsx") {
+		webRel := "./packages/" + slashRel
+		if !matchesAnyTailwindPattern(st.twPatterns, webRel) {
+			pkgKey := layer + "/" + pkgName
+			if layer == pkgName {
+				pkgKey = pkgName
+			}
+			if !st.missingTailwindPkg[pkgKey] {
+				st.missingTailwindPkg[pkgKey] = true
+				errs = append(errs, fmt.Sprintf("web/tailwind.config.ts 的 content 未覆盖组件包 %s（例如 %s），生产构建会丢失 Tailwind 样式", pkgKey, webRel))
+			}
+		}
+	}
+	stripped := report.StripTSComments(string(raw))
+	declaredDeps, enforceDeps := loadPackageDeclaredDeps(pkgRoot, st.depCache)
+	for _, spec := range extractTSSpecifiers(stripped) {
+		errs = append(errs, validateWebSpecifier(p, pkgRoot, slashRel, layer, pkgName, spec)...)
+		if enforceDeps {
+			if depPkg := specifierToPackageName(spec); depPkg != "" && !declaredDeps[depPkg] {
+				errs = append(errs, fmt.Sprintf("禁止幽灵依赖：包 %s/%s 的 package.json 未声明 %s（引用自 %s）", layer, pkgName, depPkg, slashRel))
+			}
+		}
+	}
+	errs = append(errs, checkWebRPCCallIsolation(st.repoRoot, slashRel, layer, pkgName, stripped)...)
+	if isWebZeroPlatformLeakZone(layer, pkgName) && !strings.Contains(slashRel, "/src/generated/") {
+		errs = append(errs, checkWebZeroPlatformLeak(slashRel, stripped)...)
+	}
+	errs = append(errs, checkWebBrowserStorageGuard(slashRel, stripped)...)
+	errs = append(errs, checkWebOperationTraceHygiene(slashRel, layer, string(raw))...)
+	return errs
+}
+
+func checkWebRPCCallIsolation(repoRoot, slashRel, layer, pkgName, stripped string) []string {
+	var errs []string
+	if layer == "feature" {
+		if allowedPrefixes, isWorkshop := activePlatformManifest(repoRoot).autonomousWorkshopRPCPrefx[pkgName]; isWorkshop {
+			for _, m := range tsBackendCallRe.FindAllStringSubmatch(stripped, -1) {
+				if !isAllowedWorkshopRPCPrefix(allowedPrefixes, m[1]) && !sharedPlatformRPCPrefixes[m[1]] {
+					errs = append(errs, fmt.Sprintf("禁止模块 %s 跨模块调用 %s.* RPC/事件 (%s)", pkgName, m[1], slashRel))
+				}
+			}
+		}
+	} else if layer == "ai" {
+		for _, m := range tsBackendCallRe.FindAllStringSubmatch(stripped, -1) {
+			if m[1] != "ai" && !sharedPlatformRPCPrefixes[m[1]] {
+				errs = append(errs, fmt.Sprintf("禁止 ai/%s 跨模块调用 %s.* RPC/事件 (%s)", pkgName, m[1], slashRel))
+			}
+		}
+	}
 	return errs
 }
 

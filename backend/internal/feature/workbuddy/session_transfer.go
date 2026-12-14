@@ -2,111 +2,49 @@ package workbuddy
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
-
-	"mote/backend/internal/ai/hostenv"
+	"mote/backend/internal/core/process"
 )
 
-const wbAIMacBundleID = "com.workbuddy.workbuddy-ai"
+func (p *Plugin) authFilePath() string {
+	return p.authFilePathFor(PartitionCN)
+}
 
-var (
-	wbPlistBundleIDRe  = regexp.MustCompile(`(?s)<key>\s*CFBundleIdentifier\s*</key>\s*<string>\s*([^<\s]+)\s*</string>`)
-	wbSessionTransferM sync.Mutex
-)
+func (p *Plugin) authFilePathFor(partition string) string {
+	fileName := specForPartition(partition).AuthFile
+	switch runtime.GOOS {
+	case "darwin":
+		return filepath.Join(p.svc.Host.HomeDir(), "Library", "Application Support", "CodeBuddyExtension", "Data", "Public", "auth", fileName)
+	case "linux":
+		return filepath.Join(p.svc.Host.HomeDir(), ".local", "share", "CodeBuddyExtension", "Data", "Public", "auth", fileName)
+	default:
+		return filepath.Join(p.svc.Host.LocalAppDir(), "CodeBuddyExtension", "Data", "Public", "auth", fileName)
+	}
+}
 
-func readMacBundleIdentifier(appBundle string) string {
-	raw, err := os.ReadFile(filepath.Join(appBundle, "Contents", "Info.plist"))
-	if err != nil {
+func (p *Plugin) electronDataDirForPartition(partition string) string {
+	if p.svc.Host == nil {
 		return ""
 	}
-	m := wbPlistBundleIDRe.FindSubmatch(raw)
-	if len(m) != 2 {
-		return ""
+	dirName := "WorkBuddy"
+	if NormalizePartition(partition) == PartitionGlobal {
+		dirName = "WorkBuddy AI"
 	}
-	return strings.TrimSpace(string(m[1]))
-}
-
-// findWorkBuddyMacApp 严格区分 WorkBuddy 国内版（WorkBuddy.app）与 WorkBuddy AI 国际版（WorkBuddy AI.app / com.workbuddy.workbuddy-ai）。
-func findWorkBuddyMacApp(homeDir string, isolated bool, isCN bool) string {
-	var roots []string
-	if homeDir != "" {
-		roots = append(roots, filepath.Join(homeDir, "Applications"))
+	switch runtime.GOOS {
+	case "darwin":
+		return filepath.Join(p.svc.Host.HomeDir(), "Library", "Application Support", dirName)
+	case "linux":
+		return filepath.Join(p.svc.Host.HomeDir(), ".config", dirName)
+	default:
+		return filepath.Join(p.svc.Host.AppDataDir(), dirName)
 	}
-	if !isolated {
-		roots = append(roots, "/Applications")
-	}
-	names := []string{"WorkBuddy AI.app", "WorkBuddyAI.app"}
-	if isCN {
-		names = []string{"WorkBuddy.app", "WorkBuddy CN.app"}
-	}
-	for _, root := range roots {
-		for _, name := range names {
-			cand := filepath.Join(root, name)
-			st, err := os.Stat(cand)
-			if err != nil || !st.IsDir() {
-				continue
-			}
-			bid := readMacBundleIdentifier(cand)
-			if !isCN {
-				if bid == "" || strings.EqualFold(bid, wbAIMacBundleID) {
-					return cand
-				}
-				continue
-			}
-			if strings.EqualFold(bid, wbAIMacBundleID) {
-				continue
-			}
-			return cand
-		}
-	}
-	return ""
-}
-
-// SessionTransferReport 描述 WorkBuddy 切号本地会话迁移结果。
-type SessionTransferReport struct {
-	AddedConversations    int
-	ReplacedConversations int
-	UpdatedSessionRows    int
-	ScannedWorkspaces     int
-	AddedPins             int
-	BackupDir             string
-}
-
-func validateSessionUID(uid string) error {
-	trimmed := strings.TrimSpace(uid)
-	if trimmed == "" || trimmed != uid || len(uid) > 128 {
-		return errors.New("WorkBuddy UID 为空、过长或包含首尾空白")
-	}
-	if strings.ContainsAny(uid, `/\`) || strings.Contains(uid, "..") || strings.ContainsRune(uid, 0) {
-		return errors.New("WorkBuddy UID 包含非法路径字符")
-	}
-	return nil
-}
-
-func rejectSymlink(path string) error {
-	fi, err := os.Lstat(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	if fi.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("拒绝通过符号链接读写 WorkBuddy 会话: %s", path)
-	}
-	return nil
 }
 
 func (p *Plugin) configRootForPartition(partition string) string {
@@ -211,215 +149,85 @@ func (p *Plugin) resolvePrevDiskUID(ctx context.Context, partition, targetUID st
 	return strings.TrimSpace(prevPl.UID), strings.TrimSpace(prevPl.EnterpriseID)
 }
 
-// TransferLocalSessions 执行 WorkBuddy 本地会话正文合并、workbuddy.db / 旧版 vscdb 重映射与置顶任务合并。
-func TransferLocalSessions(
-	configDir, electronDir string,
-	extensionDataDirs []string,
-	sourceUID, sourceEnterpriseID string,
-	targetUID, targetEnterpriseID string,
-	backupRoot string,
-) (SessionTransferReport, error) {
-	if err := validateSessionUID(sourceUID); err != nil {
-		return SessionTransferReport{}, err
+func (p *Plugin) keyCachePtr(partition string) *wbKeyState {
+	if NormalizePartition(partition) == PartitionGlobal {
+		return &p.wbGlobalKeyCache
 	}
-	if err := validateSessionUID(targetUID); err != nil {
-		return SessionTransferReport{}, err
-	}
-	if sourceUID == targetUID {
-		return SessionTransferReport{}, nil
-	}
-	wbSessionTransferM.Lock()
-	defer wbSessionTransferM.Unlock()
-
-	if err := rejectSymlink(configDir); err != nil {
-		return SessionTransferReport{}, err
-	}
-	var rep SessionTransferReport
-	for _, extDir := range extensionDataDirs {
-		if st, err := os.Stat(filepath.Join(extDir, sourceUID)); err == nil && st.IsDir() {
-			added, replaced, scanned, sErr := syncWBExtensionHistory(extDir, sourceUID, targetUID, filepath.Join(backupRoot, "ext"))
-			if sErr != nil {
-				return rep, sErr
-			}
-			rep.AddedConversations += added
-			rep.ReplacedConversations += replaced
-			rep.ScannedWorkspaces += scanned
-			break
-		}
-	}
-
-	wbDB := filepath.Join(configDir, "workbuddy.db")
-	if hostenv.FileExistsRegular(wbDB) {
-		rows, err := remapWorkBuddyDB(wbDB, sourceUID, targetUID, filepath.Join(backupRoot, "database"))
-		if err != nil {
-			return rep, err
-		}
-		rep.UpdatedSessionRows += rows
-		if rebound, rErr := rebindWorkBuddyWorkspacePaths(wbDB, sourceUID, targetUID, filepath.Join(backupRoot, "workspace")); rErr == nil && rebound > 0 {
-			rep.UpdatedSessionRows += rebound
-		}
-	}
-	for _, legacyDB := range []string{
-		filepath.Join(electronDir, "codebuddy-sessions.vscdb"),
-		filepath.Join(configDir, "codebuddy-sessions.vscdb"),
-	} {
-		if hostenv.FileExistsRegular(legacyDB) {
-			rows, err := remapLegacySessionsVSCDB(legacyDB, sourceUID, targetUID, filepath.Join(backupRoot, "legacy"))
-			if err != nil {
-				return rep, err
-			}
-			rep.UpdatedSessionRows += rows
-			break
-		}
-	}
-	if pins, err := transferLocalPins(configDir, sourceUID, sourceEnterpriseID, targetUID, targetEnterpriseID, filepath.Join(backupRoot, "pins")); err == nil {
-		rep.AddedPins = pins
-	}
-	if entries, err := os.ReadDir(backupRoot); err == nil && len(entries) > 0 {
-		rep.BackupDir = backupRoot
-	}
-	return rep, nil
+	return &p.wbKeyCache
 }
 
-func remapWorkBuddyDB(dbPath, sourceUID, targetUID, backupDir string) (int, error) {
-	if err := rejectSymlink(dbPath); err != nil {
-		return 0, err
+func (p *Plugin) cachedOfficialKey(partition string) *wbOfficialKey {
+	p.wbKeyMu.Lock()
+	defer p.wbKeyMu.Unlock()
+	if p.WBKeyOverride != nil {
+		return p.WBKeyOverride
 	}
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(dbPath)+"?_busy_timeout=5000")
-	if err != nil {
-		return 0, err
-	}
-	defer db.Close()
+	return p.keyCachePtr(partition).Key
+}
 
-	cols := map[string]bool{}
-	rows, err := db.Query("SELECT name FROM pragma_table_info('sessions')")
-	if err != nil {
-		return 0, err
+func (p *Plugin) getOfficialKeyFor(ctx context.Context, partition string) (*wbOfficialKey, error) {
+	p.wbKeyMu.Lock()
+	defer p.wbKeyMu.Unlock()
+	if p.WBKeyOverride != nil {
+		return p.WBKeyOverride, nil
 	}
-	for rows.Next() {
-		var name string
-		if rows.Scan(&name) == nil {
-			cols[name] = true
-		}
+	cache := p.keyCachePtr(partition)
+	if cache.Key != nil && time.Since(cache.LoadedAt) < wbKeyTTL {
+		return cache.Key, nil
 	}
-	_ = rows.Close()
-	if len(cols) == 0 {
-		return 0, nil
+	if cache.LastErrMsg != "" && time.Since(cache.FailedAt) < wbKeyRetryCooldown {
+		return nil, errors.New(cache.LastErrMsg)
 	}
-	localFilter := ""
-	if cols["transport"] {
-		localFilter = " AND transport = 'local'"
+	var customPaths map[string]string
+	if p.svc.Store != nil {
+		customPaths = p.svc.Store.GetGlobalSettings(ctx).CustomClientPaths
 	}
-	var hasSpaces int
-	_ = db.QueryRow("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='spaces')").Scan(&hasSpaces)
-
-	var needSess, needSpace int
-	_ = db.QueryRow("SELECT EXISTS(SELECT 1 FROM sessions WHERE user_id = ? AND user_id != ? AND (deleted_at IS NULL OR deleted_at = -1)"+localFilter+")", sourceUID, targetUID).Scan(&needSess)
-	if hasSpaces == 1 {
-		_ = db.QueryRow("SELECT EXISTS(SELECT 1 FROM spaces WHERE user_id = ? AND user_id != ? AND (deleted_at IS NULL OR deleted_at = -1))", sourceUID, targetUID).Scan(&needSpace)
+	spec := specForPartition(partition)
+	exe := p.resolveExecutableForPartition(customPaths, partition).ExePath
+	if exe == "" {
+		msg := fmt.Sprintf("未找到本机 %s 可执行程序，请在设置中指定 %s 路径以解密 5.6+ 登录态", spec.DisplayName, spec.ExeNames[0])
+		cache.FailedAt, cache.LastErrMsg = time.Now(), msg
+		return nil, errors.New(msg)
 	}
-	if needSess == 0 && needSpace == 0 {
-		return 0, nil
-	}
-	if err = copyAndVerifyBackup(dbPath, filepath.Join(backupDir, filepath.Base(dbPath))); err != nil {
-		return 0, err
-	}
-
-	conn, err := db.Conn(context.Background())
-	if err != nil {
-		return 0, err
-	}
-	defer conn.Close()
-	if _, err = conn.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
-		return 0, err
-	}
-	committed := false
+	nodeExe := officialWorkBuddyNodeExecutableFor(exe, partition)
+	runCtx, cancel := context.WithTimeout(ctx, wbKeyTimeout)
+	defer cancel()
+	stdout, exitCode, err := process.RunCaptureWithEnv(runCtx, nodeExe, []string{"-e", wbOfficialKeyScript}, []string{"ELECTRON_RUN_AS_NODE=1"}, []string{"NODE_OPTIONS"}, 128)
 	defer func() {
-		if !committed {
-			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		for i := range stdout {
+			stdout[i] = 0
 		}
 	}()
-	res, err := conn.ExecContext(context.Background(),
-		"UPDATE sessions SET user_id = ? WHERE user_id = ? AND user_id != ? AND (deleted_at IS NULL OR deleted_at = -1)"+localFilter,
-		targetUID, sourceUID, targetUID)
+	if exitCode == wbBindingMissingExit {
+		msg := "当前 WorkBuddy 客户端版本不支持后台读取加密密钥，请升级至 5.12.0 或以上版本"
+		cache.FailedAt, cache.LastErrMsg = time.Now(), msg
+		return nil, errors.New(msg)
+	}
 	if err != nil {
-		return 0, err
+		msg := fmt.Sprintf("读取 %s 官方加密密钥失败 (%s): %v", spec.DisplayName, nodeExe, err)
+		cache.FailedAt, cache.LastErrMsg = time.Now(), msg
+		return nil, errors.New(msg)
 	}
-	affected, _ := res.RowsAffected()
-	if hasSpaces == 1 {
-		_, err = conn.ExecContext(context.Background(),
-			"UPDATE spaces SET user_id = ? WHERE user_id = ? AND user_id != ? AND (deleted_at IS NULL OR deleted_at = -1)",
-			targetUID, sourceUID, targetUID)
-		if err != nil {
-			return 0, err
-		}
-		if cols["space_id"] {
-			_, _ = conn.ExecContext(context.Background(),
-				`UPDATE sessions SET space_id = NULL
-				 WHERE user_id = ? AND (deleted_at IS NULL OR deleted_at = -1)
-				   AND space_id IS NOT NULL AND space_id != '-1'
-				   AND NOT EXISTS (SELECT 1 FROM spaces sp WHERE sp.id = sessions.space_id AND sp.user_id = ?)`,
-				targetUID, targetUID)
-		}
+	encoded := strings.TrimSpace(string(stdout))
+	decoded, decErr := decodeStrictBase64(encoded)
+	if len(encoded) != 44 || decErr != nil || len(decoded) != 32 {
+		cache.FailedAt, cache.LastErrMsg = time.Now(), wbCryptoInvalidMsg
+		return nil, errors.New(wbCryptoInvalidMsg)
 	}
-	if _, err = conn.ExecContext(context.Background(), "COMMIT"); err != nil {
-		return 0, err
+	var raw [32]byte
+	copy(raw[:], decoded)
+	for i := range decoded {
+		decoded[i] = 0
 	}
-	committed = true
-	return int(affected), nil
+	key := newWBOfficialKey(raw)
+	*cache = wbKeyState{Key: key, LoadedAt: time.Now()}
+	return key, nil
 }
 
-func remapLegacySessionsVSCDB(dbPath, sourceUID, targetUID, backupDir string) (int, error) {
-	if err := rejectSymlink(dbPath); err != nil {
-		return 0, err
-	}
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(dbPath)+"?_busy_timeout=5000")
-	if err != nil {
-		return 0, err
-	}
-	defer db.Close()
-
-	rows, err := db.Query("SELECT key, CAST(value AS TEXT) FROM ItemTable WHERE key LIKE 'session:%'")
-	if err != nil {
-		return 0, nil
-	}
-	type pair struct{ k, v string }
-	var updates []pair
-	for rows.Next() {
-		var k, v string
-		if rows.Scan(&k, &v) != nil {
-			continue
-		}
-		var obj map[string]any
-		if json.Unmarshal([]byte(v), &obj) != nil || obj == nil {
-			continue
-		}
-		if uid, _ := obj["userId"].(string); uid == sourceUID {
-			obj["userId"] = targetUID
-			if enc, mErr := json.Marshal(obj); mErr == nil {
-				updates = append(updates, pair{k: k, v: string(enc)})
-			}
-		}
-	}
-	_ = rows.Close()
-	if len(updates) == 0 {
-		return 0, nil
-	}
-	if err = copyAndVerifyBackup(dbPath, filepath.Join(backupDir, filepath.Base(dbPath))); err != nil {
-		return 0, err
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		return 0, err
-	}
-	for _, u := range updates {
-		if _, err = tx.Exec("UPDATE ItemTable SET value = ? WHERE key = ?", u.v, u.k); err != nil {
-			_ = tx.Rollback()
-			return 0, err
-		}
-	}
-	if err = tx.Commit(); err != nil {
-		return 0, err
-	}
-	return len(updates), nil
+func (p *Plugin) invalidateOfficialKey(partition string) {
+	p.wbKeyMu.Lock()
+	cache := p.keyCachePtr(partition)
+	cache.Key.Zeroize()
+	cache.Key, cache.LoadedAt = nil, time.Time{}
+	p.wbKeyMu.Unlock()
 }

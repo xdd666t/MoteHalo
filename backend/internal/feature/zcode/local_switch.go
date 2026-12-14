@@ -553,25 +553,37 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		InstallKind:     exe.InstallKind,
 		ActiveAccountID: activeID,
 	}
-	if hostenv.FileExistsRegular(credsPath) {
-		if rawMap, err := readJSONMapFile(credsPath); err == nil {
-			if pl, creds, err := p.readAccountFromCredentialsMap(rawMap, credsPath, p.defaultSettingsPath()); err == nil {
-				for _, a := range accs {
-					apl := decodePayload(a)
-					if apl.AuthMode != AuthModeOAuth || apl.Provider != pl.Provider {
-						continue
-					}
-					ac := p.openCredentials(a)
-					if ac.ZCodeJWTToken == creds.ZCodeJWTToken || (ac.AccessToken != "" && ac.AccessToken == creds.AccessToken) {
-						st.ActiveAccountID = a.ID
-						st.ActiveLabel = spi.NonEmptyOr(a.DisplayName, a.Identity)
-						st.DiskMatched = true
-						return st, a.ID
-					}
-				}
-			}
-		}
+	if matched, ok := p.matchDiskOAuthAccount(credsPath, accs); ok {
+		st.ActiveAccountID = matched.ID
+		st.ActiveLabel = spi.NonEmptyOr(matched.DisplayName, matched.Identity)
+		st.DiskMatched = true
+		return st, matched.ID
 	}
 	return st, activeID
+}
+
+func (p *Plugin) matchDiskOAuthAccount(credsPath string, accs []spi.StoredAccount) (spi.StoredAccount, bool) {
+	if !hostenv.FileExistsRegular(credsPath) {
+		return spi.StoredAccount{}, false
+	}
+	rawMap, err := readJSONMapFile(credsPath)
+	if err != nil {
+		return spi.StoredAccount{}, false
+	}
+	pl, creds, err := p.readAccountFromCredentialsMap(rawMap, credsPath, p.defaultSettingsPath())
+	if err != nil {
+		return spi.StoredAccount{}, false
+	}
+	for _, a := range accs {
+		apl := decodePayload(a)
+		if apl.AuthMode != AuthModeOAuth || apl.Provider != pl.Provider {
+			continue
+		}
+		ac := p.openCredentials(a)
+		if ac.ZCodeJWTToken == creds.ZCodeJWTToken || (ac.AccessToken != "" && ac.AccessToken == creds.AccessToken) {
+			return a, true
+		}
+	}
+	return spi.StoredAccount{}, false
 }
 

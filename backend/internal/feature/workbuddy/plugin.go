@@ -14,6 +14,7 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
+	"mote/backend/internal/feature/workbuddy/codec"
 )
 
 type Plugin struct {
@@ -130,31 +131,37 @@ func (p *Plugin) resolveExecutableForPartition(customPaths map[string]string, pa
 		}
 	}
 	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		exeName := spec.ExeNames[0]
-		var cands []string
-		for _, dirName := range spec.InstallDirs {
-			cands = append(cands,
-				filepath.Join(local, "Programs", dirName, exeName),
-				filepath.Join(local, dirName, exeName),
-			)
-		}
-		if !p.svc.Host.IsolatedHost() {
-			for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-				if pf := os.Getenv(envKey); pf != "" {
-					for _, dirName := range spec.InstallDirs {
-						cands = append(cands, filepath.Join(pf, dirName, exeName))
-					}
-				}
-			}
-		}
-		for _, c := range cands {
-			if hostenv.FileExistsRegular(c) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
-			}
+		if found := p.findWindowsExecutable(spec); found != "" {
+			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
+}
+
+func (p *Plugin) findWindowsExecutable(spec wbPartitionSpec) string {
+	local := p.svc.Host.LocalAppDir()
+	exeName := spec.ExeNames[0]
+	var cands []string
+	for _, dirName := range spec.InstallDirs {
+		cands = append(cands, filepath.Join(local, "Programs", dirName, exeName), filepath.Join(local, dirName, exeName))
+	}
+	if !p.svc.Host.IsolatedHost() {
+		for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
+			pf := os.Getenv(envKey)
+			if pf == "" {
+				continue
+			}
+			for _, dirName := range spec.InstallDirs {
+				cands = append(cands, filepath.Join(pf, dirName, exeName))
+			}
+		}
+	}
+	for _, c := range cands {
+		if hostenv.FileExistsRegular(c) {
+			return c
+		}
+	}
+	return ""
 }
 
 func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.ExecutableTarget {
@@ -285,143 +292,17 @@ func (p *Plugin) DedupeImportKey(cmd spi.UpsertAccountCmd) string {
 
 // ClaimImportItem 认领 cockpit-tools / JSON 导出的 WorkBuddy 账号（保留 auth_raw / profile_raw / quota_raw / 签到与标签）。
 func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAccountCmd, bool, error) {
-	hintLow := strings.ToLower(strings.TrimSpace(hint))
-	isWBHint := hintLow == PlatformID || strings.Contains(hintLow, "workbuddy")
-
-	authRawObj, _ := raw["auth_raw"].(map[string]any)
-	if authRawObj == nil {
-		authRawObj, _ = raw["auth"].(map[string]any)
-	}
-	if authRawObj == nil {
-		if rawStr := hostenv.FirstString(raw, "authRaw"); rawStr != "" {
-			_ = json.Unmarshal([]byte(rawStr), &authRawObj)
-		}
-	}
-	profileRawObj, _ := raw["profile_raw"].(map[string]any)
-	if profileRawObj == nil {
-		profileRawObj, _ = raw["account"].(map[string]any)
-	}
-	if profileRawObj == nil {
-		if rawStr := hostenv.FirstString(raw, "profileRaw"); rawStr != "" {
-			_ = json.Unmarshal([]byte(rawStr), &profileRawObj)
-		}
-	}
-	quotaRawObj, _ := raw["quota_raw"].(map[string]any)
-
-	tok := hostenv.FirstString(raw, "access_token", "accessToken", "token")
-	if tok == "" && authRawObj != nil {
-		tok = hostenv.FirstString(authRawObj, "accessToken", "access_token")
-	}
-	if tok == "" && isWBHint {
-		tok = hostenv.FirstString(raw, "raw_token")
-	}
-	if tok == "" {
+	item, ok := codec.ParseImportItem(raw, hint)
+	if !ok {
 		return spi.UpsertAccountCmd{}, false, nil
-	}
-	hasWBShape := isWBHint ||
-		hostenv.FirstString(raw, "enterprise_id", "enterpriseId", "domain") == wbDefaultDomain ||
-		quotaRawObj != nil || profileRawObj != nil || authRawObj != nil ||
-		raw["payment_type"] != nil || raw["dosage_notify_code"] != nil || raw["checkin_streak"] != nil
-	if !hasWBShape {
-		return spi.UpsertAccountCmd{}, false, nil
-	}
-
-	uidFromTok, cleanTok := extractWBTokenParts(tok)
-	uid := spi.NonEmptyOr(hostenv.FirstString(raw, "uid"), spi.NonEmptyOr(hostenv.FirstString(profileRawObj, "uid", "id"), uidFromTok))
-	nick := spi.NonEmptyOr(hostenv.FirstString(raw, "nickname", "name", "displayName"), hostenv.FirstString(profileRawObj, "nickname", "label"))
-	email := spi.NonEmptyOr(hostenv.FirstString(raw, "email"), spi.NonEmptyOr(hostenv.FirstString(profileRawObj, "email"), spi.NonEmptyOr(nick, spi.NonEmptyOr(uid, "unknown"))))
-	entID := spi.NonEmptyOr(hostenv.FirstString(raw, "enterprise_id", "enterpriseId"), hostenv.FirstString(profileRawObj, "enterpriseId", "enterprise_id"))
-	entName := spi.NonEmptyOr(hostenv.FirstString(raw, "enterprise_name", "enterpriseName"), hostenv.FirstString(profileRawObj, "enterpriseName", "enterprise_name"))
-	domain := spi.NonEmptyOr(hostenv.FirstString(raw, "domain"), hostenv.FirstString(authRawObj, "domain"))
-	payType := hostenv.FirstString(raw, "payment_type", "paymentType")
-	expAt := parseWBTokenExpiryMs(raw)
-	if expAt == 0 && authRawObj != nil {
-		expAt = parseWBTokenExpiryMs(authRawObj)
-	}
-
-	var checkin *CheckinInfo
-	if streak, hasStreak := hostenv.JSONInt64Field(raw, "checkin_streak", "checkinStreak"); hasStreak || raw["last_checkin_time"] != nil {
-		lastTs, _ := hostenv.JSONInt64Field(raw, "last_checkin_time", "lastCheckinTime")
-		lastMs := hostenv.ParseTimestampMs(lastTs)
-		checkedToday := lastMs > 0 && time.UnixMilli(lastMs).Format("2006-01-02") == time.Now().Format("2006-01-02")
-		var todayCredit int64
-		if rw, ok := raw["checkin_rewards"].(map[string]any); ok {
-			todayCredit, _ = hostenv.JSONInt64Field(rw, "credit", "todayCredit")
-		}
-		checkin = &CheckinInfo{
-			CheckedInToday: checkedToday,
-			Active:         true,
-			StreakDays:     int(streak),
-			TodayCredit:    todayCredit,
-			LastCheckinAt:  lastMs,
-		}
-	}
-
-	rawID := hostenv.FirstString(raw, "id")
-	part := PartitionCN
-	if hintLow == PartitionGlobal || strings.HasPrefix(strings.ToLower(rawID), "workbuddy_ai_") || strings.Contains(strings.ToLower(domain), "workbuddy.ai") {
-		part = PartitionGlobal
-	} else if rawPart := hostenv.FirstString(raw, "partition", "partitionKey"); rawPart != "" {
-		part = NormalizePartition(rawPart)
-	}
-	if !specForPartition(part).IsCN {
-		checkin = nil
-	}
-	pl := Payload{
-		Partition: part,
-		UID: uid, Nickname: nick, EnterpriseID: entID, EnterpriseName: entName,
-		Domain: domain, TokenType: spi.NonEmptyOr(hostenv.FirstString(raw, "token_type", "tokenType"), spi.NonEmptyOr(hostenv.FirstString(authRawObj, "tokenType", "token_type"), "Bearer")),
-		ExpiresAt: expAt, PaymentType: payType, Checkin: checkin,
-	}
-	creds := Credentials{
-		AccessToken:  cleanTok,
-		RefreshToken: spi.NonEmptyOr(hostenv.FirstString(raw, "refresh_token", "refreshToken"), hostenv.FirstString(authRawObj, "refreshToken", "refresh_token")),
-	}
-	if authRawObj != nil {
-		if b, err := json.Marshal(authRawObj); err == nil {
-			creds.AuthRaw = string(b)
-		}
-	}
-	if profileRawObj != nil {
-		if b, err := json.Marshal(profileRawObj); err == nil {
-			creds.ProfileRaw = string(b)
-		}
-	}
-	var quotaRaw json.RawMessage
-	if quotaRawObj != nil {
-		if b, err := json.Marshal(quotaRawObj); err == nil {
-			creds.QuotaRaw = string(b)
-		}
-		if q := buildQuotaFromRaw(quotaRawObj, profileRawObj, payType, time.Now().UnixMilli()); q != nil {
-			quotaRaw = hostenv.MustMarshalJSON(q)
-		}
-	} else if qm, ok := raw["quota"].(map[string]any); ok && len(qm) > 0 {
-		if b, err := json.Marshal(qm); err == nil {
-			var q Quota
-			if json.Unmarshal(b, &q) == nil {
-				quotaRaw = b
-			}
-		}
-	}
-	var refs []string
-	for _, r := range []string{email, uid, hostenv.FirstString(raw, "id")} {
-		if r != "" {
-			refs = append(refs, strings.ToLower(r))
-		}
-	}
-	seed := spi.NonEmptyOr(uid, spi.NonEmptyOr(email, cleanTok))
-	idPrefix := "workbuddy"
-	if part == PartitionGlobal {
-		idPrefix = PartitionGlobal
 	}
 	return spi.UpsertAccountCmd{
-		ID: spi.StableID(idPrefix, seed), Platform: PlatformID, PartitionKey: part, Identity: email, DisplayName: nick,
-		Tags:  hostenv.ExtractStringSlice(raw, "tags"),
-		Notes: hostenv.FirstString(raw, "notes", "note", "account_note"),
-		CredentialsSealed: p.sealCredentials(creds),
-		Payload:           hostenv.MustMarshalJSON(pl),
-		Quota:             quotaRaw,
-		ImportRefKeys:     refs,
+		ID: item.ID, Platform: PlatformID, PartitionKey: item.Partition, Identity: item.Identity,
+		DisplayName: item.DisplayName, Tags: item.Tags, Notes: item.Notes,
+		CredentialsSealed: p.sealCredentials(item.Credentials),
+		Payload:           hostenv.MustMarshalJSON(item.Payload),
+		Quota:             item.Quota,
+		ImportRefKeys:     item.ImportRefKeys,
 	}, true, nil
 }
 

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { MoteTooltip } from "@mote/core-design-system";
 import { MainRouteIds } from "@mote/core-navigation";
-import { RouteGlyph } from "./NavIcons";
+import { RouteGlyph } from "./sidebar/NavIcons";
 import { ShellTestTags } from "./ShellContracts";
 import { formatShellVersion, ShellFooterPixelSpec } from "./ShellSpecs";
 

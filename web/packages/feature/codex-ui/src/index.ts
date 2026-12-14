@@ -3,10 +3,10 @@ import "./generated/traceKeys";
 export * from "./types";
 export * from "./codexHelpers";
 export { CodexIcon } from "./CodexIcon";
-export { CodexAccountCard } from "./CodexAccountCard";
-export { CodexDetailBody } from "./CodexDetailBody";
-export { CodexWakeupDialog, CODEX_WAKEUP_MODEL_PRESETS } from "./CodexWakeupDialog";
-export { CodexWakeupToolbarExtra } from "./CodexWakeupToolbarExtra";
+export { CodexAccountCard } from "./components/CodexAccountCard";
+export { CodexDetailBody } from "./components/CodexDetailBody";
+export { CodexWakeupDialog, CODEX_WAKEUP_MODEL_PRESETS } from "./wakeup/CodexWakeupDialog";
+export { CodexWakeupToolbarExtra } from "./wakeup/CodexWakeupToolbarExtra";
 export { CodexDegradeHost } from "./degrade/CodexDegradeHost";
 export { CodexDegradeToolbarButton } from "./degrade/CodexDegradeToolbarButton";
 export {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ShellTestTags, SideNavItemStatus, type MoteSideNavItem } from "../ShellContracts";
-import { SideNav } from "../SideNav";
+import { SideNav } from "../sidebar/SideNav";
 
 afterEach(() => {
   cleanup();

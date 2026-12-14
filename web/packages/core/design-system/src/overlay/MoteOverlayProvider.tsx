@@ -8,10 +8,10 @@ import {
   type ImperativeDialogEntry,
   type MoteDialogRenderActions,
 } from "./imperativeOverlayStore";
-import { MoteDialogSurface } from "./MoteDialogSurface";
+import { MoteDialogSurface } from "./modal/MoteDialogSurface";
 import { MoteOverlayPortal } from "./MoteOverlayPortal";
 import { MoteToaster } from "./moteToast";
-import { MoteGlobalTooltipHost } from "./MoteTooltip";
+import { MoteGlobalTooltipHost } from "./popover/MoteTooltip";
 import { MoteDismissShieldHost, useRetainedValue } from "./overlayStack";
 
 const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry }> = ({

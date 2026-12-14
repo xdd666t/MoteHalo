@@ -161,18 +161,6 @@ func firstNestedInt64(root map[string]any, paths ...[]string) (int64, bool) {
 }
 
 func parseUserMePayloadAndQuota(requestedUserID string, raw map[string]any) (Payload, Quota) {
-	userID := spi.NonEmptyOr(
-		firstNestedStr(raw, []string{"user", "id"}, []string{"id"}),
-		strings.TrimSpace(requestedUserID),
-	)
-	githubLogin := firstNestedStr(raw,
-		[]string{"user", "github_login"},
-		[]string{"user", "githubLogin"},
-		[]string{"github_login"},
-		[]string{"githubLogin"},
-	)
-	displayName := firstNestedStr(raw, []string{"user", "name"}, []string{"name"})
-	avatarURL := firstNestedStr(raw, []string{"user", "avatar_url"}, []string{"user", "avatarUrl"}, []string{"avatar_url"})
 	planRaw := firstNestedStr(raw,
 		[]string{"plan", "plan_v3"},
 		[]string{"plan", "plan"},
@@ -180,23 +168,36 @@ func parseUserMePayloadAndQuota(requestedUserID string, raw map[string]any) (Pay
 		[]string{"plan"},
 	)
 	overdue, _ := nestedValue(raw, "plan", "has_overdue_invoices").(bool)
-
 	pl := Payload{
-		UserID:             userID,
-		GitHubLogin:        githubLogin,
-		DisplayName:        displayName,
-		AvatarURL:          avatarURL,
+		UserID: spi.NonEmptyOr(
+			firstNestedStr(raw, []string{"user", "id"}, []string{"id"}),
+			strings.TrimSpace(requestedUserID),
+		),
+		GitHubLogin: firstNestedStr(raw,
+			[]string{"user", "github_login"},
+			[]string{"user", "githubLogin"},
+			[]string{"github_login"},
+			[]string{"githubLogin"},
+		),
+		DisplayName:        firstNestedStr(raw, []string{"user", "name"}, []string{"name"}),
+		AvatarURL:          firstNestedStr(raw, []string{"user", "avatar_url"}, []string{"user", "avatarUrl"}, []string{"avatar_url"}),
 		PlanRaw:            planRaw,
 		HasOverdueInvoices: overdue,
 	}
 
 	q := Quota{
-		Plan:      normalizePlanLabel(planRaw),
-		UpdatedAt: time.Now().UnixMilli(),
+		Plan:                 normalizePlanLabel(planRaw),
+		UpdatedAt:            time.Now().UnixMilli(),
+		BillingPeriodStartMs: anyToTimestampMs(nestedValue(raw, "plan", "subscription_period", "started_at")),
+		BillingPeriodEndMs:   anyToTimestampMs(nestedValue(raw, "plan", "subscription_period", "ended_at")),
 	}
-	q.BillingPeriodStartMs = anyToTimestampMs(nestedValue(raw, "plan", "subscription_period", "started_at"))
-	q.BillingPeriodEndMs = anyToTimestampMs(nestedValue(raw, "plan", "subscription_period", "ended_at"))
+	applyZedTokenSpendQuota(raw, &q)
+	applyZedEditPredictionsQuota(raw, &q)
+	finalizeZedRemainingQuota(&q)
+	return pl, q
+}
 
+func applyZedTokenSpendQuota(raw map[string]any, q *Quota) {
 	spendUsed, hasSpendUsed := firstNestedInt64(raw,
 		[]string{"current_usage", "token_spend", "used"},
 		[]string{"token_spend", "used"},
@@ -211,20 +212,23 @@ func parseUserMePayloadAndQuota(requestedUserID string, raw map[string]any) (Pay
 		[]string{"current_usage", "token_spend", "remaining"},
 		[]string{"token_spend", "remaining"},
 	)
-	if hasSpendLimit && spendLimit > 0 {
-		q.HasTokenSpend = true
-		q.TokenSpendUsedCents = spendUsed
-		q.TokenSpendLimitCents = spendLimit
-		if hasSpendRem {
-			q.TokenSpendRemainingCents = spendRem
-		} else if hasSpendUsed {
-			q.TokenSpendRemainingCents = max(0, spendLimit-spendUsed)
-		} else {
-			q.TokenSpendRemainingCents = spendLimit
-		}
-		q.TokenSpendPercent = hostenv.ClampQuotaInt(int(math.Round(float64(q.TokenSpendRemainingCents) / float64(spendLimit) * 100.0)))
+	if !hasSpendLimit || spendLimit <= 0 {
+		return
 	}
+	q.HasTokenSpend = true
+	q.TokenSpendUsedCents = spendUsed
+	q.TokenSpendLimitCents = spendLimit
+	if hasSpendRem {
+		q.TokenSpendRemainingCents = spendRem
+	} else if hasSpendUsed {
+		q.TokenSpendRemainingCents = max(0, spendLimit-spendUsed)
+	} else {
+		q.TokenSpendRemainingCents = spendLimit
+	}
+	q.TokenSpendPercent = hostenv.ClampQuotaInt(int(math.Round(float64(q.TokenSpendRemainingCents) / float64(spendLimit) * 100.0)))
+}
 
+func applyZedEditPredictionsQuota(raw map[string]any, q *Quota) {
 	editUsed, hasEditUsed := firstNestedInt64(raw,
 		[]string{"plan", "usage", "edit_predictions", "used"},
 		[]string{"current_usage", "edit_predictions", "used"},
@@ -239,28 +243,35 @@ func parseUserMePayloadAndQuota(requestedUserID string, raw map[string]any) (Pay
 		[]string{"current_usage", "edit_predictions", "remaining"},
 		[]string{"edit_predictions", "remaining"},
 	)
-	if hasEditUsed || editLimitRaw != "" {
-		q.HasEditPredictions = true
-		q.EditPredictionsUsed = editUsed
-		q.EditPredictionsLimitRaw = editLimitRaw
-		q.EditPredictionsRemainingRaw = editRemRaw
-		if strings.EqualFold(editLimitRaw, "unlimited") {
-			q.EditPredictionsUnlimited = true
-			q.EditPredictionsPercent = 100
-		} else if limF, err := strconv.ParseFloat(editLimitRaw, 64); err == nil && limF > 0 {
-			rem := limF - float64(editUsed)
-			if editRemRaw != "" {
-				if r, rErr := strconv.ParseFloat(editRemRaw, 64); rErr == nil {
-					rem = r
-				}
-			}
-			if rem < 0 {
-				rem = 0
-			}
-			q.EditPredictionsPercent = hostenv.ClampQuotaInt(int(math.Round(rem / limF * 100.0)))
+	if !hasEditUsed && editLimitRaw == "" {
+		return
+	}
+	q.HasEditPredictions = true
+	q.EditPredictionsUsed = editUsed
+	q.EditPredictionsLimitRaw = editLimitRaw
+	q.EditPredictionsRemainingRaw = editRemRaw
+	if strings.EqualFold(editLimitRaw, "unlimited") {
+		q.EditPredictionsUnlimited = true
+		q.EditPredictionsPercent = 100
+		return
+	}
+	limF, err := strconv.ParseFloat(editLimitRaw, 64)
+	if err != nil || limF <= 0 {
+		return
+	}
+	rem := limF - float64(editUsed)
+	if editRemRaw != "" {
+		if r, rErr := strconv.ParseFloat(editRemRaw, 64); rErr == nil {
+			rem = r
 		}
 	}
+	if rem < 0 {
+		rem = 0
+	}
+	q.EditPredictionsPercent = hostenv.ClampQuotaInt(int(math.Round(rem / limF * 100.0)))
+}
 
+func finalizeZedRemainingQuota(q *Quota) {
 	var pcts []int
 	if q.HasTokenSpend {
 		pcts = append(pcts, q.TokenSpendPercent)
@@ -277,13 +288,13 @@ func parseUserMePayloadAndQuota(requestedUserID string, raw map[string]any) (Pay
 		}
 		q.RemainingPercent = minPct
 		q.HasUsage = true
-	} else if q.EditPredictionsUnlimited {
+		return
+	}
+	if q.EditPredictionsUnlimited {
 		q.IsUnlimited = true
 		q.RemainingPercent = 100
 		q.HasUsage = true
 	}
-
-	return pl, q
 }
 
 func (p *Plugin) buildUpsertFromCredentials(ctx context.Context, userID, accessToken, existingID string) (spi.UpsertAccountCmd, error) {

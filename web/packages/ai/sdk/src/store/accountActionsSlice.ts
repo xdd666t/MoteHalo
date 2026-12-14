@@ -37,11 +37,7 @@ type AccountActionsKeys =
   | "upsertTag"
   | "deleteTag";
 
-export function createAccountActionsSlice(
-  backend: BackendClient,
-  set: AISetState,
-  get: AIGetState,
-): Pick<AIStoreState, AccountActionsKeys> {
+function createSnapshotSyncActions(backend: BackendClient, set: AISetState, get: AIGetState) {
   let overviewInFlight: Promise<OverviewSnapshot | null> | null = null;
   const platformInFlight = new Map<string, Promise<PlatformSnapshot | null>>();
 
@@ -64,7 +60,7 @@ export function createAccountActionsSlice(
       return overviewInFlight;
     },
 
-    async loadPlatform(platform, force = false) {
+    async loadPlatform(platform: string, force = false) {
       const key = platform.trim().toLowerCase();
       const existing = platformInFlight.get(key);
       if (existing && !force) return existing;
@@ -103,7 +99,7 @@ export function createAccountActionsSlice(
       }
     },
 
-    async reconcilePlatform(platform) {
+    async reconcilePlatform(platform: string) {
       const key = platform.trim().toLowerCase();
       set({ reconciling: true });
       try {
@@ -114,7 +110,7 @@ export function createAccountActionsSlice(
       }
     },
 
-    async importLocal(platform, target) {
+    async importLocal(platform: string, target?: string) {
       const key = platform.trim().toLowerCase();
       set({ importingPlatform: key });
       try {
@@ -138,7 +134,7 @@ export function createAccountActionsSlice(
       }
     },
 
-    async importTokens(platform, rawText, opts) {
+    importTokens: (async (platform, rawText, opts) => {
       const key = platform.trim().toLowerCase();
       set({ importingPlatform: key || "auto" });
       try {
@@ -162,9 +158,13 @@ export function createAccountActionsSlice(
       } finally {
         set({ importingPlatform: null });
       }
-    },
+    }) satisfies AIStoreState["importTokens"],
+  };
+}
 
-    async switchAccount(opts) {
+function createAccountLifecycleActions(backend: BackendClient, set: AISetState, get: AIGetState) {
+  return {
+    switchAccount: (async (opts) => {
       const key = `${opts.platform.trim().toLowerCase()}:${opts.id}`;
       setAccountBusy(set, opts.id, true);
       set({ busySwitchKey: key });
@@ -177,9 +177,9 @@ export function createAccountActionsSlice(
         setAccountBusy(set, opts.id, false);
         set((s) => (s.busySwitchKey === key ? { busySwitchKey: null } : {}));
       }
-    },
+    }) satisfies AIStoreState["switchAccount"],
 
-    async refreshAccount(platform, id, force = true) {
+    refreshAccount: (async (platform, id, force = true) => {
       const plat = platform.trim().toLowerCase();
       const key = `${plat}:${id}`;
       setAccountBusy(set, id, true);
@@ -191,9 +191,9 @@ export function createAccountActionsSlice(
         setAccountBusy(set, id, false);
         set((s) => (s.busyRefreshKey === key ? { busyRefreshKey: null } : {}));
       }
-    },
+    }) satisfies AIStoreState["refreshAccount"],
 
-    async refreshAll(scope, visibleKeys, force = true) {
+    refreshAll: (async (scope, visibleKeys, force = true) => {
       set({ refreshingAll: true });
       try {
         return await backend.call("ai.refreshAll", {
@@ -205,21 +205,21 @@ export function createAccountActionsSlice(
         set({ refreshingAll: false });
         throw err;
       }
-    },
+    }) satisfies AIStoreState["refreshAll"],
 
-    cancelTask: async (taskId) => {
+    cancelTask: (async (taskId) => {
       if (taskId) await backend.call("ai.cancelTask", { taskId });
-    },
+    }) satisfies AIStoreState["cancelTask"],
 
-    async refreshActiveOnForeground(scope) {
+    refreshActiveOnForeground: (async (scope) => {
       return await backend.call("ai.refreshActiveOnForeground", { scope });
-    },
+    }) satisfies AIStoreState["refreshActiveOnForeground"],
 
-    async recomputeLiveQuota(platform) {
+    recomputeLiveQuota: (async (platform) => {
       return await backend.call("ai.recomputeLiveQuota", { platform });
-    },
+    }) satisfies AIStoreState["recomputeLiveQuota"],
 
-    async batchRefresh(platform, ids, force = true) {
+    batchRefresh: (async (platform, ids, force = true) => {
       set({ batchBusy: true });
       try {
         return await backend.call("ai.batchRefresh", {
@@ -231,24 +231,24 @@ export function createAccountActionsSlice(
         set({ batchBusy: false });
         throw err;
       }
-    },
+    }) satisfies AIStoreState["batchRefresh"],
 
-    async deleteAccounts(platform, ids) {
+    deleteAccounts: (async (platform, ids) => {
       const key = platform.trim().toLowerCase();
       const res = await backend.call("ai.deleteAccounts", { platform: key, ids: [...ids] });
       get().clearSelection(key);
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["deleteAccounts"],
 
-    async reorderAccounts(platform, orderedIds) {
+    reorderAccounts: (async (platform, orderedIds) => {
       const res = await backend.call("ai.reorderAccounts", {
         platform: platform.trim().toLowerCase(),
         orderedIds: [...orderedIds],
       });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["reorderAccounts"],
 
-    async updateAccountMeta(platform, id, patch) {
+    updateAccountMeta: (async (platform, id, patch) => {
       const res = await backend.call("ai.updateAccountMeta", {
         platform: platform.trim().toLowerCase(),
         id,
@@ -257,9 +257,9 @@ export function createAccountActionsSlice(
         notes: patch.notes,
       });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["updateAccountMeta"],
 
-    async batchUpdateTags(platform, ids, tags, mode) {
+    batchUpdateTags: (async (platform, ids, tags, mode) => {
       const res = await backend.call("ai.batchUpdateTags", {
         platform: platform.trim().toLowerCase(),
         ids: [...ids],
@@ -267,33 +267,37 @@ export function createAccountActionsSlice(
         mode,
       });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["batchUpdateTags"],
 
-    async batchAssignGroup(platform, ids, groupId) {
+    batchAssignGroup: (async (platform, ids, groupId) => {
       const res = await backend.call("ai.batchAssignGroup", {
         platform: platform.trim().toLowerCase(),
         ids: [...ids],
         groupId,
       });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["batchAssignGroup"],
+  };
+}
 
-    async stopClient(platform, target) {
+function createClientOAuthAndTaxonActions(backend: BackendClient, set: AISetState) {
+  return {
+    stopClient: (async (platform, target) => {
       const res = await backend.call("ai.stopClient", { platform: platform.trim().toLowerCase(), target });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["stopClient"],
 
-    async launchClient(platform, target) {
+    launchClient: (async (platform, target) => {
       const res = await backend.call("ai.launchClient", { platform: platform.trim().toLowerCase(), target });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["launchClient"],
 
-    async restartClient(platform, target) {
+    restartClient: (async (platform, target) => {
       const res = await backend.call("ai.restartClient", { platform: platform.trim().toLowerCase(), target });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["restartClient"],
 
-    async startOAuth(platform, opts) {
+    startOAuth: (async (platform, opts) => {
       const key = platform.trim().toLowerCase();
       const res = await backend.call("ai.startOAuth", {
         platform: key,
@@ -313,17 +317,17 @@ export function createAccountActionsSlice(
         });
       }
       return res;
-    },
+    }) satisfies AIStoreState["startOAuth"],
 
-    async submitOAuthCallback(platform, loginId, callbackUrl) {
+    submitOAuthCallback: (async (platform, loginId, callbackUrl) => {
       await backend.call("ai.submitOAuthCallback", {
         platform: platform.trim().toLowerCase(),
         loginId,
         callbackUrl,
       });
-    },
+    }) satisfies AIStoreState["submitOAuthCallback"],
 
-    async cancelOAuth(loginId) {
+    cancelOAuth: (async (loginId) => {
       await backend.call("ai.cancelOAuth", { loginId });
       set((s) => {
         const nextPlatforms = { ...s.platforms };
@@ -343,13 +347,13 @@ export function createAccountActionsSlice(
           platforms: touched ? nextPlatforms : s.platforms,
         };
       });
-    },
+    }) satisfies AIStoreState["cancelOAuth"],
 
-    async getCheckinStatus(platform, id) {
+    getCheckinStatus: (async (platform, id) => {
       return await backend.call("ai.getCheckinStatus", { platform: platform.trim().toLowerCase(), id });
-    },
+    }) satisfies AIStoreState["getCheckinStatus"],
 
-    async performCheckin(platform, id) {
+    performCheckin: (async (platform, id) => {
       const plat = platform.trim().toLowerCase();
       const key = `${plat}:${id}`;
       setAccountBusy(set, id, true);
@@ -362,9 +366,9 @@ export function createAccountActionsSlice(
         setAccountBusy(set, id, false);
         set((s) => (s.busyCheckinId === key ? { busyCheckinId: null } : {}));
       }
-    },
+    }) satisfies AIStoreState["performCheckin"],
 
-    async performCheckinAll(platform, trigger = "manual") {
+    performCheckinAll: (async (platform, trigger = "manual") => {
       set({ batchBusy: true });
       try {
         const res = await backend.call("ai.performCheckinAll", {
@@ -376,26 +380,38 @@ export function createAccountActionsSlice(
       } finally {
         set({ batchBusy: false });
       }
-    },
+    }) satisfies AIStoreState["performCheckinAll"],
 
-    async upsertGroup(platform, name, id) {
+    upsertGroup: (async (platform, name, id) => {
       const res = await backend.call("ai.upsertGroup", { platform: platform.trim().toLowerCase(), id, name });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["upsertGroup"],
 
-    async deleteGroup(platform, id) {
+    deleteGroup: (async (platform, id) => {
       const res = await backend.call("ai.deleteGroup", { platform: platform.trim().toLowerCase(), id });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["deleteGroup"],
 
-    async upsertTag(platform, name, id) {
+    upsertTag: (async (platform, name, id) => {
       const res = await backend.call("ai.upsertTag", { platform: platform.trim().toLowerCase(), id, name });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["upsertTag"],
 
-    async deleteTag(platform, id) {
+    deleteTag: (async (platform, id) => {
       const res = await backend.call("ai.deleteTag", { platform: platform.trim().toLowerCase(), id });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["deleteTag"],
+  };
+}
+
+export function createAccountActionsSlice(
+  backend: BackendClient,
+  set: AISetState,
+  get: AIGetState,
+): Pick<AIStoreState, AccountActionsKeys> {
+  return {
+    ...createSnapshotSyncActions(backend, set, get),
+    ...createAccountLifecycleActions(backend, set, get),
+    ...createClientOAuthAndTaxonActions(backend, set),
   };
 }

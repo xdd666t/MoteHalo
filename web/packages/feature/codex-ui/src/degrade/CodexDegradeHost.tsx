@@ -3,8 +3,8 @@ import { Loader2, Minus, ShieldCheck, X } from "lucide-react";
 import { useAppEnvironment, useTraceBool, useTraceString } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
 import { useAIStore, usePlatformSnapshot } from "@mote/ai-sdk";
-import { isCliInstallBusy } from "../CodexWakeupEngineSection";
-import { isCodexWakeupEligible } from "../CodexWakeupDialog";
+import { isCliInstallBusy } from "../wakeup/CodexWakeupEngineSection";
+import { isCodexWakeupEligible } from "../wakeup/CodexWakeupDialog";
 import { CODEXTraceKeys } from "../generated/traceKeys";
 import {
   isCodexDegradeRunning,
@@ -14,11 +14,11 @@ import {
   type CodexQuota,
   type CodexSettings,
 } from "../types";
-import { findDegradeBenchmark } from "./benchmarks";
+import { findDegradeBenchmark } from "./engine/benchmarks";
 import { CodexDegradeFloatingPill } from "./CodexDegradeFloatingPill";
-import { CodexDegradeHistoryTab } from "./CodexDegradeHistoryTab";
-import { CodexDegradeResultsTab } from "./CodexDegradeResultsTab";
-import { CodexDegradeSetupTab } from "./CodexDegradeSetupTab";
+import { CodexDegradeHistoryTab } from "./tabs/CodexDegradeHistoryTab";
+import { CodexDegradeResultsTab } from "./tabs/CodexDegradeResultsTab";
+import { CodexDegradeSetupTab } from "./tabs/CodexDegradeSetupTab";
 import {
   cancelDegradeBatch,
   dismissDegradeBatch,

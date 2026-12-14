@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"mote/backend/internal/ai/automation/safety"
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/store"
@@ -557,7 +558,7 @@ func BenchmarkKeyLevelSQLiteSnapshot_vs_FullFile(b *testing.B) {
 		SecretVault: vault,
 		CredStore:   hostenv.NewMemoryCredentialStore(),
 	}
-	safety := NewSwitchSafety(repo, env)
+	safety := safety.NewSwitchSafety(repo, env)
 
 	dbPath := filepath.Join(dir, "state.vscdb")
 	big := strings.Repeat("X", 2*1024*1024) // 2MB state.vscdb 模拟

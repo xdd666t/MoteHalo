@@ -69,19 +69,7 @@ func extractWindsurfQuota(resp map[string]any, nowMs int64) (Quota, string, stri
 	if resp == nil {
 		return q, "", ""
 	}
-	userStatus, _ := resp["userStatus"].(map[string]any)
-	if userStatus == nil {
-		userStatus = resp
-	}
-	planStatus, _ := userStatus["planStatus"].(map[string]any)
-	if planStatus == nil {
-		planStatus, _ = resp["planStatus"].(map[string]any)
-	}
-	planInfo, _ := planStatus["planInfo"].(map[string]any)
-	if planInfo == nil {
-		planInfo, _ = resp["planInfo"].(map[string]any)
-	}
-
+	userStatus, planStatus, planInfo := resolveWindsurfStatusMaps(resp)
 	email := hostenv.FirstString(userStatus, "email")
 	name := hostenv.FirstString(userStatus, "name")
 	q.PlanName = hostenv.FirstString(planInfo, "planName", "teamsTier", "plan_name")
@@ -89,107 +77,120 @@ func extractWindsurfQuota(resp map[string]any, nowMs int64) (Quota, string, stri
 		q.PlanName = hostenv.FirstString(planStatus, "planName", "plan_name")
 	}
 
-	pickNum := func(m map[string]any, keys ...string) (float64, bool) {
-		if m == nil {
-			return 0, false
-		}
-		for _, k := range keys {
-			if v, ok := hostenv.AnyFloat(m[k]); ok {
-				return v, true
-			}
-		}
-		return 0, false
-	}
-
-	// Windsurf credits are commonly returned in hundredths (e.g., 50000 = 500 credits) or direct credits.
-	// Normalize each (avail, used) pair with a single shared divisor so avail=50000, used=1500 becomes 500 vs 15 instead of 500 vs 1500.
-	normalizeCreditPair := func(avail, used float64) (float64, float64) {
-		if avail >= 10000 || used >= 10000 {
-			return avail / 100.0, used / 100.0
-		}
-		return avail, used
-	}
-
-	// Windsurf API: availablePromptCredits == monthlyPromptCredits (total quota, NOT remaining).
-	// Prefer planInfo.monthlyPromptCredits when present, fallback to planStatus.availablePromptCredits.
-	monthlyPrompt, hasMonthlyPrompt := pickNum(planInfo, "monthlyPromptCredits", "monthly_prompt_credits")
-	availPrompt, hasAvailPrompt := pickNum(planStatus, "availablePromptCredits", "available_prompt_credits")
-	usedPrompt, hasUsedPrompt := pickNum(planStatus, "usedPromptCredits", "used_prompt_credits")
-	rawPromptTotal, hasPromptTotal := monthlyPrompt, hasMonthlyPrompt
-	if !hasPromptTotal || rawPromptTotal <= 0 {
-		if hasAvailPrompt {
-			rawPromptTotal, hasPromptTotal = availPrompt, true
-		}
-	}
-	if hasPromptTotal && (rawPromptTotal > 0 || (hasUsedPrompt && usedPrompt > 0)) {
-		rawUsed := 0.0
-		if hasUsedPrompt {
-			rawUsed = usedPrompt
-		}
-		tot, used := normalizeCreditPair(rawPromptTotal, rawUsed)
-		rem := math.Max(0, tot-used)
-		pct := 0
-		if tot > 0 {
-			pct = hostenv.ClampQuotaInt(int(math.Round(rem / tot * 100)))
-		}
-		q.PromptCredits = CreditBucket{Used: used, Total: tot, Remaining: rem, Percentage: pct, Present: true}
-		q.RemainingPercent = pct
+	if bucket, ok := parseWindsurfCreditBucket(
+		planInfo, planStatus,
+		[]string{"monthlyPromptCredits", "monthly_prompt_credits"},
+		[]string{"availablePromptCredits", "available_prompt_credits"},
+		[]string{"usedPromptCredits", "used_prompt_credits"},
+	); ok {
+		q.PromptCredits = bucket
+		q.RemainingPercent = bucket.Percentage
 		q.HasUsage = true
 	}
 
-	monthlyFlex, hasMonthlyFlex := pickNum(planInfo, "monthlyFlexCredits", "monthly_flex_credits")
-	availFlex, hasAvailFlex := pickNum(planStatus,
-		"availableFlexCredits", "available_flex_credits",
-		"flexCreditsAvailable", "flex_credits_available",
-		"availableFlowCredits", "available_flow_credits",
-		"availableAddOnCredits", "available_add_on_credits",
-		"availableTopUpCredits", "available_top_up_credits",
-	)
-	usedFlex, hasUsedFlex := pickNum(planStatus,
-		"usedFlexCredits", "used_flex_credits",
-		"usedFlowCredits", "used_flow_credits",
-		"usedAddOnCredits", "used_add_on_credits",
-	)
-	rawFlexTotal, hasFlexTotal := monthlyFlex, hasMonthlyFlex
-	if !hasFlexTotal || rawFlexTotal <= 0 {
-		if hasAvailFlex {
-			rawFlexTotal, hasFlexTotal = availFlex, true
-		}
-	}
-	if hasFlexTotal && (rawFlexTotal > 0 || (hasUsedFlex && usedFlex > 0)) {
-		rawUsed := 0.0
-		if hasUsedFlex {
-			rawUsed = usedFlex
-		}
-		tot, used := normalizeCreditPair(rawFlexTotal, rawUsed)
-		rem := math.Max(0, tot-used)
-		pct := 0
-		if tot > 0 {
-			pct = hostenv.ClampQuotaInt(int(math.Round(rem / tot * 100)))
-		}
-		q.AddOnCredits = CreditBucket{Used: used, Total: tot, Remaining: rem, Percentage: pct, Present: true}
+	if bucket, ok := parseWindsurfCreditBucket(
+		planInfo, planStatus,
+		[]string{"monthlyFlexCredits", "monthly_flex_credits"},
+		[]string{
+			"availableFlexCredits", "available_flex_credits",
+			"flexCreditsAvailable", "flex_credits_available",
+			"availableFlowCredits", "available_flow_credits",
+			"availableAddOnCredits", "available_add_on_credits",
+			"availableTopUpCredits", "available_top_up_credits",
+		},
+		[]string{
+			"usedFlexCredits", "used_flex_credits",
+			"usedFlowCredits", "used_flow_credits",
+			"usedAddOnCredits", "used_add_on_credits",
+		},
+	); ok {
+		q.AddOnCredits = bucket
 		if !q.HasUsage {
-			q.RemainingPercent = pct
+			q.RemainingPercent = bucket.Percentage
 			q.HasUsage = true
 		}
 	}
 
-	if planStatus != nil {
-		for _, k := range []string{"planEnd", "plan_end", "resetAt", "reset_at"} {
-			if raw, ok := planStatus[k]; ok && raw != nil {
-				if obj, isObj := raw.(map[string]any); isObj {
-					if sec, okSec := hostenv.JSONInt64Field(obj, "seconds"); okSec && sec > 0 {
-						q.ResetAtMs = sec * 1000
-						break
-					}
-				} else if ts := hostenv.ParseTimestampMs(raw); ts > 0 {
-					q.ResetAtMs = ts
-					break
-				}
-			}
+	q.ResetAtMs = extractWindsurfResetAtMs(planStatus)
+	return q, email, name
+}
+
+func resolveWindsurfStatusMaps(resp map[string]any) (userStatus, planStatus, planInfo map[string]any) {
+	userStatus, _ = resp["userStatus"].(map[string]any)
+	if userStatus == nil {
+		userStatus = resp
+	}
+	planStatus, _ = userStatus["planStatus"].(map[string]any)
+	if planStatus == nil {
+		planStatus, _ = resp["planStatus"].(map[string]any)
+	}
+	planInfo, _ = planStatus["planInfo"].(map[string]any)
+	if planInfo == nil {
+		planInfo, _ = resp["planInfo"].(map[string]any)
+	}
+	return userStatus, planStatus, planInfo
+}
+
+func pickWindsurfNum(m map[string]any, keys ...string) (float64, bool) {
+	if m == nil {
+		return 0, false
+	}
+	for _, k := range keys {
+		if v, ok := hostenv.AnyFloat(m[k]); ok {
+			return v, true
 		}
 	}
-	return q, email, name
+	return 0, false
+}
+
+// parseWindsurfCreditBucket normalizes a (total, used) credit pair using a shared divisor (hundredths vs direct).
+func parseWindsurfCreditBucket(planInfo, planStatus map[string]any, monthlyKeys, availKeys, usedKeys []string) (CreditBucket, bool) {
+	monthly, hasMonthly := pickWindsurfNum(planInfo, monthlyKeys...)
+	avail, hasAvail := pickWindsurfNum(planStatus, availKeys...)
+	usedRaw, hasUsed := pickWindsurfNum(planStatus, usedKeys...)
+	rawTotal, hasTotal := monthly, hasMonthly
+	if (!hasTotal || rawTotal <= 0) && hasAvail {
+		rawTotal, hasTotal = avail, true
+	}
+	if !hasTotal || (rawTotal <= 0 && (!hasUsed || usedRaw <= 0)) {
+		return CreditBucket{}, false
+	}
+	rawUsed := 0.0
+	if hasUsed {
+		rawUsed = usedRaw
+	}
+	tot, used := rawTotal, rawUsed
+	if tot >= 10000 || used >= 10000 {
+		tot, used = tot/100.0, used/100.0
+	}
+	rem := math.Max(0, tot-used)
+	pct := 0
+	if tot > 0 {
+		pct = hostenv.ClampQuotaInt(int(math.Round(rem / tot * 100)))
+	}
+	return CreditBucket{Used: used, Total: tot, Remaining: rem, Percentage: pct, Present: true}, true
+}
+
+func extractWindsurfResetAtMs(planStatus map[string]any) int64 {
+	if planStatus == nil {
+		return 0
+	}
+	for _, k := range []string{"planEnd", "plan_end", "resetAt", "reset_at"} {
+		raw, ok := planStatus[k]
+		if !ok || raw == nil {
+			continue
+		}
+		if obj, isObj := raw.(map[string]any); isObj {
+			if sec, okSec := hostenv.JSONInt64Field(obj, "seconds"); okSec && sec > 0 {
+				return sec * 1000
+			}
+			continue
+		}
+		if ts := hostenv.ParseTimestampMs(raw); ts > 0 {
+			return ts
+		}
+	}
+	return 0
 }
 
 func makeAccountID(seed string) string {

@@ -39,29 +39,28 @@ type DirStat struct {
 	Lines int    `json:"lines"`
 }
 
-// BaselineDebtSummary 汇总当前棘轮基线中尚待清零的存量技术债数量。
-type BaselineDebtSummary struct {
-	GoLongFuncs     int `json:"goLongFuncs"`
-	GoDeepNesting   int `json:"goDeepNesting"`
-	WebLongComps    int `json:"webLongComponents"`
-	WebLongFuncs    int `json:"webLongFuncs"`
-	WebDeepNesting  int `json:"webDeepNesting"`
-	WebAsUnknown    int `json:"webAsUnknown"`
-	OverBudgetPkgs  int `json:"overBudgetPkgs"`
-	WebLegacyFiles  int `json:"webLegacyFiles"`
+// QualityGateSummary 汇总当前零豁免质量硬门禁各维度的实时越线数。
+type QualityGateSummary struct {
+	GoLongFuncs    int `json:"goLongFuncs"`
+	GoDeepNesting  int `json:"goDeepNesting"`
+	WebLongComps   int `json:"webLongComponents"`
+	WebLongFuncs   int `json:"webLongFuncs"`
+	WebDeepNesting int `json:"webDeepNesting"`
+	WebAsUnknown   int `json:"webAsUnknown"`
+	OverBudgetPkgs int `json:"overBudgetPkgs"`
 }
 
 // Summary 为体检报告顶层摘要。
 type Summary struct {
-	GitAvailable       bool                `json:"gitAvailable"`
-	ProdFileCount      int                 `json:"prodFileCount"`
-	ProdLines          int                 `json:"prodLines"`
-	HotspotCount       int                 `json:"hotspotCount"`
-	OverBudgetPkgCount int                 `json:"overBudgetPkgCount"`
-	DumpingGroundCount int                 `json:"dumpingGroundCount"`
-	WebCycleCount      int                 `json:"webCycleCount"`
-	HardNestingCount   int                 `json:"hardNestingCount"`
-	BaselineDebt       BaselineDebtSummary `json:"baselineDebt"`
+	GitAvailable       bool               `json:"gitAvailable"`
+	ProdFileCount      int                `json:"prodFileCount"`
+	ProdLines          int                `json:"prodLines"`
+	HotspotCount       int                `json:"hotspotCount"`
+	OverBudgetPkgCount int                `json:"overBudgetPkgCount"`
+	DumpingGroundCount int                `json:"dumpingGroundCount"`
+	WebCycleCount      int                `json:"webCycleCount"`
+	HardNestingCount   int                `json:"hardNestingCount"`
+	QualityGates       QualityGateSummary `json:"qualityGates"`
 }
 
 // Report 为 `mote-cli arch audit` 的只读诊断报告。
@@ -109,7 +108,15 @@ func Analyze(repoRoot string, opts Options) Report {
 	hotspots := buildHotspots(prodFiles, allNesting, churnByRel, opts.Top)
 	allBudgets := quality.ScanAllDirectoryBudgets(repoRoot)
 	pkgViolations, dumpingGrounds := classifyDirectoryRisks(allBudgets)
-	debt := loadBaselineDebtSummary(repoRoot)
+	gateSummary := QualityGateSummary{
+		GoLongFuncs:    len(goScan.LongFuncs),
+		GoDeepNesting:  len(goScan.DeepNesting),
+		WebLongComps:   len(tsRep.Components),
+		WebLongFuncs:   len(tsRep.Functions),
+		WebDeepNesting: len(tsRep.Nesting),
+		WebAsUnknown:   len(tsRep.AsUnknown),
+		OverBudgetPkgs: len(pkgViolations),
+	}
 
 	topNest := allNesting
 	if len(topNest) > opts.Top {
@@ -126,7 +133,7 @@ func Analyze(repoRoot string, opts Options) Report {
 			DumpingGroundCount: len(dumpingGrounds),
 			WebCycleCount:      len(tsRep.Cycles),
 			HardNestingCount:   hardNestCount,
-			BaselineDebt:       debt,
+			QualityGates:       gateSummary,
 		},
 		Hotspots:       hotspots,
 		DumpingGrounds: dumpingGrounds,
@@ -311,23 +318,6 @@ func classifyDirectoryRisks(all map[string]quality.PkgBudget) (pkgViolations, du
 	return pkgViolations, dumpingGrounds
 }
 
-func loadBaselineDebtSummary(repoRoot string) BaselineDebtSummary {
-	var s BaselineDebtSummary
-	if q, ok := quality.LoadQualityBaseline(repoRoot); ok {
-		s.GoLongFuncs = len(q.GoFuncLineAllowances)
-		s.GoDeepNesting = len(q.GoNestingAllowances)
-		s.WebLongComps = len(q.WebComponentLineAllowances)
-		s.WebLongFuncs = len(q.WebFuncLineAllowances)
-		s.WebDeepNesting = len(q.WebNestingAllowances)
-		s.WebAsUnknown = len(q.WebAsUnknownAllowances)
-		s.OverBudgetPkgs = len(q.PkgBudgetAllowances)
-	}
-	if l, ok := quality.LoadLineBaseline(repoRoot); ok {
-		s.WebLegacyFiles = len(l.LegacyAllowances)
-	}
-	return s
-}
-
 func printHumanReport(rep Report) {
 	s := rep.Summary
 	win := "不可用（降级静态画像）"
@@ -338,9 +328,9 @@ func printHumanReport(rep Report) {
 	fmt.Printf("生产源码: %d 文件 (%d 行) | Git 窗口: %s\n", s.ProdFileCount, s.ProdLines, win)
 	fmt.Printf("风险摘要: 热点 %d | 膨胀包 %d | 垃圾袋目录 %d | Web循环依赖 %d | 深嵌套(>4层) %d\n",
 		s.HotspotCount, s.OverBudgetPkgCount, s.DumpingGroundCount, s.WebCycleCount, s.HardNestingCount)
-	d := s.BaselineDebt
-	fmt.Printf("基线存量债: Go长函数=%d | Go深嵌套=%d | Web长组件=%d | Web长函数=%d | Web深嵌套=%d | Web强转=%d | 超限目录=%d | Web超限文件=%d\n",
-		d.GoLongFuncs, d.GoDeepNesting, d.WebLongComps, d.WebLongFuncs, d.WebDeepNesting, d.WebAsUnknown, d.OverBudgetPkgs, d.WebLegacyFiles)
+	g := s.QualityGates
+	fmt.Printf("硬门禁越线: Go长函数=%d | Go深嵌套=%d | Web长组件=%d | Web长函数=%d | Web深嵌套=%d | Web强转=%d | 超限目录=%d\n",
+		g.GoLongFuncs, g.GoDeepNesting, g.WebLongComps, g.WebLongFuncs, g.WebDeepNesting, g.WebAsUnknown, g.OverBudgetPkgs)
 
 	if len(rep.Hotspots) > 0 {
 		fmt.Printf("\n[高变更 × 高体量风险热点 Top %d]\n", len(rep.Hotspots))
@@ -382,5 +372,5 @@ func printHumanReport(rep Report) {
 	}
 	fmt.Println("\n[园丁清淤建议]")
 	fmt.Println("  1. 优先聚焦 Top 3 高风险热点，逐域做「深浅模块与删除测试」诊断；")
-	fmt.Println("  2. 拆解完成后立即执行 `go -C backend run ./cmd/mote-cli arch tighten-ratchet` 焊死清债成果。")
+	fmt.Println("  2. 拆解完成后执行 `go -C backend run ./cmd/mote-cli arch check` 验证零豁免硬门禁全部通过。")
 }

@@ -167,72 +167,82 @@ func anySliceToMaps(arr []any) []map[string]any {
 	return out
 }
 
-func (s *Service) parseCockpitConfigGroups(cfg map[string]any, pv *pendingPreview) {
-	extractGroupList := func(platformID string, raw any) {
-		arr, ok := raw.([]any)
+func extractCockpitGroupMemberKeys(raw any) []string {
+	refs, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+	var keys []string
+	for _, rEl := range refs {
+		rm, ok := rEl.(map[string]any)
 		if !ok {
-			return
+			continue
 		}
-		for _, el := range arr {
-			gm, ok := el.(map[string]any)
-			if !ok {
-				continue
+		for _, cand := range []string{
+			hostenv.FirstString(rm, "email"),
+			hostenv.FirstString(rm, "uid"),
+			hostenv.FirstString(rm, "userId", "user_id"),
+			hostenv.FirstString(rm, "accountId", "account_id"),
+			hostenv.FirstString(rm, "id"),
+		} {
+			if cand != "" {
+				keys = append(keys, strings.ToLower(cand))
 			}
-			name := hostenv.FirstString(gm, "name")
-			if name == "" {
-				continue
-			}
-			var keys []string
-			if refs, ok := gm["accountRefs"].([]any); ok {
-				for _, rEl := range refs {
-					rm, ok := rEl.(map[string]any)
-					if !ok {
-						continue
-					}
-					for _, cand := range []string{
-						hostenv.FirstString(rm, "email"),
-						hostenv.FirstString(rm, "uid"),
-						hostenv.FirstString(rm, "userId", "user_id"),
-						hostenv.FirstString(rm, "accountId", "account_id"),
-						hostenv.FirstString(rm, "id"),
-					} {
-						if cand != "" {
-							keys = append(keys, strings.ToLower(cand))
-						}
-					}
-				}
-			}
-			pv.Groups = append(pv.Groups, pendingImportGroup{
-				Platform:   platformID,
-				Name:       name,
-				MemberKeys: keys,
-			})
 		}
 	}
+	return keys
+}
 
+func appendCockpitGroups(platformID string, raw any, pv *pendingPreview) {
+	arr, ok := raw.([]any)
+	if !ok {
+		return
+	}
+	for _, el := range arr {
+		gm, ok := el.(map[string]any)
+		if !ok {
+			continue
+		}
+		name := hostenv.FirstString(gm, "name")
+		if name == "" {
+			continue
+		}
+		pv.Groups = append(pv.Groups, pendingImportGroup{
+			Platform:   platformID,
+			Name:       name,
+			MemberKeys: extractCockpitGroupMemberKeys(gm["accountRefs"]),
+		})
+	}
+}
+
+func (s *Service) parseCockpitConfigGroups(cfg map[string]any, pv *pendingPreview) {
 	// 插件声明的顶层配置分组键（零平台硬编码）
 	for _, plug := range s.host.AllPlugins() {
-		if cc := spi.ResolveCapabilities(plug).Transfer.CockpitImport; cc != nil {
-			pid := plug.Descriptor().ID
-			for _, cfgKey := range cc.CockpitGroupConfigKeys() {
-				if raw, exists := cfg[cfgKey]; exists {
-					extractGroupList(pid, raw)
-				}
+		cc := spi.ResolveCapabilities(plug).Transfer.CockpitImport
+		if cc == nil {
+			continue
+		}
+		pid := plug.Descriptor().ID
+		for _, cfgKey := range cc.CockpitGroupConfigKeys() {
+			if raw, exists := cfg[cfgKey]; exists {
+				appendCockpitGroups(pid, raw, pv)
 			}
 		}
 	}
 
 	// 通用 platform_account_groups 动态映射
-	if pGroups, ok := cfg["platform_account_groups"].(map[string]any); ok {
-		keys := make([]string, 0, len(pGroups))
-		for k := range pGroups {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if plug, ok := s.resolvePluginByHint(k); ok {
-				extractGroupList(plug.Descriptor().ID, pGroups[k])
-			}
+	pGroups, ok := cfg["platform_account_groups"].(map[string]any)
+	if !ok {
+		return
+	}
+	keys := make([]string, 0, len(pGroups))
+	for k := range pGroups {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if plug, ok := s.resolvePluginByHint(k); ok {
+			appendCockpitGroups(plug.Descriptor().ID, pGroups[k], pv)
 		}
 	}
 }

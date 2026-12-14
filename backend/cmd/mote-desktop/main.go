@@ -22,106 +22,205 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/platform"
 	"mote/backend/internal/desktophost"
+	"mote/backend/internal/desktophost/staticfs"
 	"mote/backend/internal/desktophost/taskbar"
+	desktopupdater "mote/backend/internal/desktophost/updater"
 )
 
-func main() {
-	platform.ApplyProcessRuntimeHygiene()
-	var (
-		listenAddr         = flag.String("addr", "127.0.0.1:18180", "本地无头 IPC 监听地址")
-		dataRoot           = flag.String("data-dir", "", "自定义本地数据目录")
-		staticDir          = flag.String("static-dir", "", "前端静态产物目录 (web/dist)")
-		noWindow           = flag.Bool("no-window", false, "仅无头后台启动（不挂载 WebView）")
-		silent             = flag.Bool("silent", false, "静默后台自启进入托盘")
-		startup            = flag.Bool("startup", false, "开机自启静默拉起")
-		smokeVerify        = flag.Bool("smoke-verify", false, "执行启动->卸载WebView->健康核对->优雅退出的打包自检")
-		devOpenIPC         = flag.Bool("dev-no-token", false, "本地浏览器开发联调模式（免会话 Token）")
-		unlockTarget       = flag.String("unlock", "", "直接打开独立文件解除占用弹窗并扫描指定路径")
-		elevatedUnlockerOp = flag.String("elevated-unlocker-op", "", "按需单次 UAC 提权执行受控解锁任务文件后立即退出")
-	)
+type desktopFlags struct {
+	listenAddr         string
+	dataRoot           string
+	staticDir          string
+	noWindow           bool
+	silent             bool
+	startup            bool
+	smokeVerify        bool
+	devOpenIPC         bool
+	unlockTarget       string
+	elevatedUnlockerOp string
+}
+
+type desktopHosts struct {
+	wv      *desktophost.WebViewManager
+	taskbar *taskbar.TaskbarOverlayManager
+	popover *desktophost.TaskbarPopoverManager
+	unlocker *desktophost.UnlockerWindowManager
+	usage   *desktophost.UsageWindowManager
+	oauth   *desktophost.OAuthWebViewManager
+}
+
+func parseDesktopFlags() desktopFlags {
+	var f desktopFlags
+	flag.StringVar(&f.listenAddr, "addr", "127.0.0.1:18180", "本地无头 IPC 监听地址")
+	flag.StringVar(&f.dataRoot, "data-dir", "", "自定义本地数据目录")
+	flag.StringVar(&f.staticDir, "static-dir", "", "前端静态产物目录 (web/dist)")
+	flag.BoolVar(&f.noWindow, "no-window", false, "仅无头后台启动（不挂载 WebView）")
+	flag.BoolVar(&f.silent, "silent", false, "静默后台自启进入托盘")
+	flag.BoolVar(&f.startup, "startup", false, "开机自启静默拉起")
+	flag.BoolVar(&f.smokeVerify, "smoke-verify", false, "执行启动->卸载WebView->健康核对->优雅退出的打包自检")
+	flag.BoolVar(&f.devOpenIPC, "dev-no-token", false, "本地浏览器开发联调模式（免会话 Token）")
+	flag.StringVar(&f.unlockTarget, "unlock", "", "直接打开独立文件解除占用弹窗并扫描指定路径")
+	flag.StringVar(&f.elevatedUnlockerOp, "elevated-unlocker-op", "", "按需单次 UAC 提权执行受控解锁任务文件后立即退出")
 	flag.Parse()
+	return f
+}
 
-	if *elevatedUnlockerOp != "" {
-		if err := background.ExecuteElevatedUnlockerJobFile(*elevatedUnlockerOp); err != nil {
-			fmt.Fprintf(os.Stderr, "执行按需提权解锁任务失败: %v\n", err)
-			os.Exit(1)
+func acquireSingleInstanceOrWake(app *mygo.Application, dataDir string, flags desktopFlags, explicitSilent, wasOpenedAtLogin bool) bool {
+	if flags.smokeVerify || flags.noWindow {
+		return true
+	}
+	if flags.unlockTarget != "" {
+		if desktopipc.TryWakeWithAction(dataDir, contract.WakeAction{Action: "unlock", TargetPath: flags.unlockTarget}) {
+			return false
 		}
-		return
+		return app.RequestSingleInstanceLock()
 	}
-
-	debug.SetGCPercent(50)
-	debug.SetMemoryLimit(256 * 1024 * 1024)
-
-	app := mygo.App
-	app.SetName("Mote")
-	app.SetVersion(foundation.AppVersion())
-
-	wasOpenedAtLogin := app.WasOpenedAtLogin()
-	explicitSilent := *silent || *startup || *noWindow || desktophost.HasSilentLaunchArg(os.Args[1:])
-	launchUnlockerOnly := *unlockTarget != ""
-
-	paths, err := foundation.ResolveAppPaths(*dataRoot)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "初始化 Mote 本地目录失败: %v\n", err)
-		os.Exit(1)
-	}
-
-	if !*smokeVerify && !*noWindow {
-		if launchUnlockerOnly {
-			if desktopipc.TryWakeWithAction(paths.DataDir, contract.WakeAction{
-				Action:     "unlock",
-				TargetPath: *unlockTarget,
-			}) || !app.RequestSingleInstanceLock() {
-				return
-			}
-		} else if explicitSilent || wasOpenedAtLogin {
-			if desktopipc.IsInstanceAlive(paths.DataDir) || !app.RequestSingleInstanceLock() {
-				return
-			}
-		} else {
-			if desktopipc.TryWakeInstance(paths.DataDir) || !app.RequestSingleInstanceLock() {
-				return
-			}
+	if explicitSilent || wasOpenedAtLogin {
+		if desktopipc.IsInstanceAlive(dataDir) {
+			return false
 		}
+		return app.RequestSingleInstanceLock()
 	}
+	if desktopipc.TryWakeInstance(dataDir) {
+		return false
+	}
+	return app.RequestSingleInstanceLock()
+}
 
-	if !*smokeVerify {
-		desktophost.CleanupStaleUpdateDirs()
+func newDesktopHosts(runtimeDir string, headless bool) desktopHosts {
+	return desktopHosts{
+		wv:       desktophost.NewWebViewManager(runtimeDir, headless),
+		taskbar:  taskbar.NewTaskbarOverlayManager(headless),
+		popover:  desktophost.NewTaskbarPopoverManager(headless),
+		unlocker: desktophost.NewUnlockerWindowManager(headless),
+		usage:    desktophost.NewUsageWindowManager(headless),
+		oauth:    desktophost.NewOAuthWebViewManager(headless),
 	}
-	desktophost.InstallDesktopNetworkHooks()
+}
 
-	wvManager := desktophost.NewWebViewManager(paths.RuntimeDir, *noWindow || *smokeVerify)
-	taskbarMgr := taskbar.NewTaskbarOverlayManager(*noWindow || *smokeVerify)
-	taskbarPopoverMgr := desktophost.NewTaskbarPopoverManager(*noWindow || *smokeVerify)
-	unlockerWinMgr := desktophost.NewUnlockerWindowManager(*noWindow || *smokeVerify)
-	usageWinMgr := desktophost.NewUsageWindowManager(*noWindow || *smokeVerify)
-	oauthWinMgr := desktophost.NewOAuthWebViewManager(*noWindow || *smokeVerify)
-	var trayCtrl atomic.Pointer[desktophost.TrayController]
-	var exitCoord atomic.Pointer[desktophost.ExitCoordinator]
-	const gracefulExitTimeout = 2 * time.Second
-	pinnedStaticFS, staticErr := resolveStaticFS(*staticDir)
-	if staticErr != nil && !(*noWindow || *smokeVerify) {
-		fmt.Fprintf(os.Stderr, "未找到前端构建产物: %v\n", staticErr)
-		os.Exit(1)
-	}
-	var staticFS fs.FS
-	if pinnedStaticFS != nil {
-		staticFS = pinnedStaticFS
-	}
+func wireDesktopLifecycle(
+	app *mygo.Application,
+	graph *background.RuntimeGraph,
+	hosts desktopHosts,
+	trayCtrl *atomic.Pointer[desktophost.TrayController],
+	exitCoord *atomic.Pointer[desktophost.ExitCoordinator],
+	embeddedReady bool,
+	unsubMyGo func(),
+	gracefulExitTimeout time.Duration,
+) *desktophost.ExitCoordinator {
+	hosts.wv.SetWindowStateChangedCallback(func() {
+		graph.RPCServer.Broadcast("host.windowState", graph.WindowStatus())
+	})
+	coordinator := desktophost.NewExitCoordinator(desktophost.ExitHooks{
+		CloseTray: func() {
+			if tc := trayCtrl.Load(); tc != nil {
+				tc.Close()
+			}
+		},
+		CloseTaskbar: hosts.taskbar.Close,
+		CloseWindows: func() {
+			_ = hosts.wv.UnloadWindowToBackground()
+			hosts.popover.ClosePopover()
+			hosts.unlocker.CloseUnlocker()
+			hosts.usage.CloseUsageWindow()
+			hosts.oauth.CloseAll()
+		},
+		UnsubscribeIPC:  unsubMyGo,
+		ShutdownBackend: func(ctx context.Context) { _ = graph.Shutdown(ctx) },
+		QuitLoop:        app.Quit,
+	})
+	exitCoord.Store(coordinator)
+	hosts.wv.SetUseEmbeddedFrontend(embeddedReady)
+	hosts.popover.SetUseEmbeddedFrontend(embeddedReady)
+	hosts.popover.SetVisibilityChangedCallback(func(visible bool) {
+		graph.RPCServer.Broadcast("host.popoverVisibility", map[string]any{"visible": visible})
+	})
+	hosts.unlocker.SetUseEmbeddedFrontend(embeddedReady)
+	hosts.unlocker.SetTargetUpdatedCallback(graph.SysToolsRuntime.NotifyUnlockerTarget)
+	hosts.usage.SetUseEmbeddedFrontend(embeddedReady)
+	hosts.usage.SetTargetUpdatedCallback(graph.AIRuntime.NotifyUsageWindowTarget)
+	hosts.wv.SetCloseHandler(func() error {
+		closeToTray := graph.SettingsRuntime.Snapshot().Settings.Behavior.CloseToTray
+		if desktophost.DecideWindowCloseAction(closeToTray, graph.HasActiveBackgroundWork()) == desktophost.CloseActionExitAll {
+			go coordinator.BeginExit(gracefulExitTimeout)
+			return nil
+		}
+		return graph.UnloadWebToBackground()
+	})
+	return coordinator
+}
 
-	sessionToken := desktopipc.GenerateSessionToken()
+func handleDesktopAppReady(
+	app *mygo.Application,
+	graph *background.RuntimeGraph,
+	hosts desktopHosts,
+	coordinator *desktophost.ExitCoordinator,
+	trayCtrl *atomic.Pointer[desktophost.TrayController],
+	flags desktopFlags,
+	explicitSilent, wasOpenedAtLogin bool,
+	gracefulExitTimeout time.Duration,
+) {
+	desktophost.ConfigureMacOSAppMenu()
+	_ = app.Dock.SetIcon(foundation.BuildAppIconPNG(256))
+	app.OnActivate(func(hasVisibleWindows bool) {
+		if !hasVisibleWindows {
+			_ = graph.ReattachWebWindow()
+		}
+	})
+	trayCallbacks := desktophost.TrayCallbacks{
+		OnShowWindow:    func() { _ = graph.ReattachWebWindow() },
+		OnFeatureAction: func(actionID string) { _ = graph.HandleTrayAction(context.Background(), actionID) },
+		OnCheckUpdate: func() {
+			_ = graph.ReattachWebWindow()
+			_, _ = graph.UpdaterRuntime.CheckAndPrepareUpdate(context.Background(), true)
+		},
+		OnExitApp: func() { coordinator.BeginExit(gracefulExitTimeout) },
+	}
+	tc := desktophost.NewTrayController(nil, trayCallbacks)
+	trayCtrl.Store(tc)
+	hosts.taskbar.AttachSharedTrayController(tc)
+	tc.ScheduleUpdate(graph.TrayContribution())
+	desktophost.StartSystemTrayWithRetry(tc, trayCallbacks, wasOpenedAtLogin || explicitSilent)
+	graph.NotifyDesktopNativeReady()
+	settingsSnap := graph.SettingsRuntime.ReconcileStartupOnLaunch(context.Background())
+	desktophost.ApplyMacOSDockVisibility(settingsSnap.Settings.Behavior.HideDockIcon)
+	graph.SettingsRuntime.SetOnHideDockIconChanged(desktophost.ApplyMacOSDockVisibility)
+	silentStart := desktophost.ShouldStartSilently(
+		explicitSilent, flags.noWindow, wasOpenedAtLogin,
+		settingsSnap.Settings.Behavior.StartMinimizedToTray, os.Args[1:],
+	)
+	if flags.unlockTarget != "" {
+		_ = graph.UnloadWebToBackground()
+		_ = graph.SysToolsRuntime.OpenUnlockerWindow(flags.unlockTarget)
+	} else if !silentStart {
+		_ = hosts.wv.OpenWindow(graph.RPCServer.BaseURL())
+	} else {
+		_ = graph.UnloadWebToBackground()
+	}
+}
+
+func buildRuntimeGraph(
+	app *mygo.Application,
+	flags desktopFlags,
+	staticFS fs.FS,
+	pinnedStaticFS *staticfs.PinnedStaticFS,
+	hosts desktopHosts,
+	trayCtrl *atomic.Pointer[desktophost.TrayController],
+	exitCoord *atomic.Pointer[desktophost.ExitCoordinator],
+	gracefulExitTimeout time.Duration,
+) (*background.RuntimeGraph, error) {
 	graph, err := background.NewRuntimeGraph(background.Config{
-		CustomDataRoot:      *dataRoot,
-		ListenAddr:          *listenAddr,
-		SessionToken:        sessionToken,
-		RequireToken:        !*smokeVerify && !*devOpenIPC,
-		StaticFS:            staticFS,
-		WindowHost:          wvManager,
-		TaskbarMonitorHost:  taskbarMgr,
-		TaskbarPopoverHost:  taskbarPopoverMgr,
-		FileUnlockerHost:   unlockerWinMgr,
-		UsageWindowHost:    usageWinMgr,
-		OAuthWebViewHost:   oauthWinMgr,
+		CustomDataRoot:     flags.dataRoot,
+		ListenAddr:         flags.listenAddr,
+		SessionToken:       desktopipc.GenerateSessionToken(),
+		RequireToken:       !flags.smokeVerify && !flags.devOpenIPC,
+		StaticFS:           staticFS,
+		WindowHost:         hosts.wv,
+		TaskbarMonitorHost: hosts.taskbar,
+		TaskbarPopoverHost: hosts.popover,
+		FileUnlockerHost:   hosts.unlocker,
+		UsageWindowHost:    hosts.usage,
+		OAuthWebViewHost:   hosts.oauth,
 		OnTrayUpdated: func(contrib contract.TrayContribution) {
 			if tc := trayCtrl.Load(); tc != nil {
 				tc.ScheduleUpdate(contrib)
@@ -136,73 +235,118 @@ func main() {
 		},
 	})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "启动 Mote 运行时失败: %v\n", err)
-		os.Exit(1)
+		return nil, err
 	}
-	if !*smokeVerify {
+	if !flags.smokeVerify {
 		var beforeUpdateInstall func()
 		if pinnedStaticFS != nil {
-			beforeUpdateInstall = func() {
-				_ = pinnedStaticFS.Freeze()
-			}
+			beforeUpdateInstall = func() { _ = pinnedStaticFS.Freeze() }
 		}
-		graph.UpdaterRuntime.SetDesktopUpdateProvider(desktophost.NewMyGoUpdateProvider(func() string {
+		graph.UpdaterRuntime.SetDesktopUpdateProvider(desktopupdater.NewMyGoUpdateProvider(func() string {
 			return graph.SettingsRuntime.Snapshot().Settings.Behavior.DownloadMirrorPrefix
 		}, beforeUpdateInstall))
 	}
+	return graph, nil
+}
 
-	if *noWindow && !*smokeVerify {
+func registerDesktopAppCallbacks(
+	app *mygo.Application,
+	graph *background.RuntimeGraph,
+	hosts desktopHosts,
+	coordinator *desktophost.ExitCoordinator,
+	trayCtrl *atomic.Pointer[desktophost.TrayController],
+	flags desktopFlags,
+	explicitSilent, wasOpenedAtLogin bool,
+	gracefulExitTimeout time.Duration,
+	runSmokeVerify func(),
+) {
+	app.OnSecondInstance(func(args []string, _ string) {
+		if target := extractUnlockArg(args); target != "" {
+			_ = graph.SysToolsRuntime.OpenUnlockerWindow(target)
+			return
+		}
+		if !desktophost.ShouldStartSilently(false, false, false, true, args) {
+			_ = graph.ReattachWebWindow()
+		}
+	})
+	app.OnOpenURL(func(rawURL string) {
+		if trimmed := strings.TrimSpace(rawURL); trimmed != "" {
+			_ = graph.ReattachWebWindow()
+			graph.RPCServer.Broadcast("host.openURL", map[string]any{"url": trimmed})
+		}
+	})
+	app.OnWindowAllClosed(func() {})
+	app.WhenReady(func() {
+		if flags.smokeVerify {
+			runSmokeVerify()
+			app.Quit()
+			return
+		}
+		handleDesktopAppReady(app, graph, hosts, coordinator, trayCtrl, flags, explicitSilent, wasOpenedAtLogin, gracefulExitTimeout)
+	})
+	app.OnWillQuit(func(_ *mygo.QuitEvent) { coordinator.OnWillQuit(gracefulExitTimeout) })
+}
+
+func main() {
+	platform.ApplyProcessRuntimeHygiene()
+	flags := parseDesktopFlags()
+	if flags.elevatedUnlockerOp != "" {
+		if err := background.ExecuteElevatedUnlockerJobFile(flags.elevatedUnlockerOp); err != nil {
+			fmt.Fprintf(os.Stderr, "执行按需提权解锁任务失败: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(256 * 1024 * 1024)
+
+	app := mygo.App
+	app.SetName("Mote")
+	app.SetVersion(foundation.AppVersion())
+
+	wasOpenedAtLogin := app.WasOpenedAtLogin()
+	explicitSilent := flags.silent || flags.startup || flags.noWindow || desktophost.HasSilentLaunchArg(os.Args[1:])
+	paths, err := foundation.ResolveAppPaths(flags.dataRoot)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "初始化 Mote 本地目录失败: %v\n", err)
+		os.Exit(1)
+	}
+	if !acquireSingleInstanceOrWake(app, paths.DataDir, flags, explicitSilent, wasOpenedAtLogin) {
+		return
+	}
+	if !flags.smokeVerify {
+		desktopupdater.CleanupStaleUpdateDirs()
+	}
+	desktopupdater.InstallDesktopNetworkHooks()
+
+	headless := flags.noWindow || flags.smokeVerify
+	hosts := newDesktopHosts(paths.RuntimeDir, headless)
+	var trayCtrl atomic.Pointer[desktophost.TrayController]
+	var exitCoord atomic.Pointer[desktophost.ExitCoordinator]
+	const gracefulExitTimeout = 2 * time.Second
+	pinnedStaticFS, staticErr := resolveStaticFS(flags.staticDir)
+	if staticErr != nil && !headless {
+		fmt.Fprintf(os.Stderr, "未找到前端构建产物: %v\n", staticErr)
+		os.Exit(1)
+	}
+	var staticFS fs.FS
+	if pinnedStaticFS != nil {
+		staticFS = pinnedStaticFS
+	}
+
+	graph, err := buildRuntimeGraph(app, flags, staticFS, pinnedStaticFS, hosts, &trayCtrl, &exitCoord, gracefulExitTimeout)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "启动 Mote 运行时失败: %v\n", err)
+		os.Exit(1)
+	}
+	if flags.noWindow && !flags.smokeVerify {
 		fmt.Printf("Mote Headless Backend running at %s (PID=%d)\n", graph.RPCServer.BaseURL(), os.Getpid())
 		select {}
 	}
 
-	wvManager.SetWindowStateChangedCallback(func() {
-		graph.RPCServer.Broadcast("host.windowState", graph.WindowStatus())
-	})
-
 	embeddedReady, unsubMyGo := desktophost.BindMyGoIPC(graph.RPCServer, staticFS)
 	defer unsubMyGo()
-	coordinator := desktophost.NewExitCoordinator(desktophost.ExitHooks{
-		CloseTray: func() {
-			if tc := trayCtrl.Load(); tc != nil {
-				tc.Close()
-			}
-		},
-		CloseTaskbar: taskbarMgr.Close,
-		CloseWindows: func() {
-			_ = wvManager.UnloadWindowToBackground()
-			taskbarPopoverMgr.ClosePopover()
-			unlockerWinMgr.CloseUnlocker()
-			usageWinMgr.CloseUsageWindow()
-			oauthWinMgr.CloseAll()
-		},
-		UnsubscribeIPC: unsubMyGo,
-		ShutdownBackend: func(ctx context.Context) {
-			_ = graph.Shutdown(ctx)
-		},
-		QuitLoop: app.Quit,
-	})
-	exitCoord.Store(coordinator)
-	wvManager.SetUseEmbeddedFrontend(embeddedReady)
-	taskbarPopoverMgr.SetUseEmbeddedFrontend(embeddedReady)
-	taskbarPopoverMgr.SetVisibilityChangedCallback(func(visible bool) {
-		graph.RPCServer.Broadcast("host.popoverVisibility", map[string]any{"visible": visible})
-	})
-	unlockerWinMgr.SetUseEmbeddedFrontend(embeddedReady)
-	unlockerWinMgr.SetTargetUpdatedCallback(graph.SysToolsRuntime.NotifyUnlockerTarget)
-	usageWinMgr.SetUseEmbeddedFrontend(embeddedReady)
-	usageWinMgr.SetTargetUpdatedCallback(graph.AIRuntime.NotifyUsageWindowTarget)
-
-	wvManager.SetCloseHandler(func() error {
-		closeToTray := graph.SettingsRuntime.Snapshot().Settings.Behavior.CloseToTray
-		action := desktophost.DecideWindowCloseAction(closeToTray, graph.HasActiveBackgroundWork())
-		if action == desktophost.CloseActionExitAll {
-			go coordinator.BeginExit(gracefulExitTimeout)
-			return nil
-		}
-		return graph.UnloadWebToBackground()
-	})
-
+	coordinator := wireDesktopLifecycle(app, graph, hosts, &trayCtrl, &exitCoord, embeddedReady, unsubMyGo, gracefulExitTimeout)
 	runSmokeVerify := func() {
 		_ = graph.UnloadWebToBackground()
 		raw, _ := json.Marshal(graph.BuildSmokeSnapshot())
@@ -211,90 +355,11 @@ func main() {
 		defer cancel()
 		_ = graph.Shutdown(ctx)
 	}
-
-	if *smokeVerify && shouldBypassDesktopLoopForSmokeVerify(runtime.GOOS, os.Getenv("DISPLAY"), os.Getenv("WAYLAND_DISPLAY")) {
+	if flags.smokeVerify && shouldBypassDesktopLoopForSmokeVerify(runtime.GOOS, os.Getenv("DISPLAY"), os.Getenv("WAYLAND_DISPLAY")) {
 		runSmokeVerify()
 		return
 	}
-
-	app.OnSecondInstance(func(args []string, _ string) {
-		if target := extractUnlockArg(args); target != "" {
-			_ = graph.SysToolsRuntime.OpenUnlockerWindow(target)
-			return
-		}
-		if desktophost.ShouldStartSilently(false, false, false, true, args) {
-			return
-		}
-		_ = graph.ReattachWebWindow()
-	})
-	app.OnOpenURL(func(rawURL string) {
-		trimmed := strings.TrimSpace(rawURL)
-		if trimmed == "" {
-			return
-		}
-		_ = graph.ReattachWebWindow()
-		graph.RPCServer.Broadcast("host.openURL", map[string]any{"url": trimmed})
-	})
-	app.OnWindowAllClosed(func() {})
-
-	app.WhenReady(func() {
-		if *smokeVerify {
-			runSmokeVerify()
-			app.Quit()
-			return
-		}
-
-		desktophost.ConfigureMacOSAppMenu()
-		_ = app.Dock.SetIcon(foundation.BuildAppIconPNG(256))
-		app.OnActivate(func(hasVisibleWindows bool) {
-			if !hasVisibleWindows {
-				_ = graph.ReattachWebWindow()
-			}
-		})
-		trayCallbacks := desktophost.TrayCallbacks{
-			OnShowWindow: func() { _ = graph.ReattachWebWindow() },
-			OnFeatureAction: func(actionID string) {
-				_ = graph.HandleTrayAction(context.Background(), actionID)
-			},
-			OnCheckUpdate: func() {
-				_ = graph.ReattachWebWindow()
-				_, _ = graph.UpdaterRuntime.CheckAndPrepareUpdate(context.Background(), true)
-			},
-			OnExitApp: func() {
-				coordinator.BeginExit(gracefulExitTimeout)
-			},
-		}
-		tc := desktophost.NewTrayController(nil, trayCallbacks)
-		trayCtrl.Store(tc)
-		taskbarMgr.AttachSharedTrayController(tc)
-		tc.ScheduleUpdate(graph.TrayContribution())
-		desktophost.StartSystemTrayWithRetry(tc, trayCallbacks, wasOpenedAtLogin || explicitSilent)
-		graph.NotifyDesktopNativeReady()
-		settingsSnap := graph.SettingsRuntime.ReconcileStartupOnLaunch(context.Background())
-		desktophost.ApplyMacOSDockVisibility(settingsSnap.Settings.Behavior.HideDockIcon)
-		graph.SettingsRuntime.SetOnHideDockIconChanged(desktophost.ApplyMacOSDockVisibility)
-		silentStart := desktophost.ShouldStartSilently(
-			explicitSilent,
-			*noWindow,
-			wasOpenedAtLogin,
-			settingsSnap.Settings.Behavior.StartMinimizedToTray,
-			os.Args[1:],
-		)
-
-		if launchUnlockerOnly {
-			_ = graph.UnloadWebToBackground()
-			_ = graph.SysToolsRuntime.OpenUnlockerWindow(*unlockTarget)
-		} else if !silentStart {
-			_ = wvManager.OpenWindow(graph.RPCServer.BaseURL())
-		} else {
-			_ = graph.UnloadWebToBackground()
-		}
-	})
-
-	app.OnWillQuit(func(_ *mygo.QuitEvent) {
-		coordinator.OnWillQuit(gracefulExitTimeout)
-	})
-
+	registerDesktopAppCallbacks(app, graph, hosts, coordinator, &trayCtrl, flags, explicitSilent, wasOpenedAtLogin, gracefulExitTimeout, runSmokeVerify)
 	if err = app.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "Mote 运行时异常退出: %v\n", err)
 		os.Exit(1)
@@ -337,13 +402,13 @@ func staticFSCandidates(customDir, exePath string) []string {
 	return candidates
 }
 
-func resolveStaticFS(customDir string) (*desktophost.PinnedStaticFS, error) {
+func resolveStaticFS(customDir string) (*staticfs.PinnedStaticFS, error) {
 	exePath, _ := os.Executable()
 	candidates := staticFSCandidates(customDir, exePath)
 	for _, dir := range candidates {
 		indexPath := filepath.Join(dir, "index.html")
 		if info, err := os.Stat(indexPath); err == nil && !info.IsDir() {
-			return desktophost.NewPinnedStaticFS(dir), nil
+			return staticfs.NewPinnedStaticFS(dir), nil
 		}
 	}
 	return nil, fmt.Errorf("未找到 index.html，已检查: %v", candidates)

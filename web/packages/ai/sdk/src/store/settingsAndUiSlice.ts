@@ -33,93 +33,93 @@ type SettingsAndUiKeys =
   | "clearProgress"
   | "clearCheckinProgress";
 
-export function createSettingsAndUiSlice(
-  backend: BackendClient,
-  set: AISetState,
-  get: AIGetState,
-): Pick<AIStoreState, SettingsAndUiKeys> {
+function createPlatformSettingsActions(backend: BackendClient, set: AISetState, get: AIGetState) {
   return {
-    async updateGlobalSettings(next) {
+    updateGlobalSettings: (async (next) => {
       const saved = await backend.call("ai.updateGlobalSettings", next);
       applyGlobalSettingsToState(set, saved);
       void get().loadOverview();
       return saved;
-    },
+    }) satisfies AIStoreState["updateGlobalSettings"],
 
-    async updatePlatformQuotaStrategy(platform, update) {
+    updatePlatformQuotaStrategy: (async (platform, update) => {
       const saved = await backend.call("ai.updatePlatformQuotaStrategy", {
         platform,
         ...update,
       });
       applyGlobalSettingsToState(set, saved);
       return saved;
-    },
+    }) satisfies AIStoreState["updatePlatformQuotaStrategy"],
 
-    async togglePrivacyMode() {
+    togglePrivacyMode: (async () => {
       const st = get();
       const current = st.overview?.globalSettings ?? Object.values(st.platforms)[0]?.globalSettings;
       if (!current) return false;
       const nextVal = !current.privacyMode;
       await st.updateGlobalSettings({ ...current, privacyMode: nextVal });
       return nextVal;
-    },
+    }) satisfies AIStoreState["togglePrivacyMode"],
 
-    async updatePlatformSettings(platform, settings) {
+    updatePlatformSettings: (async (platform, settings) => {
       const res = await backend.call("ai.updatePlatformSettings", {
         platform: platform.trim().toLowerCase(),
         settings,
       });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["updatePlatformSettings"],
 
-    async dryRunAutoSwitch(platform) {
+    dryRunAutoSwitch: (async (platform) => {
       return await backend.call("ai.dryRunAutoSwitch", { platform: platform.trim().toLowerCase() });
-    },
+    }) satisfies AIStoreState["dryRunAutoSwitch"],
 
-    async setAccountProxy(platform, accountId, binding) {
+    setAccountProxy: (async (platform, accountId, binding) => {
       const res = await backend.call("ai.setAccountProxy", {
         platform: platform.trim().toLowerCase(),
         accountId,
         binding,
       });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["setAccountProxy"],
 
-    async setAccountFingerprint(platform, accountId, profileId) {
+    setAccountFingerprint: (async (platform, accountId, profileId) => {
       const res = await backend.call("ai.setAccountFingerprint", {
         platform: platform.trim().toLowerCase(),
         accountId,
         profileId,
       });
       return applyPlatformSnapshot(set, res);
-    },
+    }) satisfies AIStoreState["setAccountFingerprint"],
+  };
+}
 
-    setViewMode(mode) {
+function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
+  return {
+    setViewMode: ((mode) => {
       set({ viewMode: mode });
-    },
+    }) satisfies AIStoreState["setViewMode"],
 
-    cycleViewMode() {
+    cycleViewMode: (() => {
       const cur = get().viewMode;
       const next: AIViewMode = cur === "grid" ? "compact" : cur === "compact" ? "list" : "grid";
       set({ viewMode: next });
       return next;
-    },
+    }) satisfies AIStoreState["cycleViewMode"],
 
-    setCurrentFirst(enabled) {
+    setCurrentFirst: ((enabled) => {
       set({ currentFirst: enabled });
-    },
+    }) satisfies AIStoreState["setCurrentFirst"],
 
-    setPlatformSubTab(platform, tab) {
+    setPlatformSubTab: ((platform, tab) => {
       const key = platform.trim().toLowerCase();
       set((s) => ({ platformSubTabs: { ...s.platformSubTabs, [key]: tab } }));
-    },
+    }) satisfies AIStoreState["setPlatformSubTab"],
 
-    setTabFilter(platform, filter) {
+    setTabFilter: ((platform, filter) => {
       const key = platform.trim().toLowerCase();
       set((s) => ({ tabFilters: { ...s.tabFilters, [key]: filter } }));
-    },
+    }) satisfies AIStoreState["setTabFilter"],
 
-    resetTabFilter(platform) {
+    resetTabFilter: ((platform) => {
       const key = platform.trim().toLowerCase();
       set((s) => {
         const cur = s.tabFilters[key] ?? DefaultAccountTabFilterState;
@@ -130,9 +130,9 @@ export function createSettingsAndUiSlice(
           },
         };
       });
-    },
+    }) satisfies AIStoreState["resetTabFilter"],
 
-    selectConfigPreset(platform, presetId) {
+    selectConfigPreset: ((platform, presetId) => {
       const key = platform.trim().toLowerCase();
       const st = get();
       const cur = st.tabFilters[key] ?? DefaultAccountTabFilterState;
@@ -142,58 +142,69 @@ export function createSettingsAndUiSlice(
         tabFilters: { ...s.tabFilters, [key]: nextFilter },
       }));
       return nextFilter;
-    },
+    }) satisfies AIStoreState["selectConfigPreset"],
 
-    saveConfigPreset(platform, name, overwriteId) {
+    saveConfigPreset: ((platform, name, overwriteId) => {
       const key = platform.trim().toLowerCase();
       const st = get();
       const cur = st.tabFilters[key] ?? DefaultAccountTabFilterState;
       const next = buildSavedConfigPreset(cur, st.currentFirst, name, overwriteId);
       set((s) => ({ tabFilters: { ...s.tabFilters, [key]: next } }));
       return next;
-    },
+    }) satisfies AIStoreState["saveConfigPreset"],
 
-    deleteConfigPreset(platform, presetId) {
+    deleteConfigPreset: ((platform, presetId) => {
       const key = platform.trim().toLowerCase();
       const cur = get().tabFilters[key] ?? DefaultAccountTabFilterState;
       const next = buildDeletedConfigPreset(cur, presetId);
       set((s) => ({ tabFilters: { ...s.tabFilters, [key]: next } }));
       return next;
-    },
+    }) satisfies AIStoreState["deleteConfigPreset"],
 
-    toggleSelectAccount(platform, id) {
+    toggleSelectAccount: ((platform, id) => {
       const key = platform.trim().toLowerCase();
       set((s) => {
         const cur = s.selectedIds[key] ?? [];
         const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
         return { selectedIds: { ...s.selectedIds, [key]: next } };
       });
-    },
+    }) satisfies AIStoreState["toggleSelectAccount"],
 
-    selectAllAccounts(platform, ids) {
+    selectAllAccounts: ((platform, ids) => {
       const key = platform.trim().toLowerCase();
       set((s) => ({ selectedIds: { ...s.selectedIds, [key]: [...ids] } }));
-    },
+    }) satisfies AIStoreState["selectAllAccounts"],
 
-    clearSelection(platform) {
+    clearSelection: ((platform) => {
       const key = platform.trim().toLowerCase();
       set((s) => ({ selectedIds: { ...s.selectedIds, [key]: [] } }));
-    },
+    }) satisfies AIStoreState["clearSelection"],
 
-    openDialog(dialog) {
+    openDialog: ((dialog) => {
       set({ activeDialog: dialog });
-    },
+    }) satisfies AIStoreState["openDialog"],
 
-    closeDialog() {
+    closeDialog: (() => {
       set({ activeDialog: null });
-    },
+    }) satisfies AIStoreState["closeDialog"],
 
-    clearProgress() {
+    clearProgress: (() => {
       set({ progress: null });
-    },
+    }) satisfies AIStoreState["clearProgress"],
 
-    clearCheckinProgress() {
+    clearCheckinProgress: (() => {
       set({ checkinProgress: null });
-    },
+    }) satisfies AIStoreState["clearCheckinProgress"],
+  };
+}
+
+export function createSettingsAndUiSlice(
+  backend: BackendClient,
+  set: AISetState,
+  get: AIGetState,
+): Pick<AIStoreState, SettingsAndUiKeys> {
+  return {
+    ...createPlatformSettingsActions(backend, set, get),
+    ...createWorkbenchUiActions(set, get),
   };
 }

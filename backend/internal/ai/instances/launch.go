@@ -97,32 +97,10 @@ func (s *Service) Start(ctx context.Context, instanceID string) (spi.ManagedInst
 func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unboundBootstrap bool) (spi.ManagedInstance, error) {
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
-	inst, ok, err := s.repo.GetInstance(ctx, instanceID)
+	inst, ic, err := s.loadStartableInstance(ctx, instanceID)
 	if err != nil {
-		return spi.ManagedInstance{}, err
-	}
-	if !ok {
-		return spi.ManagedInstance{}, fmt.Errorf("未找到多开实例: %s", instanceID)
-	}
-	_, ic, err := s.instanceCapable(inst.Platform)
-	if err != nil {
-		return spi.ManagedInstance{}, err
-	}
-	if err = s.checkProfilePath(inst); err != nil {
 		return inst, err
 	}
-	if s.ResolveLivePID(inst) != 0 {
-		return s.AnnotateForView(ctx, inst), errors.New("该实例已在运行，请使用聚焦窗口")
-	}
-	// 确保粘性指纹已生成
-	if fingerprint.NormalizeMode(inst.FingerprintMode) == spi.FingerprintModeAutoIsolated && inst.InlineFingerprint == nil {
-		fp := fingerprint.NewGeneratedProfile(inst.Name+" 独立指纹", inst.Platform)
-		inst.InlineFingerprint = &fp
-		if err = s.repo.SaveInstance(ctx, inst); err != nil {
-			return inst, err
-		}
-	}
-
 	extraArgs := SplitArgsLoose(inst.ExtraArgs)
 	if hasArgPrefix(extraArgs, "--user-data-dir") || hasArgPrefix(extraArgs, "--data-dir") {
 		return inst, errors.New("额外启动参数不能覆盖实例隔离目录")
@@ -139,38 +117,13 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 	if err = os.MkdirAll(launchInst.ProfileDir, 0o700); err != nil {
 		return spi.ManagedInstance{}, fmt.Errorf("准备实例目录失败: %w", err)
 	}
-
-	var boundAcc *spi.StoredAccount
-	if !unboundBootstrap && strings.TrimSpace(launchInst.BindAccountID) != "" {
-		acc, found, loadErr := s.repo.GetAccount(ctx, launchInst.Platform, launchInst.BindAccountID)
-		if loadErr != nil {
-			return inst, loadErr
-		}
-		if !found {
-			return inst, errors.New("绑定账号已不存在")
-		}
-		if ic.ReconcileInstanceWriteback(ctx, launchInst.ProfileDir, acc) {
-			acc, found, loadErr = s.repo.GetAccount(ctx, launchInst.Platform, launchInst.BindAccountID)
-			if loadErr != nil {
-				return inst, loadErr
-			}
-			if !found {
-				return inst, errors.New("回写后绑定账号已不存在")
-			}
-		}
-		boundAcc = &acc
+	boundAcc, err := s.resolveBoundLaunchAccount(ctx, ic, launchInst, unboundBootstrap)
+	if err != nil {
+		return inst, err
 	}
-	fp, _ := s.fp.ResolveEffective(ctx, launchInst)
-	var bridgeURL string
-	startedBridge := false
-	if effProxy.NeedsLocalBridge() {
-		bridgeURL, err = s.proxy.EnsureBridge(launchInst.ID, effProxy)
-		if err != nil {
-			return spi.ManagedInstance{}, fmt.Errorf("启动实例本地代理桥失败: %w", err)
-		}
-		startedBridge = true
-	} else {
-		s.proxy.StopBridge(launchInst.ID)
+	bridgeURL, startedBridge, err := s.setupInstanceProxyBridge(launchInst.ID, effProxy)
+	if err != nil {
+		return spi.ManagedInstance{}, err
 	}
 	launchSucceeded := false
 	defer func() {
@@ -178,7 +131,98 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 			s.proxy.StopBridge(launchInst.ID)
 		}
 	}()
+	spec, err := s.prepareInstanceLaunchSpec(ctx, &inst, launchInst, ic, boundAcc, effProxy, bridgeURL, extraArgs, unboundBootstrap)
+	if err != nil {
+		return spi.ManagedInstance{}, err
+	}
+	if err = ctx.Err(); err != nil {
+		return inst, err
+	}
+	if effProxy != s.proxy.ResolveEffectiveForInstance(ctx, launchInst) {
+		return inst, errors.New("代理配置已变化，请重新预检")
+	}
+	if err = s.spawnAndFinalizeInstance(ctx, &inst, spec, preflight.ProxyProbe); err != nil {
+		return inst, err
+	}
+	launchSucceeded = true
+	return s.AnnotateForView(ctx, inst), nil
+}
 
+func (s *Service) loadStartableInstance(ctx context.Context, instanceID string) (spi.ManagedInstance, spi.InstanceCapable, error) {
+	inst, ok, err := s.repo.GetInstance(ctx, instanceID)
+	if err != nil {
+		return spi.ManagedInstance{}, nil, err
+	}
+	if !ok {
+		return spi.ManagedInstance{}, nil, fmt.Errorf("未找到多开实例: %s", instanceID)
+	}
+	_, ic, err := s.instanceCapable(inst.Platform)
+	if err != nil {
+		return spi.ManagedInstance{}, nil, err
+	}
+	if err = s.checkProfilePath(inst); err != nil {
+		return inst, nil, err
+	}
+	if s.ResolveLivePID(inst) != 0 {
+		return s.AnnotateForView(ctx, inst), nil, errors.New("该实例已在运行，请使用聚焦窗口")
+	}
+	if fingerprint.NormalizeMode(inst.FingerprintMode) == spi.FingerprintModeAutoIsolated && inst.InlineFingerprint == nil {
+		fp := fingerprint.NewGeneratedProfile(inst.Name+" 独立指纹", inst.Platform)
+		inst.InlineFingerprint = &fp
+		if err = s.repo.SaveInstance(ctx, inst); err != nil {
+			return inst, nil, err
+		}
+	}
+	return inst, ic, nil
+}
+
+func (s *Service) resolveBoundLaunchAccount(ctx context.Context, ic spi.InstanceCapable, launchInst spi.ManagedInstance, unboundBootstrap bool) (*spi.StoredAccount, error) {
+	if unboundBootstrap || strings.TrimSpace(launchInst.BindAccountID) == "" {
+		return nil, nil
+	}
+	acc, found, loadErr := s.repo.GetAccount(ctx, launchInst.Platform, launchInst.BindAccountID)
+	if loadErr != nil {
+		return nil, loadErr
+	}
+	if !found {
+		return nil, errors.New("绑定账号已不存在")
+	}
+	if ic.ReconcileInstanceWriteback(ctx, launchInst.ProfileDir, acc) {
+		acc, found, loadErr = s.repo.GetAccount(ctx, launchInst.Platform, launchInst.BindAccountID)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		if !found {
+			return nil, errors.New("回写后绑定账号已不存在")
+		}
+	}
+	return &acc, nil
+}
+
+func (s *Service) setupInstanceProxyBridge(instanceID string, effProxy spi.ResolvedProxySpec) (string, bool, error) {
+	if !effProxy.NeedsLocalBridge() {
+		s.proxy.StopBridge(instanceID)
+		return "", false, nil
+	}
+	bridgeURL, err := s.proxy.EnsureBridge(instanceID, effProxy)
+	if err != nil {
+		return "", false, fmt.Errorf("启动实例本地代理桥失败: %w", err)
+	}
+	return bridgeURL, true, nil
+}
+
+func (s *Service) prepareInstanceLaunchSpec(
+	ctx context.Context,
+	inst *spi.ManagedInstance,
+	launchInst spi.ManagedInstance,
+	ic spi.InstanceCapable,
+	boundAcc *spi.StoredAccount,
+	effProxy spi.ResolvedProxySpec,
+	bridgeURL string,
+	extraArgs []string,
+	unboundBootstrap bool,
+) (spi.InstanceLaunchSpec, error) {
+	fp, _ := s.fp.ResolveEffective(ctx, launchInst)
 	effectiveProxyURL := bridgeURL
 	if effectiveProxyURL == "" && effProxy.Mode == spi.ProxyModeCustom {
 		effectiveProxyURL = effProxy.RawURL()
@@ -190,11 +234,10 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 	if boundAcc != nil && s.proxy != nil {
 		prepCtx = s.proxy.WithAccountProxy(ctx, launchInst.Platform, boundAcc.ID)
 	}
-	// 即便客户端未能拉起，准备阶段也可能已写入凭据。
 	if !inst.ProfilePrepared {
 		inst.ProfilePrepared = true
-		if err = s.repo.SaveInstance(ctx, inst); err != nil {
-			return inst, err
+		if err := s.repo.SaveInstance(ctx, *inst); err != nil {
+			return spi.InstanceLaunchSpec{}, err
 		}
 	}
 	spec, err := ic.PrepareInstanceLaunch(prepCtx, spi.InstanceLaunchPrepReq{
@@ -211,41 +254,46 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 		UnboundBootstrap:  unboundBootstrap,
 	})
 	if err != nil {
-		return spi.ManagedInstance{}, err
+		return spi.InstanceLaunchSpec{}, err
 	}
-
-	// 统一按 ExtensionsMode 与 HostExtensionsDirs 注入 --extensions-dir（零平台硬编码）
-	if launchInst.LaunchMode != "cli" && !spec.UseTerminal && !hasArgPrefix(spec.Args, "--extensions-dir") {
-		if hostExts := ic.HostExtensionsDirs(); len(hostExts) > 0 {
-			if NormalizeExtensionsMode(launchInst.ExtensionsMode) == spi.ExtensionsModeIsolated {
-				extDir := filepath.Join(launchInst.ProfileDir, "extensions")
-				_ = os.MkdirAll(extDir, 0o700)
-				spec.Args = append(spec.Args, "--extensions-dir="+extDir)
-			} else if hostExt := pickHostExtensionsDir(hostExts); hostExt != "" {
-				spec.Args = append(spec.Args, "--extensions-dir="+hostExt)
-			}
-		}
-	}
+	applyInstanceExtensionsArg(ic, launchInst, &spec)
 	if !spec.SkipEditorPrefSync && launchInst.SyncEditorPrefs && launchInst.LaunchMode != "cli" {
 		s.fp.SyncSafeUserEditorAssets(s.env.Isolated, launchInst.Platform, launchInst.ProfileDir)
 	}
 	if fp != nil {
 		fpTargetDir := spi.NonEmptyOr(spec.FingerprintTargetDir, launchInst.ProfileDir)
 		if err = fingerprint.ApplyVSCodeFingerprint(fpTargetDir, *fp, launchInst.DisableTelemetry); err != nil {
-			return spi.ManagedInstance{}, err
+			return spi.InstanceLaunchSpec{}, err
 		}
 	}
+	return spec, nil
+}
 
-	if err = ctx.Err(); err != nil {
-		return inst, err
+func applyInstanceExtensionsArg(ic spi.InstanceCapable, launchInst spi.ManagedInstance, spec *spi.InstanceLaunchSpec) {
+	if launchInst.LaunchMode == "cli" || spec.UseTerminal || hasArgPrefix(spec.Args, "--extensions-dir") {
+		return
 	}
-	if effProxy != s.proxy.ResolveEffectiveForInstance(ctx, launchInst) {
-		return inst, errors.New("代理配置已变化，请重新预检")
+	hostExts := ic.HostExtensionsDirs()
+	if len(hostExts) == 0 {
+		return
 	}
-	var pid int
+	if NormalizeExtensionsMode(launchInst.ExtensionsMode) == spi.ExtensionsModeIsolated {
+		extDir := filepath.Join(launchInst.ProfileDir, "extensions")
+		_ = os.MkdirAll(extDir, 0o700)
+		spec.Args = append(spec.Args, "--extensions-dir="+extDir)
+	} else if hostExt := pickHostExtensionsDir(hostExts); hostExt != "" {
+		spec.Args = append(spec.Args, "--extensions-dir="+hostExt)
+	}
+}
+
+func (s *Service) spawnAndFinalizeInstance(ctx context.Context, inst *spi.ManagedInstance, spec spi.InstanceLaunchSpec, probe *spi.ProxyProbeResult) error {
+	var (
+		pid int
+		err error
+	)
 	if spec.UseTerminal {
 		inst.LaunchMode = "cli"
-		command := process.ManagedTerminalCommand(terminalMarker(inst), spec.ExePath, spec.Args)
+		command := process.ManagedTerminalCommand(terminalMarker(*inst), spec.ExePath, spec.Args)
 		err = s.launcher().LaunchInTerminalWithRemoveEnv(spec.WorkDir, command, spec.ExtraEnv, spec.RemoveEnv)
 	} else {
 		inst.LaunchMode = "app"
@@ -258,27 +306,26 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 		})
 	}
 	if err != nil {
-		return spi.ManagedInstance{}, fmt.Errorf("启动多开实例失败: %w", err)
+		return fmt.Errorf("启动多开实例失败: %w", err)
 	}
 	inst.LastPID = uint32(pid)
-	if err = s.confirmLaunch(&inst, spec); err != nil {
-		return inst, err
+	if err = s.confirmLaunch(inst, spec); err != nil {
+		return err
 	}
-	launchSucceeded = true
 	inst.LastLaunchedAt = time.Now().UnixMilli()
-	if preflight.ProxyProbe != nil && preflight.ProxyProbe.Reachable {
-		inst.LastExitIP = preflight.ProxyProbe.ExitIP
-		inst.LastExitCountry = preflight.ProxyProbe.CountryCode
+	if probe != nil && probe.Reachable {
+		inst.LastExitIP = probe.ExitIP
+		inst.LastExitCountry = probe.CountryCode
 	}
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if err = s.repo.SaveInstance(saveCtx, inst); err != nil {
-		return inst, fmt.Errorf("实例已启动，但保存状态失败: %w", err)
+	if err = s.repo.SaveInstance(saveCtx, *inst); err != nil {
+		return fmt.Errorf("实例已启动，但保存状态失败: %w", err)
 	}
 	if s.resolver != nil {
 		s.resolver.NotifyChanged(inst.Platform)
 	}
-	return s.AnnotateForView(ctx, inst), nil
+	return nil
 }
 
 func (s *Service) Stop(ctx context.Context, instanceID string, force bool) error {

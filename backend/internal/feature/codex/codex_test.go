@@ -25,6 +25,8 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/wakeup"
 )
 
 func TestCodexLiveProjectionSmartRefreshPlanFilterAndWindowBudgets(t *testing.T) {
@@ -62,7 +64,7 @@ func TestCodexLiveProjectionSmartRefreshPlanFilterAndWindowBudgets(t *testing.T)
 	nowMs := time.Now().UnixMilli()
 	c5h, cOld := 12.0, 20.0
 	wkReset := nowMs + 5*24*3600*1000
-	wkStart := wkReset - codexSevenDaysMs
+	wkStart := wkReset - proto.SevenDaysMs
 	proAcc := spi.StoredAccount{
 		ID: "pro1", Platform: PlatformID, Identity: "pro@codex.dev",
 		Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", PlanType: "pro"}),
@@ -448,7 +450,7 @@ func TestCodexWakeupAccountsDirectAPIAndSSE(t *testing.T) {
 	if res.Records[1].Success {
 		t.Fatalf("expected apikey account to fail wakeup, got %+v", res.Records[1])
 	}
-	if gotAuth != "Bearer "+jwtTok || gotAccountHdr != "ws-wake-1" || gotOriginator != codexWakeupOriginator {
+	if gotAuth != "Bearer "+jwtTok || gotAccountHdr != "ws-wake-1" || gotOriginator != wakeup.WakeupOriginator {
 		t.Fatalf("unexpected wakeup headers: auth=%q account=%q originator=%q", gotAuth, gotAccountHdr, gotOriginator)
 	}
 	if gotModel != "gpt-6.3-astra" || gotEffort != "low" || gotPrompt != "ping" {
@@ -588,7 +590,7 @@ func TestCodexCLIOneClickInstallWithSHA512AndProbe(t *testing.T) {
 	sum512 := sha512.Sum512(archiveBytes)
 	integrity := "sha512-" + base64.StdEncoding.EncodeToString(sum512[:])
 
-	suffix := codexNpmPlatformSuffix()
+	suffix := wakeup.NpmPlatformSuffix()
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

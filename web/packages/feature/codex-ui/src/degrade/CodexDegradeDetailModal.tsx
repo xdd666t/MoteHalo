@@ -2,10 +2,10 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, ShieldAlert, X } from "lucide-react";
 import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
 import type { CodexDegradeArtifact, CodexDegradeItem } from "../types";
-import { CODEX_DEGRADE_TAG } from "./degradeTagHelper";
-import type { ModelTraceReport } from "./modeltraceCore";
-import { buildDegradeSandboxDocument, downloadDegradeHtmlFile } from "./previewSandbox";
-import type { DegradeScoreResult } from "./scoring";
+import { CODEX_DEGRADE_TAG } from "./engine/degradeTagHelper";
+import type { ModelTraceReport } from "./engine/modeltraceCore";
+import { buildDegradeSandboxDocument, downloadDegradeHtmlFile } from "./engine/previewSandbox";
+import type { DegradeScoreResult } from "./engine/scoring";
 
 export interface CodexDegradeDetailModalProps {
   readonly open: boolean;

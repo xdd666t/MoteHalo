@@ -210,10 +210,13 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
-	if q == nil {
-		return proj
+	if q != nil {
+		applyZedUsageProjection(&proj, q, nowMs)
 	}
+	return proj
+}
 
+func applyZedUsageProjection(proj *spi.AccountProjection, q *Quota, nowMs int64) {
 	var resetHint string
 	if q.BillingPeriodEndMs > nowMs {
 		proj.ResetAtMs = q.BillingPeriodEndMs
@@ -228,45 +231,44 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
 			Key: "zed", Label: "配额", Percentage: 100, ValueText: "无限制", ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: "success",
 		})
-		return proj
+		return
 	}
-	if q.HasUsage {
-		rem := hostenv.ClampQuotaInt(q.RemainingPercent)
-		proj.RemainingPct = hostenv.IntPtr(rem)
-		proj.Score = float64(rem)
-		proj.PrimaryMetric = fmt.Sprintf("%d%%", rem)
-		if q.HasTokenSpend && q.TokenSpendLimitCents > 0 {
-			pct := hostenv.ClampQuotaInt(q.TokenSpendPercent)
-			tone := "success"
-			if pct < 15 {
-				tone = "danger"
-			} else if pct < 35 {
-				tone = "warning"
-			}
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: "token_spend", Label: "Spend", Percentage: pct, ValueText: fmt.Sprintf("%d%%", pct),
-				ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: tone,
-			})
-		}
-		if q.HasEditPredictions {
-			pct := hostenv.ClampQuotaInt(q.EditPredictionsPercent)
-			valText := fmt.Sprintf("%d%%", pct)
-			tone := "success"
-			if q.EditPredictionsUnlimited {
-				pct = 100
-				valText = "无限"
-			} else if pct < 15 {
-				tone = "danger"
-			} else if pct < 35 {
-				tone = "warning"
-			}
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: "edit_predictions", Label: "补全", Percentage: pct, ValueText: valText,
-				ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: tone,
-			})
-		}
+	if !q.HasUsage {
+		return
 	}
-	return proj
+	rem := hostenv.ClampQuotaInt(q.RemainingPercent)
+	proj.RemainingPct = hostenv.IntPtr(rem)
+	proj.Score = float64(rem)
+	proj.PrimaryMetric = fmt.Sprintf("%d%%", rem)
+	if q.HasTokenSpend && q.TokenSpendLimitCents > 0 {
+		pct := hostenv.ClampQuotaInt(q.TokenSpendPercent)
+		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
+			Key: "token_spend", Label: "Spend", Percentage: pct, ValueText: fmt.Sprintf("%d%%", pct),
+			ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: zedQuotaTone(pct),
+		})
+	}
+	if q.HasEditPredictions {
+		pct := hostenv.ClampQuotaInt(q.EditPredictionsPercent)
+		valText := fmt.Sprintf("%d%%", pct)
+		tone := zedQuotaTone(pct)
+		if q.EditPredictionsUnlimited {
+			pct, valText, tone = 100, "无限", "success"
+		}
+		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
+			Key: "edit_predictions", Label: "补全", Percentage: pct, ValueText: valText,
+			ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: tone,
+		})
+	}
+}
+
+func zedQuotaTone(pct int) string {
+	if pct < 15 {
+		return "danger"
+	}
+	if pct < 35 {
+		return "warning"
+	}
+	return "success"
 }
 
 func (p *Plugin) ProjectSummary(accs []spi.StoredAccount, activeID string, nowMs int64) spi.PlatformSummary {

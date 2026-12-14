@@ -15,6 +15,7 @@ import (
 
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/systools/metrics"
 )
 
 type HostsProfile struct {
@@ -29,16 +30,6 @@ type HostsSnapshot struct {
 	SystemPath    string         `json:"systemPath"`
 	SystemContent string         `json:"systemContent"`
 	Profiles      []HostsProfile `json:"profiles"`
-}
-
-type PortEntry struct {
-	Protocol    string `json:"protocol"`
-	LocalAddr   string `json:"localAddr"`
-	Port        int    `json:"port"`
-	State       string `json:"state"`
-	PID         int    `json:"pid"`
-	ProcessName string `json:"processName"`
-	MemoryKB    int64  `json:"memoryKb,omitempty"`
 }
 
 func SystemHostsPath() string {
@@ -279,7 +270,7 @@ func listUnixPorts(ctx context.Context) ([]PortEntry, error) {
 			Executable: "ss",
 			Args:       []string{"-tulpn"},
 		}); ssErr == nil && strings.TrimSpace(ssOut) != "" {
-			return parseLinuxSSListeningPorts(ssOut), nil
+			return metrics.ParseLinuxSSListeningPorts(ssOut), nil
 		}
 	}
 	return []PortEntry{}, nil

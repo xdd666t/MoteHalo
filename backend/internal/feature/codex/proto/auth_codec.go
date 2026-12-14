@@ -1,0 +1,212 @@
+package proto
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"mote/backend/internal/ai/hostenv"
+	"mote/backend/internal/ai/spi"
+)
+
+func IsJWTExpired(jwt string) bool {
+	exp := hostenv.JWTExpUnix(jwt)
+	return exp > 0 && exp <= time.Now().Unix()+TokenSkewSeconds
+}
+
+func ExtractIdentity(idToken, accessToken string) Identity {
+	var out Identity
+	apply := func(claims map[string]any) {
+		if claims == nil {
+			return
+		}
+		if out.Email == "" {
+			if e := hostenv.FirstString(claims, "email"); e != "" {
+				out.Email = e
+			} else if prof, ok := claims["https://api.openai.com/profile"].(map[string]any); ok {
+				out.Email = hostenv.FirstString(prof, "email")
+			}
+		}
+		if auth, ok := claims["https://api.openai.com/auth"].(map[string]any); ok {
+			out.AccountID = spi.NonEmptyOr(out.AccountID, hostenv.FirstString(auth, "chatgpt_account_id", "account_id"))
+			out.UserID = spi.NonEmptyOr(out.UserID, hostenv.FirstString(auth, "chatgpt_user_id", "user_id"))
+			out.PlanType = spi.NonEmptyOr(out.PlanType, hostenv.FirstString(auth, "chatgpt_plan_type"))
+			out.OrganizationID = spi.NonEmptyOr(out.OrganizationID, extractOrgID(auth))
+			out.SubscriptionActiveUntil = spi.NonEmptyOr(out.SubscriptionActiveUntil, hostenv.FirstString(auth, "chatgpt_subscription_active_until", "subscription_active_until"))
+		}
+		out.UserID = spi.NonEmptyOr(out.UserID, hostenv.FirstString(claims, "sub"))
+	}
+	apply(hostenv.DecodeJWTPayload(accessToken))
+	apply(hostenv.DecodeJWTPayload(idToken))
+	return out
+}
+
+func extractOrgID(auth map[string]any) string {
+	if direct := hostenv.FirstString(auth, "organization_id", "chatgpt_organization_id", "chatgpt_org_id", "org_id", "poid", "POID"); direct != "" {
+		return direct
+	}
+	orgs, _ := auth["organizations"].([]any)
+	for _, raw := range orgs {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if isDef, _ := m["is_default"].(bool); isDef {
+			if id := hostenv.FirstString(m, "id"); id != "" {
+				return id
+			}
+		}
+	}
+	for _, raw := range orgs {
+		if m, ok := raw.(map[string]any); ok {
+			if id := hostenv.FirstString(m, "id"); id != "" {
+				return id
+			}
+		}
+	}
+	return ""
+}
+
+func ClassifyAuthError(errCode, errMsg string) (AuthErrorClass, bool, bool, string) {
+	lower := strings.ToLower(strings.TrimSpace(errCode + " " + errMsg))
+	if strings.Contains(lower, "unsupported_country_region") {
+		return AuthErrTransient, false, false, "当前网络地区不支持刷新 Codex 授权，请切换代理/网络地区后重试"
+	}
+	if strings.Contains(lower, "refresh_token_reused") {
+		return AuthErrReused, false, false, "检测到官方客户端或其他实例已轮换 refresh_token（refresh_token_reused），请等待本地同步或重新登录"
+	}
+	for _, kw := range []string{"refresh_token_invalidated", "token_revoked", "token_invalidated", "account_suspended", "account_deactivated", "authentication token has been invalidated"} {
+		if strings.Contains(lower, kw) {
+			return AuthErrRevoked, true, true, "Codex 授权已被服务端撤销或失效（" + kw + "），请重新 OAuth 登录"
+		}
+	}
+	for _, kw := range []string{"refresh_token_expired", "invalid_grant", "invalid_refresh_token", "invalid_client"} {
+		if strings.Contains(lower, kw) {
+			return AuthErrRefreshInvalid, true, false, "Codex 刷新授权已失效（" + kw + "），请重新 OAuth 登录"
+		}
+	}
+	return AuthErrTransient, false, false, errMsg
+}
+
+func IsDeviceLimitMessage(body []byte) bool {
+	low := strings.ToLower(string(body))
+	return strings.Contains(low, "device limit") || strings.Contains(low, "maximum number of devices") || strings.Contains(low, "too many devices")
+}
+
+func BuildAuthPayload(pl Payload, creds Credentials) (map[string]any, error) {
+	if pl.AuthMode == "apikey" {
+		if creds.APIKey == "" {
+			return nil, errors.New("API Key 账号缺少有效密钥")
+		}
+		return map[string]any{"auth_mode": "apikey", "OPENAI_API_KEY": creds.APIKey}, nil
+	}
+	if creds.AccessToken == "" {
+		return nil, errors.New("Codex OAuth 账号缺少 access_token")
+	}
+	if creds.IDToken == "" && creds.RefreshToken == "" {
+		return map[string]any{"OPENAI_API_KEY": nil, "personal_access_token": creds.AccessToken}, nil
+	}
+	tokObj := map[string]any{"id_token": creds.IDToken, "access_token": creds.AccessToken, "refresh_token": creds.RefreshToken}
+	if pl.AccountID != "" {
+		tokObj["account_id"] = pl.AccountID
+	}
+	out := map[string]any{"auth_mode": "chatgpt", "OPENAI_API_KEY": nil, "tokens": tokObj}
+	if pl.TokenUpdatedAt > 0 {
+		out["last_refresh"] = time.Unix(pl.TokenUpdatedAt, 0).UTC().Format(time.RFC3339)
+	}
+	return out, nil
+}
+
+func MergeAuthJSONFromRaw(raw []byte, next map[string]any) map[string]any {
+	merged := make(map[string]any)
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &merged)
+	}
+	for k := range merged {
+		switch strings.ToLower(k) {
+		case "auth_mode", "openai_api_key", "tokens", "personal_access_token", "agent_identity", "last_refresh", "access_token", "refresh_token", "id_token", "base_url", "api_base_url":
+			delete(merged, k)
+		}
+	}
+	for k, v := range next {
+		merged[k] = v
+	}
+	return merged
+}
+
+func MergeAuthJSON(authPath string, next map[string]any) map[string]any {
+	raw, _ := os.ReadFile(authPath)
+	return MergeAuthJSONFromRaw(raw, next)
+}
+
+func NormalizeWakeupModel(raw string) string {
+	m := strings.TrimSpace(raw)
+	if m == "" {
+		return DefaultWakeupModel
+	}
+	return m
+}
+
+func NormalizeWakeupReasoningEffort(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "low", "medium", "high", "xhigh", "max", "ultra":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return DefaultWakeupReasoningEffort
+	}
+}
+
+func TruncateRunes(s string, maxRunes int) string {
+	clean := strings.TrimSpace(s)
+	runes := []rune(clean)
+	if len(runes) <= maxRunes {
+		return clean
+	}
+	return string(runes[:maxRunes]) + "..."
+}
+
+func SummarizeCLIError(stderr, stdout []byte, runErr error, exitCode int) string {
+	for _, raw := range [][]byte{stderr, stdout} {
+		lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+		for i := len(lines) - 1; i >= 0; i-- {
+			line := strings.TrimSpace(lines[i])
+			if line != "" {
+				return TruncateRunes(line, 240)
+			}
+		}
+	}
+	if runErr != nil {
+		return TruncateRunes(runErr.Error(), 240)
+	}
+	return fmt.Sprintf("退出码 %d", exitCode)
+}
+
+func SafeAccountDirKey(accountID string) string {
+	safeID := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			return r
+		}
+		return '_'
+	}, strings.TrimSpace(accountID))
+	if safeID == "" {
+		return "acc"
+	}
+	return safeID
+}
+
+func RemoteAnchorPct(cur int, remote *int, live *spi.LiveQuotaWindowMeta) int {
+	if remote != nil {
+		return hostenv.ClampQuotaInt(*remote)
+	}
+	if live != nil && live.Projected && !live.AnchorFromReset {
+		return hostenv.ClampQuotaInt(live.AnchorPercentage)
+	}
+	return hostenv.ClampQuotaInt(cur)
+}
+
+func unmarshalJSONBytes(raw []byte, dst any) error {
+	return json.Unmarshal(raw, dst)
+}

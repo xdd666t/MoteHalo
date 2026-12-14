@@ -84,24 +84,3 @@ func ScanPackageBudgets(repoRoot string, maxFiles, maxLines int) map[string]PkgB
 	}
 	return exceeded
 }
-
-// TightenPkgBudgetMap 严格单向收紧目录预算豁免表：仅取既有豁免项与当前值的最小值，
-// 绝不把新越线目录悄悄加入豁免表。
-func TightenPkgBudgetMap(existing, current map[string]PkgBudget) map[string]PkgBudget {
-	out := make(map[string]PkgBudget, len(current))
-	for dir, cur := range current {
-		prev, ok := existing[dir]
-		if !ok {
-			continue
-		}
-		next := cur
-		if prev.Files > 0 && prev.Files < next.Files {
-			next.Files = prev.Files
-		}
-		if prev.Lines > 0 && prev.Lines < next.Lines {
-			next.Lines = prev.Lines
-		}
-		out[dir] = next
-	}
-	return out
-}

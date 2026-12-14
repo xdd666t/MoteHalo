@@ -2,11 +2,38 @@ package qoder
 
 import (
 	"context"
+	"path/filepath"
+	"runtime"
 	"strings"
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
 )
+
+func (p *Plugin) usageSources() []qoderLocalSource {
+	rootFor := func(appName string) string {
+		switch runtime.GOOS {
+		case "darwin":
+			return filepath.Join(p.svc.Host.HomeDir(), "Library", "Application Support", appName)
+		case "linux":
+			return filepath.Join(p.svc.Host.HomeDir(), ".config", appName)
+		default:
+			return filepath.Join(p.svc.Host.AppDataDir(), appName)
+		}
+	}
+	return []qoderLocalSource{
+		{
+			Channel: ChannelGlobal,
+			DBPath:  filepath.Join(rootFor("Qoder"), "SharedClientCache", "cache", "db", "local.db"),
+			CLIDir:  filepath.Join(p.svc.Host.HomeDir(), ".qoder", "projects"),
+		},
+		{
+			Channel: ChannelCN,
+			DBPath:  filepath.Join(rootFor("QoderCN"), "SharedClientCache", "cache", "db", "local.db"),
+			CLIDir:  filepath.Join(p.svc.Host.HomeDir(), ".qoder-cn", "projects"),
+		},
+	}
+}
 
 // --- UsageCapable ---
 

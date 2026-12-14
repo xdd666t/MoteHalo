@@ -78,6 +78,89 @@ func (r *Repository) UpsertAccount(ctx context.Context, cmd spi.UpsertAccountCmd
 	return r.upsertAccount(ctx, cmd, false)
 }
 
+func buildNewStoredAccount(id, plat string, maxPrio int, cmd spi.UpsertAccountCmd, now int64) spi.StoredAccount {
+	next := spi.StoredAccount{
+		ID: id, Platform: plat, Identity: strings.TrimSpace(cmd.Identity), DisplayName: strings.TrimSpace(cmd.DisplayName),
+		PartitionKey: strings.TrimSpace(cmd.PartitionKey), GroupID: strings.TrimSpace(cmd.GroupID),
+		Tags: NormalizeTags(cmd.Tags), Notes: strings.TrimSpace(cmd.Notes), Priority: maxPrio + 1,
+		Status: spi.NonEmptyOr(cmd.Status, "active"), RequiresReauth: cmd.RequiresReauth,
+		ReauthReason: strings.TrimSpace(cmd.ReauthReason), QuotaError: strings.TrimSpace(cmd.QuotaError),
+		CredentialsSealed: cmd.CredentialsSealed, Payload: cmd.Payload, Quota: cmd.Quota, CreatedAt: now, LastUsedAt: now,
+	}
+	if cmd.Priority != nil {
+		next.Priority = *cmd.Priority
+	}
+	if cmd.CreatedAt > 0 {
+		next.CreatedAt = cmd.CreatedAt
+	}
+	if cmd.LastUsedAt > 0 {
+		next.LastUsedAt = cmd.LastUsedAt
+	}
+	if cmd.LastSwitchedAt > 0 {
+		next.LastSwitchedAt = cmd.LastSwitchedAt
+	}
+	if cmd.LastRefreshedAt > 0 {
+		next.LastRefreshedAt = cmd.LastRefreshedAt
+	}
+	if cmd.MarkRefreshed {
+		next.LastRefreshedAt = now
+	}
+	return next
+}
+
+func mergeExistingStoredAccount(existing spi.StoredAccount, cmd spi.UpsertAccountCmd, now int64) spi.StoredAccount {
+	next := existing
+	if v := strings.TrimSpace(cmd.Identity); v != "" {
+		next.Identity = v
+	}
+	if v := strings.TrimSpace(cmd.DisplayName); v != "" {
+		next.DisplayName = v
+	}
+	if v := strings.TrimSpace(cmd.PartitionKey); v != "" {
+		next.PartitionKey = v
+	}
+	if v := strings.TrimSpace(cmd.GroupID); v != "" {
+		next.GroupID = v
+	}
+	if len(cmd.Tags) > 0 {
+		next.Tags = NormalizeTags(append(append([]string(nil), existing.Tags...), cmd.Tags...))
+	}
+	if v := strings.TrimSpace(cmd.Notes); v != "" {
+		next.Notes = v
+	}
+	if v := strings.TrimSpace(cmd.Status); v != "" {
+		next.Status = v
+	}
+	if cmd.Priority != nil {
+		next.Priority = *cmd.Priority
+	}
+	if cmd.CreatedAt > 0 && (next.CreatedAt == 0 || cmd.CreatedAt < next.CreatedAt) {
+		next.CreatedAt = cmd.CreatedAt
+	}
+	next.LastUsedAt = max(next.LastUsedAt, cmd.LastUsedAt)
+	next.LastSwitchedAt = max(next.LastSwitchedAt, cmd.LastSwitchedAt)
+	next.LastRefreshedAt = max(next.LastRefreshedAt, cmd.LastRefreshedAt)
+	next.RequiresReauth = cmd.RequiresReauth
+	next.ReauthReason = strings.TrimSpace(cmd.ReauthReason)
+	next.QuotaError = strings.TrimSpace(cmd.QuotaError)
+	if cmd.CredentialsSealed != "" {
+		next.CredentialsSealed = cmd.CredentialsSealed
+	}
+	if len(cmd.Payload) > 0 {
+		next.Payload = cmd.Payload
+	}
+	if len(cmd.Quota) > 0 {
+		next.Quota = cmd.Quota
+	}
+	if cmd.MarkUsed {
+		next.LastUsedAt = now
+	}
+	if cmd.MarkRefreshed {
+		next.LastRefreshedAt = now
+	}
+	return next
+}
+
 // KeepLocalSyncAccount is shared by the restore preview and the transactional write.
 func KeepLocalSyncAccount(local spi.StoredAccount, incoming spi.UpsertAccountCmd) bool {
 	localAt := max(local.CreatedAt, local.LastUsedAt, local.LastSwitchedAt, local.LastRefreshedAt, local.MetadataUpdatedAt)
@@ -123,100 +206,9 @@ func (r *Repository) upsertAccount(ctx context.Context, cmd spi.UpsertAccountCmd
 	if isNew {
 		var maxPrio int
 		_ = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(priority), -1) FROM ai_accounts WHERE platform = ?`, plat).Scan(&maxPrio)
-		next = spi.StoredAccount{
-			ID:                id,
-			Platform:          plat,
-			Identity:          strings.TrimSpace(cmd.Identity),
-			DisplayName:       strings.TrimSpace(cmd.DisplayName),
-			PartitionKey:      strings.TrimSpace(cmd.PartitionKey),
-			GroupID:           strings.TrimSpace(cmd.GroupID),
-			Tags:              NormalizeTags(cmd.Tags),
-			Notes:             strings.TrimSpace(cmd.Notes),
-			Priority:          maxPrio + 1,
-			Status:            spi.NonEmptyOr(cmd.Status, "active"),
-			RequiresReauth:    cmd.RequiresReauth,
-			ReauthReason:      strings.TrimSpace(cmd.ReauthReason),
-			QuotaError:        strings.TrimSpace(cmd.QuotaError),
-			CredentialsSealed: cmd.CredentialsSealed,
-			Payload:           cmd.Payload,
-			Quota:             cmd.Quota,
-			CreatedAt:         now,
-			LastUsedAt:        now,
-		}
-		if cmd.Priority != nil {
-			next.Priority = *cmd.Priority
-		}
-		if cmd.CreatedAt > 0 {
-			next.CreatedAt = cmd.CreatedAt
-		}
-		if cmd.LastUsedAt > 0 {
-			next.LastUsedAt = cmd.LastUsedAt
-		}
-		if cmd.LastSwitchedAt > 0 {
-			next.LastSwitchedAt = cmd.LastSwitchedAt
-		}
-		if cmd.LastRefreshedAt > 0 {
-			next.LastRefreshedAt = cmd.LastRefreshedAt
-		}
-		if cmd.MarkRefreshed {
-			next.LastRefreshedAt = now
-		}
+		next = buildNewStoredAccount(id, plat, maxPrio, cmd, now)
 	} else {
-		next = existing
-		if strings.TrimSpace(cmd.Identity) != "" {
-			next.Identity = strings.TrimSpace(cmd.Identity)
-		}
-		if strings.TrimSpace(cmd.DisplayName) != "" {
-			next.DisplayName = strings.TrimSpace(cmd.DisplayName)
-		}
-		if strings.TrimSpace(cmd.PartitionKey) != "" {
-			next.PartitionKey = strings.TrimSpace(cmd.PartitionKey)
-		}
-		if strings.TrimSpace(cmd.GroupID) != "" {
-			next.GroupID = strings.TrimSpace(cmd.GroupID)
-		}
-		if len(cmd.Tags) > 0 {
-			next.Tags = NormalizeTags(append(append([]string(nil), existing.Tags...), cmd.Tags...))
-		}
-		if strings.TrimSpace(cmd.Notes) != "" {
-			next.Notes = strings.TrimSpace(cmd.Notes)
-		}
-		if strings.TrimSpace(cmd.Status) != "" {
-			next.Status = strings.TrimSpace(cmd.Status)
-		}
-		if cmd.Priority != nil {
-			next.Priority = *cmd.Priority
-		}
-		if cmd.CreatedAt > 0 && (next.CreatedAt == 0 || cmd.CreatedAt < next.CreatedAt) {
-			next.CreatedAt = cmd.CreatedAt
-		}
-		if cmd.LastUsedAt > next.LastUsedAt {
-			next.LastUsedAt = cmd.LastUsedAt
-		}
-		if cmd.LastSwitchedAt > next.LastSwitchedAt {
-			next.LastSwitchedAt = cmd.LastSwitchedAt
-		}
-		if cmd.LastRefreshedAt > next.LastRefreshedAt {
-			next.LastRefreshedAt = cmd.LastRefreshedAt
-		}
-		next.RequiresReauth = cmd.RequiresReauth
-		next.ReauthReason = strings.TrimSpace(cmd.ReauthReason)
-		next.QuotaError = strings.TrimSpace(cmd.QuotaError)
-		if cmd.CredentialsSealed != "" {
-			next.CredentialsSealed = cmd.CredentialsSealed
-		}
-		if len(cmd.Payload) > 0 {
-			next.Payload = cmd.Payload
-		}
-		if len(cmd.Quota) > 0 {
-			next.Quota = cmd.Quota
-		}
-		if cmd.MarkUsed {
-			next.LastUsedAt = now
-		}
-		if cmd.MarkRefreshed {
-			next.LastRefreshedAt = now
-		}
+		next = mergeExistingStoredAccount(existing, cmd, now)
 	}
 
 	next.MetadataUpdatedAt = max(next.MetadataUpdatedAt, cmd.MetadataUpdatedAt)

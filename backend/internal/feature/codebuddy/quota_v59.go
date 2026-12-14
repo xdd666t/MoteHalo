@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/codebuddy/wxide"
 )
 
 const (
@@ -22,25 +22,8 @@ const (
 )
 
 var (
-	cbPaidPackageCodes = []string{
-		"TCACA_code_002_AkiJS3ZHF5", "TCACA_code_005_maRGyrHhw1", "TCACA_code_003_FAnt7lcmRT",
-		"TCACA_code_023_4xbGhMrE6q", "TCACA_code_026_BaESVICNoi", "TCACA_code_027_0FCGVA6vSa",
-		"TCACA_code_043_6oIkxT7Z0S", "TCACA_code_009_0XmEQc2xOf", "TCACA_code_038_OhvqZtiPKr",
-		"TCACA_code_036_lupO5WgNdG",
-	}
-	cbFreePackageCodes = []string{
-		"TCACA_code_001_PqouKr6QWV", "TCACA_code_008_cfWoLwvjU4", "TCACA_code_035_ArVxJcGDsm",
-		"TCACA_code_006_DbXS0lrypC", "TCACA_code_039_KRcQj7wUat", "TCACA_code_040_mi9rCYg46x",
-		"TCACA_code_007_nzdH5h4Nl0", "TCACA_code_028_NtpWi0jzXs", "TCACA_code_037_WxOD3MpI2o",
-		"TCACA_code_029_6wCGEWquYy", "TCACA_code_030_BjSt89qTvr",
-	}
-	cbAddonCodes = map[string]bool{
-		"TCACA_code_009_0XmEQc2xOf": true, "TCACA_code_038_OhvqZtiPKr": true, "TCACA_code_036_lupO5WgNdG": true,
-	}
-	cbBonusCodes = map[string]bool{
-		"TCACA_code_028_NtpWi0jzXs": true, "TCACA_code_037_WxOD3MpI2o": true,
-		"TCACA_code_007_nzdH5h4Nl0": true, "TCACA_code_029_6wCGEWquYy": true, "TCACA_code_030_BjSt89qTvr": true,
-	}
+	cbPaidPackageCodes = wxide.PaidPackageCodes
+	cbFreePackageCodes = wxide.FreePackageCodes
 )
 
 type localSessionInfo struct {
@@ -272,129 +255,4 @@ func (p *Plugin) fetchQuotaV59(ctx context.Context, pl Payload, accessToken stri
 	}
 	q := buildCodeBuddyQuotaFromItems(merged, pl.PlanType, dosageDoc, paymentDoc, time.Now().UnixMilli())
 	return q, false, nil
-}
-
-func buildCodeBuddyQuotaFromItems(items []map[string]any, fallbackPlan string, dosageDoc, paymentDoc map[string]any, nowMs int64) Quota {
-	var pkgs []ResourcePackage
-	var totalSum, usedSum, remSum, exp24h float64
-	var earliestReset int64
-	var detectedPlan string
-	unlimited := false
-
-	groupTotals := map[string]*CreditGroup{
-		"planBase": {Key: "planBase", Label: "套餐基础"},
-		"bonus":    {Key: "bonus", Label: "奖励赠送"},
-		"addon":    {Key: "addon", Label: "加量包"},
-	}
-
-	for _, it := range items {
-		code := hostenv.FirstString(it, "PackageCode", "packageCode")
-		name := spi.NonEmptyOr(hostenv.FirstString(it, "PackageName", "packageName"), code)
-		tot, hasTot := firstFloat(it, "CycleCapacitySizePrecise", "CycleCapacitySize", "CapacitySize")
-		rem, hasRem := firstFloat(it, "CycleCapacityRemainPrecise", "CycleCapacityRemain", "CapacityRemain")
-		used, hasUsed := firstFloat(it, "CycleCapacityUsedPrecise", "CycleCapacityUsed", "CapacityUsed")
-		isUnlim, _ := it["Unlimited"].(bool)
-		if isUnlim || (hasTot && tot < 0) {
-			unlimited = true
-		}
-		if hasTot && tot > 0 {
-			if !hasRem && hasUsed {
-				rem = math.Max(0, tot-used)
-			} else if !hasUsed && hasRem {
-				used = math.Max(0, tot-rem)
-			}
-			totalSum += tot
-			usedSum += math.Max(0, used)
-			remSum += math.Max(0, rem)
-		}
-		expMs := parseDateTimeMs(hostenv.FirstString(it, "CycleEndTime", "CycleResetTime", "PackageEndTime"))
-		if expMs > nowMs {
-			if earliestReset == 0 || expMs < earliestReset {
-				earliestReset = expMs
-			}
-			if expMs-nowMs <= 24*3600*1000 && rem > 0 {
-				exp24h += rem
-			}
-		}
-		grpKey := "planBase"
-		if cbAddonCodes[code] {
-			grpKey = "addon"
-		} else if cbBonusCodes[code] {
-			grpKey = "bonus"
-		}
-		g := groupTotals[grpKey]
-		g.Total += math.Max(0, tot)
-		g.Used += math.Max(0, used)
-		g.Remaining += math.Max(0, rem)
-		if expMs > nowMs && (g.ExpireAt == 0 || expMs < g.ExpireAt) {
-			g.ExpireAt = expMs
-		}
-
-		if detectedPlan == "" && name != "" {
-			low := strings.ToLower(name)
-			switch {
-			case strings.Contains(low, "enterprise") || strings.Contains(low, "企业"):
-				detectedPlan = "ENTERPRISE"
-			case strings.Contains(low, "pro"):
-				detectedPlan = "PRO"
-			case strings.Contains(low, "team"):
-				detectedPlan = "TEAM"
-			}
-		}
-		pkgs = append(pkgs, ResourcePackage{
-			Code: code, Name: name, Total: math.Max(0, tot), Used: math.Max(0, used),
-			Remaining: math.Max(0, rem), Unlimited: isUnlim || (hasTot && tot < 0), ExpireAt: expMs,
-		})
-	}
-
-	var groups []CreditGroup
-	for _, k := range []string{"planBase", "bonus", "addon"} {
-		g := groupTotals[k]
-		if g.Total > 0 || g.Remaining > 0 {
-			if g.Total > 0 {
-				g.Percentage = hostenv.ClampQuotaInt(int(math.Round(g.Remaining / g.Total * 100.0)))
-			}
-			groups = append(groups, *g)
-		}
-	}
-
-	q := Quota{
-		Plan:             formatPlanLabel(spi.NonEmptyOr(detectedPlan, fallbackPlan), false),
-		TotalCredits:     totalSum,
-		UsedCredits:      usedSum,
-		RemainingCredits: remSum,
-		IsUnlimited:      unlimited,
-		HasUsage:         totalSum > 0 || unlimited,
-		ResetAtMs:        earliestReset,
-		Packages:         pkgs,
-		Groups:           groups,
-		Expiring24h:      exp24h,
-		DosageNormal:     true,
-		UpdatedAt:        nowMs,
-	}
-	if unlimited {
-		q.RemainingPercent = 100
-	} else if totalSum > 0 {
-		q.RemainingPercent = hostenv.ClampQuotaInt(int(math.Round(remSum / totalSum * 100.0)))
-	}
-	if dosageDoc != nil {
-		data, _ := dosageDoc["data"].(map[string]any)
-		if data == nil {
-			data = dosageDoc
-		}
-		codeStr := hostenv.FirstString(data, "dosageNotifyCode", "dosage_notify_code", "code")
-		msgZh := hostenv.FirstString(data, "dosageNotifyZh", "dosage_notify_zh", "message", "msg")
-		if codeStr != "" && codeStr != "0" && !strings.EqualFold(codeStr, "NORMAL") {
-			q.DosageNormal = false
-			q.DosageMessage = spi.NonEmptyOr(msgZh, "额度状态提醒: "+codeStr)
-		}
-	}
-	if paymentDoc != nil {
-		data, _ := paymentDoc["data"].(map[string]any)
-		if data == nil {
-			data = paymentDoc
-		}
-		q.PaymentType = hostenv.FirstString(data, "paymentType", "payment_type", "type")
-	}
-	return q
 }

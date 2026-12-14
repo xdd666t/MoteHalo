@@ -27,44 +27,11 @@ func formatAll(viols []report.Violation) string {
 	return strings.Join(out, "\n")
 }
 
-func TestNestingEscapesCyclesAndRemediationLoop(t *testing.T) {
+func TestHardQualityGatesNestingEscapesCyclesAndRemediationLoop(t *testing.T) {
 	repo := t.TempDir()
-	writeFile(t, filepath.Join(repo, ".arch-quality-baseline.json"), `{
-  "maxGoFuncLines": 100,
-  "maxWebComponentLines": 400,
-  "maxWebFuncLines": 150,
-  "maxGoNesting": 4,
-  "maxWebNesting": 4,
-  "maxPkgFiles": 12,
-  "maxPkgLines": 3000,
-  "goFuncLineAllowances": {},
-  "goNestingAllowances": {
-    "internal/demo/nest.go::LegacyNested": 5
-  },
-  "webComponentLineAllowances": {},
-  "webFuncLineAllowances": {},
-  "webNestingAllowances": {},
-  "webAsUnknownAllowances": {},
-  "pkgBudgetAllowances": {}
-}`)
 
-	// Go: LegacyNested=5 (allowed), TooDeep=5 (blocked), ElseIfChain=2 (allowed)
+	// Go: TooDeep=5 (blocked), ElseIfChain=1 (allowed)
 	writeFile(t, filepath.Join(repo, "backend", "internal", "demo", "nest.go"), `package demo
-
-func LegacyNested(a, b, c, d, e bool) int {
-	if a {
-		if b {
-			if c {
-				if d {
-					if e {
-						return 1
-					}
-				}
-			}
-		}
-	}
-	return 0
-}
 
 func TooDeep(xs []int) int {
 	for _, x := range xs {
@@ -100,7 +67,7 @@ func ElseIfChain(x int) int {
 `)
 
 	// Web: runtime cycle a.ts <-> b.ts (blocked), type-only cycle ta.ts <-> tb.ts (allowed),
-	// deep nesting (5 layers, blocked), as any (blocked), @ts-ignore (blocked)
+	// deep nesting (5 layers, blocked), as unknown as (blocked), as any (blocked), @ts-ignore (blocked)
 	writeFile(t, filepath.Join(repo, "web", "packages", "feature", "demo-ui", "src", "a.ts"), `import { bVal } from "./b";
 export const aVal = () => bVal + 1;
 `)
@@ -119,7 +86,8 @@ export const tb = 2;
 	writeFile(t, filepath.Join(repo, "web", "packages", "feature", "demo-ui", "src", "bad.ts"), `// @ts-ignore suppress test
 export function deepBad(x: number) {
   const v = x as any;
-  if (v > 0) {
+  const u = (x as unknown as string);
+  if (v > 0 && u.length >= 0) {
     for (let i = 0; i < v; i++) {
       try {
         if (i % 2 === 0) {
@@ -136,13 +104,15 @@ export function deepBad(x: number) {
 }
 `)
 
-	viols := CheckQualityRatchets(repo)
+	viols := CheckQualityGates(repo)
 	joined := formatAll(viols)
 	for _, want := range []string{
 		"[go-nesting-depth]",
-		"Go 控制流深嵌套棘轮阻断 (5层 > 4层): internal/demo/nest.go::TooDeep",
+		"Go 控制流深嵌套超硬上限 (5层 > 4层): internal/demo/nest.go::TooDeep",
 		"[web-nesting-depth]",
-		"Web 控制流深嵌套棘轮阻断 (5层 > 4层): web/packages/feature/demo-ui/src/bad.ts::deepBad",
+		"Web 控制流深嵌套超硬上限 (5层 > 4层): web/packages/feature/demo-ui/src/bad.ts::deepBad",
+		"[web-no-as-unknown]",
+		"Web 生产代码禁止 `as unknown as` 类型逃逸",
 		"[web-no-as-any]",
 		"Web 生产代码禁止 `as any` 类型逃逸",
 		"[web-no-ts-suppress]",
@@ -155,67 +125,9 @@ export function deepBad(x: number) {
 			t.Fatalf("expected violation containing %q, got:\n%s", want, joined)
 		}
 	}
-	for _, okSym := range []string{"LegacyNested", "ElseIfChain", "ta.ts", "tb.ts"} {
+	for _, okSym := range []string{"ElseIfChain", "ta.ts", "tb.ts"} {
 		if strings.Contains(joined, okSym) {
 			t.Fatalf("allowed symbol/file %q should not trigger violation, got:\n%s", okSym, joined)
-		}
-	}
-}
-
-func TestTightenPkgBudgetNeverAddsNewExemption(t *testing.T) {
-	existing := map[string]PkgBudget{
-		"backend/internal/old": {Files: 15, Lines: 3500},
-	}
-	current := map[string]PkgBudget{
-		"backend/internal/old": {Files: 14, Lines: 3200},
-		"backend/internal/new": {Files: 13, Lines: 3100},
-	}
-	next := TightenPkgBudgetMap(existing, current)
-	if _, leaked := next["backend/internal/new"]; leaked {
-		t.Fatalf("TightenPkgBudgetMap must NOT add newly exceeded dir to allowances: %+v", next)
-	}
-	if got := next["backend/internal/old"]; got.Files != 14 || got.Lines != 3200 {
-		t.Fatalf("expected old dir to tighten to 14/3200, got %+v", got)
-	}
-}
-
-func TestMonotonicChecksCatchNestingRelaxation(t *testing.T) {
-	base := []byte(`{
-  "maxGoFuncLines": 100,
-  "maxWebComponentLines": 400,
-  "maxGoNesting": 4,
-  "maxWebNesting": 4,
-  "goFuncLineAllowances": {},
-  "goNestingAllowances": {"a.go::F": 5},
-  "webComponentLineAllowances": {},
-  "webNestingAllowances": {},
-  "webAsUnknownAllowances": {}
-}`)
-	relaxed := []byte(`{
-  "maxGoFuncLines": 100,
-  "maxWebComponentLines": 400,
-  "maxGoNesting": 5,
-  "maxWebNesting": 5,
-  "goFuncLineAllowances": {},
-  "goNestingAllowances": {"a.go::F": 6, "b.go::G": 5},
-  "webComponentLineAllowances": {},
-  "webNestingAllowances": {"x.ts::H": 5},
-  "webAsUnknownAllowances": {}
-}`)
-	errs, err := CompareQualityBaselineMonotonic(base, relaxed)
-	if err != nil {
-		t.Fatalf("CompareQualityBaselineMonotonic error: %v", err)
-	}
-	joined := strings.Join(errs, "\n")
-	for _, want := range []string{
-		"禁止放宽 maxGoNesting (4 -> 5)",
-		"禁止放宽 maxWebNesting (4 -> 5)",
-		"禁止调大存量额度 (5 -> 6): a.go::F",
-		"禁止新增存量豁免项: b.go::G (5)",
-		"禁止新增存量豁免项: x.ts::H (5)",
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("expected monotonic violation %q, got:\n%s", want, joined)
 		}
 	}
 }

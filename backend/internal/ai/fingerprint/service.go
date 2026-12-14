@@ -331,23 +331,30 @@ func (s *Service) SyncSafeUserEditorAssets(isolatedHost bool, platformID, profil
 	setSrc := filepath.Join(srcUser, "settings.json")
 	setDst := filepath.Join(dstUser, "settings.json")
 	if hostenv.FileExistsRegular(setSrc) && !hostenv.FileExistsRegular(setDst) {
-		if raw, err := os.ReadFile(setSrc); err == nil {
-			var doc map[string]any
-			if json.Unmarshal(raw, &doc) == nil && doc != nil {
-				for k := range doc {
-					lk := strings.ToLower(k)
-					if strings.HasPrefix(lk, "http.proxy") || strings.HasPrefix(lk, "telemetry.") ||
-						strings.Contains(lk, "token") || strings.Contains(lk, "apikey") ||
-						strings.Contains(lk, "api_key") || strings.Contains(lk, "secret") ||
-						strings.Contains(lk, "password") {
-						delete(doc, k)
-					}
-				}
-				if out, mErr := json.MarshalIndent(doc, "", "  "); mErr == nil {
-					_ = persistence.AtomicWriteFile(setDst, append(out, '\n'), 0o600)
-				}
-			}
+		copySanitizedEditorSettings(setSrc, setDst)
+	}
+}
+
+func copySanitizedEditorSettings(src, dst string) {
+	raw, err := os.ReadFile(src)
+	if err != nil {
+		return
+	}
+	var doc map[string]any
+	if json.Unmarshal(raw, &doc) != nil || doc == nil {
+		return
+	}
+	for k := range doc {
+		lk := strings.ToLower(k)
+		if strings.HasPrefix(lk, "http.proxy") || strings.HasPrefix(lk, "telemetry.") ||
+			strings.Contains(lk, "token") || strings.Contains(lk, "apikey") ||
+			strings.Contains(lk, "api_key") || strings.Contains(lk, "secret") ||
+			strings.Contains(lk, "password") {
+			delete(doc, k)
 		}
+	}
+	if out, mErr := json.MarshalIndent(doc, "", "  "); mErr == nil {
+		_ = persistence.AtomicWriteFile(dst, append(out, '\n'), 0o600)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/reset"
 )
 
 const creditFixture = `{"available_count":2,"account_id":"space","user_id":"user","credits":[
@@ -72,7 +73,7 @@ func creditPlugin(transport creditTransport) (*Plugin, *creditStore) {
 		ID: "a", Platform: PlatformID, Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: "space", UserID: "user"}),
 		CredentialsSealed: `{"accessToken":"mock","refreshToken":"unused"}`,
 	}}
-	p.svc = spi.RuntimeServices{Host: host, Store: store}
+	p.Init(spi.RuntimeServices{Host: host, Store: store})
 	return p, store
 }
 
@@ -80,7 +81,7 @@ func TestResetCreditManualReadAndCache(t *testing.T) {
 	var calls atomic.Int32
 	started, release := make(chan struct{}), make(chan struct{})
 	p, store := creditPlugin(func(req *http.Request) (*http.Response, error) {
-		if req.Method != "GET" || req.URL.String() != resetCreditsURL || req.Header.Get("ChatGPT-Account-Id") != "space" ||
+		if req.Method != "GET" || req.URL.String() != reset.ResetCreditsURL || req.Header.Get("ChatGPT-Account-Id") != "space" ||
 			req.Header.Get("Authorization") != "Bearer mock" || req.Body != nil {
 			t.Error("unexpected credit request")
 		}
@@ -95,7 +96,7 @@ func TestResetCreditManualReadAndCache(t *testing.T) {
 	})
 	ctx := context.Background()
 	done := make(chan error, 1)
-	go func() { _, err := p.getResetCreditTimes(ctx, "a"); done <- err }()
+	go func() { _, err := p.GetResetCreditTimes(ctx, "a"); done <- err }()
 	select {
 	case <-started:
 	case err := <-done:
@@ -103,22 +104,22 @@ func TestResetCreditManualReadAndCache(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("query never started")
 	}
-	_, busyErr := p.getResetCreditTimes(ctx, "a")
+	_, busyErr := p.GetResetCreditTimes(ctx, "a")
 	close(release)
 	if err := <-done; err != nil || busyErr == nil {
 		t.Fatalf("unexpected query outcome %v / %v", err, busyErr)
 	}
-	result, err := p.getResetCreditTimes(ctx, "a")
+	result, err := p.GetResetCreditTimes(ctx, "a")
 	if err != nil || result.AvailableCount != 2 || len(result.Credits) != 2 || result.CheckedAt == 0 {
 		t.Fatalf("cache: %+v %v", result, err)
 	}
 	result.Credits[0].ExpiresAt = 0
-	again, _ := p.getResetCreditTimes(ctx, "a")
+	again, _ := p.GetResetCreditTimes(ctx, "a")
 	if again.Credits[0].ExpiresAt == 0 || calls.Load() != 1 {
 		t.Fatal("cache mutated or requested twice")
 	}
 	store.account.ID = "b"
-	if _, err := p.getResetCreditTimes(ctx, "b"); err != nil || calls.Load() != 2 {
+	if _, err := p.GetResetCreditTimes(ctx, "b"); err != nil || calls.Load() != 2 {
 		t.Fatalf("wrong account cache: %v", err)
 	}
 }
@@ -141,14 +142,14 @@ func TestResetCreditFailuresNeverRetryOrFollowRedirects(t *testing.T) {
 				return &http.Response{StatusCode: tc.status, Header: http.Header{"Location": {"https://example.invalid/"}, "Retry-After": {"3600"}}, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
 			})
 			for range 2 {
-				_, err := p.getResetCreditTimes(context.Background(), "a")
+				_, err := p.GetResetCreditTimes(context.Background(), "a")
 				if err == nil || strings.Contains(err.Error(), "private") {
 					t.Fatalf("unsafe response: %v", err)
 				}
 			}
 			if tc.status == 429 {
 				store.account.ID = "b"
-				if _, err := p.getResetCreditTimes(context.Background(), "b"); err == nil || time.Until(p.resetCredits.backoffUntil) < 59*time.Minute {
+				if _, err := p.GetResetCreditTimes(context.Background(), "b"); err == nil || time.Until(p.Reset().BackoffUntil()) < 59*time.Minute {
 					t.Fatal("Retry-After not honored")
 				}
 			}
@@ -175,7 +176,7 @@ func TestResetCreditBlockedAccountsStayOffline(t *testing.T) {
 	} {
 		store.account = initial
 		change(&store.account)
-		if _, err := p.getResetCreditTimes(context.Background(), "a"); err == nil {
+		if _, err := p.GetResetCreditTimes(context.Background(), "a"); err == nil {
 			t.Fatal("expected rejection")
 		}
 	}
@@ -199,14 +200,14 @@ func TestCreditRestartAndConsume(t *testing.T) {
 		calls++
 		body := `{"available_count":1,"credits":[{"id":"private-id","status":"available","expires_at":2100000000}]}`
 		if req.Method == "POST" {
-			if req.URL.String() != resetCreditsURL+"/consume" {
+			if req.URL.String() != reset.ResetCreditsURL+"/consume" {
 				t.Error(req.URL)
 			}
 			body = `{"code":"reset","windows_reset":1,"credit":{"id":"private-id"}}`
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
-	r, err := p.getResetCreditTimes(ctx, "a")
+	r, err := p.GetResetCreditTimes(ctx, "a")
 	if err != nil || r.Confirmation == "" {
 		t.Fatalf("missing confirmation %v", err)
 	}
@@ -216,24 +217,24 @@ func TestCreditRestartAndConsume(t *testing.T) {
 		}
 	}
 	fresh := New()
-	fresh.svc = p.svc
-	local, err := fresh.cachedResetTimes(ctx, "a")
+	fresh.Init(p.svc)
+	local, err := fresh.CachedResetTimes(ctx, "a")
 	if err != nil || local == nil || local.Confirmation != "" || local.Credits[0].ExpiresAt != 2100000000000 || calls != 1 {
 		t.Fatalf("restart %v %v", local, err)
 	}
 	store.account.Quota = hostenv.MustMarshalJSON(Quota{UpdatedAt: r.CheckedAt + 1, ResetCreditsAvailable: 2})
-	if local, _ := fresh.cachedResetTimes(ctx, "a"); local != nil {
+	if local, _ := fresh.CachedResetTimes(ctx, "a"); local != nil {
 		t.Fatal("stale count")
 	}
 	store.account.Quota = nil
 	raw := hostenv.MustMarshalJSON(map[string]string{"accountId": "a", "confirmation": r.Confirmation})
-	if _, err := p.consumeResetCredit(ctx, raw); err != nil {
+	if _, err := p.ConsumeResetCredit(ctx, raw); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.consumeResetCredit(ctx, raw); err == nil || calls != 2 {
+	if _, err := p.ConsumeResetCredit(ctx, raw); err == nil || calls != 2 {
 		t.Fatal("duplicate")
 	}
-	if local, _ := fresh.cachedResetTimes(ctx, "a"); local != nil {
+	if local, _ := fresh.CachedResetTimes(ctx, "a"); local != nil {
 		t.Fatal("consumed credit restored")
 	}
 }
@@ -254,13 +255,13 @@ func TestResetCreditIgnoresForegroundAndSiblingCooldowns(t *testing.T) {
 	env.RiskGuard.MarkForegroundRefreshAttempt(PlatformID, "a", time.Now())
 	env.RecordRateLimit(PlatformID, "sibling", time.Minute, "codex_429", true)
 
-	r, err := p.getResetCreditTimes(ctx, "a")
+	r, err := p.GetResetCreditTimes(ctx, "a")
 	if err != nil || r.Confirmation == "" {
 		t.Fatalf("foreground cooldown or sibling 429 should not block explicit reset query, got %+v err=%v", r, err)
 	}
 	env.RiskGuard.MarkForegroundRefreshAttempt(PlatformID, "a", time.Now())
 	raw := hostenv.MustMarshalJSON(map[string]string{"accountId": "a", "confirmation": r.Confirmation})
-	if _, err := p.consumeResetCredit(ctx, raw); err != nil {
+	if _, err := p.ConsumeResetCredit(ctx, raw); err != nil {
 		t.Fatalf("foreground cooldown or sibling 429 should not block consume, got %v", err)
 	}
 
@@ -270,7 +271,7 @@ func TestResetCreditIgnoresForegroundAndSiblingCooldowns(t *testing.T) {
 		UpdatedAt:             time.Now().UnixMilli(),
 		ResetCreditsAvailable: 1,
 	})
-	next, err := p.getResetCreditTimes(ctx, "a")
+	next, err := p.GetResetCreditTimes(ctx, "a")
 	if err != nil || next.AvailableCount != 2 {
 		t.Fatalf("expected synced account to allow fresh query, got %+v err=%v", next, err)
 	}
@@ -285,22 +286,22 @@ func TestResetCreditOwnBackoffReportsRemainingWaitAndRefreshesClearTransientErro
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(creditFixture))}, nil
 	})
-	if _, err := p.getResetCreditTimes(ctx, "a"); err == nil {
+	if _, err := p.GetResetCreditTimes(ctx, "a"); err == nil {
 		t.Fatal("expected first call to fail")
 	}
-	if _, err := p.getResetCreditTimes(ctx, "a"); err == nil || calls.Load() != 1 {
+	if _, err := p.GetResetCreditTimes(ctx, "a"); err == nil || calls.Load() != 1 {
 		t.Fatalf("expected unchanged account to reuse negative cache, calls=%d err=%v", calls.Load(), err)
 	}
 	// Account refresh updates LastRefreshedAt, invalidating transient negative cache.
 	store.account.LastRefreshedAt = time.Now().UnixMilli()
-	if r, err := p.getResetCreditTimes(ctx, "a"); err != nil || r.AvailableCount != 2 || calls.Load() != 2 {
+	if r, err := p.GetResetCreditTimes(ctx, "a"); err != nil || r.AvailableCount != 2 || calls.Load() != 2 {
 		t.Fatalf("expected refreshed account to retry cleanly, got %+v err=%v calls=%d", r, err, calls.Load())
 	}
 
 	// Own-account rate limit blocks with remaining wait time (no vague cooldown wording).
-	p.resetCredits.entries = nil
+	p.Reset().ClearEntries()
 	p.svc.Host.RecordRateLimit(PlatformID, "a", 90*time.Second, "codex_429", false)
-	_, err := p.getResetCreditTimes(ctx, "a")
+	_, err := p.GetResetCreditTimes(ctx, "a")
 	if err == nil || !strings.Contains(err.Error(), "限流") || !strings.Contains(err.Error(), "后再试") || strings.Contains(err.Error(), "冷却期") {
 		t.Fatalf("unexpected own backoff error: %v", err)
 	}
@@ -331,12 +332,14 @@ func TestResetTimesSQLiteReopen(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			mock.svc.Store = plug.svc.Store
-			if _, err := mock.getResetCreditTimes(ctx, "a"); err != nil {
+			svc := mock.svc
+			svc.Store = plug.svc.Store
+			mock.Init(svc)
+			if _, err := mock.GetResetCreditTimes(ctx, "a"); err != nil {
 				t.Fatal(err)
 			}
 		} else {
-			r, err := plug.cachedResetTimes(ctx, "a")
+			r, err := plug.CachedResetTimes(ctx, "a")
 			if err != nil || r == nil || r.AvailableCount != 2 || len(r.Credits) != 2 || r.Confirmation != "" {
 				t.Errorf("reopen %v %v", r, err)
 			}

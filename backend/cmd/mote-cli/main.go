@@ -10,6 +10,8 @@ import (
 	"mote/backend/internal/cli/cliutil"
 	"mote/backend/internal/cli/mcp"
 	"mote/backend/internal/cli/release"
+	"mote/backend/internal/cli/release/changelog"
+	"mote/backend/internal/cli/release/pkgbuild"
 	"mote/backend/internal/cli/usercmd"
 )
 
@@ -152,10 +154,6 @@ func runArchCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 			target = flags.Positionals[0]
 		}
 		return arch.RunTestFeature(repoRoot, target)
-	case "tighten-ratchet":
-		return arch.RunTightenQualityRatchet(repoRoot)
-	case "check-ratchet-monotonic":
-		return arch.RunCheckRatchetMonotonic(repoRoot, flags.Strings["base"])
 	default:
 		return unknownCommand("arch", sub)
 	}
@@ -164,23 +162,23 @@ func runArchCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 func runChangelogCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 	switch sub {
 	case "next-version":
-		return release.PrintNextVersion(repoRoot)
+		return changelog.PrintNextVersion(repoRoot)
 	case "add":
-		return release.RecordChangelogEntries(repoRoot, flags.Positionals)
+		return changelog.RecordChangelogEntries(repoRoot, flags.Positionals)
 	case "bump":
-		_, code := release.BumpReleaseVersion(repoRoot, flags.Strings["notes"])
+		_, code := changelog.BumpReleaseVersion(repoRoot, flags.Strings["notes"])
 		return code
 	case "check":
-		return release.ValidateChangelogConsistency(repoRoot)
+		return changelog.ValidateChangelogConsistency(repoRoot)
 	case "normalize":
-		return release.NormalizeChangelogCommand(repoRoot)
+		return changelog.NormalizeChangelogCommand(repoRoot)
 	default:
 		return unknownCommand("changelog", sub)
 	}
 }
 
-func windowsBuildOpts(flags cliutil.ParsedFlags) release.WindowsBuildOptions {
-	return release.WindowsBuildOptions{
+func windowsBuildOpts(flags cliutil.ParsedFlags) pkgbuild.WindowsBuildOptions {
+	return pkgbuild.WindowsBuildOptions{
 		SkipTests:   flags.Bools["skip-tests"],
 		SkipWeb:     flags.Bools["skip-web"],
 		SkipBuild:   flags.Bools["skip-build"],
@@ -192,17 +190,17 @@ func windowsBuildOpts(flags cliutil.ParsedFlags) release.WindowsBuildOptions {
 func runWindowsCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 	switch sub {
 	case "generate-icon":
-		return release.GenerateAppIcon(repoRoot)
+		return pkgbuild.GenerateAppIcon(repoRoot)
 	case "stop-processes":
-		return release.StopMoteProcesses(flags.Strings["root"])
+		return pkgbuild.StopMoteProcesses(flags.Strings["root"])
 	case "build-exe":
-		return release.BuildWindowsExeWithOptions(repoRoot, windowsBuildOpts(flags))
+		return pkgbuild.BuildWindowsExeWithOptions(repoRoot, windowsBuildOpts(flags))
 	case "build-installer":
-		return release.BuildWindowsInstaller(repoRoot, windowsBuildOpts(flags))
+		return pkgbuild.BuildWindowsInstaller(repoRoot, windowsBuildOpts(flags))
 	case "build-portable":
-		return release.BuildWindowsPortable(repoRoot, windowsBuildOpts(flags), flags.Bools["skip-build"])
+		return pkgbuild.BuildWindowsPortable(repoRoot, windowsBuildOpts(flags), flags.Bools["skip-build"])
 	case "package-all":
-		return release.PackageWindowsAllCommand(
+		return pkgbuild.PackageWindowsAllCommand(
 			repoRoot, flags.Strings["version"], flags.Strings["compression"],
 			flags.Bools["force-update"], flags.Bools["skip-web"], flags.Bools["skip-build"], flags.Bools["skip-tests"],
 		)
@@ -211,8 +209,8 @@ func runWindowsCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 	}
 }
 
-func unixBuildOpts(flags cliutil.ParsedFlags) release.UnixBuildOptions {
-	return release.UnixBuildOptions{
+func unixBuildOpts(flags cliutil.ParsedFlags) pkgbuild.UnixBuildOptions {
+	return pkgbuild.UnixBuildOptions{
 		Arch:      flags.Strings["arch"],
 		SkipWeb:   flags.Bools["skip-web"],
 		SkipBuild: flags.Bools["skip-build"],
@@ -224,21 +222,21 @@ func unixBuildOpts(flags cliutil.ParsedFlags) release.UnixBuildOptions {
 func runUnixCommand(repoRoot, group, sub string, flags cliutil.ParsedFlags) int {
 	switch group + ":" + sub {
 	case "macos:build-app":
-		return release.BuildMacOSApp(repoRoot, unixBuildOpts(flags))
+		return pkgbuild.BuildMacOSApp(repoRoot, unixBuildOpts(flags))
 	case "macos:build-dmg":
-		return release.BuildMacOSDMG(repoRoot, unixBuildOpts(flags))
+		return pkgbuild.BuildMacOSDMG(repoRoot, unixBuildOpts(flags))
 	case "macos:package-all":
-		return release.PackageMacOSAllCommand(repoRoot, flags.Strings["archs"], flags.Strings["version"], flags.Bools["force-update"], flags.Bools["skip-web"], flags.Bools["skip-build"])
+		return pkgbuild.PackageMacOSAllCommand(repoRoot, flags.Strings["archs"], flags.Strings["version"], flags.Bools["force-update"], flags.Bools["skip-web"], flags.Bools["skip-build"])
 	case "linux:build-bin":
-		return release.BuildLinuxBin(repoRoot, unixBuildOpts(flags))
+		return pkgbuild.BuildLinuxBin(repoRoot, unixBuildOpts(flags))
 	case "linux:build-deb":
-		return release.BuildLinuxDeb(repoRoot, unixBuildOpts(flags))
+		return pkgbuild.BuildLinuxDeb(repoRoot, unixBuildOpts(flags))
 	case "linux:build-rpm":
-		return release.BuildLinuxRPM(repoRoot, unixBuildOpts(flags))
+		return pkgbuild.BuildLinuxRPM(repoRoot, unixBuildOpts(flags))
 	case "linux:build-appimage":
-		return release.BuildLinuxAppImage(repoRoot, unixBuildOpts(flags))
+		return pkgbuild.BuildLinuxAppImage(repoRoot, unixBuildOpts(flags))
 	case "linux:package-all":
-		return release.PackageLinuxAllCommand(repoRoot, flags.Strings["archs"], flags.Strings["version"], flags.Bools["force-update"], flags.Bools["skip-web"], flags.Bools["skip-build"])
+		return pkgbuild.PackageLinuxAllCommand(repoRoot, flags.Strings["archs"], flags.Strings["version"], flags.Bools["force-update"], flags.Bools["skip-web"], flags.Bools["skip-build"])
 	default:
 		return unknownCommand(group, sub)
 	}
@@ -247,7 +245,7 @@ func runUnixCommand(repoRoot, group, sub string, flags cliutil.ParsedFlags) int 
 func runReleaseCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 	switch sub {
 	case "keygen":
-		return release.GenerateMygoUpdateKeypair(repoRoot, flags.Bools["force"])
+		return pkgbuild.GenerateMygoUpdateKeypair(repoRoot, flags.Bools["force"])
 	case "cross-compile":
 		conc, _ := strconv.Atoi(flags.Strings["concurrency"])
 		return release.CrossCompileReleaseCommand(repoRoot, release.CrossCompileReleaseOptions{
@@ -294,9 +292,9 @@ func runReleaseCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 			KeepDraft: flags.Bools["keep-draft"] || flags.Bools["draft"], Prerelease: flags.Bools["prerelease"], DryRun: flags.Bools["dry-run"],
 		})
 	case "build-update-bundle":
-		return release.BuildUpdateBundleCommand(repoRoot, flags.Strings["target"], flags.Strings["version"], flags.Strings["notes"], flags.Bools["force-update"])
+		return pkgbuild.BuildUpdateBundleCommand(repoRoot, flags.Strings["target"], flags.Strings["version"], flags.Strings["notes"], flags.Bools["force-update"])
 	case "finalize-manifests":
-		return release.FinalizeReleaseManifests(repoRoot, flags.Strings["dir"], flags.Strings["version"])
+		return pkgbuild.FinalizeReleaseManifests(repoRoot, flags.Strings["dir"], flags.Strings["version"])
 	case "build-and-package":
 		return release.BuildAndPackageRelease(repoRoot, windowsBuildOpts(flags))
 	case "publish-release":
@@ -326,7 +324,7 @@ func printUsage() {
   doctor      [--data-dir <dir>] [--json]                                         检查本机 Mote 后台连通性与账号概览
   account     platforms | list <platform> | quota <platform> <id> [--refresh] | switch <platform> <id> [--target <v>]
   mcp         serve [--data-dir <dir>]                                            启动本机 stdio MCP Server（零外部依赖）
-  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] [--json] | audit [--days <n>] [--top <n>] [--json] | test-feature <id> | tighten-ratchet | check-ratchet-monotonic [--base <ref>]
+  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] [--json] | audit [--days <n>] [--top <n>] [--json] | test-feature <id>
   changelog   next-version | add <entry>... | bump [--notes <text>] | check | normalize
   windows     generate-icon | stop-processes [--root <dir>] | build-exe [--skip-tests] [--skip-web] [--skip-build] | build-installer [--skip-web] [--skip-build] [--compression fast|normal|max] | build-portable [--skip-build] | package-all [--skip-web] [--skip-build]
   macos       build-app [--arch arm64|amd64] [--skip-web] [--skip-build] | build-dmg [--arch arm64|amd64] [--skip-web] [--skip-build] | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]

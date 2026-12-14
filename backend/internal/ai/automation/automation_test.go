@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"mote/backend/internal/ai/automation/safety"
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/store"
@@ -32,13 +33,13 @@ func TestEvaluatePercentGuardPartitionIsolationAndScopes(t *testing.T) {
 		{ID: "a2", PartitionKey: "intl", RemainingPct: &highIntl, Score: 95, CanSwitch: true, EligibleForAuto: true, Health: "healthy"},
 		{ID: "a3", PartitionKey: "cn", RemainingPct: &highCN, Score: 80, CanSwitch: true, EligibleForAuto: true, Health: "healthy"},
 	}
-	dec := EvaluatePercentGuard(spi.PercentAutoSwitchConfig{AutoSwitchEnabled: true, Threshold: 15}, accs, projs, "a1")
+	dec := safety.EvaluatePercentGuard(spi.PercentAutoSwitchConfig{AutoSwitchEnabled: true, Threshold: 15}, accs, projs, "a1")
 	if !dec.ShouldSwitch || dec.CandidateID != "a3" {
 		t.Fatalf("expected partition-isolated switch to a3, got %+v", dec)
 	}
 
 	// Group scope filtering rejects a3 because a3 is in g2, not g1
-	decGroup := EvaluatePercentGuard(spi.PercentAutoSwitchConfig{
+	decGroup := safety.EvaluatePercentGuard(spi.PercentAutoSwitchConfig{
 		AutoSwitchEnabled: true, Threshold: 15, ScopeMode: "group", CandidateGroupID: "g1",
 	}, accs, projs, "a1")
 	if decGroup.ShouldSwitch {
@@ -46,7 +47,7 @@ func TestEvaluatePercentGuardPartitionIsolationAndScopes(t *testing.T) {
 	}
 
 	// Selected scope picks a3 explicitly
-	decSel := EvaluatePercentGuard(spi.PercentAutoSwitchConfig{
+	decSel := safety.EvaluatePercentGuard(spi.PercentAutoSwitchConfig{
 		AutoSwitchEnabled: true, Threshold: 15, ScopeMode: "selected", CandidateAccountIDs: []string{"a3"},
 	}, accs, projs, "a1")
 	if !decSel.ShouldSwitch || decSel.CandidateID != "a3" {
@@ -54,13 +55,13 @@ func TestEvaluatePercentGuardPartitionIsolationAndScopes(t *testing.T) {
 	}
 
 	// MatchAccountScope checks group + case-insensitive tag match
-	if !MatchAccountScope("g1", []string{"Prod", "VIP"}, "g1", []string{"vip"}) {
+	if !safety.MatchAccountScope("g1", []string{"Prod", "VIP"}, "g1", []string{"vip"}) {
 		t.Fatalf("expected MatchAccountScope true for matching group and tag")
 	}
-	if MatchAccountScope("g2", []string{"VIP"}, "g1", []string{"vip"}) {
+	if safety.MatchAccountScope("g2", []string{"VIP"}, "g1", []string{"vip"}) {
 		t.Fatalf("expected MatchAccountScope false on group mismatch")
 	}
-	if MatchAccountScope("g1", []string{"other"}, "g1", []string{"vip"}) {
+	if safety.MatchAccountScope("g1", []string{"other"}, "g1", []string{"vip"}) {
 		t.Fatalf("expected MatchAccountScope false on tag mismatch")
 	}
 }
@@ -84,7 +85,7 @@ func TestSwitchSafetyCaptureAndRollback(t *testing.T) {
 		SecretVault: vault,
 		CredStore:   hostenv.NewMemoryCredentialStore(),
 	}
-	safety := NewSwitchSafety(repo, env)
+	safety := safety.NewSwitchSafety(repo, env)
 	defer safety.WaitPending()
 
 	targetFile := filepath.Join(dir, "auth.json")
@@ -342,14 +343,14 @@ func TestEvaluatePercentGuardBoundariesResetRecoveryAndMultiCandidateFailover(t 
 		{ID: "a4", RemainingPct: &pct0, ResetAtMs: nowMs - 1000, Score: 0, CanSwitch: true, EligibleForAuto: true, Health: "healthy"},
 	}
 	cfg := spi.PercentAutoSwitchConfig{AutoSwitchEnabled: true, Threshold: 15}
-	dec := EvaluatePercentGuardAt(cfg, accs, projs, "a1", nowMs)
+	dec := safety.EvaluatePercentGuardAt(cfg, accs, projs, "a1", nowMs)
 	if !dec.ShouldSwitch || dec.CandidateID != "a4" || len(dec.CandidateIDs) != 2 || dec.CandidateIDs[1] != "a3" {
 		t.Fatalf("expected a4 (reset recovered) then a3, got %+v", dec)
 	}
 
 	// 2. 当前剩余 > 阈值时不得触发
 	projs[0].RemainingPct = &pct16
-	if decAbove := EvaluatePercentGuardAt(cfg, accs, projs, "a1", nowMs); decAbove.ShouldSwitch {
+	if decAbove := safety.EvaluatePercentGuardAt(cfg, accs, projs, "a1", nowMs); decAbove.ShouldSwitch {
 		t.Fatalf("expected no switch when active > threshold, got %+v", decAbove)
 	}
 

@@ -3,9 +3,9 @@ import { Search, Shield } from "lucide-react";
 import { MoteBadge } from "@mote/core-design-system";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@mote/ai-sdk";
 import { codexPlanLabel } from "../codexHelpers";
-import { resolveHourlyPct, resolveWeeklyPct } from "../CodexWakeupParts";
+import { resolveHourlyPct, resolveWeeklyPct } from "../wakeup/CodexWakeupParts";
 import type { CodexPayload, CodexQuota } from "../types";
-import { CODEX_DEGRADE_TAG, hasCodexDegradeTag } from "./degradeTagHelper";
+import { CODEX_DEGRADE_TAG, hasCodexDegradeTag } from "./engine/degradeTagHelper";
 
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
 

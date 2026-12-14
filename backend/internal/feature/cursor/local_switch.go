@@ -195,25 +195,14 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 			items = []map[string]any{obj}
 		}
 	}
-	added, updated := 0, 0
 	if len(items) > 0 {
-		for _, m := range items {
-			if cmd, ok, err := p.ClaimImportItem(m, PlatformID); err == nil && ok {
-				if acc, isNew, uErr := p.svc.Store.UpsertAccount(ctx, cmd); uErr == nil {
-					if isNew {
-						added++
-					} else {
-						updated++
-					}
-					_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
-				}
-			}
-		}
+		added, updated := p.importCursorJSONItems(ctx, items)
 		if added+updated == 0 {
 			return 0, 0, errors.New("JSON 中未解析到有效的 Cursor 凭据")
 		}
 		return added, updated, nil
 	}
+	added, updated := 0, 0
 	for _, line := range strings.Split(trimmed, "\n") {
 		tok, uid := normalizeAccessToken(line)
 		if tok == "" || strings.HasPrefix(tok, "#") {
@@ -221,19 +210,39 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 		authID := spi.NonEmptyOr(extractAuthIDFromJWT(tok), uid)
 		cmd := p.buildUpsertCmd(upsertInput{Email: "unknown@cursor.local", AuthID: authID, AccessToken: tok}, "")
-		if acc, isNew, err := p.svc.Store.UpsertAccount(ctx, cmd); err == nil {
-			if isNew {
-				added++
-			} else {
-				updated++
-			}
-			_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
+		if p.upsertImportedCursorCmd(ctx, cmd, &added, &updated) {
+			continue
 		}
 	}
 	if added+updated == 0 {
 		return 0, 0, errors.New("未识别到有效的 Cursor Token")
 	}
 	return added, updated, nil
+}
+
+func (p *Plugin) importCursorJSONItems(ctx context.Context, items []map[string]any) (added, updated int) {
+	for _, m := range items {
+		cmd, ok, err := p.ClaimImportItem(m, PlatformID)
+		if err != nil || !ok {
+			continue
+		}
+		p.upsertImportedCursorCmd(ctx, cmd, &added, &updated)
+	}
+	return added, updated
+}
+
+func (p *Plugin) upsertImportedCursorCmd(ctx context.Context, cmd spi.UpsertAccountCmd, added, updated *int) bool {
+	acc, isNew, err := p.svc.Store.UpsertAccount(ctx, cmd)
+	if err != nil {
+		return false
+	}
+	if isNew {
+		*added++
+	} else {
+		*updated++
+	}
+	_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
+	return true
 }
 
 // injectStateDB 在单一 BEGIN IMMEDIATE 事务中先删 8 项旧键再写入新会话。

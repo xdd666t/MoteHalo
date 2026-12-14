@@ -2,24 +2,23 @@ package automation
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"sync"
 	"time"
 
+	"mote/backend/internal/ai/automation/safety"
+	"mote/backend/internal/ai/automation/tasks"
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/store"
 	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/core/platform"
+	"mote/backend/internal/core/platform/fswatch"
 )
 
-// RefreshTarget 描述一次刷新任务的目标平台、账号 ID 与展示名称。
-type RefreshTarget struct {
-	Platform  string `json:"platform"`
-	AccountID string `json:"accountId"`
-	Label     string `json:"label,omitempty"`
-}
+// RefreshTarget 导出稳定公开契约类型别名，由 tasks 子包承载实现。
+type RefreshTarget = tasks.RefreshTarget
+
+// SwitchSafety 导出稳定公开契约类型别名，由 safety 子包承载实现。
+type SwitchSafety = safety.SwitchSafety
 
 // HostPort 隔离 automation 调度器与外层微内核运行时（完全平台无关，0 个平台专用方法）。
 type HostPort interface {
@@ -80,7 +79,7 @@ type liveWatchState struct {
 	preGuardLast   map[string]int64
 
 	watchMu         sync.Mutex
-	watcher         *platform.FileWatcher
+	watcher         *fswatch.FileWatcher
 	watcherActive   map[string]bool
 	watchSpecs      map[string][]spi.WatchDirSpec
 	lastSignalAt    map[string]int64
@@ -98,40 +97,14 @@ func newLiveWatchState() liveWatchState {
 	}
 }
 
-// tokenKeeperState 封装后台静默 OAuth 令牌保活调度子域状态。
-type tokenKeeperState struct {
-	keepaliveMu          sync.Mutex
-	keepaliveNextAttempt map[string]time.Time
-	keepaliveNextScan    map[string]time.Time
-	keepaliveStartupWait time.Duration
-	keepaliveTick        time.Duration
-}
-
-func newTokenKeeperState() tokenKeeperState {
-	return tokenKeeperState{
-		keepaliveNextAttempt: make(map[string]time.Time),
-		keepaliveNextScan:    make(map[string]time.Time),
-		keepaliveStartupWait: tokenKeeperStartupDelay,
-		keepaliveTick:        tokenKeeperTickInterval,
-	}
-}
-
-// wakeupState 封装定时保活唤醒并发防重入子域状态。
-type wakeupState struct {
-	wakeMu      sync.Mutex
-	wakeRunning map[string]bool
-}
-
 // coordinatorSignals 集中管理后台各调度循环的唤醒信号通道。
 type coordinatorSignals struct {
-	schedWake   chan struct{}
-	activeWake  chan struct{}
-	guardWake   chan struct{}
-	checkinWk   chan struct{}
-	wakeupWk    chan struct{}
-	liveWk      chan struct{}
-	watchWk     chan struct{}
-	keepaliveWk chan struct{}
+	schedWake  chan struct{}
+	activeWake chan struct{}
+	guardWake  chan struct{}
+	checkinWk  chan struct{}
+	liveWk     chan struct{}
+	watchWk    chan struct{}
 }
 
 // Coordinator 统一编排后台定时刷新、活跃号策略、自动切号守卫、全平台定时签到、定时唤醒与实时配额推算。
@@ -139,16 +112,17 @@ type Coordinator struct {
 	repo    *store.Repository
 	env     *hostenv.Env
 	host    HostPort
-	Safety  *SwitchSafety
+	Safety  *safety.SwitchSafety
 	liveLog *usage.LiveQuotaDebugLogger
-	tasks   hostenv.TaskRegistry
 	bgCtx   context.Context
 	bgWG    *sync.WaitGroup
 
+	*tasks.TokenKeeper
+	*tasks.WakeupRunner
+	*tasks.RefreshRunner
+
 	guardEngineState
 	liveWatchState
-	tokenKeeperState
-	wakeupState
 	coordinatorSignals
 }
 
@@ -157,29 +131,30 @@ func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgC
 	if env != nil {
 		liveLog = usage.NewLiveQuotaDebugLogger(env.AppPaths, env.Log)
 	}
-	return &Coordinator{
+	c := &Coordinator{
 		repo:             repo,
 		env:              env,
 		host:             host,
-		Safety:           NewSwitchSafety(repo, env),
+		Safety:           safety.NewSwitchSafety(repo, env),
 		liveLog:          liveLog,
 		bgCtx:            bgCtx,
 		bgWG:             bgWG,
 		guardEngineState: newGuardEngineState(),
 		liveWatchState:   newLiveWatchState(),
-		tokenKeeperState: newTokenKeeperState(),
-		wakeupState:      wakeupState{wakeRunning: make(map[string]bool)},
 		coordinatorSignals: coordinatorSignals{
-			schedWake:   make(chan struct{}, 1),
-			activeWake:  make(chan struct{}, 1),
-			guardWake:   make(chan struct{}, 1),
-			checkinWk:   make(chan struct{}, 1),
-			wakeupWk:    make(chan struct{}, 1),
-			liveWk:      make(chan struct{}, 1),
-			watchWk:     make(chan struct{}, 1),
-			keepaliveWk: make(chan struct{}, 1),
+			schedWake:  make(chan struct{}, 1),
+			activeWake: make(chan struct{}, 1),
+			guardWake:  make(chan struct{}, 1),
+			checkinWk:  make(chan struct{}, 1),
+			liveWk:     make(chan struct{}, 1),
+			watchWk:    make(chan struct{}, 1),
 		},
 	}
+	taskHost := func() tasks.HostPort { return c.host }
+	c.TokenKeeper = tasks.NewTokenKeeper(repo, env, taskHost, bgCtx)
+	c.WakeupRunner = tasks.NewWakeupRunner(repo, env, taskHost, c.spawn, bgCtx)
+	c.RefreshRunner = tasks.NewRefreshRunner(env, taskHost, c.spawn, c.EvaluateAutoGuard, bgCtx)
+	return c
 }
 
 func wakeChan(ch chan struct{}) {
@@ -200,10 +175,10 @@ func (c *Coordinator) StartAll() {
 	c.spawn(c.runActiveRefreshLoop)
 	c.spawn(c.runAdaptiveGuardLoop)
 	c.spawn(c.runCheckinLoop)
-	c.spawn(c.runWakeupLoop)
+	c.spawn(c.RunWakeupLoop)
 	c.spawn(c.runLiveQuotaLoop)
 	c.spawn(c.runLocalActivityWatcherLoop)
-	c.spawn(c.runTokenKeepaliveLoop)
+	c.spawn(c.RunTokenKeepaliveLoop)
 }
 
 func (c *Coordinator) spawn(fn func()) {
@@ -223,14 +198,12 @@ func (c *Coordinator) WakeAll() {
 	wakeChan(c.activeWake)
 	wakeChan(c.guardWake)
 	wakeChan(c.checkinWk)
-	wakeChan(c.wakeupWk)
+	c.WakeWakeupLoop()
 	wakeChan(c.liveWk)
 	wakeChan(c.watchWk)
-	c.resetTokenKeepaliveScanSchedule()
-	wakeChan(c.keepaliveWk)
+	c.WakeTokenKeepalive()
 }
 
-func (c *Coordinator) WakeWakeupLoop()  { wakeChan(c.wakeupWk) }
 func (c *Coordinator) WakeLiveLoop()    { wakeChan(c.liveWk) }
 func (c *Coordinator) WakeCheckinLoop() { wakeChan(c.checkinWk) }
 
@@ -256,187 +229,5 @@ func (c *Coordinator) runCheckinLoop() {
 		}
 		checkinWG.Wait()
 		timer.Reset(1 * time.Minute)
-	}
-}
-
-func (c *Coordinator) runWakeupLoop() {
-	// 同一任务最多排队一次，慢请求不阻塞其他任务的到期扫描。
-	slots := make(chan struct{}, 4)
-	var queued sync.Map
-	dispatch := func(id string, run func()) {
-		if _, ok := queued.LoadOrStore(id, struct{}{}); ok {
-			return
-		}
-		c.spawn(func() {
-			defer queued.Delete(id)
-			select {
-			case slots <- struct{}{}:
-				defer func() { <-slots }()
-				run()
-			case <-c.bgCtx.Done():
-			}
-		})
-	}
-	timer := time.NewTimer(time.Second)
-	defer timer.Stop()
-	for {
-		select {
-		case <-c.bgCtx.Done():
-			return
-		case <-c.wakeupWk:
-		case <-timer.C:
-		}
-		timer.Reset(c.tickWakeupTasks(c.bgCtx, dispatch))
-	}
-}
-
-// LaunchAsyncRefreshTargets 异步启动一批刷新任务并返回 taskID，同时通过 ai.progress 实时汇报进度。
-func (c *Coordinator) LaunchAsyncRefreshTargets(kind string, targets []RefreshTarget, force bool) string {
-	taskID := "rf_" + spi.RandomHex(6)
-	if len(targets) == 0 {
-		c.host.BroadcastProgress(spi.ProgressEvent{
-			TaskID:    taskID,
-			Kind:      kind,
-			Done:      0,
-			Completed: 0,
-			Total:     0,
-			Status:    "completed",
-			Message:   "当前无可刷新账号",
-		})
-		return taskID
-	}
-	runCtx := c.bgCtx
-	if runCtx == nil {
-		runCtx = context.Background()
-	}
-	cp := append([]RefreshTarget(nil), targets...)
-	c.spawn(func() {
-		runtimeCtx, done := c.registerRefreshTask(runCtx, taskID)
-		defer done()
-		if kind == "refresh_all" || kind == "batch_refresh" || kind == "background" {
-			runtimeCtx = spi.WithQuotaOnlyRefresh(runtimeCtx)
-		}
-		c.runRefreshTargetsSync(runtimeCtx, taskID, kind, cp, force, false)
-	})
-	return taskID
-}
-
-func (c *Coordinator) runRefreshTargetsSync(ctx context.Context, taskID, kind string, targets []RefreshTarget, force, gentle bool) {
-	total := len(targets)
-	if total == 0 {
-		return
-	}
-	var mu sync.Mutex
-	touched := make(map[string]bool)
-	completed, succeeded, failed := 0, 0, 0
-	aborted := false
-
-	emitRunningLocked := func(t RefreshTarget) {
-		if taskID == "" {
-			return
-		}
-		curLabel := spi.NonEmptyOr(t.Label, t.AccountID)
-		c.host.BroadcastProgress(spi.ProgressEvent{
-			TaskID: taskID, Kind: kind, Platform: t.Platform,
-			CurrentKey: t.Key(), CurrentLabel: curLabel, Label: curLabel,
-			Done: completed, Completed: completed, Total: total, Succeeded: succeeded, Failed: failed,
-			Message: fmt.Sprintf("%s (%d/%d)", curLabel, completed, total), Status: "running",
-		})
-	}
-
-	if kind == "batch_refresh" {
-		aborted = c.runBatchRefreshTargets(ctx, targets, force, func(t RefreshTarget, err error) bool {
-			mu.Lock()
-			if err == nil {
-				succeeded++
-				touched[t.Platform] = true
-			} else {
-				failed++
-			}
-			completed++
-			emitRunningLocked(t)
-			mu.Unlock()
-			return true
-		})
-	} else {
-		// 全平台/后台刷新：不同平台并发执行，同平台内保序并遵循平台防风控抖动间隔。
-		platOrder := make([]string, 0, 4)
-		byPlat := make(map[string][]RefreshTarget, 4)
-		for _, t := range targets {
-			p := strings.ToLower(strings.TrimSpace(t.Platform))
-			if _, ok := byPlat[p]; !ok {
-				platOrder = append(platOrder, p)
-			}
-			byPlat[p] = append(byPlat[p], t)
-		}
-		runPlat := func(list []RefreshTarget) {
-			platID := ""
-			if len(list) > 0 {
-				platID = list[0].Platform
-			}
-			_, minMs, maxMs := c.resolveRefreshPacing(platID, gentle)
-			for i, t := range list {
-				if ctx.Err() != nil {
-					mu.Lock()
-					aborted = true
-					mu.Unlock()
-					return
-				}
-				if i > 0 && c.env != nil && maxMs > 0 {
-					if !c.env.SleepWithJitter(ctx, minMs, maxMs) {
-						mu.Lock()
-						aborted = true
-						mu.Unlock()
-						return
-					}
-				}
-				err := c.host.RefreshAccount(ctx, t.Platform, t.AccountID, force)
-				if err != nil && ctx.Err() != nil {
-					mu.Lock()
-					aborted = true
-					mu.Unlock()
-					return
-				}
-				mu.Lock()
-				if err == nil {
-					succeeded++
-					touched[t.Platform] = true
-				} else {
-					failed++
-				}
-				completed++
-				emitRunningLocked(t)
-				mu.Unlock()
-			}
-		}
-		if len(platOrder) <= 1 {
-			runPlat(targets)
-		} else {
-			var wg sync.WaitGroup
-			wg.Add(len(platOrder))
-			for _, p := range platOrder {
-				list := byPlat[p]
-				go func(items []RefreshTarget) {
-					defer wg.Done()
-					runPlat(items)
-				}(list)
-			}
-			wg.Wait()
-		}
-	}
-
-	if aborted {
-		c.broadcastRefreshCancelled(taskID, kind, completed, total, succeeded, failed)
-		return
-	}
-	for p := range touched {
-		c.EvaluateAutoGuard(ctx, p)
-	}
-	if taskID != "" {
-		c.host.BroadcastProgress(spi.ProgressEvent{
-			TaskID: taskID, Kind: kind, Label: "刷新完成",
-			Done: total, Completed: total, Total: total, Succeeded: succeeded, Failed: failed,
-			Message: fmt.Sprintf("已完成 %d 个账号配额刷新", total), Status: "completed",
-		})
 	}
 }

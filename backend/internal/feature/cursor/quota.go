@@ -19,168 +19,211 @@ import (
 
 const cursorBalancePath = "/grok_api_v2.GrokBuildBilling/ListPrepaidBalanceChanges"
 
+type cursorRefreshState struct {
+	accID        string
+	pl           Payload
+	creds        Credentials
+	accessTok    string
+	refreshTok   string
+	credsChanged bool
+	didRefresh   bool
+}
+
 func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bool) (spi.AccountMutation, error) {
 	if p.svc.Proxy != nil {
 		ctx = p.svc.Proxy.WithAccountProxy(ctx, PlatformID, acc.ID)
 	}
-	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	accessTok := strings.TrimSpace(creds.AccessToken)
-	refreshTok := strings.TrimSpace(creds.RefreshToken)
 	if accessTok == "" {
 		return spi.AccountMutation{TouchedRefreshed: true}, errors.New("Cursor 账号缺少 accessToken")
 	}
+	st := &cursorRefreshState{
+		accID: acc.ID, pl: decodePayload(acc), creds: creds,
+		accessTok: accessTok, refreshTok: strings.TrimSpace(creds.RefreshToken),
+	}
+	if st.refreshTok != "" && isJWTExpiringSoon(st.accessTok, 5*time.Minute) {
+		if mut, err := p.tryRefreshCursorSession(ctx, st); err != nil {
+			return mut, err
+		}
+	}
+	planResp, periodResp, periodErr, logoutMut, logoutErr := p.fetchCursorDashboardUsage(ctx, st)
+	if logoutErr != nil {
+		return logoutMut, logoutErr
+	}
+	idPtr, dnPtr := p.enrichCursorUserMeta(ctx, st.accessTok, &st.pl)
+	stripeMerged := p.enrichCursorStripeProfile(ctx, st.accessTok, &st.pl)
+	legacySummary, creditsObj, sand := p.fetchCursorSecondaryBilling(ctx, st, planResp, stripeMerged)
 
-	credsChanged := false
-	didRefresh := false
-	// 1. JWT 即将过期（<= 5m）且有 refreshToken 时先刷新 OAuth Token
-	if refreshTok != "" && isJWTExpiringSoon(accessTok, 5*time.Minute) {
-		didRefresh = true
-		newAT, newRT, shouldLogout, rErr := p.refreshOAuthToken(ctx, refreshTok)
-		if shouldLogout {
-			reason := "Cursor 会话已登出，请重新登录"
-			return spi.AccountMutation{
-				RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
-			}, errors.New(reason)
-		}
-		if rErr == nil && newAT != "" {
-			accessTok, creds.AccessToken, credsChanged = newAT, newAT, true
-			if newRT != "" {
-				refreshTok, creds.RefreshToken = newRT, newRT
-			}
-			sealed := p.sealCredentials(creds)
-			_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{CredentialsSealed: &sealed})
-		}
-	}
-
-	// 2. Connect-RPC 首次 401 时尝试刷新 OAuth Token 并重试一次
-	planResp, _ := p.dashboardRead(ctx, accessTok, "GetPlanInfo", map[string]any{})
-	periodResp, periodErr := p.dashboardRead(ctx, accessTok, "GetCurrentPeriodUsage", map[string]any{})
-	if periodErr != nil && strings.Contains(periodErr.Error(), "HTTP 401") && !didRefresh && refreshTok != "" {
-		newAT, newRT, shouldLogout, rErr := p.refreshOAuthToken(ctx, refreshTok)
-		if shouldLogout {
-			reason := "Cursor 会话已登出，请重新登录"
-			return spi.AccountMutation{
-				RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
-			}, errors.New(reason)
-		}
-		if rErr == nil && newAT != "" {
-			accessTok, creds.AccessToken, credsChanged = newAT, newAT, true
-			if newRT != "" {
-				creds.RefreshToken = newRT
-			}
-			sealed := p.sealCredentials(creds)
-			_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{CredentialsSealed: &sealed})
-			planResp, _ = p.dashboardRead(ctx, accessTok, "GetPlanInfo", map[string]any{})
-			periodResp, periodErr = p.dashboardRead(ctx, accessTok, "GetCurrentPeriodUsage", map[string]any{})
-		}
-	}
-
-	var idPtr, dnPtr *string
-	// 3. GetUserMeta + Stripe Profile
-	if meta, err := p.postBearerJSON(ctx, p.apiBase()+"/aiserver.v1.AuthService/GetUserMeta", accessTok, map[string]any{}, false); err == nil {
-		if em := hostenv.FirstString(meta, "email"); em != "" {
-			low := strings.ToLower(em)
-			idPtr = &low
-		}
-		if nm := hostenv.FirstString(meta, "name", "displayName"); nm != "" {
-			pl.Name = nm
-			dnPtr = &nm
-		}
-		if st := hostenv.FirstString(meta, "signUpType", "sign_up_type"); st != "" {
-			pl.SignUpType = st
-		}
-		if wid := hostenv.FirstString(meta, "workosId", "workos_id", "authId", "auth_id"); wid != "" {
-			pl.AuthID = wid
-		}
-	}
-	stripe, sErr := p.getBearerJSON(ctx, p.apiBase()+"/auth/full_stripe_profile", accessTok)
-	if sErr != nil {
-		stripe, sErr = p.getBearerJSON(ctx, p.apiBase()+"/auth/stripe_profile", accessTok)
-	}
-	var stripeMerged bool
-	if sErr == nil && stripe != nil {
-		var planAccessID string
-		if pa, ok := stripe["planAccess"].(map[string]any); ok {
-			if m, okM := pa["isMerged"].(bool); okM && m {
-				stripeMerged = true
-			}
-			planAccessID = hostenv.FirstString(pa, "cursorPlanId", "cursor_plan_id")
-		}
-		resolvedMT := hostenv.FirstString(stripe, "membershipType", "teamMembershipType", "individualMembershipType")
-		if resolvedMT == "" || (strings.EqualFold(resolvedMT, "free") && planAccessID != "") {
-			if planAccessID != "" {
-				resolvedMT = planAccessID
-			}
-		}
-		if resolvedMT != "" {
-			pl.MembershipType = resolvedMT
-		}
-		if ss := hostenv.FirstString(stripe, "subscriptionStatus"); ss != "" {
-			pl.SubscriptionStatus = ss
-		}
-		if b, ok := stripe["isEnterprise"].(bool); ok {
-			pl.IsEnterprise = b
-		}
-		if b, ok := stripe["isTeamMember"].(bool); ok {
-			pl.IsTeamMember = b
-		}
-	}
-
-	unifiedProbe := planResp
-	if unifiedProbe == nil {
-		unifiedProbe = creds.UsageRaw
-	}
-	unified := stripeMerged || isUnifiedUsage(unifiedProbe, pl.MembershipType)
-	var legacySummary, creditsObj map[string]any
-	var sand *SandUsage
-
-	if !unified {
-		legacySummary, _ = p.fetchUsageSummary(ctx, accessTok)
-		if su, suErr := p.fetchSandUsage(ctx, accessTok); suErr == nil && su != nil {
-			sand = su
-		} else if pl.SandUsage != nil {
-			cp := *pl.SandUsage
-			cp.Stale = true
-			sand = &cp
-		}
-	} else if !pl.IsEnterprise {
-		creditsObj = p.readCredits(ctx, accessTok)
-	}
-
-	var usageMap map[string]any
-	if periodResp != nil {
-		usageMap = periodResp
-	} else if legacySummary != nil {
-		usageMap = legacySummary
-	} else if periodErr != nil {
-		errStr := periodErr.Error()
-		if strings.Contains(errStr, "HTTP 429") && p.svc.Host != nil {
-			p.svc.Host.RecordRateLimit(PlatformID, acc.ID, 0, "cursor_429", true)
-		}
-		mut := spi.AccountMutation{QuotaError: &errStr, TouchedRefreshed: true}
-		if credsChanged {
-			sealed := p.sealCredentials(creds)
-			mut.CredentialsSealed = &sealed
-		}
-		if strings.Contains(errStr, "HTTP 401") {
-			reason := "Cursor 授权已过期 (HTTP 401)，请重新登录"
-			mut.RequiresReauth = hostenv.BoolPtr(true)
-			mut.ReauthReason = &reason
-			mut.QuotaError = &reason
-		}
-		return mut, periodErr
-	} else {
-		usageMap = map[string]any{}
+	usageMap, failMut, failErr := p.resolveCursorUsageMap(st, periodResp, legacySummary, periodErr)
+	if failErr != nil {
+		return failMut, failErr
 	}
 	if p.svc.Host != nil {
 		p.svc.Host.ClearAccountBackoff(PlatformID, acc.ID)
 	}
+	mergeCursorUsageDetails(usageMap, &st.pl, legacySummary, planResp, creditsObj, sand, stripeMerged)
+	st.creds.UsageRaw = usageMap
+	sealed := p.sealCredentials(st.creds)
+	q := parseCursorQuota(st.pl.MembershipType, st.pl.IsEnterprise, usageMap, st.pl.SandUsage)
+	return spi.AccountMutation{
+		Identity: idPtr, DisplayName: dnPtr,
+		Payload: hostenv.MustMarshalJSON(st.pl), Quota: hostenv.MustMarshalJSON(q),
+		QuotaError: hostenv.StrPtr(""), RequiresReauth: hostenv.BoolPtr(false),
+		ReauthReason: hostenv.StrPtr(""), CredentialsSealed: &sealed, TouchedRefreshed: true,
+	}, nil
+}
 
+func (p *Plugin) tryRefreshCursorSession(ctx context.Context, st *cursorRefreshState) (spi.AccountMutation, error) {
+	st.didRefresh = true
+	newAT, newRT, shouldLogout, rErr := p.refreshOAuthToken(ctx, st.refreshTok)
+	if shouldLogout {
+		reason := "Cursor 会话已登出，请重新登录"
+		return spi.AccountMutation{
+			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
+		}, errors.New(reason)
+	}
+	if rErr == nil && newAT != "" {
+		st.accessTok, st.creds.AccessToken, st.credsChanged = newAT, newAT, true
+		if newRT != "" {
+			st.refreshTok, st.creds.RefreshToken = newRT, newRT
+		}
+		sealed := p.sealCredentials(st.creds)
+		_, _ = p.svc.Store.ApplyAccountMutation(ctx, st.accID, spi.AccountMutation{CredentialsSealed: &sealed})
+	}
+	return spi.AccountMutation{}, nil
+}
+
+func (p *Plugin) fetchCursorDashboardUsage(ctx context.Context, st *cursorRefreshState) (planResp, periodResp map[string]any, periodErr error, logoutMut spi.AccountMutation, logoutErr error) {
+	planResp, _ = p.dashboardRead(ctx, st.accessTok, "GetPlanInfo", map[string]any{})
+	periodResp, periodErr = p.dashboardRead(ctx, st.accessTok, "GetCurrentPeriodUsage", map[string]any{})
+	if periodErr == nil || !strings.Contains(periodErr.Error(), "HTTP 401") || st.didRefresh || st.refreshTok == "" {
+		return planResp, periodResp, periodErr, spi.AccountMutation{}, nil
+	}
+	if mut, err := p.tryRefreshCursorSession(ctx, st); err != nil {
+		return nil, nil, nil, mut, err
+	}
+	if st.credsChanged {
+		planResp, _ = p.dashboardRead(ctx, st.accessTok, "GetPlanInfo", map[string]any{})
+		periodResp, periodErr = p.dashboardRead(ctx, st.accessTok, "GetCurrentPeriodUsage", map[string]any{})
+	}
+	return planResp, periodResp, periodErr, spi.AccountMutation{}, nil
+}
+
+func (p *Plugin) enrichCursorUserMeta(ctx context.Context, accessTok string, pl *Payload) (*string, *string) {
+	meta, err := p.postBearerJSON(ctx, p.apiBase()+"/aiserver.v1.AuthService/GetUserMeta", accessTok, map[string]any{}, false)
+	if err != nil {
+		return nil, nil
+	}
+	var idPtr, dnPtr *string
+	if em := hostenv.FirstString(meta, "email"); em != "" {
+		low := strings.ToLower(em)
+		idPtr = &low
+	}
+	if nm := hostenv.FirstString(meta, "name", "displayName"); nm != "" {
+		pl.Name = nm
+		dnPtr = &nm
+	}
+	if st := hostenv.FirstString(meta, "signUpType", "sign_up_type"); st != "" {
+		pl.SignUpType = st
+	}
+	if wid := hostenv.FirstString(meta, "workosId", "workos_id", "authId", "auth_id"); wid != "" {
+		pl.AuthID = wid
+	}
+	return idPtr, dnPtr
+}
+
+func (p *Plugin) enrichCursorStripeProfile(ctx context.Context, accessTok string, pl *Payload) bool {
+	stripe, sErr := p.getBearerJSON(ctx, p.apiBase()+"/auth/full_stripe_profile", accessTok)
+	if sErr != nil {
+		stripe, sErr = p.getBearerJSON(ctx, p.apiBase()+"/auth/stripe_profile", accessTok)
+	}
+	if sErr != nil || stripe == nil {
+		return false
+	}
+	stripeMerged := false
+	var planAccessID string
+	if pa, ok := stripe["planAccess"].(map[string]any); ok {
+		if m, okM := pa["isMerged"].(bool); okM && m {
+			stripeMerged = true
+		}
+		planAccessID = hostenv.FirstString(pa, "cursorPlanId", "cursor_plan_id")
+	}
+	resolvedMT := hostenv.FirstString(stripe, "membershipType", "teamMembershipType", "individualMembershipType")
+	if (resolvedMT == "" || strings.EqualFold(resolvedMT, "free")) && planAccessID != "" {
+		resolvedMT = planAccessID
+	}
+	if resolvedMT != "" {
+		pl.MembershipType = resolvedMT
+	}
+	if ss := hostenv.FirstString(stripe, "subscriptionStatus"); ss != "" {
+		pl.SubscriptionStatus = ss
+	}
+	if b, ok := stripe["isEnterprise"].(bool); ok {
+		pl.IsEnterprise = b
+	}
+	if b, ok := stripe["isTeamMember"].(bool); ok {
+		pl.IsTeamMember = b
+	}
+	return stripeMerged
+}
+
+func (p *Plugin) fetchCursorSecondaryBilling(ctx context.Context, st *cursorRefreshState, planResp map[string]any, stripeMerged bool) (map[string]any, map[string]any, *SandUsage) {
+	unifiedProbe := planResp
+	if unifiedProbe == nil {
+		unifiedProbe = st.creds.UsageRaw
+	}
+	unified := stripeMerged || isUnifiedUsage(unifiedProbe, st.pl.MembershipType)
+	if unified {
+		if !st.pl.IsEnterprise {
+			return nil, p.readCredits(ctx, st.accessTok), nil
+		}
+		return nil, nil, nil
+	}
+	legacySummary, _ := p.fetchUsageSummary(ctx, st.accessTok)
+	if su, suErr := p.fetchSandUsage(ctx, st.accessTok); suErr == nil && su != nil {
+		return legacySummary, nil, su
+	}
+	if st.pl.SandUsage != nil {
+		cp := *st.pl.SandUsage
+		cp.Stale = true
+		return legacySummary, nil, &cp
+	}
+	return legacySummary, nil, nil
+}
+
+func (p *Plugin) resolveCursorUsageMap(st *cursorRefreshState, periodResp, legacySummary map[string]any, periodErr error) (map[string]any, spi.AccountMutation, error) {
+	if periodResp != nil {
+		return periodResp, spi.AccountMutation{}, nil
+	}
+	if legacySummary != nil {
+		return legacySummary, spi.AccountMutation{}, nil
+	}
+	if periodErr == nil {
+		return map[string]any{}, spi.AccountMutation{}, nil
+	}
+	errStr := periodErr.Error()
+	if strings.Contains(errStr, "HTTP 429") && p.svc.Host != nil {
+		p.svc.Host.RecordRateLimit(PlatformID, st.accID, 0, "cursor_429", true)
+	}
+	mut := spi.AccountMutation{QuotaError: &errStr, TouchedRefreshed: true}
+	if st.credsChanged {
+		sealed := p.sealCredentials(st.creds)
+		mut.CredentialsSealed = &sealed
+	}
+	if strings.Contains(errStr, "HTTP 401") {
+		reason := "Cursor 授权已过期 (HTTP 401)，请重新登录"
+		mut.RequiresReauth = hostenv.BoolPtr(true)
+		mut.ReauthReason = &reason
+		mut.QuotaError = &reason
+	}
+	return nil, mut, periodErr
+}
+
+func mergeCursorUsageDetails(usageMap map[string]any, pl *Payload, legacySummary, planResp, creditsObj map[string]any, sand *SandUsage, stripeMerged bool) {
 	if legacySummary != nil {
 		if mt := hostenv.FirstString(legacySummary, "membershipType", "membership_type"); mt != "" {
 			curMT := strings.ToLower(strings.TrimSpace(pl.MembershipType))
-			// 禁止 legacySummary 中的 "free" 覆盖已经解析出的付费/Unified 会员等级
 			if !(strings.EqualFold(mt, "free") && curMT != "" && curMT != "free") {
 				pl.MembershipType = mt
 			}
@@ -191,8 +234,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 			"unifiedIncludedUsage", "unified_included_usage",
 			"includedUsagePeriod", "included_usage_period",
 			"includedUsageResetsAt", "included_usage_resets_at",
-			"planInfo", "plan_info",
-			"billingCycleEnd", "billing_cycle_end",
+			"planInfo", "plan_info", "billingCycleEnd", "billing_cycle_end",
 		} {
 			if v, ok := legacySummary[k]; ok {
 				usageMap[k] = v
@@ -216,25 +258,6 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	if sand != nil {
 		pl.SandUsage = sand
 	}
-	creds.UsageRaw = usageMap
-	credsChanged = true
-
-	q := parseCursorQuota(pl.MembershipType, pl.IsEnterprise, usageMap, pl.SandUsage)
-	mut := spi.AccountMutation{
-		Identity:         idPtr,
-		DisplayName:      dnPtr,
-		Payload:          hostenv.MustMarshalJSON(pl),
-		Quota:            hostenv.MustMarshalJSON(q),
-		QuotaError:       hostenv.StrPtr(""),
-		RequiresReauth:   hostenv.BoolPtr(false),
-		ReauthReason:     hostenv.StrPtr(""),
-		TouchedRefreshed: true,
-	}
-	if credsChanged {
-		sealed := p.sealCredentials(creds)
-		mut.CredentialsSealed = &sealed
-	}
-	return mut, nil
 }
 
 func isJWTExpiringSoon(token string, window time.Duration) bool {

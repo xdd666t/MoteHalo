@@ -13,6 +13,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/core/foundation"
+	"mote/backend/internal/feature/codex/proto"
 )
 
 func TestCodexAstraPricing(t *testing.T) {
@@ -53,10 +54,10 @@ func TestCodexAstraPricing(t *testing.T) {
 
 func TestCodexWeeklyEstimate(t *testing.T) {
 	p := New()
-	p.calibrator = usage.NewQuotaCalibrator("")
+	p.Calibrator = usage.NewQuotaCalibrator("")
 	now := time.Now().UnixMilli()
 	resetAt := now + 3*86400000
-	cycStart := resetAt - codexSevenDaysMs
+	cycStart := resetAt - proto.SevenDaysMs
 	acc := spi.StoredAccount{
 		ID: "test", Identity: "team@example.test",
 		Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}),

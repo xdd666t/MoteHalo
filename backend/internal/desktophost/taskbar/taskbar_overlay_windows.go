@@ -13,6 +13,7 @@ import (
 
 	"mote/backend/internal/core/contract"
 	"mote/backend/internal/core/foundation"
+	"mote/backend/internal/desktophost/taskbar/overlay"
 )
 
 var (
@@ -59,17 +60,17 @@ type win32UIThreadState struct {
 	shellHookTbHwnd   uintptr
 	fullscreenStreak  int
 	hovered           bool
-	hoverZone         OverlayHitZone
+	hoverZone         overlay.OverlayHitZone
 	trackingLeave     bool
 	dragging          bool
 	dragStartPt       winPOINT
-	dragStartRect     OverlayRect
+	dragStartRect     overlay.OverlayRect
 	dragMoved         bool
 	aiCycleIndex      int
-	lastLayout        OverlayLayoutPlan
+	lastLayout        overlay.OverlayLayoutPlan
 	hasPresented      bool
 	lastRenderKey     overlayRenderKey
-	lastPresentedRect OverlayRect
+	lastPresentedRect overlay.OverlayRect
 	surfaceDC         uintptr
 	surfaceBmp        uintptr
 	surfaceOld        uintptr
@@ -95,7 +96,7 @@ type TaskbarOverlayManager struct {
 	ownerBound         bool
 	systemLightTheme   bool
 	hiddenByFullscreen bool
-	lastRect           OverlayRect
+	lastRect           overlay.OverlayRect
 	lastDPI            int
 	overlayCallbacks
 	win32UIThreadState
@@ -107,7 +108,7 @@ func NewTaskbarOverlayManager(headlessSim bool) *TaskbarOverlayManager {
 		cfg:                contract.DefaultTaskbarMonitorConfig(),
 		systemLightTheme:   readSystemTaskbarLightTheme(),
 		lastDPI:            96,
-		win32UIThreadState: win32UIThreadState{hoverZone: OverlayHitZone{AISlot: -1}},
+		win32UIThreadState: win32UIThreadState{hoverZone: overlay.OverlayHitZone{AISlot: -1}},
 	}
 }
 
@@ -289,230 +290,160 @@ func (m *TaskbarOverlayManager) startWindowThread() error {
 	activeOverlayMgr = m
 	activeOverlayMu.Unlock()
 
-	go func() {
-		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
-
-		hInst, _, _ := procGetModuleHandleW.Call(0)
-		m.hInst = hInst
-		cursor, _, _ := procLoadCursorW.Call(0, ovIDC_ARROW)
-
-		sentCls, _ := syscall.UTF16PtrFromString(ovSentinelClassName)
-		sentWC := winWNDCLASSEXW{
-			CbSize:        uint32(unsafe.Sizeof(winWNDCLASSEXW{})),
-			LpfnWndProc:   sentinelWndProcPtr,
-			HInstance:     hInst,
-			LpszClassName: sentCls,
-		}
-		_, _, _ = procRegisterClassExW.Call(uintptr(unsafe.Pointer(&sentWC)))
-
-		ovCls, _ := syscall.UTF16PtrFromString(ovClassName)
-		ovWC := winWNDCLASSEXW{
-			CbSize:        uint32(unsafe.Sizeof(winWNDCLASSEXW{})),
-			Style:         ovCS_DBLCLKS,
-			LpfnWndProc:   overlayWndProcPtr,
-			HInstance:     hInst,
-			HCursor:       cursor,
-			LpszClassName: ovCls,
-		}
-		_, _, _ = procRegisterClassExW.Call(uintptr(unsafe.Pointer(&ovWC)))
-
-		sentTitle, _ := syscall.UTF16PtrFromString("Mote Taskbar Sentinel")
-		sentHwnd, _, err := procCreateWindowExW.Call(
-			ovEX_TOOLWINDOW|ovEX_NOACTIVATE,
-			uintptr(unsafe.Pointer(sentCls)),
-			uintptr(unsafe.Pointer(sentTitle)),
-			ovWS_POPUP,
-			0, 0, 1, 1,
-			0, 0, hInst, 0,
-		)
-		if sentHwnd == 0 {
-			m.mu.Lock()
-			m.threadRunning = false
-			m.mu.Unlock()
-			readyCh <- fmt.Errorf("创建任务栏哨兵窗失败: %v", err)
-			return
-		}
-
-		m.mu.Lock()
-		m.sentinelHwnd = sentHwnd
-		m.mu.Unlock()
-
-		if err := m.ensureOverlayWindowOnUIThread(); err != nil {
-			_, _, _ = procDestroyWindow.Call(sentHwnd)
-			m.mu.Lock()
-			m.sentinelHwnd = 0
-			m.threadRunning = false
-			m.mu.Unlock()
-			readyCh <- err
-			return
-		}
-
-		fgHook, _, _ := procSetWinEventHook.Call(
-			ovEVENT_FOREGROUND,
-			ovEVENT_FOREGROUND,
-			0,
-			overlayWinEventPtr,
-			0,
-			0,
-			ovWINEVENT_FLAGS,
-		)
-		m.fgEventHook = fgHook
-
-		_, _, _ = procSetTimer.Call(sentHwnd, ovTimerWatchdog, ovWatchdogMs, 0)
-		m.syncWindowOnUIThread(true)
-		readyCh <- nil
-
-		var msg winMSG
-		for {
-			r, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0)
-			if int32(r) <= 0 {
-				break
-			}
-			_, _, _ = procTranslateMessage.Call(uintptr(unsafe.Pointer(&msg)))
-			_, _, _ = procDispatchMessageW.Call(uintptr(unsafe.Pointer(&msg)))
-		}
-
-		m.mu.Lock()
-		m.sentinelHwnd = 0
-		m.hwnd = 0
-		m.visible = false
-		m.ownerBound = false
-		m.threadRunning = false
-		m.mu.Unlock()
-	}()
-
+	go m.runOverlayUIThread(readyCh)
 	return <-readyCh
 }
 
-func (m *TaskbarOverlayManager) syncWindowOnUIThread(refreshGeometry bool) {
+func (m *TaskbarOverlayManager) runOverlayUIThread(readyCh chan<- error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	sentHwnd, err := m.initOverlayWindowClassesAndSentinel()
+	if err != nil {
+		m.mu.Lock()
+		m.threadRunning = false
+		m.mu.Unlock()
+		readyCh <- err
+		return
+	}
 	m.mu.Lock()
-	cfg := m.cfg
-	sample := m.sample
-	quota := m.quota
-	prefPlatform := m.preferredPlatform
-	light := m.systemLightTheme
-	hwnd := m.hwnd
+	m.sentinelHwnd = sentHwnd
 	m.mu.Unlock()
 
-	if hwnd == 0 {
-		if !cfg.Enabled {
-			return
-		}
-		if err := m.ensureOverlayWindowOnUIThread(); err != nil {
-			return
-		}
+	if err := m.ensureOverlayWindowOnUIThread(); err != nil {
+		_, _, _ = procDestroyWindow.Call(sentHwnd)
 		m.mu.Lock()
-		hwnd = m.hwnd
+		m.sentinelHwnd = 0
+		m.threadRunning = false
 		m.mu.Unlock()
-	}
-
-	if !cfg.Enabled {
-		if m.winVisible {
-			_, _, _ = procShowWindow.Call(hwnd, ovSW_HIDE)
-			m.winVisible = false
-		}
-		m.fullscreenStreak = 0
-		m.hovered = false
-		m.hoverZone = OverlayHitZone{AISlot: -1}
-		m.trackingLeave = false
-		m.mu.Lock()
-		m.visible = false
-		m.hiddenByFullscreen = false
-		m.mu.Unlock()
+		readyCh <- err
 		return
 	}
 
-	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, ovGWL_EXSTYLE)
-	wantEx := exStyle
-	if cfg.ClickThrough {
-		wantEx |= ovEX_TRANSPARENT
-	} else {
-		wantEx &^= ovEX_TRANSPARENT
-	}
-	if wantEx != exStyle {
-		_, _, _ = procSetWindowLongPtrW.Call(hwnd, ovGWL_EXSTYLE, wantEx)
-	}
+	fgHook, _, _ := procSetWinEventHook.Call(
+		ovEVENT_FOREGROUND, ovEVENT_FOREGROUND, 0, overlayWinEventPtr, 0, 0, ovWINEVENT_FLAGS,
+	)
+	m.fgEventHook = fgHook
 
-	tbHwnd, tbRect, trayRect, monRect, tbMon, dpi, autoHidden := queryTaskbarGeometry(hwnd)
-	if refreshGeometry {
-		light = readSystemTaskbarLightTheme()
-	}
-	m.reconcileOwnerAndShellHook(hwnd, tbHwnd, cfg.Dock)
+	_, _, _ = procSetTimer.Call(sentHwnd, ovTimerWatchdog, ovWatchdogMs, 0)
+	m.syncWindowOnUIThread(true)
+	readyCh <- nil
 
-	rawFullscreen := cfg.HideOnFullscreen && isFullscreenBlockingMonitor(hwnd, tbHwnd, tbMon, monRect)
-	if rawFullscreen {
-		if refreshGeometry || m.fullscreenStreak > 0 {
-			m.fullscreenStreak++
-		} else {
-			m.fullscreenStreak = 1
+	var msg winMSG
+	for {
+		r, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0)
+		if int32(r) <= 0 {
+			break
 		}
-	} else {
-		m.fullscreenStreak = 0
+		_, _, _ = procTranslateMessage.Call(uintptr(unsafe.Pointer(&msg)))
+		_, _, _ = procDispatchMessageW.Call(uintptr(unsafe.Pointer(&msg)))
 	}
 
-	hideByFS := m.fullscreenStreak >= 2
-	hideByAutoHide := cfg.Dock != "floating" && autoHidden
-	if hideByFS || hideByAutoHide {
-		if m.winVisible {
-			_, _, _ = procShowWindow.Call(hwnd, ovSW_HIDE)
-			m.winVisible = false
+	m.mu.Lock()
+	m.sentinelHwnd = 0
+	m.hwnd = 0
+	m.visible = false
+	m.ownerBound = false
+	m.threadRunning = false
+	m.mu.Unlock()
+}
+
+func (m *TaskbarOverlayManager) initOverlayWindowClassesAndSentinel() (uintptr, error) {
+	hInst, _, _ := procGetModuleHandleW.Call(0)
+	m.hInst = hInst
+	cursor, _, _ := procLoadCursorW.Call(0, ovIDC_ARROW)
+
+	sentCls, _ := syscall.UTF16PtrFromString(ovSentinelClassName)
+	sentWC := winWNDCLASSEXW{
+		CbSize:        uint32(unsafe.Sizeof(winWNDCLASSEXW{})),
+		LpfnWndProc:   sentinelWndProcPtr,
+		HInstance:     hInst,
+		LpszClassName: sentCls,
+	}
+	_, _, _ = procRegisterClassExW.Call(uintptr(unsafe.Pointer(&sentWC)))
+
+	ovCls, _ := syscall.UTF16PtrFromString(ovClassName)
+	ovWC := winWNDCLASSEXW{
+		CbSize:        uint32(unsafe.Sizeof(winWNDCLASSEXW{})),
+		Style:         ovCS_DBLCLKS,
+		LpfnWndProc:   overlayWndProcPtr,
+		HInstance:     hInst,
+		HCursor:       cursor,
+		LpszClassName: ovCls,
+	}
+	_, _, _ = procRegisterClassExW.Call(uintptr(unsafe.Pointer(&ovWC)))
+
+	sentTitle, _ := syscall.UTF16PtrFromString("Mote Taskbar Sentinel")
+	sentHwnd, _, err := procCreateWindowExW.Call(
+		ovEX_TOOLWINDOW|ovEX_NOACTIVATE,
+		uintptr(unsafe.Pointer(sentCls)),
+		uintptr(unsafe.Pointer(sentTitle)),
+		ovWS_POPUP,
+		0, 0, 1, 1,
+		0, 0, hInst, 0,
+	)
+	if sentHwnd == 0 {
+		return 0, fmt.Errorf("创建任务栏哨兵窗失败: %v", err)
+	}
+	return sentHwnd, nil
+}
+
+func (m *TaskbarOverlayManager) hideOverlayOnUIThread(hwnd uintptr, hiddenByFS bool, light *bool) {
+	if m.winVisible {
+		_, _, _ = procShowWindow.Call(hwnd, ovSW_HIDE)
+		m.winVisible = false
+	}
+	m.hovered = false
+	m.hoverZone = overlay.OverlayHitZone{AISlot: -1}
+	m.trackingLeave = false
+	m.mu.Lock()
+	m.visible = false
+	m.hiddenByFullscreen = hiddenByFS
+	if light != nil {
+		m.systemLightTheme = *light
+	}
+	m.mu.Unlock()
+}
+
+func (m *TaskbarOverlayManager) resolveActiveHoverZone(cfg contract.TaskbarMonitorConfig, plan overlay.OverlayLayoutPlan) overlay.OverlayHitZone {
+	if !m.hovered || m.dragging || cfg.ClickThrough || m.hoverZone.Kind == "" {
+		return overlay.OverlayHitZone{AISlot: -1}
+	}
+	switch m.hoverZone.Kind {
+	case "net":
+		if plan.ShowNet {
+			return overlay.OverlayHitZone{Kind: "net", AISlot: -1, Left: plan.NetLeft, Right: plan.NetRight}
 		}
-		m.hovered = false
-		m.hoverZone = OverlayHitZone{AISlot: -1}
-		m.trackingLeave = false
-		m.mu.Lock()
-		m.visible = false
-		m.hiddenByFullscreen = hideByFS || hideByAutoHide
-		m.systemLightTheme = light
-		m.mu.Unlock()
-		return
-	}
-
-	maxH := 0
-	if tbH := tbRect.Height(); tbH > 0 {
-		scale := float64(dpi) / 96.0
-		if scale <= 0 {
-			scale = 1
+	case "perf":
+		if plan.ShowCpuRam {
+			return overlay.OverlayHitZone{Kind: "perf", AISlot: -1, Left: plan.CpuLeft, Right: plan.CpuRight}
 		}
-		maxH = tbH - int(math.Round(4*scale))
-	}
-	plan := ComputeOverlayLayoutPlanWithPlatform(cfg, quota, m.aiCycleIndex, prefPlatform, dpi, maxH)
-	m.lastLayout = plan
-
-	rect := m.lastRect
-	if !m.dragging || rect.Width() != plan.Width || rect.Height() != plan.Height {
-		rect = ComputeTaskbarOverlayRectWithPlan(cfg, dpi, plan, tbRect, trayRect, monRect)
-	}
-	m.lastRect = rect
-	m.lastDPI = dpi
-
-	hoverZone := OverlayHitZone{AISlot: -1}
-	if m.hovered && !m.dragging && !cfg.ClickThrough && m.hoverZone.Kind != "" {
-		switch m.hoverZone.Kind {
-		case "net":
-			if plan.ShowNet {
-				hoverZone = OverlayHitZone{Kind: "net", AISlot: -1, Left: plan.NetLeft, Right: plan.NetRight}
-			}
-		case "perf":
-			if plan.ShowCpuRam {
-				hoverZone = OverlayHitZone{Kind: "perf", AISlot: -1, Left: plan.CpuLeft, Right: plan.CpuRight}
-			}
-		case "ai":
-			if m.hoverZone.AISlot >= 0 && m.hoverZone.AISlot < len(plan.AISlots) {
-				slot := plan.AISlots[m.hoverZone.AISlot]
-				hoverZone = OverlayHitZone{Kind: "ai", AISlot: m.hoverZone.AISlot, Left: slot.Left, Right: slot.Right}
-			}
+	case "ai":
+		if m.hoverZone.AISlot >= 0 && m.hoverZone.AISlot < len(plan.AISlots) {
+			slot := plan.AISlots[m.hoverZone.AISlot]
+			return overlay.OverlayHitZone{Kind: "ai", AISlot: m.hoverZone.AISlot, Left: slot.Left, Right: slot.Right}
 		}
 	}
+	return overlay.OverlayHitZone{AISlot: -1}
+}
+
+func (m *TaskbarOverlayManager) presentAndShowOverlay(
+	hwnd, tbHwnd uintptr,
+	cfg contract.TaskbarMonitorConfig,
+	plan overlay.OverlayLayoutPlan,
+	rect overlay.OverlayRect,
+	dpi int,
+	sample contract.SystemMetricsSample,
+	light bool,
+) {
+	hoverZone := m.resolveActiveHoverZone(cfg, plan)
 	hoverVisual := hoverZone.Kind != ""
 	renderKey := buildOverlayRenderKey(plan, dpi, cfg, sample, light, hoverVisual, hoverZone)
 
 	needRepaint := !m.hasPresented || renderKey != m.lastRenderKey
 	needMoveOnly := !needRepaint && rect != m.lastPresentedRect
-
 	if needRepaint {
-		img := RenderTaskbarOverlayWithZone(plan, dpi, cfg, sample, light, hoverVisual, hoverZone)
+		img := overlay.RenderTaskbarOverlayWithZone(plan, dpi, cfg, sample, light, hoverVisual, hoverZone)
 		m.presentLayeredBitmap(hwnd, rect, img)
 		m.lastRenderKey = renderKey
 		m.lastPresentedRect = rect
@@ -525,26 +456,96 @@ func (m *TaskbarOverlayManager) syncWindowOnUIThread(refreshGeometry bool) {
 	if !m.winVisible {
 		_, _, _ = procShowWindow.Call(hwnd, ovSW_SHOWNOACT)
 		m.winVisible = true
-		_, _, _ = procSetWindowPos.Call(
-			hwnd,
-			ovHWND_TOPMOST,
-			0, 0, 0, 0,
-			ovSWP_NOMOVE|ovSWP_NOSIZE|ovSWP_NOACTIVATE|ovSWP_NOOWNERZORD|ovSWP_NOREDRAW,
-		)
+		_, _, _ = procSetWindowPos.Call(hwnd, ovHWND_TOPMOST, 0, 0, 0, 0, ovSWP_NOMOVE|ovSWP_NOSIZE|ovSWP_NOACTIVATE|ovSWP_NOOWNERZORD|ovSWP_NOREDRAW)
 	} else if cfg.Dock != "floating" && tbHwnd != 0 && !isWindowAbove(hwnd, tbHwnd) {
-		_, _, _ = procSetWindowPos.Call(
-			hwnd,
-			ovHWND_TOPMOST,
-			0, 0, 0, 0,
-			ovSWP_NOMOVE|ovSWP_NOSIZE|ovSWP_NOACTIVATE|ovSWP_NOOWNERZORD|ovSWP_NOREDRAW,
-		)
+		_, _, _ = procSetWindowPos.Call(hwnd, ovHWND_TOPMOST, 0, 0, 0, 0, ovSWP_NOMOVE|ovSWP_NOSIZE|ovSWP_NOACTIVATE|ovSWP_NOOWNERZORD|ovSWP_NOREDRAW)
 	}
+}
+
+func (m *TaskbarOverlayManager) syncWindowOnUIThread(refreshGeometry bool) {
+	m.mu.Lock()
+	cfg, sample, quota := m.cfg, m.sample, m.quota
+	prefPlatform, light, hwnd := m.preferredPlatform, m.systemLightTheme, m.hwnd
+	m.mu.Unlock()
+
+	if hwnd == 0 {
+		if !cfg.Enabled || m.ensureOverlayWindowOnUIThread() != nil {
+			return
+		}
+		m.mu.Lock()
+		hwnd = m.hwnd
+		m.mu.Unlock()
+	}
+	if !cfg.Enabled {
+		m.fullscreenStreak = 0
+		m.hideOverlayOnUIThread(hwnd, false, nil)
+		return
+	}
+
+	syncOverlayClickThroughStyle(hwnd, cfg.ClickThrough)
+	tbHwnd, tbRect, trayRect, monRect, tbMon, dpi, autoHidden := queryTaskbarGeometry(hwnd)
+	if refreshGeometry {
+		light = readSystemTaskbarLightTheme()
+	}
+	m.reconcileOwnerAndShellHook(hwnd, tbHwnd, cfg.Dock)
+
+	if m.updateFullscreenHideState(cfg, hwnd, tbHwnd, tbMon, monRect, refreshGeometry) || (cfg.Dock != "floating" && autoHidden) {
+		m.hideOverlayOnUIThread(hwnd, true, &light)
+		return
+	}
+
+	maxH := 0
+	if tbH := tbRect.Height(); tbH > 0 {
+		scale := math.Max(1, float64(dpi)/96.0)
+		maxH = tbH - int(math.Round(4*scale))
+	}
+	plan := overlay.ComputeOverlayLayoutPlanWithPlatform(cfg, quota, m.aiCycleIndex, prefPlatform, dpi, maxH)
+	m.lastLayout = plan
+	rect := m.lastRect
+	if !m.dragging || rect.Width() != plan.Width || rect.Height() != plan.Height {
+		rect = overlay.ComputeTaskbarOverlayRectWithPlan(cfg, dpi, plan, tbRect, trayRect, monRect)
+	}
+	m.lastRect = rect
+	m.lastDPI = dpi
+
+	m.presentAndShowOverlay(hwnd, tbHwnd, cfg, plan, rect, dpi, sample, light)
 
 	m.mu.Lock()
 	m.visible = true
 	m.hiddenByFullscreen = false
 	m.systemLightTheme = light
 	m.mu.Unlock()
+}
+
+func syncOverlayClickThroughStyle(hwnd uintptr, clickThrough bool) {
+	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, ovGWL_EXSTYLE)
+	wantEx := exStyle
+	if clickThrough {
+		wantEx |= ovEX_TRANSPARENT
+	} else {
+		wantEx &^= ovEX_TRANSPARENT
+	}
+	if wantEx != exStyle {
+		_, _, _ = procSetWindowLongPtrW.Call(hwnd, ovGWL_EXSTYLE, wantEx)
+	}
+}
+
+func (m *TaskbarOverlayManager) updateFullscreenHideState(
+	cfg contract.TaskbarMonitorConfig,
+	hwnd, tbHwnd, tbMon uintptr,
+	monRect overlay.OverlayRect,
+	refreshGeometry bool,
+) bool {
+	if cfg.HideOnFullscreen && isFullscreenBlockingMonitor(hwnd, tbHwnd, tbMon, monRect) {
+		if refreshGeometry || m.fullscreenStreak > 0 {
+			m.fullscreenStreak++
+		} else {
+			m.fullscreenStreak = 1
+		}
+	} else {
+		m.fullscreenStreak = 0
+	}
+	return m.fullscreenStreak >= 2
 }
 
 // AttachSharedTrayController 在 Windows 上为空操作（Windows 使用独立 Win32 任务栏胶囊窗口）。

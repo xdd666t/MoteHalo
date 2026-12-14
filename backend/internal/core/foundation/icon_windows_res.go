@@ -124,8 +124,21 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 		rtManifest  = uint16(24)
 		langZhCN    = uint16(0x0804)
 	)
+	iconMap, groupBytes, err := buildWindowsIconResources(DefaultWindowsIconSizes)
+	if err != nil {
+		return nil, err
+	}
+	res := map[uint16]map[uint16][]byte{
+		rtIcon:      iconMap,
+		rtGroupIcon: {1: groupBytes},
+		rtVersion:   {1: buildWindowsVersionInfo(version, langZhCN)},
+		rtManifest:  {1: []byte(buildWindowsManifest(version))},
+	}
+	raw, relocs := encodeRsrcSection(res, langZhCN)
+	return assembleCOFFResourceObject(arch.machine, arch.relocation, raw, relocs), nil
+}
 
-	sizes := DefaultWindowsIconSizes
+func buildWindowsIconResources(sizes []int) (map[uint16][]byte, []byte, error) {
 	iconMap := make(map[uint16][]byte, len(sizes))
 	var group bytes.Buffer
 	le := binary.LittleEndian
@@ -133,7 +146,7 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 	for i, sz := range sizes {
 		frame, err := EncodeAppIconFrame(sz)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		id := uint16(i + 1)
 		iconMap[id] = frame
@@ -146,14 +159,11 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 		_ = binary.Write(&group, le, uint32(len(frame)))
 		_ = binary.Write(&group, le, id)
 	}
+	return iconMap, group.Bytes(), nil
+}
 
-	res := map[uint16]map[uint16][]byte{
-		rtIcon:      iconMap,
-		rtGroupIcon: {1: group.Bytes()},
-		rtVersion:   {1: buildWindowsVersionInfo(version, langZhCN)},
-		rtManifest:  {1: []byte(buildWindowsManifest(version))},
-	}
-
+func encodeRsrcSection(res map[uint16]map[uint16][]byte, langID uint16) ([]byte, []uint32) {
+	le := binary.LittleEndian
 	types := sortedUint16Keys(res)
 	dirSize := func(n int) int { return 16 + 8*n }
 	size := dirSize(len(types))
@@ -166,9 +176,7 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 	dataAt := entriesAt + 16*count
 
 	raw := make([]byte, dataAt)
-	setDirCount := func(at, n int) {
-		le.PutUint16(raw[at+14:], uint16(n))
-	}
+	setDirCount := func(at, n int) { le.PutUint16(raw[at+14:], uint16(n)) }
 	var relocs []uint32
 	var data bytes.Buffer
 	setDirCount(0, len(types))
@@ -186,10 +194,9 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 			le.PutUint32(raw[idDir+16+8*j:], uint32(id))
 			le.PutUint32(raw[idDir+16+8*j+4:], uint32(next)|0x80000000)
 			setDirCount(next, 1)
-			le.PutUint32(raw[next+16:], uint32(langZhCN))
+			le.PutUint32(raw[next+16:], uint32(langID))
 			le.PutUint32(raw[next+20:], uint32(entry))
 			next += dirSize(1)
-
 			for data.Len()%8 != 0 {
 				data.WriteByte(0)
 			}
@@ -205,8 +212,12 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 	for len(raw)%4 != 0 {
 		raw = append(raw, 0)
 	}
+	return raw, relocs
+}
 
+func assembleCOFFResourceObject(machine, relocation uint16, raw []byte, relocs []uint32) []byte {
 	var out bytes.Buffer
+	le := binary.LittleEndian
 	const headerSize, sectionHeaderSize = 20, 40
 	rawAt := headerSize + sectionHeaderSize
 	relocAt := rawAt + len(raw)
@@ -215,7 +226,7 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 		Machine, Sections                   uint16
 		Time, Symbols, SymbolCount          uint32
 		OptionalHeaderSize, Characteristics uint16
-	}{arch.machine, 1, 0, uint32(symbolsAt), 1, 0, 0})
+	}{machine, 1, 0, uint32(symbolsAt), 1, 0, 0})
 	_ = binary.Write(&out, le, struct {
 		Name                                        [8]byte
 		VirtualSize, VirtualAddress, RawSize, RawAt uint32
@@ -227,7 +238,7 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 	for _, r := range relocs {
 		_ = binary.Write(&out, le, r)
 		_ = binary.Write(&out, le, uint32(0))
-		_ = binary.Write(&out, le, arch.relocation)
+		_ = binary.Write(&out, le, relocation)
 	}
 	out.Write([]byte{'.', 'r', 's', 'r', 'c', 0, 0, 0})
 	_ = binary.Write(&out, le, uint32(0))
@@ -235,7 +246,7 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 	_ = binary.Write(&out, le, uint16(0))
 	out.Write([]byte{3, 0})
 	_ = binary.Write(&out, le, uint32(4))
-	return out.Bytes(), nil
+	return out.Bytes()
 }
 
 func sortedUint16Keys[V any](m map[uint16]V) []uint16 {

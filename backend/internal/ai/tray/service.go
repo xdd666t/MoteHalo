@@ -119,78 +119,7 @@ func BuildTaskbarQuotaSnapshotWith(
 		if len(card.Accounts) == 0 {
 			continue
 		}
-		active := card.Summary.ActiveAccount
-		if active == nil {
-			for i := range card.Accounts {
-				if card.Accounts[i].ID == card.ActiveAccountID {
-					active = &card.Accounts[i]
-					break
-				}
-			}
-		}
-		if active == nil {
-			active = &card.Accounts[0]
-		}
-		d := card.Descriptor
-		lbl := compactTaskbarShortName(spi.NonEmptyOr(active.Title, active.Subtitle), privacy)
-		plan := strings.ToUpper(strings.TrimSpace(active.PlanLabel))
-		item := contract.TaskbarAIPlatformQuota{
-			Platform:        d.ID,
-			ShortName:       spi.NonEmptyOr(d.ShortName, d.DisplayName),
-			MicroCode:       d.MicroCode,
-			BrandColorLight: d.BrandColorLight,
-			BrandColorDark:  d.BrandColorDark,
-			GlyphKind:       d.GlyphKind,
-			GlyphLayers:     d.GlyphLayers,
-			GlyphScale:      d.GlyphScale,
-			AccountID:       active.ID,
-			AccountLabel:    lbl,
-			PlanBadge:       plan,
-			PrimaryLabel:    spi.NonEmptyOr(d.MicroCode, "AI"),
-			PrimaryPct:      -1,
-			PrimaryText:     spi.NonEmptyOr(active.PrimaryMetric, "--"),
-			SecondaryLabel:  "",
-			SecondaryPct:    -1,
-			SecondaryText:   spi.NonEmptyOr(active.SecondaryMetric, spi.NonEmptyOr(plan, lbl)),
-			Unlimited:       active.Unlimited,
-			AccountCount:    len(card.Accounts),
-			HasAlert:        active.Health == "abnormal" || active.ExpiringSoon,
-		}
-		if active.RemainingPct != nil {
-			item.PrimaryPct = *active.RemainingPct
-			if *active.RemainingPct < 20 {
-				item.HasAlert = true
-			}
-		}
-		if len(active.QuotaChips) > 0 {
-			c0 := active.QuotaChips[0]
-			item.PrimaryLabel = compactChipLabel(c0.Label, item.PrimaryLabel)
-			item.PrimaryPct = c0.Percentage
-			item.PrimaryText = chipDisplayValue(c0)
-			if c0.Percentage >= 0 && c0.Percentage < 20 {
-				item.HasAlert = true
-			}
-			if len(active.QuotaChips) > 1 {
-				c1 := active.QuotaChips[1]
-				item.SecondaryLabel = compactChipLabel(c1.Label, "")
-				item.SecondaryPct = c1.Percentage
-				item.SecondaryText = chipDisplayValue(c1)
-				if c1.Percentage >= 0 && c1.Percentage < 20 {
-					item.HasAlert = true
-				}
-			} else if c0.ResetHint != "" {
-				item.SecondaryLabel = "RST"
-				item.SecondaryText = c0.ResetHint
-			}
-		}
-		if resolveActive != nil {
-			if plug, storedAcc, ok := resolveActive(d.ID, active.ID); ok {
-				if customizer := spi.ResolveCapabilities(plug).Meta.TaskbarQuota; customizer != nil {
-					item = customizer.FormatTaskbarQuota(item, storedAcc, *active, nowMs)
-				}
-			}
-		}
-		out = append(out, item)
+		out = append(out, buildTaskbarPlatformQuotaItem(card, privacy, nowMs, resolveActive))
 	}
 	catalog := make([]contract.TaskbarAIPlatformCatalogEntry, 0, len(ov.Catalog))
 	for _, d := range ov.Catalog {
@@ -210,6 +139,90 @@ func BuildTaskbarQuotaSnapshotWith(
 		Catalog:   catalog,
 		Platforms: out,
 		UpdatedAt: nowMs,
+	}
+}
+
+func buildTaskbarPlatformQuotaItem(
+	card spi.OverviewPlatformCard,
+	privacy bool,
+	nowMs int64,
+	resolveActive func(platformID, accountID string) (spi.PlatformPlugin, spi.StoredAccount, bool),
+) contract.TaskbarAIPlatformQuota {
+	active := card.Summary.ActiveAccount
+	if active == nil {
+		for i := range card.Accounts {
+			if card.Accounts[i].ID == card.ActiveAccountID {
+				active = &card.Accounts[i]
+				break
+			}
+		}
+	}
+	if active == nil {
+		active = &card.Accounts[0]
+	}
+	d := card.Descriptor
+	lbl := compactTaskbarShortName(spi.NonEmptyOr(active.Title, active.Subtitle), privacy)
+	plan := strings.ToUpper(strings.TrimSpace(active.PlanLabel))
+	item := contract.TaskbarAIPlatformQuota{
+		Platform:        d.ID,
+		ShortName:       spi.NonEmptyOr(d.ShortName, d.DisplayName),
+		MicroCode:       d.MicroCode,
+		BrandColorLight: d.BrandColorLight,
+		BrandColorDark:  d.BrandColorDark,
+		GlyphKind:       d.GlyphKind,
+		GlyphLayers:     d.GlyphLayers,
+		GlyphScale:      d.GlyphScale,
+		AccountID:       active.ID,
+		AccountLabel:    lbl,
+		PlanBadge:       plan,
+		PrimaryLabel:    spi.NonEmptyOr(d.MicroCode, "AI"),
+		PrimaryPct:      -1,
+		PrimaryText:     spi.NonEmptyOr(active.PrimaryMetric, "--"),
+		SecondaryPct:    -1,
+		SecondaryText:   spi.NonEmptyOr(active.SecondaryMetric, spi.NonEmptyOr(plan, lbl)),
+		Unlimited:       active.Unlimited,
+		AccountCount:    len(card.Accounts),
+		HasAlert:        active.Health == "abnormal" || active.ExpiringSoon,
+	}
+	if active.RemainingPct != nil {
+		item.PrimaryPct = *active.RemainingPct
+		if *active.RemainingPct < 20 {
+			item.HasAlert = true
+		}
+	}
+	applyQuotaChipsToTaskbarItem(&item, active.QuotaChips)
+	if resolveActive != nil {
+		if plug, storedAcc, ok := resolveActive(d.ID, active.ID); ok {
+			if customizer := spi.ResolveCapabilities(plug).Meta.TaskbarQuota; customizer != nil {
+				item = customizer.FormatTaskbarQuota(item, storedAcc, *active, nowMs)
+			}
+		}
+	}
+	return item
+}
+
+func applyQuotaChipsToTaskbarItem(item *contract.TaskbarAIPlatformQuota, chips []spi.QuotaChip) {
+	if len(chips) == 0 {
+		return
+	}
+	c0 := chips[0]
+	item.PrimaryLabel = compactChipLabel(c0.Label, item.PrimaryLabel)
+	item.PrimaryPct = c0.Percentage
+	item.PrimaryText = chipDisplayValue(c0)
+	if c0.Percentage >= 0 && c0.Percentage < 20 {
+		item.HasAlert = true
+	}
+	if len(chips) > 1 {
+		c1 := chips[1]
+		item.SecondaryLabel = compactChipLabel(c1.Label, "")
+		item.SecondaryPct = c1.Percentage
+		item.SecondaryText = chipDisplayValue(c1)
+		if c1.Percentage >= 0 && c1.Percentage < 20 {
+			item.HasAlert = true
+		}
+	} else if c0.ResetHint != "" {
+		item.SecondaryLabel = "RST"
+		item.SecondaryText = c0.ResetHint
 	}
 }
 

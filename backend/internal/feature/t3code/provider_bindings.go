@@ -145,114 +145,59 @@ func (p *Plugin) ListProviderWorkspace(ctx context.Context, t3InstanceID string)
 	if err != nil {
 		return ProviderWorkspaceView{}, err
 	}
-	running := false
-	if p.svc.Host != nil && p.svc.Host.Launcher() != nil {
-		running = p.svc.Host.Launcher().IsAnyImageRunning(p.ProcessImageNames(""))
-	}
+	running := p.svc.Host != nil && p.svc.Host.Launcher() != nil && p.svc.Host.Launcher().IsAnyImageRunning(p.ProcessImageNames(""))
 	settings, err := readT3SettingsMap(stateDir)
 	if err != nil {
 		return ProviderWorkspaceView{}, err
 	}
 	bindings := loadPersistedBindings(stateDir)
-	nowMs := time.Now().UnixMilli()
+	bindable, peerLookup := p.collectBindablePeerAccounts(ctx, time.Now().UnixMilli())
+	rawInstances, _ := settings["providerInstances"].(map[string]any)
+	providers := buildProviderInstanceViews(stateDir, rawInstances, bindings, peerLookup)
+	return ProviderWorkspaceView{
+		T3InstanceID: resolvedID, StateDir: stateDir, T3Running: running,
+		Providers: providers, BindableAccounts: bindable,
+	}, nil
+}
 
-	// Collect bindable Codex & Antigravity accounts via zero-coupling PeerAccountCatalog
+func (p *Plugin) collectBindablePeerAccounts(ctx context.Context, nowMs int64) ([]BindableAccountView, map[string]BindableAccountView) {
 	bindable := make([]BindableAccountView, 0)
 	peerLookup := make(map[string]BindableAccountView)
-	if p.svc.Peers != nil {
-		for _, driver := range []string{driverCodex, driverAntigravity} {
-			accs, listErr := p.svc.Peers.ListPlatformAccounts(ctx, driver)
-			if listErr != nil {
-				continue
+	if p.svc.Peers == nil {
+		return bindable, peerLookup
+	}
+	for _, driver := range []string{driverCodex, driverAntigravity} {
+		accs, listErr := p.svc.Peers.ListPlatformAccounts(ctx, driver)
+		if listErr != nil {
+			continue
+		}
+		for _, a := range accs {
+			view := BindableAccountView{
+				Platform: driver, AccountID: a.ID, Title: spi.NonEmptyOr(a.DisplayName, a.Identity),
+				Subtitle: a.Identity, Health: "healthy",
 			}
-			for _, a := range accs {
-				title := spi.NonEmptyOr(a.DisplayName, a.Identity)
-				subtitle := a.Identity
-				plan := ""
-				health := "healthy"
-				var rem *int
-				if proj, ok := p.svc.Peers.ProjectPlatformAccount(driver, a, nowMs); ok {
-					title = spi.NonEmptyOr(proj.Title, title)
-					subtitle = proj.Subtitle
-					plan = proj.PlanLabel
-					health = proj.Health
-					rem = proj.RemainingPct
-				}
-				view := BindableAccountView{
-					Platform:     driver,
-					AccountID:    a.ID,
-					Title:        title,
-					Subtitle:     subtitle,
-					PlanLabel:    plan,
-					RemainingPct: rem,
-					Health:       health,
-				}
-				bindable = append(bindable, view)
-				peerLookup[driver+":"+a.ID] = view
+			if proj, ok := p.svc.Peers.ProjectPlatformAccount(driver, a, nowMs); ok {
+				view.Title, view.Subtitle, view.PlanLabel, view.Health, view.RemainingPct = spi.NonEmptyOr(proj.Title, view.Title), proj.Subtitle, proj.PlanLabel, proj.Health, proj.RemainingPct
 			}
+			bindable = append(bindable, view)
+			peerLookup[driver+":"+a.ID] = view
 		}
 	}
+	return bindable, peerLookup
+}
 
-	rawInstances, _ := settings["providerInstances"].(map[string]any)
+func buildProviderInstanceViews(stateDir string, rawInstances map[string]any, bindings map[string]persistedProviderBinding, peerLookup map[string]BindableAccountView) []ProviderInstanceView {
 	seen := make(map[string]bool)
 	providers := make([]ProviderInstanceView, 0)
-
-	addProvider := func(instID string, entry map[string]any) {
+	appendOne := func(instID string, entry map[string]any) {
 		if seen[instID] {
 			return
 		}
 		seen[instID] = true
-		driver := strings.TrimSpace(hostenv.FirstString(entry, "driver"))
-		if driver == "" {
-			switch instID {
-			case driverCodex, driverAntigravity:
-				driver = instID
-			default:
-				return
-			}
+		if pv, ok := parseProviderInstanceView(stateDir, instID, entry, bindings, peerLookup); ok {
+			providers = append(providers, pv)
 		}
-		if driver != driverCodex && driver != driverAntigravity {
-			return
-		}
-		displayName := hostenv.FirstString(entry, "displayName")
-		if displayName == "" {
-			if driver == driverCodex {
-				displayName = "Codex"
-			} else {
-				displayName = "Antigravity"
-			}
-		}
-		enabled := true
-		if b, ok := entry["enabled"].(bool); ok {
-			enabled = b
-		}
-		homePath := ""
-		if cfg, ok := entry["config"].(map[string]any); ok {
-			homePath = hostenv.FirstString(cfg, "shadowHomePath", "homePath")
-		}
-		authStatus, statusMsg := readProviderRuntimeCache(stateDir, instID)
-		pv := ProviderInstanceView{
-			InstanceID:    instID,
-			Driver:        driver,
-			DisplayName:   displayName,
-			Enabled:       enabled,
-			HomePath:      homePath,
-			AuthStatus:    authStatus,
-			StatusMessage: statusMsg,
-		}
-		if b, ok := bindings[instID]; ok && !b.Unlinked && b.Driver == driver {
-			pv.BoundAccountID = b.AccountID
-			pv.UpdatedAt = b.UpdatedAt
-			if peer, found := peerLookup[driver+":"+b.AccountID]; found {
-				pv.BoundAccountName = peer.Title
-				pv.BoundPlan = peer.PlanLabel
-				pv.BoundRemaining = peer.RemainingPct
-			}
-		}
-		providers = append(providers, pv)
 	}
-
-	// Ensure default codex & antigravity slots are always visible for quick binding
 	for _, defID := range []string{driverCodex, driverAntigravity} {
 		var entry map[string]any
 		if rawInstances != nil {
@@ -261,11 +206,11 @@ func (p *Plugin) ListProviderWorkspace(ctx context.Context, t3InstanceID string)
 		if entry == nil {
 			entry = map[string]any{"driver": defID, "enabled": true}
 		}
-		addProvider(defID, entry)
+		appendOne(defID, entry)
 	}
 	for instID, raw := range rawInstances {
 		if entry, ok := raw.(map[string]any); ok {
-			addProvider(instID, entry)
+			appendOne(instID, entry)
 		}
 	}
 	sort.SliceStable(providers, func(i, j int) bool {
@@ -274,14 +219,45 @@ func (p *Plugin) ListProviderWorkspace(ctx context.Context, t3InstanceID string)
 		}
 		return providers[i].InstanceID < providers[j].InstanceID
 	})
+	return providers
+}
 
-	return ProviderWorkspaceView{
-		T3InstanceID:     resolvedID,
-		StateDir:         stateDir,
-		T3Running:        running,
-		Providers:        providers,
-		BindableAccounts: bindable,
-	}, nil
+func parseProviderInstanceView(stateDir, instID string, entry map[string]any, bindings map[string]persistedProviderBinding, peerLookup map[string]BindableAccountView) (ProviderInstanceView, bool) {
+	driver := strings.TrimSpace(hostenv.FirstString(entry, "driver"))
+	if driver == "" && (instID == driverCodex || instID == driverAntigravity) {
+		driver = instID
+	}
+	if driver != driverCodex && driver != driverAntigravity {
+		return ProviderInstanceView{}, false
+	}
+	displayName := hostenv.FirstString(entry, "displayName")
+	if displayName == "" {
+		if driver == driverCodex {
+			displayName = "Codex"
+		} else {
+			displayName = "Antigravity"
+		}
+	}
+	enabled := true
+	if b, ok := entry["enabled"].(bool); ok {
+		enabled = b
+	}
+	homePath := ""
+	if cfg, ok := entry["config"].(map[string]any); ok {
+		homePath = hostenv.FirstString(cfg, "shadowHomePath", "homePath")
+	}
+	authStatus, statusMsg := readProviderRuntimeCache(stateDir, instID)
+	pv := ProviderInstanceView{
+		InstanceID: instID, Driver: driver, DisplayName: displayName, Enabled: enabled,
+		HomePath: homePath, AuthStatus: authStatus, StatusMessage: statusMsg,
+	}
+	if b, ok := bindings[instID]; ok && !b.Unlinked && b.Driver == driver {
+		pv.BoundAccountID, pv.UpdatedAt = b.AccountID, b.UpdatedAt
+		if peer, found := peerLookup[driver+":"+b.AccountID]; found {
+			pv.BoundAccountName, pv.BoundPlan, pv.BoundRemaining = peer.Title, peer.PlanLabel, peer.RemainingPct
+		}
+	}
+	return pv, true
 }
 
 type BindProviderReq struct {
@@ -558,22 +534,27 @@ func (p *Plugin) RemoveProviderBinding(ctx context.Context, req RemoveProviderRe
 		return ProviderWorkspaceView{}, err
 	}
 
-	settings, err := readT3SettingsMap(stateDir)
-	if err == nil {
-		if instancesObj, ok := settings["providerInstances"].(map[string]any); ok {
-			if instID == driverCodex || instID == driverAntigravity {
-				if entry, ok := instancesObj[instID].(map[string]any); ok {
-					if cfg, ok := entry["config"].(map[string]any); ok {
-						delete(cfg, "shadowHomePath")
-						delete(cfg, "homePath")
-					}
-				}
-			} else {
-				delete(instancesObj, instID)
-			}
-			_ = writeT3SettingsMap(stateDir, settings)
-		}
-	}
+	removeProviderFromSettings(stateDir, instID)
 	_ = os.Remove(filepath.Join(filepath.Dir(stateDir), "caches", instID+".json"))
 	return p.ListProviderWorkspace(ctx, resolvedT3ID)
+}
+
+func removeProviderFromSettings(stateDir, instID string) {
+	settings, err := readT3SettingsMap(stateDir)
+	if err != nil {
+		return
+	}
+	instancesObj, ok := settings["providerInstances"].(map[string]any)
+	if !ok {
+		return
+	}
+	if instID != driverCodex && instID != driverAntigravity {
+		delete(instancesObj, instID)
+	} else if entry, ok := instancesObj[instID].(map[string]any); ok {
+		if cfg, ok := entry["config"].(map[string]any); ok {
+			delete(cfg, "shadowHomePath")
+			delete(cfg, "homePath")
+		}
+	}
+	_ = writeT3SettingsMap(stateDir, settings)
 }

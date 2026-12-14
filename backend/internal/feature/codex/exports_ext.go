@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"time"
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/codex/proto"
 )
 
 var (
@@ -18,33 +20,19 @@ var (
 	_ spi.TaskbarQuotaCapable    = (*Plugin)(nil)
 )
 
-func codexProcessNames() []string {
-	if runtime.GOOS == "windows" {
-		return []string{"Codex.exe", "ChatGPT.exe", "codex.exe"}
-	}
-	return []string{"Codex", "ChatGPT", "codex"}
-}
-
-func codexMacAppPathFilters() []string {
-	return []string{"Codex.app/", "ChatGPT.app/"}
-}
-
 func (p *Plugin) ProcessImageNames(_ string) []string {
-	return codexProcessNames()
+	return proto.ProcessNames()
 }
 
 func (p *Plugin) SanitizeSyncedSettings(incoming, local json.RawMessage) json.RawMessage {
-	var inCfg, locCfg Settings
-	inCfg = DefaultSettings()
-	locCfg = DefaultSettings()
+	inCfg := DefaultSettings()
+	locCfg := DefaultSettings()
 	if len(incoming) > 0 {
 		_ = json.Unmarshal(incoming, &inCfg)
 	}
 	if len(local) > 0 {
 		_ = json.Unmarshal(local, &locCfg)
 	}
-	// 本机强绑定路径严禁跨机同步：导出时（local 为空）一律剥离，导入时一律保留本机既有值（含空串），
-	// 防止 Windows 的 `\\wsl$\...` / `C:\...\Codex.exe` 污染 macOS / Linux。
 	inCfg.WSLConfigDir = locCfg.WSLConfigDir
 	inCfg.SpecifiedAppPath = locCfg.SpecifiedAppPath
 	if runtime.GOOS != "windows" && strings.TrimSpace(inCfg.WSLConfigDir) == "" {
@@ -53,137 +41,136 @@ func (p *Plugin) SanitizeSyncedSettings(incoming, local json.RawMessage) json.Ra
 	return hostenv.MustMarshalJSON(NormalizeSettings(inCfg))
 }
 
+func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, _ string) spi.PortableAccount {
+	return acc
+}
+
+// ClaimImportItem 认领外部导出（cockpit-tools ZIP/JSON / OpenAI auth.json / 裸 sk- API Key）。
+func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAccountCmd, bool, error) {
+	hintLow := strings.ToLower(strings.TrimSpace(hint))
+	isCodexHint := hintLow == PlatformID || strings.Contains(hintLow, "codex") || strings.Contains(hintLow, "openai")
+	raw = proto.NormalizeRawImportToken(raw, isCodexHint)
+	if hintLow != "" && !isCodexHint {
+		if _, hasOpenAI := raw["OPENAI_API_KEY"]; !hasOpenAI && hostenv.FirstString(raw, "chatgpt_account_id", "id_token") == "" {
+			return spi.UpsertAccountCmd{}, false, nil
+		}
+	}
+	tags := hostenv.ExtractStringSlice(raw, "tags")
+	notes := hostenv.FirstString(raw, "account_note", "notes", "note")
+	authMode := strings.ToLower(hostenv.FirstString(raw, "auth_mode", "authMode"))
+	if cmd, ok := p.claimAPIKeyImport(raw, authMode, tags, notes); ok {
+		return cmd, true, nil
+	}
+	return p.claimOAuthImport(raw, authMode, isCodexHint, tags, notes)
+}
+
+func (p *Plugin) claimAPIKeyImport(raw map[string]any, authMode string, tags []string, notes string) (spi.UpsertAccountCmd, bool) {
+	apiKey := hostenv.FirstString(raw, "OPENAI_API_KEY", "openai_api_key", "api_key", "apiKey")
+	if apiKey == "" || (!strings.HasPrefix(apiKey, "sk-") && authMode != "apikey") {
+		return spi.UpsertAccountCmd{}, false
+	}
+	name := spi.NonEmptyOr(hostenv.FirstString(raw, "account_name", "displayName", "name", "label", "email"), "API Key ("+spi.MaskSecret(apiKey)+")")
+	pl := Payload{
+		AuthMode: "apikey", PlanType: "API_KEY",
+		APIBaseURL:   hostenv.FirstString(raw, "api_base_url", "base_url", "baseUrl", "apiBaseUrl"),
+		APIModel:     hostenv.FirstString(raw, "model", "apiModel"),
+		APIKeyMasked: spi.MaskSecret(apiKey),
+	}
+	return spi.UpsertAccountCmd{
+		ID: spi.StableID("codex_key", apiKey), Platform: PlatformID, Identity: name, DisplayName: name,
+		Tags: tags, Notes: notes,
+		CredentialsSealed: hostenv.SealJSONMap(p.svc.Host, map[string]any{"apiKey": apiKey}),
+		Payload:           hostenv.MustMarshalJSON(pl),
+		ImportRefKeys:     []string{strings.ToLower(name)},
+	}, true
+}
+
+func (p *Plugin) claimOAuthImport(raw map[string]any, authMode string, isCodexHint bool, tags []string, notes string) (spi.UpsertAccountCmd, bool, error) {
+	access, refresh, idTok, accHint := proto.ExtractImportOAuthTokens(raw)
+	if access == "" && refresh == "" {
+		return spi.UpsertAccountCmd{}, false, nil
+	}
+	ident := ExtractIdentity(idTok, access)
+	accID := spi.NonEmptyOr(accHint, ident.AccountID)
+	orgID := spi.NonEmptyOr(hostenv.FirstString(raw, "organization_id", "organizationId"), ident.OrganizationID)
+	userID := spi.NonEmptyOr(hostenv.FirstString(raw, "user_id", "userId"), ident.UserID)
+	if !isCodexHint && ident.AccountID == "" && idTok == "" && authMode != "chatgpt" && raw["tokens"] == nil && raw["plan_type"] == nil {
+		return spi.UpsertAccountCmd{}, false, nil
+	}
+	email := strings.ToLower(spi.NonEmptyOr(hostenv.FirstString(raw, "email"), ident.Email))
+	if email == "" {
+		email = spi.NonEmptyOr(accID, spi.StableID("codex", spi.NonEmptyOr(access, refresh)))
+	}
+	tokGen, _ := hostenv.JSONInt64Field(raw, "token_generation", "tokenGeneration")
+	tokUpdated, _ := hostenv.JSONInt64Field(raw, "token_updated_at", "tokenUpdatedAt")
+	if tokUpdated == 0 {
+		tokUpdated = time.Now().Unix()
+	}
+	pl := Payload{
+		AuthMode: "oauth", UserID: userID,
+		PlanType:                spi.NonEmptyOr(hostenv.FirstString(raw, "plan_type", "planType"), ident.PlanType),
+		AccountID:               accID, OrganizationID: orgID,
+		AccountName:             hostenv.FirstString(raw, "account_name", "accountName"),
+		AccountStructure:        hostenv.FirstString(raw, "account_structure", "accountStructure"),
+		SubscriptionActiveUntil: spi.NonEmptyOr(hostenv.FirstString(raw, "subscription_active_until", "subscriptionActiveUntil"), ident.SubscriptionActiveUntil),
+		TokenGeneration:         tokGen, TokenUpdatedAt: tokUpdated,
+	}
+	var quotaRaw json.RawMessage
+	if q := proto.ParseImportedQuota(raw["quota"]); q != nil {
+		quotaRaw = hostenv.MustMarshalJSON(q)
+	}
+	var refs []string
+	for _, r := range []string{email, accID, userID, hostenv.FirstString(raw, "id")} {
+		if r != "" {
+			refs = append(refs, strings.ToLower(r))
+		}
+	}
+	creds := map[string]any{"accessToken": access, "refreshToken": refresh, "idToken": idTok}
+	return spi.UpsertAccountCmd{
+		ID: spi.StableID("codex", email+"|"+accID+"|"+orgID), Platform: PlatformID, Identity: email,
+		DisplayName: hostenv.FirstString(raw, "account_name", "displayName", "name"),
+		Tags: tags, Notes: notes,
+		CredentialsSealed: hostenv.SealJSONMap(p.svc.Host, creds),
+		Payload:           hostenv.MustMarshalJSON(pl), Quota: quotaRaw, ImportRefKeys: refs,
+	}, true, nil
+}
+
 func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessage) (map[string]any, bool) {
-	pl := decodePayload(acc)
-	q := decodeQuota(acc)
-	var cm map[string]any
-	_ = json.Unmarshal(rawCreds, &cm)
-	item := map[string]any{
-		"id":         acc.ID,
-		"email":      acc.Identity,
-		"auth_mode":  spi.NonEmptyOr(pl.AuthMode, "oauth"),
-		"plan_type":  pl.PlanType,
-		"created_at": acc.CreatedAt / 1000,
-		"last_used":  acc.LastUsedAt / 1000,
-	}
-	if pl.AccountName != "" {
-		item["account_name"] = pl.AccountName
-	}
-	if pl.AccountStructure != "" {
-		item["account_structure"] = pl.AccountStructure
-	}
-	if pl.SubscriptionActiveUntil != "" {
-		item["subscription_active_until"] = pl.SubscriptionActiveUntil
-	}
-	if pl.AccountID != "" {
-		item["account_id"] = pl.AccountID
-	}
-	if pl.OrganizationID != "" {
-		item["organization_id"] = pl.OrganizationID
-	}
-	if pl.UserID != "" {
-		item["user_id"] = pl.UserID
-	}
-	if acc.Notes != "" {
-		item["account_note"] = acc.Notes
-	}
-	if len(acc.Tags) > 0 {
-		item["tags"] = acc.Tags
-	}
-	if acc.LastSwitchedAt > 0 {
-		item["last_switched_at"] = acc.LastSwitchedAt / 1000
-	}
-	if acc.LastRefreshedAt > 0 {
-		item["usage_updated_at"] = acc.LastRefreshedAt / 1000
-	}
-	if pl.TokenGeneration > 0 {
-		item["token_generation"] = pl.TokenGeneration
-	}
-	if pl.TokenUpdatedAt > 0 {
-		item["token_updated_at"] = pl.TokenUpdatedAt
-	}
-	if strings.EqualFold(pl.AuthMode, "apikey") {
-		item["openai_api_key"] = hostenv.FirstString(cm, "apiKey", "openai_api_key")
-		if pl.APIBaseURL != "" {
-			item["api_base_url"] = pl.APIBaseURL
-		}
-		if pl.APIModel != "" {
-			item["model"] = pl.APIModel
-		}
-	} else {
-		item["tokens"] = map[string]any{
-			"id_token":      hostenv.FirstString(cm, "idToken", "id_token"),
-			"access_token":  hostenv.FirstString(cm, "accessToken", "access_token"),
-			"refresh_token": hostenv.FirstString(cm, "refreshToken", "refresh_token"),
-		}
-	}
-	if q != nil {
-		item["quota"] = map[string]any{
-			"hourly_percentage":       q.HourlyPercentage,
-			"hourly_reset_time":       q.HourlyResetAt / 1000,
-			"hourly_window_minutes":   q.HourlyWindowMinutes,
-			"hourly_window_present":   q.HourlyPresent,
-			"weekly_percentage":       q.WeeklyPercentage,
-			"weekly_reset_time":       q.WeeklyResetAt / 1000,
-			"weekly_window_minutes":   q.WeeklyWindowMinutes,
-			"weekly_window_present":   q.WeeklyPresent,
-			"reset_credits_available": q.ResetCreditsAvailable,
-		}
-	}
-	return item, true
+	return proto.BuildCockpitExportItem(acc, rawCreds), true
 }
 
 func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active spi.StoredAccount, _ spi.AccountProjection, nowMs int64) contract.TaskbarAIPlatformQuota {
-	pl := decodePayload(active)
-	q := decodeQuota(active)
+	pl := proto.DecodePayload(active)
+	q := proto.DecodeQuota(active)
 	item := base
-	item.ShortName = "Codex"
-	item.PrimaryLabel = "5h"
-	item.PrimaryPct = -1
-	item.PrimaryText = "--"
-	item.SecondaryLabel = "7d"
-	item.SecondaryPct = -1
-	item.SecondaryText = "--"
-	item.HasAlert = false
+	item.ShortName, item.PrimaryLabel, item.PrimaryPct, item.PrimaryText = "Codex", "5h", -1, "--"
+	item.SecondaryLabel, item.SecondaryPct, item.SecondaryText, item.HasAlert = "7d", -1, "--", false
 	if strings.EqualFold(pl.AuthMode, "apikey") {
-		item.PlanBadge = "API"
-		item.PrimaryLabel = "API"
-		item.PrimaryText = "Key"
-		item.SecondaryLabel = ""
-		item.SecondaryText = item.AccountLabel
+		item.PlanBadge, item.PrimaryLabel, item.PrimaryText, item.SecondaryLabel, item.SecondaryText = "API", "API", "Key", "", item.AccountLabel
 		return item
 	}
-	hasH, hPct, hasW, wPct := effectiveQuota(q, nowMs)
-	if hasH || hasW {
-		if hasH {
-			item.PrimaryLabel = "5h"
-			item.PrimaryPct = hPct
-			item.PrimaryText = fmt.Sprintf("%d%%", hPct)
-			if hPct < 20 {
-				item.HasAlert = true
-			}
+	hasH, hPct, hasW, wPct := proto.EffectiveQuota(q, nowMs)
+	if !hasH && !hasW {
+		return item
+	}
+	if hasH {
+		item.PrimaryLabel, item.PrimaryPct, item.PrimaryText = "5h", hPct, fmt.Sprintf("%d%%", hPct)
+		if hPct < 20 {
+			item.HasAlert = true
 		}
-		if hasW {
-			item.SecondaryLabel = "7d"
-			item.SecondaryPct = wPct
-			item.SecondaryText = fmt.Sprintf("%d%%", wPct)
-			if wPct < 20 {
-				item.HasAlert = true
-			}
-		} else if q != nil && q.HourlyResetAt > nowMs {
-			item.SecondaryLabel = "RST"
-			item.SecondaryText = hostenv.FormatShortResetDuration(q.HourlyResetAt - nowMs)
+	}
+	if hasW {
+		item.SecondaryLabel, item.SecondaryPct, item.SecondaryText = "7d", wPct, fmt.Sprintf("%d%%", wPct)
+		if wPct < 20 {
+			item.HasAlert = true
 		}
-		if !hasH && hasW {
-			item.PrimaryLabel = "7d"
-			item.PrimaryPct = wPct
-			item.PrimaryText = fmt.Sprintf("%d%%", wPct)
-			item.SecondaryLabel = ""
-			item.SecondaryPct = -1
-			item.SecondaryText = spi.NonEmptyOr(item.PlanBadge, item.AccountLabel)
-		}
+	} else if q != nil && q.HourlyResetAt > nowMs {
+		item.SecondaryLabel = "RST"
+		item.SecondaryText = hostenv.FormatShortResetDuration(q.HourlyResetAt - nowMs)
+	}
+	if !hasH && hasW {
+		item.PrimaryLabel, item.PrimaryPct, item.PrimaryText = "7d", wPct, fmt.Sprintf("%d%%", wPct)
+		item.SecondaryLabel, item.SecondaryPct, item.SecondaryText = "", -1, spi.NonEmptyOr(item.PlanBadge, item.AccountLabel)
 	}
 	return item
 }
-
-func (p *Plugin) FlushUsageCalibration() { p.calibrator.Flush() }

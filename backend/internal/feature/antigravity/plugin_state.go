@@ -3,7 +3,8 @@ package antigravity
 import (
 	"sync"
 
-	"mote/backend/internal/ai/usage"
+	"mote/backend/internal/feature/antigravity/agcli"
+	"mote/backend/internal/feature/antigravity/telemetry"
 )
 
 type agOAuthState struct {
@@ -19,33 +20,12 @@ type agOAuthState struct {
 	pending            *pendingOAuth
 }
 
-type agCLIState struct {
-	AgyBinaryOverride    string
-	AgyManifestBaseURL   string
-	AgyAllowLoopbackTest bool
-	AgyRunner            agyCLIRunner
-	agyProbeMu           sync.Mutex
-	agyProbeCache        *agyCLIProbeCache
-	agyVerMu             sync.Mutex
-	agyVerBin            string
-	agyVerSize           int64
-	agyVerModNano        int64
-	agyVerChecked        bool
-	agyVerErr            *agyCLIQuotaError
-	agyInstallMu         sync.Mutex
-	agyInstallJob        *agyCLIInstallJob
-	cliProfileMu         sync.Mutex
-	cliProfileLocks      map[string]*sync.Mutex
+type agQuotaCacheState struct {
+	cacheMu sync.Mutex
+	qCache  map[string]cachedQuota
 }
 
-type agUsageState struct {
-	cacheMu     sync.Mutex
-	qCache      map[string]cachedQuota
-	scanner     *convDBScanner
-	calibrator  *usage.QuotaCalibrator
-	pricing     *agPricingStore
-	liveLog     *usage.LiveQuotaDebugLogger
-	liveCache   agLiveQuotaCache
-	reconcileMu sync.RWMutex
-	reconciles  map[string]usage.LiveReconcileRecord
+type agEmbeddedSubsystems struct {
+	*agcli.Manager
+	*telemetry.Engine
 }

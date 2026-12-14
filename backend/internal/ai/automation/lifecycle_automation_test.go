@@ -58,7 +58,7 @@ func TestAuditWake(t *testing.T) {
 			case "disable":
 				p.during = edit
 			case "adjacent":
-				c.tickWakeupTasks(ctx, func(_ string, run func()) { run() })
+				c.TickWakeupTasks(ctx, func(_ string, run func()) { run() })
 				entries, _ := r.ListWakeupHistory(ctx, b.id)
 				if len(entries) == 0 {
 					t.Error("next minute skipped")

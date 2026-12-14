@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
 import type { OperationTraceManager } from "@mote/core-persistence";
 import { formatShortDateTime, type PlatformCardRenderContext } from "@mote/ai-sdk";
-import { CodexAccountCard } from "../CodexAccountCard";
+import { CodexAccountCard } from "../components/CodexAccountCard";
 import type { CodexPayload, CodexQuota } from "../types";
 
 afterEach(cleanup);

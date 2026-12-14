@@ -16,6 +16,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/proto"
 )
 
 func makeTestJWT(email, accountID, plan string) string {
@@ -147,7 +148,7 @@ func TestCodexSwitchBetweenOAuthAndCustomAPIAutoManagesConfigTOML(t *testing.T) 
 		t.Fatalf("must preserve unrelated [mcp_servers.demo].base_url, got:\n%s", cfgText)
 	}
 	// 验证 ImportLocal 能准确读回该自定义 API 的 BaseURL 和 Model
-	gotURL, gotModel := parseConfigTOML(cfgPath)
+	gotURL, gotModel := proto.ParseConfigTOML(cfgPath)
 	if gotURL != "https://relay-a.example.com/v1" || gotModel != "gpt-5.3-codex" {
 		t.Fatalf("parseConfigTOML mismatch: url=%q model=%q", gotURL, gotModel)
 	}
@@ -225,13 +226,13 @@ func TestCodexSwitchCleansUserManualProviderAndLegacyBrokenBaseURL(t *testing.T)
 	}
 
 	// 1. parseConfigTOML 应优先解析当前激活的 [model_providers.crs].base_url
-	u, m := parseConfigTOML(cfgPath)
+	u, m := proto.ParseConfigTOML(cfgPath)
 	if u != "https://crs.example.com/openai" || m != "gpt-5.3-codex" {
 		t.Fatalf("parseConfigTOML got url=%q model=%q", u, m)
 	}
 
 	// 2. 切到官网 OAuth 时：model_provider 和 [model_providers.crs] 全部删除，同时清 preferred_auth_method/openai_base_url/错写 base_url
-	changed, err := syncConfigTOMLForSwitch(cfgPath, Payload{AuthMode: "oauth"}, "official@example.com")
+	changed, err := proto.SyncConfigTOMLForSwitch(cfgPath, Payload{AuthMode: "oauth"}, "official@example.com")
 	if err != nil || !changed {
 		t.Fatalf("syncConfigTOMLForSwitch oauth: changed=%v err=%v", changed, err)
 	}
@@ -244,7 +245,7 @@ func TestCodexSwitchCleansUserManualProviderAndLegacyBrokenBaseURL(t *testing.T)
 		t.Fatalf("expected stale custom API overrides cleaned, got:\n%s", out)
 	}
 	// 再次切 OAuth 应幂等不重写
-	changed2, err := syncConfigTOMLForSwitch(cfgPath, Payload{AuthMode: "oauth"}, "official2@example.com")
+	changed2, err := proto.SyncConfigTOMLForSwitch(cfgPath, Payload{AuthMode: "oauth"}, "official2@example.com")
 	if err != nil || changed2 {
 		t.Fatalf("expected idempotent no-op on second OAuth switch, got changed=%v err=%v", changed2, err)
 	}
@@ -336,10 +337,10 @@ func TestCodexSwitchSyncsWSLandInstanceConfigTOML(t *testing.T) {
 
 	// 验证 rawMatchesAccount 严格区分 auth_mode
 	apiRaw := []byte(fmt.Sprintf(`{"auth_mode":"apikey","OPENAI_API_KEY":"sk-wsl-relay-123","tokens":{"access_token":%q}}`, jwtTok))
-	if !rawMatchesAccount(apiRaw, apiAcc, decodePayload(apiAcc), plug.openCredentials(apiAcc)) {
+	if !proto.RawMatchesAccount(apiRaw, apiAcc, proto.DecodePayload(apiAcc), plug.openCredentials(apiAcc)) {
 		t.Fatalf("expected apikey raw to match apiAcc")
 	}
-	if rawMatchesAccount(apiRaw, oauthAcc, decodePayload(oauthAcc), plug.openCredentials(oauthAcc)) {
+	if proto.RawMatchesAccount(apiRaw, oauthAcc, proto.DecodePayload(oauthAcc), plug.openCredentials(oauthAcc)) {
 		t.Fatalf("expected apikey raw NOT to match oauthAcc even if stale tokens exist")
 	}
 }

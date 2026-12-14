@@ -141,6 +141,11 @@ func (m *WebViewManager) OpenWindow(targetURL string) error {
 
 	registerActiveDesktopWindow(win)
 	_ = win.SetIcon(iconPNG)
+	m.wireMainWindowEvents(win, iconPNG)
+	return nil
+}
+
+func (m *WebViewManager) wireMainWindowEvents(win *mygo.Window, iconPNG []byte) {
 	win.OnReadyToShow(func() {
 		m.mu.Lock()
 		current := m.win == win && m.attached
@@ -153,41 +158,38 @@ func (m *WebViewManager) OpenWindow(targetURL string) error {
 		win.Focus()
 		m.notifyStateIfCurrent(win)
 	})
-	win.OnMaximize(func() {
-		m.notifyStateIfCurrent(win)
-	})
-	win.OnUnmaximize(func() {
-		m.notifyStateIfCurrent(win)
-	})
-	win.OnRestore(func() {
-		m.notifyStateIfCurrent(win)
-	})
+	win.OnMaximize(func() { m.notifyStateIfCurrent(win) })
+	win.OnUnmaximize(func() { m.notifyStateIfCurrent(win) })
+	win.OnRestore(func() { m.notifyStateIfCurrent(win) })
 	win.OnClosed(func() {
-		m.mu.Lock()
-		wasCurrent := m.win == win
-		var handler func() error
-		var onChanged func()
-		if wasCurrent {
-			m.win = nil
-			m.attached = false
-			handler = m.closeHandler
-			onChanged = m.onStateChanged
-		}
-		m.mu.Unlock()
-		if !wasCurrent {
-			return
-		}
-		runtime.GC()
-		debug.FreeOSMemory()
-		if handler != nil {
-			go func() { _ = handler() }()
-			return
-		}
-		if onChanged != nil {
-			onChanged()
-		}
+		m.handleMainWindowClosed(win)
 	})
-	return nil
+}
+
+func (m *WebViewManager) handleMainWindowClosed(win *mygo.Window) {
+	m.mu.Lock()
+	wasCurrent := m.win == win
+	var handler func() error
+	var onChanged func()
+	if wasCurrent {
+		m.win = nil
+		m.attached = false
+		handler = m.closeHandler
+		onChanged = m.onStateChanged
+	}
+	m.mu.Unlock()
+	if !wasCurrent {
+		return
+	}
+	runtime.GC()
+	debug.FreeOSMemory()
+	if handler != nil {
+		go func() { _ = handler() }()
+		return
+	}
+	if onChanged != nil {
+		onChanged()
+	}
 }
 
 func (m *WebViewManager) MinimizeWindow() error {

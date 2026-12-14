@@ -12,6 +12,8 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/logging"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/systools/metrics"
+	"mote/backend/internal/feature/systools/radar"
 )
 
 const (
@@ -49,8 +51,8 @@ type Runtime struct {
 	store           *persistence.Store
 	logger          *logging.Logger
 	broadcast       func(topic string, payload any)
-	collector       *metricsCollector
-	perfCollector   *perfCollector
+	collector       *metrics.Collector
+	perfCollector   *radar.PerfCollector
 	taskbarHost     contract.TaskbarMonitorHost
 	unlockerHost    contract.FileUnlockerWindowHost
 	aiQuotaProvider func() contract.TaskbarAIQuotaSnapshot
@@ -76,8 +78,8 @@ func NewRuntime(
 		store:         store,
 		logger:        logger,
 		broadcast:     broadcast,
-		collector:     newMetricsCollector(),
-		perfCollector: newPerfCollector(),
+		collector:     metrics.NewCollector(),
+		perfCollector: radar.NewPerfCollector(),
 		taskbarCfg:    contract.DefaultTaskbarMonitorConfig(),
 		history:       make([]contract.SystemMetricsSample, 0, maxMetricsHistory),
 		hostsProfiles: make([]HostsProfile, 0),

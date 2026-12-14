@@ -24,7 +24,6 @@ const (
 	googleAuthURL        = "https://accounts.google.com/o/oauth2/v2/auth"
 	tokenSkewSeconds     = 120
 	discoveryCacheDocKey = "oauth_discovery_v1"
-	agAICodeScopeMarker  = "https://www.googleapis.com/auth/aicode"
 )
 
 type pendingOAuth struct {
@@ -187,35 +186,44 @@ func (p *Plugin) exchangeCode(ctx context.Context, code, redirectURI string) (to
 	var lastErr error
 	for _, cid := range cand.candidateClientIDs() {
 		for _, sec := range cand.Secrets {
-			form := url.Values{}
-			form.Set("client_id", cid)
-			form.Set("client_secret", sec)
-			form.Set("code", code)
-			form.Set("redirect_uri", redirectURI)
-			form.Set("grant_type", "authorization_code")
-			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, p.TokenURL, strings.NewReader(form.Encode()))
-			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			resp, doErr := p.svc.Host.HTTPClient().Do(req)
-			if doErr != nil {
-				return tokenResponse{}, doErr
+			out, retryable, reqErr := p.exchangeCodeOnce(ctx, cid, sec, code, redirectURI)
+			if reqErr == nil {
+				p.lockVerifiedSecret(ctx, cid, sec, cand.SourcePath, cand.SourceSize, cand.SourceMod)
+				return out, nil
 			}
-			body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
-			resp.Body.Close()
-			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				var out tokenResponse
-				if json.Unmarshal(body, &out) == nil && out.AccessToken != "" {
-					p.lockVerifiedSecret(ctx, cid, sec, cand.SourcePath, cand.SourceSize, cand.SourceMod)
-					return out, nil
-				}
-			}
-			errCode := strings.ToLower(oauth.ExtractJSONErrorCode(body))
-			lastErr = fmt.Errorf("Google Token 交换失败 (HTTP %d)", resp.StatusCode)
-			if errCode != "" && errCode != "invalid_client" && errCode != "unauthorized_client" {
-				return tokenResponse{}, lastErr
+			lastErr = reqErr
+			if !retryable {
+				return tokenResponse{}, reqErr
 			}
 		}
 	}
 	return tokenResponse{}, lastErr
+}
+
+func (p *Plugin) exchangeCodeOnce(ctx context.Context, cid, sec, code, redirectURI string) (tokenResponse, bool, error) {
+	form := url.Values{}
+	form.Set("client_id", cid)
+	form.Set("client_secret", sec)
+	form.Set("code", code)
+	form.Set("redirect_uri", redirectURI)
+	form.Set("grant_type", "authorization_code")
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, p.TokenURL, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, doErr := p.svc.Host.HTTPClient().Do(req)
+	if doErr != nil {
+		return tokenResponse{}, false, doErr
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	resp.Body.Close()
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		var out tokenResponse
+		if json.Unmarshal(body, &out) == nil && out.AccessToken != "" {
+			return out, false, nil
+		}
+	}
+	errCode := strings.ToLower(oauth.ExtractJSONErrorCode(body))
+	retryable := errCode == "" || errCode == "invalid_client" || errCode == "unauthorized_client"
+	return tokenResponse{}, retryable, fmt.Errorf("Google Token 交换失败 (HTTP %d)", resp.StatusCode)
 }
 
 func (p *Plugin) refreshToken(ctx context.Context, refreshTok string) (tokenResponse, string, error) {
@@ -227,38 +235,46 @@ func (p *Plugin) refreshToken(ctx context.Context, refreshTok string) (tokenResp
 	var lastErr error
 	for _, cid := range cand.candidateClientIDs() {
 		for _, sec := range cand.Secrets {
-			form := url.Values{}
-			form.Set("client_id", cid)
-			form.Set("client_secret", sec)
-			form.Set("refresh_token", refreshTok)
-			form.Set("grant_type", "refresh_token")
-			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, p.TokenURL, strings.NewReader(form.Encode()))
-			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			resp, doErr := p.svc.Host.HTTPClient().Do(req)
-			if doErr != nil {
-				return tokenResponse{}, "transport", doErr
-			}
-			body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
-			resp.Body.Close()
-			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				var out tokenResponse
-				if json.Unmarshal(body, &out) == nil && out.AccessToken != "" {
-					out.RefreshToken = spi.NonEmptyOr(strings.TrimSpace(out.RefreshToken), refreshTok)
-					if !cand.Verified {
-						p.lockVerifiedSecret(ctx, cid, sec, cand.SourcePath, cand.SourceSize, cand.SourceMod)
-					}
-					return out, "", nil
+			out, code, retryable, reqErr := p.refreshTokenOnce(ctx, cid, sec, refreshTok)
+			if reqErr == nil {
+				if !cand.Verified {
+					p.lockVerifiedSecret(ctx, cid, sec, cand.SourcePath, cand.SourceSize, cand.SourceMod)
 				}
+				return out, "", nil
 			}
-			code := strings.ToLower(oauth.ExtractJSONErrorCode(body))
-			lastCode = code
-			lastErr = fmt.Errorf("Google Token 刷新失败 (HTTP %d, code=%s)", resp.StatusCode, code)
-			if code != "invalid_client" && code != "unauthorized_client" {
-				return tokenResponse{}, code, lastErr
+			lastCode, lastErr = code, reqErr
+			if !retryable {
+				return tokenResponse{}, code, reqErr
 			}
 		}
 	}
 	return tokenResponse{}, lastCode, lastErr
+}
+
+func (p *Plugin) refreshTokenOnce(ctx context.Context, cid, sec, refreshTok string) (tokenResponse, string, bool, error) {
+	form := url.Values{}
+	form.Set("client_id", cid)
+	form.Set("client_secret", sec)
+	form.Set("refresh_token", refreshTok)
+	form.Set("grant_type", "refresh_token")
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, p.TokenURL, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, doErr := p.svc.Host.HTTPClient().Do(req)
+	if doErr != nil {
+		return tokenResponse{}, "transport", false, doErr
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	resp.Body.Close()
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		var out tokenResponse
+		if json.Unmarshal(body, &out) == nil && out.AccessToken != "" {
+			out.RefreshToken = spi.NonEmptyOr(strings.TrimSpace(out.RefreshToken), refreshTok)
+			return out, "", false, nil
+		}
+	}
+	code := strings.ToLower(oauth.ExtractJSONErrorCode(body))
+	retryable := code == "invalid_client" || code == "unauthorized_client"
+	return tokenResponse{}, code, retryable, fmt.Errorf("Google Token 刷新失败 (HTTP %d, code=%s)", resp.StatusCode, code)
 }
 
 func (p *Plugin) ensureFreshToken(ctx context.Context, acc spi.StoredAccount, pl Payload, creds Credentials) (string, string, string, int64, error) {

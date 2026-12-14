@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"mote/backend/internal/feature/freebies/feedparse"
 )
 
 func (rt *Runtime) UpsertVaultKey(ctx context.Context, in VaultKeyUpsertInput) (VaultKeyView, error) {
@@ -95,11 +97,7 @@ func (rt *Runtime) probeVaultKeyInternal(ctx context.Context, id string, notify 
 		rec.Status = "expired"
 		rec.LastProbeAt = nowMs
 		rec.LastError = "该免费额度已过设定到期时间"
-		saved, _ := rt.repo.saveVaultKey(ctx, rec)
-		if notify {
-			rt.notifyUpdated()
-		}
-		return toVaultKeyView(saved), nil
+		return rt.saveVaultProbeState(ctx, rec, notify)
 	}
 
 	apiKey, err := openString(rt.vault, rec.KeySealed)
@@ -111,88 +109,24 @@ func (rt *Runtime) probeVaultKeyInternal(ctx context.Context, id string, notify 
 		return toVaultKeyView(rec), err
 	}
 
-	probeURL := resolveVaultProbeURL(rec)
-	reqCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, probeURL, nil)
-	if err != nil {
-		return toVaultKeyView(rec), err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Accept-Encoding", "gzip")
-	req.Header.Set("User-Agent", "Mote-FreebiesVaultProbe/1.0")
-	if apiKey != "" {
-		switch rec.APIStyle {
-		case "anthropic":
-			req.Header.Set("x-api-key", apiKey)
-			req.Header.Set("anthropic-version", "2023-06-01")
-		case "gemini":
-			req.Header.Set("x-goog-api-key", apiKey)
-		default:
-			req.Header.Set("Authorization", "Bearer "+apiKey)
-		}
-	}
-
-	start := time.Now()
-	resp, err := client.Do(req)
+	raw, statusCode, latencyMs, probeErr := executeVaultProbeHTTP(ctx, client, rec, apiKey)
 	rec.LastProbeAt = nowMs
-	if err != nil {
+	rec.LastLatencyMs = latencyMs
+	if probeErr != nil {
 		if ctx.Err() != nil {
-			return toVaultKeyView(rec), ctx.Err() // 被终止的探测不计入失败、不落盘
+			return toVaultKeyView(rec), ctx.Err()
 		}
 		rec.Status = "error"
-		rec.LastLatencyMs = 0
-		rec.LastError = scrubLogMessage(err.Error())
-		saved, _ := rt.repo.saveVaultKey(ctx, rec)
-		if notify {
-			rt.notifyUpdated()
-		}
-		return toVaultKeyView(saved), nil
+		rec.LastError = scrubLogMessage(probeErr.Error())
+		return rt.saveVaultProbeState(ctx, rec, notify)
 	}
-	raw, readErr := readHTTPResponseBody(resp)
-	_ = resp.Body.Close()
-	rec.LastLatencyMs = time.Since(start).Milliseconds()
-
-	if readErr != nil || resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if statusCode < 200 || statusCode >= 300 {
 		rec.Status = "error"
-		if readErr != nil {
-			rec.LastError = readErr.Error()
-		} else {
-			rec.LastError = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, truncateSnippet(string(raw), 100))
-		}
-		saved, _ := rt.repo.saveVaultKey(ctx, rec)
-		if notify {
-			rt.notifyUpdated()
-		}
-		return toVaultKeyView(saved), nil
+		rec.LastError = fmt.Sprintf("HTTP %d: %s", statusCode, truncateSnippet(string(raw), 100))
+		return rt.saveVaultProbeState(ctx, rec, notify)
 	}
 
-	var doc any
-	if json.Unmarshal(raw, &doc) == nil {
-		// 提取 OpenAI /v1/models 列表数量与代表模型名，或 OpenRouter /auth/key 限额摘要
-		if dataVal, okD := extractJSONPathValue(doc, "data"); okD {
-			if arr, okArr := dataVal.([]any); okArr {
-				rec.LastModelsCount = len(arr)
-				if len(rec.FreeModels) == 0 {
-					rec.FreeModels = pickRepresentativeModels(arr, "id", 12)
-				}
-			} else if obj, okObj := dataVal.(map[string]any); okObj {
-				if lim, okL := asFloat64(obj["limit_remaining"]); okL {
-					rec.LastBalanceText = fmt.Sprintf("剩余 $%.2f", lim)
-				} else if quota, okQ := asFloat64(obj["quota"]); okQ {
-					rec.LastBalanceText = fmt.Sprintf("$%.2f", quota/500000.0)
-				}
-			}
-		} else if modelsVal, okM := extractJSONPathValue(doc, "models"); okM {
-			if arr, okArr := modelsVal.([]any); okArr {
-				rec.LastModelsCount = len(arr)
-				if len(rec.FreeModels) == 0 {
-					rec.FreeModels = pickRepresentativeModels(arr, "name", 12)
-				}
-			}
-		}
-	}
-
+	applyVaultProbeMetadata(&rec, raw)
 	rec.Status = "healthy"
 	rec.LastError = ""
 	if rec.ExpiresAt > 0 && rec.ExpiresAt-nowMs <= int64(7*24*time.Hour/time.Millisecond) {
@@ -206,6 +140,158 @@ func (rt *Runtime) probeVaultKeyInternal(ctx context.Context, id string, notify 
 		rt.notifyUpdated()
 	}
 	return toVaultKeyView(saved), nil
+}
+
+func (rt *Runtime) saveVaultProbeState(ctx context.Context, rec VaultKeyRecord, notify bool) (VaultKeyView, error) {
+	saved, _ := rt.repo.saveVaultKey(ctx, rec)
+	if notify {
+		rt.notifyUpdated()
+	}
+	return toVaultKeyView(saved), nil
+}
+
+func executeVaultProbeHTTP(ctx context.Context, client *http.Client, rec VaultKeyRecord, apiKey string) ([]byte, int, int64, error) {
+	probeURL := resolveVaultProbeURL(rec)
+	reqCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, probeURL, nil)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept-Encoding", "gzip")
+	req.Header.Set("User-Agent", "Mote-FreebiesVaultProbe/1.0")
+	applyVaultProbeAuthHeaders(req, rec.APIStyle, apiKey)
+
+	start := time.Now()
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	raw, readErr := readHTTPResponseBody(resp)
+	_ = resp.Body.Close()
+	latencyMs := time.Since(start).Milliseconds()
+	if readErr != nil {
+		return nil, resp.StatusCode, latencyMs, readErr
+	}
+	return raw, resp.StatusCode, latencyMs, nil
+}
+
+func applyVaultProbeAuthHeaders(req *http.Request, apiStyle, apiKey string) {
+	if apiKey == "" {
+		return
+	}
+	switch apiStyle {
+	case "anthropic":
+		req.Header.Set("x-api-key", apiKey)
+		req.Header.Set("anthropic-version", "2023-06-01")
+	case "gemini":
+		req.Header.Set("x-goog-api-key", apiKey)
+	default:
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	}
+}
+
+func applyVaultProbeMetadata(rec *VaultKeyRecord, raw []byte) {
+	var doc any
+	if json.Unmarshal(raw, &doc) != nil {
+		return
+	}
+	if dataVal, okD := extractJSONPathValue(doc, "data"); okD {
+		if arr, okArr := dataVal.([]any); okArr {
+			rec.LastModelsCount = len(arr)
+			if len(rec.FreeModels) == 0 {
+				rec.FreeModels = pickRepresentativeModels(arr, "id", 12)
+			}
+			return
+		}
+		if obj, okObj := dataVal.(map[string]any); okObj {
+			if lim, okL := asFloat64(obj["limit_remaining"]); okL {
+				rec.LastBalanceText = fmt.Sprintf("剩余 $%.2f", lim)
+			} else if quota, okQ := asFloat64(obj["quota"]); okQ {
+				rec.LastBalanceText = fmt.Sprintf("$%.2f", quota/500000.0)
+			}
+		}
+		return
+	}
+	if modelsVal, okM := extractJSONPathValue(doc, "models"); okM {
+		if arr, okArr := modelsVal.([]any); okArr {
+			rec.LastModelsCount = len(arr)
+			if len(rec.FreeModels) == 0 {
+				rec.FreeModels = pickRepresentativeModels(arr, "name", 12)
+			}
+		}
+	}
+}
+
+// SmartImportVaultKey 零表单智能收纳 API Key：自动解析 -> DPAPI 加密入库 -> 立即自动探活并填充模型列表。
+func (rt *Runtime) SmartImportVaultKey(ctx context.Context, in SmartVaultImportInput) (SmartVaultImportResult, error) {
+	parsed := ParseSmartVaultInput(in.Raw)
+	if parsed.APIKey == "" {
+		return SmartVaultImportResult{}, fmt.Errorf("未识别到有效的 API Key，请直接粘贴 Key、.env 或 curl 配置")
+	}
+	baseURL := feedparse.NormalizeVaultBaseURL(firstNonEmpty(in.OverrideBaseURL, parsed.BaseURL))
+	if baseURL == "" {
+		return SmartVaultImportResult{
+			Status:             "needs_base_url",
+			DetectedKeyMask:    maskSecretKey(parsed.APIKey),
+			DetectedStyle:      parsed.APIStyle,
+			Message:            "已识别到 API Key，请点选所属平台或补一下网站地址即可完成收纳",
+			SuggestedProviders: append([]VaultProviderHint(nil), feedparse.CommonVaultProviderHints...),
+		}, nil
+	}
+	parsed.BaseURL = baseURL
+	feedparse.EnrichVaultMetaFromURL(&parsed)
+
+	name := firstNonEmpty(strings.TrimSpace(in.OverrideName), parsed.Name, extractHostLower(baseURL))
+	provider := firstNonEmpty(strings.TrimSpace(in.OverrideProvider), parsed.Provider, extractHostLower(baseURL))
+	style := firstNonEmpty(strings.TrimSpace(in.OverrideAPIStyle), parsed.APIStyle, "openai")
+
+	existingID := rt.findExistingVaultKeyID(ctx, baseURL, maskSecretKey(parsed.APIKey))
+	saved, err := rt.UpsertVaultKey(ctx, VaultKeyUpsertInput{
+		ID: existingID, Name: name, Provider: provider, APIStyle: style,
+		BaseURL: baseURL, APIKey: parsed.APIKey, FreeModels: parsed.Models,
+		DailyLimitText: strings.TrimSpace(in.DailyLimitText), ExpiresAt: in.ExpiresAt,
+		LinkedOfferID: strings.TrimSpace(in.LinkedOfferID), Notes: strings.TrimSpace(in.Notes),
+	})
+	if err != nil {
+		return SmartVaultImportResult{}, err
+	}
+	if probed, pErr := rt.ProbeVaultKey(ctx, saved.ID); pErr == nil {
+		saved = probed
+	}
+	return SmartVaultImportResult{
+		Status: "saved", Key: &saved,
+		DetectedKeyMask: saved.KeyMask, DetectedStyle: saved.APIStyle,
+		Message: formatSmartVaultImportMsg(saved),
+	}, nil
+}
+
+func (rt *Runtime) findExistingVaultKeyID(ctx context.Context, baseURL, mask string) string {
+	existing, err := rt.repo.listVaultKeys(ctx)
+	if err != nil {
+		return ""
+	}
+	normBase := strings.TrimRight(baseURL, "/")
+	for _, k := range existing {
+		if strings.EqualFold(strings.TrimRight(k.BaseURL, "/"), normBase) && k.KeyMask == mask {
+			return k.ID
+		}
+	}
+	return ""
+}
+
+func formatSmartVaultImportMsg(saved VaultKeyView) string {
+	if saved.Status == "healthy" || saved.Status == "expiring" {
+		if saved.LastModelsCount > 0 {
+			return fmt.Sprintf("已收纳「%s」，自动探测到 %d 个可用模型 (%dms)", saved.Name, saved.LastModelsCount, saved.LastLatencyMs)
+		}
+		return fmt.Sprintf("已收纳「%s」，探活正常 (%dms)", saved.Name, saved.LastLatencyMs)
+	}
+	if saved.LastError != "" {
+		return fmt.Sprintf("已加密收纳「%s」（探活提示：%s）", saved.Name, saved.LastError)
+	}
+	return fmt.Sprintf("已加密收纳「%s」", saved.Name)
 }
 
 func (rt *Runtime) ProbeAllVaultKeys(ctx context.Context) (int, int, error) {

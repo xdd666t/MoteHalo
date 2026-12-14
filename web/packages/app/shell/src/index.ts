@@ -11,7 +11,7 @@ export {
   ShellStoreContext,
   type ShellStore,
   type ShellStoreState,
-} from "./shellStore";
+} from "./store/shellStore";
 export {
   ShellLayoutSpec,
   SidebarHeaderPixelSpec,

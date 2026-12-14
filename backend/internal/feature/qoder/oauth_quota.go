@@ -25,9 +25,8 @@ const (
 	qoderDataPolicyPath      = "/api/v2/config/getDataPolicy"
 	qoderUserPlanPath        = "/api/v2/user/plan"
 	qoderCreditUsagePath     = "/sash/api/v2/me/usage"
-	qoderOAuthTimeout        = 10 * time.Minute
-	qoderRenewalWindowMs     = 3 * 24 * 60 * 60 * 1000
-	qoderSentinelExpiresAtMs = int64(253402214400000) // 9999-12-31T00:00:00Z
+	qoderOAuthTimeout    = 10 * time.Minute
+	qoderRenewalWindowMs = 3 * 24 * 60 * 60 * 1000
 )
 
 var errQoderUnauthorized = errors.New("QODER_OPENAPI_UNAUTHORIZED")
@@ -241,69 +240,16 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		}, errors.New(reason)
 	}
 
-	credsChanged := false
-	// 到期或剩余不足 3 天时主动续期并立刻持久化轮换后的 token
-	if refreshTok != "" && (pl.ExpiresAt <= 0 || pl.ExpiresAt-time.Now().UnixMilli() <= qoderRenewalWindowMs) {
-		if newAT, newRT, newExp, err := p.renewDeviceToken(ctx, endpoint, accessTok, refreshTok); err == nil && newAT != "" {
-			accessTok = newAT
-			creds.AccessToken = accessTok
-			if newRT != "" {
-				refreshTok = newRT
-				creds.RefreshToken = refreshTok
-			}
-			if newExp > 0 {
-				pl.ExpiresAt = newExp
-			}
-			sealed := p.sealCredentials(creds)
-			_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
-				CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
-			})
-		} else if err != nil && strings.Contains(err.Error(), "QODER_REAUTH_REQUIRED") {
-			reason := "Qoder RefreshToken 已失效，请重新登录"
-			return spi.AccountMutation{
-				RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
-			}, errors.New(reason)
-		}
+	var reauthMut *spi.AccountMutation
+	var err error
+	accessTok, refreshTok, reauthMut, err = p.proactiveRenewToken(ctx, acc.ID, endpoint, accessTok, refreshTok, &pl, &creds)
+	if reauthMut != nil {
+		return *reauthMut, err
 	}
 
-	userStatus, err := p.fetchJSON(ctx, endpoint, qoderUserStatusPath, accessTok, true)
-	if errors.Is(err, errQoderUnauthorized) && refreshTok != "" {
-		newAT, newRT, newExp, rErr := p.renewDeviceToken(ctx, endpoint, accessTok, refreshTok)
-		if rErr != nil {
-			errStr := rErr.Error()
-			if strings.Contains(errStr, "QODER_REAUTH_REQUIRED") {
-				reason := "Qoder 授权已过期，请重新登录"
-				return spi.AccountMutation{
-					RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &errStr, TouchedRefreshed: true,
-				}, rErr
-			}
-			return spi.AccountMutation{QuotaError: &errStr, TouchedRefreshed: true}, rErr
-		}
-		accessTok = newAT
-		creds.AccessToken = accessTok
-		if newRT != "" {
-			refreshTok = newRT
-			creds.RefreshToken = refreshTok
-		}
-		if newExp > 0 {
-			pl.ExpiresAt = newExp
-		}
-		sealed := p.sealCredentials(creds)
-		_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
-			CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
-		})
-		userStatus, err = p.fetchJSON(ctx, endpoint, qoderUserStatusPath, accessTok, true)
-	}
-	if err != nil {
-		errStr := err.Error()
-		if strings.Contains(errStr, "HTTP 429") && p.svc.Host != nil {
-			p.svc.Host.RecordRateLimit(PlatformID, acc.ID, 0, "qoder_429", true)
-		}
-		if errors.Is(err, errQoderUnauthorized) {
-			reason := "Qoder 授权已过期，请重新登录"
-			return spi.AccountMutation{RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &errStr, TouchedRefreshed: true}, err
-		}
-		return spi.AccountMutation{QuotaError: &errStr, TouchedRefreshed: true}, err
+	userStatus, accessTok, refreshTok, failMut, err := p.fetchUserStatusWithRenew(ctx, acc.ID, endpoint, accessTok, refreshTok, &pl, &creds)
+	if failMut != nil {
+		return *failMut, err
 	}
 	if banned, banReason := classifyQoderUserStatus(userStatus); banned {
 		pl.StatusReason = banReason
@@ -321,7 +267,79 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	if err := validateChannelMarker(userStatus, userPlan, ch); err != nil {
 		return spi.AccountMutation{}, err
 	}
+	return p.buildRefreshMutation(acc.ID, spec, &pl, &creds, userStatus, userPlan, creditUsage, accessTok, refreshTok, usageErr)
+}
 
+func (p *Plugin) applyRenewedTokens(ctx context.Context, accID, newAT, newRT string, newExp int64, pl *Payload, creds *Credentials) (string, string) {
+	creds.AccessToken = newAT
+	refreshTok := strings.TrimSpace(creds.RefreshToken)
+	if newRT != "" {
+		refreshTok = newRT
+		creds.RefreshToken = newRT
+	}
+	if newExp > 0 {
+		pl.ExpiresAt = newExp
+	}
+	sealed := p.sealCredentials(*creds)
+	_, _ = p.svc.Store.ApplyAccountMutation(ctx, accID, spi.AccountMutation{
+		CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
+	})
+	return newAT, refreshTok
+}
+
+func (p *Plugin) proactiveRenewToken(ctx context.Context, accID, endpoint, accessTok, refreshTok string, pl *Payload, creds *Credentials) (string, string, *spi.AccountMutation, error) {
+	if refreshTok == "" || (pl.ExpiresAt > 0 && pl.ExpiresAt-time.Now().UnixMilli() > qoderRenewalWindowMs) {
+		return accessTok, refreshTok, nil, nil
+	}
+	newAT, newRT, newExp, err := p.renewDeviceToken(ctx, endpoint, accessTok, refreshTok)
+	if err == nil && newAT != "" {
+		at, rt := p.applyRenewedTokens(ctx, accID, newAT, newRT, newExp, pl, creds)
+		return at, rt, nil, nil
+	}
+	if err != nil && strings.Contains(err.Error(), "QODER_REAUTH_REQUIRED") {
+		reason := "Qoder RefreshToken 已失效，请重新登录"
+		mut := spi.AccountMutation{
+			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
+		}
+		return accessTok, refreshTok, &mut, errors.New(reason)
+	}
+	return accessTok, refreshTok, nil, nil
+}
+
+func (p *Plugin) fetchUserStatusWithRenew(ctx context.Context, accID, endpoint, accessTok, refreshTok string, pl *Payload, creds *Credentials) (map[string]any, string, string, *spi.AccountMutation, error) {
+	userStatus, err := p.fetchJSON(ctx, endpoint, qoderUserStatusPath, accessTok, true)
+	if errors.Is(err, errQoderUnauthorized) && refreshTok != "" {
+		newAT, newRT, newExp, rErr := p.renewDeviceToken(ctx, endpoint, accessTok, refreshTok)
+		if rErr != nil {
+			errStr := rErr.Error()
+			if strings.Contains(errStr, "QODER_REAUTH_REQUIRED") {
+				reason := "Qoder 授权已过期，请重新登录"
+				mut := spi.AccountMutation{RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &errStr, TouchedRefreshed: true}
+				return nil, accessTok, refreshTok, &mut, rErr
+			}
+			mut := spi.AccountMutation{QuotaError: &errStr, TouchedRefreshed: true}
+			return nil, accessTok, refreshTok, &mut, rErr
+		}
+		accessTok, refreshTok = p.applyRenewedTokens(ctx, accID, newAT, newRT, newExp, pl, creds)
+		userStatus, err = p.fetchJSON(ctx, endpoint, qoderUserStatusPath, accessTok, true)
+	}
+	if err != nil {
+		errStr := err.Error()
+		if strings.Contains(errStr, "HTTP 429") && p.svc.Host != nil {
+			p.svc.Host.RecordRateLimit(PlatformID, accID, 0, "qoder_429", true)
+		}
+		if errors.Is(err, errQoderUnauthorized) {
+			reason := "Qoder 授权已过期，请重新登录"
+			mut := spi.AccountMutation{RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &errStr, TouchedRefreshed: true}
+			return nil, accessTok, refreshTok, &mut, err
+		}
+		mut := spi.AccountMutation{QuotaError: &errStr, TouchedRefreshed: true}
+		return nil, accessTok, refreshTok, &mut, err
+	}
+	return userStatus, accessTok, refreshTok, nil, nil
+}
+
+func (p *Plugin) buildRefreshMutation(accID string, spec channelSpec, pl *Payload, creds *Credentials, userStatus, userPlan, creditUsage map[string]any, accessTok, refreshTok string, usageErr error) (spi.AccountMutation, error) {
 	info := hostenv.DeepCloneJSONMap(creds.UserInfoRaw)
 	if info == nil {
 		info = map[string]any{}
@@ -354,42 +372,30 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	if creditUsage != nil {
 		creds.CreditUsageRaw = creditUsage
 	}
-	credsChanged = true
-
 	q := parseQoderQuota(info, userPlan, creditUsage, pl.PlanType)
 	if q != nil && q.PlanTag != "" && q.PlanTag != "UNKNOWN" {
 		pl.PlanType = q.PlanTag
 	}
-
 	qErr := ""
 	var quotaRaw json.RawMessage
 	if usageErr != nil {
 		qErr = usageErr.Error()
 		if strings.Contains(qErr, "HTTP 429") && p.svc.Host != nil {
-			p.svc.Host.RecordRateLimit(PlatformID, acc.ID, 0, "qoder_429", true)
+			p.svc.Host.RecordRateLimit(PlatformID, accID, 0, "qoder_429", true)
 		}
 	} else {
 		quotaRaw = hostenv.MustMarshalJSON(q)
 		if p.svc.Host != nil {
-			p.svc.Host.ClearAccountBackoff(PlatformID, acc.ID)
+			p.svc.Host.ClearAccountBackoff(PlatformID, accID)
 		}
 	}
-	mut := spi.AccountMutation{
-		Identity:         idPtr,
-		DisplayName:      dnPtr,
-		Status:           hostenv.StrPtr("active"),
-		Payload:          hostenv.MustMarshalJSON(pl),
-		Quota:            quotaRaw,
-		QuotaError:       &qErr,
-		RequiresReauth:   hostenv.BoolPtr(false),
-		ReauthReason:     hostenv.StrPtr(""),
-		TouchedRefreshed: true,
-	}
-	if credsChanged {
-		sealed := p.sealCredentials(creds)
-		mut.CredentialsSealed = &sealed
-	}
-	return mut, usageErr
+	sealed := p.sealCredentials(*creds)
+	return spi.AccountMutation{
+		Identity: idPtr, DisplayName: dnPtr, Status: hostenv.StrPtr("active"),
+		Payload: hostenv.MustMarshalJSON(pl), Quota: quotaRaw, QuotaError: &qErr,
+		RequiresReauth: hostenv.BoolPtr(false), ReauthReason: hostenv.StrPtr(""),
+		TouchedRefreshed: true, CredentialsSealed: &sealed,
+	}, usageErr
 }
 
 func (p *Plugin) renewDeviceToken(ctx context.Context, endpoint, accessTok, refreshTok string) (string, string, int64, error) {
@@ -458,12 +464,4 @@ func (p *Plugin) fetchJSON(ctx context.Context, endpoint, path, accessTok string
 		return nil, err
 	}
 	return obj, nil
-}
-
-func parseQoderMillis(v any) int64 {
-	ms := hostenv.ParseTimestampMs(v)
-	if ms >= qoderSentinelExpiresAtMs {
-		return 0
-	}
-	return ms
 }

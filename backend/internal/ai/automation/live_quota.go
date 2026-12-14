@@ -63,6 +63,15 @@ func (c *Coordinator) processLiveQuotaForPlatformActiveOnly(ctx context.Context,
 	return c.processLiveQuotaForPlatformScoped(ctx, plug, lq, nowMs, true)
 }
 
+type liveVerifyDecision struct {
+	shouldRefresh       bool
+	triggerReason       string
+	needsVerifyCooldown bool
+	urgentVerify        bool
+	resetDueKey         string
+	resetDueAt          int64
+}
+
 func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plug spi.PlatformPlugin, lq spi.LiveQuotaCapable, nowMs int64, activeOnly bool) bool {
 	if c == nil || c.host == nil || c.repo == nil || plug == nil || lq == nil {
 		return false
@@ -78,52 +87,17 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 		return false
 	}
 	activeID := c.repo.GetActiveAccountID(ctx, plat)
-	var activeAcc *spi.StoredAccount
-	platChanged := false
-
-	for i := range accs {
-		a := accs[i]
-		if activeOnly && a.ID != activeID {
-			continue
-		}
-		if liveEnabled {
-			if updatedQuota, changed := lq.ProjectLiveQuota(ctx, a, nowMs); changed && len(updatedQuota) > 0 {
-				if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: updatedQuota}); mErr == nil {
-					a = saved
-				} else {
-					a.Quota = updatedQuota
-				}
-				platChanged = true
-			}
-		} else if vc := spi.ResolveCapabilities(plug).LiveQuota.Verify; vc != nil {
-			if cleared, changed := vc.ClearLiveQuota(ctx, a); changed && len(cleared) > 0 {
-				if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: cleared}); mErr == nil {
-					a = saved
-				} else {
-					a.Quota = cleared
-				}
-				platChanged = true
-			}
-		}
-		accs[i] = a
-		if a.ID == activeID {
-			cp := a
-			activeAcc = &cp
-		}
-	}
-
+	activeAcc, platChanged := c.syncLiveQuotaAccounts(ctx, plug, lq, plat, activeID, accs, liveEnabled, activeOnly, nowMs)
 	if platChanged {
 		c.host.NotifyPlatformChanged(plat)
 		if ub, okU := c.host.(interface{ BroadcastUsageUpdated(string) }); okU {
 			ub.BroadcastUsageUpdated(plat)
 		}
 	}
-
 	if activeAcc == nil {
 		return platChanged
 	}
 	activeProj := plug.ProjectAccount(*activeAcc, nowMs)
-	// 修复 B6：活跃号进入异常/失效/封禁态时，直接评估自动故障接管，不再直接 return 放弃。
 	if broken, _ := spi.IsActiveAccountBroken(*activeAcc, activeProj); broken {
 		c.EvaluateAutoGuard(ctx, plat)
 		return platChanged
@@ -132,130 +106,257 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 		return platChanged
 	}
 
-	shouldRefresh := false
-	triggerReason := ""
-	needsVerifyCooldown := false
-	urgentVerify := false
-	resetDueKey := ""
-	resetDueAt := int64(0)
-
-	// 精细预检：黄区备用号预热 + 高置信红区 0-RTT 直切 + 归零绕过 90s 核验冷却。
+	var dec liveVerifyDecision
 	if liveEnabled {
-		if sigCap := spi.ResolveCapabilities(plug).LiveQuota.PreGuard; sigCap != nil {
-			pre := sigCap.InspectPreGuardState(ctx, *activeAcc, nowMs)
-			if pre.InYellowBand && allowsAutomaticRefresh(strat, desc, nowTime) {
-				insp := c.inspectPlatformAutoGuard(ctx, plug, accs, activeID, nowMs)
-				if insp.Enabled && len(insp.RankedCandidates) > 0 {
-					cids := make([]string, len(insp.RankedCandidates))
-					for i, cand := range insp.RankedCandidates {
-						cids[i] = cand.ID
-					}
-					c.TriggerStandbyPrewarm(plat, cids, c.loadGuardTunables(ctx, plat).FailQuarantineMinutes)
-				}
-			}
-			if pre.HighConfidenceDirect {
-				oldActiveID := activeAcc.ID
-				c.liveLog.LogDecision(strat.LocalCalcDebugLog, "direct_switch", plat, oldActiveID, spi.NonEmptyOr(activeAcc.Identity, activeAcc.DisplayName), pre.Reason, 0, 0, 0, nowMs)
-				c.TriggerSignalAutoSwitch(ctx, plat, pre.Reason+"（高置信实时直切）", pre.Urgent, false)
-				// 切号后异步核验旧号最终余额入库，不阻塞新号接管关键路径。
-				if c.repo.GetActiveAccountID(ctx, plat) != oldActiveID && autoEnabled && !spi.IsTimeInQuietHours(strat, nowTime) {
-					c.spawn(func() {
-						rCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-						defer cancel()
-						_ = c.host.RefreshAccount(spi.WithAutoVerifyRefresh(rCtx), plat, oldActiveID, false)
-					})
-				}
-				return platChanged
-			}
-			// 若正处于单步边界挂起态但实时推算已触及紧急下限（如 rawRem <= 5% 或 ETA <= 90s），立即抢占切号避免撞 0% 断续跑。
-			if pre.Urgent {
-				if _, _, waiting := c.getPendingTurnSwitch(plat); waiting {
-					c.clearPendingTurnSwitch(plat)
-					c.TriggerSignalAutoSwitch(ctx, plat, spi.NonEmptyOr(pre.Reason, "余量逼近耗尽")+"（紧急提前抢切）", true, false)
-					return platChanged
-				}
-			}
-			if pre.Needed && strat.LowQuotaPreGuardVerify {
-				shouldRefresh = true
-				needsVerifyCooldown = true
-				urgentVerify = pre.Urgent
-				triggerReason = spi.NonEmptyOr(pre.Reason, "low_quota_preguard")
-			}
+		handled, preDec := c.handlePreGuardDirectSwitch(ctx, plug, desc, strat, plat, activeID, accs, *activeAcc, autoEnabled, nowTime, nowMs)
+		if handled {
+			return platChanged
 		}
+		dec = preDec
 	}
-
-	if !shouldRefresh && autoEnabled && strat.Mode != "local_first" {
-		if okSmart, reason := lq.EvaluateSmartRefresh(ctx, *activeAcc, nowMs); okSmart {
-			shouldRefresh = true
-			triggerReason = spi.NonEmptyOr(reason, "smart_refresh")
-		}
-	}
-	if !shouldRefresh && strat.ResetDueAutoVerify {
-		if vc := spi.ResolveCapabilities(plug).LiveQuota.Verify; vc != nil {
-			if winKey, rAt, due := vc.FindResetDueWindow(ctx, *activeAcc, nowMs, resetDueGraceMs); due && rAt > 0 {
-				rk := plat + ":" + activeAcc.ID + ":" + winKey
-				if !c.isResetAlreadyTriggered(rk, rAt) {
-					shouldRefresh = true
-					needsVerifyCooldown = true
-					resetDueKey = rk
-					resetDueAt = rAt
-					triggerReason = fmt.Sprintf("%s 重置窗口到期核验", winKey)
-				}
-			}
-		}
-	}
-	if !shouldRefresh && liveEnabled && strat.LowQuotaPreGuardVerify {
-		if vc := spi.ResolveCapabilities(plug).LiveQuota.Verify; vc != nil {
-			if reason, needed := vc.NeedsLowQuotaPreGuardVerify(ctx, *activeAcc, nowMs); needed {
-				shouldRefresh = true
-				needsVerifyCooldown = true
-				triggerReason = spi.NonEmptyOr(reason, "low_quota_preguard")
-			}
-		}
-	}
-	if !shouldRefresh {
+	dec = c.fillFallbackLiveVerifyDecision(ctx, plug, lq, strat, plat, *activeAcc, liveEnabled, autoEnabled, nowMs, dec)
+	if !dec.shouldRefresh {
 		return platChanged
 	}
+	c.executeLiveVerifyRefresh(ctx, strat, plat, *activeAcc, autoEnabled, nowTime, nowMs, dec)
+	return platChanged
+}
 
+func (c *Coordinator) syncLiveQuotaAccounts(
+	ctx context.Context,
+	plug spi.PlatformPlugin,
+	lq spi.LiveQuotaCapable,
+	plat, activeID string,
+	accs []spi.StoredAccount,
+	liveEnabled, activeOnly bool,
+	nowMs int64,
+) (*spi.StoredAccount, bool) {
+	var activeAcc *spi.StoredAccount
+	platChanged := false
+	vc := spi.ResolveCapabilities(plug).LiveQuota.Verify
+	for i := range accs {
+		a := accs[i]
+		if activeOnly && a.ID != activeID {
+			continue
+		}
+		updated, changed := c.projectOrClearAccountLiveQuota(ctx, lq, vc, plat, a, liveEnabled, nowMs)
+		if changed {
+			a = updated
+			platChanged = true
+		}
+		accs[i] = a
+		if a.ID == activeID {
+			cp := a
+			activeAcc = &cp
+		}
+	}
+	return activeAcc, platChanged
+}
+
+func (c *Coordinator) projectOrClearAccountLiveQuota(
+	ctx context.Context,
+	lq spi.LiveQuotaCapable,
+	vc spi.LiveQuotaVerifyCapable,
+	plat string,
+	a spi.StoredAccount,
+	liveEnabled bool,
+	nowMs int64,
+) (spi.StoredAccount, bool) {
+	if liveEnabled {
+		updatedQuota, changed := lq.ProjectLiveQuota(ctx, a, nowMs)
+		if !changed || len(updatedQuota) == 0 {
+			return a, false
+		}
+		if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: updatedQuota}); mErr == nil {
+			return saved, true
+		}
+		a.Quota = updatedQuota
+		return a, true
+	}
+	if vc == nil {
+		return a, false
+	}
+	cleared, changed := vc.ClearLiveQuota(ctx, a)
+	if !changed || len(cleared) == 0 {
+		return a, false
+	}
+	if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: cleared}); mErr == nil {
+		return saved, true
+	}
+	a.Quota = cleared
+	return a, true
+}
+
+func (c *Coordinator) handlePreGuardDirectSwitch(
+	ctx context.Context,
+	plug spi.PlatformPlugin,
+	desc spi.PlatformDescriptor,
+	strat spi.QuotaRefreshStrategySettings,
+	plat, activeID string,
+	accs []spi.StoredAccount,
+	activeAcc spi.StoredAccount,
+	autoEnabled bool,
+	nowTime time.Time,
+	nowMs int64,
+) (bool, liveVerifyDecision) {
+	sigCap := spi.ResolveCapabilities(plug).LiveQuota.PreGuard
+	if sigCap == nil {
+		return false, liveVerifyDecision{}
+	}
+	pre := sigCap.InspectPreGuardState(ctx, activeAcc, nowMs)
+	if pre.InYellowBand && allowsAutomaticRefresh(strat, desc, nowTime) {
+		c.prewarmLiveCandidates(ctx, plug, plat, activeID, accs, nowMs)
+	}
+	if pre.HighConfidenceDirect {
+		c.executeHighConfidenceDirectSwitch(ctx, strat, plat, activeAcc, pre, autoEnabled, nowTime, nowMs)
+		return true, liveVerifyDecision{}
+	}
+	if pre.Urgent {
+		if _, _, waiting := c.getPendingTurnSwitch(plat); waiting {
+			c.clearPendingTurnSwitch(plat)
+			c.TriggerSignalAutoSwitch(ctx, plat, spi.NonEmptyOr(pre.Reason, "余量逼近耗尽")+"（紧急提前抢切）", true, false)
+			return true, liveVerifyDecision{}
+		}
+	}
+	if pre.Needed && strat.LowQuotaPreGuardVerify {
+		return false, liveVerifyDecision{
+			shouldRefresh:       true,
+			needsVerifyCooldown: true,
+			urgentVerify:        pre.Urgent,
+			triggerReason:       spi.NonEmptyOr(pre.Reason, "low_quota_preguard"),
+		}
+	}
+	return false, liveVerifyDecision{}
+}
+
+func (c *Coordinator) prewarmLiveCandidates(ctx context.Context, plug spi.PlatformPlugin, plat, activeID string, accs []spi.StoredAccount, nowMs int64) {
+	insp := c.inspectPlatformAutoGuard(ctx, plug, accs, activeID, nowMs)
+	if !insp.Enabled || len(insp.RankedCandidates) == 0 {
+		return
+	}
+	cids := make([]string, len(insp.RankedCandidates))
+	for i, cand := range insp.RankedCandidates {
+		cids[i] = cand.ID
+	}
+	c.TriggerStandbyPrewarm(plat, cids, c.loadGuardTunables(ctx, plat).FailQuarantineMinutes)
+}
+
+func (c *Coordinator) executeHighConfidenceDirectSwitch(
+	ctx context.Context,
+	strat spi.QuotaRefreshStrategySettings,
+	plat string,
+	activeAcc spi.StoredAccount,
+	pre spi.PreGuardCheckResult,
+	autoEnabled bool,
+	nowTime time.Time,
+	nowMs int64,
+) {
+	oldActiveID := activeAcc.ID
+	c.liveLog.LogDecision(strat.LocalCalcDebugLog, "direct_switch", plat, oldActiveID, spi.NonEmptyOr(activeAcc.Identity, activeAcc.DisplayName), pre.Reason, 0, 0, 0, nowMs)
+	c.TriggerSignalAutoSwitch(ctx, plat, pre.Reason+"（高置信实时直切）", pre.Urgent, false)
+	if c.repo.GetActiveAccountID(ctx, plat) != oldActiveID && autoEnabled && !spi.IsTimeInQuietHours(strat, nowTime) {
+		c.spawn(func() {
+			rCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			_ = c.host.RefreshAccount(spi.WithAutoVerifyRefresh(rCtx), plat, oldActiveID, false)
+		})
+	}
+}
+
+func (c *Coordinator) fillFallbackLiveVerifyDecision(
+	ctx context.Context,
+	plug spi.PlatformPlugin,
+	lq spi.LiveQuotaCapable,
+	strat spi.QuotaRefreshStrategySettings,
+	plat string,
+	activeAcc spi.StoredAccount,
+	liveEnabled, autoEnabled bool,
+	nowMs int64,
+	dec liveVerifyDecision,
+) liveVerifyDecision {
+	if dec.shouldRefresh {
+		return dec
+	}
+	if autoEnabled && strat.Mode != "local_first" {
+		if okSmart, reason := lq.EvaluateSmartRefresh(ctx, activeAcc, nowMs); okSmart {
+			dec.shouldRefresh = true
+			dec.triggerReason = spi.NonEmptyOr(reason, "smart_refresh")
+			return dec
+		}
+	}
+	vc := spi.ResolveCapabilities(plug).LiveQuota.Verify
+	if vc == nil {
+		return dec
+	}
+	if strat.ResetDueAutoVerify {
+		if winKey, rAt, due := vc.FindResetDueWindow(ctx, activeAcc, nowMs, resetDueGraceMs); due && rAt > 0 {
+			rk := plat + ":" + activeAcc.ID + ":" + winKey
+			if !c.isResetAlreadyTriggered(rk, rAt) {
+				return liveVerifyDecision{
+					shouldRefresh:       true,
+					needsVerifyCooldown: true,
+					resetDueKey:         rk,
+					resetDueAt:          rAt,
+					triggerReason:       fmt.Sprintf("%s 重置窗口到期核验", winKey),
+				}
+			}
+		}
+	}
+	if liveEnabled && strat.LowQuotaPreGuardVerify {
+		if reason, needed := vc.NeedsLowQuotaPreGuardVerify(ctx, activeAcc, nowMs); needed {
+			return liveVerifyDecision{
+				shouldRefresh:       true,
+				needsVerifyCooldown: true,
+				triggerReason:       spi.NonEmptyOr(reason, "low_quota_preguard"),
+			}
+		}
+	}
+	return dec
+}
+
+func (c *Coordinator) executeLiveVerifyRefresh(
+	ctx context.Context,
+	strat spi.QuotaRefreshStrategySettings,
+	plat string,
+	activeAcc spi.StoredAccount,
+	autoEnabled bool,
+	nowTime time.Time,
+	nowMs int64,
+	dec liveVerifyDecision,
+) {
 	acctLabel := spi.NonEmptyOr(activeAcc.Identity, activeAcc.DisplayName)
 	if !autoEnabled {
-		c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "platform_disabled:"+triggerReason, 0, 0, 0, nowMs)
-		return platChanged
+		c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "platform_disabled:"+dec.triggerReason, 0, 0, 0, nowMs)
+		return
 	}
 	if spi.IsTimeInQuietHours(strat, nowTime) {
-		c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "quiet_hours:"+triggerReason, 0, 0, 0, nowMs)
-		return platChanged
+		c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "quiet_hours:"+dec.triggerReason, 0, 0, 0, nowMs)
+		return
 	}
 	verifyKey := plat + ":" + activeAcc.ID
-	// 修复 B5：配额归零/紧急核验旁路 90s 核验冷却，杜绝被卡死在 0%。
-	if needsVerifyCooldown && !urgentVerify && !c.canTriggerLiveVerify(verifyKey, nowMs) {
-		c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "verify_cooldown:"+triggerReason, 0, 0, 0, nowMs)
-		return platChanged
+	if dec.needsVerifyCooldown && !dec.urgentVerify && !c.canTriggerLiveVerify(verifyKey, nowMs) {
+		c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "verify_cooldown:"+dec.triggerReason, 0, 0, 0, nowMs)
+		return
 	}
 	if c.env != nil && c.env.RiskGuard != nil {
 		if rgOK, rgReason := c.env.RiskGuard.CanForegroundRefreshAccount(plat, activeAcc.ID, nowTime); !rgOK && rgReason != "foreground_cooldown" {
-			c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "risk_guard_"+rgReason+":"+triggerReason, 0, 0, 0, nowMs)
-			return platChanged
+			c.liveLog.LogDecision(strat.LocalCalcDebugLog, "skip", plat, activeAcc.ID, acctLabel, "risk_guard_"+rgReason+":"+dec.triggerReason, 0, 0, 0, nowMs)
+			return
 		}
 	}
-
-	if needsVerifyCooldown {
+	if dec.needsVerifyCooldown {
 		c.markLiveVerify(verifyKey, nowMs)
 	}
-	c.liveLog.LogDecision(strat.LocalCalcDebugLog, "trigger", plat, activeAcc.ID, acctLabel, triggerReason, 0, 0, 0, nowMs)
+	c.liveLog.LogDecision(strat.LocalCalcDebugLog, "trigger", plat, activeAcc.ID, acctLabel, dec.triggerReason, 0, 0, 0, nowMs)
 
 	refreshCtx := spi.WithQuotaOnlyRefresh(ctx)
-	if needsVerifyCooldown {
+	if dec.needsVerifyCooldown {
 		refreshCtx = spi.WithAutoVerifyRefresh(refreshCtx)
 	}
-	if refErr := c.host.RefreshAccount(refreshCtx, plat, activeAcc.ID, false); refErr == nil {
-		if resetDueKey != "" {
-			c.markResetTriggered(resetDueKey, resetDueAt)
-		}
+	if refErr := c.host.RefreshAccount(refreshCtx, plat, activeAcc.ID, false); refErr == nil && dec.resetDueKey != "" {
+		c.markResetTriggered(dec.resetDueKey, dec.resetDueAt)
 	}
-	// 无论刷新成功还是触发 401/403 异常，统一跑守卫评估。
 	c.EvaluateAutoGuard(ctx, plat)
-	return platChanged
 }
 
 // RecomputeLiveQuota 同步重算全平台本地实时配额推算（纯本地零网络；关闭推算时回退为远端权威锚点）。

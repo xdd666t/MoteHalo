@@ -12,7 +12,7 @@ import {
   type PlatformSettingsRenderContext,
   type PlatformToolbarRenderContext,
 } from "@mote/ai-sdk";
-import { AntigravityCliFloatingCard } from "./AntigravityCliFloatingCard";
+import { AntigravityCliFloatingCard } from "./cli/AntigravityCliFloatingCard";
 import { formatAntigravityTier, getEffectiveAntigravityQuota } from "./antigravityHelpers";
 import type {
   AntigravityPayload,

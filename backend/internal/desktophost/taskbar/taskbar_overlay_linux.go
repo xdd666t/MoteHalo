@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/desktophost/taskbar/overlay"
 )
 
 const linuxTrayMenuMinRefreshInterval = 5 * time.Second
@@ -173,7 +174,7 @@ func (m *TaskbarOverlayManager) refreshTooltipOnly() {
 	if tc == nil || !cfg.Enabled {
 		return
 	}
-	tc.SetToolTip(formatLinuxStatusTooltip(cfg, sample, snap, plat))
+	tc.SetToolTip(overlay.FormatLinuxStatusTooltip(cfg, sample, snap, plat))
 }
 
 func (m *TaskbarOverlayManager) reconcileIndicator(forceMenu bool) {
@@ -195,8 +196,8 @@ func (m *TaskbarOverlayManager) reconcileIndicator(forceMenu bool) {
 		}
 		return
 	}
-	tc.SetToolTip(formatLinuxStatusTooltip(cfg, sample, snap, plat))
-	header := formatCompactMenuBarTitle(cfg, contract.SystemMetricsSample{}, snap, plat)
+	tc.SetToolTip(overlay.FormatLinuxStatusTooltip(cfg, sample, snap, plat))
+	header := overlay.FormatCompactMenuBarTitle(cfg, contract.SystemMetricsSample{}, snap, plat)
 	now := time.Now()
 	if forceMenu || (header != prevHeader && now.Sub(lastAt) >= linuxTrayMenuMinRefreshInterval) {
 		m.mu.Lock()
@@ -219,7 +220,7 @@ func (m *TaskbarOverlayManager) buildMonitorMenuItems() []*mygo.MenuItem {
 		return nil
 	}
 	items := []*mygo.MenuItem{
-		{Label: formatCompactMenuBarTitle(cfg, contract.SystemMetricsSample{}, snap, plat), Disabled: true},
+		{Label: overlay.FormatCompactMenuBarTitle(cfg, contract.SystemMetricsSample{}, snap, plat), Disabled: true},
 		{Label: "唤出 AI 快捷切号悬浮卡", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("ai") }},
 		{Label: "唤出网络雷达悬浮卡", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("net") }},
 		{Label: "唤出性能与进程悬浮卡", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("perf") }},

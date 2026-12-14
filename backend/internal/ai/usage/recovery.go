@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
+	"mote/backend/internal/ai/store/usageprefs"
 )
 
 // GetAccountUsagePref 读取单个账号独立的用量展示配置。
 func (e *Engine) GetAccountUsagePref(ctx context.Context, platformID, accountKey string) spi.AccountUsagePref {
 	if e == nil || e.repo == nil {
-		return store.DefaultAccountUsagePref(platformID, accountKey)
+		return usageprefs.DefaultAccountUsagePref(platformID, accountKey)
 	}
 	pref, _ := e.repo.GetAccountUsagePref(ctx, platformID, accountKey)
 	return pref
@@ -70,90 +70,20 @@ func (e *Engine) GetRecoveryStatus(ctx context.Context, scope string) (spi.Usage
 	anyGapPrompt := false
 
 	for _, plug := range e.host.AllPlugins() {
-		plugCaps := spi.ResolveCapabilities(plug).Usage
-		uc := plugCaps.Core
-		if uc == nil {
+		sum, gapPrompt, ok := e.probePlatformRecoverySummary(ctx, plug, sc, gs, nowMs)
+		if !ok {
 			continue
 		}
-		d := plug.Descriptor()
-		plat := strings.ToLower(strings.TrimSpace(d.ID))
-		if sc != "" && sc != "all" && sc != plat {
-			continue
-		}
-		caps := uc.UsageCapabilities()
-		rc := plugCaps.Recovery
-		if rc == nil && (caps.SourceKind == "cloud" || caps.Mode == "credits_snapshot") {
-			continue
-		}
-		var probe spi.UsageSourceProbe
-		if rc != nil {
-			probe = rc.ProbeLocalUsageSources(ctx)
-		}
-		accs, _ := e.repo.ListAccounts(ctx, plat)
-		recState, _ := e.repo.GetUsageRecoveryState(ctx, plat)
-		rates := e.effectiveRates(uc)
-
-		// 只读命中内存缓存（若未扫描过，不强制重扫描磁盘，保持探针瞬时返回）。
-		e.cacheMu.Lock()
-		cached := e.caches[plat]
-		e.cacheMu.Unlock()
-		var cachedEvents []spi.UsageEvent
-		if cached != nil {
-			cachedEvents = cached.events
-		}
-
-		unattrCount := 0
-		for _, ev := range cachedEvents {
-			if strings.TrimSpace(ev.AccountEmail) == "" {
-				unattrCount++
-			}
-		}
-
-		gapAccCount := 0
-		availKeys := make([]string, 0, len(accs))
-		for _, a := range accs {
-			k := strings.ToLower(strings.TrimSpace(uc.UsageAccountKey(a)))
-			if k != "" {
-				availKeys = append(availKeys, k)
-			}
-			sum := uc.BuildAccountUsageSummary(ctx, a, cachedEvents, rates, spi.ResolvePlatformPricingMode(gs, plat), nowMs)
-			if sum.HasRemoteGap || sum.EstimatedGapCostUsd > 0 || hasConsumedBucketWithoutLocal(sum) {
-				gapAccCount++
-			}
-		}
-		sort.Strings(availKeys)
-
-		needsBootstrap := recState.BootstrappedAt == 0 && (probe.CandidateFiles > 0 || probe.HasLocalData) && len(accs) > 0
-		if needsBootstrap {
+		summaries = append(summaries, sum)
+		totalFiles += sum.CandidateFiles
+		totalGapAccs += sum.GapAccountCount
+		totalUnattr += sum.UnattributedCount
+		if sum.NeedsBootstrap {
 			anyNeedsBootstrap = true
+			fpParts = append(fpParts, fmt.Sprintf("%s:f=%d:a=%d:g=%d", sum.Platform, sum.CandidateFiles, sum.AccountCount, sum.GapAccountCount))
 		}
-		if recState.BootstrappedAt == 0 && gapAccCount > 0 && (probe.CandidateFiles > 0 || probe.HasLocalData) {
+		if gapPrompt {
 			anyGapPrompt = true
-		}
-
-		summaries = append(summaries, spi.PlatformRecoverySummary{
-			Platform:             plat,
-			DisplayName:          spi.NonEmptyOr(d.DisplayName, plat),
-			SourceLabel:          spi.NonEmptyOr(probe.SourceLabel, caps.SourceLabel),
-			SupportsLocalScan:    true,
-			CandidateFiles:       probe.CandidateFiles,
-			InstanceDirs:         probe.InstanceDirs,
-			TotalBytes:           probe.TotalBytes,
-			NewestFileMs:         probe.NewestFileMs,
-			BootstrappedAt:       recState.BootstrappedAt,
-			LastScanAt:           recState.LastScanAt,
-			AccountCount:         len(accs),
-			GapAccountCount:      gapAccCount,
-			UnattributedCount:    unattrCount,
-			TotalParsedEvents:    len(cachedEvents),
-			AvailableAccountKeys: availKeys,
-			NeedsBootstrap:       needsBootstrap,
-		})
-		totalFiles += probe.CandidateFiles
-		totalGapAccs += gapAccCount
-		totalUnattr += unattrCount
-		if needsBootstrap {
-			fpParts = append(fpParts, fmt.Sprintf("%s:f=%d:a=%d:g=%d", plat, probe.CandidateFiles, len(accs), gapAccCount))
 		}
 	}
 
@@ -183,6 +113,91 @@ func (e *Engine) GetRecoveryStatus(ctx context.Context, scope string) (spi.Usage
 		TotalUnattributed: totalUnattr,
 		Platforms:         summaries,
 	}, nil
+}
+
+func (e *Engine) probePlatformRecoverySummary(
+	ctx context.Context,
+	plug spi.PlatformPlugin,
+	scope string,
+	gs spi.GlobalAISettings,
+	nowMs int64,
+) (spi.PlatformRecoverySummary, bool, bool) {
+	plugCaps := spi.ResolveCapabilities(plug).Usage
+	uc := plugCaps.Core
+	if uc == nil {
+		return spi.PlatformRecoverySummary{}, false, false
+	}
+	d := plug.Descriptor()
+	plat := strings.ToLower(strings.TrimSpace(d.ID))
+	if scope != "" && scope != "all" && scope != plat {
+		return spi.PlatformRecoverySummary{}, false, false
+	}
+	caps := uc.UsageCapabilities()
+	rc := plugCaps.Recovery
+	if rc == nil && (caps.SourceKind == "cloud" || caps.Mode == "credits_snapshot") {
+		return spi.PlatformRecoverySummary{}, false, false
+	}
+	var probe spi.UsageSourceProbe
+	if rc != nil {
+		probe = rc.ProbeLocalUsageSources(ctx)
+	}
+	accs, _ := e.repo.ListAccounts(ctx, plat)
+	recState, _ := e.repo.GetUsageRecoveryState(ctx, plat)
+	rates := e.effectiveRates(uc)
+
+	e.cacheMu.Lock()
+	cached := e.caches[plat]
+	e.cacheMu.Unlock()
+	var cachedEvents []spi.UsageEvent
+	if cached != nil {
+		cachedEvents = cached.events
+	}
+
+	unattrCount := 0
+	for _, ev := range cachedEvents {
+		if strings.TrimSpace(ev.AccountEmail) == "" {
+			unattrCount++
+		}
+	}
+	gapAccCount, availKeys := collectRecoveryAccountStats(ctx, uc, plat, accs, cachedEvents, rates, gs, nowMs)
+	needsBootstrap := recState.BootstrappedAt == 0 && (probe.CandidateFiles > 0 || probe.HasLocalData) && len(accs) > 0
+	gapPrompt := recState.BootstrappedAt == 0 && gapAccCount > 0 && (probe.CandidateFiles > 0 || probe.HasLocalData)
+
+	return spi.PlatformRecoverySummary{
+		Platform: plat, DisplayName: spi.NonEmptyOr(d.DisplayName, plat),
+		SourceLabel: spi.NonEmptyOr(probe.SourceLabel, caps.SourceLabel), SupportsLocalScan: true,
+		CandidateFiles: probe.CandidateFiles, InstanceDirs: probe.InstanceDirs,
+		TotalBytes: probe.TotalBytes, NewestFileMs: probe.NewestFileMs,
+		BootstrappedAt: recState.BootstrappedAt, LastScanAt: recState.LastScanAt,
+		AccountCount: len(accs), GapAccountCount: gapAccCount, UnattributedCount: unattrCount,
+		TotalParsedEvents: len(cachedEvents), AvailableAccountKeys: availKeys, NeedsBootstrap: needsBootstrap,
+	}, gapPrompt, true
+}
+
+func collectRecoveryAccountStats(
+	ctx context.Context,
+	uc spi.UsageCapable,
+	plat string,
+	accs []spi.StoredAccount,
+	cachedEvents []spi.UsageEvent,
+	rates []spi.PricingRate,
+	gs spi.GlobalAISettings,
+	nowMs int64,
+) (int, []string) {
+	gapAccCount := 0
+	availKeys := make([]string, 0, len(accs))
+	pricingMode := spi.ResolvePlatformPricingMode(gs, plat)
+	for _, a := range accs {
+		if k := strings.ToLower(strings.TrimSpace(uc.UsageAccountKey(a))); k != "" {
+			availKeys = append(availKeys, k)
+		}
+		sum := uc.BuildAccountUsageSummary(ctx, a, cachedEvents, rates, pricingMode, nowMs)
+		if sum.HasRemoteGap || sum.EstimatedGapCostUsd > 0 || hasConsumedBucketWithoutLocal(sum) {
+			gapAccCount++
+		}
+	}
+	sort.Strings(availKeys)
+	return gapAccCount, availKeys
 }
 
 func hasConsumedBucketWithoutLocal(sum spi.AccountUsageSummary) bool {

@@ -141,35 +141,8 @@ func (p *backgroundWebdavPort) DiffPortableData(incoming webdav.PortableData, mo
 	}
 
 	if len(incoming.Trace) > 0 || mode == "replace" {
-		localTrace := p.g.Store.PortableTraceSnapshot()
-		inTrace := p.filterPortableTrace(incoming.Trace)
-		added, updated, kept, removed := 0, 0, 0, 0
-		for k, v := range inTrace {
-			lv, exists := localTrace[k]
-			if !exists {
-				added++
-			} else if lv != v {
-				updated++
-			} else {
-				kept++
-			}
-		}
-		if mode == "replace" {
-			defaults := p.g.Store.AllowedTraceDefaults()
-			for k, lv := range localTrace {
-				if _, inIncoming := inTrace[k]; inIncoming {
-					continue
-				}
-				if defVal, isStatic := defaults[k]; isStatic {
-					if lv != defVal {
-						removed++
-					}
-				} else {
-					removed++
-				}
-			}
-		}
-		addMod("操作现场记忆", added, updated, kept, removed)
+		a, u, k, r := p.diffPortableTrace(incoming.Trace, mode)
+		addMod("操作现场记忆", a, u, k, r)
 	}
 
 	out := webdav.SyncDiffPreview{Mode: mode, Modules: modules}
@@ -180,6 +153,34 @@ func (p *backgroundWebdavPort) DiffPortableData(incoming webdav.PortableData, mo
 		out.TotalRemoved += m.Removed
 	}
 	return out, nil
+}
+
+func (p *backgroundWebdavPort) diffPortableTrace(incoming map[string]string, mode string) (added, updated, kept, removed int) {
+	localTrace := p.g.Store.PortableTraceSnapshot()
+	inTrace := p.filterPortableTrace(incoming)
+	for k, v := range inTrace {
+		lv, exists := localTrace[k]
+		if !exists {
+			added++
+		} else if lv != v {
+			updated++
+		} else {
+			kept++
+		}
+	}
+	if mode != "replace" {
+		return added, updated, kept, 0
+	}
+	defaults := p.g.Store.AllowedTraceDefaults()
+	for k, lv := range localTrace {
+		if _, inIncoming := inTrace[k]; inIncoming {
+			continue
+		}
+		if defVal, isStatic := defaults[k]; !isStatic || lv != defVal {
+			removed++
+		}
+	}
+	return added, updated, kept, removed
 }
 
 func (p *backgroundWebdavPort) ApplyPortableData(ctx context.Context, incoming webdav.PortableData, mode string) (webdav.SyncDiffPreview, error) {

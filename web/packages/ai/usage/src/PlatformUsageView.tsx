@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import type { AppEnvironment } from "@mote/app-desktop-ipc";
 import type { UsageModalTab } from "./openUsageWindow";
-import { PlatformUsageHeader } from "./PlatformUsageHeader";
-import { UsageOverviewTab } from "./UsageOverviewTab";
-import { UsageEventsTab } from "./UsageEventsTab";
-import { UsageQuotaPricingTab } from "./UsageQuotaPricingTab";
-import { UsageWeeklyHistoryTab } from "./UsageWeeklyHistoryTab";
-import { UsageThemeStyle } from "./UsageSurfaceTokens";
+import { PlatformUsageHeader } from "./components/PlatformUsageHeader";
+import { UsageOverviewTab } from "./tabs/UsageOverviewTab";
+import { UsageEventsTab } from "./tabs/UsageEventsTab";
+import { UsageQuotaPricingTab } from "./tabs/UsageQuotaPricingTab";
+import { UsageWeeklyHistoryTab } from "./tabs/UsageWeeklyHistoryTab";
+import { UsageThemeStyle } from "./components/UsageSurfaceTokens";
 import { usePlatformUsageController } from "./usePlatformUsageController";
 
 export interface PlatformUsageViewProps {

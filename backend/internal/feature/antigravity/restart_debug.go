@@ -1,15 +1,16 @@
 package antigravity
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"net"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,127 +21,7 @@ import (
 	"mote/backend/internal/core/process"
 )
 
-func isAntigravityPermanentAuthError(err error) bool {
-	if err == nil {
-		return false
-	}
-	low := strings.ToLower(err.Error())
-	for _, kw := range []string{"invalid_grant", "unauthorized_client", "invalid_client", "access_denied", "revoked", "http 400", "http 401", "http 403"} {
-		if strings.Contains(low, kw) {
-			return true
-		}
-	}
-	return false
-}
-
-func isLoopbackDebugAddress(val string) bool {
-	trimmed := strings.TrimSpace(val)
-	if strings.EqualFold(trimmed, "localhost") {
-		return true
-	}
-	ipStr := strings.TrimSuffix(strings.TrimPrefix(trimmed, "["), "]")
-	ip := net.ParseIP(ipStr)
-	return ip != nil && ip.IsLoopback()
-}
-
-// extractSafeLoopbackDebugArgs 从命令行解析受信任的回环远程调试参数（#3404）。
-// 忽略非回环地址、--remote-debugging-pipe、多端口冲突以及临时 Composer 组合参数。
-func extractSafeLoopbackDebugArgs(args []string, isDesktop bool) []string {
-	var switches []string
-	for _, a := range args {
-		if a == "--" {
-			break
-		}
-		switches = append(switches, a)
-	}
-	if isDesktop {
-		for i := 0; i+1 < len(switches); i++ {
-			if switches[i] == "--remote-debugging-address=127.0.0.1" && strings.HasPrefix(switches[i+1], "--remote-debugging-port=") {
-				return nil
-			}
-		}
-	}
-	var portVal, addrVal string
-	for i := 0; i < len(switches); i++ {
-		raw := switches[i]
-		name := strings.TrimLeft(raw, "-/")
-		var val string
-		hasEq := false
-		if eq := strings.IndexByte(name, '='); eq >= 0 {
-			val = name[eq+1:]
-			name = name[:eq]
-			hasEq = true
-		}
-		switch strings.ToLower(name) {
-		case "type", "utility-sub-type", "node-ipc", "crashpad-handler":
-			// 仅采信主进程，忽略渲染/辅助子进程
-			return nil
-		case "remote-debugging-pipe":
-			return nil
-		case "remote-debugging-port":
-			if !hasEq && i+1 < len(switches) {
-				i++
-				val = switches[i]
-			}
-			// 允许 port=0（Chromium/Electron 动态回环调试端口，如 agy-powertools 依赖的 --remote-debugging-port=0）
-			p, err := strconv.Atoi(strings.TrimSpace(val))
-			if err != nil || p < 0 || p > 65535 || portVal != "" {
-				return nil
-			}
-			portVal = strconv.Itoa(p)
-		case "remote-debugging-address":
-			if !hasEq && i+1 < len(switches) {
-				i++
-				val = switches[i]
-			}
-			if !isLoopbackDebugAddress(val) || addrVal != "" {
-				return nil
-			}
-			addrVal = strings.TrimSpace(val)
-		}
-	}
-	if portVal == "" {
-		return nil
-	}
-	out := []string{"--remote-debugging-port=" + portVal}
-	if addrVal != "" {
-		out = append(out, "--remote-debugging-address="+addrVal)
-	}
-	return out
-}
-
-func splitCmdlineArgs(cmdline string) []string {
-	var out []string
-	var cur strings.Builder
-	inQuote := byte(0)
-	for i := 0; i < len(cmdline); i++ {
-		c := cmdline[i]
-		if inQuote != 0 {
-			if c == inQuote {
-				inQuote = 0
-			} else {
-				cur.WriteByte(c)
-			}
-			continue
-		}
-		if c == '"' || c == '\'' {
-			inQuote = c
-			continue
-		}
-		if c == ' ' || c == '\t' {
-			if cur.Len() > 0 {
-				out = append(out, cur.String())
-				cur.Reset()
-			}
-			continue
-		}
-		cur.WriteByte(c)
-	}
-	if cur.Len() > 0 {
-		out = append(out, cur.String())
-	}
-	return out
-}
+const agyPowertoolsDebugArg = "--remote-debugging-port=0"
 
 func (p *Plugin) captureRunningLoopbackDebugArgs(target string) []string {
 	if p.svc.Host != nil && p.svc.Host.IsolatedHost() {
@@ -154,10 +35,7 @@ func (p *Plugin) captureRunningLoopbackDebugArgs(target string) []string {
 	}
 	for _, proc := range process.SnapshotProcesses() {
 		lowName := strings.ToLower(strings.TrimSpace(proc.Name))
-		if !strings.Contains(lowName, wantSubstr) {
-			continue
-		}
-		if isDesktop && strings.Contains(lowName, "ide") {
+		if !strings.Contains(lowName, wantSubstr) || (isDesktop && strings.Contains(lowName, "ide")) {
 			continue
 		}
 		normCmd := strings.ToLower(strings.ReplaceAll(proc.Cmdline, "/", `\`))
@@ -169,18 +47,6 @@ func (p *Plugin) captureRunningLoopbackDebugArgs(target string) []string {
 		}
 	}
 	return nil
-}
-
-const agyPowertoolsDebugArg = "--remote-debugging-port=0"
-
-func hasRemoteDebugPortArg(args []string) bool {
-	for _, raw := range args {
-		name := strings.ToLower(strings.TrimLeft(strings.TrimSpace(raw), "-/"))
-		if name == "remote-debugging-port" || strings.HasPrefix(name, "remote-debugging-port=") {
-			return true
-		}
-	}
-	return false
 }
 
 // isAgyPowertoolsActive 检测本机用户目录下是否已安装且未禁用 agy-powertools 插件。
@@ -197,7 +63,6 @@ func (p *Plugin) isAgyPowertoolsActive() bool {
 		!hostenv.FileExistsRegular(filepath.Join(pluginDir, "package.json")) {
 		return false
 	}
-	// 检查 Antigravity 全局插件开关（plugins["agy-powertools"].enabled == false 时视为禁用）
 	configPath := filepath.Join(home, ".gemini", "config", "config.json")
 	if raw, err := os.ReadFile(configPath); err == nil {
 		var cfg struct {
@@ -211,7 +76,6 @@ func (p *Plugin) isAgyPowertoolsActive() bool {
 			}
 		}
 	}
-	// 检查 agy-powertools 自身设置开关（enabled == false 时插件不启用且会剥离调试参数）
 	settingsPath := filepath.Join(home, ".gemini", "antigravity", "plugin_data", "agy-powertools", "settings.json")
 	if raw, err := os.ReadFile(settingsPath); err == nil {
 		var st struct {
@@ -235,68 +99,15 @@ func (p *Plugin) resolveLaunchDebugArgs(target string, extraArgs []string) []str
 	return append(out, agyPowertoolsDebugArg)
 }
 
-func extractJWTEmailClaim(idToken string) string {
-	parts := strings.Split(strings.TrimSpace(idToken), ".")
-	if len(parts) < 2 {
-		return ""
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		raw, err = base64.URLEncoding.DecodeString(parts[1])
-		if err != nil {
-			return ""
-		}
-	}
-	var claims map[string]any
-	if json.Unmarshal(raw, &claims) != nil {
-		return ""
-	}
-	return strings.ToLower(strings.TrimSpace(hostenv.FirstString(claims, "email")))
-}
-
 // ReconcileInstanceWriteback 将隔离实例内自动续期产生的最新 OAuth 凭据安全写回账号库。
 func (p *Plugin) ReconcileInstanceWriteback(ctx context.Context, profileDir string, acc spi.StoredAccount) bool {
 	if p.svc.Store == nil || strings.TrimSpace(profileDir) == "" || strings.TrimSpace(acc.ID) == "" {
 		return false
 	}
-	candidates := []string{
-		filepath.Join(profileDir, ".gemini", agFallbackFileName),
-		filepath.Join(profileDir, ".gemini", "antigravity-cli", agCLISessionFileName),
-	}
-	var diskPl systemCredentialPayload
-	var diskEmail string
-	found := false
-	for _, path := range candidates {
-		raw, err := os.ReadFile(path)
-		if err != nil || len(raw) == 0 {
-			continue
-		}
-		trimmed := strings.TrimSpace(string(raw))
-		if strings.HasPrefix(trimmed, "go-keyring-base64:") {
-			if dec, dErr := base64.StdEncoding.DecodeString(strings.TrimPrefix(trimmed, "go-keyring-base64:")); dErr == nil {
-				trimmed = strings.TrimSpace(string(dec))
-			}
-		}
-		var doc map[string]any
-		if json.Unmarshal([]byte(trimmed), &doc) != nil {
-			continue
-		}
-		var cand systemCredentialPayload
-		if json.Unmarshal([]byte(trimmed), &cand) != nil || strings.TrimSpace(cand.Token.AccessToken) == "" {
-			continue
-		}
-		diskPl = cand
-		diskEmail = strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(
-			hostenv.FirstString(doc, "id_token_email"),
-			extractJWTEmailClaim(cand.IDToken),
-		)))
-		found = true
-		break
-	}
+	diskPl, diskEmail, found := readInstanceDiskCreds(profileDir)
 	if !found {
 		return false
 	}
-	// 防跨号误写回：若磁盘存在邮箱标识，必须与绑定账号邮箱一致
 	if diskEmail != "" && acc.Identity != "" && !strings.EqualFold(diskEmail, strings.TrimSpace(acc.Identity)) {
 		return false
 	}
@@ -327,14 +138,41 @@ func (p *Plugin) ReconcileInstanceWriteback(ctx context.Context, profileDir stri
 	}
 	sealed := p.sealCredentials(creds)
 	_, err := p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
-		CredentialsSealed: &sealed,
-		Payload:           hostenv.MustMarshalJSON(pl),
+		CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
 	})
 	return err == nil
 }
 
-// captureForeignForegroundWindow 在后台自动切号重启前记录用户当前聚焦的非 Antigravity 窗口句柄；
-// 若用户本身就在 Antigravity 窗口内，返回 0（允许重启后正常回到 Antigravity）。
+func readInstanceDiskCreds(profileDir string) (systemCredentialPayload, string, bool) {
+	candidates := []string{
+		filepath.Join(profileDir, ".gemini", agFallbackFileName),
+		filepath.Join(profileDir, ".gemini", "antigravity-cli", agCLISessionFileName),
+	}
+	for _, path := range candidates {
+		raw, err := os.ReadFile(path)
+		if err != nil || len(raw) == 0 {
+			continue
+		}
+		trimmed := strings.TrimSpace(string(raw))
+		if strings.HasPrefix(trimmed, "go-keyring-base64:") {
+			if dec, dErr := base64.StdEncoding.DecodeString(strings.TrimPrefix(trimmed, "go-keyring-base64:")); dErr == nil {
+				trimmed = strings.TrimSpace(string(dec))
+			}
+		}
+		var doc map[string]any
+		var cand systemCredentialPayload
+		if json.Unmarshal([]byte(trimmed), &doc) != nil || json.Unmarshal([]byte(trimmed), &cand) != nil || strings.TrimSpace(cand.Token.AccessToken) == "" {
+			continue
+		}
+		diskEmail := strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(
+			hostenv.FirstString(doc, "id_token_email"),
+			extractJWTEmailClaim(cand.IDToken),
+		)))
+		return cand, diskEmail, true
+	}
+	return systemCredentialPayload{}, "", false
+}
+
 func (p *Plugin) captureForeignForegroundWindow() uintptr {
 	if p.svc.Host != nil && p.svc.Host.IsolatedHost() {
 		return 0
@@ -343,26 +181,12 @@ func (p *Plugin) captureForeignForegroundWindow() uintptr {
 	if hwnd == 0 || pid == 0 {
 		return 0
 	}
-	agPIDs := process.FindPIDsByImageNames([]string{"Antigravity.exe", "Antigravity IDE.exe"})
-	for _, ap := range agPIDs {
+	for _, ap := range process.FindPIDsByImageNames([]string{"Antigravity.exe", "Antigravity IDE.exe"}) {
 		if ap == pid {
 			return 0
 		}
 	}
 	return hwnd
-}
-
-// scheduleForeignFocusRestore 在自动切号重启拉起客户端后，分两拍温和归还焦点至用户原工作窗口，避免 Electron 抢占输入焦点。
-func scheduleForeignFocusRestore(hwnd uintptr) {
-	if hwnd == 0 {
-		return
-	}
-	go func() {
-		for _, delay := range []time.Duration{350 * time.Millisecond, 900 * time.Millisecond} {
-			time.Sleep(delay)
-			process.RestoreForegroundWindowIfAlive(hwnd)
-		}
-	}()
 }
 
 // writeSwitchTargetsConcurrent 并发原子写入 Keyring、Desktop 回退文件、CLI 会话与所有 IDE state.vscdb，将写盘阶段压缩至 <15ms。
@@ -425,10 +249,8 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if os.MkdirAll(cliDir, 0o700) == nil {
-				if persistence.AtomicWriteFile(cliPath, payloadBytes, 0o600) == nil {
-					addTarget(cliPath)
-				}
+			if os.MkdirAll(cliDir, 0o700) == nil && persistence.AtomicWriteFile(cliPath, payloadBytes, 0o600) == nil {
+				addTarget(cliPath)
 			}
 		}()
 	}
@@ -448,4 +270,101 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 	}
 	wg.Wait()
 	return writtenTargets, warns, fatalErr
+}
+
+var (
+	isoProbeMu    sync.Mutex
+	isoProbeCache = make(map[string]struct {
+		size, mod int64
+		ok        bool
+	})
+)
+
+func verifyDesktopIsolationSupport(exePath string) error {
+	installDir := filepath.Dir(exePath)
+	dirs := []string{
+		installDir,
+		filepath.Join(installDir, "resources", "app", "extensions", "antigravity", "bin"),
+		filepath.Join(installDir, "resources", "app", "bin"),
+		filepath.Join(installDir, "resources", "bin"),
+	}
+	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(exePath)), ".app") {
+		dirs = append(dirs,
+			filepath.Join(exePath, "Contents", "Resources", "app", "extensions", "antigravity", "bin"),
+			filepath.Join(exePath, "Contents", "Resources", "app", "bin"),
+			filepath.Join(exePath, "Contents", "Resources", "bin"),
+		)
+	}
+	cands := findLanguageServerCandidates(dirs)
+	if len(cands) == 0 {
+		return nil
+	}
+	for _, c := range cands {
+		if checkBinaryIsolationSupport(c) {
+			return nil
+		}
+	}
+	return errors.New("当前安装的 Antigravity Desktop 不支持 AGY_CLI_FORCE_FILE_TOKEN_STORAGE 文件隔离，已阻止多开以防覆盖全局凭据")
+}
+
+func findLanguageServerCandidates(dirs []string) []string {
+	var cands []string
+	for _, d := range dirs {
+		entries, err := os.ReadDir(d)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasPrefix(strings.ToLower(e.Name()), "language_server") {
+				cands = append(cands, filepath.Join(d, e.Name()))
+			}
+		}
+	}
+	return cands
+}
+
+func checkBinaryIsolationSupport(path string) bool {
+	st, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	isoProbeMu.Lock()
+	ent, ok := isoProbeCache[path]
+	isoProbeMu.Unlock()
+	if ok && ent.size == st.Size() && ent.mod == st.ModTime().UnixNano() {
+		return ent.ok
+	}
+	found := fileContainsMarker(path, []byte(agDesktopForceEnv))
+	isoProbeMu.Lock()
+	isoProbeCache[path] = struct {
+		size, mod int64
+		ok        bool
+	}{size: st.Size(), mod: st.ModTime().UnixNano(), ok: found}
+	isoProbeMu.Unlock()
+	return found
+}
+
+func fileContainsMarker(path string, needle []byte) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	buf := make([]byte, 256*1024+len(needle))
+	carry := 0
+	for {
+		n, rErr := f.Read(buf[carry : carry+256*1024])
+		if n > 0 {
+			win := buf[:carry+n]
+			if bytes.Contains(win, needle) {
+				return true
+			}
+			ov := min(len(needle)-1, len(win))
+			copy(buf[:ov], win[len(win)-ov:])
+			carry = ov
+		}
+		if rErr == io.EOF || rErr != nil {
+			return false
+		}
+	}
 }

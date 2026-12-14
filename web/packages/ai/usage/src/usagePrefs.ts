@@ -3,8 +3,8 @@ import type { AppEnvironment } from "@mote/app-desktop-ipc";
 import type { AccountUsagePref, AccountUsagePrefPatch } from "@mote/ai-sdk";
 
 type UsageTraceKey = Parameters<AppEnvironment["traceManager"]["get"]>[0];
-import type { HeatmapMetric } from "./UsageCharts";
-import type { UsageDatePreset } from "./UsageOverviewTab";
+import type { HeatmapMetric } from "./components/UsageCharts";
+import type { UsageDatePreset } from "./tabs/UsageOverviewTab";
 
 const STORAGE_PREFIX = "mote.ai.usage_pref.v1:";
 
@@ -223,6 +223,145 @@ export interface UseAccountUsagePrefControllerOptions {
   readonly onResetTarget?: () => void;
 }
 
+interface UsagePrefSetterBundle {
+  readonly setTabState: React.Dispatch<React.SetStateAction<string>>;
+  readonly setPresetState: React.Dispatch<React.SetStateAction<UsageDatePreset>>;
+  readonly setHeatmapMetricState: React.Dispatch<React.SetStateAction<HeatmapMetric>>;
+  readonly setModelFilterState: React.Dispatch<React.SetStateAction<string>>;
+  readonly setEventModelState: React.Dispatch<React.SetStateAction<string>>;
+  readonly setEventModelGroupState: React.Dispatch<React.SetStateAction<string>>;
+  readonly setEventStatusState: React.Dispatch<React.SetStateAction<string>>;
+  readonly setAccountKeyState: React.Dispatch<React.SetStateAction<string>>;
+  readonly accountKeyRef: React.MutableRefObject<string>;
+  readonly cleanPlatform: string;
+  readonly env: AppEnvironment;
+  readonly persistPref: (
+    patch: Omit<AccountUsagePrefPatch, "platform" | "accountKey">,
+    targetAcc?: string,
+  ) => void;
+  readonly hydrateAccountPref: (
+    acc: string,
+    opts: { restoreTab: boolean; forceTab?: string },
+  ) => void;
+}
+
+function useUsagePrefMutators({
+  setTabState,
+  setPresetState,
+  setHeatmapMetricState,
+  setModelFilterState,
+  setEventModelState,
+  setEventModelGroupState,
+  setEventStatusState,
+  setAccountKeyState,
+  accountKeyRef,
+  cleanPlatform,
+  env,
+  persistPref,
+  hydrateAccountPref,
+}: UsagePrefSetterBundle) {
+  const setTab = useCallback(
+    (next: string) => {
+      const normalized = normalizeUsageTab(next);
+      setTabState(normalized);
+      persistPref({ activeTab: normalized });
+    },
+    [persistPref, setTabState],
+  );
+  const setPreset = useCallback(
+    (next: UsageDatePreset) => {
+      const normalized = normalizeUsagePreset(next);
+      setPresetState(normalized);
+      persistPref({ preset: normalized });
+    },
+    [persistPref, setPresetState],
+  );
+  const setHeatmapMetric = useCallback(
+    (next: HeatmapMetric) => {
+      const normalized = normalizeHeatmapMetric(next);
+      setHeatmapMetricState(normalized);
+      persistPref({ heatmapMetric: normalized });
+    },
+    [persistPref, setHeatmapMetricState],
+  );
+  const setModelFilter = useCallback(
+    (updater: string | ((prev: string) => string)) => {
+      setModelFilterState((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        persistPref({ modelFilter: next });
+        return next;
+      });
+    },
+    [persistPref, setModelFilterState],
+  );
+  const setEventModel = useCallback(
+    (next: string) => {
+      setEventModelState(next);
+      setEventModelGroupState("");
+      persistPref({ eventModel: next, eventModelGroup: "" });
+    },
+    [persistPref, setEventModelGroupState, setEventModelState],
+  );
+  const setEventModelGroup = useCallback(
+    (next: string) => {
+      setEventModelGroupState(next);
+      persistPref({ eventModelGroup: next });
+    },
+    [persistPref, setEventModelGroupState],
+  );
+  const setEventStatus = useCallback(
+    (next: string) => {
+      setEventStatusState(next);
+      persistPref({ eventStatus: next });
+    },
+    [persistPref, setEventStatusState],
+  );
+  const drillDownToModelGroup = useCallback(
+    (nextTab: string, modelGroup?: string) => {
+      const normalized = normalizeUsageTab(nextTab);
+      setTabState(normalized);
+      if (modelGroup) {
+        setEventModelState("all");
+        setEventModelGroupState(modelGroup);
+        persistPref({ activeTab: normalized, eventModel: "all", eventModelGroup: modelGroup });
+      } else {
+        persistPref({ activeTab: normalized });
+      }
+    },
+    [persistPref, setEventModelGroupState, setEventModelState, setTabState],
+  );
+  const handleChangeAccountInWindow = useCallback(
+    (nextAcc: string) => {
+      const cleanAcc = nextAcc.trim() || "all";
+      setAccountKeyState(cleanAcc);
+      accountKeyRef.current = cleanAcc;
+      env.traceManager?.set(usageLastAccountTraceKey(cleanPlatform), cleanAcc);
+      hydrateAccountPref(cleanAcc, { restoreTab: false });
+    },
+    [accountKeyRef, cleanPlatform, env.traceManager, hydrateAccountPref, setAccountKeyState],
+  );
+  const resetEventFilters = useCallback(() => {
+    setEventModelState("all");
+    setEventModelGroupState("");
+    setEventStatusState("all");
+    persistPref({ eventModel: "all", eventModelGroup: "", eventStatus: "all" });
+    handleChangeAccountInWindow("all");
+  }, [handleChangeAccountInWindow, persistPref, setEventModelGroupState, setEventModelState, setEventStatusState]);
+
+  return {
+    setTab,
+    setPreset,
+    setHeatmapMetric,
+    setModelFilter,
+    setEventModel,
+    setEventModelGroup,
+    setEventStatus,
+    drillDownToModelGroup,
+    handleChangeAccountInWindow,
+    resetEventFilters,
+  };
+}
+
 export function useAccountUsagePrefController({
   env,
   cleanPlatform,
@@ -280,29 +419,15 @@ export function useAccountUsagePrefController({
     setEventModelState(pref.eventModel || "all");
     setEventModelGroupState(pref.eventModelGroup ?? "");
     setEventStatusState(pref.eventStatus || "all");
-    if (opts.forceTab) {
-      setTabState(normalizeUsageTab(opts.forceTab));
-    } else if (opts.restoreTab) {
-      setTabState(normalizeUsageTab(pref.activeTab));
-    }
+    if (opts.forceTab) setTabState(normalizeUsageTab(opts.forceTab));
+    else if (opts.restoreTab) setTabState(normalizeUsageTab(pref.activeTab));
   }, []);
 
   const hydrateAccountPref = useCallback(
     (acc: string, opts: { restoreTab: boolean; forceTab?: string }) => {
       const seq = ++prefSeqRef.current;
       const cached = readCachedAccountUsagePref(cleanPlatform, acc);
-      if (cached) {
-        applyPrefToState(cached, opts);
-      } else {
-        setPresetState("weeklyQuota");
-        setHeatmapMetricState("tokens");
-        setModelFilterState("");
-        setEventModelState("all");
-        setEventModelGroupState("");
-        setEventStatusState("all");
-        if (opts.forceTab) setTabState(normalizeUsageTab(opts.forceTab));
-        else if (opts.restoreTab) setTabState("overview");
-      }
+      applyPrefToState(cached ?? defaultAccountUsagePref(cleanPlatform, acc), opts);
       void fetchAccountUsagePref(env, cleanPlatform, acc).then((pref) => {
         if (seq !== prefSeqRef.current) return;
         applyPrefToState(pref, opts);
@@ -340,95 +465,21 @@ export function useAccountUsagePrefController({
     };
   }, [applyPrefToState, cleanPlatform, env, hydrateAccountPref]);
 
-  const setTab = useCallback(
-    (next: string) => {
-      const normalized = normalizeUsageTab(next);
-      setTabState(normalized);
-      persistPref({ activeTab: normalized });
-    },
-    [persistPref],
-  );
-  const setPreset = useCallback(
-    (next: UsageDatePreset) => {
-      const normalized = normalizeUsagePreset(next);
-      setPresetState(normalized);
-      persistPref({ preset: normalized });
-    },
-    [persistPref],
-  );
-  const setHeatmapMetric = useCallback(
-    (next: HeatmapMetric) => {
-      const normalized = normalizeHeatmapMetric(next);
-      setHeatmapMetricState(normalized);
-      persistPref({ heatmapMetric: normalized });
-    },
-    [persistPref],
-  );
-  const setModelFilter = useCallback(
-    (updater: string | ((prev: string) => string)) => {
-      setModelFilterState((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater;
-        persistPref({ modelFilter: next });
-        return next;
-      });
-    },
-    [persistPref],
-  );
-  const setEventModel = useCallback(
-    (next: string) => {
-      setEventModelState(next);
-      setEventModelGroupState("");
-      persistPref({ eventModel: next, eventModelGroup: "" });
-    },
-    [persistPref],
-  );
-  const setEventModelGroup = useCallback(
-    (next: string) => {
-      setEventModelGroupState(next);
-      persistPref({ eventModelGroup: next });
-    },
-    [persistPref],
-  );
-  const setEventStatus = useCallback(
-    (next: string) => {
-      setEventStatusState(next);
-      persistPref({ eventStatus: next });
-    },
-    [persistPref],
-  );
-  const drillDownToModelGroup = useCallback(
-    (nextTab: string, modelGroup?: string) => {
-      const normalized = normalizeUsageTab(nextTab);
-      setTabState(normalized);
-      if (modelGroup) {
-        setEventModelState("all");
-        setEventModelGroupState(modelGroup);
-        persistPref({ activeTab: normalized, eventModel: "all", eventModelGroup: modelGroup });
-      } else {
-        persistPref({ activeTab: normalized });
-      }
-    },
-    [persistPref],
-  );
-
-  const handleChangeAccountInWindow = useCallback(
-    (nextAcc: string) => {
-      const cleanAcc = nextAcc.trim() || "all";
-      setAccountKeyState(cleanAcc);
-      accountKeyRef.current = cleanAcc;
-      env.traceManager?.set(usageLastAccountTraceKey(cleanPlatform), cleanAcc);
-      hydrateAccountPref(cleanAcc, { restoreTab: false });
-    },
-    [cleanPlatform, env.traceManager, hydrateAccountPref],
-  );
-
-  const resetEventFilters = useCallback(() => {
-    setEventModelState("all");
-    setEventModelGroupState("");
-    setEventStatusState("all");
-    persistPref({ eventModel: "all", eventModelGroup: "", eventStatus: "all" });
-    handleChangeAccountInWindow("all");
-  }, [handleChangeAccountInWindow, persistPref]);
+  const mutators = useUsagePrefMutators({
+    setTabState,
+    setPresetState,
+    setHeatmapMetricState,
+    setModelFilterState,
+    setEventModelState,
+    setEventModelGroupState,
+    setEventStatusState,
+    setAccountKeyState,
+    accountKeyRef,
+    cleanPlatform,
+    env,
+    persistPref,
+    hydrateAccountPref,
+  });
 
   return {
     accountKey,
@@ -439,15 +490,6 @@ export function useAccountUsagePrefController({
     eventModel,
     eventModelGroup,
     eventStatus,
-    setTab,
-    setPreset,
-    setHeatmapMetric,
-    setModelFilter,
-    setEventModel,
-    setEventModelGroup,
-    setEventStatus,
-    drillDownToModelGroup,
-    handleChangeAccountInWindow,
-    resetEventFilters,
+    ...mutators,
   };
 }

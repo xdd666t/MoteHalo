@@ -15,9 +15,9 @@ import {
   type ProxyBindingConfig,
   type ProxyProfileView,
 } from "@mote/ai-sdk";
-import type { FingerprintProfileInput } from "./FingerprintVaultDialog";
-import type { ManagedInstanceForm } from "./InstanceEditorDialog";
-import type { ProxyProfileInput } from "./ProxyPoolDialog";
+import type { FingerprintProfileInput } from "./infra/FingerprintVaultDialog";
+import type { ManagedInstanceForm } from "./infra/InstanceEditorDialog";
+import type { ProxyProfileInput } from "./infra/ProxyPoolDialog";
 import {
   AIHubSettingsDialog,
   FingerprintVaultDialog,

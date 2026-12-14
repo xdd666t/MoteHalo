@@ -13,18 +13,19 @@ import (
 	"golang.org/x/sys/windows/registry"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/desktophost/taskbar/overlay"
 )
 
 func buildOverlayRenderKey(
-	plan OverlayLayoutPlan,
+	plan overlay.OverlayLayoutPlan,
 	dpi int,
 	cfg contract.TaskbarMonitorConfig,
 	sample contract.SystemMetricsSample,
 	light, hovered bool,
-	hoverZone OverlayHitZone,
+	hoverZone overlay.OverlayHitZone,
 ) overlayRenderKey {
-	upVal, upUnit := FormatCompactSpeedParts(sample.UploadBps, cfg.Unit)
-	downVal, downUnit := FormatCompactSpeedParts(sample.DownloadBps, cfg.Unit)
+	upVal, upUnit := overlay.FormatCompactSpeedParts(sample.UploadBps, cfg.Unit)
+	downVal, downUnit := overlay.FormatCompactSpeedParts(sample.DownloadBps, cfg.Unit)
 	var sb strings.Builder
 	for _, s := range plan.AISlots {
 		fmt.Fprintf(&sb, "%s:%s:%d:%s:%s:%d:%s:%v|", s.Quota.Platform, s.Quota.PrimaryLabel, s.Quota.PrimaryPct, s.Quota.PrimaryText, s.Quota.SecondaryLabel, s.Quota.SecondaryPct, s.Quota.SecondaryText, s.Quota.HasAlert)
@@ -50,8 +51,8 @@ func buildOverlayRenderKey(
 		upUnit:      upUnit,
 		downVal:     downVal,
 		downUnit:    downUnit,
-		cpuPct:      int(math.Round(clampPercent(sample.CPUPercent))),
-		memPct:      int(math.Round(clampPercent(sample.MemPercent))),
+		cpuPct:      int(math.Round(overlay.ClampPercent(sample.CPUPercent))),
+		memPct:      int(math.Round(overlay.ClampPercent(sample.MemPercent))),
 		aiSig:       sb.String(),
 	}
 }
@@ -117,7 +118,7 @@ func (m *TaskbarOverlayManager) ensureSurface(screenDC uintptr, w, h int) bool {
 	return true
 }
 
-func (m *TaskbarOverlayManager) presentLayeredBitmap(hwnd uintptr, rect OverlayRect, img *image.RGBA) {
+func (m *TaskbarOverlayManager) presentLayeredBitmap(hwnd uintptr, rect overlay.OverlayRect, img *image.RGBA) {
 	w := rect.Width()
 	h := rect.Height()
 	if w <= 0 || h <= 0 || img == nil {
@@ -135,7 +136,7 @@ func (m *TaskbarOverlayManager) presentLayeredBitmap(hwnd uintptr, rect OverlayR
 	}
 
 	dst := unsafe.Slice((*byte)(m.surfaceBits), w*h*4)
-	rgbaToPremultipliedBGRA(img, dst)
+	overlay.RGBAToPremultipliedBGRA(img, dst)
 
 	dstPt := winPOINT{X: int32(rect.Left), Y: int32(rect.Top)}
 	srcPt := winPOINT{X: 0, Y: 0}
@@ -160,7 +161,7 @@ func (m *TaskbarOverlayManager) presentLayeredBitmap(hwnd uintptr, rect OverlayR
 	)
 }
 
-func moveLayeredWindow(hwnd uintptr, rect OverlayRect) {
+func moveLayeredWindow(hwnd uintptr, rect overlay.OverlayRect) {
 	dstPt := winPOINT{X: int32(rect.Left), Y: int32(rect.Top)}
 	_, _, _ = procUpdateLayeredWindow.Call(
 		hwnd,
@@ -193,21 +194,21 @@ func isWindowAbove(targetHwnd, refHwnd uintptr) bool {
 	return false
 }
 
-func queryTaskbarGeometry(overlayHwnd uintptr) (tbHwnd uintptr, tbRect, trayRect, monRect OverlayRect, tbMon uintptr, dpi int, autoHidden bool) {
+func queryTaskbarGeometry(overlayHwnd uintptr) (tbHwnd uintptr, tbRect, trayRect, monRect overlay.OverlayRect, tbMon uintptr, dpi int, autoHidden bool) {
 	dpi = 96
 	tbCls, _ := syscall.UTF16PtrFromString("Shell_TrayWnd")
 	tbHwnd, _, _ = procFindWindowW.Call(uintptr(unsafe.Pointer(tbCls)), 0)
 	if tbHwnd != 0 {
 		var r winRECT
 		_, _, _ = procGetWindowRect.Call(tbHwnd, uintptr(unsafe.Pointer(&r)))
-		tbRect = OverlayRect{Left: int(r.Left), Top: int(r.Top), Right: int(r.Right), Bottom: int(r.Bottom)}
+		tbRect = overlay.OverlayRect{Left: int(r.Left), Top: int(r.Top), Right: int(r.Right), Bottom: int(r.Bottom)}
 
 		trayCls, _ := syscall.UTF16PtrFromString("TrayNotifyWnd")
 		trayHwnd, _, _ := procFindWindowExW.Call(tbHwnd, 0, uintptr(unsafe.Pointer(trayCls)), 0)
 		if trayHwnd != 0 {
 			var tr winRECT
 			_, _, _ = procGetWindowRect.Call(trayHwnd, uintptr(unsafe.Pointer(&tr)))
-			trayRect = OverlayRect{Left: int(tr.Left), Top: int(tr.Top), Right: int(tr.Right), Bottom: int(tr.Bottom)}
+			trayRect = overlay.OverlayRect{Left: int(tr.Left), Top: int(tr.Top), Right: int(tr.Right), Bottom: int(tr.Bottom)}
 		}
 
 		if d, _, _ := procGetDpiForWindow.Call(tbHwnd); d >= 96 && d <= 480 {
@@ -217,7 +218,7 @@ func queryTaskbarGeometry(overlayHwnd uintptr) (tbHwnd uintptr, tbRect, trayRect
 		if tbMon != 0 {
 			mi := winMONITORINFO{CbSize: uint32(unsafe.Sizeof(winMONITORINFO{}))}
 			if ok, _, _ := procGetMonitorInfoW.Call(tbMon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-				monRect = OverlayRect{
+				monRect = overlay.OverlayRect{
 					Left:   int(mi.RcMonitor.Left),
 					Top:    int(mi.RcMonitor.Top),
 					Right:  int(mi.RcMonitor.Right),
@@ -232,10 +233,10 @@ func queryTaskbarGeometry(overlayHwnd uintptr) (tbHwnd uintptr, tbRect, trayRect
 	}
 
 	if monRect.Width() == 0 {
-		monRect = OverlayRect{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
+		monRect = overlay.OverlayRect{Left: 0, Top: 0, Right: 1920, Bottom: 1080}
 	}
 	if tbRect.Width() == 0 {
-		tbRect = OverlayRect{Left: monRect.Left, Top: monRect.Bottom - 48, Right: monRect.Right, Bottom: monRect.Bottom}
+		tbRect = overlay.OverlayRect{Left: monRect.Left, Top: monRect.Bottom - 48, Right: monRect.Right, Bottom: monRect.Bottom}
 	}
 
 	abd := winAPPBARDATA{CbSize: uint32(unsafe.Sizeof(winAPPBARDATA{})), HWnd: tbHwnd}
@@ -259,7 +260,7 @@ func isWindowCloaked(hwnd uintptr) bool {
 	return hr == 0 && cloaked != 0
 }
 
-func isFullscreenBlockingMonitor(overlayHwnd, tbHwnd, tbMon uintptr, monRect OverlayRect) bool {
+func isFullscreenBlockingMonitor(overlayHwnd, tbHwnd, tbMon uintptr, monRect overlay.OverlayRect) bool {
 	fg, _, _ := procGetForegroundWindow.Call()
 	if fg == 0 || fg == overlayHwnd || fg == tbHwnd {
 		return false
@@ -347,7 +348,7 @@ func (m *TaskbarOverlayManager) handleMouseLeave(_ uintptr) {
 	m.trackingLeave = false
 	if m.hovered || m.hoverZone.Kind != "" {
 		m.hovered = false
-		m.hoverZone = OverlayHitZone{AISlot: -1}
+		m.hoverZone = overlay.OverlayHitZone{AISlot: -1}
 		if !m.dragging {
 			m.syncWindowOnUIThread(false)
 		}

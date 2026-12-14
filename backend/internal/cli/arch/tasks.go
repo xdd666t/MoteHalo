@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"mote/backend/internal/app/background"
 	"mote/backend/internal/cli/arch/audit"
@@ -64,9 +63,9 @@ func RunArchCheckWithOptions(repoRoot string, opts ArchCheckOptions) int {
 		return 1
 	}
 	if opts.Scope != "" {
-		fmt.Printf("[mote-cli arch check --scope %s] 全部 Go/Web 分层边界、质量棘轮、循环依赖、契约零漂移与作用域越界门禁通过。\n", opts.Scope)
+		fmt.Printf("[mote-cli arch check --scope %s] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、契约零漂移与作用域越界门禁通过。\n", opts.Scope)
 	} else {
-		fmt.Println("[mote-cli arch check] 全部 Go/Web 分层边界、质量棘轮、循环依赖、RPC 契约与 OperationTrace 门禁通过。")
+		fmt.Println("[mote-cli arch check] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、RPC 契约与 OperationTrace 门禁通过。")
 	}
 	return 0
 }
@@ -91,51 +90,9 @@ func collectArchViolations(repoRoot string, opts ArchCheckOptions) []report.Viol
 	for _, msg := range legacy {
 		out = append(out, report.EnrichLegacy(msg))
 	}
-	out = append(out, quality.CheckQualityRatchets(repoRoot)...)
+	out = append(out, quality.CheckQualityGates(repoRoot)...)
 	out = append(out, quality.CheckTestQualityGuardrails(repoRoot)...)
 	return out
-}
-
-// RunTightenQualityRatchet 单向收紧 .arch-quality-baseline.json 与 .arch-line-baseline.json（只减不增，绝不放宽）。
-func RunTightenQualityRatchet(repoRoot string) int {
-	next, legacyWeb, err := quality.TightenAllRatchets(repoRoot)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "[arch tighten-ratchet] %v\n", err)
-		return 1
-	}
-	fmt.Printf(
-		"[arch tighten-ratchet] 已收紧基线: Go长函数=%d, Go深嵌套=%d, Web巨型组件=%d, Web长函数=%d, Web深嵌套=%d, Web强转=%d, 超限目录/包=%d, Web超限文件=%d\n",
-		len(next.GoFuncLineAllowances),
-		len(next.GoNestingAllowances),
-		len(next.WebComponentLineAllowances),
-		len(next.WebFuncLineAllowances),
-		len(next.WebNestingAllowances),
-		len(next.WebAsUnknownAllowances),
-		len(next.PkgBudgetAllowances),
-		legacyWeb,
-	)
-	return 0
-}
-
-// RunCheckRatchetMonotonic 执行基线反放水校验 CLI 入口。
-func RunCheckRatchetMonotonic(repoRoot, baseRef string) int {
-	if strings.TrimSpace(baseRef) == "" {
-		baseRef = "origin/main"
-	}
-	errs, err := quality.CheckRatchetMonotonic(repoRoot, baseRef)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "[arch check-ratchet-monotonic] 执行失败: %v\n", err)
-		return 1
-	}
-	if len(errs) > 0 {
-		fmt.Fprintf(os.Stderr, "[arch check-ratchet-monotonic --base %s] 检测到基线放宽/偷加豁免:\n", baseRef)
-		for _, e := range errs {
-			fmt.Fprintf(os.Stderr, "  - %s\n", e)
-		}
-		return 1
-	}
-	fmt.Printf("[arch check-ratchet-monotonic --base %s] 行数与多维质量棘轮基线严格单调收敛，未发现放宽。\n", baseRef)
-	return 0
 }
 
 // RunAudit 执行原生只读架构热点与腐化体检（园丁清淤，不修改源码、返回码恒为 0）。

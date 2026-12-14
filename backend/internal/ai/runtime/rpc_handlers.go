@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"mote/backend/internal/ai/automation"
+	"mote/backend/internal/ai/automation/tasks"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 )
@@ -115,7 +116,7 @@ func (r *Runtime) registerRefreshAndBatchRPC(reg contract.RPCRegistrar) {
 			visibleKeys = p.PriorityKeys
 		}
 		if visibleKeys != nil {
-			vis, hid := automation.PartitionTargetsByVisibleOrder(allTargets, *visibleKeys)
+			vis, hid := tasks.PartitionTargetsByVisibleOrder(allTargets, *visibleKeys)
 			return map[string]any{"taskId": r.Automation.LaunchPhasedRefresh("refresh_all", vis, hid, force)}, nil
 		}
 		return map[string]any{"taskId": r.Automation.LaunchAsyncRefreshTargets("refresh_all", allTargets, force)}, nil

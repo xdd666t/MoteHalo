@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"mote/backend/internal/core/process/unixparse"
 )
 
 var rePlistBundleID = regexp.MustCompile(`(?s)<key>\s*CFBundleIdentifier\s*</key>\s*<string>\s*([^<\s]+)\s*</string>`)
@@ -79,13 +81,13 @@ func findDarwinBundlePIDs(appBundle string) []uint32 {
 		base := strings.ToLower(filepath.Base(bin))
 		// Electron 通用主二进制名需按 .app/Contents/MacOS/ 路径限定，避免误认其他 Electron 应用。
 		if base != "electron" {
-			want = normalizeUnixImageWantSet([]string{base})
+			want = unixparse.NormalizeImageWantSet([]string{base})
 		}
 	}
-	filters := normalizeUnixPathFilters([]string{bundlePrefix})
+	filters := unixparse.NormalizePathFilters([]string{bundlePrefix})
 	var out []uint32
 	for _, e := range snapshotUnixProcesses() {
-		if matchUnixProcEntry(e, want, filters) {
+		if unixparse.MatchEntry(e, want, filters) {
 			out = append(out, e.PID)
 		}
 	}
@@ -96,7 +98,7 @@ func gracefulQuitUnixPlatform(ctx context.Context, want map[string]struct{}, fil
 	entries := snapshotUnixProcesses()
 	seenBundles := make(map[string]struct{})
 	for _, e := range entries {
-		if !matchUnixProcEntry(e, want, filters) {
+		if !unixparse.MatchEntry(e, want, filters) {
 			continue
 		}
 		bundle := extractDarwinBundlePath(e.Exe)
@@ -135,7 +137,7 @@ func gracefulQuitUnixPlatform(ctx context.Context, want map[string]struct{}, fil
 	return len(collectTargets()) == 0
 }
 
-func snapshotUnixProcesses() []unixProcEntry {
+func snapshotUnixProcesses() []unixparse.Entry {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	outComm, err := exec.CommandContext(ctx, "/bin/ps", "-axo", "pid=,ppid=,comm=").Output()
@@ -143,7 +145,7 @@ func snapshotUnixProcesses() []unixProcEntry {
 		return nil
 	}
 	outArgs, _ := exec.CommandContext(ctx, "/bin/ps", "-axo", "pid=,args=").Output()
-	return parseDarwinPSOutput(string(outComm), string(outArgs))
+	return unixparse.ParseDarwinPSOutput(string(outComm), string(outArgs))
 }
 
 func resolveDarwinBundleBinary(appBundle string) string {
@@ -220,7 +222,7 @@ func appleScriptEscape(s string) string {
 }
 
 func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []string, removeEnv []string) error {
-	script := buildUnixTerminalShellScript(workDir, command, extraEnv, removeEnv)
+	script := unixparse.BuildTerminalShellScript(workDir, command, extraEnv, removeEnv)
 	interactiveScript := script + "; exec ${SHELL:-/bin/zsh}"
 
 	// 优先检测现代 macOS 终端（Ghostty / Warp / WezTerm / Kitty / Alacritty / iTerm2）

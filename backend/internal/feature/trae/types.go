@@ -10,40 +10,50 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/trae/codec"
 )
 
 const (
 	PlatformID    = "trae"
-	VariantCN     = "trae_cn"
-	VariantGlobal = "trae"
-	VariantSoloCN = "trae_solo_cn"
-	VariantSolo   = "trae_solo"
+	VariantCN     = codec.VariantCN
+	VariantGlobal = codec.VariantGlobal
+	VariantSoloCN = codec.VariantSoloCN
+	VariantSolo   = codec.VariantSolo
 	traeBrandSVG  = "M24 20.541H3.428v-3.426H0V3.4h24V20.54zM3.428 17.115h17.144V6.827H3.428v10.288zm8.573-5.196l-2.425 2.424-2.424-2.424 2.424-2.424 2.425 2.424zm6.857-.001l-2.424 2.423-2.425-2.423 2.425-2.425 2.424 2.425z"
 )
 
-var allTraeVariants = []string{VariantCN, VariantGlobal, VariantSoloCN, VariantSolo}
-
-func NormalizeVariant(v string) string {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case VariantGlobal, "global", "intl", "international":
-		return VariantGlobal
-	case VariantSoloCN, "solo_cn", "traesolocn":
-		return VariantSoloCN
-	case VariantSolo, "solo", "traesolo":
-		return VariantSolo
-	default:
-		return VariantCN
-	}
-}
+var (
+	allTraeVariants  = []string{VariantCN, VariantGlobal, VariantSoloCN, VariantSolo}
+	NormalizeVariant = codec.NormalizeVariant
+)
 
 func IsCNVariant(v string) bool {
 	n := NormalizeVariant(v)
 	return n == VariantCN || n == VariantSoloCN
 }
 
-type DeviceKeyPair struct {
-	PrivateKeyPEM string `json:"privateKeyPEM"`
-	PublicKeyPEM  string `json:"publicKeyPEM"`
+type (
+	DeviceKeyPair         = codec.DeviceKeyPair
+	Quota                 = codec.Quota
+	SessionTransferReport = codec.SessionTransferReport
+)
+
+var (
+	traeByteCryptoEncryptV1       = codec.EncryptV1
+	traeByteCryptoDecrypt         = codec.Decrypt
+	encodeTraeCipherJSON          = codec.EncodeCipherJSON
+	generateDeviceKeyPair         = codec.GenerateDeviceKeyPair
+	signDeviceProof               = codec.SignDeviceProof
+	TransferWorkspaceSessionState = codec.TransferWorkspaceSessionState
+	isTraeCreditsBilling          = codec.IsTraeCreditsBilling
+)
+
+func parseTraeQuota(variant string, usageRaw, entRaw, serverRaw map[string]any, fallbackPlan string, fallbackReset int64) *Quota {
+	return codec.ParseTraeQuota(IsCNVariant(variant), usageRaw, entRaw, serverRaw, fallbackPlan, fallbackReset)
+}
+
+func traeAppMatchesVariant(exePath, variant string) bool {
+	return codec.AppMatchesVariant(exePath, NormalizeVariant(variant) == VariantCN)
 }
 
 type CheckinInfo struct {
@@ -76,34 +86,6 @@ type Credentials struct {
 	UsageRaw       string `json:"usageRaw,omitempty"`
 	ServerRaw      string `json:"serverRaw,omitempty"`
 	DeviceKeyPair  string `json:"deviceKeyPair,omitempty"`
-}
-
-type Quota struct {
-	PlanLabel            string  `json:"planLabel"`
-	IdentityStr          string  `json:"identityStr,omitempty"`
-	UsageModel           string  `json:"usageModel"` // credits | fast_request | usd | unknown
-	UsedPercent          int     `json:"usedPercent"`
-	RemainingPercent     int     `json:"remainingPercent"`
-	HasUsage             bool    `json:"hasUsage"`
-	UsageExhausted       bool    `json:"usageExhausted,omitempty"`
-	SpentUSD             float64 `json:"spentUsd,omitempty"`
-	TotalUSD             float64 `json:"totalUsd,omitempty"`
-	BasicQuota           float64 `json:"basicQuota,omitempty"`
-	BasicUsage           float64 `json:"basicUsage,omitempty"`
-	BonusQuota           float64 `json:"bonusQuota,omitempty"`
-	BonusUsage           float64 `json:"bonusUsage,omitempty"`
-	PayAsYouGoOpen       bool    `json:"payAsYouGoOpen,omitempty"`
-	PayAsYouGoUSD        float64 `json:"payAsYouGoUsd,omitempty"`
-	FastRequestUsed      float64 `json:"fastRequestUsed,omitempty"`
-	FastRequestLimit     float64 `json:"fastRequestLimit,omitempty"`
-	FastRequestAvailable float64 `json:"fastRequestAvailable,omitempty"`
-	CreditsUsed          float64 `json:"creditsUsed,omitempty"`
-	CreditsLimit         float64 `json:"creditsLimit,omitempty"`
-	CreditsRemaining     float64 `json:"creditsRemaining,omitempty"`
-	CreditsUnlimited     bool    `json:"creditsUnlimited,omitempty"`
-	NextBillingAt        int64   `json:"nextBillingAt,omitempty"`
-	ResetAt              int64   `json:"resetAt,omitempty"`
-	UpdatedAt            int64   `json:"updatedAt"`
 }
 
 type AutoCheckinConfig struct {

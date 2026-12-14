@@ -2,6 +2,8 @@ package release
 
 import (
 	"mote/backend/internal/cli/cliutil"
+	"mote/backend/internal/cli/release/changelog"
+	"mote/backend/internal/cli/release/pkgbuild"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -34,7 +36,7 @@ func resolveRepoOwnerName(repoRoot, explicitOwner, explicitRepo string) (string,
 	owner := strings.TrimSpace(explicitOwner)
 	repo := strings.TrimSpace(explicitRepo)
 	if owner == "" || repo == "" {
-		if _, gh, err := mygoUpdateConfig(repoRoot); err == nil {
+		if _, gh, err := pkgbuild.MygoUpdateConfig(repoRoot); err == nil {
 			if parts := strings.SplitN(gh, "/", 2); len(parts) == 2 {
 				if owner == "" {
 					owner = parts[0]
@@ -82,15 +84,15 @@ func ShipCloudRelease(repoRoot string, opts ShipCloudReleaseOptions) int {
 	}
 
 	if opts.Bump {
-		if _, code := BumpReleaseVersion(repoRoot, opts.Notes); code != 0 {
+		if _, code := changelog.BumpReleaseVersion(repoRoot, opts.Notes); code != 0 {
 			return code
 		}
 	}
-	if code := ValidateChangelogConsistency(repoRoot); code != 0 {
+	if code := changelog.ValidateChangelogConsistency(repoRoot); code != 0 {
 		return code
 	}
 
-	version, err := ReadVersionName(repoRoot)
+	version, err := changelog.ReadVersionName(repoRoot)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[release ship] %v\n", err)
 		return 1
@@ -187,7 +189,7 @@ type PrepareReleaseOptions struct {
 
 // PrepareReleaseCommand 在 CI Wave-1 校验版本与标签一致性，并幂等创建/复用 Draft Release（若已被本机发版公开则保留非草稿态避免下架）。
 func PrepareReleaseCommand(repoRoot string, opts PrepareReleaseOptions) int {
-	version, err := ReadVersionName(repoRoot)
+	version, err := changelog.ReadVersionName(repoRoot)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[release prepare] %v\n", err)
 		return 1
@@ -203,8 +205,8 @@ func PrepareReleaseCommand(repoRoot string, opts PrepareReleaseOptions) int {
 		fmt.Fprintf(os.Stderr, "[release prepare] Tag %s 与 version.properties (v%s) 不一致，请先执行 changelog bump 并原子推送提交与标签\n", tag, version)
 		return 1
 	}
-	if opts.RequireUpdaterKey && strings.TrimSpace(os.Getenv(mygoUpdateKeyEnv)) == "" {
-		fmt.Fprintf(os.Stderr, "[release prepare] 缺少仓库 Secret %s\n", mygoUpdateKeyEnv)
+	if opts.RequireUpdaterKey && strings.TrimSpace(os.Getenv(pkgbuild.MygoUpdateKeyEnv)) == "" {
+		fmt.Fprintf(os.Stderr, "[release prepare] 缺少仓库 Secret %s\n", pkgbuild.MygoUpdateKeyEnv)
 		return 1
 	}
 
@@ -415,7 +417,7 @@ type AtomicPublishOptions struct {
 func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 	ver := strings.TrimPrefix(strings.TrimSpace(opts.Version), "v")
 	if ver == "" {
-		v, err := ReadVersionName(repoRoot)
+		v, err := changelog.ReadVersionName(repoRoot)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "[release atomic-publish] %v\n", err)
 			return 1
@@ -433,33 +435,51 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 		return 1
 	}
 
+	byName, err := loadReleaseChecksumsByGlob(repoRoot, opts.ChecksumsGlob)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[release atomic-publish] %v\n", err)
+		return 1
+	}
+	if opts.ExpectedCount > 0 && len(byName) < opts.ExpectedCount {
+		fmt.Fprintf(os.Stderr, "[release atomic-publish] 资产数量不足: 仅收集到 %d 份，期望至少 %d 份，拒绝发布残缺版本\n", len(byName), opts.ExpectedCount)
+		return 1
+	}
+	sumsPath, caskPath, err := writeAtomicPublishManifests(outDir, ver, byName)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[release atomic-publish] %v\n", err)
+		return 1
+	}
+	fmt.Printf("[release atomic-publish] 已零下载汇总 %d 份三端制品 SHA-256 并生成 SHA256SUMS.txt + mote.rb -> %s\n", len(byName), outDir)
+
+	if !opts.Publish || opts.DryRun {
+		return 0
+	}
+	return publishAtomicReleaseFiles(repoRoot, opts, len(byName), sumsPath, caskPath)
+}
+
+func loadReleaseChecksumsByGlob(repoRoot, checksumsGlob string) (map[string]ReleaseAssetChecksum, error) {
 	var patterns []string
-	for _, p := range strings.Split(opts.ChecksumsGlob, ",") {
+	for _, p := range strings.Split(checksumsGlob, ",") {
 		if trimmed := strings.TrimSpace(p); trimmed != "" {
 			patterns = append(patterns, trimmed)
 		}
 	}
 	jsonFiles, err := expandAssetPatterns(repoRoot, patterns)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] %v\n", err)
-		return 1
+		return nil, err
 	}
 	if len(jsonFiles) == 0 {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 未找到任何校验清单 JSON (%s)\n", opts.ChecksumsGlob)
-		return 1
+		return nil, fmt.Errorf("未找到任何校验清单 JSON (%s)", checksumsGlob)
 	}
-
 	byName := make(map[string]ReleaseAssetChecksum)
 	for _, jf := range jsonFiles {
 		raw, rErr := os.ReadFile(jf)
 		if rErr != nil {
-			fmt.Fprintf(os.Stderr, "[release atomic-publish] 读取 %s 失败: %v\n", jf, rErr)
-			return 1
+			return nil, fmt.Errorf("读取 %s 失败: %w", jf, rErr)
 		}
 		var recs []ReleaseAssetChecksum
 		if uErr := json.Unmarshal(raw, &recs); uErr != nil {
-			fmt.Fprintf(os.Stderr, "[release atomic-publish] 解析 %s 失败: %v\n", jf, uErr)
-			return 1
+			return nil, fmt.Errorf("解析 %s 失败: %w", jf, uErr)
 		}
 		for _, rec := range recs {
 			if rec.Name == "" || rec.SHA256 == "" || isReleaseManifestAsset(rec.Name) {
@@ -468,12 +488,10 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 			byName[rec.Name] = rec
 		}
 	}
+	return byName, nil
+}
 
-	if opts.ExpectedCount > 0 && len(byName) < opts.ExpectedCount {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 资产数量不足: 仅收集到 %d 份，期望至少 %d 份，拒绝发布残缺版本\n", len(byName), opts.ExpectedCount)
-		return 1
-	}
-
+func writeAtomicPublishManifests(outDir, ver string, byName map[string]ReleaseAssetChecksum) (string, string, error) {
 	names := make([]string, 0, len(byName))
 	for n := range byName {
 		names = append(names, n)
@@ -484,28 +502,26 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 	var arm64SHA, amd64SHA string
 	for _, n := range names {
 		rec := byName[n]
-		lines = append(lines, fmt.Sprintf("%s  %s", strings.ToLower(rec.SHA256), rec.Name))
+		sumLower := strings.ToLower(rec.SHA256)
+		lines = append(lines, fmt.Sprintf("%s  %s", sumLower, rec.Name))
 		if strings.HasSuffix(rec.Name, "-darwin-arm64.dmg") {
-			arm64SHA = strings.ToLower(rec.SHA256)
+			arm64SHA = sumLower
 		} else if strings.HasSuffix(rec.Name, "-darwin-amd64.dmg") {
-			amd64SHA = strings.ToLower(rec.SHA256)
+			amd64SHA = sumLower
 		}
 	}
 	sumsPath := filepath.Join(outDir, "SHA256SUMS.txt")
 	if err := os.WriteFile(sumsPath, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 写入 SHA256SUMS.txt 失败: %v\n", err)
-		return 1
+		return "", "", fmt.Errorf("写入 SHA256SUMS.txt 失败: %w", err)
 	}
 	caskPath := filepath.Join(outDir, "mote.rb")
-	if err := os.WriteFile(caskPath, []byte(renderHomebrewCask(ver, arm64SHA, amd64SHA)), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 写入 mote.rb 失败: %v\n", err)
-		return 1
+	if err := os.WriteFile(caskPath, []byte(pkgbuild.RenderHomebrewCask(ver, arm64SHA, amd64SHA)), 0o644); err != nil {
+		return "", "", fmt.Errorf("写入 mote.rb 失败: %w", err)
 	}
-	fmt.Printf("[release atomic-publish] 已零下载汇总 %d 份三端制品 SHA-256 并生成 SHA256SUMS.txt + mote.rb -> %s\n", len(names), outDir)
+	return sumsPath, caskPath, nil
+}
 
-	if !opts.Publish || opts.DryRun {
-		return 0
-	}
+func publishAtomicReleaseFiles(repoRoot string, opts AtomicPublishOptions, assetCount int, sumsPath, caskPath string) int {
 	if opts.ReleaseID <= 0 || strings.TrimSpace(opts.UploadURL) == "" {
 		fmt.Fprintln(os.Stderr, "[release atomic-publish] --publish 缺少 --release-id 或 --upload-url")
 		return 1
@@ -516,7 +532,6 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 		fmt.Fprintln(os.Stderr, "[release atomic-publish] 缺少 GITHUB_TOKEN 凭据")
 		return 1
 	}
-
 	toUpload := []string{sumsPath, caskPath}
 	if mDir := strings.TrimSpace(opts.ManifestDir); mDir != "" {
 		if !filepath.IsAbs(mDir) {
@@ -527,22 +542,20 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 			toUpload = append(toUpload, mFiles...)
 		}
 	}
-
 	apiClient, uploadClient := newGitHubHTTPClients()
 	if err := uploadGitHubReleaseAssetsConcurrent(apiClient, uploadClient, owner, repo, opts.ReleaseID, opts.UploadURL, token, toUpload, true, 4); err != nil {
 		fmt.Fprintf(os.Stderr, "[release atomic-publish] 上传最终清单失败: %v\n", err)
 		return 1
 	}
-
-	if !opts.KeepDraft {
-		pubResp, pubErr := publishGitHubRelease(apiClient, owner, repo, token, opts.ReleaseID, opts.Prerelease)
-		if pubErr != nil {
-			fmt.Fprintf(os.Stderr, "[release atomic-publish] 原子转正 Draft Release 失败: %v\n", pubErr)
-			return 1
-		}
-		fmt.Printf("[release atomic-publish] 原子发布成功 (%d 份三端制品 + %d 份清单): %s\n", len(names), len(toUpload), pubResp.HTMLURL)
-	} else {
+	if opts.KeepDraft {
 		fmt.Printf("[release atomic-publish] 已按要求保持 Draft 态（%d 份清单上传完毕）\n", len(toUpload))
+		return 0
 	}
+	pubResp, pubErr := publishGitHubRelease(apiClient, owner, repo, token, opts.ReleaseID, opts.Prerelease)
+	if pubErr != nil {
+		fmt.Fprintf(os.Stderr, "[release atomic-publish] 原子转正 Draft Release 失败: %v\n", pubErr)
+		return 1
+	}
+	fmt.Printf("[release atomic-publish] 原子发布成功 (%d 份三端制品 + %d 份清单): %s\n", assetCount, len(toUpload), pubResp.HTMLURL)
 	return 0
 }

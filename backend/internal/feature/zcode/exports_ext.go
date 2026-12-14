@@ -257,45 +257,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (i
 	if trimmed == "" {
 		return 0, 0, errors.New("请粘贴 ZCode 导出 JSON、credentials.json 或 config.json")
 	}
-	var cmds []spi.UpsertAccountCmd
-	var root any
-	if err := json.Unmarshal([]byte(trimmed), &root); err == nil {
-		switch v := root.(type) {
-		case []any:
-			for _, it := range v {
-				if m, ok := it.(map[string]any); ok {
-					if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
-						cmds = append(cmds, cmd)
-					}
-				}
-			}
-		case map[string]any:
-			if arr, ok := v["accounts"].([]any); ok {
-				for _, it := range arr {
-					if m, ok := it.(map[string]any); ok {
-						if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
-							cmds = append(cmds, cmd)
-						}
-					}
-				}
-			} else if _, hasJWT := v[zcodeJWTKey]; hasJWT {
-				if pl, creds, err := p.readAccountFromCredentialsMap(v, p.defaultV2Dir(), p.defaultSettingsPath()); err == nil {
-					identity := spi.NonEmptyOr(pl.Email, spi.NonEmptyOr(pl.DisplayName, pl.UserID))
-					cmds = append(cmds, spi.UpsertAccountCmd{
-						ID:                zcodeAccountID(pl.Provider, pl.UserID, identity),
-						Platform:          PlatformID,
-						PartitionKey:      pl.Provider,
-						Identity:          spi.NonEmptyOr(identity, pl.Provider+"_import"),
-						DisplayName:       spi.NonEmptyOr(pl.DisplayName, identity),
-						CredentialsSealed: p.sealCredentials(creds),
-						Payload:           hostenv.MustMarshalJSON(pl),
-					})
-				}
-			} else if cmd, claimed, _ := p.ClaimImportItem(v, PlatformID); claimed {
-				cmds = append(cmds, cmd)
-			}
-		}
-	}
+	cmds := p.parseZCodeImportCmds(trimmed)
 	if len(cmds) == 0 {
 		return 0, 0, errors.New("未识别到可导入的 ZCode 账号（支持 Cockpit JSON、credentials.json 或带 zcode_jwt_token + access_token 的对象）")
 	}
@@ -319,4 +281,58 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (i
 		}
 	}
 	return added, updated, nil
+}
+
+func (p *Plugin) parseZCodeImportCmds(trimmed string) []spi.UpsertAccountCmd {
+	var root any
+	if err := json.Unmarshal([]byte(trimmed), &root); err != nil {
+		return nil
+	}
+	switch v := root.(type) {
+	case []any:
+		return p.claimZCodeImportSlice(v)
+	case map[string]any:
+		return p.claimZCodeImportObject(v)
+	}
+	return nil
+}
+
+func (p *Plugin) claimZCodeImportSlice(items []any) []spi.UpsertAccountCmd {
+	var cmds []spi.UpsertAccountCmd
+	for _, it := range items {
+		m, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
+			cmds = append(cmds, cmd)
+		}
+	}
+	return cmds
+}
+
+func (p *Plugin) claimZCodeImportObject(v map[string]any) []spi.UpsertAccountCmd {
+	if arr, ok := v["accounts"].([]any); ok {
+		return p.claimZCodeImportSlice(arr)
+	}
+	if _, hasJWT := v[zcodeJWTKey]; hasJWT {
+		pl, creds, err := p.readAccountFromCredentialsMap(v, p.defaultV2Dir(), p.defaultSettingsPath())
+		if err != nil {
+			return nil
+		}
+		identity := spi.NonEmptyOr(pl.Email, spi.NonEmptyOr(pl.DisplayName, pl.UserID))
+		return []spi.UpsertAccountCmd{{
+			ID:                zcodeAccountID(pl.Provider, pl.UserID, identity),
+			Platform:          PlatformID,
+			PartitionKey:      pl.Provider,
+			Identity:          spi.NonEmptyOr(identity, pl.Provider+"_import"),
+			DisplayName:       spi.NonEmptyOr(pl.DisplayName, identity),
+			CredentialsSealed: p.sealCredentials(creds),
+			Payload:           hostenv.MustMarshalJSON(pl),
+		}}
+	}
+	if cmd, claimed, _ := p.ClaimImportItem(v, PlatformID); claimed {
+		return []spi.UpsertAccountCmd{cmd}
+	}
+	return nil
 }

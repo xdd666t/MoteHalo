@@ -8,13 +8,19 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/core/contract"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/degrade"
+	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/reset"
+	"mote/backend/internal/feature/codex/rollout"
+	"mote/backend/internal/feature/codex/telemetry"
+	"mote/backend/internal/feature/codex/wakeup"
 )
 
 // Plugin 是 Codex 平台的自治后端实现，实现全部必需与适用扩展 SPI。
@@ -27,11 +33,16 @@ type Plugin struct {
 	ResponsesURL     string
 	OAuthClientID    string
 
-	wakeupState
-	codexOAuthState
-	codexCLIState
-	codexDegradeState
-	codexUsageState
+	*wakeup.Manager
+	*degrade.Engine
+	*rollout.TaskResumer
+	embeddedTelemetry
+	embeddedReset
+
+	oauthDiscoveryMu sync.Mutex
+	discoveredID     string
+	oauthMu          sync.Mutex
+	pending          *pendingOAuth
 }
 
 var (
@@ -55,32 +66,131 @@ var (
 	_ spi.SettingsCapable           = (*Plugin)(nil)
 	_ spi.CustomRPCCapable          = (*Plugin)(nil)
 	_ spi.TokenKeepaliveCapable     = (*Plugin)(nil)
+	_ spi.WakeupCapable             = (*Plugin)(nil)
 )
 
 func New() *Plugin {
-	return &Plugin{
+	p := &Plugin{
 		UsageURL:         "https://chatgpt.com/backend-api/wham/usage",
 		AuthBaseURL:      "https://auth.openai.com",
 		CheckURL:         "https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27",
 		SubscriptionsURL: "https://chatgpt.com/backend-api/subscriptions",
-		ResponsesURL:     DefaultResponsesURL,
-		reconciles:       make(map[string]usage.LiveReconcileRecord),
+		ResponsesURL:     proto.DefaultResponsesURL,
+	}
+	p.Manager = wakeup.NewManager(p.wakeupDeps())
+	p.Engine = degrade.NewEngine(p.degradeDeps())
+	p.TaskResumer = rollout.NewTaskResumer(p.resumeDeps())
+	p.EngineTelemetryInit()
+	p.ResetEngineInit()
+	return p
+}
+
+func (p *Plugin) EngineTelemetryInit() {
+	if p.Telemetry() == nil {
+		p.telemetrySet(telemetry.NewEngine(p.telemetryDeps()))
 	}
 }
 
+func (p *Plugin) ResetEngineInit() {
+	if p.Reset() == nil {
+		p.resetSet(reset.NewEngine(p.resetDeps()))
+	}
+}
+
+func (p *Plugin) Telemetry() *telemetry.Engine { return p.telemetryEngine() }
+func (p *Plugin) Reset() *reset.Engine         { return p.resetEngine() }
+
 func (p *Plugin) Init(svc spi.RuntimeServices) {
 	p.svc = svc
-	cacheDir := ""
-	if svc.Host != nil {
-		if svc.Host.Paths().DataDir != "" {
-			cacheDir = filepath.Join(svc.Host.Paths().DataDir, "ai_usage", PlatformID)
-		}
-		p.liveLog = usage.NewLiveQuotaDebugLogger(svc.Host.Paths(), svc.Host.Logger())
+	if p.Manager == nil {
+		p.Manager = wakeup.NewManager(p.wakeupDeps())
+	} else {
+		p.Manager.UpdateDeps(p.wakeupDeps())
 	}
-	p.scanner = newRolloutScanner(cacheDir)
-	p.calibrator = usage.NewQuotaCalibrator(cacheDir)
-	if p.reconciles == nil {
-		p.reconciles = make(map[string]usage.LiveReconcileRecord)
+	if p.Engine == nil {
+		p.Engine = degrade.NewEngine(p.degradeDeps())
+	} else {
+		p.Engine.UpdateDeps(p.degradeDeps())
+	}
+	if p.TaskResumer == nil {
+		p.TaskResumer = rollout.NewTaskResumer(p.resumeDeps())
+	} else {
+		p.TaskResumer.UpdateDeps(p.resumeDeps())
+	}
+	if p.Telemetry() == nil {
+		p.telemetrySet(telemetry.NewEngine(p.telemetryDeps()))
+	}
+	p.Telemetry().Init(p.telemetryDeps())
+	if p.Reset() == nil {
+		p.resetSet(reset.NewEngine(p.resetDeps()))
+	} else {
+		p.Reset().UpdateDeps(p.resetDeps())
+	}
+}
+
+func (p *Plugin) wakeupDeps() wakeup.Deps {
+	return wakeup.Deps{
+		Svc:                 p.svc,
+		ResponsesURL:        func() string { return p.ResponsesURL },
+		FallbackCLIRunner: func() wakeup.CodexCLIRunnerFunc {
+			if p.DegradeCLIRunner != nil {
+				return func(ctx context.Context, binary string, args []string, workDir string, extraEnv, removeEnv []string) (process.CaptureResult, error) {
+					return p.DegradeCLIRunner(ctx, binary, args, workDir, nil, extraEnv, removeEnv)
+				}
+			}
+			return nil
+		},
+		SyncFromLocal:       p.syncAccountFromLocalAuthority,
+		IsUsedByClient:      p.isUsedByRunningClient,
+		OpenCredentials:     p.openCredentials,
+		SealCredentials:     p.sealCredentials,
+		RefreshToken:        p.refreshTokenProto,
+		PersistRotatedCreds: p.persistRotatedCredentialsIfCurrent,
+		WriteBackLocalIdle:  p.writeBackLocalAuthIfMatchingAndIdle,
+		RecordAuthError:     p.recordAuthError,
+		ReconcileWriteback:  p.ReconcileInstanceWriteback,
+		RefreshAccount:      p.RefreshAccount,
+	}
+}
+
+func (p *Plugin) degradeDeps() degrade.Deps {
+	return degrade.Deps{
+		Svc:                p.svc,
+		DetectCLI:          p.DetectCodexCLI,
+		SyncFromLocal:      p.syncAccountFromLocalAuthority,
+		OpenCredentials:    p.openCredentials,
+		ReconcileWriteback: p.ReconcileInstanceWriteback,
+		RefreshAccount:     p.RefreshAccount,
+	}
+}
+
+func (p *Plugin) resumeDeps() rollout.ResumeDeps {
+	return rollout.ResumeDeps{
+		Svc:       p.svc,
+		DetectCLI: p.DetectCodexCLI,
+	}
+}
+
+func (p *Plugin) telemetryDeps() telemetry.Deps {
+	return telemetry.Deps{
+		Svc:               p.svc,
+		CodexHomeDir:      p.codexHomeDir,
+		LoadSettings:      p.loadSettings,
+		Descriptor:        p.Descriptor,
+		OpenCredentials:   p.openCredentials,
+		SealCredentials:   p.sealCredentials,
+		ResolveExecutable: p.ResolveExecutable,
+		ProjectAccount:    p.ProjectAccount,
+		RefreshToken:      p.refreshTokenProto,
+		RecordAuthError:   p.recordAuthError,
+	}
+}
+
+func (p *Plugin) resetDeps() reset.Deps {
+	return reset.Deps{
+		Svc:              p.svc,
+		OpenCredentials:  p.openCredentials,
+		ApplyAuthHeaders: p.applyAuthHeaders,
 	}
 }
 
@@ -96,7 +206,7 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		{Method: "codex.cancelCliInstall", ReqTS: "Record<string, never>", RespTS: "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"},
 		{Method: "codex.wakeupAccounts", ReqTS: "{ accountIds: string[]; engine?: \"cli\" | \"api\"; prompt?: string; model?: string; reasoningEffort?: string; refreshAfter?: boolean }", RespTS: "{ total: number; successCount: number; failureCount: number; cancelled?: boolean; engine: \"cli\" | \"api\"; model: string; prompt: string; durationMs: number; records: Array<{ accountId: string; email: string; workspaceName?: string; engine: \"cli\" | \"api\"; success: boolean; httpStatus?: number; model: string; reasoningEffort: string; reply?: string; error?: string; quotaRefreshError?: string; durationMs: number }> }"},
 		{Method: "codex.cancelWakeup", ReqTS: "Record<string, never>", RespTS: "{ cancelled: boolean }"},
-	}, degradeRPCSchemas()...)
+	}, degrade.RPCSchemas()...)
 
 	return contract.FeatureContract{
 		ID:               PlatformID,
@@ -106,7 +216,7 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		TraceConstPrefix: "CODEX",
 		Trace: &contract.TraceNamespace{
 			Prefix: "codex",
-			Defaults: mergeDegradeTraceDefaults(map[string]string{
+			Defaults: degrade.MergeTraceDefaults(map[string]string{
 				"codex.wakeup_engine":           WakeupEngineCLI,
 				"codex.wakeup_model":            DefaultWakeupModel,
 				"codex.wakeup_reasoning_effort": DefaultWakeupReasoningEffort,
@@ -118,25 +228,7 @@ func (p *Plugin) Contract() contract.FeatureContract {
 }
 
 func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
-	reg.Register("codex.consumeResetCredit", p.consumeResetCredit)
-	reg.Register("codex.cachedResetTimes", func(ctx context.Context, raw json.RawMessage) (any, error) {
-		in, err := contract.DecodeParams[struct {
-			AccountID string `json:"accountId"`
-		}](raw)
-		if err != nil {
-			return nil, err
-		}
-		return p.cachedResetTimes(ctx, strings.TrimSpace(in.AccountID))
-	})
-	reg.Register("codex.getResetCreditTimes", func(ctx context.Context, raw json.RawMessage) (any, error) {
-		in, err := contract.DecodeParams[struct {
-			AccountID string `json:"accountId"`
-		}](raw)
-		if err != nil {
-			return nil, err
-		}
-		return p.getResetCreditTimes(ctx, strings.TrimSpace(in.AccountID))
-	})
+	p.Reset().RegisterRPC(reg)
 	reg.Register("codex.upsertApiKey", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		in, err := contract.DecodeParams[APIKeyInput](raw)
 		if err != nil {
@@ -170,7 +262,7 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 	reg.Register("codex.cancelWakeup", func(_ context.Context, _ json.RawMessage) (any, error) {
 		return map[string]any{"cancelled": p.CancelWakeup()}, nil
 	})
-	p.registerDegradeRPC(reg)
+	p.Engine.RegisterRPC(reg)
 }
 
 func (p *Plugin) UpsertAPIKey(ctx context.Context, in APIKeyInput) (spi.StoredAccount, error) {
@@ -184,25 +276,21 @@ func (p *Plugin) UpsertAPIKey(ctx context.Context, in APIKeyInput) (spi.StoredAc
 			existing = &acc
 		}
 	}
-
 	var pl Payload
 	var creds Credentials
 	if existing != nil {
-		pl = decodePayload(*existing)
+		pl = proto.DecodePayload(*existing)
 		if m := hostenv.UnsealJSONMap(p.svc.Host, existing.CredentialsSealed); m != nil {
 			creds.APIKey = hostenv.FirstString(m, "apiKey")
 		}
 	}
-	pl.AuthMode = "apikey"
-	pl.PlanType = "API_KEY"
-	pl.APIBaseURL = strings.TrimSpace(in.BaseURL)
-	pl.APIModel = strings.TrimSpace(in.Model)
+	pl.AuthMode, pl.PlanType = "apikey", "API_KEY"
+	pl.APIBaseURL, pl.APIModel = strings.TrimSpace(in.BaseURL), strings.TrimSpace(in.Model)
 	if rawKey != "" {
 		creds.APIKey = rawKey
 		pl.APIKeyMasked = spi.MaskSecret(rawKey)
 	}
 	sealed := hostenv.SealJSONMap(p.svc.Host, map[string]any{"apiKey": creds.APIKey})
-
 	label := strings.TrimSpace(in.Name)
 	if label == "" {
 		if existing != nil && existing.DisplayName != "" {
@@ -211,19 +299,11 @@ func (p *Plugin) UpsertAPIKey(ctx context.Context, in APIKeyInput) (spi.StoredAc
 			label = "API Key (" + pl.APIKeyMasked + ")"
 		}
 	}
-	id := strings.TrimSpace(in.ID)
-	if id == "" {
-		id = spi.StableID("codex_key", rawKey)
-	}
+	id := spi.NonEmptyOr(strings.TrimSpace(in.ID), spi.StableID("codex_key", rawKey))
 	acc, _, err := p.svc.Store.UpsertAccount(ctx, spi.UpsertAccountCmd{
-		ID:                id,
-		Platform:          PlatformID,
-		Identity:          label,
-		DisplayName:       label,
-		Notes:             strings.TrimSpace(in.Notes),
-		CredentialsSealed: sealed,
-		Payload:           hostenv.MustMarshalJSON(pl),
-		MarkUsed:          true,
+		ID: id, Platform: PlatformID, Identity: label, DisplayName: label,
+		Notes: strings.TrimSpace(in.Notes), CredentialsSealed: sealed,
+		Payload: hostenv.MustMarshalJSON(pl), MarkUsed: true,
 	})
 	return acc, err
 }
@@ -234,7 +314,6 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 		custom = strings.TrimSpace(customPaths[PlatformID])
 	}
 	launcher := p.svc.Host.Launcher()
-	// 新版商店包的桌面入口为 ChatGPT.exe，同目录的 Codex.exe 启动多开时会直接退出。
 	storeInfo, hasStore := launcher.DetectStoreApp(
 		[]string{"OpenAI.Codex", "OpenAI.ChatGPT"},
 		[]string{"Codex"},
@@ -255,10 +334,8 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 	}
 	if p.svc.Host != nil && runtime.GOOS != "windows" {
 		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(),
-			p.svc.Host.IsolatedHost(),
-			[]string{"Codex.app", "ChatGPT.app"},
-			[]string{"codex"},
+			p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(),
+			[]string{"Codex.app", "ChatGPT.app"}, []string{"codex"},
 			[]string{"/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/usr/bin/codex"},
 		); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
@@ -276,8 +353,7 @@ func (p *Plugin) candidateExePaths() []string {
 	if runtime.GOOS != "windows" {
 		return nil
 	}
-	local := p.svc.Host.LocalAppDir()
-	appData := p.svc.Host.AppDataDir()
+	local, appData := p.svc.Host.LocalAppDir(), p.svc.Host.AppDataDir()
 	return []string{
 		filepath.Join(local, "Programs", "Codex", "Codex.exe"),
 		filepath.Join(local, "Codex", "Codex.exe"),
@@ -286,7 +362,7 @@ func (p *Plugin) candidateExePaths() []string {
 }
 
 func (p *Plugin) StopClient(ctx context.Context, _ string) error {
-	return p.svc.Host.Launcher().StopProcessTree(ctx, codexProcessNames(), codexMacAppPathFilters(), 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, proto.ProcessNames(), proto.MacAppPathFilters(), 6*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
@@ -312,27 +388,20 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	exeTarget := p.ResolveExecutable(gs.CustomClientPaths)
 	hasCred, credPath := p.detectLocalCredential()
-	running := p.svc.Host.Launcher().IsAnyMatchingRunning(codexProcessNames(), codexMacAppPathFilters())
+	running := p.svc.Host.Launcher().IsAnyMatchingRunning(proto.ProcessNames(), proto.MacAppPathFilters())
 
 	st := spi.ClientStatus{
-		Platform:         PlatformID,
-		DisplayName:      "Codex",
-		Detected:         hasCred || exeTarget.InstallKind != "none",
-		Running:          running,
-		CredentialPath:   credPath,
-		ClientExePath:    exeTarget.ExePath,
-		ClientExeExists:  exeTarget.InstallKind != "none",
-		InstallKind:      exeTarget.InstallKind,
-		StoreAppID:       exeTarget.StoreAppID,
-		InstalledVersion: exeTarget.Version,
+		Platform: PlatformID, DisplayName: "Codex",
+		Detected: hasCred || exeTarget.InstallKind != "none", Running: running,
+		CredentialPath: credPath, ClientExePath: exeTarget.ExePath,
+		ClientExeExists: exeTarget.InstallKind != "none", InstallKind: exeTarget.InstallKind,
+		StoreAppID: exeTarget.StoreAppID, InstalledVersion: exeTarget.Version,
 	}
 
 	matchedID := ""
 	if raw, err := p.readLocalAuthRaw(); err == nil && len(raw) > 0 {
 		for _, a := range accs {
-			pl := decodePayload(a)
-			creds := p.openCredentials(a)
-			if rawMatchesAccount(raw, a, pl, creds) {
+			if proto.RawMatchesAccount(raw, a, proto.DecodePayload(a), p.openCredentials(a)) {
 				matchedID = a.ID
 				st.ActiveAccountID = a.ID
 				st.ActiveLabel = spi.NonEmptyOr(a.Identity, a.DisplayName)
@@ -353,169 +422,10 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 	return st, matchedID
 }
 
-func (p *Plugin) ImportAliases() []string {
-	return []string{PlatformID, "openai"}
-}
-
-func (p *Plugin) CockpitGroupConfigKeys() []string {
-	return []string{"codex_account_groups"}
-}
-
+func (p *Plugin) ImportAliases() []string          { return []string{PlatformID, "openai"} }
+func (p *Plugin) CockpitGroupConfigKeys() []string { return []string{"codex_account_groups"} }
 func (p *Plugin) DedupeImportKey(cmd spi.UpsertAccountCmd) string {
 	return strings.ToLower(cmd.ID)
-}
-
-// ClaimImportItem 认领外部导出（cockpit-tools ZIP/JSON / OpenAI auth.json / 裸 sk- API Key）。
-func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAccountCmd, bool, error) {
-	hintLow := strings.ToLower(strings.TrimSpace(hint))
-	isCodexHint := hintLow == PlatformID || strings.Contains(hintLow, "codex") || strings.Contains(hintLow, "openai")
-	if rawTok := hostenv.FirstString(raw, "raw_token"); rawTok != "" {
-		if strings.HasPrefix(rawTok, "sk-") {
-			raw = map[string]any{"auth_mode": "apikey", "OPENAI_API_KEY": rawTok}
-		} else if hostenv.DecodeJWTPayload(rawTok) != nil {
-			raw = map[string]any{"access_token": rawTok}
-		} else if isCodexHint {
-			raw = map[string]any{"refresh_token": rawTok}
-		}
-	}
-	if hintLow != "" && !isCodexHint {
-		if _, hasOpenAI := raw["OPENAI_API_KEY"]; !hasOpenAI && hostenv.FirstString(raw, "chatgpt_account_id", "id_token") == "" {
-			return spi.UpsertAccountCmd{}, false, nil
-		}
-	}
-	tags := hostenv.ExtractStringSlice(raw, "tags")
-	notes := hostenv.FirstString(raw, "account_note", "notes", "note")
-	authMode := strings.ToLower(hostenv.FirstString(raw, "auth_mode", "authMode"))
-	if apiKey := hostenv.FirstString(raw, "OPENAI_API_KEY", "openai_api_key", "api_key", "apiKey"); apiKey != "" && (strings.HasPrefix(apiKey, "sk-") || authMode == "apikey") {
-		name := hostenv.FirstString(raw, "account_name", "displayName", "name", "label", "email")
-		if name == "" {
-			name = "API Key (" + spi.MaskSecret(apiKey) + ")"
-		}
-		pl := Payload{
-			AuthMode: "apikey", PlanType: "API_KEY",
-			APIBaseURL:   hostenv.FirstString(raw, "api_base_url", "base_url", "baseUrl", "apiBaseUrl"),
-			APIModel:     hostenv.FirstString(raw, "model", "apiModel"),
-			APIKeyMasked: spi.MaskSecret(apiKey),
-		}
-		return spi.UpsertAccountCmd{
-			ID: spi.StableID("codex_key", apiKey), Platform: PlatformID, Identity: name, DisplayName: name,
-			Tags: tags, Notes: notes,
-			CredentialsSealed: hostenv.SealJSONMap(p.svc.Host, map[string]any{"apiKey": apiKey}),
-			Payload:           hostenv.MustMarshalJSON(pl),
-			ImportRefKeys:     []string{strings.ToLower(name)},
-		}, true, nil
-	}
-
-	tokMap, _ := raw["tokens"].(map[string]any)
-	access := hostenv.FirstString(raw, "access_token", "accessToken", "personal_access_token")
-	refresh := hostenv.FirstString(raw, "refresh_token", "refreshToken")
-	idTok := hostenv.FirstString(raw, "id_token", "idToken")
-	accHint := hostenv.FirstString(raw, "account_id", "accountId", "chatgpt_account_id")
-	if tokMap != nil {
-		access = spi.NonEmptyOr(access, hostenv.FirstString(tokMap, "access_token", "accessToken"))
-		refresh = spi.NonEmptyOr(refresh, hostenv.FirstString(tokMap, "refresh_token", "refreshToken"))
-		idTok = spi.NonEmptyOr(idTok, hostenv.FirstString(tokMap, "id_token", "idToken"))
-		accHint = spi.NonEmptyOr(accHint, hostenv.FirstString(tokMap, "account_id", "accountId", "chatgpt_account_id"))
-	}
-	if access == "" && refresh == "" {
-		return spi.UpsertAccountCmd{}, false, nil
-	}
-	ident := ExtractIdentity(idTok, access)
-	accID := spi.NonEmptyOr(accHint, ident.AccountID)
-	orgID := spi.NonEmptyOr(hostenv.FirstString(raw, "organization_id", "organizationId"), ident.OrganizationID)
-	userID := spi.NonEmptyOr(hostenv.FirstString(raw, "user_id", "userId"), ident.UserID)
-	if !isCodexHint && ident.AccountID == "" && idTok == "" && authMode != "chatgpt" && raw["tokens"] == nil && raw["plan_type"] == nil {
-		return spi.UpsertAccountCmd{}, false, nil
-	}
-	email := strings.ToLower(spi.NonEmptyOr(hostenv.FirstString(raw, "email"), ident.Email))
-	if email == "" {
-		email = spi.NonEmptyOr(accID, spi.StableID("codex", spi.NonEmptyOr(access, refresh)))
-	}
-	tokGen, _ := hostenv.JSONInt64Field(raw, "token_generation", "tokenGeneration")
-	tokUpdated, _ := hostenv.JSONInt64Field(raw, "token_updated_at", "tokenUpdatedAt")
-	if tokUpdated == 0 {
-		tokUpdated = time.Now().Unix()
-	}
-	pl := Payload{
-		AuthMode:                "oauth",
-		UserID:                  userID,
-		PlanType:                spi.NonEmptyOr(hostenv.FirstString(raw, "plan_type", "planType"), ident.PlanType),
-		AccountID:               accID,
-		OrganizationID:          orgID,
-		AccountName:             hostenv.FirstString(raw, "account_name", "accountName"),
-		AccountStructure:        hostenv.FirstString(raw, "account_structure", "accountStructure"),
-		SubscriptionActiveUntil: spi.NonEmptyOr(hostenv.FirstString(raw, "subscription_active_until", "subscriptionActiveUntil"), ident.SubscriptionActiveUntil),
-		TokenGeneration:         tokGen,
-		TokenUpdatedAt:          tokUpdated,
-	}
-	var quotaRaw json.RawMessage
-	if q := parseImportedCodexQuota(raw["quota"]); q != nil {
-		quotaRaw = hostenv.MustMarshalJSON(q)
-	}
-	var refs []string
-	for _, r := range []string{email, accID, userID, hostenv.FirstString(raw, "id")} {
-		if r != "" {
-			refs = append(refs, strings.ToLower(r))
-		}
-	}
-	creds := map[string]any{"accessToken": access, "refreshToken": refresh, "idToken": idTok}
-	return spi.UpsertAccountCmd{
-		ID:                spi.StableID("codex", email+"|"+accID+"|"+orgID),
-		Platform:          PlatformID,
-		Identity:          email,
-		DisplayName:       hostenv.FirstString(raw, "account_name", "displayName", "name"),
-		Tags:              tags,
-		Notes:             notes,
-		CredentialsSealed: hostenv.SealJSONMap(p.svc.Host, creds),
-		Payload:           hostenv.MustMarshalJSON(pl),
-		Quota:             quotaRaw,
-		ImportRefKeys:     refs,
-	}, true, nil
-}
-
-func parseImportedCodexQuota(raw any) *Quota {
-	m, ok := raw.(map[string]any)
-	if !ok || len(m) == 0 {
-		return nil
-	}
-	q := &Quota{UpdatedAt: time.Now().UnixMilli()}
-	if v, ok := hostenv.JSONInt64Field(m, "hourly_percentage", "hourlyPercentage"); ok {
-		q.HourlyPercentage = hostenv.ClampQuotaInt(int(v))
-		q.HourlyPresent = true
-	}
-	if v, ok := hostenv.JSONInt64Field(m, "hourly_reset_time", "hourlyResetAt"); ok && v > 0 {
-		q.HourlyResetAt = hostenv.ParseTimestampMs(v)
-	}
-	if v, ok := hostenv.JSONInt64Field(m, "hourly_window_minutes", "hourlyWindowMinutes"); ok && v > 0 {
-		q.HourlyWindowMinutes = v
-	}
-	if b, ok := hostenv.ParseJSONBool(m, "hourly_window_present", "hourlyPresent"); ok {
-		q.HourlyPresent = b
-	}
-	if v, ok := hostenv.JSONInt64Field(m, "weekly_percentage", "weeklyPercentage"); ok {
-		q.WeeklyPercentage = hostenv.ClampQuotaInt(int(v))
-		q.WeeklyPresent = true
-	}
-	if v, ok := hostenv.JSONInt64Field(m, "weekly_reset_time", "weeklyResetAt"); ok && v > 0 {
-		q.WeeklyResetAt = hostenv.ParseTimestampMs(v)
-	}
-	if v, ok := hostenv.JSONInt64Field(m, "weekly_window_minutes", "weeklyWindowMinutes"); ok && v > 0 {
-		q.WeeklyWindowMinutes = v
-	}
-	if b, ok := hostenv.ParseJSONBool(m, "weekly_window_present", "weeklyPresent"); ok {
-		q.WeeklyPresent = b
-	}
-	if v, ok := hostenv.JSONInt64Field(m, "reset_credits_available", "resetCreditsAvailable"); ok && v > 0 {
-		q.ResetCreditsAvailable = int(v)
-	}
-	if !q.HourlyPresent && !q.WeeklyPresent {
-		return nil
-	}
-	return q
-}
-
-func (p *Plugin) SanitizeExportAccount(acc spi.PortableAccount, _ string) spi.PortableAccount {
-	return acc
 }
 
 func (p *Plugin) openCredentials(acc spi.StoredAccount) Credentials {

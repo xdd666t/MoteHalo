@@ -179,30 +179,39 @@ func (p *Plugin) resolveExecutableForPartition(customPaths map[string]string, pa
 		}
 	}
 	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		var cands []string
-		for _, exeName := range spec.WindowsExes {
-			cands = append(cands,
-				filepath.Join(local, "Programs", spec.DataDirName, exeName),
-				filepath.Join(local, spec.DataDirName, exeName),
-			)
-		}
-		if !p.svc.Host.IsolatedHost() {
-			for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-				if pf := os.Getenv(envKey); pf != "" {
-					for _, exeName := range spec.WindowsExes {
-						cands = append(cands, filepath.Join(pf, spec.DataDirName, exeName))
-					}
-				}
-			}
-		}
-		for _, c := range cands {
-			if hostenv.FileExistsRegular(c) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
-			}
+		if found := p.findWindowsExecutable(spec); found != "" {
+			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
+}
+
+func (p *Plugin) findWindowsExecutable(spec partitionSpec) string {
+	local := p.svc.Host.LocalAppDir()
+	var cands []string
+	for _, exeName := range spec.WindowsExes {
+		cands = append(cands,
+			filepath.Join(local, "Programs", spec.DataDirName, exeName),
+			filepath.Join(local, spec.DataDirName, exeName),
+		)
+	}
+	if !p.svc.Host.IsolatedHost() {
+		for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
+			pf := os.Getenv(envKey)
+			if pf == "" {
+				continue
+			}
+			for _, exeName := range spec.WindowsExes {
+				cands = append(cands, filepath.Join(pf, spec.DataDirName, exeName))
+			}
+		}
+	}
+	for _, c := range cands {
+		if hostenv.FileExistsRegular(c) {
+			return c
+		}
+	}
+	return ""
 }
 
 func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.ExecutableTarget {

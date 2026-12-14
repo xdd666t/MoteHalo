@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"mote/backend/internal/ai/automation/tasks"
 	"mote/backend/internal/ai/spi"
 )
 
@@ -49,10 +50,10 @@ func TestResetWakeupSelectedWindows(t *testing.T) {
 	if err := repo.SaveWakeupTask(ctx, task); err != nil {
 		t.Fatal(err)
 	}
-	if delay := c.tickWakeupTasks(ctx, func(_ string, run func()) { run() }); delay <= 0 || delay.Milliseconds() >= resetDueGraceMs {
+	if delay := c.TickWakeupTasks(ctx, func(_ string, run func()) { run() }); delay <= 0 || delay.Milliseconds() >= resetDueGraceMs {
 		t.Fatalf("reset scan interval: %s", delay)
 	}
-	c.tickWakeupTasks(ctx, func(_ string, run func()) { run() })
+	c.TickWakeupTasks(ctx, func(_ string, run func()) { run() })
 	if !slices.Equal(p.calls, []string{"a"}) {
 		t.Fatalf("expected only a once, got %v", p.calls)
 	}
@@ -62,7 +63,7 @@ func TestResetWakeupSelectedWindows(t *testing.T) {
 	}
 	p.resets["b"] = tasks[0].LastRunAt + 1
 	time.Sleep(3 * time.Millisecond)
-	c.tickWakeupTasks(ctx, func(_ string, run func()) { run() })
+	c.TickWakeupTasks(ctx, func(_ string, run func()) { run() })
 	if !slices.Equal(p.calls, []string{"a", "b"}) {
 		t.Fatalf("missed nearby reset: %v", p.calls)
 	}
@@ -75,11 +76,11 @@ func TestResetWakeupSelectedWindows(t *testing.T) {
 func TestScheduleDueAcrossSleepAndValidation(t *testing.T) {
 	now := time.Date(2026, 1, 2, 8, 3, 0, 0, time.Local)
 	task := spi.WakeupTask{Times: []string{"8:00"}}
-	if !scheduleDue(task, now) || scheduleDue(task, now.Add(3*time.Minute)) {
+	if !tasks.ScheduleDue(task, now) || tasks.ScheduleDue(task, now.Add(3*time.Minute)) {
 		t.Fatal("unexpected recovery window")
 	}
 	task.LastRunAt = now.Add(-3 * time.Minute).UnixMilli()
-	if scheduleDue(task, now) {
+	if tasks.ScheduleDue(task, now) {
 		t.Fatal("repeated slot")
 	}
 	c, _, p, _ := newV2TestHarness(t)

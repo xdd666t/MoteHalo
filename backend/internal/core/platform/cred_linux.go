@@ -189,6 +189,19 @@ func lookupLinuxKWalletPassword(app string) (string, bool) {
 	return "", false
 }
 
+func lookupLinuxSecretToolKey(app string) ([]byte, bool) {
+	out, _, err := runSecretTool(6*time.Second, nil, "lookup", "application", app)
+	if err != nil {
+		return nil, false
+	}
+	pass := strings.TrimRight(out, "\r\n")
+	if pass == "" {
+		return nil, false
+	}
+	key, kErr := DeriveSafeStorageCBCKey(pass, 1)
+	return key, kErr == nil
+}
+
 func lookupLinuxSafeStorageV11Key(dataRoot string, appHints []string, allowGenericFallback bool) ([]byte, bool) {
 	candidates := resolveSafeStorageAppNames(dataRoot, appHints)
 	if allowGenericFallback && len(candidates) == 0 {
@@ -208,22 +221,18 @@ func lookupLinuxSafeStorageV11Key(dataRoot string, appHints []string, allowGener
 	}
 	if SupportsOSKeyring() {
 		for _, app := range unique {
-			out, _, err := runSecretTool(6*time.Second, nil, "lookup", "application", app)
-			if err == nil {
-				pass := strings.TrimRight(out, "\r\n")
-				if pass != "" {
-					if key, kErr := DeriveSafeStorageCBCKey(pass, 1); kErr == nil {
-						return key, true
-					}
-				}
+			if key, ok := lookupLinuxSecretToolKey(app); ok {
+				return key, true
 			}
 		}
 	}
 	for _, app := range unique {
-		if pass, ok := lookupLinuxKWalletPassword(app); ok {
-			if key, kErr := DeriveSafeStorageCBCKey(pass, 1); kErr == nil {
-				return key, true
-			}
+		pass, ok := lookupLinuxKWalletPassword(app)
+		if !ok {
+			continue
+		}
+		if key, kErr := DeriveSafeStorageCBCKey(pass, 1); kErr == nil {
+			return key, true
 		}
 	}
 	return nil, false

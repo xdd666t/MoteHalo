@@ -396,16 +396,3 @@ func parseWBProfileMap(data map[string]any) wbUpsertInput {
 		ProfileRaw: data,
 	}
 }
-
-func parseWBTokenExpiryMs(data map[string]any) int64 {
-	if v, ok := hostenv.JSONInt64Field(data, "expiresAt", "expires_at"); ok && v > 0 {
-		if v < 100_000_000_000 {
-			return v * 1000
-		}
-		return v
-	}
-	if sec, ok := hostenv.JSONInt64Field(data, "expiresIn", "expires_in"); ok && sec > 0 {
-		return time.Now().Add(time.Duration(sec) * time.Second).UnixMilli()
-	}
-	return 0
-}

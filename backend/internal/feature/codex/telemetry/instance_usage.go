@@ -1,0 +1,509 @@
+package telemetry
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"mote/backend/internal/ai/fingerprint"
+	"mote/backend/internal/ai/hostenv"
+	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/usage"
+	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/rollout"
+)
+
+type Deps struct {
+	Svc               spi.RuntimeServices
+	CodexHomeDir      func() string
+	LoadSettings      func(ctx context.Context) proto.Settings
+	Descriptor        func() spi.PlatformDescriptor
+	OpenCredentials   func(acc spi.StoredAccount) proto.Credentials
+	SealCredentials   func(c proto.Credentials) string
+	ResolveExecutable func(customPaths map[string]string) spi.ExecutableTarget
+	ProjectAccount    func(acc spi.StoredAccount, nowMs int64) spi.AccountProjection
+	RefreshToken      func(ctx context.Context, refreshToken, currentIDToken, currentAccessToken string) (proto.RefreshedToken, string, error)
+	RecordAuthError   func(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, msg string, reauth, revoked bool)
+}
+
+type Engine struct {
+	deps       Deps
+	Scanner    *rollout.Scanner
+	Calibrator *usage.QuotaCalibrator
+	LiveLog    *usage.LiveQuotaDebugLogger
+
+	liveCache    liveQuotaCache
+	reconcileMu  sync.RWMutex
+	reconciles   map[string]usage.LiveReconcileRecord
+	smartMu      sync.Mutex
+	smartHistory []int64
+	smartStatus  spi.SmartRefreshStatus
+}
+
+func NewEngine(deps Deps) *Engine {
+	return &Engine{
+		deps:       deps,
+		reconciles: make(map[string]usage.LiveReconcileRecord),
+	}
+}
+
+func (e *Engine) Init(deps Deps) {
+	e.deps = deps
+	cacheDir := ""
+	if deps.Svc.Host != nil {
+		if deps.Svc.Host.Paths().DataDir != "" {
+			cacheDir = filepath.Join(deps.Svc.Host.Paths().DataDir, "ai_usage", proto.PlatformID)
+		}
+		e.LiveLog = usage.NewLiveQuotaDebugLogger(deps.Svc.Host.Paths(), deps.Svc.Host.Logger())
+	}
+	e.Scanner = rollout.NewScanner(cacheDir)
+	e.Calibrator = usage.NewQuotaCalibrator(cacheDir)
+	if e.reconciles == nil {
+		e.reconciles = make(map[string]usage.LiveReconcileRecord)
+	}
+}
+
+func (e *Engine) FlushUsageCalibration() {
+	if e.Calibrator != nil {
+		e.Calibrator.Flush()
+	}
+}
+
+func (e *Engine) HostDataRoots() []string {
+	roots := []string{e.deps.CodexHomeDir()}
+	if e.deps.Svc.Host != nil && e.deps.Svc.Host.AppDataDir() != "" {
+		roots = append(roots, filepath.Join(e.deps.Svc.Host.AppDataDir(), "Codex"))
+	}
+	return roots
+}
+
+func (e *Engine) HostExtensionsDirs() []string { return nil }
+
+func (e *Engine) IsInstanceLocalStateReady(profileDir string) bool {
+	return hostenv.FileExistsRegular(filepath.Join(profileDir, "auth.json"))
+}
+
+func (e *Engine) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
+	var checks []spi.InstancePreflightCheck
+	if acc != nil {
+		pl := proto.DecodePayload(*acc)
+		if err := proto.ValidateSwitchPreconditions(*acc, pl); err != nil {
+			checks = append(checks, spi.InstancePreflightCheck{Key: "codex_auth", Label: "Codex 账号状态", Status: "block", Message: err.Error()})
+		}
+	}
+	return checks
+}
+
+func (e *Engine) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunchPrepReq) (spi.InstanceLaunchSpec, error) {
+	e.syncSharedAssets(req.Instance.ProfileDir)
+	if req.BoundAccount != nil && !req.UnboundBootstrap {
+		if err := e.writeInstanceBoundAuth(req.Instance.ProfileDir, *req.BoundAccount); err != nil {
+			return spi.InstanceLaunchSpec{}, err
+		}
+	}
+
+	env := append([]string{"CODEX_HOME=" + req.Instance.ProfileDir}, req.ProxyEnv...)
+	if req.Instance.LaunchMode == "cli" {
+		return spi.InstanceLaunchSpec{
+			UseTerminal: true, ExePath: "codex", Args: req.ExtraArgs,
+			WorkDir: req.Instance.WorkDir, ExtraEnv: env,
+			RemoveEnv: req.ProxyRemoveEnv, SkipEditorPrefSync: true,
+		}, nil
+	}
+
+	target := e.deps.ResolveExecutable(req.CustomPaths)
+	if target.ExePath == "" {
+		return spi.InstanceLaunchSpec{}, errors.New("未找到 Codex Desktop 可执行文件，请在设置中配置路径或改用 CLI 启动模式")
+	}
+	appDataDir := filepath.Join(req.Instance.ProfileDir, "codex-app-data")
+	if err := os.MkdirAll(appDataDir, 0o700); err != nil {
+		return spi.InstanceLaunchSpec{}, fmt.Errorf("创建 Codex Desktop 实例数据目录失败: %w", err)
+	}
+	env = append(env, "CODEX_ELECTRON_USER_DATA_PATH="+appDataDir)
+	args := append([]string{"--user-data-dir=" + appDataDir}, req.ProxyFlags...)
+	args = append(args, req.ExtraArgs...)
+	_ = fingerprint.ApplyInstanceEnvProxyFile(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.BypassList, req.EffectiveProxy.Mode)
+	return spi.InstanceLaunchSpec{
+		ExePath: target.ExePath, Args: args, WorkDir: req.Instance.WorkDir,
+		ExtraEnv: env, RemoveEnv: req.ProxyRemoveEnv,
+		FingerprintTargetDir: appDataDir, SkipEditorPrefSync: true,
+	}, nil
+}
+
+func (e *Engine) writeInstanceBoundAuth(profileDir string, acc spi.StoredAccount) error {
+	pl := proto.DecodePayload(acc)
+	creds := e.deps.OpenCredentials(acc)
+	payload, err := proto.BuildAuthPayload(pl, creds)
+	if err != nil {
+		return err
+	}
+	authPath := filepath.Join(profileDir, "auth.json")
+	merged := proto.MergeAuthJSON(authPath, payload)
+	enc, _ := json.MarshalIndent(merged, "", "  ")
+	if err = persistence.AtomicWriteFile(authPath, append(enc, '\n'), 0o600); err != nil {
+		return err
+	}
+	instLabel := spi.NonEmptyOr(acc.DisplayName, acc.Identity)
+	if _, cfgErr := proto.SyncConfigTOMLForSwitch(filepath.Join(profileDir, "config.toml"), pl, instLabel); cfgErr != nil {
+		return fmt.Errorf("同步实例 config.toml 失败: %w", cfgErr)
+	}
+	return nil
+}
+
+func (e *Engine) ReconcileInstanceWriteback(ctx context.Context, profileDir string, acc spi.StoredAccount) bool {
+	pl := proto.DecodePayload(acc)
+	if pl.AuthMode == "apikey" {
+		return false
+	}
+	raw, err := os.ReadFile(filepath.Join(profileDir, "auth.json"))
+	if err != nil || len(raw) == 0 {
+		return false
+	}
+	var af proto.AuthFile
+	if json.Unmarshal(raw, &af) != nil || af.Tokens == nil || strings.TrimSpace(af.Tokens.AccessToken) == "" {
+		return false
+	}
+	creds := e.deps.OpenCredentials(acc)
+	if !proto.RawMatchesAccount(raw, acc, pl, creds) {
+		return false
+	}
+	localAcc := strings.TrimSpace(af.Tokens.AccessToken)
+	localRef := strings.TrimSpace(af.Tokens.RefreshToken)
+	localID := strings.TrimSpace(af.Tokens.IDToken)
+	if !proto.ShouldAdoptLocalSnapshot(localAcc, localRef, hostenv.ParseTimestampMs(af.LastRefresh)/1000, creds.AccessToken, creds.RefreshToken, pl.TokenUpdatedAt) {
+		return false
+	}
+	creds.AccessToken = localAcc
+	if localRef != "" {
+		creds.RefreshToken = localRef
+	}
+	if localID != "" {
+		creds.IDToken = localID
+	}
+	pl.TokenGeneration++
+	pl.TokenUpdatedAt = time.Now().Unix()
+	sealed := e.deps.SealCredentials(creds)
+	_, err = e.deps.Svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
+		CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
+	})
+	return err == nil
+}
+
+func (e *Engine) syncSharedAssets(profileDir string) {
+	defHome := e.deps.CodexHomeDir()
+	if strings.EqualFold(filepath.Clean(defHome), filepath.Clean(profileDir)) {
+		return
+	}
+	for _, sub := range []string{"skills", "rules"} {
+		src := filepath.Join(defHome, sub)
+		if st, err := os.Stat(src); err == nil && st.IsDir() {
+			_ = hostenv.CopyDirIfMissing(src, filepath.Join(profileDir, sub))
+		}
+	}
+	agentsSrc := filepath.Join(defHome, "AGENTS.md")
+	agentsDst := filepath.Join(profileDir, "AGENTS.md")
+	if hostenv.FileExistsRegular(agentsSrc) && !hostenv.FileExistsRegular(agentsDst) {
+		_ = hostenv.CopyFileSimple(agentsSrc, agentsDst)
+	}
+}
+
+func (e *Engine) UsageCapabilities() spi.UsageCapabilities {
+	return spi.UsageCapabilities{
+		Platform: proto.PlatformID, Mode: "token_full", SourceKind: "local",
+		SourceLabel: "本机 ~/.codex/sessions & WSL JSONL",
+		HasCacheMetrics: true, HasLatencyMetrics: false, HasErrorEvents: true,
+		HasBucketPrediction: true, HasPricingTable: true, HasSmartRefresh: true, CanManualSync: true,
+		DataSourceHint: "自动解析本机及 WSL 的 Codex rollout-*.jsonl，并按切号时间线精确归因多账号。",
+	}
+}
+
+func (e *Engine) PricingRates() []spi.PricingRate {
+	return []spi.PricingRate{
+		{Model: "gpt-6.3-astra", Input: 8, Cache: 0.40, Output: 40, CacheWrite: 10, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-6.2-astra", Input: 8, Cache: 0.40, Output: 40, CacheWrite: 10, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-6.2-sol", Input: 2, Cache: 0.10, Output: 10, CacheWrite: 2.50, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-6.1-terra", Input: 1, Cache: 0.05, Output: 5, CacheWrite: 1.25, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-6-luna", Input: 0.10, Cache: 0.01, Output: 0.50, CacheWrite: 0.125, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-6-astra", Input: 10, Cache: 1, Output: 50, CacheWrite: 12.50, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-5.3-codex", Input: 2.00, Cache: 0.20, Output: 12.00, Source: "openai", VerifiedAt: "2026-12-01"},
+		{Model: "gpt-5.2-codex", Input: 1.75, Cache: 0.175, Output: 14.00, Source: "openai", VerifiedAt: "2026-12-01"},
+		{Model: "gpt-5.1-codex", Input: 1.50, Cache: 0.15, Output: 10.00, Source: "openai", VerifiedAt: "2026-12-01"},
+		{Model: "gpt-5-codex", Input: 1.25, Cache: 0.125, Output: 10.00, Source: "openai", VerifiedAt: "2026-12-01"},
+		{Model: "codex-mini-latest", Input: 1.50, Cache: 0.375, Output: 6.00, Source: "openai", VerifiedAt: "2026-12-01"},
+	}
+}
+
+func (e *Engine) UsageAccountKey(acc spi.StoredAccount) string {
+	pl := proto.DecodePayload(acc)
+	return strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(pl.AccountID, acc.ID))))
+}
+
+func (e *Engine) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (spi.UsageScanResult, error) {
+	roots := []string{e.deps.CodexHomeDir()}
+	if cfg := e.deps.LoadSettings(ctx); cfg.SyncWSL && cfg.WSLConfigDir != "" {
+		roots = append(roots, cfg.WSLConfigDir)
+	}
+	if e.Scanner == nil {
+		e.Scanner = rollout.NewScanner("")
+	}
+	events := e.Scanner.ScanWithBoundRoots(ctx, roots, e.BoundInstanceRoots(ctx), req.ForceReparseAll)
+	singleFallback := e.singleAccountFallbackKey(ctx)
+	var manualMap map[string]string
+	var lookupTimeline func(int64) string
+	if e.deps.Svc.Events != nil {
+		manualMap = e.deps.Svc.Events.ListManualAttributions(proto.PlatformID)
+		lookupTimeline = e.deps.Svc.Events.LookupUsageTimelineBatch(proto.PlatformID)
+	}
+	e.enrichScannedEvents(events, req.PricingMode, manualMap, lookupTimeline, singleFallback)
+	return spi.UsageScanResult{Events: events, FoundLocal: len(events) > 0, SyncStatus: "ok"}, nil
+}
+
+func (e *Engine) singleAccountFallbackKey(ctx context.Context) string {
+	if e.deps.Svc.Store == nil {
+		return ""
+	}
+	if accs, err := e.deps.Svc.Store.ListAccounts(ctx); err == nil && len(accs) == 1 {
+		return e.UsageAccountKey(accs[0])
+	}
+	return ""
+}
+
+func (e *Engine) enrichScannedEvents(
+	events []spi.UsageEvent,
+	pricingMode string,
+	manualMap map[string]string,
+	lookupTimeline func(int64) string,
+	singleFallback string,
+) {
+	var matcher *usage.RateMatcher
+	for i := range events {
+		ev := &events[i]
+		if ev.CostUsd == nil && ev.InputTokens+ev.CacheReadTokens > 272_000 && strings.HasPrefix(usage.NormalizeModelID(ev.Model), "gpt-6") {
+			if matcher == nil {
+				matcher = usage.NewRateMatcher(e.PricingRates())
+			}
+			if rate, ok := matcher.Resolve(*ev, "", pricingMode); ok {
+				cost := (2*(float64(ev.InputTokens)*rate.Input+float64(ev.CacheReadTokens)*rate.Cache) + 1.5*float64(ev.OutputTokens)*rate.Output) / 1e6
+				ev.CostUsd = &cost
+			}
+		}
+		if ev.AccountEmail == "" {
+			ev.AccountEmail = resolveEventAccountEmail(ev, manualMap, lookupTimeline, singleFallback)
+		}
+	}
+}
+
+func resolveEventAccountEmail(
+	ev *spi.UsageEvent,
+	manualMap map[string]string,
+	lookupTimeline func(int64) string,
+	singleFallback string,
+) string {
+	if len(manualMap) > 0 {
+		if manual := manualMap[ev.ConversationID]; manual != "" {
+			return manual
+		}
+	}
+	if lookupTimeline != nil {
+		if email := lookupTimeline(ev.TimestampMs); email != "" {
+			return email
+		}
+	}
+	return singleFallback
+}
+
+func (e *Engine) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
+	key := e.UsageAccountKey(acc)
+	pl := proto.DecodePayload(acc)
+	q := proto.DecodeQuota(acc)
+	if pl.AuthMode == "apikey" {
+		return buildAPIKeyUsageSummary(acc, key, events, rates, pricingMode, nowMs)
+	}
+	winSpan, resetAt, isFull := resolveWeeklyWindowParams(q)
+	win := usage.ResolveResetWindow(resetAt, winSpan, nowMs, isFull, acc.LastRefreshedAt)
+	st := usage.AggregateEventsForAccount(events, key, win.StartMs, nowMs, rates, pricingMode, nil)
+	sum := spi.AccountUsageSummary{
+		AccountID: acc.ID, AccountKey: key, Email: acc.Identity,
+		Tier: strings.ToUpper(strings.TrimSpace(spi.NonEmptyOr(pl.PlanType, "FREE"))),
+		WindowStatus: win.Status, WindowStartMs: win.StartMs, WindowResetMs: win.ResetMs,
+		RequestCount: st.RequestCount, SuccessCount: st.SuccessCount, ErrorCount: st.ErrorCount,
+		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
+		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, ObservedCostUsd: st.CostUsd, EstimatedTotalCostUsd: st.CostUsd,
+		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: "周额", SyncStatus: "ready",
+	}
+	if q != nil && e.Calibrator != nil {
+		e.attachCalibratedBuckets(&sum, acc, pl, q, key, win, winSpan, st, events, rates, pricingMode, nowMs)
+	}
+	if sum.PredictionSource == "prior" || sum.PredictedWeeklyUsd <= 0 {
+		sum.MetricMode, sum.PeriodLabel = "usd_spent_only", "本周消费"
+	}
+	return sum
+}
+
+func buildAPIKeyUsageSummary(acc spi.StoredAccount, key string, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
+	winStart := nowMs - proto.SevenDaysMs
+	st := usage.AggregateEventsForAccount(events, key, winStart, nowMs, rates, pricingMode, nil)
+	return spi.AccountUsageSummary{
+		AccountID: acc.ID, AccountKey: key, Email: acc.Identity, Tier: "API_KEY",
+		WindowStatus: "fallback", WindowStartMs: winStart,
+		RequestCount: st.RequestCount, SuccessCount: st.SuccessCount, ErrorCount: st.ErrorCount,
+		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
+		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, CacheSavingsUsd: st.CacheSavingsUsd,
+		MetricMode: "usd_spent_only", PeriodLabel: "近7天", PredictionSource: "prior", PredictionConfidence: "prior", SyncStatus: "ready",
+	}
+}
+
+func resolveWeeklyWindowParams(q *proto.Quota) (int64, int64, bool) {
+	winSpan := int64(proto.SevenDaysMs)
+	if q == nil {
+		return winSpan, 0, false
+	}
+	if q.WeeklyWindowMinutes > 0 {
+		winSpan = q.WeeklyWindowMinutes * 60 * 1000
+	}
+	if !q.WeeklyPresent {
+		return winSpan, 0, false
+	}
+	return winSpan, q.WeeklyResetAt, q.WeeklyUsed() == 0 && q.WeeklyPercentage >= 100
+}
+
+func (e *Engine) attachCalibratedBuckets(
+	sum *spi.AccountUsageSummary,
+	acc spi.StoredAccount,
+	pl proto.Payload,
+	q *proto.Quota,
+	key string,
+	win usage.DateWindow,
+	winSpan int64,
+	st usage.WindowAggregateStats,
+	events []spi.UsageEvent,
+	rates []spi.PricingRate,
+	pricingMode string,
+	nowMs int64,
+) {
+	anchorAt := resolveSummaryAnchor(q.UpdatedAt, acc.LastRefreshedAt, nowMs)
+	matchAcc := func(ev spi.UsageEvent) bool { return strings.EqualFold(ev.AccountEmail, key) }
+	if q.HourlyPresent {
+		b := e.estimateHourlySummaryBucket(q, pl, key, events, matchAcc, rates, pricingMode, anchorAt, nowMs)
+		sum.Buckets = append(sum.Buckets, b)
+		sum.Predicted5hUsd = b.PredictedTotalUsd
+	}
+	if q.WeeklyPresent && win.Status != "expired" {
+		e.applyWeeklySummaryBucket(sum, q, pl, key, winSpan, st, events, matchAcc, rates, pricingMode, anchorAt, nowMs)
+	}
+}
+
+func resolveSummaryAnchor(updatedAt, refreshedAt, nowMs int64) int64 {
+	anchorAt := updatedAt
+	if anchorAt <= 0 || anchorAt > nowMs {
+		anchorAt = refreshedAt
+	}
+	if anchorAt <= 0 || anchorAt > nowMs {
+		return nowMs
+	}
+	return anchorAt
+}
+
+func (e *Engine) estimateHourlySummaryBucket(
+	q *proto.Quota,
+	pl proto.Payload,
+	key string,
+	events []spi.UsageEvent,
+	matchAcc func(spi.UsageEvent) bool,
+	rates []spi.PricingRate,
+	pricingMode string,
+	anchorAt, nowMs int64,
+) spi.BucketEstimate {
+	winMs := int64(proto.FiveHoursMs)
+	if q.HourlyWindowMinutes > 0 {
+		winMs = q.HourlyWindowMinutes * 60 * 1000
+	}
+	cycStart := anchorAt - winMs
+	if q.HourlyResetAt > anchorAt {
+		cycStart = q.HourlyResetAt - winMs
+	}
+	cCost, cTok, cReqs, cUnp := usage.SumEventsWindow(events, matchAcc, nil, cycStart, anchorAt, rates, pricingMode)
+	histTrunc := usage.HasUnattributedEventsWindow(events, nil, cycStart, anchorAt)
+	rPct := proto.RemoteAnchorPct(q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive)
+	first5h := codexFirstEventInWindow(events, key, cycStart, anchorAt)
+	b := e.Calibrator.EstimateOnly(e.buildCodexBucketInput(
+		q, key, pl.PlanType, pricingMode, "5h", "5h", "5 小时窗口",
+		float64(rPct)/100.0, q.HourlyResetAt, winMs, histTrunc, first5h, nil,
+	), cCost, cTok, cReqs, cUnp, anchorAt)
+	if anchorAt < nowMs {
+		nowStart := nowMs - winMs
+		if q.HourlyResetAt > nowMs {
+			nowStart = q.HourlyResetAt - winMs
+		}
+		nCost, nTok, nReqs, _ := usage.SumEventsWindow(events, matchAcc, nil, nowStart, nowMs, rates, pricingMode)
+		usage.ApplyPostAnchorSpend(&b, nCost, nTok, nReqs, cCost)
+	}
+	b.Live = q.HourlyLive
+	if q.HourlyLive != nil && q.HourlyLive.Projected {
+		b.RemainingFraction = float64(hostenv.ClampQuotaInt(q.HourlyPercentage)) / 100.0
+		b.RemainingUsd = math.Round(b.PredictedTotalUsd*b.RemainingFraction*100) / 100
+	}
+	return b
+}
+
+func (e *Engine) applyWeeklySummaryBucket(
+	sum *spi.AccountUsageSummary,
+	q *proto.Quota,
+	pl proto.Payload,
+	key string,
+	winSpan int64,
+	st usage.WindowAggregateStats,
+	events []spi.UsageEvent,
+	matchAcc func(spi.UsageEvent) bool,
+	rates []spi.PricingRate,
+	pricingMode string,
+	anchorAt, nowMs int64,
+) {
+	at, used := e.weeklyReading(q, key, events, anchorAt, nowMs)
+	cycStart := at - winSpan
+	if q.WeeklyResetAt > at {
+		cycStart = q.WeeklyResetAt - winSpan
+	}
+	cCost, cTok, cReqs, cUnp := usage.SumEventsWindow(events, matchAcc, nil, cycStart, at, rates, pricingMode)
+	histTrunc := usage.HasUnattributedEventsWindow(events, nil, cycStart, at)
+	extraCPs, firstWk := e.codexWeeklyStreamCheckpoints(q, key, events, cycStart, at, rates, pricingMode)
+	b := e.Calibrator.EstimateOnly(e.buildCodexBucketInput(
+		q, key, pl.PlanType, pricingMode, "7d", "weekly", "7 天窗口",
+		1-used/100, q.WeeklyResetAt, winSpan, histTrunc, firstWk, extraCPs,
+	), cCost, cTok, cReqs, cUnp, at)
+	if q.WeeklyResetAt > nowMs && (st.CostUsd > 0 || st.RequestCount > 0) {
+		e.Calibrator.RecordLocalCycleSummary(proto.PlatformID, key, "7d", pricingMode, q.WeeklyResetAt, st.CostUsd, st.TotalTokens, st.RequestCount, firstWk, nowMs, nowMs)
+	}
+	usage.ApplyPostAnchorSpend(&b, st.CostUsd, st.TotalTokens, st.RequestCount, cCost)
+	b.Live = q.WeeklyLive
+	sum.Buckets = append(sum.Buckets, b)
+	sum.PredictedWeeklyUsd = b.PredictedTotalUsd
+	sum.RemainingWeeklyUsd = b.RemainingUsd
+	sum.PredictionSource = b.Source
+	sum.PredictionConfidence = b.Confidence
+	sum.TotalCleanDeltaFrac = b.TotalCleanDeltaFrac
+	sum.CalibratedCycleCount = b.CalibratedCycleCount
+	sum.BudgetScopeLabel = "7 天周额"
+	sum.CalibrationNote = usage.FormatBucketCalibrationNote(b)
+	if b.Source == "calibrated" && (histTrunc || cUnp > 0) {
+		sum.SyncHint = "有未归属或未计价的请求，周额估算可能偏低"
+	}
+	sum.SyncedOtherCostUsd = b.SyncedOtherCostUsd
+	sum.SyncedDeviceCount = b.SyncedDeviceCount
+	sum.EstimatedGapCostUsd = b.EstimatedGapCostUsd
+	sum.EstimatedTotalCostUsd = b.EstimatedTotalCostUsd
+	if sum.EstimatedTotalCostUsd > 0 && b.EstimatedGapCostUsd > 0 {
+		sum.GapRatioPct = math.Round((b.EstimatedGapCostUsd/sum.EstimatedTotalCostUsd*100)*10) / 10
+	}
+	sum.HasRemoteGap = b.HasRemoteGap || b.EstimatedGapCostUsd > 0
+}
+
+func (e *Engine) CreditsLedger(_ context.Context, _ string) []spi.CreditsDeltaEntry { return nil }

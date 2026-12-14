@@ -7,8 +7,8 @@ import {
   formatUsageTokens,
   type UsageDashboardResult,
 } from "@mote/ai-sdk";
-import { modelChartColor } from "../UsageCharts";
-import { formatCompactCount } from "../UsageSurfaceTokens";
+import { modelChartColor } from "../components/UsageCharts";
+import { formatCompactCount } from "../components/UsageSurfaceTokens";
 
 export interface UsageModelDetailTableProps {
   readonly models: UsageDashboardResult["models"];

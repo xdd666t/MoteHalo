@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/systools/radar"
 )
 
 // OpenMainTool 收起任务栏浮窗，唤起主窗并直达系统工具指定子页面。
@@ -69,12 +70,12 @@ func (r *Runtime) NetworkRadarSnapshot() NetworkRadarSnapshot {
 	go func() {
 		defer wg.Done()
 		adapters = r.collector.ListAdapters()
-		activeAdapter = readActiveAdapterDetail(cfg.AdapterName, adapters)
-		proxy = readSystemProxyStatus(adapters)
+		activeAdapter = radar.ReadActiveAdapterDetail(cfg.AdapterName, adapters)
+		proxy = radar.ReadSystemProxyStatus(adapters)
 	}()
 	go func() {
 		defer wg.Done()
-		activeConns, listeningPorts = collectFastTCPRadar()
+		activeConns, listeningPorts = radar.CollectFastTCPRadar()
 	}()
 	wg.Wait()
 	peakUp, peakDown := ComputePeakSpeeds(hist)

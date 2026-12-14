@@ -1,7 +1,6 @@
 package antigravity
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/base64"
@@ -9,12 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -24,6 +21,8 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/platform"
+	"mote/backend/internal/feature/antigravity/hub"
+	"mote/backend/internal/feature/antigravity/proto"
 )
 
 const (
@@ -39,16 +38,7 @@ func agCredSpec() platform.CredentialSpec {
 	}
 }
 
-type systemCredentialPayload struct {
-	Token struct {
-		AccessToken  string `json:"access_token"`
-		TokenType    string `json:"token_type"`
-		RefreshToken string `json:"refresh_token"`
-		Expiry       string `json:"expiry"`
-	} `json:"token"`
-	AuthMethod string `json:"auth_method"`
-	IDToken    string `json:"id_token,omitempty"`
-}
+type systemCredentialPayload = proto.SystemCredentialPayload
 
 func (p *Plugin) fallbackPath() string {
 	return filepath.Join(p.svc.Host.HomeDir(), ".gemini", agFallbackFileName)
@@ -99,7 +89,6 @@ func (p *Plugin) extractLocalRefreshToken() (string, error) {
 func parseSystemRefreshToken(raw []byte) string {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed != "" && !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "go-keyring-base64:") && len(trimmed)%2 == 0 {
-		// macOS `security find-generic-password -w` 在凭据含换行或非 ASCII 时返回无 0x 前缀的十六进制串
 		if decHex, err := hex.DecodeString(trimmed); err == nil {
 			cand := strings.TrimSpace(string(decHex))
 			if strings.HasPrefix(cand, "{") || strings.HasPrefix(cand, "go-keyring-base64:") {
@@ -178,28 +167,74 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		return spi.SwitchResult{}, err
 	}
 	taskID := "sw_" + spi.RandomHex(4)
-	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitStage(taskID, 1, 4, acc.Identity, "正在刷新并校验 Google Token")
-	}
-	access, refresh, idTok, expSec, err := p.ensureFreshToken(ctx, acc, pl, creds)
-	var warns []string
-	if err != nil {
-		if !isAntigravityPermanentAuthError(err) && strings.TrimSpace(creds.AccessToken) != "" && pl.TokenExpirySec > time.Now().Unix()+60 {
-			access, refresh, idTok, expSec = creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec
-			warns = append(warns, "刷新 Token 遇临时故障，已使用当前有效凭据继续切号")
-		} else {
-			return spi.SwitchResult{}, fmt.Errorf("切号前刷新 Google Token 失败: %w", err)
-		}
-	}
+	p.emitSwitchStage(taskID, 1, acc.Identity, "正在刷新并校验 Google Token")
 
+	access, refresh, idTok, expSec, warns, err := p.prepareSwitchToken(ctx, acc, pl, creds)
+	if err != nil {
+		return spi.SwitchResult{}, err
+	}
 	cfg := p.loadSettings(ctx)
 	restartClient := opts.ShouldRestartClient()
+	fbPath, cliDir, cliPath, dbPaths := p.resolveSwitchTargetPaths()
+	snapID := p.captureSwitchSnapshot(cfg, fbPath, cliPath, dbPaths)
 
-	fbPath := p.fallbackPath()
-	cliDir := filepath.Join(p.svc.Host.HomeDir(), ".gemini", "antigravity-cli")
-	cliPath := filepath.Join(cliDir, agCLISessionFileName)
-	dbPaths := p.stateDBPaths()
+	target := strings.ToLower(strings.TrimSpace(opts.Target))
+	debugArgs, hubsToRestart, foreignFocusHWND, stopWarns := p.stopTargetsForSwitch(ctx, taskID, acc.Identity, target, cfg, opts, restartClient)
+	warns = append(warns, stopWarns...)
 
+	p.emitSwitchStage(taskID, 3, acc.Identity, "正在并发原子写入三端凭据")
+	credPayload, payloadBytes, err := marshalSwitchCredPayloads(access, refresh, idTok, expSec)
+	if err != nil {
+		return spi.SwitchResult{}, err
+	}
+	writtenTargets, writeWarns, writeErr := p.writeSwitchTargetsConcurrent(ctx, acc.Identity, pl, cfg, fbPath, cliDir, cliPath, dbPaths, credPayload, payloadBytes, access, refresh, idTok, expSec)
+	if writeErr != nil {
+		return spi.SwitchResult{}, writeErr
+	}
+	warns = append(warns, writeWarns...)
+
+	restarted, restartWarns := p.restartTargetsAfterSwitch(ctx, taskID, acc.Identity, target, opts.WorkDir, debugArgs, hubsToRestart, foreignFocusHWND, restartClient)
+	warns = append(warns, restartWarns...)
+
+	warnText := strings.Join(warns, "；")
+	writtenStr := strings.Join(writtenTargets, " | ")
+	if p.svc.SwitchSafety != nil {
+		p.svc.SwitchSafety.EmitDone(taskID, acc.Identity, warnText)
+	}
+	return spi.SwitchResult{
+		Platform: PlatformID, AccountID: acc.ID, AccountLabel: acc.Identity,
+		SnapshotID: snapID, WrittenTarget: writtenStr, Restarted: restarted, RestartWarn: warnText,
+	}, nil
+}
+
+func (p *Plugin) emitSwitchStage(taskID string, stage int, identity, msg string) {
+	if p.svc.SwitchSafety != nil {
+		p.svc.SwitchSafety.EmitStage(taskID, stage, 4, identity, msg)
+	}
+}
+
+func (p *Plugin) prepareSwitchToken(ctx context.Context, acc spi.StoredAccount, pl Payload, creds Credentials) (string, string, string, int64, []string, error) {
+	access, refresh, idTok, expSec, err := p.ensureFreshToken(ctx, acc, pl, creds)
+	if err == nil {
+		return access, refresh, idTok, expSec, nil, nil
+	}
+	if !isAntigravityPermanentAuthError(err) && strings.TrimSpace(creds.AccessToken) != "" && pl.TokenExpirySec > time.Now().Unix()+60 {
+		return creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec, []string{"刷新 Token 遇临时故障，已使用当前有效凭据继续切号"}, nil
+	}
+	return "", "", "", 0, nil, fmt.Errorf("切号前刷新 Google Token 失败: %w", err)
+}
+
+func (p *Plugin) resolveSwitchTargetPaths() (fbPath, cliDir, cliPath string, dbPaths []string) {
+	fbPath = p.fallbackPath()
+	cliDir = filepath.Join(p.svc.Host.HomeDir(), ".gemini", "antigravity-cli")
+	cliPath = filepath.Join(cliDir, agCLISessionFileName)
+	return fbPath, cliDir, cliPath, p.stateDBPaths()
+}
+
+func (p *Plugin) captureSwitchSnapshot(cfg Settings, fbPath, cliPath string, dbPaths []string) string {
+	if p.svc.SwitchSafety == nil {
+		return ""
+	}
 	var snapFiles []string
 	if hostenv.FileExistsRegular(fbPath) {
 		snapFiles = append(snapFiles, fbPath)
@@ -217,54 +252,43 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			"antigravityOnboarding",
 		}
 		for _, dbPath := range dbPaths {
-			sqliteSpecs = append(sqliteSpecs, spi.SQLiteKeyBackupSpec{
-				DBPath: dbPath,
-				Table:  "ItemTable",
-				Keys:   agStateKeys,
-			})
+			sqliteSpecs = append(sqliteSpecs, spi.SQLiteKeyBackupSpec{DBPath: dbPath, Table: "ItemTable", Keys: agStateKeys})
 		}
 	}
-	snapID := ""
-	if p.svc.SwitchSafety != nil {
-		snapID = p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, []platform.CredentialSpec{agCredSpec()}, sqliteSpecs)
-	}
+	return p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, []platform.CredentialSpec{agCredSpec()}, sqliteSpecs)
+}
 
-	target := strings.ToLower(strings.TrimSpace(opts.Target))
-	var debugArgs []string
-	var hubsToRestart []agHubSnapshot
+func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, target string, cfg Settings, opts spi.SwitchOptions, restartClient bool) (debugArgs []string, hubsToRestart []hub.Snapshot, foreignFocusHWND uintptr, warns []string) {
 	if runtime.GOOS == "darwin" && p.svc.Host != nil && !p.svc.Host.IsolatedHost() && target != "cli" {
 		hubTarget := spi.NonEmptyOr(target, "desktop")
-		if hubs := snapshotMacSharedHubs(p.svc.Host.HomeDir(), hubTarget, cfg.SyncIDE && restartClient); len(hubs) > 0 {
+		if hubs := hub.SnapshotMacSharedHubs(p.svc.Host.HomeDir(), hubTarget, cfg.SyncIDE && restartClient); len(hubs) > 0 {
 			var hubWarns []string
-			hubsToRestart, hubWarns = stopMacSharedHubs(ctx, hubs)
+			hubsToRestart, hubWarns = hub.StopMacSharedHubs(ctx, hubs)
 			warns = append(warns, hubWarns...)
 		}
 	}
-	var foreignFocusHWND uintptr
-	if restartClient && target != "cli" {
-		if strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
-			foreignFocusHWND = p.captureForeignForegroundWindow()
-		}
-		if p.scanner != nil {
-			p.scanner.CloseAllROConns()
-		}
-		debugArgs = p.captureRunningLoopbackDebugArgs(target)
-		if p.svc.SwitchSafety != nil {
-			p.svc.SwitchSafety.EmitStage(taskID, 2, 4, acc.Identity, "正在关闭 Antigravity 客户端进程树")
-		}
-		stopTarget := target
-		if (stopTarget == "" || stopTarget == "desktop") && cfg.SyncIDE {
-			// #3081: 同步写 IDE state.vscdb 前一并关闭 IDE，防止文件锁或退出时覆盖
-			stopTarget = ""
-		}
-		if stopErr := p.StopClient(ctx, stopTarget); stopErr != nil {
-			warns = append(warns, "关闭客户端未完全成功: "+stopErr.Error())
-		}
+	if !restartClient || target == "cli" {
+		return nil, hubsToRestart, 0, warns
 	}
+	if strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
+		foreignFocusHWND = p.captureForeignForegroundWindow()
+	}
+	if p.Scanner != nil {
+		p.Scanner.CloseAllROConns()
+	}
+	debugArgs = p.captureRunningLoopbackDebugArgs(target)
+	p.emitSwitchStage(taskID, 2, identity, "正在关闭 Antigravity 客户端进程树")
+	stopTarget := target
+	if (stopTarget == "" || stopTarget == "desktop") && cfg.SyncIDE {
+		stopTarget = ""
+	}
+	if stopErr := p.StopClient(ctx, stopTarget); stopErr != nil {
+		warns = append(warns, "关闭客户端未完全成功: "+stopErr.Error())
+	}
+	return debugArgs, hubsToRestart, foreignFocusHWND, warns
+}
 
-	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitStage(taskID, 3, 4, acc.Identity, "正在并发原子写入三端凭据")
-	}
+func marshalSwitchCredPayloads(access, refresh, idTok string, expSec int64) (credPayload, payloadBytes []byte, err error) {
 	var credPl systemCredentialPayload
 	credPl.Token.AccessToken = access
 	credPl.Token.TokenType = "Bearer"
@@ -272,31 +296,28 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	credPl.Token.Expiry = time.Unix(expSec, 0).UTC().Format("2006-01-02T15:04:05.000000Z")
 	credPl.AuthMethod = "consumer"
 	credPl.IDToken = idTok
-	payloadBytes, err := json.Marshal(credPl)
+	payloadBytes, err = json.Marshal(credPl)
 	if err != nil {
-		return spi.SwitchResult{}, err
+		return nil, nil, err
 	}
 	if runtime.GOOS == "windows" && len(payloadBytes) > agWinCredMaxPayloadBytes {
-		return spi.SwitchResult{}, errors.New("Antigravity 凭据超过 Windows 凭据管理器 2560B 上限，已中止写入")
+		return nil, nil, errors.New("Antigravity 凭据超过 Windows 凭据管理器 2560B 上限，已中止写入")
 	}
-	credPayload := payloadBytes
+	credPayload = payloadBytes
 	if runtime.GOOS == "darwin" {
 		credPayload = []byte("go-keyring-base64:" + base64.StdEncoding.EncodeToString(payloadBytes))
 	}
-	writtenTargets, writeWarns, writeErr := p.writeSwitchTargetsConcurrent(ctx, acc.Identity, pl, cfg, fbPath, cliDir, cliPath, dbPaths, credPayload, payloadBytes, access, refresh, idTok, expSec)
-	if writeErr != nil {
-		return spi.SwitchResult{}, writeErr
-	}
-	warns = append(warns, writeWarns...)
+	return credPayload, payloadBytes, nil
+}
 
+func (p *Plugin) restartTargetsAfterSwitch(ctx context.Context, taskID, identity, target, workDir string, debugArgs []string, hubsToRestart []hub.Snapshot, foreignFocusHWND uintptr, restartClient bool) (bool, []string) {
+	var warns []string
 	restarted := false
 	if restartClient {
-		if p.svc.SwitchSafety != nil {
-			p.svc.SwitchSafety.EmitStage(taskID, 4, 4, acc.Identity, "正在启动目标客户端")
-		}
+		p.emitSwitchStage(taskID, 4, identity, "正在启动目标客户端")
 		var lErr error
 		if target == "cli" {
-			lErr = p.launchCLI(opts.WorkDir)
+			lErr = p.launchCLI(workDir)
 		} else {
 			lErr = p.launchClientWithArgs(ctx, target, debugArgs)
 		}
@@ -304,21 +325,13 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			warns = append(warns, lErr.Error())
 		} else {
 			restarted = true
-			scheduleForeignFocusRestore(foreignFocusHWND)
+			proto.ScheduleForeignFocusRestore(foreignFocusHWND)
 		}
 	}
 	if len(hubsToRestart) > 0 {
-		warns = append(warns, restartMacSharedHubs(ctx, hubsToRestart)...)
+		warns = append(warns, hub.RestartMacSharedHubs(ctx, hubsToRestart)...)
 	}
-	warnText := strings.Join(warns, "；")
-	writtenStr := strings.Join(writtenTargets, " | ")
-	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitDone(taskID, acc.Identity, warnText)
-	}
-	return spi.SwitchResult{
-		Platform: PlatformID, AccountID: acc.ID, AccountLabel: acc.Identity,
-		SnapshotID: snapID, WrittenTarget: writtenStr, Restarted: restarted, RestartWarn: warnText,
-	}, nil
+	return restarted, warns
 }
 
 func validateSwitchPreconditions(pl Payload, refreshToken string) error {
@@ -359,12 +372,12 @@ func injectStateDB(ctx context.Context, dbPath, email string, pl Payload, access
 			currentTopic = dec
 		}
 	}
-	topic, _ := agRemoveUnifiedTopicEntry(currentTopic, agOAuthTokenSentinelKey)
-	if cleaned, rErr := agRemoveUnifiedTopicEntry(topic, agAuthContextSentinelKey); rErr == nil {
+	topic, _ := agRemoveUnifiedTopicEntry(currentTopic, proto.OAuthTokenSentinelKey)
+	if cleaned, rErr := agRemoveUnifiedTopicEntry(topic, proto.AuthContextSentinelKey); rErr == nil {
 		topic = cleaned
 	}
 	oauthInfo := agCreateOAuthInfo(access, refresh, expirySec, pl.IsGCPTos, idTok, email)
-	topic = append(topic, agCreateUnifiedTopicEntry(agOAuthTokenSentinelKey, oauthInfo)...)
+	topic = append(topic, agCreateUnifiedTopicEntry(proto.OAuthTokenSentinelKey, oauthInfo)...)
 	if _, err = conn.ExecContext(ctx, "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",
 		"antigravityUnifiedStateSync.oauthToken", base64.StdEncoding.EncodeToString(topic)); err != nil {
 		return err
@@ -374,13 +387,11 @@ func injectStateDB(ctx context.Context, dbPath, email string, pl Payload, access
 		var curStatusB64 string
 		if conn.QueryRowContext(ctx, "SELECT value FROM ItemTable WHERE key = ?", "antigravityUnifiedStateSync.userStatus").Scan(&curStatusB64) == nil {
 			if rawSt, dErr := base64.StdEncoding.DecodeString(strings.TrimSpace(curStatusB64)); dErr == nil {
-				if strings.EqualFold(agExtractUserStatusEmail(rawSt), strings.TrimSpace(email)) {
-					preserve = true
-				}
+				preserve = strings.EqualFold(agExtractUserStatusEmail(rawSt), strings.TrimSpace(email))
 			}
 		}
 		if !preserve {
-			userTopic := agCreateUnifiedTopicEntry(agUserStatusSentinelKey, agCreateMinimalUserStatusPayload(email))
+			userTopic := agCreateUnifiedTopicEntry(proto.UserStatusSentinelKey, agCreateMinimalUserStatusPayload(email))
 			_, _ = conn.ExecContext(ctx, "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",
 				"antigravityUnifiedStateSync.userStatus", base64.StdEncoding.EncodeToString(userTopic))
 		}
@@ -403,14 +414,6 @@ func injectStateDB(ctx context.Context, dbPath, email string, pl Payload, access
 
 // --- spi.InstanceCapable 实现（带 AGY_CLI_FORCE_FILE_TOKEN_STORAGE 隔离自检）---
 
-var (
-	isoProbeMu    sync.Mutex
-	isoProbeCache = make(map[string]struct {
-		size, mod int64
-		ok        bool
-	})
-)
-
 func (p *Plugin) HostDataRoots() []string {
 	var out []string
 	if p.svc.Host != nil {
@@ -432,7 +435,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 		hostenv.FileExistsRegular(filepath.Join(profileDir, "User", "globalStorage", "state.vscdb"))
 }
 
-func (p *Plugin) PreflightInstance(_ context.Context, inst spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
+func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	var checks []spi.InstancePreflightCheck
 	if acc != nil {
 		if err := validateSwitchPreconditions(decodePayload(*acc), p.openCredentials(*acc).RefreshToken); err != nil {
@@ -455,31 +458,12 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	}, req.ProxyRemoveEnv...)
 
 	if req.BoundAccount != nil && !req.UnboundBootstrap {
-		pl := decodePayload(*req.BoundAccount)
-		creds := p.openCredentials(*req.BoundAccount)
-		access, refresh, idTok, expSec, err := p.ensureFreshToken(ctx, *req.BoundAccount, pl, creds)
-		if err != nil {
-			if !isAntigravityPermanentAuthError(err) && strings.TrimSpace(creds.AccessToken) != "" && pl.TokenExpirySec > time.Now().Unix()+60 {
-				access, refresh, idTok, expSec = creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec
-			} else {
-				return spi.InstanceLaunchSpec{}, fmt.Errorf("刷新 Antigravity 绑定账号凭据失败: %w", err)
-			}
+		if err := p.writeBoundInstanceCreds(ctx, prof, *req.BoundAccount); err != nil {
+			return spi.InstanceLaunchSpec{}, err
 		}
-		var credPl systemCredentialPayload
-		credPl.Token.AccessToken, credPl.Token.TokenType, credPl.Token.RefreshToken = access, "Bearer", refresh
-		credPl.Token.Expiry = time.Unix(expSec, 0).UTC().Format("2006-01-02T15:04:05.000000Z")
-		credPl.AuthMethod, credPl.IDToken = "consumer", idTok
-		if raw, mErr := json.Marshal(credPl); mErr == nil {
-			_ = persistence.AtomicWriteFile(filepath.Join(prof, ".gemini", agFallbackFileName), raw, 0o600)
-			_ = persistence.AtomicWriteFile(filepath.Join(prof, ".gemini", "antigravity-cli", agCLISessionFileName), raw, 0o600)
-		}
-		dbPath := filepath.Join(prof, "User", "globalStorage", "state.vscdb")
-		_ = os.MkdirAll(filepath.Dir(dbPath), 0o700)
-		_ = injectStateDB(ctx, dbPath, req.BoundAccount.Identity, pl, access, refresh, idTok, expSec)
 	}
-
 	if req.Instance.LaunchMode == "cli" {
-		bin := p.detectAgyCLIBinary()
+		bin := p.DetectBinary()
 		if bin == "" {
 			return spi.InstanceLaunchSpec{}, errors.New("未检测到本机 agy CLI")
 		}
@@ -488,7 +472,6 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 			ExtraEnv: extraEnv, RemoveEnv: removeEnv, SkipEditorPrefSync: true,
 		}, nil
 	}
-
 	target := p.resolveTargetExecutable(spi.NonEmptyOr(req.Instance.TargetVariant, "desktop"), req.CustomPaths)
 	if target.ExePath == "" {
 		return spi.InstanceLaunchSpec{}, errors.New("未检测到 Antigravity 可执行文件，请在设置中指定路径")
@@ -499,8 +482,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 		}
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(prof, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
-	args := []string{"--user-data-dir=" + prof}
-	args = append(args, req.ProxyFlags...)
+	args := append([]string{"--user-data-dir=" + prof}, req.ProxyFlags...)
 	args = append(args, req.ExtraArgs...)
 	return spi.InstanceLaunchSpec{
 		ExePath: target.ExePath, Args: args, WorkDir: req.Instance.WorkDir,
@@ -508,85 +490,27 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	}, nil
 }
 
-func verifyDesktopIsolationSupport(exePath string) error {
-	installDir := filepath.Dir(exePath)
-	dirs := []string{
-		installDir,
-		filepath.Join(installDir, "resources", "app", "extensions", "antigravity", "bin"),
-		filepath.Join(installDir, "resources", "app", "bin"),
-		filepath.Join(installDir, "resources", "bin"),
-	}
-	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(exePath)), ".app") {
-		dirs = append(dirs,
-			filepath.Join(exePath, "Contents", "Resources", "app", "extensions", "antigravity", "bin"),
-			filepath.Join(exePath, "Contents", "Resources", "app", "bin"),
-			filepath.Join(exePath, "Contents", "Resources", "bin"),
-		)
-	}
-	var cands []string
-	for _, d := range dirs {
-		entries, err := os.ReadDir(d)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if !e.IsDir() && strings.HasPrefix(strings.ToLower(e.Name()), "language_server") {
-				cands = append(cands, filepath.Join(d, e.Name()))
-			}
-		}
-	}
-	if len(cands) == 0 {
-		return nil
-	}
-	for _, c := range cands {
-		st, err := os.Stat(c)
-		if err != nil {
-			continue
-		}
-		isoProbeMu.Lock()
-		ent, ok := isoProbeCache[c]
-		isoProbeMu.Unlock()
-		if ok && ent.size == st.Size() && ent.mod == st.ModTime().UnixNano() {
-			if ent.ok {
-				return nil
-			}
-			continue
-		}
-		found := fileContainsMarker(c, []byte(agDesktopForceEnv))
-		isoProbeMu.Lock()
-		isoProbeCache[c] = struct {
-			size, mod int64
-			ok        bool
-		}{size: st.Size(), mod: st.ModTime().UnixNano(), ok: found}
-		isoProbeMu.Unlock()
-		if found {
-			return nil
-		}
-	}
-	return errors.New("当前安装的 Antigravity Desktop 不支持 AGY_CLI_FORCE_FILE_TOKEN_STORAGE 文件隔离，已阻止多开以防覆盖全局凭据")
-}
-
-func fileContainsMarker(path string, needle []byte) bool {
-	f, err := os.Open(path)
+func (p *Plugin) writeBoundInstanceCreds(ctx context.Context, prof string, acc spi.StoredAccount) error {
+	pl := decodePayload(acc)
+	creds := p.openCredentials(acc)
+	access, refresh, idTok, expSec, err := p.ensureFreshToken(ctx, acc, pl, creds)
 	if err != nil {
-		return false
-	}
-	defer f.Close()
-	buf := make([]byte, 256*1024+len(needle))
-	carry := 0
-	for {
-		n, rErr := f.Read(buf[carry : carry+256*1024])
-		if n > 0 {
-			win := buf[:carry+n]
-			if bytes.Contains(win, needle) {
-				return true
-			}
-			ov := min(len(needle)-1, len(win))
-			copy(buf[:ov], win[len(win)-ov:])
-			carry = ov
-		}
-		if rErr == io.EOF || rErr != nil {
-			return false
+		if !isAntigravityPermanentAuthError(err) && strings.TrimSpace(creds.AccessToken) != "" && pl.TokenExpirySec > time.Now().Unix()+60 {
+			access, refresh, idTok, expSec = creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec
+		} else {
+			return fmt.Errorf("刷新 Antigravity 绑定账号凭据失败: %w", err)
 		}
 	}
+	var credPl systemCredentialPayload
+	credPl.Token.AccessToken, credPl.Token.TokenType, credPl.Token.RefreshToken = access, "Bearer", refresh
+	credPl.Token.Expiry = time.Unix(expSec, 0).UTC().Format("2006-01-02T15:04:05.000000Z")
+	credPl.AuthMethod, credPl.IDToken = "consumer", idTok
+	if raw, mErr := json.Marshal(credPl); mErr == nil {
+		_ = persistence.AtomicWriteFile(filepath.Join(prof, ".gemini", agFallbackFileName), raw, 0o600)
+		_ = persistence.AtomicWriteFile(filepath.Join(prof, ".gemini", "antigravity-cli", agCLISessionFileName), raw, 0o600)
+	}
+	dbPath := filepath.Join(prof, "User", "globalStorage", "state.vscdb")
+	_ = os.MkdirAll(filepath.Dir(dbPath), 0o700)
+	_ = injectStateDB(ctx, dbPath, acc.Identity, pl, access, refresh, idTok, expSec)
+	return nil
 }

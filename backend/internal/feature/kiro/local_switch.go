@@ -217,44 +217,50 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 			items = []map[string]any{obj}
 		}
 	}
-	added, updated := 0, 0
 	if len(items) > 0 {
-		for _, m := range items {
-			if cmd, ok, err := p.ClaimImportItem(m, PlatformID); err == nil && ok {
-				if acc, isNew, uErr := p.svc.Store.UpsertAccount(ctx, cmd); uErr == nil {
-					if isNew {
-						added++
-					} else {
-						updated++
-					}
-					_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
-				}
-			}
-		}
+		added, updated := p.importKiroJSONItems(ctx, items)
 		if added+updated == 0 {
 			return 0, 0, errors.New("JSON 中未解析到有效的 Kiro 凭据")
 		}
 		return added, updated, nil
 	}
+	added, updated := 0, 0
 	for _, line := range strings.Split(trimmed, "\n") {
 		tok := strings.TrimSpace(line)
 		if tok == "" || strings.HasPrefix(tok, "#") {
 			continue
 		}
 		cmd := p.buildUpsertCmd(upsertInput{Email: "unknown@kiro.local", AuthMethod: "social", RefreshToken: tok}, "")
-		if acc, isNew, err := p.svc.Store.UpsertAccount(ctx, cmd); err == nil {
-			if isNew {
-				added++
-			} else {
-				updated++
-			}
-			_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
-		}
+		p.upsertImportedKiroCmd(ctx, cmd, &added, &updated)
 	}
 	if added+updated == 0 {
 		return 0, 0, errors.New("未识别到有效的 Kiro Token")
 	}
 	return added, updated, nil
+}
+
+func (p *Plugin) importKiroJSONItems(ctx context.Context, items []map[string]any) (added, updated int) {
+	for _, m := range items {
+		cmd, ok, err := p.ClaimImportItem(m, PlatformID)
+		if err != nil || !ok {
+			continue
+		}
+		p.upsertImportedKiroCmd(ctx, cmd, &added, &updated)
+	}
+	return added, updated
+}
+
+func (p *Plugin) upsertImportedKiroCmd(ctx context.Context, cmd spi.UpsertAccountCmd, added, updated *int) {
+	acc, isNew, err := p.svc.Store.UpsertAccount(ctx, cmd)
+	if err != nil {
+		return
+	}
+	if isNew {
+		*added++
+	} else {
+		*updated++
+	}
+	_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
 }
 
 // injectAccountToPaths 将 Kiro 凭据写入指定 SSO 缓存目录与 profile.json（IdC 自动剥离主文件 secret 并写 <hash>.json）。

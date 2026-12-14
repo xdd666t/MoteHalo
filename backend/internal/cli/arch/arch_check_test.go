@@ -66,12 +66,6 @@ func TestWebBoundariesCatchAllEscapeAndIsolationViolations(t *testing.T) {
 	repoRoot := t.TempDir()
 	pkgs := filepath.Join(repoRoot, "web", "packages")
 	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@mote/desktop-app"}`)
-	mustWriteFile(t, filepath.Join(repoRoot, ".arch-line-baseline.json"), `{
-  "maxWebLines": 10,
-  "legacyAllowances": {
-    "web/packages/feature/systools-ui/src/legacy.ts": 15
-  }
-}`)
 
 	// 1. feature 反向导入 app-shell + 深层穿透 + 相对路径越狱 + 动态 import 跨包 + 跨模块 RPC + 已清退 fe-smart-dialog + 绕过 design-system 直连 radix/sonner
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "freebies-ui", "src", "bad.ts"), `
@@ -103,8 +97,8 @@ import type { AppSettings } from "@mote/domain";
 export type Bad = AppSettings;
 `)
 
-	// 4. 存量超标文件继续增长 -> 棘轮阻断
-	mustWriteFile(t, filepath.Join(pkgs, "feature", "systools-ui", "src", "legacy.ts"), strings.Repeat("export const a = 1;\n", 17))
+	// 4. 单文件超 800 行硬上限 -> 零豁免阻断
+	mustWriteFile(t, filepath.Join(pkgs, "feature", "systools-ui", "src", "too_long.ts"), strings.Repeat("export const a = 1;\n", 801))
 
 	// 5. 启用 exports 边界的包导入未声明 npm 幽灵依赖 -> 阻断
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "systools-ui", "package.json"), `{
@@ -136,7 +130,7 @@ void fs;
 		"domain 包禁止导入 UI/React 框架依赖 (domain/src/bad_domain.ts -> @tanstack/react-query)",
 		"domain 包禁止向上依赖",
 		"core/* 禁止向上依赖",
-		"Web 单文件超行数上限 (17 > 15)",
+		"Web 单文件超行数上限 (801 > 800)",
 		"禁止幽灵依赖：包 feature/systools-ui 的 package.json 未声明 ghost-undeclared-lib",
 		"禁止渲染层导入 node:* 原生模块 (feature/systools-ui/src/ghost.ts -> node:fs)",
 	} {

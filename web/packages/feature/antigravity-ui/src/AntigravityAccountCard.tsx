@@ -14,7 +14,7 @@ import {
   AccountCardHeader,
   SortableCardShell,
 } from "@mote/ai-workbench";
-import { AntigravityCliActionButton } from "./AntigravityCliActionButton";
+import { AntigravityCliActionButton } from "./cli/AntigravityCliActionButton";
 import {
   formatAntigravityTier,
   getAntigravityForbiddenHint,
@@ -23,7 +23,7 @@ import {
   isAntigravityCliSignInError,
   resolveAntigravityAlertAction,
 } from "./antigravityHelpers";
-import { useOptionalAgyCliController } from "./useAgyCliInstaller";
+import { useOptionalAgyCliController } from "./cli/useAgyCliInstaller";
 import type { AntigravityPayload, AntigravityQuota } from "./types";
 
 export const AntigravityAccountCard: React.FC<{

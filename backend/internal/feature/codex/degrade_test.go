@@ -20,6 +20,7 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/degrade"
 )
 
 func makeTestCodexJWT(email, accountID, plan string) string {
@@ -108,7 +109,7 @@ func TestDegradeCheckCLISandboxAndHTMLArtifact(t *testing.T) {
 	var finalBatch *DegradeBatch
 	for time.Now().Before(deadline) {
 		cur := plug.ActiveDegradeBatch()
-		if cur != nil && !isDegradeBatchRunningStatus(cur.Status) {
+		if cur != nil && !degrade.IsBatchRunningStatus(cur.Status) {
 			finalBatch = cur
 			break
 		}
@@ -244,7 +245,7 @@ func TestDegradeModelTraceAndRetryAndRefresh(t *testing.T) {
 	waitDone := func() DegradeBatch {
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
-			if cur := plug.ActiveDegradeBatch(); cur != nil && !isDegradeBatchRunningStatus(cur.Status) {
+			if cur := plug.ActiveDegradeBatch(); cur != nil && !degrade.IsBatchRunningStatus(cur.Status) {
 				return *cur
 			}
 			time.Sleep(20 * time.Millisecond)
@@ -286,32 +287,32 @@ func TestDegradeModelTraceAndRetryAndRefresh(t *testing.T) {
 
 func TestDegradeStoreRetentionRecoveryAndSecurity(t *testing.T) {
 	dir := t.TempDir()
-	store := newDegradeStore(dir)
+	store := degrade.NewStore(dir)
 
-	oldID := newDegradeUUIDv4()
-	freshID := newDegradeUUIDv4()
-	staleID := newDegradeUUIDv4()
+	oldID := degrade.NewUUIDv4()
+	freshID := degrade.NewUUIDv4()
+	staleID := degrade.NewUUIDv4()
 	oldTs := time.Now().Add(-10 * 24 * time.Hour).UnixMilli()
 	nowTs := time.Now().UnixMilli()
 
 	_ = store.SaveBatch(&DegradeBatch{
 		ID: oldID, Revision: 1, CreatedAt: oldTs, FinishedAt: oldTs,
 		Status: DegradeStatusCompleted, BenchmarkID: "milk", Model: "gpt-5.6-luna",
-		Items: []DegradeItem{{ID: newDegradeUUIDv4(), AccountID: "a1", Status: DegradeItemCompleted}},
+		Items: []DegradeItem{{ID: degrade.NewUUIDv4(), AccountID: "a1", Status: DegradeItemCompleted}},
 	})
 	_ = store.SaveBatch(&DegradeBatch{
 		ID: freshID, Revision: 1, CreatedAt: nowTs, FinishedAt: nowTs,
 		Status: DegradeStatusCompleted, BenchmarkID: "milk", Model: "gpt-5.6-luna",
-		Items: []DegradeItem{{ID: newDegradeUUIDv4(), AccountID: "a2", Status: DegradeItemCompleted}},
+		Items: []DegradeItem{{ID: degrade.NewUUIDv4(), AccountID: "a2", Status: DegradeItemCompleted}},
 	})
 	_ = store.SaveBatch(&DegradeBatch{
 		ID: staleID, Revision: 1, CreatedAt: nowTs - 1000,
 		Status: DegradeStatusRunning, BenchmarkID: "milk", Model: "gpt-5.6-luna",
-		Items: []DegradeItem{{ID: newDegradeUUIDv4(), AccountID: "a3", Status: DegradeItemRunning}},
+		Items: []DegradeItem{{ID: degrade.NewUUIDv4(), AccountID: "a3", Status: DegradeItemRunning}},
 	})
 
 	// 模拟进程重启恢复：遗留 running 批次应自动转为 interrupted
-	reopened := newDegradeStore(dir)
+	reopened := degrade.NewStore(dir)
 	recovered, err := reopened.GetBatch(staleID)
 	if err != nil {
 		t.Fatalf("GetBatch recovered: %v", err)
@@ -342,10 +343,10 @@ func TestDegradeStoreRetentionRecoveryAndSecurity(t *testing.T) {
 	if _, err := reopened.SetRetention(0); err == nil {
 		t.Fatalf("expected invalid retention error")
 	}
-	if doc := extractDegradeHTML("```html\n<html><body>incomplete"); doc != "" {
+	if doc := degrade.ExtractDegradeHTML("```html\n<html><body>incomplete"); doc != "" {
 		t.Fatalf("expected unclosed fenced html rejected, got %q", doc)
 	}
-	if doc := extractDegradeHTML("<svg viewBox=\"0 0 10 10\"></svg>"); doc == "" {
+	if doc := degrade.ExtractDegradeHTML("<svg viewBox=\"0 0 10 10\"></svg>"); doc == "" {
 		t.Fatalf("expected valid svg extracted")
 	}
 }
@@ -397,7 +398,7 @@ func TestDegradeCheckCLITimeoutPreservesStageDiagnosticsAndRedactsSecrets(t *tes
 	waitDone := func() DegradeBatch {
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
-			if cur := plug.ActiveDegradeBatch(); cur != nil && !isDegradeBatchRunningStatus(cur.Status) {
+			if cur := plug.ActiveDegradeBatch(); cur != nil && !degrade.IsBatchRunningStatus(cur.Status) {
 				return *cur
 			}
 			time.Sleep(20 * time.Millisecond)

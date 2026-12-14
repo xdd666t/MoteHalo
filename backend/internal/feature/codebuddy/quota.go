@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"strings"
 	"time"
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/codebuddy/wxide"
 )
 
 func (p *Plugin) postBillingMeter(ctx context.Context, pl Payload, accessToken, path string, payload map[string]any) (map[string]any, int, error) {
@@ -57,54 +57,6 @@ func (p *Plugin) postBillingMeter(ctx context.Context, pl Payload, accessToken, 
 	return parsed, resp.StatusCode, nil
 }
 
-func extractResourceAccounts(body map[string]any) []map[string]any {
-	candidates := [][]string{
-		{"data", "resources"},
-		{"data", "data", "resources"},
-		{"data", "Response", "Data", "Accounts"},
-		{"data", "data", "Response", "Data", "Accounts"},
-		{"Response", "Data", "Accounts"},
-	}
-	for _, path := range candidates {
-		var cur any = body
-		ok := true
-		for _, seg := range path {
-			m, isMap := cur.(map[string]any)
-			if !isMap {
-				ok = false
-				break
-			}
-			cur = m[seg]
-		}
-		if !ok {
-			continue
-		}
-		if arr, isArr := cur.([]any); isArr {
-			var out []map[string]any
-			for _, el := range arr {
-				if m, isM := el.(map[string]any); isM {
-					out = append(out, m)
-				}
-			}
-			return out
-		}
-	}
-	return nil
-}
-
-func parseDateTimeMs(raw string) int64 {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return 0
-	}
-	for _, layout := range []string{time.RFC3339, "2006-01-02 15:04:05", "2006-01-02"} {
-		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
-			return t.UnixMilli()
-		}
-	}
-	return hostenv.ParseTimestampMs(s)
-}
-
 func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, accessToken string) (Quota, error) {
 	nowMs := time.Now().UnixMilli()
 	if pl.EnterpriseID != "" {
@@ -112,44 +64,7 @@ func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, accessToken string)
 		if err != nil {
 			return Quota{}, &statusErr{status: status, msg: "查询 CodeBuddy 企业额度失败: " + err.Error()}
 		}
-		data, _ := body["data"].(map[string]any)
-		if inner, ok := data["data"].(map[string]any); ok {
-			data = inner
-		}
-		limitNum, hasLimit := hostenv.AnyFloat(data["limit_num"])
-		if !hasLimit {
-			limitNum, hasLimit = hostenv.AnyFloat(data["limitNum"])
-		}
-		usedNum, _ := hostenv.AnyFloat(data["used_num"])
-		if usedNum == 0 {
-			if u, ok := hostenv.AnyFloat(data["usedNum"]); ok {
-				usedNum = u
-			} else if u, ok := hostenv.AnyFloat(data["credit"]); ok {
-				usedNum = u
-			}
-		}
-		unlimited := hasLimit && limitNum < 0
-		rem := 0.0
-		pct := 0
-		if unlimited {
-			pct = 100
-		} else if hasLimit && limitNum > 0 {
-			rem = math.Max(0, limitNum-usedNum)
-			pct = hostenv.ClampQuotaInt(int(math.Round(rem / limitNum * 100.0)))
-		}
-		resetMs := parseDateTimeMs(hostenv.FirstString(data, "cycle_reset_time", "cycleResetTime", "cycle_end_time", "cycleEndTime"))
-		return Quota{
-			Plan:             "ENTERPRISE",
-			IsEnterprise:     true,
-			TotalCredits:     math.Max(0, limitNum),
-			UsedCredits:      usedNum,
-			RemainingCredits: rem,
-			RemainingPercent: pct,
-			IsUnlimited:      unlimited,
-			HasUsage:         hasLimit,
-			ResetAtMs:        resetMs,
-			UpdatedAt:        nowMs,
-		}, nil
+		return wxide.ParseEnterpriseQuota(body, nowMs), nil
 	}
 
 	if qV59, fallback, vErr := p.fetchQuotaV59(ctx, pl, accessToken); vErr != nil {
@@ -175,23 +90,75 @@ func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, accessToken string)
 	return buildCodeBuddyQuotaFromItems(items, pl.PlanType, nil, nil, nowMs), nil
 }
 
-func firstFloat(m map[string]any, keys ...string) (float64, bool) {
-	for _, k := range keys {
-		if v, ok := m[k]; ok {
-			if f, fOk := hostenv.AnyFloat(v); fOk {
-				return f, true
-			}
-		}
-	}
-	return 0, false
-}
-
 type statusErr struct {
 	status int
 	msg    string
 }
 
 func (e *statusErr) Error() string { return e.msg }
+
+func (p *Plugin) tryRefreshCredentials(ctx context.Context, pl *Payload, creds *Credentials) bool {
+	if creds.RefreshToken == "" {
+		return false
+	}
+	newAT, newRT, newExp, newDom, err := p.refreshAccessToken(ctx, pl.Partition, creds.AccessToken, creds.RefreshToken, pl.Domain)
+	if err != nil {
+		return false
+	}
+	creds.AccessToken = newAT
+	if newRT != "" {
+		creds.RefreshToken = newRT
+	}
+	if newExp > 0 {
+		pl.ExpiresAt = newExp
+	}
+	if newDom != "" {
+		pl.Domain = newDom
+	}
+	return true
+}
+
+func (p *Plugin) fetchQuotaWithRetry(ctx context.Context, pl *Payload, creds *Credentials, credsChanged *bool) (Quota, error) {
+	q, err := p.fetchQuota(ctx, *pl, creds.AccessToken)
+	if err == nil {
+		return q, nil
+	}
+	if se, ok := err.(*statusErr); ok && se.status == http.StatusUnauthorized {
+		if !*credsChanged && p.tryRefreshCredentials(ctx, pl, creds) {
+			*credsChanged = true
+			return p.fetchQuota(ctx, *pl, creds.AccessToken)
+		}
+		return q, err
+	}
+	if isCBTransientError(err) {
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+			return p.fetchQuota(ctx, *pl, creds.AccessToken)
+		}
+	}
+	return q, err
+}
+
+func (p *Plugin) buildRefreshErrMutation(accID string, pl Payload, creds Credentials, credsChanged bool, err error) spi.AccountMutation {
+	if se, ok := err.(*statusErr); ok && se.status == http.StatusTooManyRequests && p.svc.Host != nil {
+		p.svc.Host.RecordRateLimit(PlatformID, accID, 0, "codebuddy_429", true)
+	}
+	errMsg := err.Error()
+	mut := spi.AccountMutation{QuotaError: &errMsg, Payload: hostenv.MustMarshalJSON(pl), TouchedRefreshed: true}
+	if credsChanged {
+		sealed := p.sealCredentials(creds)
+		mut.CredentialsSealed = &sealed
+	}
+	if se, ok := err.(*statusErr); ok && se.status == http.StatusUnauthorized {
+		reauth := true
+		reason := "CodeBuddy 登录态已过期，请重新授权"
+		mut.RequiresReauth = &reauth
+		mut.ReauthReason = &reason
+		mut.QuotaError = &reason
+	}
+	return mut
+}
 
 func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bool) (spi.AccountMutation, error) {
 	if p.svc.Proxy != nil {
@@ -206,73 +173,16 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	}
 
 	credsChanged := false
-	if creds.RefreshToken != "" && (pl.ExpiresAt == 0 || time.Now().UnixMilli() >= pl.ExpiresAt-5*60*1000) {
-		if newAT, newRT, newExp, newDom, err := p.refreshAccessToken(ctx, pl.Partition, creds.AccessToken, creds.RefreshToken, pl.Domain); err == nil {
-			creds.AccessToken = newAT
-			if newRT != "" {
-				creds.RefreshToken = newRT
-			}
-			if newExp > 0 {
-				pl.ExpiresAt = newExp
-			}
-			if newDom != "" {
-				pl.Domain = newDom
-			}
-			credsChanged = true
-		}
+	if pl.ExpiresAt == 0 || time.Now().UnixMilli() >= pl.ExpiresAt-5*60*1000 {
+		credsChanged = p.tryRefreshCredentials(ctx, &pl, &creds)
 	}
-
-	q, err := p.fetchQuota(ctx, pl, creds.AccessToken)
+	q, err := p.fetchQuotaWithRetry(ctx, &pl, &creds, &credsChanged)
 	if err != nil {
-		if se, ok := err.(*statusErr); ok && se.status == http.StatusUnauthorized {
-			if !credsChanged && creds.RefreshToken != "" {
-				if newAT, newRT, newExp, newDom, rErr := p.refreshAccessToken(ctx, pl.Partition, creds.AccessToken, creds.RefreshToken, pl.Domain); rErr == nil {
-					creds.AccessToken = newAT
-					if newRT != "" {
-						creds.RefreshToken = newRT
-					}
-					if newExp > 0 {
-						pl.ExpiresAt = newExp
-					}
-					if newDom != "" {
-						pl.Domain = newDom
-					}
-					credsChanged = true
-					q, err = p.fetchQuota(ctx, pl, creds.AccessToken)
-				}
-			}
-		} else if isCBTransientError(err) {
-			select {
-			case <-ctx.Done():
-			case <-time.After(time.Second):
-				q, err = p.fetchQuota(ctx, pl, creds.AccessToken)
-			}
-		}
-	}
-	if err != nil {
-		if se, ok := err.(*statusErr); ok && se.status == http.StatusTooManyRequests && p.svc.Host != nil {
-			p.svc.Host.RecordRateLimit(PlatformID, acc.ID, 0, "codebuddy_429", true)
-		}
-		errMsg := err.Error()
-		mut := spi.AccountMutation{QuotaError: &errMsg, Payload: hostenv.MustMarshalJSON(pl), TouchedRefreshed: true}
-		if credsChanged {
-			sealed := p.sealCredentials(creds)
-			mut.CredentialsSealed = &sealed
-		}
-		if se, ok := err.(*statusErr); ok && se.status == http.StatusUnauthorized {
-			reauth := true
-			reason := "CodeBuddy 登录态已过期，请重新授权"
-			mut.RequiresReauth = &reauth
-			mut.ReauthReason = &reason
-			mut.QuotaError = &reason
-			return mut, err
-		}
-		return mut, err
+		return p.buildRefreshErrMutation(acc.ID, pl, creds, credsChanged, err), err
 	}
 	if p.svc.Host != nil {
 		p.svc.Host.ClearAccountBackoff(PlatformID, acc.ID)
 	}
-
 	if specForPartition(pl.Partition).IsCN {
 		if st, sErr := p.fetchCheckinStatus(ctx, pl, creds.AccessToken); sErr == nil {
 			pl.Checkin = &st
@@ -282,15 +192,10 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	if q.PaymentType != "" {
 		pl.PaymentType = q.PaymentType
 	}
-	reauthFalse := false
-	empty := ""
+	reauthFalse, empty := false, ""
 	mut := spi.AccountMutation{
-		Payload:          hostenv.MustMarshalJSON(pl),
-		Quota:            hostenv.MustMarshalJSON(q),
-		QuotaError:       &empty,
-		RequiresReauth:   &reauthFalse,
-		ReauthReason:     &empty,
-		TouchedRefreshed: true,
+		Payload: hostenv.MustMarshalJSON(pl), Quota: hostenv.MustMarshalJSON(q),
+		QuotaError: &empty, RequiresReauth: &reauthFalse, ReauthReason: &empty, TouchedRefreshed: true,
 	}
 	if credsChanged {
 		sealed := p.sealCredentials(creds)

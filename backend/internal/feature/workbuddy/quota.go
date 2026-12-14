@@ -31,104 +31,126 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	}
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
-	access, refresh, domain := strings.TrimSpace(creds.AccessToken), strings.TrimSpace(creds.RefreshToken), pl.Domain
-	if access == "" {
+	if strings.TrimSpace(creds.AccessToken) == "" {
 		return spi.AccountMutation{}, errors.New("WorkBuddy 账号缺少 accessToken")
 	}
-
-	refreshedOnce, credsChanged := false, false
-	var tokenRefreshErr error
-	tryRefresh := func() bool {
-		if refresh == "" || refreshedOnce {
-			return false
-		}
-		refreshedOnce = true
-		tokData, err := p.refreshToken(ctx, pl.Partition, access, refresh, domain)
-		if err != nil {
-			tokenRefreshErr = err
-			return false
-		}
-		if na := hostenv.FirstString(tokData, "accessToken", "access_token"); na != "" {
-			access, creds.AccessToken, credsChanged = na, na, true
-		}
-		if nr := hostenv.FirstString(tokData, "refreshToken", "refresh_token"); nr != "" {
-			refresh, creds.RefreshToken, credsChanged = nr, nr, true
-		}
-		if nd := hostenv.FirstString(tokData, "domain"); nd != "" {
-			domain, pl.Domain = nd, nd
-		}
-		if ne := parseWBTokenExpiryMs(tokData); ne > 0 {
-			pl.ExpiresAt = ne
-		}
-		return credsChanged
+	st := wbRefreshState{
+		access: strings.TrimSpace(creds.AccessToken), refresh: strings.TrimSpace(creds.RefreshToken),
+		domain: pl.Domain, pl: &pl, creds: &creds,
 	}
 	if pl.ExpiresAt > 0 && time.Now().UnixMilli() >= pl.ExpiresAt-10*60*1000 {
-		tryRefresh()
+		p.tryRefreshWBToken(ctx, &st)
 	}
+	idPtr, dnPtr := p.refreshWBProfile(ctx, acc.Identity, &st)
+	dosageDoc, paymentDoc, resDoc, resErr := p.queryWBBillingWithRetry(ctx, acc.ID, &st)
+	if specForPartition(pl.Partition).IsCN {
+		if chk, cErr := p.fetchCheckinStatus(ctx, st.access, pl.UID, strings.TrimSpace(pl.EnterpriseID), st.domain); cErr == nil {
+			pl.Checkin = &chk
+		}
+	}
+	return p.finalizeWBRefreshMutation(acc, idPtr, dnPtr, &st, dosageDoc, paymentDoc, resDoc, resErr), resErr
+}
 
+type wbRefreshState struct {
+	access, refresh, domain     string
+	pl                          *Payload
+	creds                       *Credentials
+	refreshedOnce, credsChanged bool
+	tokenRefreshErr             error
+}
+
+func (p *Plugin) tryRefreshWBToken(ctx context.Context, st *wbRefreshState) bool {
+	if st.refresh == "" || st.refreshedOnce {
+		return false
+	}
+	st.refreshedOnce = true
+	tokData, err := p.refreshToken(ctx, st.pl.Partition, st.access, st.refresh, st.domain)
+	if err != nil {
+		st.tokenRefreshErr = err
+		return false
+	}
+	if na := hostenv.FirstString(tokData, "accessToken", "access_token"); na != "" {
+		st.access, st.creds.AccessToken, st.credsChanged = na, na, true
+	}
+	if nr := hostenv.FirstString(tokData, "refreshToken", "refresh_token"); nr != "" {
+		st.refresh, st.creds.RefreshToken, st.credsChanged = nr, nr, true
+	}
+	if nd := hostenv.FirstString(tokData, "domain"); nd != "" {
+		st.domain, st.pl.Domain = nd, nd
+	}
+	if ne := parseWBTokenExpiryMs(tokData); ne > 0 {
+		st.pl.ExpiresAt = ne
+	}
+	return st.credsChanged
+}
+
+func (p *Plugin) refreshWBProfile(ctx context.Context, identity string, st *wbRefreshState) (*string, *string) {
+	prof, pErr := p.fetchProfileStrict(ctx, *st.pl, st.access, st.domain)
+	if pErr != nil {
+		return nil, nil
+	}
 	var idPtr, dnPtr *string
-	if prof, pErr := p.fetchProfileStrict(ctx, pl, access, domain); pErr == nil {
-		if prof.Nickname != "" {
-			pl.Nickname = prof.Nickname
-			dnPtr = hostenv.StrPtr(prof.Nickname)
-		}
-		if prof.EnterpriseName != "" {
-			pl.EnterpriseName = prof.EnterpriseName
-		}
-		if prof.Email != "" && (!strings.Contains(acc.Identity, "@") || strings.Contains(prof.Email, "@")) {
-			idPtr = hostenv.StrPtr(prof.Email)
-		}
-		if prof.ProfileRaw != nil {
-			if b, err := json.Marshal(prof.ProfileRaw); err == nil {
-				creds.ProfileRaw, credsChanged = string(b), true
-			}
+	if prof.Nickname != "" {
+		st.pl.Nickname = prof.Nickname
+		dnPtr = hostenv.StrPtr(prof.Nickname)
+	}
+	if prof.EnterpriseName != "" {
+		st.pl.EnterpriseName = prof.EnterpriseName
+	}
+	if prof.Email != "" && (!strings.Contains(identity, "@") || strings.Contains(prof.Email, "@")) {
+		idPtr = hostenv.StrPtr(prof.Email)
+	}
+	if prof.ProfileRaw != nil {
+		if b, err := json.Marshal(prof.ProfileRaw); err == nil {
+			st.creds.ProfileRaw, st.credsChanged = string(b), true
 		}
 	}
+	return idPtr, dnPtr
+}
 
-	entID := strings.TrimSpace(pl.EnterpriseID)
-	queryBilling := func() (map[string]any, map[string]any, map[string]any, error) {
-		var dosage, payment map[string]any
-		if specForPartition(pl.Partition).IsCN {
-			dosage, _ = p.postBilling(ctx, pl.Partition, "/v2/billing/meter/get-dosage-notify", map[string]any{}, access, pl.UID, entID, domain)
-			payment, _ = p.postBilling(ctx, pl.Partition, "/v2/billing/meter/get-payment-type", map[string]any{}, access, pl.UID, entID, domain)
-		}
-		if entID != "" {
-			entDoc, eErr := p.postBilling(ctx, pl.Partition, "/v2/billing/meter/get-enterprise-user-usage", map[string]any{}, access, pl.UID, entID, domain)
-			if eErr != nil {
-				return dosage, payment, nil, eErr
-			}
-			return dosage, payment, wrapWBEnterpriseUsage(entDoc), nil
-		}
-		res, rErr := p.fetchResourceV59(ctx, pl.Partition, access, pl.UID, domain)
-		return dosage, payment, res, rErr
+func (p *Plugin) queryWBBillingOnce(ctx context.Context, st *wbRefreshState) (map[string]any, map[string]any, map[string]any, error) {
+	entID := strings.TrimSpace(st.pl.EnterpriseID)
+	var dosage, payment map[string]any
+	if specForPartition(st.pl.Partition).IsCN {
+		dosage, _ = p.postBilling(ctx, st.pl.Partition, "/v2/billing/meter/get-dosage-notify", map[string]any{}, st.access, st.pl.UID, entID, st.domain)
+		payment, _ = p.postBilling(ctx, st.pl.Partition, "/v2/billing/meter/get-payment-type", map[string]any{}, st.access, st.pl.UID, entID, st.domain)
 	}
-	dosageDoc, paymentDoc, resDoc, resErr := queryBilling()
-	if resErr != nil && isWBQuotaUnauthorizedError(resErr.Error()) && tryRefresh() {
-		dosageDoc, paymentDoc, resDoc, resErr = queryBilling()
+	if entID != "" {
+		entDoc, eErr := p.postBilling(ctx, st.pl.Partition, "/v2/billing/meter/get-enterprise-user-usage", map[string]any{}, st.access, st.pl.UID, entID, st.domain)
+		if eErr != nil {
+			return dosage, payment, nil, eErr
+		}
+		return dosage, payment, wrapWBEnterpriseUsage(entDoc), nil
+	}
+	res, rErr := p.fetchResourceV59(ctx, st.pl.Partition, st.access, st.pl.UID, st.domain)
+	return dosage, payment, res, rErr
+}
+
+func (p *Plugin) queryWBBillingWithRetry(ctx context.Context, accID string, st *wbRefreshState) (map[string]any, map[string]any, map[string]any, error) {
+	dosageDoc, paymentDoc, resDoc, resErr := p.queryWBBillingOnce(ctx, st)
+	if resErr != nil && isWBQuotaUnauthorizedError(resErr.Error()) && p.tryRefreshWBToken(ctx, st) {
+		dosageDoc, paymentDoc, resDoc, resErr = p.queryWBBillingOnce(ctx, st)
 	} else if resErr != nil && isWBTransientBillingError(resErr) {
 		select {
 		case <-ctx.Done():
 		case <-time.After(time.Second):
-			dosageDoc, paymentDoc, resDoc, resErr = queryBilling()
+			dosageDoc, paymentDoc, resDoc, resErr = p.queryWBBillingOnce(ctx, st)
 		}
 	}
 	if resErr != nil && isWBQuotaRateLimitedError(resErr.Error()) {
-		p.svc.Host.RecordRateLimit(PlatformID, acc.ID, 0, "workbuddy_429", true)
+		p.svc.Host.RecordRateLimit(PlatformID, accID, 0, "workbuddy_429", true)
 	} else if resErr == nil {
-		p.svc.Host.ClearAccountBackoff(PlatformID, acc.ID)
+		p.svc.Host.ClearAccountBackoff(PlatformID, accID)
 	}
-	if specForPartition(pl.Partition).IsCN {
-		if chk, cErr := p.fetchCheckinStatus(ctx, access, pl.UID, entID, domain); cErr == nil {
-			pl.Checkin = &chk
-		}
-	}
+	return dosageDoc, paymentDoc, resDoc, resErr
+}
 
-	nowMs := time.Now().UnixMilli()
+func (p *Plugin) finalizeWBRefreshMutation(acc spi.StoredAccount, idPtr, dnPtr *string, st *wbRefreshState, dosageDoc, paymentDoc, resDoc map[string]any, resErr error) spi.AccountMutation {
 	var profileMap map[string]any
-	if creds.ProfileRaw != "" {
-		_ = json.Unmarshal([]byte(creds.ProfileRaw), &profileMap)
+	if st.creds.ProfileRaw != "" {
+		_ = json.Unmarshal([]byte(st.creds.ProfileRaw), &profileMap)
 	}
-	quota := buildWorkBuddyQuota(resDoc, dosageDoc, paymentDoc, profileMap, nowMs)
+	quota := buildWorkBuddyQuota(resDoc, dosageDoc, paymentDoc, profileMap, time.Now().UnixMilli())
 	if resErr == nil && resDoc != nil {
 		bundle := map[string]any{"userResource": resDoc}
 		if dosageDoc != nil {
@@ -138,42 +160,38 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 			bundle["paymentType"] = paymentDoc
 		}
 		if b, err := json.Marshal(bundle); err == nil {
-			creds.QuotaRaw, credsChanged = string(b), true
+			st.creds.QuotaRaw, st.credsChanged = string(b), true
 		}
 		if quota.PaymentType != "" {
-			pl.PaymentType = quota.PaymentType
+			st.pl.PaymentType = quota.PaymentType
 		}
 	}
-
 	var errMsg string
 	reauth := false
 	if resErr != nil {
 		var classified string
-		reauth, classified = classifyQuotaRefreshError(tokenRefreshErr, resErr, refresh != "")
+		reauth, classified = classifyQuotaRefreshError(st.tokenRefreshErr, resErr, st.refresh != "")
 		errMsg = logging.RedactSecrets(classified)
 	}
 	mut := spi.AccountMutation{
 		Identity: idPtr, DisplayName: dnPtr,
-		QuotaError: hostenv.StrPtr(errMsg), Payload: hostenv.MustMarshalJSON(pl), TouchedRefreshed: true,
+		QuotaError: hostenv.StrPtr(errMsg), Payload: hostenv.MustMarshalJSON(st.pl), TouchedRefreshed: true,
 	}
 	if resErr == nil {
-		mut.RequiresReauth = hostenv.BoolPtr(false)
-		mut.ReauthReason = hostenv.StrPtr("")
-		mut.Quota = hostenv.MustMarshalJSON(quota)
+		mut.RequiresReauth, mut.ReauthReason, mut.Quota = hostenv.BoolPtr(false), hostenv.StrPtr(""), hostenv.MustMarshalJSON(quota)
 	} else {
 		if reauth {
-			mut.RequiresReauth = hostenv.BoolPtr(true)
-			mut.ReauthReason = hostenv.StrPtr(errMsg)
+			mut.RequiresReauth, mut.ReauthReason = hostenv.BoolPtr(true), hostenv.StrPtr(errMsg)
 		}
 		if len(acc.Quota) == 0 {
 			mut.Quota = hostenv.MustMarshalJSON(quota)
 		}
 	}
-	if credsChanged {
-		sealed := p.sealCredentials(creds)
+	if st.credsChanged {
+		sealed := p.sealCredentials(*st.creds)
 		mut.CredentialsSealed = &sealed
 	}
-	return mut, resErr
+	return mut
 }
 
 func (p *Plugin) fetchResourceV59(ctx context.Context, partition, access, uid, domain string) (map[string]any, error) {
@@ -391,55 +409,4 @@ func (p *Plugin) postBilling(ctx context.Context, partition, path string, body a
 		return nil, fmt.Errorf("请求 %s 失败 (code=%d): %s", path, code, spi.NonEmptyOr(hostenv.FirstString(doc, "message", "msg"), "unknown"))
 	}
 	return doc, nil
-}
-
-func classifyQuotaRefreshError(tokenRefreshErr, quotaErr error, hasRefreshToken bool) (bool, string) {
-	if quotaErr == nil {
-		return false, ""
-	}
-	qText := quotaErr.Error()
-	if !isWBQuotaUnauthorizedError(qText) {
-		return false, qText
-	}
-	if !hasRefreshToken {
-		return true, "WORKBUDDY_REAUTH_REQUIRED: 登录凭据已失效且无刷新令牌，请重新登录"
-	}
-	if tokenRefreshErr != nil {
-		low := strings.ToLower(tokenRefreshErr.Error())
-		if strings.Contains(low, "invalid_grant") || strings.Contains(low, "refresh token revoked") || strings.Contains(low, "code=12153") {
-			return true, "WORKBUDDY_REAUTH_REQUIRED: WorkBuddy 刷新令牌已撤销，请重新登录"
-		}
-	}
-	return false, qText
-}
-
-func isWBQuotaUnauthorizedError(errText string) bool {
-	return (strings.HasPrefix(errText, "BUDDY_RESOURCE_HTTP: ") && strings.HasSuffix(strings.TrimSpace(errText), " 401")) ||
-		strings.Contains(strings.ToLower(errText), "http=401")
-}
-
-func isWBQuotaRateLimitedError(errText string) bool {
-	return (strings.HasPrefix(errText, "BUDDY_RESOURCE_HTTP: ") && strings.HasSuffix(strings.TrimSpace(errText), " 429")) ||
-		strings.Contains(strings.ToLower(errText), "http=429")
-}
-
-func isWBTransientBillingError(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := err.Error()
-	if isWBQuotaUnauthorizedError(msg) {
-		return false
-	}
-	low := strings.ToLower(msg)
-	for _, kw := range []string{
-		"buddy_resource_network", "buddy_resource_timeout", " 408", " 429", " 500", " 502", " 503", " 504",
-		"http=408", "http=429", "http=500", "http=502", "http=503", "http=504",
-		"timeout", "connection reset", "eof", "temporarily unavailable",
-	} {
-		if strings.Contains(low, kw) {
-			return true
-		}
-	}
-	return false
 }

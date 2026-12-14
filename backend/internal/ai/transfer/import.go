@@ -112,76 +112,83 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 		allowPlat[strings.ToLower(strings.TrimSpace(p))] = true
 	}
 
-	groupCount := 0
+	groupCount, memberGroupByPlat := s.commitImportGroupsAndTags(ctx, pv, allowPlat, in.ImportGroups)
+	imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat := s.commitImportAccounts(ctx, pv, allowPlat, memberGroupByPlat)
+	platformSummaries := s.orderImportPlatformSummaries(summariesByPlat)
+	s.commitImportUsageMetadata(ctx, pv, allowPlat)
+
+	if in.RefreshAfter && len(importedIDsByPlat) > 0 {
+		s.host.TriggerRefreshAccounts(ctx, importedIDsByPlat)
+	}
+	return spi.ImportCommitResult{
+		ImportedCount:     imported,
+		UpdatedCount:      updated,
+		GroupCount:        groupCount,
+		SkippedCount:      skipped,
+		Platforms:         touched,
+		DetectedFormat:    pv.DetectedFormat,
+		Encrypted:         pv.Encrypted,
+		PlatformSummaries: platformSummaries,
+		Overview:          s.host.BuildOverview(ctx),
+	}, nil
+}
+
+func (s *Service) commitImportGroupsAndTags(ctx context.Context, pv *pendingPreview, allowPlat map[string]bool, importGroups bool) (int, map[string]map[string]string) {
 	memberGroupByPlat := make(map[string]map[string]string)
-	if in.ImportGroups {
-		for _, g := range pv.Groups {
-			if len(allowPlat) > 0 && !allowPlat[g.Platform] {
-				continue
-			}
-			saved, err := s.repo.UpsertGroup(ctx, g.Platform, g.ID, g.Name)
-			if err != nil {
-				continue
-			}
-			groupCount++
-			if len(g.MemberKeys) > 0 {
-				if memberGroupByPlat[g.Platform] == nil {
-					memberGroupByPlat[g.Platform] = make(map[string]string)
-				}
-				for _, mk := range g.MemberKeys {
-					if cleanKey := strings.ToLower(strings.TrimSpace(mk)); cleanKey != "" {
-						memberGroupByPlat[g.Platform][cleanKey] = saved.ID
-					}
-				}
-			}
+	if !importGroups {
+		return 0, memberGroupByPlat
+	}
+	groupCount := 0
+	for _, g := range pv.Groups {
+		if len(allowPlat) > 0 && !allowPlat[g.Platform] {
+			continue
 		}
-		for _, t := range pv.Tags {
-			if len(allowPlat) > 0 && !allowPlat[t.Platform] {
-				continue
+		saved, err := s.repo.UpsertGroup(ctx, g.Platform, g.ID, g.Name)
+		if err != nil {
+			continue
+		}
+		groupCount++
+		if len(g.MemberKeys) == 0 {
+			continue
+		}
+		if memberGroupByPlat[g.Platform] == nil {
+			memberGroupByPlat[g.Platform] = make(map[string]string)
+		}
+		for _, mk := range g.MemberKeys {
+			if cleanKey := strings.ToLower(strings.TrimSpace(mk)); cleanKey != "" {
+				memberGroupByPlat[g.Platform][cleanKey] = saved.ID
 			}
-			_, _ = s.repo.UpsertTag(ctx, t.Platform, t.ID, t.Name)
 		}
 	}
+	for _, t := range pv.Tags {
+		if len(allowPlat) > 0 && !allowPlat[t.Platform] {
+			continue
+		}
+		_, _ = s.repo.UpsertTag(ctx, t.Platform, t.ID, t.Name)
+	}
+	return groupCount, memberGroupByPlat
+}
 
-	imported, updated, skipped := 0, 0, 0
-	var touched []string
-	importedIDsByPlat := make(map[string][]string)
-	summariesByPlat := make(map[string]spi.ImportPlatformPreview)
+func (s *Service) commitImportAccounts(
+	ctx context.Context,
+	pv *pendingPreview,
+	allowPlat map[string]bool,
+	memberGroupByPlat map[string]map[string]string,
+) (imported, updated, skipped int, touched []string, importedIDsByPlat map[string][]string, summariesByPlat map[string]spi.ImportPlatformPreview) {
+	importedIDsByPlat = make(map[string][]string)
+	summariesByPlat = make(map[string]spi.ImportPlatformPreview)
 	for plat, cmds := range pv.Commands {
 		if len(allowPlat) > 0 && !allowPlat[plat] {
 			skipped += len(cmds)
 			continue
 		}
 		touched = append(touched, plat)
-		mMap := memberGroupByPlat[plat]
-		seenIDs := make(map[string]bool, len(cmds))
-		pNew, pUpdated := 0, 0
-		samples := make([]string, 0, 3)
-		for _, cmd := range cmds {
-			if cmd.GroupID == "" && len(mMap) > 0 {
-				cmd.GroupID = matchCommandGroupID(cmd, mMap)
-			}
-			saved, isNew, err := s.repo.UpsertAccount(ctx, cmd)
-			if err != nil {
-				skipped++
-				continue
-			}
-			if saved.ID != "" && !seenIDs[saved.ID] {
-				seenIDs[saved.ID] = true
-				importedIDsByPlat[plat] = append(importedIDsByPlat[plat], saved.ID)
-			}
-			if isNew {
-				imported++
-				pNew++
-			} else {
-				updated++
-				pUpdated++
-			}
-			if len(samples) < 3 {
-				if lbl := spi.NonEmptyOr(cmd.DisplayName, spi.NonEmptyOr(cmd.Identity, cmd.ID)); lbl != "" {
-					samples = append(samples, lbl)
-				}
-			}
+		pNew, pUpdated, pSkip, ids, samples := s.commitPlatformImportCommands(ctx, cmds, memberGroupByPlat[plat])
+		imported += pNew
+		updated += pUpdated
+		skipped += pSkip
+		if len(ids) > 0 {
+			importedIDsByPlat[plat] = ids
 		}
 		if pNew+pUpdated > 0 {
 			label := plat
@@ -189,27 +196,60 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 				label = spi.NonEmptyOr(plug.Descriptor().DisplayName, plat)
 			}
 			summariesByPlat[plat] = spi.ImportPlatformPreview{
-				Platform:   plat,
-				Label:      label,
-				Count:      pNew + pUpdated,
-				NewCount:   pNew,
-				MergeCount: pUpdated,
-				Samples:    samples,
+				Platform: plat, Label: label, Count: pNew + pUpdated, NewCount: pNew, MergeCount: pUpdated, Samples: samples,
 			}
 		}
 		s.host.NotifyPlatformChanged(plat)
 	}
-	var platformSummaries []spi.ImportPlatformPreview
+	return imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat
+}
+
+func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.UpsertAccountCmd, mMap map[string]string) (pNew, pUpdated, pSkip int, ids, samples []string) {
+	seenIDs := make(map[string]bool, len(cmds))
+	samples = make([]string, 0, 3)
+	for _, cmd := range cmds {
+		if cmd.GroupID == "" && len(mMap) > 0 {
+			cmd.GroupID = matchCommandGroupID(cmd, mMap)
+		}
+		saved, isNew, err := s.repo.UpsertAccount(ctx, cmd)
+		if err != nil {
+			pSkip++
+			continue
+		}
+		if saved.ID != "" && !seenIDs[saved.ID] {
+			seenIDs[saved.ID] = true
+			ids = append(ids, saved.ID)
+		}
+		if isNew {
+			pNew++
+		} else {
+			pUpdated++
+		}
+		if len(samples) < 3 {
+			if lbl := spi.NonEmptyOr(cmd.DisplayName, spi.NonEmptyOr(cmd.Identity, cmd.ID)); lbl != "" {
+				samples = append(samples, lbl)
+			}
+		}
+	}
+	return pNew, pUpdated, pSkip, ids, samples
+}
+
+func (s *Service) orderImportPlatformSummaries(summariesByPlat map[string]spi.ImportPlatformPreview) []spi.ImportPlatformPreview {
+	var out []spi.ImportPlatformPreview
 	for _, plug := range s.host.AllPlugins() {
 		id := plug.Descriptor().ID
 		if sum, ok := summariesByPlat[id]; ok {
-			platformSummaries = append(platformSummaries, sum)
+			out = append(out, sum)
 			delete(summariesByPlat, id)
 		}
 	}
 	for _, sum := range summariesByPlat {
-		platformSummaries = append(platformSummaries, sum)
+		out = append(out, sum)
 	}
+	return out
+}
+
+func (s *Service) commitImportUsageMetadata(ctx context.Context, pv *pendingPreview, allowPlat map[string]bool) {
 	if len(pv.UsagePrefs) > 0 {
 		var filteredPrefs []spi.AccountUsagePref
 		for _, pref := range pv.UsagePrefs {
@@ -226,20 +266,6 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 		filtered := filterCalibrationBundleByPlatforms(pv.CalibrationBundle, allowPlat)
 		s.importUsageCalibrationBundle(filtered, "merge", nil)
 	}
-	if in.RefreshAfter && len(importedIDsByPlat) > 0 {
-		s.host.TriggerRefreshAccounts(ctx, importedIDsByPlat)
-	}
-	return spi.ImportCommitResult{
-		ImportedCount:     imported,
-		UpdatedCount:      updated,
-		GroupCount:        groupCount,
-		SkippedCount:      skipped,
-		Platforms:         touched,
-		DetectedFormat:    pv.DetectedFormat,
-		Encrypted:         pv.Encrypted,
-		PlatformSummaries: platformSummaries,
-		Overview:          s.host.BuildOverview(ctx),
-	}, nil
 }
 
 func (s *Service) parseDataIntoPreview(data []byte, fileName, platformHint, passphrase string, pv *pendingPreview) (needsPass bool, err error) {

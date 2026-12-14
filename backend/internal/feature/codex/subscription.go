@@ -113,29 +113,12 @@ func (p *Plugin) fetchAccountCheck(ctx context.Context, accessToken, chatgptAcco
 	if strings.TrimSpace(p.CheckURL) == "" || accessToken == "" {
 		return accountCheckMeta{}
 	}
-	checkURL := p.CheckURL
-	if parsed, err := url.Parse(checkURL); err == nil {
-		q := parsed.Query()
-		if q.Get("timezone_offset_min") == "" {
-			_, offsetSec := time.Now().Zone()
-			q.Set("timezone_offset_min", strconv.Itoa(-offsetSec/60))
-			parsed.RawQuery = q.Encode()
-			checkURL = parsed.String()
-		}
-	}
+	checkURL := appendTimezoneOffsetQuery(p.CheckURL)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, checkURL, nil)
 	if err != nil {
 		return accountCheckMeta{}
 	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Referer", webReferer)
-	req.Header.Set("User-Agent", webUserAgent)
-	req.Header.Set("x-openai-target-path", "/backend-api/accounts/check/v4-2023-04-27")
-	req.Header.Set("x-openai-target-route", "/backend-api/accounts/check/v4-2023-04-27")
-	if chatgptAccountID != "" {
-		req.Header.Set("ChatGPT-Account-Id", chatgptAccountID)
-	}
+	applyWebCheckHeaders(req, accessToken, chatgptAccountID, "/backend-api/accounts/check/v4-2023-04-27")
 	resp, err := p.svc.Host.HTTPClient().Do(req)
 	if err != nil {
 		return accountCheckMeta{}
@@ -153,67 +136,83 @@ func (p *Plugin) fetchAccountCheck(ctx context.Context, accessToken, chatgptAcco
 	if len(entries) == 0 {
 		return accountCheckMeta{}
 	}
-
-	orgID := strings.TrimSpace(preferredOrgID)
 	accID := strings.TrimSpace(chatgptAccountID)
-	var selected *accountCheckEntry
-	orgMatched := false
+	selected, orgMatched := selectAccountCheckEntry(entries, strings.TrimSpace(preferredOrgID), accID)
+	return buildAccountCheckMeta(*selected, accID, orgMatched)
+}
+
+func appendTimezoneOffsetQuery(checkURL string) string {
+	parsed, err := url.Parse(checkURL)
+	if err != nil {
+		return checkURL
+	}
+	q := parsed.Query()
+	if q.Get("timezone_offset_min") == "" {
+		_, offsetSec := time.Now().Zone()
+		q.Set("timezone_offset_min", strconv.Itoa(-offsetSec/60))
+		parsed.RawQuery = q.Encode()
+		return parsed.String()
+	}
+	return checkURL
+}
+
+func applyWebCheckHeaders(req *http.Request, accessToken, chatgptAccountID, targetPath string) {
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Referer", webReferer)
+	req.Header.Set("User-Agent", webUserAgent)
+	req.Header.Set("x-openai-target-path", targetPath)
+	req.Header.Set("x-openai-target-route", targetPath)
+	if chatgptAccountID != "" {
+		req.Header.Set("ChatGPT-Account-Id", chatgptAccountID)
+	}
+}
+
+func selectAccountCheckEntry(entries []accountCheckEntry, orgID, accID string) (*accountCheckEntry, bool) {
 	if orgID != "" {
 		for i := range entries {
 			if strings.EqualFold(entries[i].key, orgID) {
-				selected = &entries[i]
-				orgMatched = true
-				break
+				return &entries[i], true
 			}
 		}
 	}
-	if selected == nil && accID != "" {
+	if accID != "" {
 		for i := range entries {
 			if strings.EqualFold(accountCheckWorkspaceID(entries[i], accID), accID) {
-				selected = &entries[i]
-				break
+				return &entries[i], false
 			}
 		}
 	}
-	if selected == nil {
-		for i := range entries {
-			accObj, _ := extractAccountCheckParts(entries[i])
-			if isDef, _ := accObj["is_default"].(bool); isDef {
-				selected = &entries[i]
-				break
-			}
+	for i := range entries {
+		accObj, _ := extractAccountCheckParts(entries[i])
+		if isDef, _ := accObj["is_default"].(bool); isDef {
+			return &entries[i], false
 		}
 	}
-	if selected == nil {
-		for i := range entries {
-			if plan := accountCheckPlan(entries[i]); plan != "" && !strings.EqualFold(plan, "free") {
-				selected = &entries[i]
-				break
-			}
+	for i := range entries {
+		if plan := accountCheckPlan(entries[i]); plan != "" && !strings.EqualFold(plan, "free") {
+			return &entries[i], false
 		}
 	}
-	if selected == nil {
-		for i := range entries {
-			if entries[i].key != "default" {
-				selected = &entries[i]
-				break
-			}
+	for i := range entries {
+		if entries[i].key != "default" {
+			return &entries[i], false
 		}
 	}
-	if selected == nil {
-		selected = &entries[0]
-	}
+	return &entries[0], false
+}
 
-	resolvedAccID := accountCheckWorkspaceID(*selected, accID)
+func buildAccountCheckMeta(selected accountCheckEntry, accID string, orgMatched bool) accountCheckMeta {
+	resolvedAccID := accountCheckWorkspaceID(selected, accID)
 	if accID != "" && resolvedAccID != "" && !strings.EqualFold(resolvedAccID, accID) && !orgMatched {
 		return accountCheckMeta{AccountID: accID}
 	}
-
-	accObj, ent := extractAccountCheckParts(*selected)
-	var meta accountCheckMeta
-	meta.AccountID = spi.NonEmptyOr(resolvedAccID, accID)
-	meta.AccountName = hostenv.FirstString(accObj, "name")
-	meta.AccountStructure = hostenv.FirstString(accObj, "structure")
+	accObj, ent := extractAccountCheckParts(selected)
+	meta := accountCheckMeta{
+		AccountID:        spi.NonEmptyOr(resolvedAccID, accID),
+		AccountName:      hostenv.FirstString(accObj, "name"),
+		AccountStructure: hostenv.FirstString(accObj, "structure"),
+	}
 	if ent != nil {
 		meta.SubscriptionActiveUntil = hostenv.FirstString(ent, "expires_at", "active_until")
 	}
@@ -254,15 +253,7 @@ func (p *Plugin) fetchSubscriptions(ctx context.Context, accessToken, chatgptAcc
 	if err != nil {
 		return accountCheckMeta{}
 	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Referer", webReferer)
-	req.Header.Set("User-Agent", webUserAgent)
-	req.Header.Set("x-openai-target-path", "/backend-api/subscriptions")
-	req.Header.Set("x-openai-target-route", "/backend-api/subscriptions")
-	if chatgptAccountID != "" {
-		req.Header.Set("ChatGPT-Account-Id", chatgptAccountID)
-	}
+	applyWebCheckHeaders(req, accessToken, chatgptAccountID, "/backend-api/subscriptions")
 	resp, err := p.svc.Host.HTTPClient().Do(req)
 	if err != nil {
 		return accountCheckMeta{}

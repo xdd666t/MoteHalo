@@ -8,7 +8,7 @@ import {
   type MainRouteId,
 } from "@mote/core-navigation";
 import { MoteBadge, MoteOverlayPortal } from "@mote/core-design-system";
-import { RouteGlyph } from "./NavIcons";
+import { RouteGlyph } from "./sidebar/NavIcons";
 
 interface PaletteItem {
   readonly id: string;

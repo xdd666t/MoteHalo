@@ -308,43 +308,50 @@ func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessa
 	return item, true
 }
 
+func extractT3CodeJSONItems(trimmed string) ([]map[string]any, bool) {
+	var root any
+	if json.Unmarshal([]byte(trimmed), &root) != nil {
+		return nil, false
+	}
+	var rawList []any
+	switch v := root.(type) {
+	case []any:
+		rawList = v
+	case map[string]any:
+		if arr, ok := v["accounts"].([]any); ok {
+			rawList = arr
+		} else {
+			return []map[string]any{v}, true
+		}
+	default:
+		return nil, true
+	}
+	items := make([]map[string]any, 0, len(rawList))
+	for _, it := range rawList {
+		if m, ok := it.(map[string]any); ok {
+			items = append(items, m)
+		}
+	}
+	return items, true
+}
+
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
 		return 0, 0, errors.New("请粘贴 T3 Code Clerk JWT、clerk-tokens.json 或导出 JSON")
 	}
 	var cmds []spi.UpsertAccountCmd
-	var root any
-	if err := json.Unmarshal([]byte(trimmed), &root); err == nil {
-		switch v := root.(type) {
-		case []any:
-			for _, it := range v {
-				if m, ok := it.(map[string]any); ok {
-					if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
-						cmds = append(cmds, cmd)
-					}
-				}
-			}
-		case map[string]any:
-			if arr, ok := v["accounts"].([]any); ok {
-				for _, it := range arr {
-					if m, ok := it.(map[string]any); ok {
-						if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
-							cmds = append(cmds, cmd)
-						}
-					}
-				}
-			} else if cmd, claimed, _ := p.ClaimImportItem(v, PlatformID); claimed {
+	if items, isJSON := extractT3CodeJSONItems(trimmed); isJSON {
+		for _, m := range items {
+			if cmd, claimed, _ := p.ClaimImportItem(m, PlatformID); claimed {
 				cmds = append(cmds, cmd)
 			}
 		}
 	} else {
 		for _, line := range strings.Split(trimmed, "\n") {
-			tok := strings.TrimSpace(line)
-			if tok == "" {
-				continue
+			if tok := strings.TrimSpace(line); tok != "" {
+				cmds = append(cmds, p.buildAccountCmdFromJWT(tok, p.defaultStateDir(), "", "", "", nil, ""))
 			}
-			cmds = append(cmds, p.buildAccountCmdFromJWT(tok, p.defaultStateDir(), "", "", "", nil, ""))
 		}
 	}
 	if len(cmds) == 0 {

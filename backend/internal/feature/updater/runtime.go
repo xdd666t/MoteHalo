@@ -127,26 +127,58 @@ func (r *Runtime) CheckAndPrepareUpdate(ctx context.Context, manual bool) (Statu
 
 	provider := r.activeProvider()
 	if provider == nil {
-		reason := "当前为开发或未打包模式，自更新仅在已安装生产版本中启用"
-		r.mu.Lock()
-		if rp, ok := r.desktopProvider.(contract.DesktopUpdateReasonProvider); ok {
-			if msg := strings.TrimSpace(rp.DisabledReason()); msg != "" {
-				reason = msg
-			}
-		}
-		r.status.UpdateEnabled = false
-		if manual {
-			r.status.Phase = "Unsupported"
-			r.status.Message = reason
-		}
-		st := r.status
-		r.mu.Unlock()
-		if manual {
-			r.emit(st)
-		}
-		return st, nil
+		return r.handleDisabledProvider(manual), nil
 	}
 
+	skipped, prevStatus := r.beginCheckingStatus()
+	up, err := provider.Check(taskCtx)
+	if err != nil {
+		return r.handleCheckError(manual, prevStatus, err)
+	}
+	if up == nil {
+		return r.markUpToDate(), nil
+	}
+
+	latest := NormalizeSemver(up.Version)
+	if st, done := r.prepareDownloadOrReuse(up, latest, skipped, manual, prevStatus); done {
+		return st, nil
+	}
+	if up.Install != nil {
+		if installErr := r.runUpdateInstall(taskCtx, provider, up); installErr != nil {
+			if r.isClosing() {
+				return r.StatusSnapshot(), installErr
+			}
+			if r.logger != nil {
+				r.logger.Error("updater", "热更新安装失败 (v%s): %v", latest, installErr)
+			}
+			return r.failWith(fmt.Sprintf("热更新安装失败: %s", strings.TrimSpace(installErr.Error()))), installErr
+		}
+	}
+	return r.markReadyToInstall(latest), nil
+}
+
+func (r *Runtime) handleDisabledProvider(manual bool) Status {
+	reason := "当前为开发或未打包模式，自更新仅在已安装生产版本中启用"
+	r.mu.Lock()
+	if rp, ok := r.desktopProvider.(contract.DesktopUpdateReasonProvider); ok {
+		if msg := strings.TrimSpace(rp.DisabledReason()); msg != "" {
+			reason = msg
+		}
+	}
+	r.status.UpdateEnabled = false
+	if manual {
+		r.status.Phase = "Unsupported"
+		r.status.Message = reason
+	}
+	st := r.status
+	r.mu.Unlock()
+	if manual {
+		r.emit(st)
+	}
+	return st
+}
+
+func (r *Runtime) beginCheckingStatus() (string, Status) {
 	r.mu.Lock()
 	r.status.UpdateEnabled = true
 	skipped := r.status.SkippedVersion
@@ -160,47 +192,49 @@ func (r *Runtime) CheckAndPrepareUpdate(ctx context.Context, manual bool) (Statu
 	if !prevStatus.ReadyToInstall {
 		r.emit(checkingSt)
 	}
+	return skipped, prevStatus
+}
 
-	up, err := provider.Check(taskCtx)
-	if err != nil {
-		if !manual || r.isClosing() {
-			r.mu.Lock()
-			r.status = prevStatus
-			r.status.UpdateEnabled = true
-			st := r.status
-			r.mu.Unlock()
-			if r.isClosing() {
-				return st, err
-			}
-			return st, nil
-		}
-		if r.logger != nil {
-			r.logger.Warn("updater", "检查更新失败: %v", err)
-		}
-		return r.failWith("检查更新失败: " + strings.TrimSpace(err.Error())), err
-	}
-
-	r.mu.Lock()
-	if up == nil {
-		r.pending = nil
-		r.status.HasUpdate = false
-		r.status.ReadyToInstall = false
-		r.status.ForceUpdate = false
-		r.status.LatestVersion = r.status.CurrentVersion
-		r.status.Progress = 0
-		r.status.ProgressPercent = 0
-		r.status.DownloadedBytes = 0
-		r.status.TotalBytes = 0
-		r.status.ReleaseNotes = ""
-		r.status.Phase = "Idle"
-		r.status.Message = "当前已是最新版本"
+func (r *Runtime) handleCheckError(manual bool, prevStatus Status, err error) (Status, error) {
+	if !manual || r.isClosing() {
+		r.mu.Lock()
+		r.status = prevStatus
+		r.status.UpdateEnabled = true
 		st := r.status
 		r.mu.Unlock()
-		r.emit(st)
+		if r.isClosing() {
+			return st, err
+		}
 		return st, nil
 	}
+	if r.logger != nil {
+		r.logger.Warn("updater", "检查更新失败: %v", err)
+	}
+	return r.failWith("检查更新失败: " + strings.TrimSpace(err.Error())), err
+}
 
-	latest := NormalizeSemver(up.Version)
+func (r *Runtime) markUpToDate() Status {
+	r.mu.Lock()
+	r.pending = nil
+	r.status.HasUpdate = false
+	r.status.ReadyToInstall = false
+	r.status.ForceUpdate = false
+	r.status.LatestVersion = r.status.CurrentVersion
+	r.status.Progress = 0
+	r.status.ProgressPercent = 0
+	r.status.DownloadedBytes = 0
+	r.status.TotalBytes = 0
+	r.status.ReleaseNotes = ""
+	r.status.Phase = "Idle"
+	r.status.Message = "当前已是最新版本"
+	st := r.status
+	r.mu.Unlock()
+	r.emit(st)
+	return st
+}
+
+func (r *Runtime) prepareDownloadOrReuse(up *contract.DesktopReleaseInfo, latest, skipped string, manual bool, prevStatus Status) (Status, bool) {
+	r.mu.Lock()
 	r.status.LatestVersion = latest
 	r.status.ReleaseNotes = strings.TrimSpace(up.Notes)
 	r.status.ForceUpdate = up.ForceUpdate
@@ -214,7 +248,7 @@ func (r *Runtime) CheckAndPrepareUpdate(ctx context.Context, manual bool) (Statu
 		r.status.Message = "已跳过该版本更新"
 		st := r.status
 		r.mu.Unlock()
-		return st, nil
+		return st, true
 	}
 
 	// 同版本已完成原地热更新就绪时直接复用，避免前台唤醒重复下载归档。
@@ -225,15 +259,11 @@ func (r *Runtime) CheckAndPrepareUpdate(ctx context.Context, manual bool) (Statu
 		r.status.Phase = "Ready"
 		r.status.Progress = 1.0
 		r.status.ProgressPercent = 100
-		if up.ForceUpdate {
-			r.status.Message = "发现重要更新，已完成本地热更新准备，请立即重启应用以完成升级"
-		} else {
-			r.status.Message = "已完成本地热更新，重启应用即可生效"
-		}
+		r.status.Message = readyInstallMessage(up.ForceUpdate)
 		st := r.status
 		r.mu.Unlock()
 		r.emit(st)
-		return st, nil
+		return st, true
 	}
 
 	r.pending = up
@@ -252,51 +282,37 @@ func (r *Runtime) CheckAndPrepareUpdate(ctx context.Context, manual bool) (Statu
 	st := r.status
 	r.mu.Unlock()
 	r.emit(st)
+	return st, false
+}
 
-	if up.Install != nil {
-		lastEmittedPercent := -1
-		installErr := func() error {
-			err := up.Install(taskCtx, func(downloaded, total int64) {
-				if total <= 0 {
-					return
-				}
-				prog := float64(downloaded) / float64(total)
-				if prog > 1 {
-					prog = 1
-				}
-				pct := int(prog * 100)
-				if pct > 100 {
-					pct = 100
-				}
-				r.mu.Lock()
-				r.status.DownloadedBytes = downloaded
-				r.status.TotalBytes = total
-				r.status.Progress = prog
-				r.status.ProgressPercent = pct
-				progSt := r.status
-				r.mu.Unlock()
-				if pct >= lastEmittedPercent+2 || (pct == 100 && lastEmittedPercent < 100) {
-					lastEmittedPercent = pct
-					r.emit(progSt)
-				}
-			})
-			// macOS staged 更新包在 Relaunch 后替换，成功后绝不可清理。
-			if err != nil || r.runtimeOS() != "darwin" {
-				provider.CleanupLeftovers()
-			}
-			return err
-		}()
-		if installErr != nil {
-			if r.isClosing() {
-				return r.StatusSnapshot(), installErr
-			}
-			if r.logger != nil {
-				r.logger.Error("updater", "热更新安装失败 (v%s): %v", latest, installErr)
-			}
-			return r.failWith(fmt.Sprintf("热更新安装失败: %s", strings.TrimSpace(installErr.Error()))), installErr
+func (r *Runtime) runUpdateInstall(taskCtx context.Context, provider contract.DesktopUpdateProvider, up *contract.DesktopReleaseInfo) error {
+	lastEmittedPercent := -1
+	err := up.Install(taskCtx, func(downloaded, total int64) {
+		if total <= 0 {
+			return
 		}
+		prog := min(float64(downloaded)/float64(total), 1)
+		pct := min(int(prog*100), 100)
+		r.mu.Lock()
+		r.status.DownloadedBytes = downloaded
+		r.status.TotalBytes = total
+		r.status.Progress = prog
+		r.status.ProgressPercent = pct
+		progSt := r.status
+		r.mu.Unlock()
+		if pct >= lastEmittedPercent+2 || (pct == 100 && lastEmittedPercent < 100) {
+			lastEmittedPercent = pct
+			r.emit(progSt)
+		}
+	})
+	// macOS staged 更新包在 Relaunch 后替换，成功后绝不可清理。
+	if err != nil || r.runtimeOS() != "darwin" {
+		provider.CleanupLeftovers()
 	}
+	return err
+}
 
+func (r *Runtime) markReadyToInstall(latest string) Status {
 	r.mu.Lock()
 	r.pending = nil
 	r.status.HasUpdate = true
@@ -304,18 +320,21 @@ func (r *Runtime) CheckAndPrepareUpdate(ctx context.Context, manual bool) (Statu
 	r.status.Phase = "Ready"
 	r.status.Progress = 1.0
 	r.status.ProgressPercent = 100
-	if r.status.ForceUpdate {
-		r.status.Message = "发现重要更新，已完成本地热更新准备，请立即重启应用以完成升级"
-	} else {
-		r.status.Message = "已完成本地热更新，重启应用即可生效"
-	}
+	r.status.Message = readyInstallMessage(r.status.ForceUpdate)
 	finalSt := r.status
 	r.mu.Unlock()
 	if r.logger != nil {
 		r.logger.Info("updater", "新版本 v%s 已通过 Ed25519 验签并完成本地热替换，等待重启生效", latest)
 	}
 	r.emit(finalSt)
-	return finalSt, nil
+	return finalSt
+}
+
+func readyInstallMessage(force bool) string {
+	if force {
+		return "发现重要更新，已完成本地热更新准备，请立即重启应用以完成升级"
+	}
+	return "已完成本地热更新，重启应用即可生效"
 }
 
 // SkipVersion 记录用户跳过的新版本号，使自动检查不再重复弹出该非强制版本；强制更新不可跳过。

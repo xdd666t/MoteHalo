@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"mote/backend/internal/cli/release/pkgbuild"
 )
 
 func TestResolveCrossCompileTargetsDefaultAndSubset(t *testing.T) {
@@ -39,7 +41,7 @@ func TestPrepareReleaseValidatesTagAndWritesGitHubOutput(t *testing.T) {
 	}
 
 	// 缺少私钥 Secret 且开启 RequireUpdaterKey 时必须失败
-	t.Setenv(mygoUpdateKeyEnv, "")
+	t.Setenv(pkgbuild.MygoUpdateKeyEnv, "")
 	if code := PrepareReleaseCommand(root, PrepareReleaseOptions{
 		Tag:               "v0.1.83",
 		DryRun:            true,
@@ -49,7 +51,7 @@ func TestPrepareReleaseValidatesTagAndWritesGitHubOutput(t *testing.T) {
 	}
 
 	// 合法 DryRun 必须写出标准 GITHUB_OUTPUT 键值
-	t.Setenv(mygoUpdateKeyEnv, "dummy-key")
+	t.Setenv(pkgbuild.MygoUpdateKeyEnv, "dummy-key")
 	outFile := filepath.Join(root, "gh_output.txt")
 	if code := PrepareReleaseCommand(root, PrepareReleaseOptions{
 		Tag:               "v0.1.83",

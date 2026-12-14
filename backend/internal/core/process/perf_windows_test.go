@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"mote/backend/internal/core/process/wininspect"
 )
 
 func TestSnapshotProcessMetricsNative(t *testing.T) {
@@ -37,11 +39,11 @@ func TestSnapshotProcessMetricsNative(t *testing.T) {
 }
 
 func TestParseAppxFullNameAndVersionCompare(t *testing.T) {
-	name, ver, fam, ok := parseAppxFullName("OpenAI.Codex_1.2.3.0_x64__2p2nqsd0c76g0")
+	name, ver, fam, ok := wininspect.ParseAppxFullName("OpenAI.Codex_1.2.3.0_x64__2p2nqsd0c76g0")
 	if !ok || name != "OpenAI.Codex" || ver != "1.2.3.0" || fam != "OpenAI.Codex_2p2nqsd0c76g0" {
 		t.Fatalf("unexpected parseAppxFullName result: ok=%v name=%q ver=%q fam=%q", ok, name, ver, fam)
 	}
-	if compareDottedVersion("1.10.0.0", "1.2.9.0") <= 0 {
+	if wininspect.CompareDottedVersion("1.10.0.0", "1.2.9.0") <= 0 {
 		t.Fatalf("expected 1.10.0.0 > 1.2.9.0")
 	}
 	dir := t.TempDir()
@@ -49,14 +51,14 @@ func TestParseAppxFullNameAndVersionCompare(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "AppxManifest.xml"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := resolveAppxApplicationID(dir); got != "CodexApp" {
+	if got := wininspect.ResolveAppxApplicationID(dir); got != "CodexApp" {
 		t.Fatalf("expected CodexApp, got %q", got)
 	}
 }
 
 func TestDetectStoreAppNativeFast(t *testing.T) {
 	t0 := time.Now()
-	_, _ = detectStoreAppNative([]string{"NonExistent.MoteTestPkg"}, []string{"NonExistentPrefix"}, []string{"none.exe"})
+	_, _ = wininspect.DetectStoreAppNative([]string{"NonExistent.MoteTestPkg"}, []string{"NonExistentPrefix"}, []string{"none.exe"})
 	if elapsed := time.Since(t0); elapsed > 500*time.Millisecond {
 		t.Fatalf("native Appx detection unexpectedly slow: %v (should be <10ms)", elapsed)
 	}
@@ -64,7 +66,7 @@ func TestDetectStoreAppNativeFast(t *testing.T) {
 
 func BenchmarkDetectStoreAppNative(b *testing.B) {
 	for i := 0; i < b.N; i++ {
-		_, _ = detectStoreAppNative([]string{"OpenAI.Codex"}, []string{"Codex"}, []string{"Codex.exe"})
+		_, _ = wininspect.DetectStoreAppNative([]string{"OpenAI.Codex"}, []string{"Codex"}, []string{"Codex.exe"})
 	}
 }
 

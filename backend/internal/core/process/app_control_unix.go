@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"mote/backend/internal/core/process/unixparse"
 )
 
 func configureDetachedCommand(cmd *exec.Cmd) {
@@ -34,13 +36,13 @@ func isAnyImageRunningPlatform(imageNames []string) bool {
 }
 
 func isAnyMatchingRunningPlatform(imageNames []string, pathSubstrings []string) bool {
-	want := normalizeUnixImageWantSet(imageNames)
-	filters := normalizeUnixPathFilters(pathSubstrings)
+	want := unixparse.NormalizeImageWantSet(imageNames)
+	filters := unixparse.NormalizePathFilters(pathSubstrings)
 	if len(want) == 0 && len(filters) == 0 {
 		return false
 	}
 	for _, e := range snapshotUnixProcesses() {
-		if matchUnixProcEntry(e, want, filters) {
+		if unixparse.MatchEntry(e, want, filters) {
 			return true
 		}
 	}
@@ -66,14 +68,14 @@ func snapshotProcessesPlatform() []ProcessSnapshotEntry {
 }
 
 func findPIDsByImageNamesPlatform(imageNames []string) []uint32 {
-	want := normalizeUnixImageWantSet(imageNames)
+	want := unixparse.NormalizeImageWantSet(imageNames)
 	if len(want) == 0 {
 		return nil
 	}
 	entries := snapshotUnixProcesses()
 	var out []uint32
 	for _, e := range entries {
-		if matchUnixProcEntry(e, want, nil) {
+		if unixparse.MatchEntry(e, want, nil) {
 			out = append(out, e.PID)
 		}
 	}
@@ -81,22 +83,22 @@ func findPIDsByImageNamesPlatform(imageNames []string) []uint32 {
 }
 
 func findPIDsByImageAndCmdlinePlatform(imageNames []string, cmdlineSubstr string) []uint32 {
-	want := normalizeUnixImageWantSet(imageNames)
+	want := unixparse.NormalizeImageWantSet(imageNames)
 	sub := strings.ToLower(strings.TrimSpace(cmdlineSubstr))
 	if sub == "" {
 		return nil
 	}
 	entries := snapshotUnixProcesses()
-	return matchUnixPIDsByImageAndCmdline(entries, want, sub)
+	return unixparse.MatchPIDsByImageAndCmdline(entries, want, sub)
 }
 
 func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubstrings []string, timeout time.Duration) error {
-	want := normalizeUnixImageWantSet(imageNames)
-	filters := normalizeUnixPathFilters(pathSubstrings)
+	want := unixparse.NormalizeImageWantSet(imageNames)
+	filters := unixparse.NormalizePathFilters(pathSubstrings)
 
 	collectTargets := func() []uint32 {
 		entries := snapshotUnixProcesses()
-		return collectUnixStopTreeTargets(entries, want, filters)
+		return unixparse.CollectStopTreeTargets(entries, want, filters)
 	}
 
 	pids := collectTargets()
@@ -160,7 +162,7 @@ func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubst
 
 func stopProcessTreeByPIDsPlatform(ctx context.Context, pids []uint32, force bool, timeout time.Duration) error {
 	entries := snapshotUnixProcesses()
-	tree := collectUnixProcessTreePIDs(entries, pids)
+	tree := unixparse.CollectProcessTreePIDs(entries, pids)
 
 	alive := func() []uint32 {
 		var out []uint32

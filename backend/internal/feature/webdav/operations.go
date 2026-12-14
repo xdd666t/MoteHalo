@@ -109,29 +109,55 @@ func (r *Runtime) UploadNow(ctx context.Context, force bool) (UploadResult, erro
 }
 
 func (r *Runtime) uploadInternal(ctx context.Context, force bool, now time.Time) (UploadResult, error) {
-	cfg, pass, syncPass, err := r.resolveCredentials(nil)
+	cfg, pass, syncPass, err := r.resolveUploadCredentials(ctx)
+	if err != nil {
+		return UploadResult{}, err
+	}
+	archiveBytes, fingerprint, skipped, err := r.prepareUploadArchive(ctx, force, now, syncPass)
 	if err != nil {
 		r.recordSyncError(ctx, err)
 		return UploadResult{}, err
+	}
+	if skipped {
+		return UploadResult{
+			Skipped: true,
+			Message: "本地核心数据指纹未变化，已智能跳过重复云端备份",
+		}, nil
+	}
+	fileName := BuildBackupFileName(now)
+	effectiveDir, err := r.putRemoteBackupArchive(ctx, cfg, pass, fileName, archiveBytes)
+	if err != nil {
+		r.recordSyncError(ctx, err)
+		return UploadResult{}, err
+	}
+	return r.finalizeUploadSuccess(ctx, cfg, pass, effectiveDir, fileName, fingerprint, len(archiveBytes), now.UnixMilli()), nil
+}
+
+func (r *Runtime) resolveUploadCredentials(ctx context.Context) (persistedConfig, string, string, error) {
+	cfg, pass, syncPass, err := r.resolveCredentials(nil)
+	if err != nil {
+		r.recordSyncError(ctx, err)
+		return persistedConfig{}, "", "", err
 	}
 	if strings.TrimSpace(syncPass) == "" {
 		err = errors.New("请先设置「同步加密主密码」后再执行云端上传（Mote 严禁明文凭据上云）")
 		r.recordSyncError(ctx, err)
-		return UploadResult{}, err
+		return persistedConfig{}, "", "", err
 	}
 	if r.dataPort == nil {
-		return UploadResult{}, errors.New("同步数据桥接未就绪")
+		return persistedConfig{}, "", "", errors.New("同步数据桥接未就绪")
 	}
+	return cfg, pass, syncPass, nil
+}
 
+func (r *Runtime) prepareUploadArchive(ctx context.Context, force bool, now time.Time, syncPass string) ([]byte, string, bool, error) {
 	portable, stats, err := r.dataPort.CollectPortableData()
 	if err != nil {
-		r.recordSyncError(ctx, err)
-		return UploadResult{}, err
+		return nil, "", false, err
 	}
 	fingerprint, err := ComputePortableFingerprint(portable)
 	if err != nil {
-		r.recordSyncError(ctx, err)
-		return UploadResult{}, err
+		return nil, "", false, err
 	}
 
 	r.mu.RLock()
@@ -139,51 +165,45 @@ func (r *Runtime) uploadInternal(ctx context.Context, force bool, now time.Time)
 	r.mu.RUnlock()
 
 	if !force && prevFingerprint != "" && prevFingerprint == fingerprint {
-		nowMs := now.UnixMilli()
 		r.mu.Lock()
-		r.syncState.LastAutoSkipAt = nowMs
+		r.syncState.LastAutoSkipAt = now.UnixMilli()
 		_ = r.saveSyncStateLocked(ctx)
 		r.mu.Unlock()
-		return UploadResult{
-			Skipped: true,
-			Message: "本地核心数据指纹未变化，已智能跳过重复云端备份",
-		}, nil
+		return nil, fingerprint, true, nil
 	}
 
-	nowMs := now.UnixMilli()
 	bundle := SyncBundle{
 		Format:      webdavBundleFormat,
 		Version:     foundation.AppVersion(),
 		ExportedAt:  now.UTC().Format(time.RFC3339),
-		ExportedMs:  nowMs,
+		ExportedMs:  now.UnixMilli(),
 		DeviceName:  r.deviceName,
 		Fingerprint: fingerprint,
 		Payload:     portable,
 	}
 	archiveBytes, err := PackEncryptedArchive(bundle, stats, syncPass)
 	if err != nil {
-		r.recordSyncError(ctx, err)
-		return UploadResult{}, err
+		return nil, "", false, err
 	}
+	return archiveBytes, fingerprint, false, nil
+}
 
+func (r *Runtime) putRemoteBackupArchive(ctx context.Context, cfg persistedConfig, pass, fileName string, archiveBytes []byte) (string, error) {
 	baseURL, remoteDir, _, err := resolveTargetURLs(cfg.URL, cfg.RemoteDir)
 	if err != nil {
-		r.recordSyncError(ctx, err)
-		return UploadResult{}, err
+		return "", err
 	}
 	effectiveDir := remoteDir
 	if remoteDir != "" {
 		effectiveDir, err = ensureRemoteDirectory(ctx, r.client, cfg.Username, pass, baseURL, remoteDir)
 		if err != nil {
-			r.recordSyncError(ctx, err)
-			return UploadResult{}, err
+			return "", err
 		}
 	}
 	targetDirURL := baseURL
 	if effectiveDir != "" {
 		targetDirURL += "/" + encodeRemoteDirPath(effectiveDir)
 	}
-	fileName := BuildBackupFileName(now)
 	putResp, err := r.client.send(ctx, cfg.Username, pass, httpRequestSpec{
 		URL:     targetDirURL + "/" + url.PathEscape(fileName),
 		Method:  http.MethodPut,
@@ -192,15 +212,15 @@ func (r *Runtime) uploadInternal(ctx context.Context, force bool, now time.Time)
 		Timeout: 60 * time.Second,
 	})
 	if err != nil {
-		r.recordSyncError(ctx, err)
-		return UploadResult{}, err
+		return "", err
 	}
 	if !putResp.OK && putResp.Status != 201 && putResp.Status != 204 {
-		httpErr := buildHTTPError(putResp)
-		r.recordSyncError(ctx, httpErr)
-		return UploadResult{}, httpErr
+		return "", buildHTTPError(putResp)
 	}
+	return effectiveDir, nil
+}
 
+func (r *Runtime) finalizeUploadSuccess(ctx context.Context, cfg persistedConfig, pass, effectiveDir, fileName, fingerprint string, sizeBytes int, nowMs int64) UploadResult {
 	deletedExpired := r.cleanupExpiredRemoteBackups(ctx, persistedConfig{
 		URL: cfg.URL, Username: cfg.Username, RemoteDir: effectiveDir, RetentionDays: cfg.RetentionDays,
 	}, pass, fileName, nowMs)
@@ -231,11 +251,11 @@ func (r *Runtime) uploadInternal(ctx context.Context, force bool, now time.Time)
 		Skipped:             false,
 		FileName:            fileName,
 		UploadedAt:          nowMs,
-		SizeBytes:           int64(len(archiveBytes)),
+		SizeBytes:           int64(sizeBytes),
 		RemoteDir:           effectiveDir,
 		DeletedExpiredFiles: deletedExpired,
 		Message:             msg,
-	}, nil
+	}
 }
 
 func (r *Runtime) cleanupExpiredRemoteBackups(ctx context.Context, cfg persistedConfig, pass, uploadedFile string, nowMs int64) []string {

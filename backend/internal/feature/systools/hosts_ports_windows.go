@@ -6,15 +6,22 @@ import (
 	"fmt"
 	"net"
 	"sort"
+	"syscall"
 	"time"
 	"unsafe"
 
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/systools/radar"
 )
 
-var procGetExtendedUdpTable = stIphlpapi.NewProc("GetExtendedUdpTable")
+var (
+	hpIphlpapi              = syscall.NewLazyDLL("iphlpapi.dll")
+	procGetExtendedUdpTable = hpIphlpapi.NewProc("GetExtendedUdpTable")
+)
 
 const (
+	afInet                = 2
+	afInet6               = 23
 	udpTableOwnerPid      = 1
 	errInsufficientBuffer = 122
 )
@@ -38,8 +45,8 @@ var _ [28]byte = [unsafe.Sizeof(mibUdp6RowOwnerPid{})]byte{}
 // listWindowsPortsNative 使用纯 Win32 GetExtendedTcpTable + GetExtendedUdpTable + Toolhelp32 + K32GetProcessMemoryInfo
 // 零子进程毫秒级采集本机 TCP 监听与 UDP 绑定端口，替代串行拉起 netstat.exe + tasklist.exe。
 func listWindowsPortsNative() ([]PortEntry, bool) {
-	tcp4 := readExtendedTcp4Rows()
-	tcp6 := readExtendedTcp6Rows()
+	tcp4 := radar.ReadExtendedTcp4Rows()
+	tcp6 := radar.ReadExtendedTcp6Rows()
 	udp4 := readExtendedUdp4Rows()
 	udp6 := readExtendedUdp6Rows()
 	if len(tcp4) == 0 && len(tcp6) == 0 && len(udp4) == 0 && len(udp6) == 0 {
@@ -88,25 +95,25 @@ func listWindowsPortsNative() ([]PortEntry, bool) {
 	}
 
 	for _, r := range tcp4 {
-		if r.State != mibTcpStateListen {
+		if r.State != radar.MibTcpStateListen {
 			continue
 		}
-		port := ntohs(r.LocalPort)
-		addEntry("TCP", fmt.Sprintf("%s:%d", ipv4FromUint32(r.LocalAddr), port), "LISTENING", port, int(r.OwningPid))
+		port := radar.Ntohs(r.LocalPort)
+		addEntry("TCP", fmt.Sprintf("%s:%d", radar.Ipv4FromUint32(r.LocalAddr), port), "LISTENING", port, int(r.OwningPid))
 	}
 	for _, r := range tcp6 {
-		if r.State != mibTcpStateListen {
+		if r.State != radar.MibTcpStateListen {
 			continue
 		}
-		port := ntohs(r.LocalPort)
+		port := radar.Ntohs(r.LocalPort)
 		addEntry("TCP", fmt.Sprintf("[%s]:%d", net.IP(r.LocalAddr[:]).String(), port), "LISTENING", port, int(r.OwningPid))
 	}
 	for _, r := range udp4 {
-		port := ntohs(r.LocalPort)
-		addEntry("UDP", fmt.Sprintf("%s:%d", ipv4FromUint32(r.LocalAddr), port), "BOUND", port, int(r.OwningPid))
+		port := radar.Ntohs(r.LocalPort)
+		addEntry("UDP", fmt.Sprintf("%s:%d", radar.Ipv4FromUint32(r.LocalAddr), port), "BOUND", port, int(r.OwningPid))
 	}
 	for _, r := range udp6 {
-		port := ntohs(r.LocalPort)
+		port := radar.Ntohs(r.LocalPort)
 		addEntry("UDP", fmt.Sprintf("[%s]:%d", net.IP(r.LocalAddr[:]).String(), port), "BOUND", port, int(r.OwningPid))
 	}
 

@@ -1,7 +1,7 @@
 import type React from "react";
 import { createStore } from "zustand/vanilla";
 import { MOTE_MOTION, type MoteOverlayMotion } from "./motionTokens";
-import type { MoteDialogSize } from "./MoteDialogSurface";
+import type { MoteDialogSize } from "./modal/MoteDialogSurface";
 import { getActiveDeclarativeOverlayCount } from "./overlayStack";
 
 export interface MoteDialogRenderActions {

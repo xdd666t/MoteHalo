@@ -3,10 +3,9 @@ package freebies
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"strings"
-	"time"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/freebies/feedparse"
 )
 
 const (
@@ -64,35 +63,42 @@ type FeedSource struct {
 	UpdatedAt      int64  `json:"updatedAt"`
 }
 
-// OfferItem 描述单条结构化免费额度/羊毛情报条目。
-type OfferItem struct {
-	ID             string   `json:"id"`
-	FeedID         string   `json:"feedId"`
-	Fingerprint    string   `json:"fingerprint"`
-	Category       string   `json:"category"` // daily | weekly | monthly | other
-	Title          string   `json:"title"`
-	Provider       string   `json:"provider"`
-	ValueText      string   `json:"valueText"`
-	CNYValue       float64  `json:"cnyValue"`
-	HowToClaim     string   `json:"howToClaim"`
-	UsableModels   string   `json:"usableModels"`
-	Thresholds     []string `json:"thresholds"`
-	ValidityText   string   `json:"validityText"`
-	DeadlineAt     int64    `json:"deadlineAt,omitempty"`
-	DeadlineText   string   `json:"deadlineText,omitempty"`
-	VerifiedAtText string   `json:"verifiedAtText,omitempty"`
-	ClaimURL       string   `json:"claimUrl"`
-	DiffStatus     string   `json:"diffStatus"` // "" | "new" | "changed" | "removed"
-	ExpiringSoon   bool     `json:"expiringSoon"`
-	FirstSeenAt    int64    `json:"firstSeenAt"`
-	LastSeenAt     int64    `json:"lastSeenAt"`
-	RemovedAt      int64    `json:"removedAt,omitempty"`
+// OfferItem / VaultProviderHint 类型别名与纯解析函数入口（由 feedparse 子包承载）。
+type (
+	OfferItem         = feedparse.OfferItem
+	VaultProviderHint = feedparse.VaultProviderHint
+)
 
-	// 合并自 freebies_offer_states 的个人追踪字段
-	TrackStatus string `json:"trackStatus"` // none | watching | claimed | ignored
-	Starred     bool   `json:"starred"`
-	LinkedKeyID string `json:"linkedKeyId,omitempty"`
-	Note        string `json:"note,omitempty"`
+var (
+	ParseAihotMarkdown   = feedparse.ParseAihotMarkdown
+	ParseCustomJSONFeed  = feedparse.ParseCustomJSONFeed
+	ParseSmartVaultInput = feedparse.ParseSmartVaultInput
+	offerFingerprint     = feedparse.OfferFingerprint
+	normalizeCategory    = feedparse.NormalizeCategory
+	beijingLocation      = feedparse.BeijingLocation
+)
+
+// SmartVaultImportInput 描述单框智能收纳输入（支持粘贴 Key、.env、curl 或网址+Key）。
+type SmartVaultImportInput struct {
+	Raw              string `json:"raw"`
+	OverrideBaseURL  string `json:"overrideBaseUrl,omitempty"`
+	OverrideName     string `json:"overrideName,omitempty"`
+	OverrideProvider string `json:"overrideProvider,omitempty"`
+	OverrideAPIStyle string `json:"overrideApiStyle,omitempty"`
+	LinkedOfferID    string `json:"linkedOfferId,omitempty"`
+	DailyLimitText   string `json:"dailyLimitText,omitempty"`
+	ExpiresAt        int64  `json:"expiresAt,omitempty"`
+	Notes            string `json:"notes,omitempty"`
+}
+
+// SmartVaultImportResult 描述智能收纳回执（仅在通用 sk- 缺少站点时返回 needs_base_url）。
+type SmartVaultImportResult struct {
+	Status             string              `json:"status"` // saved | needs_base_url
+	Key                *VaultKeyView       `json:"key,omitempty"`
+	DetectedKeyMask    string              `json:"detectedKeyMask,omitempty"`
+	DetectedStyle      string              `json:"detectedStyle,omitempty"`
+	Message            string              `json:"message"`
+	SuggestedProviders []VaultProviderHint `json:"suggestedProviders,omitempty"`
 }
 
 // OfferState 记录用户对某条羊毛情报的个人追踪状态。
@@ -301,21 +307,4 @@ func randomID(prefix string) string {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	return prefix + "_" + hex.EncodeToString(b)
-}
-
-func normalizeCategory(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case OfferCatDaily:
-		return OfferCatDaily
-	case OfferCatWeekly:
-		return OfferCatWeekly
-	case OfferCatMonthly:
-		return OfferCatMonthly
-	default:
-		return OfferCatOther
-	}
-}
-
-func beijingLocation() *time.Location {
-	return time.FixedZone("CST", 8*3600)
 }

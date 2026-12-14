@@ -13,14 +13,16 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mote/backend/internal/core/process/unixparse"
 )
 
-func snapshotUnixProcesses() []unixProcEntry {
+func snapshotUnixProcesses() []unixparse.Entry {
 	dirEntries, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil
 	}
-	var out []unixProcEntry
+	var out []unixparse.Entry
 	for _, de := range dirEntries {
 		if !de.IsDir() {
 			continue
@@ -34,7 +36,7 @@ func snapshotUnixProcesses() []unixProcEntry {
 		if err != nil {
 			continue
 		}
-		comm, ppid, ok := parseLinuxProcStat(string(statBytes))
+		comm, ppid, ok := unixparse.ParseLinuxProcStat(string(statBytes))
 		if !ok {
 			continue
 		}
@@ -45,7 +47,7 @@ func snapshotUnixProcesses() []unixProcEntry {
 			rawCmd = bytes.TrimRight(rawCmd, "\x00")
 			cmdline = string(bytes.ReplaceAll(rawCmd, []byte{0}, []byte{' '}))
 		}
-		out = append(out, unixProcEntry{
+		out = append(out, unixparse.Entry{
 			PID:     uint32(pidVal),
 			PPID:    ppid,
 			Comm:    comm,
@@ -128,7 +130,7 @@ func focusWindowByPIDPlatform(pid uint32) bool {
 }
 
 func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []string, removeEnv []string) error {
-	shellScript := buildUnixTerminalShellScript(workDir, command, extraEnv, removeEnv) + "; exec ${SHELL:-/bin/sh}"
+	shellScript := unixparse.BuildTerminalShellScript(workDir, command, extraEnv, removeEnv) + "; exec ${SHELL:-/bin/sh}"
 	type termSpec struct {
 		bin  string
 		args []string
@@ -143,8 +145,8 @@ func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []
 		termSpec{bin: "ghostty", args: []string{"-e", "sh", "-lc", shellScript}},
 		termSpec{bin: "gnome-terminal", args: []string{"--", "sh", "-lc", shellScript}},
 		termSpec{bin: "konsole", args: []string{"-e", "sh", "-lc", shellScript}},
-		termSpec{bin: "xfce4-terminal", args: []string{"-e", fmt.Sprintf("sh -lc %s", shellSingleQuote(shellScript))}},
-		termSpec{bin: "tilix", args: []string{"-e", fmt.Sprintf("sh -lc %s", shellSingleQuote(shellScript))}},
+		termSpec{bin: "xfce4-terminal", args: []string{"-e", fmt.Sprintf("sh -lc %s", unixparse.ShellSingleQuote(shellScript))}},
+		termSpec{bin: "tilix", args: []string{"-e", fmt.Sprintf("sh -lc %s", unixparse.ShellSingleQuote(shellScript))}},
 		termSpec{bin: "foot", args: []string{"sh", "-lc", shellScript}},
 		termSpec{bin: "kitty", args: []string{"sh", "-lc", shellScript}},
 		termSpec{bin: "alacritty", args: []string{"-e", "sh", "-lc", shellScript}},

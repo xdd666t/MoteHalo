@@ -173,65 +173,9 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 	if trimmed == "" {
 		return 0, 0, errors.New("请输入 Zed 导出 JSON 或 user_id:access_token")
 	}
-	var cmds []spi.UpsertAccountCmd
-	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		var anyVal any
-		if err := json.Unmarshal([]byte(trimmed), &anyVal); err == nil {
-			var items []map[string]any
-			switch x := anyVal.(type) {
-			case []any:
-				for _, el := range x {
-					if m, ok := el.(map[string]any); ok {
-						items = append(items, m)
-					}
-				}
-			case map[string]any:
-				if arr, ok := x["accounts"].([]any); ok {
-					for _, el := range arr {
-						if m, ok := el.(map[string]any); ok {
-							items = append(items, m)
-						}
-					}
-				} else {
-					items = append(items, x)
-				}
-			}
-			for _, it := range items {
-				if cmd, ok, err := p.ClaimImportItem(it, "zed"); err == nil && ok {
-					cmds = append(cmds, cmd)
-				}
-			}
-		}
-	}
+	cmds := p.parseZedJSONImportCmds(trimmed)
 	if len(cmds) == 0 {
-		for _, line := range strings.Split(trimmed, "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			var uid, tok string
-			if idx := strings.Index(line, ":"); idx > 0 {
-				uid = strings.TrimSpace(line[:idx])
-				tok = strings.TrimSpace(line[idx+1:])
-			} else if parts := strings.Fields(line); len(parts) >= 2 {
-				uid = strings.TrimSpace(parts[0])
-				tok = strings.TrimSpace(parts[1])
-			}
-			if uid == "" || tok == "" {
-				continue
-			}
-			cmd, err := p.buildUpsertFromCredentials(ctx, uid, tok, "")
-			if err != nil {
-				cmd = spi.UpsertAccountCmd{
-					Platform:          PlatformID,
-					Identity:          uid,
-					DisplayName:       uid,
-					CredentialsSealed: p.sealCredentials(Credentials{UserID: uid, AccessToken: tok}),
-					Payload:           hostenv.MustMarshalJSON(Payload{UserID: uid, GitHubLogin: uid}),
-				}
-			}
-			cmds = append(cmds, cmd)
-		}
+		cmds = p.parseZedLineImportCmds(ctx, trimmed)
 	}
 	if len(cmds) == 0 {
 		return 0, 0, errors.New("未识别到有效的 Zed 账号凭据（支持 Cockpit 导出 JSON 或 user_id:access_token）")
@@ -249,4 +193,77 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 	}
 	return added, updated, nil
+}
+
+func (p *Plugin) parseZedJSONImportCmds(trimmed string) []spi.UpsertAccountCmd {
+	if !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "[") {
+		return nil
+	}
+	var anyVal any
+	if err := json.Unmarshal([]byte(trimmed), &anyVal); err != nil {
+		return nil
+	}
+	var cmds []spi.UpsertAccountCmd
+	for _, it := range extractZedJSONObjects(anyVal) {
+		if cmd, ok, err := p.ClaimImportItem(it, "zed"); err == nil && ok {
+			cmds = append(cmds, cmd)
+		}
+	}
+	return cmds
+}
+
+func extractZedJSONObjects(anyVal any) []map[string]any {
+	var items []map[string]any
+	switch x := anyVal.(type) {
+	case []any:
+		for _, el := range x {
+			if m, ok := el.(map[string]any); ok {
+				items = append(items, m)
+			}
+		}
+	case map[string]any:
+		if arr, ok := x["accounts"].([]any); ok {
+			return extractZedJSONObjects(arr)
+		}
+		items = append(items, x)
+	}
+	return items
+}
+
+func (p *Plugin) parseZedLineImportCmds(ctx context.Context, trimmed string) []spi.UpsertAccountCmd {
+	var cmds []spi.UpsertAccountCmd
+	for _, line := range strings.Split(trimmed, "\n") {
+		uid, tok, ok := splitZedCredentialLine(line)
+		if !ok {
+			continue
+		}
+		cmd, err := p.buildUpsertFromCredentials(ctx, uid, tok, "")
+		if err != nil {
+			cmd = spi.UpsertAccountCmd{
+				Platform:          PlatformID,
+				Identity:          uid,
+				DisplayName:       uid,
+				CredentialsSealed: p.sealCredentials(Credentials{UserID: uid, AccessToken: tok}),
+				Payload:           hostenv.MustMarshalJSON(Payload{UserID: uid, GitHubLogin: uid}),
+			}
+		}
+		cmds = append(cmds, cmd)
+	}
+	return cmds
+}
+
+func splitZedCredentialLine(line string) (string, string, bool) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return "", "", false
+	}
+	if idx := strings.Index(line, ":"); idx > 0 {
+		uid, tok := strings.TrimSpace(line[:idx]), strings.TrimSpace(line[idx+1:])
+		return uid, tok, uid != "" && tok != ""
+	}
+	if parts := strings.Fields(line); len(parts) >= 2 {
+		uid, tok := strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
+		return uid, tok, uid != "" && tok != ""
+	}
+	return "", "", false
 }

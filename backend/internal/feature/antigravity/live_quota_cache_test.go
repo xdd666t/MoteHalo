@@ -14,6 +14,7 @@ import (
 	"mote/backend/internal/ai/runtime"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
+	"mote/backend/internal/feature/antigravity/convdb"
 )
 
 func projectionAccount(id string, now int64) spi.StoredAccount {
@@ -34,9 +35,7 @@ func TestLiveQuotaAttributionChange(t *testing.T) {
 			ctx := context.Background()
 			now := time.Now().UnixMilli()
 			a := projectionAccount("test@example.org", now)
-			p.scanner.loaded = true
-			p.scanner.lastScanAt = now
-			p.scanner.cached = []spi.UsageEvent{{ID: "e", ConversationID: "c", TimestampMs: now - 1000, Model: "claude-opus-4-6", InputTokens: 200000, Status: "success"}}
+			p.Scanner.SeedCached(now, []spi.UsageEvent{{ID: "e", ConversationID: "c", TimestampMs: now - 1000, Model: "claude-opus-4-6", InputTokens: 200000, Status: "success"}})
 			if _, changed := p.ProjectLiveQuota(ctx, a, now); changed {
 				t.Fatal("unassigned event projected")
 			}
@@ -64,7 +63,7 @@ func TestLiveQuotaAttributionChange(t *testing.T) {
 			if _, changed = p.ProjectLiveQuota(ctx, a, now); changed {
 				t.Fatal("repeated charge")
 			}
-			if p.scanner.cached[0].AccountEmail != "" {
+			if p.Scanner.CachedSnapshot()[0].AccountEmail != "" {
 				t.Fatal("raw event was modified")
 			}
 		})
@@ -75,9 +74,7 @@ func TestLiveQuotaReusesIndexAndRefreshesPrices(t *testing.T) {
 	p, rt, _ := newTestAntigravityPlugin(t)
 	ctx := context.Background()
 	now := time.Now().UnixMilli()
-	p.scanner.loaded = true
-	p.scanner.lastScanAt = now
-	p.scanner.cached = []spi.UsageEvent{{ID: "e", ConversationID: "c", TimestampMs: now - 1000, Model: "claude-opus-4-6", InputTokens: 200000, Status: "success"}}
+	p.Scanner.SeedCached(now, []spi.UsageEvent{{ID: "e", ConversationID: "c", TimestampMs: now - 1000, Model: "claude-opus-4-6", InputTokens: 200000, Status: "success"}})
 	a := projectionAccount("test@example.org", now)
 	ids := []string{"c"}
 	for i := range 775 {
@@ -91,22 +88,22 @@ func TestLiveQuotaReusesIndexAndRefreshesPrices(t *testing.T) {
 		t.Fatal("missing initial charge")
 	}
 	a.Quota = out
-	idx := p.liveCache.index
+	idx := p.LiveIndexRef()
 	var wg sync.WaitGroup
 	for i := range 19 {
 		wg.Go(func() { p.ProjectLiveQuota(ctx, projectionAccount(fmt.Sprint(i), now), now) })
 	}
 	wg.Wait()
-	if p.liveCache.index != idx {
+	if p.LiveIndexRef() != idx {
 		t.Error("unchanged attribution rebuilt the index")
 	}
-	p.pricing.mu.Lock()
-	for i, r := range p.pricing.rates {
-		if r.Model == "claude-opus-4-6" {
-			p.pricing.rates[i].Input = 10
+	p.Pricing.MutateRates(func(rates []spi.PricingRate) {
+		for i, r := range rates {
+			if r.Model == "claude-opus-4-6" {
+				rates[i].Input = 10
+			}
 		}
-	}
-	p.pricing.mu.Unlock()
+	})
 	out, changed = p.ProjectLiveQuota(ctx, a, now)
 	if !changed {
 		t.Fatal("same-length price change ignored")
@@ -115,7 +112,7 @@ func TestLiveQuotaReusesIndexAndRefreshesPrices(t *testing.T) {
 	if got := decodeQuota(a).Buckets[0].Live.DeltaCostUsd; got != 2 {
 		t.Fatalf("updated cost=%v, want 2", got)
 	}
-	if p.liveCache.index != idx {
+	if p.LiveIndexRef() != idx {
 		t.Error("pricing change rebuilt event index")
 	}
 }
@@ -125,13 +122,11 @@ func TestLiveQuotaTimeBoundaries(t *testing.T) {
 	now := time.Now().UnixMilli()
 	a := projectionAccount("future@example.org", now)
 	ctx := context.Background()
-	p.scanner.loaded = true
-	p.scanner.lastScanAt = now
-	p.scanner.cached = []spi.UsageEvent{{ID: "future", AccountEmail: a.Identity, TimestampMs: now + 1000, Model: "claude-opus-4-6", InputTokens: 200000, Status: "success"}}
+	p.Scanner.SeedCached(now, []spi.UsageEvent{{ID: "future", AccountEmail: a.Identity, TimestampMs: now + 1000, Model: "claude-opus-4-6", InputTokens: 200000, Status: "success"}})
 	if _, ok := p.ProjectLiveQuota(ctx, a, now); ok {
 		t.Fatal("future event charged early")
 	}
-	idx := p.liveCache.index
+	idx := p.LiveIndexRef()
 	out, ok := p.ProjectLiveQuota(ctx, a, now+1000)
 	if !ok {
 		t.Fatal("missed event at time boundary")
@@ -148,7 +143,7 @@ func TestLiveQuotaTimeBoundaries(t *testing.T) {
 	if b := decodeQuota(a).Buckets[0]; b.Live == nil || !b.Live.AnchorFromReset || b.Live.DeltaRequests != 0 {
 		t.Fatalf("after reset: %+v", b)
 	}
-	if p.liveCache.index != idx {
+	if p.LiveIndexRef() != idx {
 		t.Fatal("time-only change rebuilt index")
 	}
 }
@@ -156,7 +151,7 @@ func TestLiveQuotaTimeBoundaries(t *testing.T) {
 func TestLiveQuotaScannerRevisionAndWAL(t *testing.T) {
 	p, _, root := newTestAntigravityPlugin(t)
 	ctx := context.Background()
-	s := p.scanner
+	s := p.Scanner
 	now := time.Now().UnixMilli()
 	a := projectionAccount("scan@example.org", now)
 	dir := filepath.Join(root, ".gemini", "antigravity", "conversations")
@@ -170,10 +165,9 @@ func TestLiveQuotaScannerRevisionAndWAL(t *testing.T) {
 		}
 	}
 	key := strings.ToLower(filepath.ToSlash(path))
-	s.loaded = true
 	ev := spi.UsageEvent{ID: "same", AccountEmail: a.Identity, TimestampMs: now - 1000, Model: "claude-opus-4-6", InputTokens: 200000, Status: "success"}
 	publish := func() {
-		s.fileCache[key] = convFileEntry{Stamp: convFileStamp(path) + "|" + convFileStamp(path+"-wal"), Events: []spi.UsageEvent{ev}}
+		s.SetFileCacheEntry(key, convdb.FileEntry{Stamp: convdb.FileStamp(path) + "|" + convdb.FileStamp(path+"-wal"), Events: []spi.UsageEvent{ev}})
 	}
 	publish()
 	out, ok := p.ProjectLiveQuota(ctx, a, now)
@@ -181,13 +175,13 @@ func TestLiveQuotaScannerRevisionAndWAL(t *testing.T) {
 		t.Fatal("missing initial projection")
 	}
 	a.Quota = out
-	idx := p.liveCache.index
+	idx := p.LiveIndexRef()
 	events, found := s.ScanWithBoundDirs(ctx, true, false, nil)
-	if !found || len(events) != 1 || s.revision != idx.revision {
+	if !found || len(events) != 1 || s.Revision() != idx.Revision {
 		t.Fatal("unchanged WAL snapshot was invalidated")
 	}
 	events[0].InputTokens = 0
-	if s.cached[0].InputTokens != 200000 {
+	if s.CachedSnapshot()[0].InputTokens != 200000 {
 		t.Fatal("mutable consumer shares raw events")
 	}
 	if err := os.Remove(path + "-wal"); err != nil {
@@ -195,7 +189,7 @@ func TestLiveQuotaScannerRevisionAndWAL(t *testing.T) {
 	}
 	ev.InputTokens = 400000
 	publish()
-	s.lastPruneAt = 0
+	s.ResetLastPruneAt()
 	s.ScanWithBoundDirs(ctx, true, false, nil)
 	out, ok = p.ProjectLiveQuota(ctx, a, now)
 	if !ok {
@@ -205,14 +199,14 @@ func TestLiveQuotaScannerRevisionAndWAL(t *testing.T) {
 	if b := decodeQuota(a).Buckets[0]; b.Live == nil || b.Live.DeltaCostUsd != 2 {
 		t.Fatalf("replacement event: %+v", b)
 	}
-	if idx.byAccount[a.Identity][0].InputTokens != 200000 {
+	if idx.AccountEvents(a.Identity)[0].InputTokens != 200000 {
 		t.Fatal("published snapshot mutated")
 	}
-	old := s.revision
+	old := s.Revision()
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 	s.ScanWithBoundDirs(canceled, true, true, nil)
-	if s.revision != old || len(s.cached) != 1 {
+	if s.Revision() != old || len(s.CachedSnapshot()) != 1 {
 		t.Fatal("cancelled scan replaced snapshot")
 	}
 }
@@ -244,8 +238,7 @@ func BenchmarkLiveQuotaUnchanged19Accounts(b *testing.B) {
 		b.Fatalf("assigned %d sessions: %v", n, err)
 	}
 	rt.RecordUsageTimeline(PlatformID, accounts[0].Identity, now, 1)
-	s := p.scanner
-	s.loaded = true
+	s := p.Scanner
 	events := make([]spi.UsageEvent, 67172)
 	for i := range events {
 		events[i] = spi.UsageEvent{
@@ -253,20 +246,20 @@ func BenchmarkLiveQuotaUnchanged19Accounts(b *testing.B) {
 			Model: "claude-opus-4-6", InputTokens: 1000, CacheReadTokens: 8000, OutputTokens: 500, Status: "success",
 		}
 	}
-	s.archiveConvs["bench"] = events
+	s.SetArchiveEvents("bench", events)
 	for i, a := range accounts {
 		if out, ok := p.ProjectLiveQuota(ctx, a, now); ok {
 			accounts[i].Quota = out
 		}
 	}
-	idx := p.liveCache.index
-	if got := len(idx.byAccount[accounts[0].Identity]); got != 67172 {
+	idx := p.LiveIndexRef()
+	if got := len(idx.AccountEvents(accounts[0].Identity)); got != 67172 {
 		b.Fatalf("indexed %d events", got)
 	}
 	b.ReportAllocs()
 	for b.Loop() {
 		for _, a := range accounts {
-			if _, changed := p.ProjectLiveQuota(ctx, a, now); changed || p.liveCache.index != idx {
+			if _, changed := p.ProjectLiveQuota(ctx, a, now); changed || p.LiveIndexRef() != idx {
 				b.Fatal("unchanged data reprojected or reindexed")
 			}
 		}

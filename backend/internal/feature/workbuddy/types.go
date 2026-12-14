@@ -11,210 +11,81 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/workbuddy/codec"
+	"mote/backend/internal/feature/workbuddy/session"
 )
 
 const (
-	PlatformID      = "workbuddy"
-	PartitionCN     = "cn"
-	PartitionGlobal = "workbuddy_ai"
+	PlatformID      = codec.PlatformID
+	PartitionCN     = codec.PartitionCN
+	PartitionGlobal = codec.PartitionGlobal
 	wbBrandSVG      = "M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0zM18.777 1.647c.28-.02.536.114.972.51 1.018.926 2.437 2.828 3.318 4.452l.34.631.482.24.11.06v3.638a5.206 5.206 0 00-5.32-1.23c-.491.166-1.021.471-2.08 1.082l-6.09 3.516c-1.057.61-1.586.916-1.975 1.259a5.208 5.208 0 00-1.493 5.572c.165.49.471 1.02 1.082 2.08l.315.543h-3.26c-.685 0-1.34-.135-1.939-.377-.169-.956-.009-1.789.469-2.335.158-.18.164-.189.13-.493a11.846 11.846 0 01-.057-1.711l.02-.444-.667-1.18C2.1 15.622 1.445 14.078 1.192 12.9c-.133-.647-.125-.934.04-1.146.1-.128.427-.261.822-.334.994-.175 3.162-.017 5.575.41l.25.043.551-.487c.915-.81 1.522-1.264 2.641-1.962 1.167-.73 2.484-1.331 3.967-1.807l.476-.152.261-.688c.937-2.471 1.896-4.293 2.58-4.9.235-.21.25-.22.422-.23zM12.139 18.2a1.203 1.203 0 011.642.44l1.296 2.243a1.204 1.204 0 01-2.083 1.203l-1.296-2.243a1.203 1.203 0 01.44-1.644zM18.629 14.452a1.203 1.203 0 011.642.44l1.295 2.244a1.203 1.203 0 11-2.083 1.203l-1.295-2.243a1.203 1.203 0 01.44-1.644z"
-	wbAuthFile      = "workbuddy-desktop.info"
-	wbAIAuthFile    = "workbuddy-desktop-ai.info"
-	wbAIBaseURL     = "https://www.workbuddy.ai"
-	wbAIDomain      = "www.workbuddy.ai"
+	wbAuthFile      = codec.AuthFile
+	wbAIAuthFile    = codec.AIAuthFile
+	wbAIBaseURL     = codec.AIBaseURL
+	wbAIDomain      = codec.AIDomain
 	maxLogDays      = 30
+
+	wbPkgProMon          = codec.PkgProMon
+	wbPkgActivity        = codec.PkgActivity
+	wbKeyTimeout         = codec.KeyTimeout
+	wbKeyTTL             = codec.KeyTTL
+	wbKeyRetryCooldown   = codec.KeyRetryCooldown
+	wbBindingMissingExit = codec.BindingMissingExit
+	wbKeyMismatchMsg     = codec.KeyMismatchMsg
+	wbCryptoInvalidMsg   = codec.CryptoInvalidMsg
+	wbOfficialKeyScript  = codec.OfficialKeyScript
 )
 
-type wbPartitionSpec struct {
-	Key           string
-	DisplayName   string
-	DefaultDomain string
-	OAuthPlatform string
-	AuthFile      string
-	AcceptLang    string
-	PathKey       string
-	ExeNames      []string
-	InstallDirs   []string
-	IsCN          bool
-}
+type (
+	wbPartitionSpec       = codec.PartitionSpec
+	CheckinInfo           = codec.CheckinInfo
+	Payload               = codec.Payload
+	Credentials           = codec.Credentials
+	CreditPackage         = codec.CreditPackage
+	CreditGroup           = codec.CreditGroup
+	Quota                 = codec.Quota
+	wbOfficialKey         = codec.OfficialKey
+	wbKeyState            = codec.KeyState
+	SessionTransferReport = session.SessionTransferReport
+	wbUsageScanner        = session.UsageScanner
+	AlertConfig           = codec.AlertConfig
+	AutoCheckinConfig     = codec.AutoCheckinConfig
+	Settings              = codec.Settings
+)
 
-func NormalizePartition(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case PartitionGlobal, "global", "intl", "international", "ai", "en":
-		return PartitionGlobal
-	default:
-		return PartitionCN
-	}
-}
-
-func specForPartition(raw string) wbPartitionSpec {
-	if NormalizePartition(raw) == PartitionGlobal {
-		return wbPartitionSpec{
-			Key:           PartitionGlobal,
-			DisplayName:   "WorkBuddy AI",
-			DefaultDomain: wbAIDomain,
-			OAuthPlatform: "workbuddy-ai",
-			AuthFile:      wbAIAuthFile,
-			AcceptLang:    "en",
-			PathKey:       PartitionGlobal,
-			ExeNames:      []string{"WorkBuddyAI.exe", "WorkBuddyAI-app.exe"},
-			InstallDirs:   []string{"WorkBuddy AI", "workbuddy-ai"},
-			IsCN:          false,
-		}
-	}
-	return wbPartitionSpec{
-		Key:           PartitionCN,
-		DisplayName:   "WorkBuddy",
-		DefaultDomain: wbDefaultDomain,
-		OAuthPlatform: wbPlatformParam,
-		AuthFile:      wbAuthFile,
-		AcceptLang:    "zh",
-		PathKey:       PlatformID,
-		ExeNames:      []string{"WorkBuddy.exe", "WorkBuddy-app.exe"},
-		InstallDirs:   []string{"WorkBuddy"},
-		IsCN:          true,
-	}
-}
-
-type CheckinInfo struct {
-	CheckedInToday    bool   `json:"checkedInToday"`
-	Active            bool   `json:"active"`
-	StreakDays        int    `json:"streakDays"`
-	DailyCredit       int64  `json:"dailyCredit,omitempty"`
-	TodayCredit       int64  `json:"todayCredit,omitempty"`
-	NextStreakDay     int    `json:"nextStreakDay,omitempty"`
-	StreakBonusCredit int64  `json:"streakBonusCredit,omitempty"`
-	LastCheckinAt     int64  `json:"lastCheckinAt,omitempty"`
-	LastMessage       string `json:"lastMessage,omitempty"`
-}
-
-type Payload struct {
-	Partition      string       `json:"partition,omitempty"` // cn | workbuddy_ai
-	UID            string       `json:"uid,omitempty"`
-	Nickname       string       `json:"nickname,omitempty"`
-	EnterpriseID   string       `json:"enterpriseId,omitempty"`
-	EnterpriseName string       `json:"enterpriseName,omitempty"`
-	Domain         string       `json:"domain,omitempty"`
-	TokenType      string       `json:"tokenType,omitempty"`
-	ExpiresAt      int64        `json:"expiresAt,omitempty"`
-	PaymentType    string       `json:"paymentType,omitempty"`
-	Checkin        *CheckinInfo `json:"checkin,omitempty"`
-}
-
-type Credentials struct {
-	AccessToken  string `json:"accessToken,omitempty"`
-	RefreshToken string `json:"refreshToken,omitempty"`
-	AuthRaw      string `json:"authRaw,omitempty"`
-	ProfileRaw   string `json:"profileRaw,omitempty"`
-	QuotaRaw     string `json:"quotaRaw,omitempty"`
-}
-
-type CreditPackage struct {
-	ID          string  `json:"id"`
-	PackageCode string  `json:"packageCode"`
-	GroupKind   string  `json:"groupKind"` // planBase | planBonus | benefit | addon
-	Name        string  `json:"name"`
-	Total       float64 `json:"total"`
-	Used        float64 `json:"used"`
-	Left        float64 `json:"left"`
-	ExpireAt    int64   `json:"expireAt,omitempty"`
-	RefreshAt   int64   `json:"refreshAt,omitempty"`
-	Unlimited   bool    `json:"unlimited,omitempty"`
-}
-
-type CreditGroup struct {
-	Kind       string  `json:"kind"`
-	Label      string  `json:"label"`
-	Total      float64 `json:"total"`
-	Used       float64 `json:"used"`
-	Left       float64 `json:"left"`
-	RemainPct  int     `json:"remainPct"`
-	UsedPct    int     `json:"usedPct"`
-	TimeMs     int64   `json:"timeMs,omitempty"`
-	UsesExpiry bool    `json:"usesExpiry,omitempty"`
-	Expiring   bool    `json:"expiring,omitempty"`
-	Unlimited  bool    `json:"unlimited,omitempty"`
-}
-
-type Quota struct {
-	PlanBadge     string          `json:"planBadge"`
-	PlanLabel     string          `json:"planLabel"`
-	PaymentType   string          `json:"paymentType,omitempty"`
-	TotalLeft     float64         `json:"totalLeft"`
-	HasTotalLeft  bool            `json:"hasTotalLeft,omitempty"`
-	Unlimited     bool            `json:"unlimited,omitempty"`
-	Expiring24h   float64         `json:"expiring24h,omitempty"`
-	NextExpiryAt  int64           `json:"nextExpiryAt,omitempty"`
-	DosageNormal  bool            `json:"dosageNormal"`
-	DosageCode    string          `json:"dosageCode,omitempty"`
-	DosageMessage string          `json:"dosageMessage,omitempty"`
-	Groups        []CreditGroup   `json:"groups,omitempty"`
-	Packages      []CreditPackage `json:"packages,omitempty"`
-	UpdatedAt     int64           `json:"updatedAt"`
-}
-
-type AlertConfig struct {
-	AlertEnabled          bool     `json:"alertEnabled"`
-	AutoSwitchEnabled     bool     `json:"autoSwitchEnabled"`
-	CreditLeftThreshold   float64  `json:"creditLeftThreshold"`
-	ExpiryWarningHours    int      `json:"expiryWarningHours"`
-	ScopeMode             string   `json:"scopeMode"`
-	CandidateGroupID      string   `json:"candidateGroupId,omitempty"`
-	CandidateAccountIDs   []string `json:"candidateAccountIds,omitempty"`
-	SelectionStrategy     string   `json:"selectionStrategy,omitempty"`     // fefo | max_quota | priority
-	ExecutionMode         string   `json:"executionMode,omitempty"`         // turn_boundary | immediate_restart
-	CooldownSeconds       int      `json:"cooldownSeconds,omitempty"`       // 10..600, 默认 30
-	UrgentBypassCooldown  *bool    `json:"urgentBypassCooldown,omitempty"`  // 默认 true
-	MinCandidateRemaining int      `json:"minCandidateRemaining,omitempty"` // 0..95 (%)
-	FailQuarantineMinutes int      `json:"failQuarantineMinutes,omitempty"` // 1..60, 默认 5
-}
-
-type AutoCheckinConfig struct {
-	Enabled   bool   `json:"enabled"`
-	StartTime string `json:"startTime"`
-	EndTime   string `json:"endTime"`
-}
-
-type Settings struct {
-	Alert                 AlertConfig       `json:"alert"`
-	AutoCheckin           AutoCheckinConfig `json:"autoCheckin"`
-	ShareSessionsOnSwitch bool              `json:"shareSessionsOnSwitch"`
-}
-
-func DefaultSettings() Settings {
-	return Settings{
-		Alert: AlertConfig{
-			AlertEnabled: true, CreditLeftThreshold: 50, ExpiryWarningHours: 24,
-			ScopeMode: "all", SelectionStrategy: spi.AutoSwitchStrategyFEFO,
-			ExecutionMode: spi.AutoSwitchExecTurnBoundary,
-		},
-		AutoCheckin: AutoCheckinConfig{Enabled: false, StartTime: "08:30", EndTime: "10:30"},
-	}
-}
-
-func NormalizeSettings(in Settings) Settings {
-	if in.Alert.CreditLeftThreshold < 0 {
-		in.Alert.CreditLeftThreshold = 50
-	}
-	if in.Alert.ExpiryWarningHours <= 0 {
-		in.Alert.ExpiryWarningHours = 24
-	}
-	switch strings.ToLower(strings.TrimSpace(in.Alert.ScopeMode)) {
-	case "group", "selected":
-		in.Alert.ScopeMode = strings.ToLower(strings.TrimSpace(in.Alert.ScopeMode))
-	default:
-		in.Alert.ScopeMode = "all"
-	}
-	in.Alert.SelectionStrategy = spi.NormalizeAutoSwitchSelectionStrategy(in.Alert.SelectionStrategy)
-	in.Alert.ExecutionMode = spi.NormalizeAutoSwitchExecutionMode(in.Alert.ExecutionMode)
-	if strings.TrimSpace(in.AutoCheckin.StartTime) == "" {
-		in.AutoCheckin.StartTime = "08:30"
-	}
-	if strings.TrimSpace(in.AutoCheckin.EndTime) == "" {
-		in.AutoCheckin.EndTime = "10:30"
-	}
-	return in
-}
+var (
+	DefaultSettings                    = codec.DefaultSettings
+	NormalizeSettings                  = codec.NormalizeSettings
+	NormalizePartition                 = codec.NormalizePartition
+	specForPartition                   = codec.SpecForPartition
+	parseWBTokenExpiryMs               = codec.ParseTokenExpiryMs
+	wbPaidPackageCodes                 = codec.PaidPackageCodes
+	wbFreePackageCodes                 = codec.FreePackageCodes
+	mergeWBResourceV59                 = codec.MergeResourceV59
+	wrapWBEnterpriseUsage              = codec.WrapEnterpriseUsage
+	buildWorkBuddyQuota                = codec.BuildWorkBuddyQuota
+	newWBOfficialKey                   = codec.NewOfficialKey
+	decodeStrictBase64                 = codec.DecodeStrictBase64
+	containsWBEncryptedWrapper         = codec.ContainsEncryptedWrapper
+	decodeWBSessionWithKey             = codec.DecodeSessionWithKey
+	encodeWBSessionWithKey             = codec.EncodeSessionWithKey
+	officialWorkBuddyNodeExecutableFor = codec.OfficialNodeExecutableFor
+	readLegacyStateDB                  = codec.ReadLegacyStateDB
+	extractWBJSONAccessToken           = codec.ExtractJSONAccessToken
+	extractWBTokenParts                = codec.ExtractTokenParts
+	buildWBClientSession               = codec.BuildClientSession
+	classifyQuotaRefreshError          = codec.ClassifyQuotaRefreshError
+	isWBQuotaUnauthorizedError         = codec.IsQuotaUnauthorizedError
+	isWBQuotaRateLimitedError          = codec.IsQuotaRateLimitedError
+	isWBTransientBillingError          = codec.IsTransientBillingError
+	findWorkBuddyMacApp                = session.FindMacApp
+	TransferLocalSessions              = session.TransferLocalSessions
+	relocateUIDScopedWorkspacePath     = session.RelocateUIDScopedWorkspacePath
+	newWBUsageScanner                  = session.NewUsageScanner
+	instanceAuthFilePathFor            = codec.InstanceAuthFilePathFor
+	logoutMarkerPath                   = codec.LogoutMarkerPath
+)
 
 func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 	return spi.PlatformDescriptor{

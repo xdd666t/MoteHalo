@@ -175,6 +175,113 @@ func parseTabFilter(raw string) tabFilterState {
 	return f
 }
 
+func matchesPartitionFilter(partitionKey, partFilter string) bool {
+	if partFilter == "" {
+		return true
+	}
+	pk := strings.ToLower(strings.TrimSpace(partitionKey))
+	switch partFilter {
+	case "cn":
+		return pk == "cn" || strings.HasSuffix(pk, "_cn")
+	case "global":
+		return pk != "cn" && !strings.HasSuffix(pk, "_cn")
+	default:
+		return pk == partFilter
+	}
+}
+
+func matchesGroupFilters(groupID string, groupFilters []string) bool {
+	if len(groupFilters) == 0 {
+		return true
+	}
+	for _, gf := range groupFilters {
+		if gf == "__ungrouped__" && strings.TrimSpace(groupID) == "" {
+			return true
+		}
+		if groupID == gf {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesTagFilters(tags, include, exclude []string) bool {
+	if len(include) == 0 && len(exclude) == 0 {
+		return true
+	}
+	tagSet := make(map[string]struct{}, len(tags))
+	for _, t := range tags {
+		if clean := strings.ToLower(strings.TrimSpace(t)); clean != "" {
+			tagSet[clean] = struct{}{}
+		}
+	}
+	for _, excl := range exclude {
+		if _, ok := tagSet[excl]; ok {
+			return false
+		}
+	}
+	if len(include) == 0 {
+		return true
+	}
+	for _, want := range include {
+		if _, ok := tagSet[want]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesProjectionFilter(a spi.AccountProjection, flt tabFilterState, groupFilters, tierFilters, healthFilters []string, partFilter string) bool {
+	if flt.Query != "" {
+		hay := strings.ToLower(a.SearchHaystack + " " + a.Title + " " + a.Subtitle + " " + a.PlanLabel)
+		if !strings.Contains(hay, flt.Query) {
+			return false
+		}
+	}
+	if !matchesPartitionFilter(a.PartitionKey, partFilter) {
+		return false
+	}
+	if len(tierFilters) > 0 && !containsLower(tierFilters, a.TierKey) {
+		return false
+	}
+	if len(healthFilters) > 0 && !containsLower(healthFilters, a.Health) {
+		return false
+	}
+	if flt.CheckinFilter == "checked" && !a.CheckedInToday {
+		return false
+	}
+	if flt.CheckinFilter == "unchecked" && (!a.CanCheckin || a.CheckedInToday) {
+		return false
+	}
+	if !matchesGroupFilters(a.GroupID, groupFilters) {
+		return false
+	}
+	return matchesTagFilters(a.Tags, flt.TagFilters, flt.ExcludeTagFilters)
+}
+
+func compareProjectionsBySortKey(a, b spi.AccountProjection, sortKey string) (less bool, decided bool) {
+	switch sortKey {
+	case "quota_asc":
+		return a.Score < b.Score, a.Score != b.Score
+	case "reset_asc":
+		ri, rj := a.ResetAtMs, b.ResetAtMs
+		if ri <= 0 {
+			ri = 1<<62 - 1
+		}
+		if rj <= 0 {
+			rj = 1<<62 - 1
+		}
+		return ri < rj, ri != rj
+	case "recent":
+		return a.LastUsedAt > b.LastUsedAt, a.LastUsedAt != b.LastUsedAt
+	case "alpha":
+		ti, tj := strings.ToLower(a.Title), strings.ToLower(b.Title)
+		return ti < tj, ti != tj
+	default:
+		return a.Score > b.Score, a.Score != b.Score
+	}
+}
+
 func filterAndSortProjections(all []spi.AccountProjection, flt tabFilterState, activeID string, currentFirst bool) []spi.AccountProjection {
 	groupFilters := flt.effectiveGroupFilters()
 	partFilter := flt.effectivePartition()
@@ -183,138 +290,21 @@ func filterAndSortProjections(all []spi.AccountProjection, flt tabFilterState, a
 
 	out := make([]spi.AccountProjection, 0, len(all))
 	for _, a := range all {
-		if flt.Query != "" {
-			hay := strings.ToLower(a.SearchHaystack + " " + a.Title + " " + a.Subtitle + " " + a.PlanLabel)
-			if !strings.Contains(hay, flt.Query) {
-				continue
-			}
+		if matchesProjectionFilter(a, flt, groupFilters, tierFilters, healthFilters, partFilter) {
+			out = append(out, a)
 		}
-		if partFilter != "" {
-			pk := strings.ToLower(strings.TrimSpace(a.PartitionKey))
-			switch partFilter {
-			case "cn":
-				if pk != "cn" && !strings.HasSuffix(pk, "_cn") {
-					continue
-				}
-			case "global":
-				if pk == "cn" || strings.HasSuffix(pk, "_cn") {
-					continue
-				}
-			default:
-				if pk != partFilter {
-					continue
-				}
-			}
-		}
-		if len(tierFilters) > 0 && !containsLower(tierFilters, a.TierKey) {
-			continue
-		}
-		if len(healthFilters) > 0 {
-			matched := containsLower(healthFilters, a.Health)
-			if !matched {
-				continue
-			}
-		}
-		if flt.CheckinFilter == "checked" && !a.CheckedInToday {
-			continue
-		}
-		if flt.CheckinFilter == "unchecked" && (!a.CanCheckin || a.CheckedInToday) {
-			continue
-		}
-		if len(groupFilters) > 0 {
-			matched := false
-			for _, gf := range groupFilters {
-				if gf == "__ungrouped__" {
-					if strings.TrimSpace(a.GroupID) == "" {
-						matched = true
-						break
-					}
-				} else if a.GroupID == gf {
-					matched = true
-					break
-				}
-			}
-			if !matched {
-				continue
-			}
-		}
-		if len(flt.TagFilters) > 0 || len(flt.ExcludeTagFilters) > 0 {
-			tagSet := make(map[string]struct{}, len(a.Tags))
-			for _, t := range a.Tags {
-				if clean := strings.ToLower(strings.TrimSpace(t)); clean != "" {
-					tagSet[clean] = struct{}{}
-				}
-			}
-			excluded := false
-			for _, excl := range flt.ExcludeTagFilters {
-				if _, ok := tagSet[excl]; ok {
-					excluded = true
-					break
-				}
-			}
-			if excluded {
-				continue
-			}
-			if len(flt.TagFilters) > 0 {
-				anyMatched := false
-				for _, want := range flt.TagFilters {
-					if _, ok := tagSet[want]; ok {
-						anyMatched = true
-						break
-					}
-				}
-				if !anyMatched {
-					continue
-				}
-			}
-		}
-		out = append(out, a)
 	}
 
 	sortKey := flt.effectiveSort()
 	sort.SliceStable(out, func(i, j int) bool {
 		if currentFirst && activeID != "" {
-			ai := out[i].ID == activeID
-			aj := out[j].ID == activeID
+			ai, aj := out[i].ID == activeID, out[j].ID == activeID
 			if ai != aj {
 				return ai
 			}
 		}
-		switch sortKey {
-		case "quota_desc":
-			if out[i].Score != out[j].Score {
-				return out[i].Score > out[j].Score
-			}
-		case "quota_asc":
-			if out[i].Score != out[j].Score {
-				return out[i].Score < out[j].Score
-			}
-		case "reset_asc":
-			ri, rj := out[i].ResetAtMs, out[j].ResetAtMs
-			if ri <= 0 {
-				ri = 1<<62 - 1
-			}
-			if rj <= 0 {
-				rj = 1<<62 - 1
-			}
-			if ri != rj {
-				return ri < rj
-			}
-		case "recent":
-			if out[i].LastUsedAt != out[j].LastUsedAt {
-				return out[i].LastUsedAt > out[j].LastUsedAt
-			}
-		case "alpha":
-			ti, tj := strings.ToLower(out[i].Title), strings.ToLower(out[j].Title)
-			if ti != tj {
-				return ti < tj
-			}
-		default:
-			if out[i].Score != out[j].Score {
-				return out[i].Score > out[j].Score
-			}
-		}
-		return false
+		less, decided := compareProjectionsBySortKey(out[i], out[j], sortKey)
+		return decided && less
 	})
 	return out
 }

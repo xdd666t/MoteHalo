@@ -100,28 +100,34 @@ func (p *Plugin) fetchGitHubProfile(ctx context.Context, ghToken string) (ghUser
 	}
 	email := strings.TrimSpace(user.Email)
 	if email == "" {
-		eStatus, eBody, eErr := p.doJSONGet(ctx, p.apiBase()+"/user/emails", "Bearer "+ghToken, "application/vnd.github+json")
-		if eErr == nil && eStatus >= 200 && eStatus < 300 {
-			var list []ghEmailItem
-			if json.Unmarshal(eBody, &list) == nil {
-				for _, item := range list {
-					if item.Primary && item.Verified && strings.TrimSpace(item.Email) != "" {
-						email = strings.TrimSpace(item.Email)
-						break
-					}
-				}
-				if email == "" {
-					for _, item := range list {
-						if item.Verified && strings.TrimSpace(item.Email) != "" {
-							email = strings.TrimSpace(item.Email)
-							break
-						}
-					}
-				}
-			}
-		}
+		email = p.fetchPrimaryGitHubEmail(ctx, ghToken)
 	}
 	return user, email, nil
+}
+
+func (p *Plugin) fetchPrimaryGitHubEmail(ctx context.Context, ghToken string) string {
+	eStatus, eBody, eErr := p.doJSONGet(ctx, p.apiBase()+"/user/emails", "Bearer "+ghToken, "application/vnd.github+json")
+	if eErr != nil || eStatus < 200 || eStatus >= 300 {
+		return ""
+	}
+	var list []ghEmailItem
+	if json.Unmarshal(eBody, &list) != nil {
+		return ""
+	}
+	var fallback string
+	for _, item := range list {
+		em := strings.TrimSpace(item.Email)
+		if em == "" || !item.Verified {
+			continue
+		}
+		if item.Primary {
+			return em
+		}
+		if fallback == "" {
+			fallback = em
+		}
+	}
+	return fallback
 }
 
 func (p *Plugin) fetchCopilotData(ctx context.Context, ghToken string) (copilotTokenResp, copilotUserInfoResp, error) {
@@ -224,88 +230,86 @@ func buildCopilotQuota(tok copilotTokenResp, uInfo copilotUserInfoResp, nowMs in
 	if len(tok.LimitedUserQuotas) > 0 {
 		kv := parseTokenKVMap(tok.Token)
 		if !q.Inline.HasData {
-			if rem, ok := hostenv.AnyFloat(tok.LimitedUserQuotas["completions"]); ok {
-				tot := rem
-				if s, ok := kv["cq"]; ok {
-					if parsed, err := strconv.ParseFloat(s, 64); err == nil && parsed > 0 {
-						tot = parsed
-					}
-				}
-				if tot > 0 {
-					q.Inline = QuotaMetric{
-						Key: "inline", Label: "补全", Remaining: math.Max(0, rem), Total: tot,
-						Percentage: hostenv.ClampQuotaInt(int(math.Round(math.Max(0, rem) / tot * 100))), HasData: true,
-					}
-				}
-			}
+			q.Inline = parseLimitedQuotaMetric(tok.LimitedUserQuotas["completions"], kv["cq"], "inline", "补全")
 		}
 		if !q.Chat.HasData {
-			if rem, ok := hostenv.AnyFloat(tok.LimitedUserQuotas["chat"]); ok {
-				tot := rem
-				if s, ok := kv["tq"]; ok {
-					if parsed, err := strconv.ParseFloat(s, 64); err == nil && parsed > 0 {
-						tot = parsed
-					}
-				}
-				if tot > 0 {
-					q.Chat = QuotaMetric{
-						Key: "chat", Label: "Chat", Remaining: math.Max(0, rem), Total: tot,
-						Percentage: hostenv.ClampQuotaInt(int(math.Round(math.Max(0, rem) / tot * 100))), HasData: true,
-					}
-				}
-			}
+			q.Chat = parseLimitedQuotaMetric(tok.LimitedUserQuotas["chat"], kv["tq"], "chat", "Chat")
 		}
 	}
 
-	metrics := []QuotaMetric{q.Premium, q.Chat, q.Inline}
-	hasAny := false
-	allUnlimited := true
-	minPct := 100
-	for _, m := range metrics {
+	summarizeCopilotQuota(&q)
+	return q
+}
+
+func parseLimitedQuotaMetric(rawRem any, totalStr, key, label string) QuotaMetric {
+	rem, ok := hostenv.AnyFloat(rawRem)
+	if !ok {
+		return QuotaMetric{}
+	}
+	tot := rem
+	if parsed, err := strconv.ParseFloat(totalStr, 64); err == nil && parsed > 0 {
+		tot = parsed
+	}
+	if tot <= 0 {
+		return QuotaMetric{}
+	}
+	return QuotaMetric{
+		Key: key, Label: label, Remaining: math.Max(0, rem), Total: tot,
+		Percentage: hostenv.ClampQuotaInt(int(math.Round(math.Max(0, rem) / tot * 100))), HasData: true,
+	}
+}
+
+func summarizeCopilotQuota(q *Quota) {
+	hasAny, allUnlimited, minPct := false, true, 100
+	for _, m := range []QuotaMetric{q.Premium, q.Chat, q.Inline} {
 		if !m.HasData {
 			continue
 		}
 		hasAny = true
 		if !m.Unlimited {
 			allUnlimited = false
-			if m.Percentage < minPct {
-				minPct = m.Percentage
-			}
+			minPct = min(minPct, m.Percentage)
 		}
 	}
-	if hasAny {
-		q.HasUsage = true
-		if allUnlimited {
-			q.IsUnlimited = true
-			q.RemainingPercent = 100
-		} else {
-			q.RemainingPercent = minPct
-		}
+	if !hasAny {
+		return
 	}
-	return q
+	q.HasUsage = true
+	if allUnlimited {
+		q.IsUnlimited, q.RemainingPercent = true, 100
+		return
+	}
+	q.RemainingPercent = minPct
 }
 
 func (p *Plugin) resolveStableAccountID(ctx context.Context, githubID int64, login string) string {
 	legacyID := "ghcp_" + strings.ToLower(strings.TrimSpace(login))
-	if p.svc.Store != nil {
-		if accs, err := p.svc.Store.ListAccounts(ctx); err == nil {
-			for _, a := range accs {
-				if githubID > 0 {
-					pl := decodePayload(a)
-					if pl.GitHubID == githubID {
-						return a.ID
-					}
-				}
-				if strings.EqualFold(a.ID, legacyID) {
-					return a.ID
-				}
-			}
-		}
+	if existingID := p.findExistingCopilotAccountID(ctx, githubID, legacyID); existingID != "" {
+		return existingID
 	}
 	if githubID > 0 {
 		return "ghcp_id_" + strconv.FormatInt(githubID, 10)
 	}
 	return legacyID
+}
+
+func (p *Plugin) findExistingCopilotAccountID(ctx context.Context, githubID int64, legacyID string) string {
+	if p.svc.Store == nil {
+		return ""
+	}
+	accs, err := p.svc.Store.ListAccounts(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, a := range accs {
+		if githubID > 0 && decodePayload(a).GitHubID == githubID {
+			return a.ID
+		}
+		if strings.EqualFold(a.ID, legacyID) {
+			return a.ID
+		}
+	}
+	return ""
 }
 
 func (p *Plugin) buildUpsertFromGitHubToken(ctx context.Context, ghToken, tokenType, scope string) (spi.UpsertAccountCmd, error) {

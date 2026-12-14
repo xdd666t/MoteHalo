@@ -261,20 +261,9 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		}
 		var tMatch, tLabel string
 		if hasCred {
-			for _, a := range accs {
-				pl := decodePayload(a)
-				if pl.Variant != v {
-					continue
-				}
-				if (pl.UserID != "" && localAuth.UserID == pl.UserID) ||
-					(a.Identity != "" && a.Identity != "unknown" && strings.EqualFold(a.Identity, localAuth.Email)) {
-					tMatch = a.ID
-					tLabel = spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(a.DisplayName, a.Identity))
-					if matchedID == "" || a.ID == activeID {
-						matchedID = a.ID
-					}
-					break
-				}
+			tMatch, tLabel = matchTraeLocalAccount(accs, v, localAuth)
+			if tMatch != "" && (matchedID == "" || tMatch == activeID) {
+				matchedID = tMatch
 			}
 		}
 		targets = append(targets, spi.ClientTargetStatus{
@@ -301,6 +290,20 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		}
 	}
 	return st, matchedID
+}
+
+func matchTraeLocalAccount(accs []spi.StoredAccount, variant string, localAuth upsertInput) (string, string) {
+	for _, a := range accs {
+		pl := decodePayload(a)
+		if pl.Variant != variant {
+			continue
+		}
+		if (pl.UserID != "" && localAuth.UserID == pl.UserID) ||
+			(a.Identity != "" && a.Identity != "unknown" && strings.EqualFold(a.Identity, localAuth.Email)) {
+			return a.ID, spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(a.DisplayName, a.Identity))
+		}
+	}
+	return "", ""
 }
 
 func (p *Plugin) ImportAliases() []string {

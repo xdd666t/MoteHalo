@@ -25,10 +25,10 @@ import { GlobalDropOverlay } from "./GlobalDropOverlay";
 import { buildSideNavSections, ShellSidebarModes, ShellTestTags } from "./ShellContracts";
 import { ShellFooter } from "./ShellFooter";
 import { ShellLayoutSpec } from "./ShellSpecs";
-import { createShellStore, getDefaultRouteMeta, ShellStoreContext } from "./shellStore";
-import { SidebarHeader } from "./SidebarHeader";
-import { SidebarResizeHandle } from "./SidebarResizeHandle";
-import { SideNav } from "./SideNav";
+import { createShellStore, getDefaultRouteMeta, ShellStoreContext } from "./store/shellStore";
+import { SidebarHeader } from "./sidebar/SidebarHeader";
+import { SidebarResizeHandle } from "./sidebar/SidebarResizeHandle";
+import { SideNav } from "./sidebar/SideNav";
 import { ToolboxPage } from "./ToolboxPage";
 
 export type RouteRendererMap = Partial<Record<MainRouteId, () => React.ReactNode>>;

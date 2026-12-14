@@ -142,67 +142,75 @@ func checkOperationTraceUsageAndCoverage(repoRoot string) []string {
 		camelToKey[traceKeyToCamel(k)] = k
 	}
 
+	errs := scanWebTraceKeyUsage(filepath.Join(repoRoot, "web", "packages"), allStatic, camelToKey, isDeclared, used)
+	scanBackendTraceKeyUsage(filepath.Join(repoRoot, "backend", "internal"), allStatic, used)
+
+	for _, k := range sortedMapKeys(allStatic) {
+		if !used[k] {
+			errs = append(errs, fmt.Sprintf("检测到未消费的僵尸 OperationTrace 键 %q：请接入真实读写消费或物理删除该废弃键", k))
+		}
+	}
+	return errs
+}
+
+func scanWebTraceKeyUsage(
+	packagesRoot string,
+	allStatic map[string]string,
+	camelToKey map[string]string,
+	isDeclared func(string) bool,
+	used map[string]bool,
+) []string {
+	if !cliutil.FileExists(filepath.Join(packagesRoot, "desktop-app", "package.json")) {
+		return nil
+	}
 	var errs []string
-	packagesRoot := filepath.Join(repoRoot, "web", "packages")
-	if cliutil.FileExists(filepath.Join(packagesRoot, "desktop-app", "package.json")) {
-		_ = filepath.WalkDir(packagesRoot, func(p string, d os.DirEntry, err error) error {
-			if err != nil {
-				return nil
-			}
-			if d.IsDir() {
-				switch d.Name() {
-				case ".tsbuild", "dist", "node_modules":
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !strings.HasSuffix(p, ".ts") && !strings.HasSuffix(p, ".tsx") {
-				return nil
-			}
-			slash := filepath.ToSlash(p)
-			if strings.Contains(slash, "/__tests__/") || strings.HasSuffix(slash, ".test.ts") || strings.HasSuffix(slash, ".test.tsx") {
-				return nil
-			}
-			if strings.Contains(slash, "/src/generated/") || strings.HasSuffix(slash, "/OperationTraceKeys.ts") {
-				return nil
-			}
-			raw, readErr := os.ReadFile(p)
-			if readErr != nil {
-				return nil
-			}
-			stripped := report.StripTSComments(string(raw))
-			rel, _ := filepath.Rel(packagesRoot, p)
-			slashRel := filepath.ToSlash(rel)
-
-			for _, m := range tsTraceLiteralCallRe.FindAllStringSubmatch(stripped, -1) {
-				lit := m[1]
-				if !isDeclared(lit) {
-					errs = append(errs, fmt.Sprintf("前端引用了未在 Go 注册的 OperationTrace 键 %q（后端将静默丢弃）: %s", lit, slashRel))
-				}
-			}
-
-			for k := range allStatic {
-				if used[k] {
-					continue
-				}
-				if strings.Contains(stripped, `"`+k+`"`) || strings.Contains(stripped, `'`+k+`'`) {
-					used[k] = true
-				}
-			}
-			for camel, k := range camelToKey {
-				if used[k] {
-					continue
-				}
-				if strings.Contains(stripped, "."+camel) {
-					used[k] = true
-				}
+	_ = filepath.WalkDir(packagesRoot, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case ".tsbuild", "dist", "node_modules":
+				return filepath.SkipDir
 			}
 			return nil
-		})
-	}
+		}
+		if !strings.HasSuffix(p, ".ts") && !strings.HasSuffix(p, ".tsx") {
+			return nil
+		}
+		slash := filepath.ToSlash(p)
+		if strings.Contains(slash, "/__tests__/") || strings.HasSuffix(slash, ".test.ts") || strings.HasSuffix(slash, ".test.tsx") ||
+			strings.Contains(slash, "/src/generated/") || strings.HasSuffix(slash, "/OperationTraceKeys.ts") {
+			return nil
+		}
+		raw, readErr := os.ReadFile(p)
+		if readErr != nil {
+			return nil
+		}
+		stripped := report.StripTSComments(string(raw))
+		rel, _ := filepath.Rel(packagesRoot, p)
+		slashRel := filepath.ToSlash(rel)
+		for _, m := range tsTraceLiteralCallRe.FindAllStringSubmatch(stripped, -1) {
+			if !isDeclared(m[1]) {
+				errs = append(errs, fmt.Sprintf("前端引用了未在 Go 注册的 OperationTrace 键 %q（后端将静默丢弃）: %s", m[1], slashRel))
+			}
+		}
+		for k := range allStatic {
+			if !used[k] && (strings.Contains(stripped, `"`+k+`"`) || strings.Contains(stripped, `'`+k+`'`)) {
+				used[k] = true
+			}
+		}
+		for camel, k := range camelToKey {
+			if !used[k] && strings.Contains(stripped, "."+camel) {
+				used[k] = true
+			}
+		}
+		return nil
+	})
+	return errs
+}
 
-	// 同时扫描后端非测试源码中的直接消费（如 shell.last_file_dir / settings.close_to_tray / updater.skipped_version / ai.taskbar_active_platform）
-	backendInternal := filepath.Join(repoRoot, "backend", "internal")
+func scanBackendTraceKeyUsage(backendInternal string, allStatic map[string]string, used map[string]bool) {
 	_ = filepath.WalkDir(backendInternal, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return nil
@@ -222,20 +230,10 @@ func checkOperationTraceUsageAndCoverage(repoRoot string) []string {
 		}
 		text := string(raw)
 		for k := range allStatic {
-			if used[k] {
-				continue
-			}
-			if strings.Contains(text, `"`+k+`"`) {
+			if !used[k] && strings.Contains(text, `"`+k+`"`) {
 				used[k] = true
 			}
 		}
 		return nil
 	})
-
-	for _, k := range sortedMapKeys(allStatic) {
-		if !used[k] {
-			errs = append(errs, fmt.Sprintf("检测到未消费的僵尸 OperationTrace 键 %q：请接入真实读写消费或物理删除该废弃键", k))
-		}
-	}
-	return errs
 }

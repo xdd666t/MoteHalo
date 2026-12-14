@@ -27,8 +27,8 @@ import {
   SortableCardShell,
   StandardPlatformWorkbench,
 } from "../index";
-import { AccountMetaDialog } from "../dialogs/AccountMetaDialog";
-import { AutoSwitchCandidatePickerModal } from "../panels/AutoSwitchCandidatePickerModal";
+import { AccountMetaDialog } from "../dialogs/account/AccountMetaDialog";
+import { AutoSwitchCandidatePickerModal } from "../panels/automation/AutoSwitchCandidatePickerModal";
 
 afterEach(() => {
   cleanup();

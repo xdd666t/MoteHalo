@@ -1,10 +1,10 @@
 import type { AIPlatformClientPlugin, CompactQuotaChip } from "@mote/ai-sdk";
 import { formatLiveQuotaTooltip, maskIdentity } from "@mote/ai-sdk";
-import { CodexAccountCard } from "./CodexAccountCard";
-import { CodexDetailBody } from "./CodexDetailBody";
+import { CodexAccountCard } from "./components/CodexAccountCard";
+import { CodexDetailBody } from "./components/CodexDetailBody";
 import { CodexIcon } from "./CodexIcon";
 import { CodexRefreshStrategyExtra } from "./CodexRefreshStrategyExtra";
-import { CodexWakeupToolbarExtra } from "./CodexWakeupToolbarExtra";
+import { CodexWakeupToolbarExtra } from "./wakeup/CodexWakeupToolbarExtra";
 import {
   ActiveCodexSummary,
   CodexApiKeyImportForm,

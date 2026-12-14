@@ -1,8 +1,10 @@
 package platform
 
 import (
+	"encoding/hex"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // CredentialKind 区分通用凭据与互联网凭据（macOS Keychain 的 generic-password vs internet-password）。
@@ -75,4 +77,56 @@ func TargetNofileSoftLimit(cur, max uint64) uint64 {
 		return cur
 	}
 	return target
+}
+
+func decodeMacOSSecurityPassword(raw string) []byte {
+	trimmed := strings.TrimRight(raw, "\r\n")
+	if len(trimmed) > 2 && (strings.HasPrefix(trimmed, "0x") || strings.HasPrefix(trimmed, "0X")) {
+		if b, err := hex.DecodeString(trimmed[2:]); err == nil {
+			return b
+		}
+	}
+	if len(trimmed) >= 4 && len(trimmed)%2 == 0 && isPureLowerHex(trimmed) {
+		if b, err := hex.DecodeString(trimmed); err == nil && looksLikeSecurityEncodedUTF8(b) {
+			return b
+		}
+	}
+	return []byte(trimmed)
+}
+
+func isPureLowerHex(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
+func looksLikeSecurityEncodedUTF8(b []byte) bool {
+	if len(b) == 0 || !utf8.Valid(b) {
+		return false
+	}
+	hasReasonToHexEncode := false
+	for _, c := range b {
+		switch {
+		case c == '\n' || c == '\r' || c == '\t':
+			hasReasonToHexEncode = true
+		case c < 0x20 || c == 0x7f:
+			return false
+		case c >= 0x80:
+			hasReasonToHexEncode = true
+		}
+	}
+	return hasReasonToHexEncode
+}
+
+func shouldUseMacOSKeychainHexWrite(secret []byte) bool {
+	for _, c := range secret {
+		if c < 0x20 || c >= 0x7f {
+			return true
+		}
+	}
+	return false
 }

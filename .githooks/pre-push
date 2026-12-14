@@ -38,15 +38,10 @@ trap cleanup EXIT
 echo "==> [pre-push] 构建 mote-cli"
 go -C "$REPO_ROOT/backend" build -o "$CLI_BIN" ./cmd/mote-cli
 
-echo "==> [pre-push] 1/6 Go + Web architecture check"
+echo "==> [pre-push] 1/5 Go + Web architecture check"
 "$CLI_BIN" arch check
 
-echo "==> [pre-push] 2/6 Ratchet baseline monotonic check"
-if git rev-parse --verify origin/main >/dev/null 2>&1; then
-  "$CLI_BIN" arch check-ratchet-monotonic --base origin/main
-fi
-
-echo "==> [pre-push] 3/6 Go golangci-lint check"
+echo "==> [pre-push] 2/5 Go golangci-lint check"
 GOLANGCI_VERSION="v2.16.0"
 if ! command -v golangci-lint >/dev/null 2>&1; then
   echo "    未检测到 golangci-lint，自动安装 ${GOLANGCI_VERSION}..."
@@ -54,20 +49,20 @@ if ! command -v golangci-lint >/dev/null 2>&1; then
 fi
 (cd "$REPO_ROOT/backend" && golangci-lint run ./...)
 
-echo "==> [pre-push] 4/6 Web TypeScript type check"
+echo "==> [pre-push] 3/5 Web TypeScript type check"
 if command -v pnpm >/dev/null 2>&1; then
   pnpm --dir "$REPO_ROOT/web" typecheck
 elif [ -x "$REPO_ROOT/web/node_modules/.bin/tsc" ]; then
   (cd "$REPO_ROOT/web" && ./node_modules/.bin/tsc -b)
 fi
 
-echo "==> [pre-push] 5/6 Web knip dead-code & unused-deps check"
+echo "==> [pre-push] 4/5 Web knip dead-code & unused-deps check"
 if command -v pnpm >/dev/null 2>&1; then
   pnpm --dir "$REPO_ROOT/web" lint:knip
 elif [ -x "$REPO_ROOT/web/node_modules/.bin/knip" ]; then
   (cd "$REPO_ROOT/web" && ./node_modules/.bin/knip --no-progress)
 fi
 
-echo "==> [pre-push] 6/6 Changelog consistency check"
+echo "==> [pre-push] 5/5 Changelog consistency check"
 "$CLI_BIN" changelog check
 echo "==> [pre-push] 全部防劣化门禁通过。"

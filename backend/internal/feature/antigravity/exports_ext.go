@@ -120,10 +120,10 @@ func (p *Plugin) isTargetRunning(target string) bool {
 	}
 	if runtime.GOOS == "darwin" && p.svc.Host != nil && !p.svc.Host.IsolatedHost() {
 		for _, proc := range process.SnapshotProcesses() {
-			if owner := appBundleOwnerFromPath(proc.Exe); owner == target {
+			if owner := hub.AppBundleOwnerFromPath(proc.Exe); owner == target {
 				return true
 			}
-			if owner := appBundleOwnerFromPath(proc.Cmdline); owner == target {
+			if owner := hub.AppBundleOwnerFromPath(proc.Cmdline); owner == target {
 				return true
 			}
 		}
@@ -300,4 +300,4 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 	return item
 }
 
-func (p *Plugin) FlushUsageCalibration() { p.calibrator.Flush() }
+func (p *Plugin) FlushUsageCalibration() { p.Calibrator.Flush() }

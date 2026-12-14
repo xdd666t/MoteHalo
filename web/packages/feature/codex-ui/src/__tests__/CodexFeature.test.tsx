@@ -5,9 +5,9 @@ import type { OperationTraceManager } from "@mote/core-persistence";
 import type { PlatformCardRenderContext, PlatformSnapshot } from "@mote/ai-sdk";
 import { AIStoreBoundary } from "@mote/ai-workbench";
 import { codexAIPlugin, codexFeatureManifest } from "../index";
-import { CodexAccountCard } from "../CodexAccountCard";
+import { CodexAccountCard } from "../components/CodexAccountCard";
 import { CodexRefreshStrategyExtra } from "../CodexRefreshStrategyExtra";
-import { CodexWakeupToolbarExtra } from "../CodexWakeupToolbarExtra";
+import { CodexWakeupToolbarExtra } from "../wakeup/CodexWakeupToolbarExtra";
 import { getCodexSubscriptionInfo } from "../codexHelpers";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 

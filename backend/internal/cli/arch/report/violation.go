@@ -56,7 +56,7 @@ type legacyRuleHint struct {
 
 var legacyRuleHints = []legacyRuleHint{
 	{"Go 单文件超行数上限", "go-file-lines", "按领域职责拆分为内聚子文件（<= 600 行），禁止机械拆 step1/step2 浅包装器。"},
-	{"Web 单文件超行数上限", "web-file-lines", "拆分独立子组件或自定义 Hook（<= 800 行），严禁调大 .arch-line-baseline.json。"},
+	{"Web 单文件超行数上限", "web-file-lines", "拆分独立子组件或自定义 Hook（<= 800 行，零豁免硬上限）。"},
 	{"零平台泄露门禁拦截", "zero-platform-leak", "将具体 AI 平台特化逻辑下沉到对应 feature/<platform> 或通过 spi 能力接口/清单元数据表达，共享层零硬编码平台名。"},
 	{"违反 ai/ 微内核单向 DAG", "go-ai-dag", "遵循 spi ← hostenv ← store ← {oauth,proxy,fingerprint,usage,platformkit} ← {instances,transfer,tray,automation} ← runtime 单向依赖。"},
 	{"禁止绕过 core/process 直接导入 os/exec", "go-no-raw-exec", "统一经 backend/internal/core/process 执行受管子进程，禁止业务层直调 os/exec。"},

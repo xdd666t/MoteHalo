@@ -44,7 +44,7 @@ func TestRadarHelpersAndProcessGrouping(t *testing.T) {
 		t.Fatalf("node.exe should not be protected")
 	}
 
-	items := []rawProcessSample{
+	items := []RawProcessSample{
 		{PID: 1001, Name: "chrome.exe", CPUPercent: 4.5, MemoryMB: 420},
 		{PID: 1002, Name: "chrome.exe", CPUPercent: 2.0, MemoryMB: 680},
 		{PID: 2001, Name: "node.exe", CPUPercent: 18.0, MemoryMB: 180},

@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/systools/radar"
 )
 
 // Contract 返回「系统工具」独立业务模块的自治契约清单。
@@ -101,8 +102,13 @@ func Contract() contract.FeatureContract {
 // RegisterRPC 自治注册系统工具模块全部 JSON-RPC 方法。
 func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCHostDeps) {
 	r.BindHostDeps(deps)
-	bind := reg.Register
+	r.registerTaskbarAndUnlockerRPC(reg)
+	r.registerPortsHostsAndEnvRPC(reg)
+	r.registerRadarRPC(reg)
+}
 
+func (r *Runtime) registerTaskbarAndUnlockerRPC(reg contract.RPCRegistrar) {
+	bind := reg.Register
 	bind("systools.taskbarStatus", func(_ context.Context, _ json.RawMessage) (any, error) {
 		return r.TaskbarSnapshot(), nil
 	})
@@ -165,6 +171,10 @@ func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCHostDeps) {
 		}
 		return map[string]any{"ok": true}, RevealPathInExplorer(ctx, p.TargetPath)
 	})
+}
+
+func (r *Runtime) registerPortsHostsAndEnvRPC(reg contract.RPCRegistrar) {
+	bind := reg.Register
 	bind("systools.listPorts", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		list, err := r.ListListeningPorts(ctx)
 		if list == nil {
@@ -241,6 +251,10 @@ func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCHostDeps) {
 		bak, err := r.DeleteUserEnvVar(ctx, p.Key)
 		return map[string]any{"backupPath": bak}, err
 	})
+}
+
+func (r *Runtime) registerRadarRPC(reg contract.RPCRegistrar) {
+	bind := reg.Register
 	bind("systools.netRadar", func(_ context.Context, _ json.RawMessage) (any, error) {
 		return r.NetworkRadarSnapshot(), nil
 	})
@@ -255,7 +269,7 @@ func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCHostDeps) {
 		r.mu.RLock()
 		adapter := r.taskbarCfg.AdapterName
 		r.mu.RUnlock()
-		active := readActiveAdapterDetail(adapter, r.collector.ListAdapters())
+		active := radar.ReadActiveAdapterDetail(adapter, r.collector.ListAdapters())
 		return ProbeNetworkLatency(ctx, active.Gateway), nil
 	})
 	bind("systools.toggleHostsProfile", func(ctx context.Context, raw json.RawMessage) (any, error) {

@@ -110,28 +110,35 @@ func (r *Runtime) resolveClientReconcile(ctx context.Context, plug spi.PlatformP
 	if matchedID != "" && matchedID != activeID {
 		_ = r.Repo.SetActiveAccountID(ctx, plat, matchedID)
 	}
-	if matchedID != "" {
-		if uc := spi.ResolveCapabilities(plug).Usage.Core; uc != nil {
-			for _, a := range accs {
-				if a.ID == matchedID {
-					scope := plat
-					scopeCount := len(accs)
-					if a.PartitionKey != "" {
-						scope = a.PartitionKey
-						scopeCount = 0
-						for _, other := range accs {
-							if other.PartitionKey == a.PartitionKey {
-								scopeCount++
-							}
-						}
-					}
-					r.RecordUsageTimeline(scope, uc.UsageAccountKey(a), time.Now().UnixMilli(), scopeCount)
-					break
+	r.recordReconcileUsageTimeline(plug, plat, accs, matchedID)
+	return status, matchedID
+}
+
+func (r *Runtime) recordReconcileUsageTimeline(plug spi.PlatformPlugin, plat string, accs []spi.StoredAccount, matchedID string) {
+	if matchedID == "" {
+		return
+	}
+	uc := spi.ResolveCapabilities(plug).Usage.Core
+	if uc == nil {
+		return
+	}
+	for _, a := range accs {
+		if a.ID != matchedID {
+			continue
+		}
+		scope, scopeCount := plat, len(accs)
+		if a.PartitionKey != "" {
+			scope = a.PartitionKey
+			scopeCount = 0
+			for _, other := range accs {
+				if other.PartitionKey == a.PartitionKey {
+					scopeCount++
 				}
 			}
 		}
+		r.RecordUsageTimeline(scope, uc.UsageAccountKey(a), time.Now().UnixMilli(), scopeCount)
+		return
 	}
-	return status, matchedID
 }
 
 func (r *Runtime) ReconcilePlatform(ctx context.Context, platformID string) {
@@ -214,29 +221,37 @@ func (r *Runtime) BuildOverviewFast(ctx context.Context) spi.OverviewSnapshot {
 	return ov
 }
 
-func (r *Runtime) buildOverviewInternal(ctx context.Context, reconcileClients bool) spi.OverviewSnapshot {
-	nowMs := time.Now().UnixMilli()
-	plugins := r.AllPlugins()
-	gs := r.Repo.GetGlobalSettings(ctx)
-	activeMap := r.Repo.ListActiveAccountIDs(ctx)
+type overviewPlatData struct {
+	desc     spi.PlatformDescriptor
+	accs     []spi.StoredAccount
+	activeID string
+	client   spi.ClientStatus
+}
 
-	type platData struct {
-		desc     spi.PlatformDescriptor
-		accs     []spi.StoredAccount
-		activeID string
-		client   spi.ClientStatus
+func buildPublicAccountEnvelope(a spi.StoredAccount, proj spi.AccountProjection) spi.PublicAccountEnvelope {
+	return spi.PublicAccountEnvelope{
+		ID: a.ID, Platform: a.Platform, Identity: a.Identity, DisplayName: a.DisplayName,
+		PartitionKey: a.PartitionKey, GroupID: a.GroupID, Tags: a.Tags, Notes: a.Notes,
+		Priority: a.Priority, Status: a.Status, RequiresReauth: a.RequiresReauth,
+		ReauthReason: a.ReauthReason, QuotaError: a.QuotaError,
+		HasCredentials: strings.TrimSpace(a.CredentialsSealed) != "",
+		Payload: a.Payload, Quota: a.Quota, Projection: proj,
+		CreatedAt: a.CreatedAt, LastUsedAt: a.LastUsedAt,
+		LastSwitchedAt: a.LastSwitchedAt, LastRefreshedAt: a.LastRefreshedAt,
 	}
-	items := make([]platData, len(plugins))
-	for i, plug := range plugins {
-		d := plug.Descriptor()
-		accs, _ := r.Repo.ListAccounts(ctx, d.ID)
-		items[i] = platData{
-			desc:     d,
-			accs:     accs,
-			activeID: activeMap[d.ID],
-		}
-	}
+}
 
+func projectStoredAccount(plug spi.PlatformPlugin, a spi.StoredAccount, nowMs int64) spi.AccountProjection {
+	proj := plug.ProjectAccount(a, nowMs)
+	proj.GroupID = a.GroupID
+	proj.Tags = a.Tags
+	proj.Notes = a.Notes
+	proj.Priority = a.Priority
+	proj.LastUsedAt = a.LastUsedAt
+	return proj
+}
+
+func (r *Runtime) populateOverviewClients(ctx context.Context, plugins []spi.PlatformPlugin, items []overviewPlatData, reconcileClients bool) {
 	if reconcileClients && len(plugins) > 0 {
 		var wg sync.WaitGroup
 		wg.Add(len(plugins))
@@ -251,35 +266,42 @@ func (r *Runtime) buildOverviewInternal(ctx context.Context, reconcileClients bo
 			}(i, plug)
 		}
 		wg.Wait()
-	} else {
-		r.mu.RLock()
-		for i := range items {
-			if c, ok := r.reconcileCache[items[i].desc.ID]; ok {
-				items[i].client = c.status
-				if c.matchedID != "" {
-					items[i].activeID = c.matchedID
-				}
-			} else {
-				items[i].client = spi.ClientStatus{
-					Platform:    items[i].desc.ID,
-					DisplayName: items[i].desc.DisplayName,
-				}
-			}
-		}
-		r.mu.RUnlock()
+		return
 	}
+	r.mu.RLock()
+	for i := range items {
+		if c, ok := r.reconcileCache[items[i].desc.ID]; ok {
+			items[i].client = c.status
+			if c.matchedID != "" {
+				items[i].activeID = c.matchedID
+			}
+		} else {
+			items[i].client = spi.ClientStatus{Platform: items[i].desc.ID, DisplayName: items[i].desc.DisplayName}
+		}
+	}
+	r.mu.RUnlock()
+}
+
+func (r *Runtime) buildOverviewInternal(ctx context.Context, reconcileClients bool) spi.OverviewSnapshot {
+	nowMs := time.Now().UnixMilli()
+	plugins := r.AllPlugins()
+	gs := r.Repo.GetGlobalSettings(ctx)
+	activeMap := r.Repo.ListActiveAccountIDs(ctx)
+
+	items := make([]overviewPlatData, len(plugins))
+	for i, plug := range plugins {
+		d := plug.Descriptor()
+		accs, _ := r.Repo.ListAccounts(ctx, d.ID)
+		items[i] = overviewPlatData{desc: d, accs: accs, activeID: activeMap[d.ID]}
+	}
+	r.populateOverviewClients(ctx, plugins, items, reconcileClients)
 
 	ov := spi.OverviewSnapshot{
-		Revision:         r.Repo.OverviewRevision(),
-		Catalog:          make([]spi.PlatformDescriptor, 0, len(plugins)),
-		GlobalSettings:   gs,
-		Platforms:        make([]spi.OverviewPlatformCard, 0, len(plugins)),
-		RecycledCount:    r.Repo.CountRecycled(ctx),
-		OAuthSession:     r.OAuth.Snapshot(),
-		LiveQuotaLogPath: r.Automation.LiveQuotaLogPath(),
-		UpdatedAtMs:      nowMs,
+		Revision: r.Repo.OverviewRevision(), Catalog: make([]spi.PlatformDescriptor, 0, len(plugins)),
+		GlobalSettings: gs, Platforms: make([]spi.OverviewPlatformCard, 0, len(plugins)),
+		RecycledCount: r.Repo.CountRecycled(ctx), OAuthSession: r.OAuth.Snapshot(),
+		LiveQuotaLogPath: r.Automation.LiveQuotaLogPath(), UpdatedAtMs: nowMs,
 	}
-
 	for i, plug := range plugins {
 		it := items[i]
 		ov.Catalog = append(ov.Catalog, it.desc)
@@ -289,37 +311,10 @@ func (r *Runtime) buildOverviewInternal(ctx context.Context, reconcileClients bo
 		projs := make([]spi.AccountProjection, len(it.accs))
 		var activeEnv *spi.PublicAccountEnvelope
 		for j, a := range it.accs {
-			proj := plug.ProjectAccount(a, nowMs)
-			proj.GroupID = a.GroupID
-			proj.Tags = a.Tags
-			proj.Notes = a.Notes
-			proj.Priority = a.Priority
-			proj.LastUsedAt = a.LastUsedAt
+			proj := projectStoredAccount(plug, a, nowMs)
 			projs[j] = proj
 			if it.activeID != "" && a.ID == it.activeID {
-				env := spi.PublicAccountEnvelope{
-					ID:              a.ID,
-					Platform:        a.Platform,
-					Identity:        a.Identity,
-					DisplayName:     a.DisplayName,
-					PartitionKey:    a.PartitionKey,
-					GroupID:         a.GroupID,
-					Tags:            a.Tags,
-					Notes:           a.Notes,
-					Priority:        a.Priority,
-					Status:          a.Status,
-					RequiresReauth:  a.RequiresReauth,
-					ReauthReason:    a.ReauthReason,
-					QuotaError:      a.QuotaError,
-					HasCredentials:  strings.TrimSpace(a.CredentialsSealed) != "",
-					Payload:         a.Payload,
-					Quota:           a.Quota,
-					Projection:      proj,
-					CreatedAt:       a.CreatedAt,
-					LastUsedAt:      a.LastUsedAt,
-					LastSwitchedAt:  a.LastSwitchedAt,
-					LastRefreshedAt: a.LastRefreshedAt,
-				}
+				env := buildPublicAccountEnvelope(a, proj)
 				activeEnv = &env
 			}
 		}
@@ -327,17 +322,10 @@ func (r *Runtime) buildOverviewInternal(ctx context.Context, reconcileClients bo
 		ov.TotalAccounts += sum.Total
 		ov.HealthyAccounts += sum.Healthy
 		ov.AbnormalAccounts += sum.Abnormal
-
 		groups, _ := r.Repo.ListGroups(ctx, it.desc.ID)
 		ov.Platforms = append(ov.Platforms, spi.OverviewPlatformCard{
-			Descriptor:      it.desc,
-			Revision:        r.Repo.PlatformRevision(it.desc.ID),
-			ActiveAccountID: it.activeID,
-			ActiveEnvelope:  activeEnv,
-			Summary:         sum,
-			Client:          it.client,
-			Accounts:        projs,
-			Groups:          groups,
+			Descriptor: it.desc, Revision: r.Repo.PlatformRevision(it.desc.ID), ActiveAccountID: it.activeID,
+			ActiveEnvelope: activeEnv, Summary: sum, Client: it.client, Accounts: projs, Groups: groups,
 		})
 	}
 	return ov
@@ -351,51 +339,40 @@ func (r *Runtime) BuildPlatformSnapshot(ctx context.Context, platformID string) 
 		return spi.PlatformSnapshot{}, fmt.Errorf("未注册的 AI 平台: %s", plat)
 	}
 	nowMs := time.Now().UnixMilli()
-	d := plug.Descriptor()
 	accs, _ := r.Repo.ListAccounts(ctx, plat)
 	activeID := r.Repo.GetActiveAccountID(ctx, plat)
 	client, matchedID := r.resolveClientReconcile(ctx, plug, accs, activeID, false)
 	if matchedID != "" {
 		activeID = matchedID
 	}
-
 	envelopes := make([]spi.PublicAccountEnvelope, len(accs))
 	for i, a := range accs {
-		proj := plug.ProjectAccount(a, nowMs)
-		proj.GroupID = a.GroupID
-		proj.Tags = a.Tags
-		proj.Notes = a.Notes
-		proj.Priority = a.Priority
-		proj.LastUsedAt = a.LastUsedAt
-		envelopes[i] = spi.PublicAccountEnvelope{
-			ID:              a.ID,
-			Platform:        a.Platform,
-			Identity:        a.Identity,
-			DisplayName:     a.DisplayName,
-			PartitionKey:    a.PartitionKey,
-			GroupID:         a.GroupID,
-			Tags:            a.Tags,
-			Notes:           a.Notes,
-			Priority:        a.Priority,
-			Status:          a.Status,
-			RequiresReauth:  a.RequiresReauth,
-			ReauthReason:    a.ReauthReason,
-			QuotaError:      a.QuotaError,
-			HasCredentials:  strings.TrimSpace(a.CredentialsSealed) != "",
-			Payload:         a.Payload,
-			Quota:           a.Quota,
-			Projection:      proj,
-			CreatedAt:       a.CreatedAt,
-			LastUsedAt:      a.LastUsedAt,
-			LastSwitchedAt:  a.LastSwitchedAt,
-			LastRefreshedAt: a.LastRefreshedAt,
-		}
+		envelopes[i] = buildPublicAccountEnvelope(a, projectStoredAccount(plug, a, nowMs))
 	}
 
+	rawCfg := r.resolveNormalizedPlatformSettings(ctx, plug, plat)
+	cleanedProxies, platProxy := r.loadPlatformProxySnapshot(ctx, plat)
+	var oauthSnap *spi.OAuthSessionView
+	if s := r.OAuth.Snapshot(); s != nil && s.Platform == plat {
+		oauthSnap = s
+	}
 	groups, _ := r.Repo.ListGroups(ctx, plat)
 	tags, _ := r.Repo.ListTags(ctx, plat)
-	insts := r.Instances.List(ctx, plat)
 	wakeups, _ := r.Repo.ListWakeupTasks(ctx, plat)
+
+	return spi.PlatformSnapshot{
+		Platform: plat, Revision: r.Repo.PlatformRevision(plat), Descriptor: plug.Descriptor(),
+		ActiveAccountID: activeID, Accounts: envelopes, Summary: plug.ProjectSummary(accs, activeID, nowMs),
+		Client: client, Groups: groups, Tags: tags, Instances: r.Instances.List(ctx, plat), WakeupTasks: wakeups,
+		PlatformSettings: rawCfg, GlobalSettings: r.Repo.GetGlobalSettings(ctx),
+		ProxyProfiles: r.Proxy.ListProfiles(ctx), FingerprintProfiles: r.Fingerprint.ListProfiles(ctx),
+		AccountProxies: cleanedProxies, AccountFingerprints: r.Repo.ListFingerprintBindingsByPlatform(ctx, plat),
+		PlatformProxy: platProxy, OAuthSession: oauthSnap, LastTaskResume: r.Automation.LastTaskResume(plat),
+		AutoSwitchView: r.Automation.BuildAutoSwitchRuntimeView(ctx, plat, accs, activeID, nowMs), UpdatedAtMs: nowMs,
+	}, nil
+}
+
+func (r *Runtime) resolveNormalizedPlatformSettings(ctx context.Context, plug spi.PlatformPlugin, plat string) json.RawMessage {
 	rawCfg := r.Repo.GetPlatformSettings(ctx, plat)
 	if sc := spi.ResolveCapabilities(plug).Meta.Settings; sc != nil {
 		if len(rawCfg) == 0 {
@@ -405,12 +382,15 @@ func (r *Runtime) BuildPlatformSnapshot(ctx context.Context, platformID string) 
 		}
 	}
 	if len(rawCfg) == 0 {
-		rawCfg = json.RawMessage(`{}`)
+		return json.RawMessage(`{}`)
 	}
+	return rawCfg
+}
 
-	accProxies := r.Repo.ListProxyBindingsByPrefix(ctx, "account:"+plat+":")
-	cleanedProxies := make(map[string]spi.ProxyBindingConfig, len(accProxies))
+func (r *Runtime) loadPlatformProxySnapshot(ctx context.Context, plat string) (map[string]spi.ProxyBindingConfig, *spi.ProxyBindingConfig) {
 	prefix := "account:" + plat + ":"
+	accProxies := r.Repo.ListProxyBindingsByPrefix(ctx, prefix)
+	cleanedProxies := make(map[string]spi.ProxyBindingConfig, len(accProxies))
 	for k, v := range accProxies {
 		cleanedProxies[strings.TrimPrefix(k, prefix)] = v
 	}
@@ -419,37 +399,7 @@ func (r *Runtime) BuildPlatformSnapshot(ctx context.Context, platformID string) 
 		cp := pb
 		platProxy = &cp
 	}
-	accFPs := r.Repo.ListFingerprintBindingsByPlatform(ctx, plat)
-
-	var oauthSnap *spi.OAuthSessionView
-	if s := r.OAuth.Snapshot(); s != nil && s.Platform == plat {
-		oauthSnap = s
-	}
-
-	return spi.PlatformSnapshot{
-		Platform:            plat,
-		Revision:            r.Repo.PlatformRevision(plat),
-		Descriptor:          d,
-		ActiveAccountID:     activeID,
-		Accounts:            envelopes,
-		Summary:             plug.ProjectSummary(accs, activeID, nowMs),
-		Client:              client,
-		Groups:              groups,
-		Tags:                tags,
-		Instances:           insts,
-		WakeupTasks:         wakeups,
-		PlatformSettings:    rawCfg,
-		GlobalSettings:      r.Repo.GetGlobalSettings(ctx),
-		ProxyProfiles:       r.Proxy.ListProfiles(ctx),
-		FingerprintProfiles: r.Fingerprint.ListProfiles(ctx),
-		AccountProxies:      cleanedProxies,
-		AccountFingerprints: accFPs,
-		PlatformProxy:       platProxy,
-		OAuthSession:        oauthSnap,
-		LastTaskResume:      r.Automation.LastTaskResume(plat),
-		AutoSwitchView:      r.Automation.BuildAutoSwitchRuntimeView(ctx, plat, accs, activeID, nowMs),
-		UpdatedAtMs:         nowMs,
-	}, nil
+	return cleanedProxies, platProxy
 }
 
 func (r *Runtime) BroadcastPlatform(platformID string) {

@@ -396,107 +396,116 @@ func RunAccountCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	flags := cliutil.ParseArgsFlexible(args[1:], map[string]bool{"data-dir": true, "target": true})
-	asJSON := flags.Bools["json"]
-	dataDir := flags.Strings["data-dir"]
-
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
 	switch sub {
 	case "platforms":
-		items, err := FetchPlatforms(ctx, dataDir)
-		if err != nil {
-			fmt.Fprintf(stderr, "[mote-cli account platforms] %v\n", err)
-			return 1
-		}
-		if asJSON {
-			_ = writeJSONLine(stdout, map[string]any{"platforms": items})
-			return 0
-		}
-		for _, p := range items {
-			active := p.ActiveLabel
-			if active == "" {
-				active = "-"
-			}
-			fmt.Fprintf(stdout, "%-14s %-16s 账号:%-3d 健康:%-3d 当前:%s\n", p.ID, p.DisplayName, p.TotalAccounts, p.HealthyAccounts, active)
-		}
-		return 0
-
+		return runAccountPlatformsSubcmd(ctx, flags, stdout, stderr)
 	case "list":
-		if len(flags.Positionals) < 1 {
-			fmt.Fprintln(stderr, "[mote-cli account list] 缺少 <platform> 参数")
-			return 2
-		}
-		out, err := FetchAccountList(ctx, dataDir, flags.Positionals[0])
-		if err != nil {
-			fmt.Fprintf(stderr, "[mote-cli account list] %v\n", err)
-			return 1
-		}
-		if asJSON {
-			_ = writeJSONLine(stdout, out)
-			return 0
-		}
-		fmt.Fprintf(stdout, "%s (%s) — 共 %d 个账号:\n", out.DisplayName, out.Platform, len(out.Accounts))
-		for _, a := range out.Accounts {
-			mark := " "
-			if a.IsActive {
-				mark = "*"
-			}
-			metric := a.PrimaryMetric
-			if metric == "" {
-				metric = a.Health
-			}
-			fmt.Fprintf(stdout, " %s %-28s %-12s %-10s %s\n", mark, a.ID, a.PlanLabel, a.Health, metric)
-		}
-		return 0
-
+		return runAccountListSubcmd(ctx, flags, stdout, stderr)
 	case "quota":
-		if len(flags.Positionals) < 2 {
-			fmt.Fprintln(stderr, "[mote-cli account quota] 用法: mote-cli account quota <platform> <account-id> [--refresh] [--json]")
-			return 2
-		}
-		out, err := FetchAccountQuota(ctx, dataDir, flags.Positionals[0], flags.Positionals[1], flags.Bools["refresh"])
-		if err != nil {
-			fmt.Fprintf(stderr, "[mote-cli account quota] %v\n", err)
-			return 1
-		}
-		if asJSON {
-			_ = writeJSONLine(stdout, out)
-			return 0
-		}
-		fmt.Fprintf(stdout, "[%s] %s (%s) | 套餐: %s | 健康: %s | 主指标: %s\n",
-			out.Platform, out.Title, out.AccountID, out.PlanLabel, out.Health, out.PrimaryMetric)
-		for _, chip := range out.QuotaChips {
-			if chip.Percentage >= 0 {
-				fmt.Fprintf(stdout, "  - %s: %d%% %s\n", chip.Label, chip.Percentage, chip.ResetHint)
-			} else {
-				fmt.Fprintf(stdout, "  - %s: %s\n", chip.Label, chip.ValueText)
-			}
-		}
-		return 0
-
+		return runAccountQuotaSubcmd(ctx, flags, stdout, stderr)
 	case "switch":
-		if len(flags.Positionals) < 2 {
-			fmt.Fprintln(stderr, "[mote-cli account switch] 用法: mote-cli account switch <platform> <account-id> [--target <variant>] [--json]")
-			return 2
-		}
-		res, err := PerformAccountSwitch(ctx, dataDir, flags.Positionals[0], flags.Positionals[1], flags.Strings["target"])
-		if err != nil {
-			fmt.Fprintf(stderr, "[mote-cli account switch] %v\n", err)
-			return 1
-		}
-		if asJSON {
-			_ = writeJSONLine(stdout, res)
-			return 0
-		}
-		fmt.Fprintf(stdout, "已切换 %s 账号至 %s (%s)\n", res.Platform, res.AccountLabel, res.AccountID)
-		if res.Message != "" {
-			fmt.Fprintln(stdout, res.Message)
-		}
-		return 0
-
+		return runAccountSwitchSubcmd(ctx, flags, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "[mote-cli account] 未知子命令: %s\n", sub)
 		return 2
 	}
+}
+
+func runAccountPlatformsSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
+	items, err := FetchPlatforms(ctx, flags.Strings["data-dir"])
+	if err != nil {
+		fmt.Fprintf(stderr, "[mote-cli account platforms] %v\n", err)
+		return 1
+	}
+	if flags.Bools["json"] {
+		_ = writeJSONLine(stdout, map[string]any{"platforms": items})
+		return 0
+	}
+	for _, p := range items {
+		active := p.ActiveLabel
+		if active == "" {
+			active = "-"
+		}
+		fmt.Fprintf(stdout, "%-14s %-16s 账号:%-3d 健康:%-3d 当前:%s\n", p.ID, p.DisplayName, p.TotalAccounts, p.HealthyAccounts, active)
+	}
+	return 0
+}
+
+func runAccountListSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
+	if len(flags.Positionals) < 1 {
+		fmt.Fprintln(stderr, "[mote-cli account list] 缺少 <platform> 参数")
+		return 2
+	}
+	out, err := FetchAccountList(ctx, flags.Strings["data-dir"], flags.Positionals[0])
+	if err != nil {
+		fmt.Fprintf(stderr, "[mote-cli account list] %v\n", err)
+		return 1
+	}
+	if flags.Bools["json"] {
+		_ = writeJSONLine(stdout, out)
+		return 0
+	}
+	fmt.Fprintf(stdout, "%s (%s) — 共 %d 个账号:\n", out.DisplayName, out.Platform, len(out.Accounts))
+	for _, a := range out.Accounts {
+		mark := " "
+		if a.IsActive {
+			mark = "*"
+		}
+		metric := a.PrimaryMetric
+		if metric == "" {
+			metric = a.Health
+		}
+		fmt.Fprintf(stdout, " %s %-28s %-12s %-10s %s\n", mark, a.ID, a.PlanLabel, a.Health, metric)
+	}
+	return 0
+}
+
+func runAccountQuotaSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
+	if len(flags.Positionals) < 2 {
+		fmt.Fprintln(stderr, "[mote-cli account quota] 用法: mote-cli account quota <platform> <account-id> [--refresh] [--json]")
+		return 2
+	}
+	out, err := FetchAccountQuota(ctx, flags.Strings["data-dir"], flags.Positionals[0], flags.Positionals[1], flags.Bools["refresh"])
+	if err != nil {
+		fmt.Fprintf(stderr, "[mote-cli account quota] %v\n", err)
+		return 1
+	}
+	if flags.Bools["json"] {
+		_ = writeJSONLine(stdout, out)
+		return 0
+	}
+	fmt.Fprintf(stdout, "[%s] %s (%s) | 套餐: %s | 健康: %s | 主指标: %s\n",
+		out.Platform, out.Title, out.AccountID, out.PlanLabel, out.Health, out.PrimaryMetric)
+	for _, chip := range out.QuotaChips {
+		if chip.Percentage >= 0 {
+			fmt.Fprintf(stdout, "  - %s: %d%% %s\n", chip.Label, chip.Percentage, chip.ResetHint)
+		} else {
+			fmt.Fprintf(stdout, "  - %s: %s\n", chip.Label, chip.ValueText)
+		}
+	}
+	return 0
+}
+
+func runAccountSwitchSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
+	if len(flags.Positionals) < 2 {
+		fmt.Fprintln(stderr, "[mote-cli account switch] 用法: mote-cli account switch <platform> <account-id> [--target <variant>] [--json]")
+		return 2
+	}
+	res, err := PerformAccountSwitch(ctx, flags.Strings["data-dir"], flags.Positionals[0], flags.Positionals[1], flags.Strings["target"])
+	if err != nil {
+		fmt.Fprintf(stderr, "[mote-cli account switch] %v\n", err)
+		return 1
+	}
+	if flags.Bools["json"] {
+		_ = writeJSONLine(stdout, res)
+		return 0
+	}
+	fmt.Fprintf(stdout, "已切换 %s 账号至 %s (%s)\n", res.Platform, res.AccountLabel, res.AccountID)
+	if res.Message != "" {
+		fmt.Fprintln(stdout, res.Message)
+	}
+	return 0
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/usage/analytics"
 )
 
 // GetEvents 分页查询带缓存异常标注的请求事件明细。
@@ -19,9 +20,10 @@ func (e *Engine) GetEvents(ctx context.Context, q spi.UsageEventsQuery) (spi.Usa
 		return spi.UsageEventsPage{}, err
 	}
 	gs := e.repo.GetGlobalSettings(ctx)
+	pricingMode := spi.ResolvePlatformPricingMode(gs, plat)
 	rates := e.effectiveRates(uc)
 	prevFP, hadPrev := e.currentScanCacheFP(plat)
-	scan, err := e.scanEvents(ctx, plat, uc, q.ForceScan, false, spi.ResolvePlatformPricingMode(gs, plat))
+	scan, err := e.scanEvents(ctx, plat, uc, q.ForceScan, false, pricingMode)
 	if err != nil {
 		return spi.UsageEventsPage{}, err
 	}
@@ -33,41 +35,63 @@ func (e *Engine) GetEvents(ctx context.Context, q spi.UsageEventsQuery) (spi.Usa
 		anomalies = scan.getAnomalies()
 	}
 
-	needle := strings.ToLower(strings.TrimSpace(q.Query))
-	accFilter := strings.ToLower(strings.TrimSpace(q.AccountKey))
-	modelFilter := strings.ToLower(strings.TrimSpace(q.Model))
-	modelGroupFilter := strings.ToLower(strings.TrimSpace(q.ModelGroup))
-	statusFilter := strings.ToLower(strings.TrimSpace(q.Status))
-	mgCapable := spi.ResolveCapabilities(plug).Usage.ModelGroup
-	var keyResolver func(spi.UsageEvent) string
-	if mr := spi.ResolveCapabilities(plug).Usage.PricingResolver; mr != nil {
-		keyResolver = mr.ResolvePricingModelKey
-	}
+	limit, offset := clampEventsPagination(q.Limit, q.Offset)
+	sourceEvents := selectEventsByAccount(scan, strings.ToLower(strings.TrimSpace(q.AccountKey)))
+	matchCommon := buildCommonEventMatcher(
+		strings.ToLower(strings.TrimSpace(q.Model)),
+		strings.ToLower(strings.TrimSpace(q.ModelGroup)),
+		strings.ToLower(strings.TrimSpace(q.Query)),
+		spi.ResolveCapabilities(plug).Usage.ModelGroup,
+	)
 
-	sourceEvents := scan.events
-	if accFilter != "" && accFilter != "all" {
-		if isUnattributedSentinel(accFilter) {
-			sourceEvents = scan.unattributed
-		} else {
-			sourceEvents = scan.byAccount[accFilter]
-		}
+	var total int
+	var pageItems []spi.UsageEvent
+	if q.ErrorsOnly {
+		pageItems, total = collectErrorEventsPage(sourceEvents, matchCommon, offset, limit)
+	} else {
+		pageItems, total = collectStreamEventsPage(sourceEvents, anomalies, strings.ToLower(strings.TrimSpace(q.Status)), matchCommon, offset, limit)
 	}
+	backfillPageEventCosts(pageItems, rates, pricingMode, resolvePricingKeyFn(plug))
 
-	matchCommonFilters := func(ev spi.UsageEvent) bool {
+	return spi.UsageEventsPage{
+		Platform: plat, Capabilities: uc.UsageCapabilities(), UpdatedAtMs: time.Now().UnixMilli(),
+		Total: total, Offset: offset, Limit: limit, HasMore: offset+limit < total,
+		Currency: gs.DisplayCurrency, FxRate: e.FX.RateFor(gs.DisplayCurrency), PricingMode: pricingMode,
+		AvailableAccounts: scan.availAccounts, AvailableModels: scan.availModels,
+		HasUnattributed: scan.unattributedCount > 0, AnomalyCount: len(anomalies),
+		SyncStatus: scan.syncStatus, SyncHint: scan.syncHint, Items: pageItems,
+	}, nil
+}
+
+func clampEventsPagination(limit, offset int) (int, int) {
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 200 {
+		limit = 200
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
+}
+
+func selectEventsByAccount(scan *platformScanCache, accFilter string) []spi.UsageEvent {
+	if accFilter == "" || accFilter == "all" {
+		return scan.events
+	}
+	if isUnattributedSentinel(accFilter) {
+		return scan.unattributed
+	}
+	return scan.byAccount[accFilter]
+}
+
+func buildCommonEventMatcher(modelFilter, modelGroupFilter, needle string, mgCapable spi.UsageModelGroupCapable) func(spi.UsageEvent) bool {
+	return func(ev spi.UsageEvent) bool {
 		if modelFilter != "" && modelFilter != "all" && NormalizeModelID(ev.Model) != modelFilter {
 			return false
 		}
-		if modelGroupFilter != "" && modelGroupFilter != "all" {
-			matched := false
-			if mgCapable != nil {
-				matched = strings.EqualFold(strings.TrimSpace(mgCapable.ResolveEventModelGroup(ev.Model)), modelGroupFilter)
-			}
-			if !matched {
-				matched = strings.Contains(strings.ToLower(NormalizeModelID(ev.Model)), modelGroupFilter)
-			}
-			if !matched {
-				return false
-			}
+		if modelGroupFilter != "" && modelGroupFilter != "all" && !matchEventModelGroup(ev.Model, modelGroupFilter, mgCapable) {
+			return false
 		}
 		if needle != "" {
 			hay := strings.ToLower(ev.Model + " " + ev.ProjectName + " " + ev.AccountEmail + " " + ev.Error + " " + ev.ConversationID)
@@ -77,77 +101,77 @@ func (e *Engine) GetEvents(ctx context.Context, q spi.UsageEventsQuery) (spi.Usa
 		}
 		return true
 	}
+}
 
-	limit := q.Limit
-	if limit <= 0 {
-		limit = 50
-	} else if limit > 200 {
-		limit = 200
+func matchEventModelGroup(model, groupFilter string, mgCapable spi.UsageModelGroupCapable) bool {
+	if mgCapable != nil && strings.EqualFold(strings.TrimSpace(mgCapable.ResolveEventModelGroup(model)), groupFilter) {
+		return true
 	}
-	offset := q.Offset
-	if offset < 0 {
-		offset = 0
+	return strings.Contains(strings.ToLower(NormalizeModelID(model)), groupFilter)
+}
+
+func collectErrorEventsPage(sourceEvents []spi.UsageEvent, matchCommon func(spi.UsageEvent) bool, offset, limit int) ([]spi.UsageEvent, int) {
+	filtered := make([]spi.UsageEvent, 0, min(len(sourceEvents), 256))
+	for _, ev := range sourceEvents {
+		if (ev.Status == "error" || strings.TrimSpace(ev.Error) != "") && matchCommon(ev) {
+			filtered = append(filtered, ev)
+		}
+		for _, reEv := range ExpandRetryErrorEvents(ev) {
+			if matchCommon(reEv) {
+				filtered = append(filtered, reEv)
+			}
+		}
 	}
+	sort.Slice(filtered, func(i, j int) bool {
+		if filtered[i].TimestampMs != filtered[j].TimestampMs {
+			return filtered[i].TimestampMs > filtered[j].TimestampMs
+		}
+		return filtered[i].ID > filtered[j].ID
+	})
+	total := len(filtered)
+	lo := min(offset, total)
+	hi := min(offset+limit, total)
+	pageItems := make([]spi.UsageEvent, 0, hi-lo)
+	return append(pageItems, filtered[lo:hi]...), total
+}
+
+func collectStreamEventsPage(
+	sourceEvents []spi.UsageEvent,
+	anomalies map[string]spi.CacheAnomaly,
+	statusFilter string,
+	matchCommon func(spi.UsageEvent) bool,
+	offset, limit int,
+) ([]spi.UsageEvent, int) {
 	end := offset + limit
-
-	var total int
+	total := 0
 	pageItems := make([]spi.UsageEvent, 0, limit)
-	if q.ErrorsOnly {
-		filtered := make([]spi.UsageEvent, 0, min(len(sourceEvents), 256))
-		for _, ev := range sourceEvents {
-			if ev.Status == "error" || strings.TrimSpace(ev.Error) != "" {
-				if matchCommonFilters(ev) {
-					filtered = append(filtered, ev)
-				}
-			}
-			for _, reEv := range ExpandRetryErrorEvents(ev) {
-				if matchCommonFilters(reEv) {
-					filtered = append(filtered, reEv)
-				}
-			}
+	for _, ev := range sourceEvents {
+		if an, ok := anomalies[ev.ID]; ok {
+			anCopy := an
+			ev.CacheAnomaly = &anCopy
 		}
-		sort.Slice(filtered, func(i, j int) bool {
-			if filtered[i].TimestampMs != filtered[j].TimestampMs {
-				return filtered[i].TimestampMs > filtered[j].TimestampMs
-			}
-			return filtered[i].ID > filtered[j].ID
-		})
-		total = len(filtered)
-		lo, hi := offset, end
-		if lo > total {
-			lo = total
+		if !matchEventStatus(ev, statusFilter) || !matchCommon(ev) {
+			continue
 		}
-		if hi > total {
-			hi = total
+		if total >= offset && total < end {
+			pageItems = append(pageItems, ev)
 		}
-		pageItems = append(pageItems, filtered[lo:hi]...)
-	} else {
-		// sourceEvents 已在 buildPlatformScanCache 预排为 (TimestampMs DESC, ID DESC)，流式单趟零拷贝分页。
-		for _, ev := range sourceEvents {
-			if an, ok := anomalies[ev.ID]; ok {
-				anCopy := an
-				ev.CacheAnomaly = &anCopy
-			}
-			if statusFilter != "" && statusFilter != "all" {
-				if statusFilter == "cache-drop" {
-					if ev.CacheAnomaly == nil {
-						continue
-					}
-				} else if strings.ToLower(ev.Status) != statusFilter {
-					continue
-				}
-			}
-			if !matchCommonFilters(ev) {
-				continue
-			}
-			if total >= offset && total < end {
-				pageItems = append(pageItems, ev)
-			}
-			total++
-		}
+		total++
 	}
+	return pageItems, total
+}
 
-	// 仅对当前分页可见条目（最多 50~200 条）补算 CostUsd，避免为全量数万条不可见事件空跑计价。
+func matchEventStatus(ev spi.UsageEvent, statusFilter string) bool {
+	if statusFilter == "" || statusFilter == "all" {
+		return true
+	}
+	if statusFilter == "cache-drop" {
+		return ev.CacheAnomaly != nil
+	}
+	return strings.ToLower(ev.Status) == statusFilter
+}
+
+func backfillPageEventCosts(pageItems []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, keyResolver func(spi.UsageEvent) string) {
 	matcher := NewRateMatcher(rates)
 	for i := range pageItems {
 		if pageItems[i].CostUsd != nil {
@@ -157,33 +181,13 @@ func (e *Engine) GetEvents(ctx context.Context, q spi.UsageEventsQuery) (spi.Usa
 		if keyResolver != nil {
 			override = keyResolver(pageItems[i])
 		}
-		if rate, ok := matcher.Resolve(pageItems[i], override, spi.ResolvePlatformPricingMode(gs, plat)); ok {
+		if rate, ok := matcher.Resolve(pageItems[i], override, pricingMode); ok {
 			c := (float64(pageItems[i].InputTokens)*rate.Input + float64(pageItems[i].CacheReadTokens)*rate.Cache + float64(pageItems[i].OutputTokens)*rate.Output) / 1e6
 			if c >= 0 {
 				pageItems[i].CostUsd = &c
 			}
 		}
 	}
-
-	return spi.UsageEventsPage{
-		Platform:          plat,
-		Capabilities:      uc.UsageCapabilities(),
-		UpdatedAtMs:       time.Now().UnixMilli(),
-		Total:             total,
-		Offset:            offset,
-		Limit:             limit,
-		HasMore:           end < total,
-		Currency:          gs.DisplayCurrency,
-		FxRate:            e.FX.RateFor(gs.DisplayCurrency),
-		PricingMode:       spi.ResolvePlatformPricingMode(gs, plat),
-		AvailableAccounts: scan.availAccounts,
-		AvailableModels:   scan.availModels,
-		HasUnattributed:   scan.unattributedCount > 0,
-		AnomalyCount:      len(anomalies),
-		SyncStatus:        scan.syncStatus,
-		SyncHint:          scan.syncHint,
-		Items:             pageItems,
-	}, nil
 }
 
 func (e *Engine) GetPricing(ctx context.Context, platformID string) (spi.PricingState, error) {
@@ -194,7 +198,7 @@ func (e *Engine) GetPricing(ctx context.Context, platformID string) (spi.Pricing
 	}
 	gs := e.repo.GetGlobalSettings(ctx)
 	fxRates, fxUpd, fxSrc := e.FX.Snapshot()
-	checkedAt, source, status := standardPricingDate, "plugin+standard", "ok"
+	checkedAt, source, status := analytics.StandardPricingDate, "plugin+standard", "ok"
 	if pr := spi.ResolveCapabilities(plug).Usage.PricingRefresh; pr != nil {
 		ca, src, st := pr.PricingMeta()
 		checkedAt = spi.NonEmptyOr(ca, checkedAt)

@@ -10,87 +10,35 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/codebuddy/session"
+	"mote/backend/internal/feature/codebuddy/wxide"
 )
 
 const (
 	PlatformID      = "codebuddy"
-	PartitionCN     = "codebuddy_cn"
-	PartitionGlobal = "codebuddy"
+	PartitionCN     = session.PartitionCN
+	PartitionGlobal = session.PartitionGlobal
 
-	defaultCNBaseURL     = "https://www.codebuddy.cn"
-	defaultGlobalBaseURL = "https://www.codebuddy.ai"
+	defaultCNBaseURL     = session.DefaultCNBaseURL
+	defaultGlobalBaseURL = session.DefaultGlobalBaseURL
 	codebuddyAPIPrefix   = "/v2/plugin"
 	codebuddySecretExtID = "tencent-cloud.coding-copilot"
-	codebuddyCNSecretKey = "planning-genie.new.accessTokencn"
-	codebuddyGLSecretKey = "planning-genie.new.accessToken"
+	codebuddyCNSecretKey = session.CNSecretKey
+	codebuddyGLSecretKey = session.GLSecretKey
 	codebuddyBrowserUA   = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36"
 
 	// 24x24 CodeBuddy code-brackets & spark emblem.
 	codebuddyBrandSVG = "M8.8 6.2L3 12L8.8 17.8L10.9 15.7L7.2 12L10.9 8.3L8.8 6.2ZM15.2 6.2L13.1 8.3L16.8 12L13.1 15.7L15.2 17.8L21 12L15.2 6.2ZM12 9.4L10.4 12L12 14.6L13.6 12L12 9.4Z"
 )
 
-type partitionSpec struct {
-	Key            string
-	DisplayName    string
-	DefaultBaseURL string
-	DataDirName    string
-	SecretKey      string
-	ClientID       string
-	WindowsExes      []string
-	MacAppFilters    []string
-	SafeStorageHints []string
-	IsCN             bool
-}
+type partitionSpec = session.PartitionSpec
 
-func NormalizePartition(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case PartitionGlobal, "global", "intl", "international", "en", "ai", "codebuddy_ai":
-		return PartitionGlobal
-	default:
-		return PartitionCN
-	}
-}
+var (
+	NormalizePartition = session.NormalizePartition
+	specForPartition   = session.SpecForPartition
+)
 
-func specForPartition(part string) partitionSpec {
-	if NormalizePartition(part) == PartitionCN {
-		return partitionSpec{
-			Key:              PartitionCN,
-			DisplayName:      "CodeBuddy CN",
-			DefaultBaseURL:   defaultCNBaseURL,
-			DataDirName:      "CodeBuddy CN",
-			SecretKey:        codebuddyCNSecretKey,
-			ClientID:         "Tencent-Cloud.genie-ide-cn",
-			WindowsExes:      []string{"CodeBuddy CN.exe", "CodeBuddyCN.exe"},
-			MacAppFilters:    []string{"CodeBuddy CN.app/", "CodeBuddyCN.app/"},
-			SafeStorageHints: []string{"CodeBuddy CN", "CodeBuddyCN"},
-			IsCN:             true,
-		}
-	}
-	return partitionSpec{
-		Key:              PartitionGlobal,
-		DisplayName:      "CodeBuddy Global",
-		DefaultBaseURL:   defaultGlobalBaseURL,
-		DataDirName:      "CodeBuddy",
-		SecretKey:        codebuddyGLSecretKey,
-		ClientID:         "Tencent-Cloud.genie-ide",
-		WindowsExes:      []string{"CodeBuddy.exe"},
-		MacAppFilters:    []string{"CodeBuddy.app/", "CodeBuddy IDE.app/"},
-		SafeStorageHints: []string{"CodeBuddy", "CodeBuddy IDE"},
-		IsCN:             false,
-	}
-}
-
-type CheckinInfo struct {
-	CheckedInToday    bool   `json:"checkedInToday"`
-	Active            bool   `json:"active"`
-	StreakDays        int64  `json:"streakDays,omitempty"`
-	DailyCredit       int64  `json:"dailyCredit,omitempty"`
-	TodayCredit       int64  `json:"todayCredit,omitempty"`
-	NextStreakDay     int64  `json:"nextStreakDay,omitempty"`
-	StreakBonusCredit int64  `json:"streakBonusCredit,omitempty"`
-	LastCheckinAt     int64  `json:"lastCheckinAt,omitempty"`
-	LastMessage       string `json:"lastMessage,omitempty"`
-}
+type CheckinInfo = wxide.CheckinInfo
 
 type Payload struct {
 	Partition        string       `json:"partition"` // codebuddy_cn | codebuddy
@@ -114,44 +62,17 @@ type Credentials struct {
 	RefreshToken string `json:"refreshToken,omitempty"`
 }
 
-type ResourcePackage struct {
-	Code      string  `json:"code"`
-	Name      string  `json:"name"`
-	Total     float64 `json:"total"`
-	Used      float64 `json:"used"`
-	Remaining float64 `json:"remaining"`
-	Unlimited bool    `json:"unlimited,omitempty"`
-	ExpireAt  int64   `json:"expireAt,omitempty"`
-}
+type (
+	ResourcePackage = wxide.ResourcePackage
+	CreditGroup     = wxide.CreditGroup
+	Quota           = wxide.Quota
+)
 
-type CreditGroup struct {
-	Key        string  `json:"key"`
-	Label      string  `json:"label"`
-	Total      float64 `json:"total"`
-	Used       float64 `json:"used"`
-	Remaining  float64 `json:"remaining"`
-	Percentage int     `json:"percentage"`
-	ExpireAt   int64   `json:"expireAt,omitempty"`
-}
-
-type Quota struct {
-	Plan             string            `json:"plan"`
-	IsEnterprise     bool              `json:"isEnterprise,omitempty"`
-	TotalCredits     float64           `json:"totalCredits"`
-	UsedCredits      float64           `json:"usedCredits"`
-	RemainingCredits float64           `json:"remainingCredits"`
-	RemainingPercent int               `json:"remainingPercent"`
-	IsUnlimited      bool              `json:"isUnlimited,omitempty"`
-	HasUsage         bool              `json:"hasUsage"`
-	ResetAtMs        int64             `json:"resetAtMs,omitempty"`
-	Packages         []ResourcePackage `json:"packages,omitempty"`
-	Groups           []CreditGroup     `json:"groups,omitempty"`
-	PaymentType      string            `json:"paymentType,omitempty"`
-	DosageNormal     bool              `json:"dosageNormal,omitempty"`
-	DosageMessage    string            `json:"dosageMessage,omitempty"`
-	Expiring24h      float64           `json:"expiring24h,omitempty"`
-	UpdatedAt        int64             `json:"updatedAt"`
-}
+var (
+	formatPlanLabel              = wxide.FormatPlanLabel
+	buildCodeBuddyQuotaFromItems = wxide.BuildQuotaFromItems
+	extractResourceAccounts      = wxide.ExtractResourceAccounts
+)
 
 type AutoCheckinConfig struct {
 	Enabled   bool   `json:"enabled"`
@@ -263,27 +184,6 @@ func decodeQuota(acc spi.StoredAccount) *Quota {
 		return nil
 	}
 	return &q
-}
-
-func formatPlanLabel(raw string, isEnterprise bool) string {
-	if isEnterprise {
-		return "ENTERPRISE"
-	}
-	low := strings.ToLower(strings.TrimSpace(raw))
-	switch {
-	case strings.Contains(low, "enterprise") || strings.Contains(low, "企业"):
-		return "ENTERPRISE"
-	case strings.Contains(low, "pro"):
-		return "PRO"
-	case strings.Contains(low, "team") || strings.Contains(low, "business"):
-		return "TEAM"
-	case strings.Contains(low, "trial") || strings.Contains(low, "体验"):
-		return "TRIAL"
-	case low == "" || strings.Contains(low, "free") || strings.Contains(low, "免费"):
-		return "FREE"
-	default:
-		return strings.ToUpper(strings.TrimSpace(raw))
-	}
 }
 
 func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountProjection {

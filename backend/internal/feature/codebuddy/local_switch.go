@@ -12,15 +12,8 @@ import (
 	"mote/backend/internal/ai/fingerprint"
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/codebuddy/session"
 )
-
-func splitUIDAndToken(raw string) (uid, token string) {
-	s := strings.TrimSpace(raw)
-	if idx := strings.Index(s, "+"); idx > 0 && idx < len(s)-1 {
-		return strings.TrimSpace(s[:idx]), strings.TrimSpace(s[idx+1:])
-	}
-	return "", s
-}
 
 func (p *Plugin) readLocalTokenFromRoot(dataRoot, partition string) (token, uid string, err error) {
 	sess, err := p.readLocalSessionFromRoot(dataRoot, partition)
@@ -28,44 +21,7 @@ func (p *Plugin) readLocalTokenFromRoot(dataRoot, partition string) (token, uid 
 }
 
 func buildClientSessionJSON(acc spi.StoredAccount, pl Payload, creds Credentials) string {
-	spec := specForPartition(pl.Partition)
-	combined := creds.AccessToken
-	if pl.UID != "" {
-		combined = pl.UID + "+" + creds.AccessToken
-	}
-	nowMs := time.Now().UnixMilli()
-	payload := map[string]any{
-		"id":           spec.ClientID,
-		"token":        creds.AccessToken,
-		"refreshToken": creds.RefreshToken,
-		"expiresAt":    pl.ExpiresAt,
-		"domain":       pl.Domain,
-		"accessToken":  combined,
-		"converted":    true,
-		"account": map[string]any{
-			"id":             pl.UID,
-			"uid":            pl.UID,
-			"label":          spi.NonEmptyOr(pl.Nickname, acc.DisplayName),
-			"nickname":       spi.NonEmptyOr(pl.Nickname, acc.DisplayName),
-			"enterpriseId":   pl.EnterpriseID,
-			"enterpriseName": pl.EnterpriseName,
-			"pluginEnabled":  true,
-			"lastLogin":      true,
-		},
-		"auth": map[string]any{
-			"accessToken":      creds.AccessToken,
-			"refreshToken":     creds.RefreshToken,
-			"tokenType":        spi.NonEmptyOr(pl.TokenType, "Bearer"),
-			"domain":           pl.Domain,
-			"expiresAt":        pl.ExpiresAt,
-			"expiresIn":        remainingSecs(pl.ExpiresAt, nowMs),
-			"refreshExpiresIn": 0,
-			"refreshExpiresAt": 0,
-			"lastRefreshTime":  nowMs,
-		},
-	}
-	b, _ := json.Marshal(payload)
-	return string(b)
+	return session.BuildClientSessionJSON(specForPartition(pl.Partition).ClientID, toAccountAuthInput(acc, pl, creds))
 }
 
 func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount) error {
@@ -87,53 +43,78 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	spec := specForPartition(pl.Partition)
 	creds := p.openCredentials(acc)
 	label := spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(pl.Email, acc.Identity))
-	target := strings.ToLower(strings.TrimSpace(opts.Target))
-
 	restart := opts.ShouldRestartClient()
 	taskID := "sw_" + spi.RandomHex(4)
 
-	// 纯 CLI 切换目标：仅注入 CodeBuddy Code CLI (cbc) 登录态文件并按需拉起终端。
-	if target == "cli" {
-		cliPath := p.cliAuthFilePath()
-		p.svc.SwitchSafety.EmitStage(taskID, 1, 2, label, "留存 CodeBuddy CLI 登录态快照")
-		snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{cliPath}, nil)
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, "正在注入 CodeBuddy CLI (cbc) 登录态")
-		writtenPath, err := p.writeCLIAuthFile(acc, pl, creds)
-		if err != nil {
-			return spi.SwitchResult{}, err
-		}
-		var warn string
-		restarted := false
-		if restart {
-			if _, lErr := p.LaunchCLI(ctx, "", ""); lErr != nil {
-				warn = lErr.Error()
-			} else {
-				restarted = true
-			}
-		}
-		p.svc.SwitchSafety.EmitDone(taskID, label, warn)
-		return spi.SwitchResult{
-			Platform:      PlatformID,
-			AccountID:     acc.ID,
-			AccountLabel:  label,
-			SnapshotID:    snapID,
-			WrittenTarget: fmt.Sprintf("已写入 CodeBuddy CLI (%s)", filepath.Base(writtenPath)),
-			Restarted:     restarted,
-			RestartWarn:   warn,
-		}, nil
+	if strings.ToLower(strings.TrimSpace(opts.Target)) == "cli" {
+		return p.switchCLITarget(ctx, acc, pl, creds, label, taskID, restart)
 	}
 
 	cfg := p.loadSettings(ctx)
 	root := p.dataRootForPartition(pl.Partition)
-	dbPath := hostenv.VSCodeStateDBPath(root)
-	var snapFiles []string
-	sqliteSpecs := []spi.SQLiteKeyBackupSpec{
-		{
-			DBPath: dbPath,
-			Table:  "ItemTable",
-			Keys:   []string{hostenv.VSCodeSecretStorageKey(codebuddySecretExtID, spec.SecretKey)},
-		},
+	snapFiles, sqliteSpecs := p.collectSwitchSnapshotTargets(cfg, root, spec)
+
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, fmt.Sprintf("留存 %s state.vscdb 键级快照", spec.DisplayName))
+	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, nil, sqliteSpecs)
+	if restart {
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
+		_ = p.StopClient(ctx, pl.Partition)
 	}
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, fmt.Sprintf("正在加密写入 %s SecretStorage", spec.DisplayName))
+	_, prevUID, _ := p.readLocalTokenFromRoot(root, pl.Partition)
+	if err := p.injectIntoDataRoot(root, acc); err != nil {
+		return spi.SwitchResult{}, err
+	}
+	targetsDesc, warns := p.syncSwitchLinkages(ctx, cfg, root, prevUID, spec, acc, pl, creds)
+
+	restarted := false
+	if restart {
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 "+spec.DisplayName)
+		if err := p.LaunchClient(ctx, pl.Partition); err != nil {
+			warns = append(warns, err.Error())
+		} else {
+			restarted = true
+		}
+	}
+	warn := strings.Join(warns, "；")
+	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
+	return spi.SwitchResult{
+		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
+		WrittenTarget: "已写入 " + strings.Join(targetsDesc, " + "), Restarted: restarted, RestartWarn: warn,
+	}, nil
+}
+
+func (p *Plugin) switchCLITarget(ctx context.Context, acc spi.StoredAccount, pl Payload, creds Credentials, label, taskID string, restart bool) (spi.SwitchResult, error) {
+	cliPath := p.cliAuthFilePath()
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 2, label, "留存 CodeBuddy CLI 登录态快照")
+	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{cliPath}, nil)
+	p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, "正在注入 CodeBuddy CLI (cbc) 登录态")
+	writtenPath, err := p.writeCLIAuthFile(acc, pl, creds)
+	if err != nil {
+		return spi.SwitchResult{}, err
+	}
+	var warn string
+	restarted := false
+	if restart {
+		if _, lErr := p.LaunchCLI(ctx, "", ""); lErr != nil {
+			warn = lErr.Error()
+		} else {
+			restarted = true
+		}
+	}
+	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
+	return spi.SwitchResult{
+		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
+		WrittenTarget: fmt.Sprintf("已写入 CodeBuddy CLI (%s)", filepath.Base(writtenPath)), Restarted: restarted, RestartWarn: warn,
+	}, nil
+}
+
+func (p *Plugin) collectSwitchSnapshotTargets(cfg Settings, root string, spec partitionSpec) ([]string, []spi.SQLiteKeyBackupSpec) {
+	var snapFiles []string
+	sqliteSpecs := []spi.SQLiteKeyBackupSpec{{
+		DBPath: hostenv.VSCodeStateDBPath(root), Table: "ItemTable",
+		Keys: []string{hostenv.VSCodeSecretStorageKey(codebuddySecretExtID, spec.SecretKey)},
+	}}
 	if cfg.SyncCLIOnSwitch {
 		if cliPath := p.cliAuthFilePath(); cliPath != "" && hostenv.FileExistsRegular(cliPath) {
 			snapFiles = append(snapFiles, cliPath)
@@ -142,9 +123,8 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if cfg.SyncVSCodeExtOnSwitch {
 		if vsDB := hostenv.VSCodeStateDBPath(p.vscodeDataRoot()); hostenv.FileExistsRegular(vsDB) {
 			sqliteSpecs = append(sqliteSpecs, spi.SQLiteKeyBackupSpec{
-				DBPath: vsDB,
-				Table:  "ItemTable",
-				Keys:   []string{hostenv.VSCodeSecretStorageKey(codebuddySecretExtID, spec.SecretKey)},
+				DBPath: vsDB, Table: "ItemTable",
+				Keys: []string{hostenv.VSCodeSecretStorageKey(codebuddySecretExtID, spec.SecretKey)},
 			})
 		}
 	}
@@ -159,18 +139,10 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			}
 		}
 	}
+	return snapFiles, sqliteSpecs
+}
 
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, fmt.Sprintf("留存 %s state.vscdb 键级快照", spec.DisplayName))
-	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, nil, sqliteSpecs)
-	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
-		_ = p.StopClient(ctx, pl.Partition)
-	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, fmt.Sprintf("正在加密写入 %s SecretStorage", spec.DisplayName))
-	_, prevUID, _ := p.readLocalTokenFromRoot(root, pl.Partition)
-	if err := p.injectIntoDataRoot(root, acc); err != nil {
-		return spi.SwitchResult{}, err
-	}
+func (p *Plugin) syncSwitchLinkages(ctx context.Context, cfg Settings, root, prevUID string, spec partitionSpec, acc spi.StoredAccount, pl Payload, creds Credentials) ([]string, []string) {
 	targetsDesc := []string{fmt.Sprintf("%s state.vscdb (%s)", spec.DisplayName, spec.SecretKey)}
 	var warns []string
 	if note, w := p.maybeTransferSessionsOnSwitch(ctx, root, prevUID, pl); note != "" || w != "" {
@@ -205,27 +177,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			warns = append(warns, "JetBrains 插件同步失败: "+err.Error())
 		}
 	}
-
-	restarted := false
-	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 "+spec.DisplayName)
-		if err := p.LaunchClient(ctx, pl.Partition); err != nil {
-			warns = append(warns, err.Error())
-		} else {
-			restarted = true
-		}
-	}
-	warn := strings.Join(warns, "；")
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
-	return spi.SwitchResult{
-		Platform:      PlatformID,
-		AccountID:     acc.ID,
-		AccountLabel:  label,
-		SnapshotID:    snapID,
-		WrittenTarget: "已写入 " + strings.Join(targetsDesc, " + "),
-		Restarted:     restarted,
-		RestartWarn:   warn,
-	}, nil
+	return targetsDesc, warns
 }
 
 func (p *Plugin) ImportLocal(ctx context.Context, target string) ([]spi.UpsertAccountCmd, error) {
@@ -500,6 +452,34 @@ func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAcc
 	}, true, nil
 }
 
+func (p *Plugin) importCBTokenLines(ctx context.Context, trimmed, part string) []spi.UpsertAccountCmd {
+	var cmds []spi.UpsertAccountCmd
+	for _, line := range strings.Split(trimmed, "\n") {
+		rawLine := strings.TrimSpace(line)
+		if rawLine == "" {
+			continue
+		}
+		uid, tok := splitUIDAndToken(rawLine)
+		pl, _ := p.fetchAccountsByToken(ctx, part, tok)
+		pl.Partition = part
+		if pl.UID == "" {
+			pl.UID = uid
+		}
+		var quotaRaw json.RawMessage
+		if q, qErr := p.fetchQuota(ctx, pl, tok); qErr == nil {
+			pl.PlanType = spi.NonEmptyOr(q.Plan, pl.PlanType)
+			quotaRaw = hostenv.MustMarshalJSON(q)
+		}
+		identity := spi.NonEmptyOr(pl.Email, spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(pl.UID, part+"_"+spi.RandomHex(4))))
+		cmds = append(cmds, spi.UpsertAccountCmd{
+			Platform: PlatformID, PartitionKey: part, Identity: identity, DisplayName: spi.NonEmptyOr(pl.Nickname, identity),
+			CredentialsSealed: p.sealCredentials(Credentials{AccessToken: tok}), Payload: hostenv.MustMarshalJSON(pl),
+			Quota: quotaRaw, LastRefreshedAt: time.Now().UnixMilli(),
+		})
+	}
+	return cmds
+}
+
 func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
@@ -508,62 +488,13 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (i
 	part := NormalizePartition(partitionKey)
 	var cmds []spi.UpsertAccountCmd
 	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		var anyVal any
-		if err := json.Unmarshal([]byte(trimmed), &anyVal); err == nil {
-			var items []map[string]any
-			switch x := anyVal.(type) {
-			case []any:
-				for _, el := range x {
-					if m, ok := el.(map[string]any); ok {
-						items = append(items, m)
-					}
-				}
-			case map[string]any:
-				if arr, ok := x["accounts"].([]any); ok {
-					for _, el := range arr {
-						if m, ok := el.(map[string]any); ok {
-							items = append(items, m)
-						}
-					}
-				} else {
-					items = append(items, x)
-				}
-			}
-			for _, it := range items {
-				if cmd, ok, err := p.ClaimImportItem(it, part); err == nil && ok {
-					cmds = append(cmds, cmd)
-				}
+		for _, it := range session.ExtractImportJSONItems(trimmed) {
+			if cmd, ok, err := p.ClaimImportItem(it, part); err == nil && ok {
+				cmds = append(cmds, cmd)
 			}
 		}
 	} else {
-		for _, line := range strings.Split(trimmed, "\n") {
-			rawLine := strings.TrimSpace(line)
-			if rawLine == "" {
-				continue
-			}
-			uid, tok := splitUIDAndToken(rawLine)
-			pl, _ := p.fetchAccountsByToken(ctx, part, tok)
-			pl.Partition = part
-			if pl.UID == "" {
-				pl.UID = uid
-			}
-			var quotaRaw json.RawMessage
-			if q, qErr := p.fetchQuota(ctx, pl, tok); qErr == nil {
-				pl.PlanType = spi.NonEmptyOr(q.Plan, pl.PlanType)
-				quotaRaw = hostenv.MustMarshalJSON(q)
-			}
-			identity := spi.NonEmptyOr(pl.Email, spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(pl.UID, part+"_"+spi.RandomHex(4))))
-			cmds = append(cmds, spi.UpsertAccountCmd{
-				Platform:          PlatformID,
-				PartitionKey:      part,
-				Identity:          identity,
-				DisplayName:       spi.NonEmptyOr(pl.Nickname, identity),
-				CredentialsSealed: p.sealCredentials(Credentials{AccessToken: tok}),
-				Payload:           hostenv.MustMarshalJSON(pl),
-				Quota:             quotaRaw,
-				LastRefreshedAt:   time.Now().UnixMilli(),
-			})
-		}
+		cmds = p.importCBTokenLines(ctx, trimmed, part)
 	}
 	if len(cmds) == 0 {
 		return 0, 0, errors.New("未识别到有效的 CodeBuddy 账号凭据")

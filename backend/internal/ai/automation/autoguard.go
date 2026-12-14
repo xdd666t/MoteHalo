@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"mote/backend/internal/ai/automation/safety"
 	"mote/backend/internal/ai/spi"
 )
 
@@ -133,7 +134,7 @@ func (c *Coordinator) inspectPlatformAutoGuard(ctx context.Context, plug spi.Pla
 	for i, a := range accs {
 		projs[i] = plug.ProjectAccount(a, nowMs)
 	}
-	return InspectPercentGuardAt(cfg, accs, projs, activeID, nowMs)
+	return safety.InspectPercentGuardAt(cfg, accs, projs, activeID, nowMs)
 }
 
 func (c *Coordinator) loadGuardTunables(ctx context.Context, plat string) spi.PercentAutoSwitchConfig {
@@ -166,57 +167,82 @@ func (c *Coordinator) executeAutoSwitchDecision(ctx context.Context, plug spi.Pl
 	if !dec.Urgent && !c.canTriggerAutoSwitch(plat, nowMs, cooldownMs) {
 		return
 	}
-
 	candidates := collectDecisionCandidates(dec, activeID)
 	if len(candidates) == 0 {
 		return
 	}
-
 	execMode := spi.NormalizeAutoSwitchExecutionMode(dec.ExecutionMode)
 	guiRunning, guiKnown := c.isPlatformGUIRunningFresh(ctx, plat)
-	// 自动切号若本机 GUI 客户端未运行，则仅静默写盘同步凭据而不凭空拉起桌面窗口；
-	// 只要 GUI 正在运行，一律执行完整极速停启。
 	autoIdleWriteOnly := guiKnown && !guiRunning
-
-	// 若本次自动切号会停启桌面客户端，强制执行短时重启地板与风暴熔断（即使 Urgent 也不允许在几十秒内连续强杀重启客户端）。
-	if !autoIdleWriteOnly {
-		if remSec, stormTripped, blocked := c.checkAndTripRestartGuard(plat, nowMs); blocked {
-			if c.env != nil && c.env.Log != nil {
-				if stormTripped {
-					c.env.Log.Warn("ai.autoguard", "短时间内已连续自动切号重启 %d 次，触发防风暴熔断冷却 %ds platform=%s reason=%s", autoRestartStormMaxCount, remSec, plat, dec.Reason)
-				} else {
-					c.env.Log.Info("ai.autoguard", "客户端重启保护冷却中（剩 %ds），暂缓本次自动切号 platform=%s urgent=%v reason=%s", remSec, plat, dec.Urgent, dec.Reason)
-				}
-			}
-			return
-		}
+	if !autoIdleWriteOnly && c.blockByRestartGuard(plat, dec, nowMs) {
+		return
 	}
-
-	// 单步边界极速重启：GUI 正在运行 + 非紧急/非 429/非死号 + 当前有单步进行中 -> 挂起等待当前单步结束（上限 8s）。
-	if execMode == spi.AutoSwitchExecTurnBoundary &&
-		!autoIdleWriteOnly &&
-		!dec.Urgent &&
-		!dec.ActiveAbnormal &&
-		c.isTurnInProgress(plat, nowMs) {
-		targetID := candidates[0]
-		targetTitle := targetID
-		if acc, found, _ := c.repo.GetAccount(ctx, plat, targetID); found {
-			targetTitle = spi.NonEmptyOr(plug.ProjectAccount(acc, nowMs).Title, acc.Identity)
-		}
-		c.schedulePendingTurnSwitch(plat, targetID, targetTitle, dec.Reason, nowMs)
+	if c.deferToTurnBoundary(ctx, plug, plat, execMode, autoIdleWriteOnly, dec, candidates[0], nowMs) {
 		return
 	}
 	c.clearPendingTurnSwitch(plat)
 
-	// 若已开启切号后任务自动续跑且平台支持 TaskResumeCapable，在切号写盘/重启前先捕获当前活跃任务现场。
-	var capturedTask *spi.TaskResumeContext
 	taskResumer := spi.ResolveCapabilities(plug).AutoGuard.TaskResume
-	if dec.AutoResumeEnabled && taskResumer != nil {
-		if captured, hasActive := taskResumer.CaptureActiveTaskContext(ctx, nowMs); hasActive && captured != nil {
-			capturedTask = captured
+	capturedTask := capturePreSwitchTask(ctx, dec.AutoResumeEnabled, taskResumer, nowMs)
+	c.tryAutoSwitchCandidates(ctx, plat, activeID, candidates, dec, autoIdleWriteOnly, cooldownMs, taskResumer, capturedTask, nowMs)
+}
+
+func (c *Coordinator) blockByRestartGuard(plat string, dec spi.AutoSwitchDecision, nowMs int64) bool {
+	remSec, stormTripped, blocked := c.checkAndTripRestartGuard(plat, nowMs)
+	if !blocked {
+		return false
+	}
+	if c.env != nil && c.env.Log != nil {
+		if stormTripped {
+			c.env.Log.Warn("ai.autoguard", "短时间内已连续自动切号重启 %d 次，触发防风暴熔断冷却 %ds platform=%s reason=%s", autoRestartStormMaxCount, remSec, plat, dec.Reason)
+		} else {
+			c.env.Log.Info("ai.autoguard", "客户端重启保护冷却中（剩 %ds），暂缓本次自动切号 platform=%s urgent=%v reason=%s", remSec, plat, dec.Urgent, dec.Reason)
 		}
 	}
+	return true
+}
 
+func (c *Coordinator) deferToTurnBoundary(
+	ctx context.Context,
+	plug spi.PlatformPlugin,
+	plat, execMode string,
+	autoIdleWriteOnly bool,
+	dec spi.AutoSwitchDecision,
+	firstCandidate string,
+	nowMs int64,
+) bool {
+	if execMode != spi.AutoSwitchExecTurnBoundary || autoIdleWriteOnly || dec.Urgent || dec.ActiveAbnormal || !c.isTurnInProgress(plat, nowMs) {
+		return false
+	}
+	targetTitle := firstCandidate
+	if acc, found, _ := c.repo.GetAccount(ctx, plat, firstCandidate); found {
+		targetTitle = spi.NonEmptyOr(plug.ProjectAccount(acc, nowMs).Title, acc.Identity)
+	}
+	c.schedulePendingTurnSwitch(plat, firstCandidate, targetTitle, dec.Reason, nowMs)
+	return true
+}
+
+func capturePreSwitchTask(ctx context.Context, enabled bool, taskResumer spi.TaskResumeCapable, nowMs int64) *spi.TaskResumeContext {
+	if !enabled || taskResumer == nil {
+		return nil
+	}
+	if captured, hasActive := taskResumer.CaptureActiveTaskContext(ctx, nowMs); hasActive && captured != nil {
+		return captured
+	}
+	return nil
+}
+
+func (c *Coordinator) tryAutoSwitchCandidates(
+	ctx context.Context,
+	plat, activeID string,
+	candidates []string,
+	dec spi.AutoSwitchDecision,
+	autoIdleWriteOnly bool,
+	cooldownMs int64,
+	taskResumer spi.TaskResumeCapable,
+	capturedTask *spi.TaskResumeContext,
+	nowMs int64,
+) {
 	quarantineMs := spi.EffectiveAutoFailQuarantineMs(dec.FailQuarantineMin)
 	attempted := 0
 	for _, cid := range candidates {
@@ -249,29 +275,38 @@ func (c *Coordinator) executeAutoSwitchDecision(ctx context.Context, plug spi.Pl
 			}
 			continue
 		}
-		c.clearAutoFailQuarantine(plat, cid)
-		c.clearAutoDeparted(plat, cid)
-		if activeID != "" && activeID != cid {
-			departMs := cooldownMs
-			if departMs < autoDepartedCooldownMs {
-				departMs = autoDepartedCooldownMs
-			}
-			c.markAutoDeparted(plat, activeID, nowMs, departMs)
-		}
-		c.markAutoSwitch(plat, nowMs)
-		if swRes.Restarted {
-			c.recordAutoRestart(plat, nowMs)
-		}
-		if c.env != nil && c.env.Log != nil {
-			c.env.Log.Info("ai.autoguard", "触发自动切号成功 platform=%s candidate=%s attempt=%d restart=%v reason=%s", plat, cid, attempted, swRes.Restarted, dec.Reason)
-		}
-		if dec.AutoResumeEnabled && taskResumer != nil {
-			c.dispatchPostSwitchTaskResume(plat, taskResumer, capturedTask, dec, cid, swRes.AccountLabel, swRes.Restarted, nowMs)
-		}
+		c.finalizeAutoSwitchSuccess(plat, activeID, cid, attempted, cooldownMs, dec, swRes, taskResumer, capturedTask, nowMs)
 		return
 	}
 	if attempted > 0 && c.env != nil && c.env.Log != nil {
 		c.env.Log.Warn("ai.autoguard", "自动切号候选池全部尝试失败 platform=%s attempts=%d reason=%s", plat, attempted, dec.Reason)
+	}
+}
+
+func (c *Coordinator) finalizeAutoSwitchSuccess(
+	plat, activeID, cid string,
+	attempted int,
+	cooldownMs int64,
+	dec spi.AutoSwitchDecision,
+	swRes spi.SwitchResult,
+	taskResumer spi.TaskResumeCapable,
+	capturedTask *spi.TaskResumeContext,
+	nowMs int64,
+) {
+	c.clearAutoFailQuarantine(plat, cid)
+	c.clearAutoDeparted(plat, cid)
+	if activeID != "" && activeID != cid {
+		c.markAutoDeparted(plat, activeID, nowMs, max(cooldownMs, autoDepartedCooldownMs))
+	}
+	c.markAutoSwitch(plat, nowMs)
+	if swRes.Restarted {
+		c.recordAutoRestart(plat, nowMs)
+	}
+	if c.env != nil && c.env.Log != nil {
+		c.env.Log.Info("ai.autoguard", "触发自动切号成功 platform=%s candidate=%s attempt=%d restart=%v reason=%s", plat, cid, attempted, swRes.Restarted, dec.Reason)
+	}
+	if dec.AutoResumeEnabled && taskResumer != nil {
+		c.dispatchPostSwitchTaskResume(plat, taskResumer, capturedTask, dec, cid, swRes.AccountLabel, swRes.Restarted, nowMs)
 	}
 }
 

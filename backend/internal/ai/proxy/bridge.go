@@ -253,53 +253,62 @@ func dialViaSOCKS5(ctx context.Context, upstream spi.ResolvedProxySpec, targetAd
 	}
 	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
 
+	if err := socks5Handshake(conn, upstream); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	if err := socks5ConnectTarget(conn, host, portNum); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	_ = conn.SetDeadline(time.Time{})
+	return conn, nil
+}
+
+func socks5Handshake(conn net.Conn, upstream spi.ResolvedProxySpec) error {
 	methods := []byte{0x05, 0x01, 0x00}
 	if upstream.HasAuth() {
 		methods = []byte{0x05, 0x02, 0x00, 0x02}
 	}
-	if _, err = conn.Write(methods); err != nil {
-		_ = conn.Close()
-		return nil, err
+	if _, err := conn.Write(methods); err != nil {
+		return err
 	}
 	var methodResp [2]byte
-	if _, err = io.ReadFull(conn, methodResp[:]); err != nil {
-		_ = conn.Close()
-		return nil, err
+	if _, err := io.ReadFull(conn, methodResp[:]); err != nil {
+		return err
 	}
 	if methodResp[0] != 0x05 {
-		_ = conn.Close()
-		return nil, errors.New("上游 SOCKS5 协议版本非法")
+		return errors.New("上游 SOCKS5 协议版本非法")
 	}
 	switch methodResp[1] {
 	case 0x00:
+		return nil
 	case 0x02:
 		if len(upstream.Username) > 255 || len(upstream.Password) > 255 {
-			_ = conn.Close()
-			return nil, errors.New("SOCKS5 用户名或密码超过 255 字节上限")
+			return errors.New("SOCKS5 用户名或密码超过 255 字节上限")
 		}
 		authBuf := make([]byte, 0, 3+len(upstream.Username)+len(upstream.Password))
 		authBuf = append(authBuf, 0x01, byte(len(upstream.Username)))
 		authBuf = append(authBuf, upstream.Username...)
 		authBuf = append(authBuf, byte(len(upstream.Password)))
 		authBuf = append(authBuf, upstream.Password...)
-		if _, err = conn.Write(authBuf); err != nil {
-			_ = conn.Close()
-			return nil, err
+		if _, err := conn.Write(authBuf); err != nil {
+			return err
 		}
 		var authResp [2]byte
-		if _, err = io.ReadFull(conn, authResp[:]); err != nil {
-			_ = conn.Close()
-			return nil, err
+		if _, err := io.ReadFull(conn, authResp[:]); err != nil {
+			return err
 		}
 		if authResp[1] != 0x00 {
-			_ = conn.Close()
-			return nil, errors.New("SOCKS5 代理鉴权失败")
+			return errors.New("SOCKS5 代理鉴权失败")
 		}
+		return nil
 	default:
-		_ = conn.Close()
-		return nil, fmt.Errorf("SOCKS5 代理不支持协商认证方式 (0x%02x)", methodResp[1])
+		return fmt.Errorf("SOCKS5 代理不支持协商认证方式 (0x%02x)", methodResp[1])
 	}
+}
 
+func socks5ConnectTarget(conn net.Conn, host string, portNum int) error {
 	reqBuf := make([]byte, 0, 16+len(host))
 	reqBuf = append(reqBuf, 0x05, 0x01, 0x00)
 	if ip := net.ParseIP(host); ip != nil {
@@ -312,8 +321,7 @@ func dialViaSOCKS5(ctx context.Context, upstream spi.ResolvedProxySpec, targetAd
 		}
 	} else {
 		if len(host) > 255 {
-			_ = conn.Close()
-			return nil, errors.New("目标域名长度超过 255 字节")
+			return errors.New("目标域名长度超过 255 字节")
 		}
 		reqBuf = append(reqBuf, 0x03, byte(len(host)))
 		reqBuf = append(reqBuf, host...)
@@ -321,42 +329,36 @@ func dialViaSOCKS5(ctx context.Context, upstream spi.ResolvedProxySpec, targetAd
 	var portBytes [2]byte
 	binary.BigEndian.PutUint16(portBytes[:], uint16(portNum))
 	reqBuf = append(reqBuf, portBytes[:]...)
-	if _, err = conn.Write(reqBuf); err != nil {
-		_ = conn.Close()
-		return nil, err
+	if _, err := conn.Write(reqBuf); err != nil {
+		return err
 	}
-
 	var head [4]byte
-	if _, err = io.ReadFull(conn, head[:]); err != nil {
-		_ = conn.Close()
-		return nil, err
+	if _, err := io.ReadFull(conn, head[:]); err != nil {
+		return err
 	}
 	if head[0] != 0x05 || head[1] != 0x00 {
-		_ = conn.Close()
-		return nil, fmt.Errorf("SOCKS5 CONNECT 被拒 (REP=0x%02x)", head[1])
+		return fmt.Errorf("SOCKS5 CONNECT 被拒 (REP=0x%02x)", head[1])
 	}
 	switch head[3] {
 	case 0x01:
 		var skip [6]byte
-		_, err = io.ReadFull(conn, skip[:])
+		_, err := io.ReadFull(conn, skip[:])
+		return err
 	case 0x03:
 		var l [1]byte
-		if _, err = io.ReadFull(conn, l[:]); err == nil {
-			skip := make([]byte, int(l[0])+2)
-			_, err = io.ReadFull(conn, skip)
+		if _, err := io.ReadFull(conn, l[:]); err != nil {
+			return err
 		}
+		skip := make([]byte, int(l[0])+2)
+		_, err := io.ReadFull(conn, skip)
+		return err
 	case 0x04:
 		var skip [18]byte
-		_, err = io.ReadFull(conn, skip[:])
+		_, err := io.ReadFull(conn, skip[:])
+		return err
 	default:
-		err = fmt.Errorf("未知 SOCKS5 响应地址类型 0x%02x", head[3])
+		return fmt.Errorf("未知 SOCKS5 响应地址类型 0x%02x", head[3])
 	}
-	if err != nil {
-		_ = conn.Close()
-		return nil, err
-	}
-	_ = conn.SetDeadline(time.Time{})
-	return conn, nil
 }
 
 type bufferedConn struct {

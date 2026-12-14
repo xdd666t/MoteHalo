@@ -12,6 +12,8 @@ import (
 	_ "modernc.org/sqlite"
 
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/store/schema"
+	"mote/backend/internal/ai/store/usageprefs"
 	"mote/backend/internal/core/logging"
 	"mote/backend/internal/core/persistence"
 )
@@ -20,20 +22,20 @@ const rawDocNamespace = "ai_core"
 
 // Repository 是 AI 微内核的规范化 SQLite 仓储，彻底消除平台硬编码与巨石 JSON 锁竞争。
 type Repository struct {
-	mu          sync.RWMutex
-	db          *sql.DB
-	readDB      *sql.DB
-	ownsDB      bool
-	coreStore   *persistence.Store
-	logger      *logging.Logger
-	revisions   map[string]int64
-	overviewRev int64
+	*usageprefs.Store
+	mu              sync.RWMutex
+	db              *sql.DB
+	readDB          *sql.DB
+	ownsDB          bool
+	coreStore       *persistence.Store
+	logger          *logging.Logger
+	revisions       map[string]int64
+	overviewRev     int64
 	strategyCatalog []spi.PlatformDescriptor
 
 	cacheMu              sync.RWMutex
 	globalSettingsCached bool
 	globalSettingsVal    spi.GlobalAISettings
-	manualAttrCache      map[string]map[string]string
 	readCache            repoReadCache
 }
 
@@ -61,7 +63,7 @@ func NewRepository(coreStore *persistence.Store, logger *logging.Logger, catalog
 	if readDB == nil {
 		readDB = db
 	}
-	if err = InitSchema(db); err != nil {
+	if err = schema.InitSchema(db); err != nil {
 		if ownsDB {
 			_ = db.Close()
 		}
@@ -74,9 +76,9 @@ func NewRepository(coreStore *persistence.Store, logger *logging.Logger, catalog
 		coreStore:       coreStore,
 		logger:          logger,
 		revisions:       make(map[string]int64),
-		manualAttrCache: make(map[string]map[string]string),
 		strategyCatalog: append([]spi.PlatformDescriptor(nil), catalog...),
 	}
+	repo.Store = usageprefs.New(db, readDB, &repo.mu)
 	repo.readCache.init()
 	return repo, nil
 }

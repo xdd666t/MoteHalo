@@ -34,12 +34,8 @@ func decodeWalletBalanceGRPCWeb(body []byte) (int64, bool, error) {
 				msg = chunk
 			}
 		case 0x80:
-			for _, line := range strings.Split(string(chunk), "\n") {
-				if k, v, ok := strings.Cut(line, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "grpc-status") {
-					if code, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && code == 0 {
-						statusOK = true
-					}
-				}
+			if hasGRPCStatusOK(chunk) {
+				statusOK = true
 			}
 		}
 	}
@@ -59,6 +55,19 @@ func decodeWalletBalanceGRPCWeb(body []byte) (int64, bool, error) {
 		return 0, false, errors.New("解析 Protobuf varint 失败")
 	}
 	return -int64(uVal), true, nil
+}
+
+func hasGRPCStatusOK(chunk []byte) bool {
+	for _, line := range strings.Split(string(chunk), "\n") {
+		k, v, ok := strings.Cut(line, ":")
+		if !ok || !strings.EqualFold(strings.TrimSpace(k), "grpc-status") {
+			continue
+		}
+		if code, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && code == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func readProtoField(data []byte, wantField, wantWire uint64) ([]byte, bool) {
@@ -196,75 +205,68 @@ func parseCursorQuota(membership string, isEnterprise bool, raw map[string]any, 
 	if desktopPlan == nil {
 		desktopPlan, _ = raw["plan_usage"].(map[string]any)
 	}
-	plan := desktopPlan
-	if plan == nil {
-		if ind, ok := raw["individualUsage"].(map[string]any); ok {
-			plan, _ = ind["plan"].(map[string]any)
-		}
-	}
 	unified := isUnifiedUsage(raw, membership)
 	q.UnifiedBilling = unified && !isEnterprise
 	if unified {
-		q.AllowancePeriod = "weekly"
-		q.AllowanceResetAt = hostenv.ExtractNestedTimestampMs(raw, []string{"planInfo", "includedUsageResetsAt"}, []string{"includedUsageResetsAt"})
-		if pct, ok := hostenv.AnyFloat(desktopPlan["totalPercentUsed"]); ok {
-			p := int(math.Round(hostenv.ClampFloat(pct, 0, 100)))
-			q.UsedPercent, q.RemainingPercent, q.HasUsage = p, 100-p, true
-		}
-		if cred, ok := raw["credits"].(map[string]any); ok {
-			snap := &CreditsSnapshot{}
-			if v, ok := hostenv.AnyFloat(cred["balanceCents"]); ok {
-				n := int64(v)
-				snap.BalanceCents = &n
-			}
-			if v, ok := hostenv.AnyFloat(cred["monthlyUsedCents"]); ok {
-				n := int64(v)
-				snap.MonthlyUsedCents = &n
-			}
-			if val, exists := cred["monthlyLimitCents"]; exists {
-				if val == nil {
-					snap.HasUnlimitedMonthlyCap = true
-				} else if v, ok := hostenv.AnyFloat(val); ok {
-					n := int64(v)
-					snap.MonthlyLimitCents = &n
-				}
-			}
-			if b, ok := cred["autoTopUpEnabled"].(bool); ok {
-				snap.AutoTopUpEnabled = &b
-			}
-			q.Credits = snap
-		}
+		applyUnifiedCursorQuota(q, raw, desktopPlan)
 		return q
 	}
+	applyMonthlyCursorQuota(q, raw, resolveMonthlyCursorPlan(raw, desktopPlan))
+	return q
+}
 
+func applyUnifiedCursorQuota(q *Quota, raw, desktopPlan map[string]any) {
+	q.AllowancePeriod = "weekly"
+	q.AllowanceResetAt = hostenv.ExtractNestedTimestampMs(raw, []string{"planInfo", "includedUsageResetsAt"}, []string{"includedUsageResetsAt"})
+	if pct, ok := hostenv.AnyFloat(desktopPlan["totalPercentUsed"]); ok {
+		p := int(math.Round(hostenv.ClampFloat(pct, 0, 100)))
+		q.UsedPercent, q.RemainingPercent, q.HasUsage = p, 100-p, true
+	}
+	if cred, ok := raw["credits"].(map[string]any); ok {
+		q.Credits = parseCursorCreditsSnapshot(cred)
+	}
+}
+
+func parseCursorCreditsSnapshot(cred map[string]any) *CreditsSnapshot {
+	snap := &CreditsSnapshot{}
+	if v, ok := hostenv.AnyFloat(cred["balanceCents"]); ok {
+		n := int64(v)
+		snap.BalanceCents = &n
+	}
+	if v, ok := hostenv.AnyFloat(cred["monthlyUsedCents"]); ok {
+		n := int64(v)
+		snap.MonthlyUsedCents = &n
+	}
+	if val, exists := cred["monthlyLimitCents"]; exists {
+		if val == nil {
+			snap.HasUnlimitedMonthlyCap = true
+		} else if v, ok := hostenv.AnyFloat(val); ok {
+			n := int64(v)
+			snap.MonthlyLimitCents = &n
+		}
+	}
+	if b, ok := cred["autoTopUpEnabled"].(bool); ok {
+		snap.AutoTopUpEnabled = &b
+	}
+	return snap
+}
+
+func resolveMonthlyCursorPlan(raw, desktopPlan map[string]any) map[string]any {
+	if desktopPlan != nil {
+		return desktopPlan
+	}
+	if ind, ok := raw["individualUsage"].(map[string]any); ok {
+		plan, _ := ind["plan"].(map[string]any)
+		return plan
+	}
+	return nil
+}
+
+func applyMonthlyCursorQuota(q *Quota, raw, plan map[string]any) {
 	q.AllowancePeriod = "monthly"
 	q.AllowanceResetAt = hostenv.ExtractNestedTimestampMs(raw, []string{"billingCycleEnd"}, []string{"billing_cycle_end"}, []string{"planInfo", "billingCycleEnd"})
 	if plan != nil {
-		if pct, ok := hostenv.AnyFloat(plan["totalPercentUsed"]); ok {
-			p := int(math.Round(hostenv.ClampFloat(pct, 0, 100)))
-			q.UsedPercent, q.RemainingPercent, q.HasUsage = p, 100-p, true
-		}
-		if ap, ok := hostenv.AnyFloat(plan["autoPercentUsed"]); ok {
-			q.AutoPercentUsed = &ap
-		}
-		if ap, ok := hostenv.AnyFloat(plan["apiPercentUsed"]); ok {
-			q.APIPercentUsed = &ap
-		}
-		if u, ok := hostenv.AnyFloat(plan["includedSpend"]); ok {
-			n := int64(u)
-			q.PlanUsedCents = &n
-		} else if u, ok := hostenv.AnyFloat(plan["used"]); ok {
-			n := int64(u)
-			q.PlanUsedCents = &n
-		}
-		if l, ok := hostenv.AnyFloat(plan["limit"]); ok {
-			n := int64(l)
-			q.PlanLimitCents = &n
-			if !q.HasUsage && q.PlanUsedCents != nil && l > 0 {
-				p := int(math.Round(hostenv.ClampFloat(float64(*q.PlanUsedCents)/l*100, 0, 100)))
-				q.UsedPercent, q.RemainingPercent, q.HasUsage = p, 100-p, true
-			}
-		}
+		applyMonthlyCursorPlanFields(q, plan)
 	}
 	if ind, ok := raw["individualUsage"].(map[string]any); ok {
 		if od, ok := ind["onDemand"].(map[string]any); ok {
@@ -284,7 +286,34 @@ func parseCursorQuota(membership string, isEnterprise bool, raw map[string]any, 
 	if b, ok := raw["isUnlimited"].(bool); ok {
 		q.IsUnlimited = b
 	}
-	return q
+}
+
+func applyMonthlyCursorPlanFields(q *Quota, plan map[string]any) {
+	if pct, ok := hostenv.AnyFloat(plan["totalPercentUsed"]); ok {
+		p := int(math.Round(hostenv.ClampFloat(pct, 0, 100)))
+		q.UsedPercent, q.RemainingPercent, q.HasUsage = p, 100-p, true
+	}
+	if ap, ok := hostenv.AnyFloat(plan["autoPercentUsed"]); ok {
+		q.AutoPercentUsed = &ap
+	}
+	if ap, ok := hostenv.AnyFloat(plan["apiPercentUsed"]); ok {
+		q.APIPercentUsed = &ap
+	}
+	if u, ok := hostenv.AnyFloat(plan["includedSpend"]); ok {
+		n := int64(u)
+		q.PlanUsedCents = &n
+	} else if u, ok := hostenv.AnyFloat(plan["used"]); ok {
+		n := int64(u)
+		q.PlanUsedCents = &n
+	}
+	if l, ok := hostenv.AnyFloat(plan["limit"]); ok {
+		n := int64(l)
+		q.PlanLimitCents = &n
+		if !q.HasUsage && q.PlanUsedCents != nil && l > 0 {
+			p := int(math.Round(hostenv.ClampFloat(float64(*q.PlanUsedCents)/l*100, 0, 100)))
+			q.UsedPercent, q.RemainingPercent, q.HasUsage = p, 100-p, true
+		}
+	}
 }
 
 func cursorPlanBadge(membership string) string {

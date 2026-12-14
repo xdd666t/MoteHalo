@@ -135,44 +135,66 @@ func openCodeDesktopCandidates(homeDir, customAppPath string) []string {
 	return out
 }
 
-// DetectOpenCodeV2CLI 探测本机 OpenCode V2 CLI 可执行文件路径。
-func DetectOpenCodeV2CLI(ctx context.Context, homeDir, customAppPath string, isolated bool) string {
+func collectOpenCodeCLICandidates(homeDir, customAppPath string, isolated bool) []string {
 	var cands []string
 	if customAppPath != "" {
 		appendBundledOpenCodeCLI(&cands, customAppPath)
 	}
-	if !isolated {
-		for _, app := range openCodeDesktopCandidates(homeDir, "") {
-			appendBundledOpenCodeCLI(&cands, app)
+	if isolated {
+		return cands
+	}
+	for _, app := range openCodeDesktopCandidates(homeDir, "") {
+		appendBundledOpenCodeCLI(&cands, app)
+	}
+	names := []string{"opencode"}
+	dirs := ResolveUnixCLICandidateDirs(homeDir, isolated)
+	if runtime.GOOS == "windows" {
+		names = []string{"opencode.exe", "opencode.cmd"}
+		dirs = filepath.SplitList(os.Getenv("PATH"))
+	}
+	for _, dir := range dirs {
+		if !filepath.IsAbs(dir) {
+			continue
 		}
-		names := []string{"opencode"}
-		if runtime.GOOS == "windows" {
-			names = []string{"opencode.exe", "opencode.cmd"}
+		for _, n := range names {
+			cands = append(cands, filepath.Join(dir, n))
 		}
-		if runtime.GOOS == "windows" {
-			for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-				if filepath.IsAbs(dir) {
-					for _, n := range names {
-						cands = append(cands, filepath.Join(dir, n))
-					}
-				}
-			}
-		} else {
-			for _, dir := range ResolveUnixCLICandidateDirs(homeDir, isolated) {
-				if filepath.IsAbs(dir) {
-					for _, n := range names {
-						cands = append(cands, filepath.Join(dir, n))
-					}
-				}
-			}
+	}
+	if homeDir != "" {
+		for _, n := range names {
+			cands = append(cands, filepath.Join(homeDir, ".opencode", "bin", n))
 		}
-		if homeDir != "" {
-			for _, n := range names {
-				cands = append(cands, filepath.Join(homeDir, ".opencode", "bin", n))
+	}
+	return cands
+}
+
+func isOpenCodeV2Binary(ctx context.Context, clean string) bool {
+	if strings.EqualFold(strings.TrimSuffix(filepath.Base(clean), filepath.Ext(clean)), "opencode-cli") {
+		if verBytes, err := os.ReadFile(filepath.Join(filepath.Dir(clean), "opencode-cli.version")); err == nil {
+			if major, ok := parseMajorVersion(string(verBytes)); ok && major >= 2 {
+				return true
 			}
 		}
 	}
+	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	res, err := process.RunCaptured(probeCtx, process.CaptureOptions{
+		Name:           "opencode-version",
+		Executable:     clean,
+		Args:           []string{"--version"},
+		MaxOutputBytes: 4096,
+	})
+	cancel()
+	if err == nil && res.ExitCode == 0 {
+		if major, ok := parseMajorVersion(string(res.Stdout)); ok && major >= 2 {
+			return true
+		}
+	}
+	return false
+}
 
+// DetectOpenCodeV2CLI 探测本机 OpenCode V2 CLI 可执行文件路径。
+func DetectOpenCodeV2CLI(ctx context.Context, homeDir, customAppPath string, isolated bool) string {
+	cands := collectOpenCodeCLICandidates(homeDir, customAppPath, isolated)
 	seen := make(map[string]struct{}, len(cands))
 	for _, cli := range cands {
 		clean := filepath.Clean(cli)
@@ -180,25 +202,8 @@ func DetectOpenCodeV2CLI(ctx context.Context, homeDir, customAppPath string, iso
 			continue
 		}
 		seen[clean] = struct{}{}
-		if strings.EqualFold(strings.TrimSuffix(filepath.Base(clean), filepath.Ext(clean)), "opencode-cli") {
-			if verBytes, err := os.ReadFile(filepath.Join(filepath.Dir(clean), "opencode-cli.version")); err == nil {
-				if major, ok := parseMajorVersion(string(verBytes)); ok && major >= 2 {
-					return clean
-				}
-			}
-		}
-		probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		res, err := process.RunCaptured(probeCtx, process.CaptureOptions{
-			Name:           "opencode-version",
-			Executable:     clean,
-			Args:           []string{"--version"},
-			MaxOutputBytes: 4096,
-		})
-		cancel()
-		if err == nil && res.ExitCode == 0 {
-			if major, ok := parseMajorVersion(string(res.Stdout)); ok && major >= 2 {
-				return clean
-			}
+		if isOpenCodeV2Binary(ctx, clean) {
+			return clean
 		}
 	}
 	return ""
@@ -253,6 +258,55 @@ func parseOpenCodeIntegrationIDs(stdout []byte, integrationID string) ([]string,
 	return ids, nil
 }
 
+func buildOpenCodeV2ImportPayload(p OpenCodeV2SyncParams, integrationID, prefix string) (string, []byte, error) {
+	label := strings.TrimSpace(p.Label)
+	if label == "" {
+		label = "Mote"
+	}
+	credID := buildManagedOpenCodeV2ID(prefix, p.AccountKey, p.RefreshToken)
+	val := map[string]any{
+		"type":    "oauth",
+		"refresh": p.RefreshToken,
+		"access":  p.AccessToken,
+		"expires": p.ExpiresMs,
+	}
+	if strings.TrimSpace(p.MethodID) != "" {
+		val["methodID"] = strings.TrimSpace(p.MethodID)
+	}
+	if strings.TrimSpace(p.MetadataAccountID) != "" {
+		val["metadata"] = map[string]any{"accountID": strings.TrimSpace(p.MetadataAccountID)}
+	}
+	payload, err := json.Marshal([]map[string]any{{
+		"id":            credID,
+		"integrationID": integrationID,
+		"label":         label,
+		"active":        false,
+		"value":         val,
+	}})
+	return credID, payload, err
+}
+
+func runOpenCodeV2AuthCLI(ctx context.Context, cli, dataDir string, args []string, stdin []byte) (process.CaptureResult, error) {
+	cctx, cancel := context.WithTimeout(ctx, openCodeV2CLITimeout)
+	defer cancel()
+	res, rErr := process.RunCaptured(cctx, process.CaptureOptions{
+		Name:           "opencode-v2-auth",
+		Executable:     cli,
+		Args:           args,
+		WorkDir:        dataDir,
+		Stdin:          stdin,
+		MaxOutputBytes: 128 * 1024,
+	})
+	if rErr != nil || res.ExitCode != 0 {
+		action := "auth"
+		if len(args) > 1 {
+			action = args[1]
+		}
+		return res, fmt.Errorf("OpenCode V2 auth %s 执行失败 (exit=%d)", action, res.ExitCode)
+	}
+	return res, nil
+}
+
 // SyncOpenCodeV2Credential 通过 OpenCode V2 CLI 原子导入、激活并清理托管旧凭据。
 // 返回 usedV2=false 时表示未检测到 OpenCode V2，调用方可回退至 V1 auth.json 写入。
 func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool, string, error) {
@@ -282,30 +336,7 @@ func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool
 	if prefix == "" {
 		prefix = "cred_mote_managed_"
 	}
-	label := strings.TrimSpace(p.Label)
-	if label == "" {
-		label = "Mote"
-	}
-	credID := buildManagedOpenCodeV2ID(prefix, p.AccountKey, p.RefreshToken)
-	val := map[string]any{
-		"type":    "oauth",
-		"refresh": p.RefreshToken,
-		"access":  p.AccessToken,
-		"expires": p.ExpiresMs,
-	}
-	if strings.TrimSpace(p.MethodID) != "" {
-		val["methodID"] = strings.TrimSpace(p.MethodID)
-	}
-	if strings.TrimSpace(p.MetadataAccountID) != "" {
-		val["metadata"] = map[string]any{"accountID": strings.TrimSpace(p.MetadataAccountID)}
-	}
-	payload, err := json.Marshal([]map[string]any{{
-		"id":            credID,
-		"integrationID": integrationID,
-		"label":         label,
-		"active":        false,
-		"value":         val,
-	}})
+	credID, payload, err := buildOpenCodeV2ImportPayload(p, integrationID, prefix)
 	if err != nil {
 		return true, "", err
 	}
@@ -314,34 +345,13 @@ func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool
 	defer externalAuthSyncMu.Unlock()
 	_ = os.MkdirAll(dataDir, 0o700)
 
-	runCLI := func(args []string, stdin []byte) (process.CaptureResult, error) {
-		cctx, cancel := context.WithTimeout(ctx, openCodeV2CLITimeout)
-		defer cancel()
-		res, rErr := process.RunCaptured(cctx, process.CaptureOptions{
-			Name:           "opencode-v2-auth",
-			Executable:     cli,
-			Args:           args,
-			WorkDir:        dataDir,
-			Stdin:          stdin,
-			MaxOutputBytes: 128 * 1024,
-		})
-		if rErr != nil || res.ExitCode != 0 {
-			action := "auth"
-			if len(args) > 1 {
-				action = args[1]
-			}
-			return res, fmt.Errorf("OpenCode V2 auth %s 执行失败 (exit=%d)", action, res.ExitCode)
-		}
-		return res, nil
-	}
-
-	if _, err = runCLI([]string{"auth", "import"}, payload); err != nil {
+	if _, err = runOpenCodeV2AuthCLI(ctx, cli, dataDir, []string{"auth", "import"}, payload); err != nil {
 		return true, "", err
 	}
-	if _, err = runCLI([]string{"auth", "switch", integrationID, credID}, nil); err != nil {
+	if _, err = runOpenCodeV2AuthCLI(ctx, cli, dataDir, []string{"auth", "switch", integrationID, credID}, nil); err != nil {
 		return true, "", err
 	}
-	listRes, err := runCLI([]string{"auth", "list", "--format", "json"}, nil)
+	listRes, err := runOpenCodeV2AuthCLI(ctx, cli, dataDir, []string{"auth", "list", "--format", "json"}, nil)
 	if err != nil {
 		return true, "", err
 	}
@@ -354,7 +364,7 @@ func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool
 	}
 	for _, oldID := range stored[1:] {
 		if oldID != credID && isManagedOpenCodeV2ID(oldID, prefix) {
-			_, _ = runCLI([]string{"auth", "logout", integrationID, oldID}, nil)
+			_, _ = runOpenCodeV2AuthCLI(ctx, cli, dataDir, []string{"auth", "logout", integrationID, oldID}, nil)
 		}
 	}
 	return true, "OpenCode V2 (" + integrationID + ")", nil

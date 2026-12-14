@@ -98,15 +98,12 @@ func NewRuntimeGraph(cfg Config) (*RuntimeGraph, error) {
 		return nil, err
 	}
 
-	logger := logging.NewLogger(1000)
-	httpClient := netutil.NewClient(10 * time.Minute)
-
 	g := &RuntimeGraph{
-		Paths:            paths,
-		Store:            store,
-		Vault:            vault,
-		Logger:           logger,
-		HTTPClient:         httpClient,
+		Paths:              paths,
+		Store:              store,
+		Vault:              vault,
+		Logger:             logging.NewLogger(1000),
+		HTTPClient:         netutil.NewClient(10 * time.Minute),
 		WindowHost:         cfg.WindowHost,
 		TaskbarMonitorHost: cfg.TaskbarMonitorHost,
 		TaskbarPopoverHost: cfg.TaskbarPopoverHost,
@@ -114,31 +111,52 @@ func NewRuntimeGraph(cfg Config) (*RuntimeGraph, error) {
 		UsageWindowHost:    cfg.UsageWindowHost,
 		onTrayUpdated:      cfg.OnTrayUpdated,
 	}
+	if err = g.initRPCServerAndContracts(cfg); err != nil {
+		_ = store.Close()
+		return nil, err
+	}
+	if err = g.initFeatureRuntimes(cfg); err != nil {
+		_ = store.Close()
+		return nil, err
+	}
+	g.registerAllRPCModules()
+	g.wireTaskbarMonitorCallbacks()
 
+	if err = g.RPCServer.Start(); err != nil {
+		_ = g.Shutdown(context.Background())
+		return nil, err
+	}
+	g.AIRuntime.StartBackground()
+	g.FreebiesRuntime.StartBackground()
+	g.Logger.Info("runtime", "Mote 本地全能运行时就绪 (v%s, %s)", foundation.AppVersion(), g.RPCServer.BaseURL())
+	return g, nil
+}
+
+func (g *RuntimeGraph) initRPCServerAndContracts(cfg Config) error {
 	g.RPCServer = desktopipc.NewServer(desktopipc.ServerConfig{
 		ListenAddr:   cfg.ListenAddr,
-		DataDir:      paths.DataDir,
-		StageDir:     filepath.Join(paths.TempDir, "staged"),
+		DataDir:      g.Paths.DataDir,
+		StageDir:     filepath.Join(g.Paths.TempDir, "staged"),
 		SessionToken: cfg.SessionToken,
 		RequireToken: cfg.RequireToken,
 		StaticFS:     cfg.StaticFS,
 		OnWake:       func() error { return g.ReattachWebWindow() },
 		OnWakeAction: func(act contract.WakeAction) error { return g.HandleWakeAction(act) },
 	})
-
-	// 自动汇聚注册全部自治业务模块的 OperationTrace 命名空间与自定义 CORS 头
 	for _, fc := range WorkshopFeatureContracts() {
 		if fc.Trace != nil {
-			if err = store.RegisterTraceNamespace(*fc.Trace); err != nil {
-				_ = store.Close()
-				return nil, fmt.Errorf("注册模块 %s OperationTrace 命名空间失败: %w", fc.ID, err)
+			if err := g.Store.RegisterTraceNamespace(*fc.Trace); err != nil {
+				return fmt.Errorf("注册模块 %s OperationTrace 命名空间失败: %w", fc.ID, err)
 			}
 		}
 		if len(fc.CORSHeaders) > 0 {
 			g.RPCServer.AllowCORSHeaders(fc.CORSHeaders...)
 		}
 	}
+	return nil
+}
 
+func (g *RuntimeGraph) initFeatureRuntimes(cfg Config) error {
 	broadcast := func(topic string, payload any) {
 		g.RPCServer.Broadcast(topic, payload)
 		needTaskbar := (topic == "ai.overview.updated" || topic == "ai.platform.updated") && g.SysToolsRuntime != nil && g.AIRuntime != nil
@@ -147,131 +165,103 @@ func NewRuntimeGraph(cfg Config) (*RuntimeGraph, error) {
 			g.scheduleNativeUISync(needTaskbar, needTray)
 		}
 	}
-
-	g.SettingsRuntime = settings.NewRuntime(store, paths, broadcast)
-	g.UpdaterRuntime = updater.NewRuntime(foundation.AppVersion(), store, logger, broadcast)
+	g.SettingsRuntime = settings.NewRuntime(g.Store, g.Paths, broadcast)
+	g.UpdaterRuntime = updater.NewRuntime(foundation.AppVersion(), g.Store, g.Logger, broadcast)
 	if cfg.DesktopUpdateProvider != nil {
 		g.UpdaterRuntime.SetDesktopUpdateProvider(cfg.DesktopUpdateProvider)
 	}
-	aiRT, err := airuntime.NewRuntime(paths, store, vault, logger, broadcast, defaultAIPlugins()...)
+	aiRT, err := airuntime.NewRuntime(g.Paths, g.Store, g.Vault, g.Logger, broadcast, defaultAIPlugins()...)
 	if err != nil {
-		_ = store.Close()
-		return nil, fmt.Errorf("初始化 AI 微内核运行时失败: %w", err)
+		return fmt.Errorf("初始化 AI 微内核运行时失败: %w", err)
 	}
 	g.AIRuntime = aiRT
 	if cfg.OAuthWebViewHost != nil {
 		g.AIRuntime.SetOAuthWebViewHost(cfg.OAuthWebViewHost)
 	}
-	g.SysToolsRuntime = systools.NewRuntime(paths, store, logger, broadcast)
+	g.SysToolsRuntime = systools.NewRuntime(g.Paths, g.Store, g.Logger, broadcast)
 	freebiesRT, err := freebies.NewRuntime(freebies.RuntimeDeps{
-		Paths:      paths,
-		Store:      store,
-		Vault:      vault,
-		Logger:     logger,
-		AICheckins: g.AIRuntime,
-		Broadcast:  broadcast,
-		NavigateMain: func(route string, subTab string) error {
-			return g.NavigateMainWindow(route, subTab)
-		},
+		Paths: g.Paths, Store: g.Store, Vault: g.Vault, Logger: g.Logger,
+		AICheckins:   g.AIRuntime,
+		Broadcast:    broadcast,
+		NavigateMain: func(route string, subTab string) error { return g.NavigateMainWindow(route, subTab) },
 	})
 	if err != nil {
-		_ = store.Close()
-		return nil, fmt.Errorf("初始化羊毛雷达运行时失败: %w", err)
+		return fmt.Errorf("初始化羊毛雷达运行时失败: %w", err)
 	}
 	g.FreebiesRuntime = freebiesRT
 	g.trayContributors = []contract.TrayContributor{g.AIRuntime, g.SysToolsRuntime, g.FreebiesRuntime}
-	g.WebdavRuntime = webdav.NewRuntime(paths, store, vault, logger, g.newWebdavDataPort(), broadcast)
+	g.WebdavRuntime = webdav.NewRuntime(g.Paths, g.Store, g.Vault, g.Logger, g.newWebdavDataPort(), broadcast)
+	return nil
+}
 
-	// 1. 平台核心与同步更新 RPC
+func (g *RuntimeGraph) registerAllRPCModules() {
 	g.registerCoreRPC()
 	g.registerUpdaterRPC()
 	g.registerWebdavRPC()
-
-	// 2. AI 微内核 + 自治业务模块各自独立注册 RPC 与受控本地 HTTP 端点
+	hidePopover := func() {
+		if g.TaskbarPopoverHost != nil {
+			g.TaskbarPopoverHost.HidePopover()
+		}
+	}
 	g.AIRuntime.RegisterRPC(g.RPCServer, airuntime.RPCDeps{
 		UsageWindowHost:        g.UsageWindowHost,
 		TaskbarHost:            g.TaskbarMonitorHost,
 		PersistTaskbarPlatform: g.persistTaskbarActivePlatform,
 		BaseURL:                g.RPCServer.BaseURL,
 		FocusMainWindow: func(platform string) error {
-			clean := strings.TrimSpace(strings.ToLower(platform))
-			if clean != "" {
+			if clean := strings.TrimSpace(strings.ToLower(platform)); clean != "" {
 				return g.NavigateMainWindow(clean, "")
 			}
 			return g.ReattachWebWindow()
 		},
-		HidePopover: func() {
-			if g.TaskbarPopoverHost != nil {
-				g.TaskbarPopoverHost.HidePopover()
-			}
-		},
+		HidePopover: hidePopover,
 	})
 	g.SysToolsRuntime.RegisterRPC(g.RPCServer, systools.RPCHostDeps{
-		TaskbarHost:  g.TaskbarMonitorHost,
-		UnlockerHost: g.FileUnlockerHost,
-		AIQuotaProvider: func() contract.TaskbarAIQuotaSnapshot {
-			return g.AIRuntime.BuildTaskbarQuotaSnapshot()
-		},
-		BaseURL: g.RPCServer.BaseURL,
-		FocusMainWindow: func() error {
-			return g.ReattachWebWindow()
-		},
-		NavigateMainWindow: func(route string, subTab string) error {
-			return g.NavigateMainWindow(route, subTab)
-		},
-		HidePopover: func() {
-			if g.TaskbarPopoverHost != nil {
-				g.TaskbarPopoverHost.HidePopover()
-			}
-		},
+		TaskbarHost:        g.TaskbarMonitorHost,
+		UnlockerHost:       g.FileUnlockerHost,
+		AIQuotaProvider:    func() contract.TaskbarAIQuotaSnapshot { return g.AIRuntime.BuildTaskbarQuotaSnapshot() },
+		BaseURL:            g.RPCServer.BaseURL,
+		FocusMainWindow:    func() error { return g.ReattachWebWindow() },
+		NavigateMainWindow: func(route string, subTab string) error { return g.NavigateMainWindow(route, subTab) },
+		HidePopover:        hidePopover,
 	})
-	if g.TaskbarMonitorHost != nil {
-		g.TaskbarMonitorHost.SetPlatformSelectedCallback(func(platform string) {
-			g.persistTaskbarActivePlatform(context.Background(), platform)
-			if g.AIRuntime != nil {
-				g.AIRuntime.NotifyPopoverPlatform(platform)
-			}
-		})
-		g.TaskbarMonitorHost.SetQuotaMenuProvider(func() contract.TrayContribution {
-			return g.AIRuntime.TrayContribution()
-		})
-		g.TaskbarMonitorHost.SetTrayActionHandler(func(actionID string) {
-			_ = g.HandleTrayAction(context.Background(), actionID)
-		})
-		g.TaskbarMonitorHost.SetOpenPopoverCallback(func(anchor contract.TaskbarAnchorRect, target contract.TaskbarPopoverTarget) {
-			norm := contract.NormalizeTaskbarPopoverTarget(target)
-			if norm.Kind == "ai" && norm.Platform == "" && g.Store != nil {
-				norm.Platform = strings.ToLower(strings.TrimSpace(g.Store.ReadTrace("ai.taskbar_active_platform")))
-			}
-			payload := map[string]string{
-				"view": norm.ViewName(),
-				"kind": norm.Kind,
-			}
-			if norm.Platform != "" {
-				payload["platform"] = norm.Platform
-			}
-			g.RPCServer.Broadcast("host.popoverRoute", payload)
-			if norm.Kind == "ai" && norm.Platform != "" {
-				g.AIRuntime.NotifyPopoverPlatform(norm.Platform)
-			}
-			if g.TaskbarPopoverHost != nil {
-				_ = g.TaskbarPopoverHost.TogglePopover(g.RPCServer.BaseURL(), anchor, norm)
-			}
-		})
-		// 冷启动回放持久化的任务栏 AI 选中平台，防止重启后默认退回首项
-		g.syncTaskbarActivePlatformFromTrace()
-	}
 	g.FreebiesRuntime.RegisterRPC(g.RPCServer)
+}
 
-	if err = g.RPCServer.Start(); err != nil {
-		_ = g.Shutdown(context.Background())
-		return nil, err
+func (g *RuntimeGraph) wireTaskbarMonitorCallbacks() {
+	if g.TaskbarMonitorHost == nil {
+		return
 	}
-	g.AIRuntime.StartBackground()
-	g.FreebiesRuntime.StartBackground()
-
-	logger.Info("runtime", "Mote 本地全能运行时就绪 (v%s, %s)", foundation.AppVersion(), g.RPCServer.BaseURL())
-	return g, nil
+	g.TaskbarMonitorHost.SetPlatformSelectedCallback(func(platform string) {
+		g.persistTaskbarActivePlatform(context.Background(), platform)
+		if g.AIRuntime != nil {
+			g.AIRuntime.NotifyPopoverPlatform(platform)
+		}
+	})
+	g.TaskbarMonitorHost.SetQuotaMenuProvider(func() contract.TrayContribution {
+		return g.AIRuntime.TrayContribution()
+	})
+	g.TaskbarMonitorHost.SetTrayActionHandler(func(actionID string) {
+		_ = g.HandleTrayAction(context.Background(), actionID)
+	})
+	g.TaskbarMonitorHost.SetOpenPopoverCallback(func(anchor contract.TaskbarAnchorRect, target contract.TaskbarPopoverTarget) {
+		norm := contract.NormalizeTaskbarPopoverTarget(target)
+		if norm.Kind == "ai" && norm.Platform == "" && g.Store != nil {
+			norm.Platform = strings.ToLower(strings.TrimSpace(g.Store.ReadTrace("ai.taskbar_active_platform")))
+		}
+		payload := map[string]string{"view": norm.ViewName(), "kind": norm.Kind}
+		if norm.Platform != "" {
+			payload["platform"] = norm.Platform
+		}
+		g.RPCServer.Broadcast("host.popoverRoute", payload)
+		if norm.Kind == "ai" && norm.Platform != "" {
+			g.AIRuntime.NotifyPopoverPlatform(norm.Platform)
+		}
+		if g.TaskbarPopoverHost != nil {
+			_ = g.TaskbarPopoverHost.TogglePopover(g.RPCServer.BaseURL(), anchor, norm)
+		}
+	})
+	g.syncTaskbarActivePlatformFromTrace()
 }
 
 // NotifyDesktopNativeReady 在桌面宿主（mygo）完成原生与 DPI 初始化后触发，补启任务栏监控条并同步首批 AI 额度。

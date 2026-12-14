@@ -17,7 +17,7 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/platform"
+	"mote/backend/internal/feature/qoder/codec"
 )
 
 // SwitchAccount 严格按渠道隔离切号（CN 只写 CN Desktop/CLI，国际只写 Global IDE/Desktop/CLI）。
@@ -29,133 +29,46 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if err := validateChannelMarker(creds.UserInfoRaw, creds.UserPlanRaw, ch); err != nil {
 		return spi.SwitchResult{}, fmt.Errorf("渠道隔离拦截 (%s): 禁止跨区切号", err.Error())
 	}
-	accessTok := strings.TrimSpace(creds.AccessToken)
-	refreshTok := strings.TrimSpace(creds.RefreshToken)
+	accessTok, refreshTok := strings.TrimSpace(creds.AccessToken), strings.TrimSpace(creds.RefreshToken)
 	if accessTok == "" {
 		return spi.SwitchResult{}, errors.New("Qoder 账号缺少 accessToken，请重新登录")
 	}
 
 	var warnParts []string
-	if refreshTok != "" && pl.ExpiresAt > 0 && pl.ExpiresAt-time.Now().UnixMilli() <= qoderRenewalWindowMs {
-		if newAT, newRT, newExp, rErr := p.renewDeviceToken(ctx, p.openAPIBase(ch), accessTok, refreshTok); rErr == nil && newAT != "" {
-			accessTok, creds.AccessToken = newAT, newAT
-			if newRT != "" {
-				refreshTok, creds.RefreshToken = newRT, newRT
-			}
-			if newExp > 0 {
-				pl.ExpiresAt = newExp
-			}
-			if p.svc.Store != nil {
-				sealed := p.sealCredentials(creds)
-				_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
-					CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
-				})
-			}
-		} else if rErr != nil && strings.Contains(rErr.Error(), "QODER_REAUTH_REQUIRED") {
-			return spi.SwitchResult{}, errors.New("Qoder RefreshToken 已失效，请重新登录")
-		} else if rErr != nil {
-			warnParts = append(warnParts, "切号前续期 Qoder 令牌遇临时故障，已使用当前令牌继续切号")
-		}
+	var err error
+	accessTok, refreshTok, warnParts, err = p.renewTokenBeforeSwitch(ctx, acc.ID, ch, accessTok, refreshTok, &pl, &creds)
+	if err != nil {
+		return spi.SwitchResult{}, err
 	}
 
 	label := spi.NonEmptyOr(pl.DisplayName, spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(acc.Identity, pl.UserID)))
-	deskDir := p.desktopDir(ch)
-	deskFile := filepath.Join(deskDir, qoderDesktopAuthFile)
-	cliDir := p.cliDir(ch)
-	cliFile := filepath.Join(cliDir, qoderCLIUserFile)
-
-	gs := p.svc.Store.GetGlobalSettings(ctx)
-	ideRoot := p.ideDataRootForChannel(ch, gs.CustomClientPaths)
+	deskDir, cliDir := p.desktopDir(ch), p.cliDir(ch)
+	deskFile, cliFile := filepath.Join(deskDir, qoderDesktopAuthFile), filepath.Join(cliDir, qoderCLIUserFile)
+	ideRoot := p.ideDataRootForChannel(ch, p.svc.Store.GetGlobalSettings(ctx).CustomClientPaths)
 	ideDB := filepath.Join(ideRoot, "User", "globalStorage", "state.vscdb")
-	backupFiles := []string{deskFile, cliFile}
-	var sqliteSpecs []spi.SQLiteKeyBackupSpec
-	if spec.SupportsIDE {
-		sqliteSpecs = append(sqliteSpecs, spi.SQLiteKeyBackupSpec{
-			DBPath: ideDB,
-			Table:  "ItemTable",
-			Keys: []string{
-				qoderIDEKeyUserInfo,
-				qoderIDEKeyUserPlan,
-				qoderIDEKeyCreditUsage,
-				qoderIDEKeyEnterpriseUsage,
-			},
-		})
-	}
+
 	restart := opts.ShouldRestartClient()
 	taskID := "sw_" + spi.RandomHex(4)
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 "+spec.DisplayName+" 键级快照")
-	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, backupFiles, nil, sqliteSpecs)
+	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, []string{deskFile, cliFile}, nil, buildSwitchSQLiteSpecs(spec, ideDB))
 
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
 		_ = p.StopClient(ctx, ch)
 	}
-
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在注入 "+spec.DisplayName+" 凭据")
-	written := make([]string, 0, 3)
-
-	// 1. 写入对应渠道 CLI .auth/user
-	cliProfile := buildClientProfile(acc, pl, creds.UserInfoRaw, accessTok, refreshTok, false)
-	if rawCLI, err := json.Marshal(cliProfile); err == nil {
-		if encCLI, err := encryptCLIBytes(cliDir, rawCLI); err == nil {
-			if persistence.AtomicWriteFile(cliFile, encCLI, 0o600) == nil {
-				written = append(written, "CLI")
-			}
-		}
-	}
-
-	// 2. 写入对应渠道 Desktop auth.v1.dat（跨平台 SafeStorage：Windows 需 Local State，macOS/Linux 用系统密钥环）
-	if hostenv.IsElectronSafeStorageReady(deskDir) {
-		deskProfile := buildClientProfile(acc, pl, creds.UserInfoRaw, accessTok, refreshTok, true)
-		if rawDesk, mErr := json.Marshal(deskProfile); mErr == nil {
-			if encDesk, eErr := encryptQoderSafeStorage(deskDir, ch, rawDesk); eErr == nil {
-				if persistence.AtomicWriteFile(deskFile, encDesk, 0o600) == nil {
-					for _, ov := range qoderDesktopOverlayFiles {
-						_ = os.Remove(filepath.Join(deskDir, ov))
-					}
-					written = append(written, "Desktop")
-				}
-			}
-		}
-	}
-
-	// 3. 写入对应渠道 Qoder IDE / Qoder CN IDE state.vscdb（单事务 BEGIN IMMEDIATE）
-	if spec.SupportsIDE && hostenv.FileExistsRegular(ideDB) {
-		if ideErr := p.injectIDEStateDBAt(ch, ideRoot, ideDB, creds.UserInfoRaw, creds.UserPlanRaw, creds.CreditUsageRaw, accessTok, refreshTok); ideErr != nil {
-			warnParts = append(warnParts, "同步 Qoder IDE state.vscdb 失败: "+ideErr.Error())
-		} else {
-			written = append(written, "IDE")
-		}
-	}
-
+	written, writeWarns := p.writeSwitchTargets(spec, acc, pl, creds, accessTok, refreshTok, deskDir, deskFile, cliDir, cliFile, ideRoot, ideDB)
+	warnParts = append(warnParts, writeWarns...)
 	if len(written) == 0 {
 		return spi.SwitchResult{}, fmt.Errorf("未能写入任何 %s 客户端存储", spec.DisplayName)
 	}
-
-	if accs, err := p.svc.Store.ListAccounts(ctx); err == nil {
-		chCnt := 0
-		for _, a := range accs {
-			if decodePayload(a).Channel == ch {
-				chCnt++
-			}
-		}
-		key := strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(pl.DisplayName, pl.UserID))))
-		p.svc.Events.RecordUsageTimeline(ch, key, time.Now().UnixMilli(), chCnt)
-	}
+	p.recordSwitchTimeline(ctx, acc, pl, ch)
 
 	restarted := false
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 "+spec.DisplayName)
-		launchTarget := ch
-		if strings.EqualFold(strings.TrimSpace(opts.Target), "cli") {
-			if spec.IsCN {
-				launchTarget = "qoder_cn_cli"
-			} else {
-				launchTarget = "qoder_cli"
-			}
-		}
-		if err := p.LaunchClient(ctx, launchTarget); err != nil {
-			warnParts = append(warnParts, err.Error())
+		if rErr := p.launchSwitchTarget(ctx, spec, ch, opts.Target); rErr != nil {
+			warnParts = append(warnParts, rErr.Error())
 		} else {
 			restarted = true
 		}
@@ -169,68 +82,101 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}, nil
 }
 
-func buildClientProfile(acc spi.StoredAccount, pl Payload, info map[string]any, accessTok, refreshTok string, desktop bool) map[string]any {
-	expiryMs := pl.ExpiresAt
-	if expiryMs <= 0 {
-		expiryMs = time.Now().Add(7 * 24 * time.Hour).UnixMilli()
+func (p *Plugin) renewTokenBeforeSwitch(ctx context.Context, accID, ch, accessTok, refreshTok string, pl *Payload, creds *Credentials) (string, string, []string, error) {
+	if refreshTok == "" || pl.ExpiresAt <= 0 || pl.ExpiresAt-time.Now().UnixMilli() > qoderRenewalWindowMs {
+		return accessTok, refreshTok, nil, nil
 	}
-	user := map[string]any{
-		"id":    spi.NonEmptyOr(pl.UserID, hostenv.FirstString(info, "id", "uid")),
-		"name":  spi.NonEmptyOr(pl.DisplayName, hostenv.FirstString(info, "name")),
-		"email": acc.Identity,
-	}
-	if desktop {
-		return map[string]any{
-			"schemaVersion": 1, "token": accessTok, "refreshToken": refreshTok,
-			"expiresAt": time.UnixMilli(expiryMs).UTC().Format(time.RFC3339), "user": user,
+	newAT, newRT, newExp, rErr := p.renewDeviceToken(ctx, p.openAPIBase(ch), accessTok, refreshTok)
+	if rErr == nil && newAT != "" {
+		accessTok, creds.AccessToken = newAT, newAT
+		if newRT != "" {
+			refreshTok, creds.RefreshToken = newRT, newRT
 		}
+		if newExp > 0 {
+			pl.ExpiresAt = newExp
+		}
+		if p.svc.Store != nil {
+			sealed := p.sealCredentials(*creds)
+			_, _ = p.svc.Store.ApplyAccountMutation(ctx, accID, spi.AccountMutation{
+				CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
+			})
+		}
+		return accessTok, refreshTok, nil, nil
 	}
-	return map[string]any{
-		"uid": user["id"], "security_oauth_token": accessTok, "access_token": accessTok,
-		"refresh_token": refreshTok, "expire_time": expiryMs / 1000, "name": user["name"],
-		"login_method": "browser", "login_timestamp": time.Now().Unix(),
-		"encrypt_user_info": "", "key": "",
+	if rErr != nil && strings.Contains(rErr.Error(), "QODER_REAUTH_REQUIRED") {
+		return accessTok, refreshTok, nil, errors.New("Qoder RefreshToken 已失效，请重新登录")
 	}
+	if rErr != nil {
+		return accessTok, refreshTok, []string{"切号前续期 Qoder 令牌遇临时故障，已使用当前令牌继续切号"}, nil
+	}
+	return accessTok, refreshTok, nil, nil
 }
 
-func buildIDESecretPayloads(ch string, info, plan, usage map[string]any, accessTok, refreshTok string) (infoDoc, planDoc map[string]any, personalUsage any, enterpriseUsage any) {
-	spec := specForChannel(ch)
-	infoDoc = hostenv.DeepCloneJSONMap(info)
-	if infoDoc == nil {
-		infoDoc = map[string]any{}
+func buildSwitchSQLiteSpecs(spec channelSpec, ideDB string) []spi.SQLiteKeyBackupSpec {
+	if !spec.SupportsIDE {
+		return nil
 	}
-	infoDoc["token"] = accessTok
-	infoDoc["securityOauthToken"] = accessTok
-	if refreshTok != "" {
-		infoDoc["refreshToken"] = refreshTok
-	}
-	infoDoc["login_source"] = spec.IDELoginSource
+	return []spi.SQLiteKeyBackupSpec{{
+		DBPath: ideDB,
+		Table:  "ItemTable",
+		Keys:   []string{qoderIDEKeyUserInfo, qoderIDEKeyUserPlan, qoderIDEKeyCreditUsage, qoderIDEKeyEnterpriseUsage},
+	}}
+}
 
-	planDoc = hostenv.DeepCloneJSONMap(plan)
-	if spec.IsCN {
-		if planDoc == nil {
-			planDoc = map[string]any{}
-		}
-		planDoc["login_source"] = spec.IDELoginSource
-		planDoc["login_version"] = "2.0"
+func (p *Plugin) writeSwitchTargets(spec channelSpec, acc spi.StoredAccount, pl Payload, creds Credentials, accessTok, refreshTok, deskDir, deskFile, cliDir, cliFile, ideRoot, ideDB string) ([]string, []string) {
+	written := make([]string, 0, 3)
+	var warns []string
+	if codec.WriteEncryptedCLIProfile(cliDir, cliFile, buildClientProfile(acc, pl, creds.UserInfoRaw, accessTok, refreshTok, false)) {
+		written = append(written, "CLI")
 	}
-
-	if usage != nil {
-		if ent, ok := usage["enterpriseUsage"].(map[string]any); ok {
-			enterpriseUsage = hostenv.DeepCloneJSONMap(ent)
-		} else if ent, ok := usage["enterprise_usage"].(map[string]any); ok {
-			enterpriseUsage = hostenv.DeepCloneJSONMap(ent)
-		}
-		if pers, ok := usage["qoderUsage"].(map[string]any); ok {
-			personalUsage = hostenv.DeepCloneJSONMap(pers)
-		} else if strings.EqualFold(hostenv.FirstString(usage, "displayMode"), "enterprise") {
-			personalUsage = nil
+	if hostenv.IsElectronSafeStorageReady(deskDir) && codec.WriteEncryptedDesktopProfile(deskDir, deskFile, spec.Channel, buildClientProfile(acc, pl, creds.UserInfoRaw, accessTok, refreshTok, true)) {
+		written = append(written, "Desktop")
+	}
+	if spec.SupportsIDE && hostenv.FileExistsRegular(ideDB) {
+		if ideErr := p.injectIDEStateDBAt(spec.Channel, ideRoot, ideDB, creds.UserInfoRaw, creds.UserPlanRaw, creds.CreditUsageRaw, accessTok, refreshTok); ideErr != nil {
+			warns = append(warns, "同步 Qoder IDE state.vscdb 失败: "+ideErr.Error())
 		} else {
-			personalUsage = hostenv.DeepCloneJSONMap(usage)
+			written = append(written, "IDE")
 		}
 	}
-	return infoDoc, planDoc, personalUsage, enterpriseUsage
+	return written, warns
 }
+
+func (p *Plugin) recordSwitchTimeline(ctx context.Context, acc spi.StoredAccount, pl Payload, ch string) {
+	accs, err := p.svc.Store.ListAccounts(ctx)
+	if err != nil {
+		return
+	}
+	chCnt := 0
+	for _, a := range accs {
+		if decodePayload(a).Channel == ch {
+			chCnt++
+		}
+	}
+	key := strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(pl.DisplayName, pl.UserID))))
+	p.svc.Events.RecordUsageTimeline(ch, key, time.Now().UnixMilli(), chCnt)
+}
+
+func (p *Plugin) launchSwitchTarget(ctx context.Context, spec channelSpec, ch, target string) error {
+	launchTarget := ch
+	if strings.EqualFold(strings.TrimSpace(target), "cli") {
+		if spec.IsCN {
+			launchTarget = "qoder_cn_cli"
+		} else {
+			launchTarget = "qoder_cli"
+		}
+	}
+	return p.LaunchClient(ctx, launchTarget)
+}
+
+func buildClientProfile(acc spi.StoredAccount, pl Payload, info map[string]any, accessTok, refreshTok string, desktop bool) map[string]any {
+	return codec.BuildClientProfile(codec.ClientProfileInput{
+		UserID: pl.UserID, DisplayName: pl.DisplayName, Email: acc.Identity, ExpiresAt: pl.ExpiresAt,
+		Info: info, AccessToken: accessTok, RefreshToken: refreshTok, Desktop: desktop,
+	})
+}
+
+var buildIDESecretPayloads = codec.BuildIDESecretPayloads
 
 func (p *Plugin) injectIDEStateDBAt(ch, ideRoot, dbPath string, info, plan, usage map[string]any, accessTok, refreshTok string) error {
 	if !hostenv.IsElectronSafeStorageReady(ideRoot) {
@@ -426,32 +372,7 @@ func (p *Plugin) ReconcileInstanceWriteback(ctx context.Context, profileDir stri
 		return false
 	}
 	pl := decodePayload(acc)
-	spec := specForChannel(pl.Channel)
-	var disk upsertInput
-	found := false
-	if raw, err := os.ReadFile(filepath.Join(profileDir, qoderDesktopAuthFile)); err == nil && len(raw) > 0 {
-		if plain, dErr := platform.DecryptElectronSafeStorageForApp(profileDir, spec.SafeStorageHints, raw); dErr == nil {
-			var obj map[string]any
-			if json.Unmarshal(plain, &obj) == nil && obj != nil {
-				if in, pErr := fromClientProfile(obj, spec.Channel); pErr == nil && in.AccessToken != "" {
-					disk, found = in, true
-				}
-			}
-		}
-	}
-	if !found {
-		cliDir := filepath.Join(profileDir, spec.CLIDir, ".auth")
-		if raw, err := os.ReadFile(filepath.Join(cliDir, qoderCLIUserFile)); err == nil && len(raw) > 0 {
-			if plain, dErr := decryptCLIBytes(cliDir, raw); dErr == nil {
-				var obj map[string]any
-				if json.Unmarshal(plain, &obj) == nil && obj != nil {
-					if in, pErr := fromClientProfile(obj, spec.Channel); pErr == nil && in.AccessToken != "" {
-						disk, found = in, true
-					}
-				}
-			}
-		}
-	}
+	disk, found := codec.ReadProfileDiskAuth(profileDir, specForChannel(pl.Channel))
 	if !found || disk.AccessToken == "" {
 		return false
 	}

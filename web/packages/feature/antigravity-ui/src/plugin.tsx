@@ -3,7 +3,7 @@ import { formatLiveQuotaTooltip, maskIdentity } from "@mote/ai-sdk";
 import { AntigravityAccountCard } from "./AntigravityAccountCard";
 import { AntigravityDetailBody } from "./AntigravityDetailBody";
 import { AntigravityIcon } from "./AntigravityIcon";
-import { AntigravityInlineAlertActions } from "./AntigravityInlineAlertActions";
+import { AntigravityInlineAlertActions } from "./cli/AntigravityInlineAlertActions";
 import {
   ActiveAntigravitySummary,
   AntigravityFloatingHost,

@@ -1,53 +1,17 @@
 package workbuddy
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
-	"io/fs"
 	"math"
-	"os"
 	"path/filepath"
-	"regexp"
-	"runtime"
-	"sort"
-	"strconv"
 	"strings"
-	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/workbuddy/session"
 )
-
-var (
-	reWBLogTS    = regexp.MustCompile(`(20\d{2}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)`)
-	reWBLogModel = regexp.MustCompile(`(?i)(?:model["'=:\s]+)([a-z0-9._-]+)`)
-)
-
-type wbFileCacheEntry struct {
-	Stamp  string           `json:"stamp"`
-	Events []spi.UsageEvent `json:"events"`
-}
-
-type wbUsageScanner struct {
-	mu       sync.Mutex
-	ioMu     sync.Mutex
-	cacheDir string
-	loaded   bool
-	files    map[string]wbFileCacheEntry
-	lastScan int64
-	cached   []spi.UsageEvent
-	found    bool
-}
-
-func newWBUsageScanner(cacheDir string) *wbUsageScanner {
-	return &wbUsageScanner{cacheDir: cacheDir, files: map[string]wbFileCacheEntry{}}
-}
 
 func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
@@ -86,7 +50,7 @@ func (p *Plugin) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (s
 		return spi.UsageScanResult{SyncStatus: "ok"}, nil
 	}
 	jsonlDirs, logDirs := p.wbSourceDirs()
-	events, found := p.scanner.scan(jsonlDirs, logDirs, req.ForceReparseAll || req.BypassThrottle)
+	events, found := p.scanner.Scan(jsonlDirs, logDirs, req.ForceReparseAll || req.BypassThrottle)
 	singleFallback := ""
 	if p.svc.Store != nil {
 		if accs, err := p.svc.Store.ListAccounts(ctx); err == nil && len(accs) == 1 {
@@ -117,278 +81,10 @@ func (p *Plugin) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (s
 	return spi.UsageScanResult{Events: events, FoundLocal: found, SyncStatus: "ok"}, nil
 }
 
-func (s *wbUsageScanner) scan(jsonlDirs, logDirs []string, force bool) ([]spi.UsageEvent, bool) {
-	s.mu.Lock()
-	if !s.loaded && s.cacheDir != "" {
-		s.loaded = true
-		if raw, err := os.ReadFile(filepath.Join(s.cacheDir, "wb_usage_cache_v1.json")); err == nil {
-			_ = json.Unmarshal(raw, &s.files)
-		}
-	}
-	nowMs := time.Now().UnixMilli()
-	if !force && s.lastScan > 0 && nowMs-s.lastScan < 15000 && s.cached != nil {
-		cp := append([]spi.UsageEvent(nil), s.cached...)
-		f := s.found
-		s.mu.Unlock()
-		return cp, f
-	}
-	s.mu.Unlock()
-
-	type wbCand struct {
-		path  string
-		key   string
-		stamp string
-		isLog bool
-	}
-	cands := make([]wbCand, 0, 32)
-	active := map[string]bool{}
-	found := false
-	walk := func(dirs []string, isLog bool) {
-		for _, dir := range dirs {
-			_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-				if err != nil || d.IsDir() {
-					return nil
-				}
-				low := strings.ToLower(d.Name())
-				if isLog && !strings.HasSuffix(low, ".log") && !strings.HasSuffix(low, ".txt") {
-					return nil
-				}
-				if !isLog && !strings.HasSuffix(low, ".jsonl") {
-					return nil
-				}
-				if !isLog {
-					found = true
-				}
-				key := strings.ToLower(filepath.ToSlash(path))
-				if isLog {
-					key = "log:" + key
-				}
-				active[key] = true
-				st, sErr := d.Info()
-				if sErr != nil {
-					return nil
-				}
-				stamp := fmt.Sprintf("%d:%d", st.ModTime().UnixMilli(), st.Size())
-				cands = append(cands, wbCand{path: path, key: key, stamp: stamp, isLog: isLog})
-				return nil
-			})
-		}
-	}
-	walk(jsonlDirs, false)
-	walk(logDirs, true)
-
-	s.mu.Lock()
-	cachedHits := make(map[string][]spi.UsageEvent, len(cands))
-	toParse := make([]wbCand, 0, 8)
-	for _, c := range cands {
-		if ent, ok := s.files[c.key]; !force && ok && ent.Stamp == c.stamp {
-			cachedHits[c.key] = ent.Events
-		} else {
-			toParse = append(toParse, c)
-		}
-	}
-	s.mu.Unlock()
-
-	parsed := make([][]spi.UsageEvent, len(toParse))
-	if len(toParse) > 0 {
-		workers := min(len(toParse), max(2, min(runtime.NumCPU(), 6)))
-		ch := make(chan int, len(toParse))
-		for i := range toParse {
-			ch <- i
-		}
-		close(ch)
-		var wg sync.WaitGroup
-		wg.Add(workers)
-		for w := 0; w < workers; w++ {
-			go func() {
-				defer wg.Done()
-				for i := range ch {
-					if toParse[i].isLog {
-						parsed[i] = parseWBRateLimitLog(toParse[i].path)
-					} else {
-						parsed[i] = parseWBJSONL(toParse[i].path)
-					}
-				}
-			}()
-		}
-		wg.Wait()
-	}
-
-	s.mu.Lock()
-	changed := len(toParse) > 0
-	for i, c := range toParse {
-		s.files[c.key] = wbFileCacheEntry{Stamp: c.stamp, Events: parsed[i]}
-		cachedHits[c.key] = parsed[i]
-	}
-	for k := range s.files {
-		if !active[k] {
-			delete(s.files, k)
-			changed = true
-		}
-	}
-	unique := map[string]spi.UsageEvent{}
-	for _, c := range cands {
-		for _, ev := range cachedHits[c.key] {
-			unique[ev.ID] = ev
-		}
-	}
-	all := make([]spi.UsageEvent, 0, len(unique))
-	for _, ev := range unique {
-		all = append(all, ev)
-	}
-	sort.Slice(all, func(i, j int) bool { return all[i].TimestampMs > all[j].TimestampMs })
-	var snap map[string]wbFileCacheEntry
-	if changed && s.cacheDir != "" {
-		snap = make(map[string]wbFileCacheEntry, len(s.files))
-		for k, v := range s.files {
-			snap[k] = v
-		}
-	}
-	s.cached, s.found, s.lastScan = all, found, nowMs
-	s.mu.Unlock()
-
-	if snap != nil {
-		s.ioMu.Lock()
-		_ = os.MkdirAll(s.cacheDir, 0o700)
-		if b, err := json.Marshal(snap); err == nil {
-			_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "wb_usage_cache_v1.json"), b, 0o600)
-		}
-		s.ioMu.Unlock()
-	}
-	return append([]spi.UsageEvent(nil), all...), found
-}
-
-func parseWBJSONL(path string) []spi.UsageEvent {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-	convID := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	proj := filepath.Base(filepath.Dir(path))
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	var out []spi.UsageEvent
-	seen := map[string]bool{}
-	lineNo := 0
-	for sc.Scan() {
-		lineNo++
-		trimmed := bytes.TrimSpace(sc.Bytes())
-		if len(trimmed) == 0 || trimmed[0] != '{' {
-			continue
-		}
-		var doc map[string]any
-		if json.Unmarshal(trimmed, &doc) != nil {
-			continue
-		}
-		u, _ := doc["usage"].(map[string]any)
-		if u == nil {
-			if msg, ok := doc["message"].(map[string]any); ok {
-				u, _ = msg["usage"].(map[string]any)
-			}
-		}
-		if u == nil {
-			continue
-		}
-		inRaw, _ := parseJSONFloat(u, "input_tokens", "prompt_tokens")
-		cRead, _ := parseJSONFloat(u, "cache_read_input_tokens", "cached_tokens")
-		cCreate, _ := parseJSONFloat(u, "cache_creation_input_tokens")
-		outRaw, _ := parseJSONFloat(u, "output_tokens", "completion_tokens")
-		inTok, crTok, outTok := max(int64(0), int64(inRaw+cCreate)), max(int64(0), int64(cRead)), max(int64(0), int64(outRaw))
-		if inTok == 0 && crTok == 0 && outTok == 0 {
-			continue
-		}
-		msgID := hostenv.FirstString(doc, "requestId", "uuid")
-		if msg, ok := doc["message"].(map[string]any); ok {
-			msgID = spi.NonEmptyOr(hostenv.FirstString(msg, "id"), msgID)
-		}
-		if msgID != "" {
-			if seen[msgID] {
-				continue
-			}
-			seen[msgID] = true
-		}
-		tsMs := hostenv.ParseTimestampMs(doc["timestamp"])
-		if tsMs <= 0 {
-			tsMs = time.Now().UnixMilli()
-		}
-		modelName := hostenv.FirstString(doc, "model", "modelId")
-		if msg, ok := doc["message"].(map[string]any); ok {
-			modelName = spi.NonEmptyOr(hostenv.FirstString(msg, "model"), modelName)
-		}
-		var hitPct *float64
-		if tot := inTok + crTok; tot > 0 {
-			v := math.Round((float64(crTok)/float64(tot)*100)*10) / 10
-			hitPct = &v
-		}
-		out = append(out, spi.UsageEvent{
-			ID: fmt.Sprintf("wb:%s:%s", convID, spi.NonEmptyOr(msgID, strconv.Itoa(lineNo))),
-			ConversationID: convID, StepIndex: lineNo, ProjectName: proj, TimestampMs: tsMs,
-			Model: spi.NonEmptyOr(modelName, "auto"), InputTokens: inTok, CacheReadTokens: crTok, OutputTokens: outTok,
-			CacheHitPercent: hitPct, Status: "success",
-		})
-	}
-	return out
-}
-
-func parseWBRateLimitLog(path string) []spi.UsageEvent {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	if len(raw) > 2*1024*1024 {
-		raw = raw[len(raw)-2*1024*1024:]
-	}
-	var out []spi.UsageEvent
-	base := filepath.Base(path)
-	for i, line := range strings.Split(string(raw), "\n") {
-		low := strings.ToLower(line)
-		if !strings.Contains(low, "429") && !strings.Contains(low, "rate limit") && !strings.Contains(low, "too many requests") {
-			continue
-		}
-		m := reWBLogTS.FindStringSubmatch(line)
-		if len(m) != 2 {
-			continue
-		}
-		tsMs := parseWBDateMs(m[1])
-		if tsMs <= 0 {
-			continue
-		}
-		modelName := "workbuddy"
-		if mm := reWBLogModel.FindStringSubmatch(line); len(mm) == 2 {
-			modelName = mm[1]
-		}
-		msg := strings.TrimSpace(line)
-		if len(msg) > 260 {
-			msg = msg[:260] + "..."
-		}
-		out = append(out, spi.UsageEvent{
-			ID: fmt.Sprintf("wb:log:%s:%d:%d", base, tsMs, i+1), ConversationID: "log:" + base,
-			StepIndex: i + 1, TimestampMs: tsMs, Model: modelName, Kind: "rate_limit", Status: "error", Error: msg,
-		})
-	}
-	return out
-}
-
-func workBuddyPriorBudgetUsd(planBadge string) float64 {
-	p := strings.ToUpper(strings.TrimSpace(planBadge))
-	switch {
-	case strings.Contains(p, "ENTERPRISE") || strings.Contains(p, "FLAGSHIP"):
-		return 120.0
-	case strings.Contains(p, "PRO"):
-		return 45.0
-	default:
-		return 15.0
-	}
-}
-
-func workBuddyTierPoolKey(planBadge string) string {
-	t := strings.ToUpper(strings.TrimSpace(planBadge))
-	if t == "" {
-		t = "FREE"
-	}
-	return PlatformID + "::" + t + "::monthly"
-}
+var (
+	workBuddyPriorBudgetUsd = session.PriorBudgetUsd
+	workBuddyTierPoolKey    = session.TierPoolKey
+)
 
 func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
 	key := p.UsageAccountKey(acc)
@@ -413,12 +109,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 	}
 	win := usage.ResolveResetWindow(resetAt, usage.DefaultMonthSpanMs, nowMs, remFrac >= 0.999, acc.LastRefreshedAt)
 	st := usage.AggregateEventsForAccount(events, key, win.StartMs, nowMs, rates, pricingMode, nil)
-	foundJSONL := false
-	if p.scanner != nil {
-		p.scanner.mu.Lock()
-		foundJSONL = p.scanner.found
-		p.scanner.mu.Unlock()
-	}
+	foundJSONL := p.scanner != nil && p.scanner.HasFoundLocal()
 	syncStatus, syncHint := "ready", ""
 	if !foundJSONL && st.TotalTokens == 0 {
 		syncStatus = "no_local_logs"
@@ -498,28 +189,8 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 }
 
 func (p *Plugin) ProbeLocalUsageSources(ctx context.Context) spi.UsageSourceProbe {
-	probe := spi.UsageSourceProbe{SourceLabel: "WorkBuddy 本地 JSONL"}
 	jsonlDirs, _ := p.wbSourceDirs()
-	for _, dir := range jsonlDirs {
-		_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-			if ctx != nil && ctx.Err() != nil {
-				return fs.SkipAll
-			}
-			if err != nil || d.IsDir() || !strings.HasSuffix(strings.ToLower(d.Name()), ".jsonl") {
-				return nil
-			}
-			probe.CandidateFiles++
-			probe.HasLocalData = true
-			if info, iErr := d.Info(); iErr == nil {
-				probe.TotalBytes += info.Size()
-				if ms := info.ModTime().UnixMilli(); ms > probe.NewestFileMs {
-					probe.NewestFileMs = ms
-				}
-			}
-			return nil
-		})
-	}
-	return probe
+	return session.ProbeLocalUsageDirs(ctx, jsonlDirs)
 }
 
 func (p *Plugin) ReconstructHistoricalAttribution(_ context.Context, _ []spi.StoredAccount, _ string, _ []spi.UsageEvent) spi.UsageAttributionReport {

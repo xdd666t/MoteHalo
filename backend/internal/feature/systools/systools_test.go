@@ -11,6 +11,7 @@ import (
 	"mote/backend/internal/core/contract"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/systools/metrics"
 )
 
 func TestHostsMigrationAndTaskbarPersistence(t *testing.T) {
@@ -80,7 +81,7 @@ func TestHostsMigrationAndTaskbarPersistence(t *testing.T) {
 }
 
 func TestLiveMetricsSampling(t *testing.T) {
-	c := newMetricsCollector()
+	c := metrics.NewCollector()
 	_ = c.Sample("")
 	time.Sleep(220 * time.Millisecond)
 	s := c.Sample("")

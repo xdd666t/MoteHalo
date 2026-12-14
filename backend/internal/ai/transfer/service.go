@@ -307,6 +307,50 @@ func syncedAccountCommand(pa spi.PortableAccount) spi.UpsertAccountCmd {
 }
 
 func (s *Service) DiffSyncModules(ctx context.Context, incoming spi.PortableBundleV2, mode string) []contract.SyncModuleDiffEntry {
+	modules := s.diffSyncedAccounts(ctx, incoming.Accounts, mode)
+	diffIDs := func(label string, localIDs, inIDs map[string]bool) {
+		if entry, ok := computeIDSetDiff(label, localIDs, inIDs, mode); ok {
+			modules = append(modules, entry)
+		}
+	}
+	locGroups, _ := s.repo.ListGroups(ctx, "all")
+	diffIDs("账号分组", idSetFromSlice(locGroups, func(g spi.AccountGroup) string { return g.Platform + "|" + g.ID }), idSetFromSlice(incoming.Groups, func(g spi.AccountGroup) string { return g.Platform + "|" + g.ID }))
+
+	locTags, _ := s.repo.ListTags(ctx, "all")
+	diffIDs("账号标签", idSetFromSlice(locTags, func(t spi.AccountTag) string { return t.Platform + "|" + t.ID }), idSetFromSlice(incoming.Tags, func(t spi.AccountTag) string { return t.Platform + "|" + t.ID }))
+
+	locWks, _ := s.repo.ListWakeupTasks(ctx, "all")
+	diffIDs("定时唤醒任务", idSetFromSlice(locWks, func(w spi.WakeupTask) string { return w.ID }), idSetFromSlice(incoming.WakeupTasks, func(w spi.WakeupTask) string { return w.ID }))
+
+	s.diffInfraSyncModules(ctx, incoming, mode, diffIDs)
+	return modules
+}
+
+func computeIDSetDiff(label string, localIDs, inIDs map[string]bool, mode string) (contract.SyncModuleDiffEntry, bool) {
+	if len(localIDs) == 0 && len(inIDs) == 0 {
+		return contract.SyncModuleDiffEntry{}, false
+	}
+	added, updated, kept, removed := 0, 0, 0, 0
+	for id := range inIDs {
+		if localIDs[id] {
+			updated++
+		} else {
+			added++
+		}
+	}
+	for id := range localIDs {
+		if !inIDs[id] {
+			if mode == "replace" {
+				removed++
+			} else {
+				kept++
+			}
+		}
+	}
+	return contract.SyncModuleDiffEntry{Label: label, Added: added, Updated: updated, KeptLocal: kept, Removed: removed}, true
+}
+
+func (s *Service) diffSyncedAccounts(ctx context.Context, incomingAccounts []spi.PortableAccount, mode string) []contract.SyncModuleDiffEntry {
 	localAll, _ := s.repo.ListAllAccounts(ctx)
 	localByPlat := make(map[string]map[string]spi.StoredAccount)
 	for _, a := range localAll {
@@ -316,111 +360,88 @@ func (s *Service) DiffSyncModules(ctx context.Context, incoming spi.PortableBund
 		localByPlat[a.Platform][a.ID] = a
 	}
 	inByPlat := make(map[string][]spi.PortableAccount)
-	for _, a := range incoming.Accounts {
+	for _, a := range incomingAccounts {
 		plat := strings.ToLower(strings.TrimSpace(a.Platform))
 		inByPlat[plat] = append(inByPlat[plat], a)
 	}
-
 	var modules []contract.SyncModuleDiffEntry
 	for _, plug := range s.host.AllPlugins() {
 		d := plug.Descriptor()
-		loc := localByPlat[d.ID]
-		inc := inByPlat[d.ID]
+		loc, inc := localByPlat[d.ID], inByPlat[d.ID]
 		if len(loc) == 0 && len(inc) == 0 {
 			continue
 		}
-		added, updated, kept, removed := 0, 0, 0, 0
-		seen := make(map[string]bool)
-		for _, a := range inc {
-			cmd := syncedAccountCommand(a)
-			k := cmd.ID
-			seen[k] = true
-			if prev, exists := loc[k]; exists {
-				if mode != "replace" && store.KeepLocalSyncAccount(prev, cmd) {
-					kept++
-					continue
-				}
-				updated++
-			} else {
-				added++
-			}
-		}
-		for k := range loc {
-			if !seen[k] {
-				if mode == "replace" {
-					removed++
-				} else {
-					kept++
-				}
-			}
-		}
+		added, updated, kept, removed := diffPlatformAccountSet(loc, inc, mode)
 		modules = append(modules, contract.SyncModuleDiffEntry{
 			Label: d.DisplayName + " 账号", Added: added, Updated: updated, KeptLocal: kept, Removed: removed,
 		})
 	}
-
-	diffIDs := func(label string, localIDs, inIDs map[string]bool) {
-		if len(localIDs) == 0 && len(inIDs) == 0 {
-			return
-		}
-		added, updated, kept, removed := 0, 0, 0, 0
-		for id := range inIDs {
-			if localIDs[id] {
-				updated++
-			} else {
-				added++
-			}
-		}
-		for id := range localIDs {
-			if !inIDs[id] {
-				if mode == "replace" {
-					removed++
-				} else {
-					kept++
-				}
-			}
-		}
-		modules = append(modules, contract.SyncModuleDiffEntry{
-			Label: label, Added: added, Updated: updated, KeptLocal: kept, Removed: removed,
-		})
-	}
-
-	locGroups, _ := s.repo.ListGroups(ctx, "all")
-	locGSet, inGSet := make(map[string]bool, len(locGroups)), make(map[string]bool, len(incoming.Groups))
-	for _, g := range locGroups {
-		locGSet[g.Platform+"|"+g.ID] = true
-	}
-	for _, g := range incoming.Groups {
-		inGSet[g.Platform+"|"+g.ID] = true
-	}
-	diffIDs("账号分组", locGSet, inGSet)
-
-	locTags, _ := s.repo.ListTags(ctx, "all")
-	locTSet, inTSet := make(map[string]bool, len(locTags)), make(map[string]bool, len(incoming.Tags))
-	for _, t := range locTags {
-		locTSet[t.Platform+"|"+t.ID] = true
-	}
-	for _, t := range incoming.Tags {
-		inTSet[t.Platform+"|"+t.ID] = true
-	}
-	diffIDs("账号标签", locTSet, inTSet)
-
-	locWks, _ := s.repo.ListWakeupTasks(ctx, "all")
-	locWSet, inWSet := make(map[string]bool, len(locWks)), make(map[string]bool, len(incoming.WakeupTasks))
-	for _, w := range locWks {
-		locWSet[w.ID] = true
-	}
-	for _, w := range incoming.WakeupTasks {
-		inWSet[w.ID] = true
-	}
-	diffIDs("定时唤醒任务", locWSet, inWSet)
-	s.diffInfraSyncModules(ctx, incoming, mode, diffIDs)
-
 	return modules
+}
+
+func diffPlatformAccountSet(loc map[string]spi.StoredAccount, inc []spi.PortableAccount, mode string) (added, updated, kept, removed int) {
+	seen := make(map[string]bool, len(inc))
+	for _, a := range inc {
+		cmd := syncedAccountCommand(a)
+		seen[cmd.ID] = true
+		if prev, exists := loc[cmd.ID]; exists {
+			if mode != "replace" && store.KeepLocalSyncAccount(prev, cmd) {
+				kept++
+			} else {
+				updated++
+			}
+		} else {
+			added++
+		}
+	}
+	for k := range loc {
+		if !seen[k] {
+			if mode == "replace" {
+				removed++
+			} else {
+				kept++
+			}
+		}
+	}
+	return added, updated, kept, removed
 }
 
 func (s *Service) ApplySyncBundle(ctx context.Context, incoming spi.PortableBundleV2, mode string) error {
 	touched := make(map[string]bool)
+	if err := s.applySyncedSettings(ctx, incoming, mode, touched); err != nil {
+		return err
+	}
+	if mode == "replace" {
+		s.pruneGroupsTagsWakeupsForReplace(ctx, incoming)
+	}
+	for _, g := range incoming.Groups {
+		_, _ = s.repo.UpsertGroup(ctx, g.Platform, g.ID, g.Name)
+	}
+	for _, t := range incoming.Tags {
+		_, _ = s.repo.UpsertTag(ctx, t.Platform, t.ID, t.Name)
+	}
+	if err := s.applySyncedAccounts(ctx, incoming.Accounts, mode, touched); err != nil {
+		return err
+	}
+	for _, wk := range incoming.WakeupTasks {
+		_ = s.repo.SaveWakeupTask(ctx, wk)
+		if wk.Platform != "" {
+			touched[wk.Platform] = true
+		}
+	}
+	s.applyInfraSyncBundle(ctx, incoming, mode, touched)
+	if incoming.GlobalSettings != nil {
+		if host, ok := s.host.(interface{ QuotaStrategiesRestored(context.Context) }); ok {
+			host.QuotaStrategiesRestored(ctx)
+		}
+	}
+	for p := range touched {
+		s.host.NotifyPlatformChanged(p)
+	}
+	return nil
+}
+
+func (s *Service) applySyncedSettings(ctx context.Context, incoming spi.PortableBundleV2, mode string, touched map[string]bool) error {
 	if incoming.GlobalSettings != nil {
 		nextGS := *incoming.GlobalSettings
 		spi.EnforceScheduledPollingResetV1(&nextGS)
@@ -471,51 +492,39 @@ func (s *Service) ApplySyncBundle(ctx context.Context, incoming spi.PortableBund
 		}
 		_ = s.repo.SavePlatformSettings(ctx, plat, finalRaw)
 	}
+	return nil
+}
 
-	if mode == "replace" {
-		inGroupIDs := make(map[string]bool, len(incoming.Groups))
-		for _, g := range incoming.Groups {
-			inGroupIDs[g.ID] = true
-		}
-		if curGroups, err := s.repo.ListGroups(ctx, "all"); err == nil {
-			for _, g := range curGroups {
-				if !inGroupIDs[g.ID] {
-					_ = s.repo.DeleteGroup(ctx, g.ID)
-				}
-			}
-		}
-		inTagIDs := make(map[string]bool, len(incoming.Tags))
-		for _, t := range incoming.Tags {
-			inTagIDs[t.ID] = true
-		}
-		if curTags, err := s.repo.ListTags(ctx, "all"); err == nil {
-			for _, t := range curTags {
-				if !inTagIDs[t.ID] {
-					_ = s.repo.DeleteTag(ctx, t.ID)
-				}
-			}
-		}
-		inWkIDs := make(map[string]bool, len(incoming.WakeupTasks))
-		for _, w := range incoming.WakeupTasks {
-			inWkIDs[w.ID] = true
-		}
-		if curWks, err := s.repo.ListWakeupTasks(ctx, "all"); err == nil {
-			for _, w := range curWks {
-				if !inWkIDs[w.ID] {
-					_ = s.repo.DeleteWakeupTask(ctx, w.ID)
-				}
+func (s *Service) pruneGroupsTagsWakeupsForReplace(ctx context.Context, incoming spi.PortableBundleV2) {
+	inGroupIDs := idSetFromSlice(incoming.Groups, func(g spi.AccountGroup) string { return g.ID })
+	if curGroups, err := s.repo.ListGroups(ctx, "all"); err == nil {
+		for _, g := range curGroups {
+			if !inGroupIDs[g.ID] {
+				_ = s.repo.DeleteGroup(ctx, g.ID)
 			}
 		}
 	}
+	inTagIDs := idSetFromSlice(incoming.Tags, func(t spi.AccountTag) string { return t.ID })
+	if curTags, err := s.repo.ListTags(ctx, "all"); err == nil {
+		for _, t := range curTags {
+			if !inTagIDs[t.ID] {
+				_ = s.repo.DeleteTag(ctx, t.ID)
+			}
+		}
+	}
+	inWkIDs := idSetFromSlice(incoming.WakeupTasks, func(w spi.WakeupTask) string { return w.ID })
+	if curWks, err := s.repo.ListWakeupTasks(ctx, "all"); err == nil {
+		for _, w := range curWks {
+			if !inWkIDs[w.ID] {
+				_ = s.repo.DeleteWakeupTask(ctx, w.ID)
+			}
+		}
+	}
+}
 
-	for _, g := range incoming.Groups {
-		_, _ = s.repo.UpsertGroup(ctx, g.Platform, g.ID, g.Name)
-	}
-	for _, t := range incoming.Tags {
-		_, _ = s.repo.UpsertTag(ctx, t.Platform, t.ID, t.Name)
-	}
-	commands := make([]spi.UpsertAccountCmd, 0, len(incoming.Accounts))
-	for _, pa := range incoming.Accounts {
+func (s *Service) applySyncedAccounts(ctx context.Context, incomingAccounts []spi.PortableAccount, mode string, touched map[string]bool) error {
+	commands := make([]spi.UpsertAccountCmd, 0, len(incomingAccounts))
+	for _, pa := range incomingAccounts {
 		cmd := syncedAccountCommand(pa)
 		if len(pa.Credentials) > 0 && string(pa.Credentials) != "null" {
 			sealed, err := s.env.SealSecret(string(pa.Credentials))
@@ -553,21 +562,6 @@ func (s *Service) ApplySyncBundle(ctx context.Context, incoming spi.PortableBund
 			return fmt.Errorf("恢复账号失败: %w", err)
 		}
 		touched[cmd.Platform] = true
-	}
-	for _, wk := range incoming.WakeupTasks {
-		_ = s.repo.SaveWakeupTask(ctx, wk)
-		if wk.Platform != "" {
-			touched[wk.Platform] = true
-		}
-	}
-	s.applyInfraSyncBundle(ctx, incoming, mode, touched)
-	if incoming.GlobalSettings != nil {
-		if host, ok := s.host.(interface{ QuotaStrategiesRestored(context.Context) }); ok {
-			host.QuotaStrategiesRestored(ctx)
-		}
-	}
-	for p := range touched {
-		s.host.NotifyPlatformChanged(p)
 	}
 	return nil
 }

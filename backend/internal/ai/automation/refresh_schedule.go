@@ -206,7 +206,7 @@ func (c *Coordinator) refreshBackgroundPool(ctx context.Context, plug spi.Platfo
 			targets = append(targets, target)
 		}
 	}
-	c.runRefreshTargetsSync(ctx, "", "background", targets, false, true)
+	c.RunRefreshTargetsSync(ctx, "", "background", targets, false, true)
 }
 
 func (c *Coordinator) automaticRefreshTarget(ctx context.Context, plug spi.PlatformPlugin, account spi.StoredAccount, now time.Time) (RefreshTarget, bool) {

@@ -72,21 +72,34 @@ func (m *OAuthWebViewManager) OpenOAuthWindow(req contract.OAuthWebViewRequest) 
 	if err != nil {
 		return err
 	}
-
 	m.CloseOAuthWindow(loginID)
 
 	m.mu.Lock()
-	if m.headlessSim {
-		m.mu.Unlock()
+	headless := m.headlessSim
+	m.mu.Unlock()
+	if headless {
 		return nil
 	}
+
+	opts, title := buildOAuthWindowOptions(req)
+	win := mygo.NewWindow(opts)
+	registerActiveDesktopWindow(win)
+	m.wireOAuthWindowEvents(win, loginID, authURL, title, schemes, req)
+
+	m.mu.Lock()
+	m.windows[loginID] = win
 	m.mu.Unlock()
 
-	width := req.Width
+	win.Show()
+	win.Focus()
+	return nil
+}
+
+func buildOAuthWindowOptions(req contract.OAuthWebViewRequest) (mygo.WindowOptions, string) {
+	width, height := req.Width, req.Height
 	if width <= 0 {
 		width = 520
 	}
-	height := req.Height
 	if height <= 0 {
 		height = 740
 	}
@@ -94,31 +107,32 @@ func (m *OAuthWebViewManager) OpenOAuthWindow(req contract.OAuthWebViewRequest) 
 	if title == "" {
 		title = "授权登录"
 	}
-
 	var sess *mygo.Session
 	if req.Incognito {
 		sess = mygo.NewEphemeralSession()
 	}
-
-	win := mygo.NewWindow(mygo.WindowOptions{
+	return mygo.WindowOptions{
 		Title:           title,
 		Width:           width,
 		Height:          height,
 		MinWidth:        420,
 		MinHeight:       540,
 		BackgroundColor: "light-dark(#f7f8fc, #0e121b)",
-		Page: mygo.PageOptions{
-			Session: sess,
-		},
-	})
-	registerActiveDesktopWindow(win)
+		Page:            mygo.PageOptions{Session: sess},
+	}, title
+}
 
+func (m *OAuthWebViewManager) wireOAuthWindowEvents(
+	win *mygo.Window,
+	loginID, authURL, title string,
+	schemes map[string]struct{},
+	req contract.OAuthWebViewRequest,
+) {
 	var (
 		interceptOnce sync.Once
 		interceptedMu sync.Mutex
 		intercepted   bool
 	)
-
 	handleIntercept := func(cbURL string) {
 		interceptOnce.Do(func() {
 			interceptedMu.Lock()
@@ -130,13 +144,9 @@ func (m *OAuthWebViewManager) OpenOAuthWindow(req contract.OAuthWebViewRequest) 
 			m.CloseOAuthWindow(loginID)
 		})
 	}
-
 	if pg := win.Page(); pg != nil {
 		pg.OnWillNavigate(func(e *mygo.NavigateEvent) {
-			if e == nil {
-				return
-			}
-			if matchOAuthCallbackScheme(e.URL, schemes) {
+			if e != nil && matchOAuthCallbackScheme(e.URL, schemes) {
 				e.PreventDefault()
 				handleIntercept(e.URL)
 			}
@@ -146,31 +156,19 @@ func (m *OAuthWebViewManager) OpenOAuthWindow(req contract.OAuthWebViewRequest) 
 				handleIntercept(openReq.URL)
 				return nil
 			}
-			u, uErr := url.Parse(strings.TrimSpace(openReq.URL))
-			if uErr == nil && u != nil {
-				sc := strings.ToLower(strings.TrimSpace(u.Scheme))
-				if sc == "http" || sc == "https" {
-					return &mygo.WindowOptions{
-						Title:     title,
-						Width:     500,
-						Height:    680,
-						MinWidth:  400,
-						MinHeight: 500,
-					}
-				}
+			if isHTTPOrHTTPSURL(openReq.URL) {
+				return &mygo.WindowOptions{Title: title, Width: 500, Height: 680, MinWidth: 400, MinHeight: 500}
 			}
 			return nil
 		})
 		_ = pg.LoadURL(authURL)
 	}
-
 	win.OnClosed(func() {
 		m.mu.Lock()
 		if cur, ok := m.windows[loginID]; ok && cur == win {
 			delete(m.windows, loginID)
 		}
 		m.mu.Unlock()
-
 		interceptedMu.Lock()
 		wasIntercepted := intercepted
 		interceptedMu.Unlock()
@@ -178,14 +176,15 @@ func (m *OAuthWebViewManager) OpenOAuthWindow(req contract.OAuthWebViewRequest) 
 			go req.OnClosed()
 		}
 	})
+}
 
-	m.mu.Lock()
-	m.windows[loginID] = win
-	m.mu.Unlock()
-
-	win.Show()
-	win.Focus()
-	return nil
+func isHTTPOrHTTPSURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u == nil {
+		return false
+	}
+	sc := strings.ToLower(strings.TrimSpace(u.Scheme))
+	return sc == "http" || sc == "https"
 }
 
 func (m *OAuthWebViewManager) CloseOAuthWindow(loginID string) {

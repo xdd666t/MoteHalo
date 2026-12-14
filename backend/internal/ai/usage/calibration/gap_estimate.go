@@ -1,0 +1,419 @@
+package calibration
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"mote/backend/internal/ai/spi"
+)
+
+type cleanSummaryMetrics struct {
+	delta             float64
+	cost              float64
+	reqs              int
+	segCount          int
+	usedWholeFallback bool
+	hasCurClean       bool
+}
+
+type regimeShiftResult struct {
+	shiftKind      string
+	shiftPct       float64
+	baselineBefore float64
+	effHistCost    float64
+	effHistDelta   float64
+}
+
+type predictedBudgetResult struct {
+	predicted      float64
+	source         string
+	confidence     string
+	tierPoolSource bool
+	ratioHintSrc   string
+	totalEmpCost   float64
+	totalEmpDelta  float64
+	totalEmpReqs   int
+	cycleCount     int
+}
+
+// computeEstimateLocked 执行统一的多周期累积统计校准、物理不对称防污染过滤、双层跨机拼合与官方暗改检测。
+func (c *QuotaCalibrator) computeEstimateLocked(
+	in QuotaBucketInput, scopedID string, cycleStartMs, nowMs int64,
+	cur quotaCheckpoint, history []quotaCheckpoint, remoteGapLocked bool,
+	syncedOtherUsd float64, syncedDevCount int, allowWrite bool,
+) (spi.BucketEstimate, bool, []GapSegment) {
+	prior := in.PriorBudgetUsd
+	if prior <= 0 {
+		prior = 50.0
+	}
+	hist := c.aggregateHistoryCyclesLocked(scopedID, in.HistoryID, in.PricingMode, in.ResetTimeMs)
+	refBudget, hasEmpRef := c.resolveEmpiricalRefLocked(in, scopedID, hist, prior)
+
+	frac := clamp01(in.RemainingFraction)
+	delta := 1.0 - frac
+	pts := trimPostResetCheckpoints(mergeTimelineCheckpoints(history, in.ExtraCheckpoints, cur, cycleStartMs))
+	hasFullStart := len(pts) > 0 && pts[0].Fraction >= 0.995
+	finePrec := hasFinePrecision(pts)
+	minStepFrac, minEmpDelta := 0.005, 0.03
+	if finePrec {
+		minStepFrac, minEmpDelta = 0.002, 0.02
+	}
+
+	startedRemotely := in.FirstLocalEventMs > 0 && cycleStartMs > 0 && in.FirstLocalEventMs-cycleStartMs > remoteStartToleranceMs
+	hasRemoteGap := remoteGapLocked ||
+		(!hasFullStart && len(pts) > 0 && pts[0].Fraction < 0.995 && pts[0].ObservedRequests == 0 && syncedOtherUsd <= 0) ||
+		(startedRemotely && syncedOtherUsd <= 0 && delta >= 0.01)
+
+	var cleanSegs []cleanCalibSeg
+	var gapSegs []GapSegment
+	if delta > 0 && len(pts) >= 2 {
+		var segRemote bool
+		cleanSegs, gapSegs, segRemote = extractCleanCalibrationSegments(pts, minStepFrac, refBudget, prior, hasEmpRef)
+		hasRemoteGap = hasRemoteGap || segRemote
+	}
+
+	clean := summarizeCleanSegments(cleanSegs, cur, in, delta, minEmpDelta, refBudget, syncedOtherUsd, hasFullStart, startedRemotely, &hasRemoteGap)
+	clean.hasCurClean = isCurrentCleanUsable(clean, minEmpDelta, hist.weightDelta)
+
+	shift := detectRegimeShift(clean, hist)
+	budget := c.resolvePredictedBudgetLocked(in, clean, hist, shift, prior, refBudget, hasFullStart, finePrec)
+
+	predictedRounded := round2(budget.predicted)
+	estGapUsd, gapFrac, estTotalUsd := computeObservedGap(cur.ObservedCost+syncedOtherUsd, delta, predictedRounded, budget.source, &hasRemoteGap)
+
+	if allowWrite && clean.hasCurClean && (budget.confidence == "high" || budget.confidence == "medium") {
+		c.persistCalibrationResultLocked(in, scopedID, cycleStartMs, nowMs, cur, syncedOtherUsd, estGapUsd, hasRemoteGap, clean, shift, budget, predictedRounded)
+	}
+
+	return buildBucketEstimateResult(in, frac, cycleStartMs, nowMs, cur, syncedOtherUsd, syncedDevCount, estGapUsd, gapFrac, estTotalUsd, hasRemoteGap, clean, budget, predictedRounded), hasRemoteGap, gapSegs
+}
+
+func summarizeCleanSegments(
+	cleanSegs []cleanCalibSeg,
+	cur quotaCheckpoint,
+	in QuotaBucketInput,
+	delta, minEmpDelta, refBudget, syncedOtherUsd float64,
+	hasFullStart, startedRemotely bool,
+	hasRemoteGap *bool,
+) cleanSummaryMetrics {
+	var segDelta, segCost float64
+	segReqs := 0
+	for _, s := range cleanSegs {
+		segDelta += s.dFrac
+		segCost += s.dCost
+		segReqs += s.dReqs
+	}
+	res := cleanSummaryMetrics{
+		delta:    segDelta,
+		cost:     segCost,
+		reqs:     segReqs,
+		segCount: len(cleanSegs),
+	}
+
+	combinedCost := cur.ObservedCost + syncedOtherUsd
+	wholeEligible := delta >= 0.01 && cur.ObservedRequests >= 3 && cur.ObservedTokens > 0 && cur.UnpricedRequests == 0 && !in.HistoryTruncated && combinedCost > 0
+	if !wholeEligible {
+		return res
+	}
+	admitWhole := evaluateWholeCycleAdmission(delta, combinedCost, segDelta, segCost, minEmpDelta, refBudget, syncedOtherUsd, cur.ObservedRequests, hasFullStart, startedRemotely, hasRemoteGap)
+	if admitWhole && delta > res.delta+0.005 {
+		res.delta = delta
+		res.cost = combinedCost
+		res.reqs = cur.ObservedRequests
+		if res.segCount == 0 {
+			res.segCount = 1
+		}
+		res.usedWholeFallback = !hasFullStart && segDelta < minEmpDelta
+	}
+	return res
+}
+
+func evaluateWholeCycleAdmission(
+	delta, combinedCost, segDelta, segCost, minEmpDelta, refBudget, syncedOtherUsd float64,
+	obsReqs int,
+	hasFullStart, startedRemotely bool,
+	hasRemoteGap *bool,
+) bool {
+	rawWhole := combinedCost / delta
+	if !*hasRemoteGap && (hasFullStart || (!startedRemotely && syncedOtherUsd == 0)) {
+		lowFactor := asymmetricLowFactor
+		if !hasFullStart {
+			lowFactor = wholeCycleLowFactor
+		}
+		wholeHigh := outlierHighFactor
+		if delta >= 0.05 && obsReqs >= 6 {
+			wholeHigh = sanityMaxFactor
+		}
+		if segDelta >= minEmpDelta && segCost > 0 {
+			segImplied := segCost / segDelta
+			if rawWhole >= segImplied*0.75 && rawWhole <= segImplied*1.35 {
+				return true
+			}
+			if rawWhole < segImplied*0.75 {
+				*hasRemoteGap = true
+			}
+			return false
+		}
+		if delta >= 0.03 && rawWhole < refBudget*lowFactor {
+			*hasRemoteGap = true
+			return false
+		}
+		return rawWhole <= refBudget*wholeHigh
+	}
+	if syncedOtherUsd > 0 && segDelta >= minEmpDelta && segCost > 0 {
+		segImplied := segCost / segDelta
+		return rawWhole >= segImplied*0.75 && rawWhole <= segImplied*1.35
+	}
+	return false
+}
+
+func isCurrentCleanUsable(clean cleanSummaryMetrics, minEmpDelta, histWeightDelta float64) bool {
+	if clean.reqs < 3 || clean.cost <= 0 {
+		return false
+	}
+	if clean.delta >= minEmpDelta {
+		return true
+	}
+	return histWeightDelta >= 0.05 && clean.delta >= 0.01
+}
+
+func detectRegimeShift(clean cleanSummaryMetrics, hist histAggregate) regimeShiftResult {
+	res := regimeShiftResult{
+		baselineBefore: hist.baselineUsd,
+		effHistCost:    hist.weightCost,
+		effHistDelta:   hist.weightDelta,
+	}
+	if !clean.hasCurClean || hist.baselineUsd <= 0 || hist.weightDelta < 0.15 {
+		return res
+	}
+	curImplied := clean.cost / clean.delta
+	relDiff := (curImplied - hist.baselineUsd) / hist.baselineUsd
+	singleShift := clean.delta >= singleCycleShiftDeltaMin && clean.reqs >= singleCycleShiftReqsMin && math.Abs(relDiff) > singleCycleShiftRatio
+	twoCycleShift := false
+	if !singleShift && clean.delta >= twoCycleShiftDeltaMin && clean.reqs >= twoCycleShiftReqsMin &&
+		hist.latestPrev != nil && hist.latestPrev.CleanDeltaFrac >= twoCycleShiftDeltaMin && hist.olderBaseline > 0 {
+		prevRel := (hist.latestPrev.ImpliedBudgetUsd - hist.olderBaseline) / hist.olderBaseline
+		curVsOld := (curImplied - hist.olderBaseline) / hist.olderBaseline
+		if math.Abs(prevRel) > twoCycleShiftRatio && math.Abs(curVsOld) > twoCycleShiftRatio &&
+			((prevRel > 0 && curVsOld > 0) || (prevRel < 0 && curVsOld < 0)) {
+			twoCycleShift = true
+			res.baselineBefore = hist.olderBaseline
+			relDiff = curVsOld
+		}
+	}
+	if singleShift || twoCycleShift {
+		if relDiff < 0 {
+			res.shiftKind = "shrink"
+		} else {
+			res.shiftKind = "expand"
+		}
+		res.shiftPct = math.Round(relDiff*1000) / 10
+		res.effHistCost *= postShiftDecayFactor
+		res.effHistDelta *= postShiftDecayFactor
+	}
+	return res
+}
+
+func (c *QuotaCalibrator) resolvePredictedBudgetLocked(
+	in QuotaBucketInput,
+	clean cleanSummaryMetrics,
+	hist histAggregate,
+	shift regimeShiftResult,
+	prior, refBudget float64,
+	hasFullStart, finePrec bool,
+) predictedBudgetResult {
+	res := predictedBudgetResult{
+		predicted:     prior,
+		source:        "prior",
+		confidence:    "prior",
+		totalEmpCost:  shift.effHistCost,
+		totalEmpDelta: shift.effHistDelta,
+		totalEmpReqs:  hist.totalReqs,
+		cycleCount:    hist.cycleCount,
+	}
+	if clean.hasCurClean {
+		res.totalEmpCost += clean.cost
+		res.totalEmpDelta += clean.delta
+		res.totalEmpReqs += clean.reqs
+		res.cycleCount++
+	}
+	loSanity, hiSanity := prior*sanityMinFactor, prior*sanityMaxFactor
+	if res.totalEmpDelta >= 0.25 && res.totalEmpReqs >= 15 {
+		loSanity, hiSanity = prior*strongSanityMinFactor, prior*strongSanityMaxFactor
+	}
+
+	if clean.hasCurClean {
+		rawEmp := res.totalEmpCost / res.totalEmpDelta
+		estUsd := rawEmp
+		if shift.effHistDelta < 0.03 {
+			k0 := coarseShrinkageK
+			if finePrec {
+				k0 = fineShrinkageK
+			}
+			effK := k0 / (1.0 + math.Pow(res.totalEmpDelta/decoupleScaleDelta, 2))
+			w := res.totalEmpDelta / (res.totalEmpDelta + effK)
+			estUsd = w*rawEmp + (1.0-w)*refBudget
+		}
+		res.predicted = math.Max(loSanity, math.Min(hiSanity, estUsd))
+		res.source = "calibrated"
+		res.confidence = classifyCalibratedConfidence(clean.usedWholeFallback, hasFullStart, hist.cycleCount, res.totalEmpDelta, res.totalEmpReqs)
+		return res
+	}
+	if hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
+		res.predicted = math.Max(loSanity, math.Min(hiSanity, hist.baselineUsd))
+		res.source = "ewma"
+		res.confidence = classifyEWMAConfidence(hist.weightDelta)
+		return res
+	}
+	if in.CrossCheckBudgetUsd > 0 {
+		res.predicted = math.Max(loSanity, math.Min(hiSanity, in.CrossCheckBudgetUsd))
+		res.source = "cross_window"
+		res.confidence = "medium"
+		res.ratioHintSrc = spi.NonEmptyOr(in.CrossCheckSource, "pair_ratio")
+		return res
+	}
+	if tmem, ok := c.lookupTierMemoryLocked(scopedTierPoolKey(in), in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
+		res.predicted = math.Max(loSanity, math.Min(hiSanity, tmem.BudgetUsd))
+		res.source = "tier_pool"
+		res.confidence = "medium"
+		res.tierPoolSource = true
+	}
+	return res
+}
+
+func classifyCalibratedConfidence(usedWholeFallback, hasFullStart bool, histCycles int, totalDelta float64, totalReqs int) string {
+	switch {
+	case usedWholeFallback && !hasFullStart && histCycles == 0:
+		return "low"
+	case totalDelta >= 0.15 && totalReqs >= 12:
+		return "high"
+	case totalDelta >= 0.05 && totalReqs >= 6:
+		return "medium"
+	default:
+		return "low"
+	}
+}
+
+func classifyEWMAConfidence(weightDelta float64) string {
+	switch {
+	case weightDelta >= 0.20:
+		return "high"
+	case weightDelta >= 0.06:
+		return "medium"
+	default:
+		return "low"
+	}
+}
+
+func computeObservedGap(knownObserved, delta, predictedRounded float64, source string, hasRemoteGap *bool) (estGapUsd, gapFrac, estTotalUsd float64) {
+	if source != "prior" && delta >= 0.01 && predictedRounded > 0 {
+		impliedUsedUsd := predictedRounded * delta
+		deadband := math.Max(gapDeadbandMinUsd, predictedRounded*gapDeadbandRatio)
+		if impliedUsedUsd-knownObserved > deadband {
+			estGapUsd = round2(impliedUsedUsd - knownObserved)
+			gapFrac = round4(clamp01(estGapUsd / predictedRounded))
+			*hasRemoteGap = true
+		}
+	} else if delta >= 0.01 && knownObserved <= 0 {
+		*hasRemoteGap = true
+	}
+	estTotalUsd = round2(knownObserved + estGapUsd)
+	return estGapUsd, gapFrac, estTotalUsd
+}
+
+func (c *QuotaCalibrator) persistCalibrationResultLocked(
+	in QuotaBucketInput,
+	scopedID string,
+	cycleStartMs, nowMs int64,
+	cur quotaCheckpoint,
+	syncedOtherUsd, estGapUsd float64,
+	hasRemoteGap bool,
+	clean cleanSummaryMetrics,
+	shift regimeShiftResult,
+	budget predictedBudgetResult,
+	predictedRounded float64,
+) {
+	curImplied := round2(clean.cost / clean.delta)
+	if in.ResetTimeMs > 0 {
+		recShiftPct := shift.shiftPct
+		if shift.shiftKind == "" && shift.baselineBefore > 0 {
+			recShiftPct = math.Round((curImplied-shift.baselineBefore)/shift.baselineBefore*1000) / 10
+		}
+		c.upsertCycleLedgerDirectLocked(scopedID, cycleLedgerRecord{
+			HistoryID: scopedID, Platform: strings.ToLower(strings.TrimSpace(in.Platform)),
+			AccountKey: strings.ToLower(strings.TrimSpace(in.AccountKey)), BucketKey: in.BucketKey,
+			PoolKey: in.PoolKey, Period: in.Period, Label: in.Label,
+			Tier: normalizeTierTag(in.Tier), PricingMode: normalizePricingTag(in.PricingMode),
+			CycleStartMs: cycleStartMs, ResetTimeMs: in.ResetTimeMs,
+			CleanCostUsd: round2(clean.cost), CleanDeltaFrac: round4(clean.delta),
+			CleanRequests: clean.reqs, CleanSegments: clean.segCount,
+			ImpliedBudgetUsd: curImplied, FinalBudgetUsd: predictedRounded,
+			BaselineBeforeUsd: round2(shift.baselineBefore), ShiftKind: shift.shiftKind, ShiftPct: recShiftPct,
+			Confidence: budget.confidence, HasRemoteGap: hasRemoteGap,
+			ObservedLocalUsd: round2(cur.ObservedCost), SyncedOtherUsd: round2(syncedOtherUsd),
+			EstimatedGapUsd: estGapUsd, UpdatedAt: nowMs,
+		})
+	}
+	c.memories[scopedID] = calibratedMemory{
+		BudgetUsd: predictedRounded, UpdatedAt: nowMs, Confidence: budget.confidence,
+		SampleWeight: round4(math.Min(6.0, budget.totalEmpDelta)), CleanCostUsd: round2(budget.totalEmpCost),
+		CleanDeltaFrac: round4(budget.totalEmpDelta), CleanRequests: budget.totalEmpReqs,
+		CycleCount: max(1, budget.cycleCount), Tier: normalizeTierTag(in.Tier),
+		PricingMode: normalizePricingTag(in.PricingMode), AccountKey: strings.ToLower(strings.TrimSpace(in.AccountKey)),
+	}
+	if tk := scopedTierPoolKey(in); tk != "" && c.tierMemories != nil {
+		c.updateTierPoolMemoryLocked(tk, predictedRounded, clean.delta, clean.reqs, budget.confidence, normalizeTierTag(in.Tier), normalizePricingTag(in.PricingMode), nowMs)
+	}
+	if (shift.shiftKind == "shrink" || shift.shiftKind == "expand") && !strings.EqualFold(in.Period, "5h") && in.ResetTimeMs > 0 {
+		actionText := "缩水"
+		if shift.shiftKind == "expand" {
+			actionText = "扩容"
+		}
+		c.upsertOfficialShiftLocked(spi.OfficialQuotaShiftEvent{
+			ID: fmt.Sprintf("shift|%s|%d", scopedID, in.ResetTimeMs),
+			Platform: strings.ToLower(strings.TrimSpace(in.Platform)), AccountKey: strings.ToLower(strings.TrimSpace(in.AccountKey)),
+			BucketKey: in.BucketKey, PoolKey: in.PoolKey, Label: in.Label,
+			Tier: normalizeTierTag(in.Tier), PricingMode: normalizePricingTag(in.PricingMode),
+			CycleStartMs: cycleStartMs, ResetTimeMs: in.ResetTimeMs, DetectedAtMs: nowMs,
+			Kind: shift.shiftKind, BaselineBeforeUsd: round2(shift.baselineBefore), NewBudgetUsd: curImplied,
+			ShiftPct: shift.shiftPct, CleanDeltaFrac: round4(clean.delta), CleanRequests: clean.reqs,
+			Evidence: fmt.Sprintf("同套餐实测疑似%s（纯净覆盖 %.1f%% · %d 次请求）", actionText, clean.delta*100.0, clean.reqs),
+		})
+	}
+}
+
+func buildBucketEstimateResult(
+	in QuotaBucketInput,
+	frac float64,
+	cycleStartMs, nowMs int64,
+	cur quotaCheckpoint,
+	syncedOtherUsd float64,
+	syncedDevCount int,
+	estGapUsd, gapFrac, estTotalUsd float64,
+	hasRemoteGap bool,
+	clean cleanSummaryMetrics,
+	budget predictedBudgetResult,
+	predictedRounded float64,
+) spi.BucketEstimate {
+	var expectedPace *float64
+	if in.WindowMs > 0 && in.ResetTimeMs > nowMs {
+		remRatio := clamp01(float64(in.ResetTimeMs-nowMs) / float64(in.WindowMs))
+		v := math.Round(remRatio*1000) / 10
+		expectedPace = &v
+	}
+	return spi.BucketEstimate{
+		BucketKey: in.BucketKey, PoolKey: in.PoolKey, Period: in.Period, Label: in.Label,
+		RemainingFraction: frac, CycleStartMs: cycleStartMs, ResetTimeMs: in.ResetTimeMs,
+		PredictedTotalUsd: predictedRounded, RemainingUsd: round2(predictedRounded * frac),
+		ObservedCostUsd: round4(cur.ObservedCost), SyncedOtherCostUsd: round2(syncedOtherUsd),
+		SyncedDeviceCount: syncedDevCount, EstimatedGapCostUsd: estGapUsd, EstimatedTotalCostUsd: estTotalUsd,
+		GapFraction: gapFrac, ObservedTokens: cur.ObservedTokens, ObservedRequests: cur.ObservedRequests,
+		CleanDeltaFraction: round4(clean.delta), CleanSegmentCount: clean.segCount,
+		CleanObservedCostUsd: round2(clean.cost), CleanRequests: clean.reqs,
+		TotalCleanDeltaFrac: round4(budget.totalEmpDelta), CalibratedCycleCount: budget.cycleCount,
+		RatioHintSource: budget.ratioHintSrc, Confidence: budget.confidence,
+		Source: budget.source, TierPoolSource: budget.tierPoolSource,
+		HasRemoteGap: hasRemoteGap, ExpectedPacePct: expectedPace,
+	}
+}

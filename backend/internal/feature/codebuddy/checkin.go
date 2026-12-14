@@ -10,6 +10,7 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/codebuddy/wxide"
 )
 
 type checkinScheduleState struct {
@@ -38,26 +39,7 @@ func (p *Plugin) fetchCheckinStatus(ctx context.Context, pl Payload, accessToken
 			return CheckinInfo{}, err
 		}
 	}
-	data, _ := body["data"].(map[string]any)
-	checked, _ := hostenv.ParseJSONBool(data, "today_checked_in", "todayCheckedIn")
-	active := true
-	if a, hasA := hostenv.ParseJSONBool(data, "active", "Active"); hasA {
-		active = a
-	}
-	streak, _ := hostenv.JSONInt64Field(data, "streak_days", "streakDays")
-	daily, _ := hostenv.JSONInt64Field(data, "daily_credit", "dailyCredit")
-	today, _ := hostenv.JSONInt64Field(data, "today_credit", "todayCredit")
-	nextDay, _ := hostenv.JSONInt64Field(data, "next_streak_day", "nextStreakDay")
-	bonus, _ := hostenv.JSONInt64Field(data, "streak_bonus_credit", "streakBonusCredit")
-	return CheckinInfo{
-		CheckedInToday:    checked,
-		Active:            active,
-		StreakDays:        streak,
-		DailyCredit:       daily,
-		TodayCredit:       today,
-		NextStreakDay:     nextDay,
-		StreakBonusCredit: bonus,
-	}, nil
+	return wxide.ParseCheckinStatus(body), nil
 }
 
 func (p *Plugin) GetCheckinStatus(ctx context.Context, acc spi.StoredAccount) (spi.CheckinState, error) {

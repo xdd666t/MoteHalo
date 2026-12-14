@@ -9,7 +9,7 @@
  *   4. 类型逃逸拦截：`as unknown as` 计数、`as any` 位置、`@ts-ignore/@ts-nocheck/@ts-expect-error` 注释指令
  *   5. 文件级运行时循环依赖检测（Tarjan SCC + 最短环路重建，自动忽略纯 import/export type）
  *
- * 输出 JSON 到 stdout，供 `mote-cli arch check` / `arch tighten-ratchet` / `arch audit` 消费。
+ * 输出 JSON 到 stdout，供 `mote-cli arch check` 与 `arch audit` 消费。
  */
 
 import fs from "node:fs";

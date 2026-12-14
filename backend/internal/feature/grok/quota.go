@@ -297,33 +297,78 @@ func isActiveGrokSub(sub map[string]any) bool {
 }
 
 func parseGrokQuota(billing, subscriptions, cliUser, taskUsage map[string]any) Quota {
-	cfg := billing
+	cfg, period, userNode := extractGrokQuotaNodes(billing, cliUser)
+	sub := firstActiveGrokSub(userNode, subscriptions, billing, cfg)
+	tier := resolveGrokQuotaTier(userNode, sub, billing, cfg)
+	unified, unifiedPtr, onDemandPtr := resolveGrokBillingFlags(billing, cfg)
+	usedPct, hasRawPctKey := extractRawGrokUsedPct(cfg)
+	weeklyUsed, weeklyTotal, usedPct := resolveGrokWeeklyUsage(billing, cfg, unified, usedPct)
+	legacyTotal := jsonCents(cfg["monthlyLimit"])
+	legacyUsed := jsonCents(cfg["used"])
+	if usedPct == nil && !unified && legacyUsed != nil && legacyTotal != nil && *legacyTotal > 0 {
+		p := math.Min(100, math.Max(0, (*legacyUsed / *legacyTotal)*100.0))
+		usedPct = &p
+	}
+	periodType, periodStartMs, periodEndMs, usedPct := resolveGrokPeriodWindow(cfg, period, legacyTotal, hasRawPctKey, usedPct)
+
+	q := Quota{
+		Plan:                 normalizeGrokPlan(tier, AuthModeOAuth),
+		SubscriptionStatus:   hostenv.FirstString(sub, "status"),
+		IsUnifiedBillingUser: unifiedPtr,
+		OnDemandEnabled:      onDemandPtr,
+		PeriodType:           periodType,
+		PeriodStartMs:        periodStartMs,
+		PeriodEndMs:          periodEndMs,
+		UsedPercent:          usedPct,
+		WeeklyUsed:           weeklyUsed,
+		WeeklyTotal:          weeklyTotal,
+		OnDemandUsedCents:    jsonCents(cfg["onDemandUsed"]),
+		OnDemandCapCents:     jsonCents(cfg["onDemandCap"]),
+		PrepaidBalanceCents:  jsonCents(cfg["prepaidBalance"]),
+		Products:             extractGrokProductUsages(billing, cfg),
+		UpdatedAt:            time.Now().UnixMilli(),
+	}
+	if taskUsage != nil {
+		q.FrequentUsage = nestedNum(taskUsage, "frequentUsage")
+		q.FrequentLimit = nestedNum(taskUsage, "frequentLimit")
+		q.OccasionalUsage = nestedNum(taskUsage, "occasionalUsage")
+		q.OccasionalLimit = nestedNum(taskUsage, "occasionalLimit")
+	}
+	if usedPct != nil {
+		q.HasUsage = true
+		q.RemainingPercent = hostenv.ClampQuotaInt(int(math.Round(100.0 - *usedPct)))
+	}
+	return q
+}
+
+func extractGrokQuotaNodes(billing, cliUser map[string]any) (cfg, period, userNode map[string]any) {
+	cfg = billing
 	if c, ok := billing["config"].(map[string]any); ok {
 		cfg = c
 	}
-	period, _ := cfg["currentPeriod"].(map[string]any)
+	period, _ = cfg["currentPeriod"].(map[string]any)
 	if period == nil {
 		period, _ = cfg["current_period"].(map[string]any)
 	}
-	userNode := cliUser
+	userNode = cliUser
 	if cliUser != nil {
 		if u, ok := cliUser["user"].(map[string]any); ok {
 			userNode = u
 		}
 	}
+	return cfg, period, userNode
+}
 
-	sub := activeSubscription(userNode)
-	if sub == nil {
-		sub = activeSubscription(subscriptions)
+func firstActiveGrokSub(nodes ...map[string]any) map[string]any {
+	for _, n := range nodes {
+		if sub := activeSubscription(n); sub != nil {
+			return sub
+		}
 	}
-	if sub == nil {
-		sub = activeSubscription(billing)
-	}
-	if sub == nil {
-		sub = activeSubscription(cfg)
-	}
+	return nil
+}
 
-	tier := ""
+func resolveGrokQuotaTier(userNode, sub, billing, cfg map[string]any) string {
 	tierSources := []map[string]any{userNode}
 	if isActiveGrokSub(sub) {
 		tierSources = append(tierSources, sub, billing, cfg)
@@ -333,41 +378,44 @@ func parseGrokQuota(billing, subscriptions, cliUser, taskUsage map[string]any) Q
 	for _, m := range tierSources {
 		if m != nil {
 			if t := hostenv.FirstString(m, "subscriptionTier", "subscription_tier", "tier"); t != "" {
-				tier = t
-				break
+				return t
 			}
 		}
 	}
+	return ""
+}
 
-	var unifiedPtr *bool
+func resolveGrokBillingFlags(billing, cfg map[string]any) (bool, *bool, *bool) {
+	var unifiedPtr, onDemandPtr *bool
 	unified := false
 	if v, ok := cfg["isUnifiedBillingUser"].(bool); ok {
 		unified = v
 		unifiedPtr = &v
 	}
-	var onDemandPtr *bool
 	if v, ok := billing["onDemandEnabled"].(bool); ok {
 		onDemandPtr = &v
 	} else if v, ok := billing["on_demand_enabled"].(bool); ok {
 		onDemandPtr = &v
 	}
+	return unified, unifiedPtr, onDemandPtr
+}
 
-	var usedPct *float64
-	hasRawPctKey := false
-	if rawPct, ok := cfg["creditUsagePercent"]; ok && rawPct != nil {
-		hasRawPctKey = true
+func extractRawGrokUsedPct(cfg map[string]any) (*float64, bool) {
+	for _, key := range []string{"creditUsagePercent", "credit_usage_percent"} {
+		rawPct, ok := cfg[key]
+		if !ok || rawPct == nil {
+			continue
+		}
 		if f, fOk := jsonNumber(rawPct); fOk {
 			clamped := math.Min(100, math.Max(0, f))
-			usedPct = &clamped
+			return &clamped, true
 		}
-	} else if rawPct, ok := cfg["credit_usage_percent"]; ok && rawPct != nil {
-		hasRawPctKey = true
-		if f, fOk := jsonNumber(rawPct); fOk {
-			clamped := math.Min(100, math.Max(0, f))
-			usedPct = &clamped
-		}
+		return nil, true
 	}
+	return nil, false
+}
 
+func resolveGrokWeeklyUsage(billing, cfg map[string]any, unified bool, usedPct *float64) (*float64, *float64, *float64) {
 	var weeklyUsed, weeklyTotal *float64
 	sources := []any{cfg["sharedPool"], cfg["weeklyCredits"], cfg["subscriptionCredits"], cfg["includedCredits"]}
 	if !unified {
@@ -386,14 +434,10 @@ func parseGrokQuota(billing, subscriptions, cliUser, taskUsage map[string]any) Q
 			usedPct = &p
 		}
 	}
+	return weeklyUsed, weeklyTotal, usedPct
+}
 
-	legacyTotal := jsonCents(cfg["monthlyLimit"])
-	legacyUsed := jsonCents(cfg["used"])
-	if usedPct == nil && !unified && legacyUsed != nil && legacyTotal != nil && *legacyTotal > 0 {
-		p := math.Min(100, math.Max(0, (*legacyUsed / *legacyTotal)*100.0))
-		usedPct = &p
-	}
-
+func resolveGrokPeriodWindow(cfg, period map[string]any, legacyTotal *float64, hasRawPctKey bool, usedPct *float64) (string, int64, int64, *float64) {
 	periodType := hostenv.FirstString(period, "type")
 	if periodType == "" && legacyTotal != nil && *legacyTotal > 0 {
 		periodType = "USAGE_PERIOD_TYPE_MONTHLY"
@@ -407,45 +451,19 @@ func parseGrokQuota(billing, subscriptions, cliUser, taskUsage map[string]any) Q
 			usedPct = &zero
 		}
 	}
+	return periodType, periodStartMs, periodEndMs, usedPct
+}
 
-	var products []ProductUsage
+func extractGrokProductUsages(billing, cfg map[string]any) []ProductUsage {
 	for _, src := range []any{cfg["productUsage"], cfg["product_usage"], cfg["products"], billing["productUsage"], billing["product_usage"]} {
-		if src != nil {
-			if parsed := parseProductUsages(src); len(parsed) > 0 {
-				products = parsed
-				break
-			}
+		if src == nil {
+			continue
+		}
+		if parsed := parseProductUsages(src); len(parsed) > 0 {
+			return parsed
 		}
 	}
-
-	q := Quota{
-		Plan:                 normalizeGrokPlan(tier, AuthModeOAuth),
-		SubscriptionStatus:   hostenv.FirstString(sub, "status"),
-		IsUnifiedBillingUser: unifiedPtr,
-		OnDemandEnabled:      onDemandPtr,
-		PeriodType:           periodType,
-		PeriodStartMs:        periodStartMs,
-		PeriodEndMs:          periodEndMs,
-		UsedPercent:          usedPct,
-		WeeklyUsed:           weeklyUsed,
-		WeeklyTotal:          weeklyTotal,
-		OnDemandUsedCents:    jsonCents(cfg["onDemandUsed"]),
-		OnDemandCapCents:     jsonCents(cfg["onDemandCap"]),
-		PrepaidBalanceCents:  jsonCents(cfg["prepaidBalance"]),
-		Products:             products,
-		UpdatedAt:            time.Now().UnixMilli(),
-	}
-	if taskUsage != nil {
-		q.FrequentUsage = nestedNum(taskUsage, "frequentUsage")
-		q.FrequentLimit = nestedNum(taskUsage, "frequentLimit")
-		q.OccasionalUsage = nestedNum(taskUsage, "occasionalUsage")
-		q.OccasionalLimit = nestedNum(taskUsage, "occasionalLimit")
-	}
-	if usedPct != nil {
-		q.HasUsage = true
-		q.RemainingPercent = hostenv.ClampQuotaInt(int(math.Round(100.0 - *usedPct)))
-	}
-	return q
+	return nil
 }
 
 func (p *Plugin) fetchQuotaBundle(ctx context.Context, pl Payload, accessToken string) (Quota, error) {

@@ -1,7 +1,7 @@
 import React from "react";
 import { AlertTriangle, CheckCircle2, Download, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
-import { isCliInstallBusy } from "../CodexWakeupEngineSection";
+import { isCliInstallBusy } from "../wakeup/CodexWakeupEngineSection";
 import type { CodexCLIStatus } from "../types";
 
 function formatMB(bytes?: number): string {

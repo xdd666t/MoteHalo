@@ -91,7 +91,6 @@ func (c *Coordinator) runStandbyPrewarmSync(ctx context.Context, plat string, ca
 		return
 	}
 	prewarmer := spi.ResolveCapabilities(plug).AutoGuard.Prewarm
-	hasPrewarm := prewarmer != nil
 	nowMs := time.Now().UnixMilli()
 	quarantineMs := spi.EffectiveAutoFailQuarantineMs(quarantineMin)
 
@@ -103,72 +102,99 @@ func (c *Coordinator) runStandbyPrewarmSync(ctx context.Context, plat string, ca
 		if c.isAutoFailQuarantined(plat, cid, nowMs) {
 			continue
 		}
-		key := plat + ":" + cid
-		c.prewarmMu.Lock()
-		ent := c.prewarmCache[key]
-		c.prewarmMu.Unlock()
-		if ent.ready && nowMs-ent.warmedAtMs < prewarmFreshTTLMs {
-			// #1 已经热就绪，直接结束零额外请求。
+		status := c.checkPrewarmCacheStatus(plat, cid, nowMs)
+		if status == "ready" {
 			return
 		}
-		if nowMs-ent.lastAttemptMs < prewarmMinRetryGapMs {
+		if status == "backoff" {
 			continue
 		}
-
 		acc, found, err := c.repo.GetAccount(ctx, plat, cid)
 		if err != nil || !found {
 			continue
 		}
 		tried++
-		pCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-
-		// 1. 优先预热临期 OAuth 令牌
-		if hasPrewarm {
-			mut, changed, pErr := prewarmer.PrewarmCandidate(pCtx, acc, nowMs)
-			if pErr != nil {
-				cancel()
-				c.markPrewarmResult(plat, cid, false, nowMs)
-				c.markAutoFailQuarantine(plat, cid, nowMs, quarantineMs)
-				if c.env != nil && c.env.Log != nil {
-					c.env.Log.Warn("ai.prewarm", "备用号预热令牌失败，已临时隔离并顺位预热下一候选 platform=%s candidate=%s err=%v", plat, cid, pErr)
-				}
-				continue
-			}
-			if changed {
-				_, _ = c.repo.ApplyAccountMutation(pCtx, plat, cid, mut)
-			}
+		if done := c.prewarmSingleCandidate(ctx, plug, prewarmer, plat, acc, nowMs, quarantineMs); done {
+			return
 		}
-
-		// 2. 若备用号配额缓存超过 10 分钟未核验，在风控允许范围内静默快刷一次真余额。
-		if acc.LastRefreshedAt == 0 || nowMs-acc.LastRefreshedAt >= prewarmQuotaStaleMs {
-			allow := true
-			if c.env != nil && c.env.RiskGuard != nil {
-				if okRG, _ := c.env.RiskGuard.CanForegroundRefreshAccount(plat, cid, time.UnixMilli(nowMs)); !okRG {
-					allow = false
-				}
-			}
-			if allow {
-				if rErr := c.host.RefreshAccount(spi.WithAutoVerifyRefresh(pCtx), plat, cid, false); rErr != nil {
-					cancel()
-					c.markPrewarmResult(plat, cid, false, nowMs)
-					// 若刷新后账号进入异常态则隔离并顺位预热 #2
-					if latest, f, _ := c.repo.GetAccount(ctx, plat, cid); f {
-						if broken, _ := spi.IsActiveAccountBroken(latest, plug.ProjectAccount(latest, nowMs)); broken {
-							c.markAutoFailQuarantine(plat, cid, nowMs, quarantineMs)
-							continue
-						}
-					}
-					return
-				}
-			}
-		}
-		cancel()
-
-		c.markPrewarmResult(plat, cid, true, nowMs)
-		c.host.NotifyPlatformChanged(plat)
-		if c.env != nil && c.env.Log != nil {
-			c.env.Log.Info("ai.prewarm", "顺位备用号预热就绪 platform=%s candidate=%s", plat, cid)
-		}
-		return
 	}
+}
+
+func (c *Coordinator) checkPrewarmCacheStatus(plat, cid string, nowMs int64) string {
+	key := plat + ":" + cid
+	c.prewarmMu.Lock()
+	ent := c.prewarmCache[key]
+	c.prewarmMu.Unlock()
+	if ent.ready && nowMs-ent.warmedAtMs < prewarmFreshTTLMs {
+		return "ready"
+	}
+	if nowMs-ent.lastAttemptMs < prewarmMinRetryGapMs {
+		return "backoff"
+	}
+	return "due"
+}
+
+func (c *Coordinator) prewarmSingleCandidate(
+	ctx context.Context,
+	plug spi.PlatformPlugin,
+	prewarmer spi.CandidatePrewarmCapable,
+	plat string,
+	acc spi.StoredAccount,
+	nowMs, quarantineMs int64,
+) bool {
+	pCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	if prewarmer != nil {
+		mut, changed, pErr := prewarmer.PrewarmCandidate(pCtx, acc, nowMs)
+		if pErr != nil {
+			c.markPrewarmResult(plat, acc.ID, false, nowMs)
+			c.markAutoFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
+			if c.env != nil && c.env.Log != nil {
+				c.env.Log.Warn("ai.prewarm", "备用号预热令牌失败，已临时隔离并顺位预热下一候选 platform=%s candidate=%s err=%v", plat, acc.ID, pErr)
+			}
+			return false
+		}
+		if changed {
+			_, _ = c.repo.ApplyAccountMutation(pCtx, plat, acc.ID, mut)
+		}
+	}
+	if stop, tryNext := c.refreshStaleStandbyQuota(ctx, pCtx, plug, plat, acc, nowMs, quarantineMs); stop || tryNext {
+		return stop
+	}
+
+	c.markPrewarmResult(plat, acc.ID, true, nowMs)
+	c.host.NotifyPlatformChanged(plat)
+	if c.env != nil && c.env.Log != nil {
+		c.env.Log.Info("ai.prewarm", "顺位备用号预热就绪 platform=%s candidate=%s", plat, acc.ID)
+	}
+	return true
+}
+
+func (c *Coordinator) refreshStaleStandbyQuota(
+	ctx, pCtx context.Context,
+	plug spi.PlatformPlugin,
+	plat string,
+	acc spi.StoredAccount,
+	nowMs, quarantineMs int64,
+) (stop, tryNext bool) {
+	if acc.LastRefreshedAt != 0 && nowMs-acc.LastRefreshedAt < prewarmQuotaStaleMs {
+		return false, false
+	}
+	if c.env != nil && c.env.RiskGuard != nil {
+		if okRG, _ := c.env.RiskGuard.CanForegroundRefreshAccount(plat, acc.ID, time.UnixMilli(nowMs)); !okRG {
+			return false, false
+		}
+	}
+	if rErr := c.host.RefreshAccount(spi.WithAutoVerifyRefresh(pCtx), plat, acc.ID, false); rErr == nil {
+		return false, false
+	}
+	c.markPrewarmResult(plat, acc.ID, false, nowMs)
+	if latest, f, _ := c.repo.GetAccount(ctx, plat, acc.ID); f {
+		if broken, _ := spi.IsActiveAccountBroken(latest, plug.ProjectAccount(latest, nowMs)); broken {
+			c.markAutoFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
+			return false, true
+		}
+	}
+	return true, false
 }
