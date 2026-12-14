@@ -229,6 +229,21 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install frontend dependencies (for TS AST arch tests)
+        run: pnpm --dir web install --frozen-lockfile
+
       - name: Ensure MinGW gcc on PATH for Go race detector
         run: |
           if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
