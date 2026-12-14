@@ -31,7 +31,7 @@ esac
 TMP_DIR="$(mktemp -d)"
 CLI_BIN="$TMP_DIR/mote-cli$EXT"
 cleanup() {
-  rm -rf "$TMP_DIR"
+  rm -rf "$TMP_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT
 

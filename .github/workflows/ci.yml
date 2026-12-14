@@ -111,6 +111,21 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install frontend dependencies (for TS AST arch tests)
+        run: pnpm --dir web install --frozen-lockfile
+
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
@@ -201,6 +216,21 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install frontend dependencies (for TS AST arch tests)
+        run: pnpm --dir web install --frozen-lockfile
+
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
@@ -258,6 +288,24 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      - name: Setup pnpm
+        if: matrix.arch == 'amd64'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.23.0
+
+      - name: Setup Node.js
+        if: matrix.arch == 'amd64'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install frontend dependencies (for TS AST arch tests)
+        if: matrix.arch == 'amd64'
+        run: pnpm --dir web install --frozen-lockfile
 
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
