@@ -1022,6 +1022,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -3384,6 +3387,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -5533,6 +5539,9 @@
                             },
                             "displayCurrency": {
                               "type": "string"
+                            },
+                            "localFirstZeroAutoMigratedV1": {
+                              "type": "boolean"
                             },
                             "platformDefaultModeMigratedV1": {
                               "type": "boolean"
@@ -8335,6 +8344,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -10725,6 +10737,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -13117,6 +13132,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -15215,6 +15233,9 @@
                     "displayCurrency": {
                       "type": "string"
                     },
+                    "localFirstZeroAutoMigratedV1": {
+                      "type": "boolean"
+                    },
                     "platformDefaultModeMigratedV1": {
                       "type": "boolean"
                     },
@@ -15827,6 +15848,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -18535,6 +18559,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -23148,6 +23175,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -24849,6 +24879,9 @@
                             },
                             "displayCurrency": {
                               "type": "string"
+                            },
+                            "localFirstZeroAutoMigratedV1": {
+                              "type": "boolean"
                             },
                             "platformDefaultModeMigratedV1": {
                               "type": "boolean"
@@ -27588,6 +27621,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -30767,6 +30803,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -33446,6 +33485,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -35778,6 +35820,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -38298,6 +38343,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -40688,6 +40736,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -43301,6 +43352,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -45633,6 +45687,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -48035,6 +48092,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -50725,6 +50785,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -53235,6 +53298,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -54743,6 +54809,9 @@
                   "displayCurrency": {
                     "type": "string"
                   },
+                  "localFirstZeroAutoMigratedV1": {
+                    "type": "boolean"
+                  },
                   "platformDefaultModeMigratedV1": {
                     "type": "boolean"
                   },
@@ -55172,6 +55241,9 @@
                     },
                     "displayCurrency": {
                       "type": "string"
+                    },
+                    "localFirstZeroAutoMigratedV1": {
+                      "type": "boolean"
                     },
                     "platformDefaultModeMigratedV1": {
                       "type": "boolean"
@@ -55620,6 +55692,9 @@
                     },
                     "displayCurrency": {
                       "type": "string"
+                    },
+                    "localFirstZeroAutoMigratedV1": {
+                      "type": "boolean"
                     },
                     "platformDefaultModeMigratedV1": {
                       "type": "boolean"
@@ -56882,6 +56957,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -59299,6 +59377,9 @@
                         },
                         "displayCurrency": {
                           "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
                         },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
@@ -61979,6 +62060,9 @@
                         "displayCurrency": {
                           "type": "string"
                         },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
                         "platformDefaultModeMigratedV1": {
                           "type": "boolean"
                         },
@@ -63783,6 +63867,9 @@
               },
               "displayCurrency": {
                 "type": "string"
+              },
+              "localFirstZeroAutoMigratedV1": {
+                "type": "boolean"
               },
               "platformDefaultModeMigratedV1": {
                 "type": "boolean"
@@ -66439,6 +66526,9 @@
               },
               "displayCurrency": {
                 "type": "string"
+              },
+              "localFirstZeroAutoMigratedV1": {
+                "type": "boolean"
               },
               "platformDefaultModeMigratedV1": {
                 "type": "boolean"

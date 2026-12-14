@@ -73,7 +73,7 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
   refreshTransportDesc:
     "后台、前台、智能与全量刷新严格仅运行官方 agy usage --json 只读查额（零 ACP 会话、零模型列表探针）；仅单卡手动强刷按需同步套餐与模型。",
   refreshSkipRuleDesc:
-    "默认关闭后台定时与切回前台巡检；如手动开启，仅按 ≥60 分钟串行节拍自动跳过已满 100% 闲置、禁用与需重登账号。",
+    "默认关闭后台定时与切回前台巡检；如手动开启，串行巡检自动跳过已满 100% 闲置、禁用与需重登账号。",
   clientPathEntries: [
     { key: "antigravity", label: "Antigravity Desktop" },
     { key: "antigravity_ide", label: "Antigravity IDE" },
@@ -198,7 +198,7 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
         smartRefresh: {
           ...DefaultAntigravitySmartRefreshSettings,
           ...AntigravitySmartRefreshPresets.conservative,
-          enabled: true,
+          enabled: false,
           profile: "conservative",
         },
       };
@@ -207,9 +207,9 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
       return {
         smartRefresh: {
           ...DefaultAntigravitySmartRefreshSettings,
-          ...AntigravitySmartRefreshPresets.balanced,
+          ...AntigravitySmartRefreshPresets.conservative,
           enabled: true,
-          profile: "balanced",
+          profile: "conservative",
         },
       };
     }

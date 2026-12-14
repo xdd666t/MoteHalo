@@ -38,6 +38,15 @@ const tabs = [
 const emptyPluginSettings: Record<string, unknown> = {};
 const emptyPluginSettingsByPlatform: Readonly<Record<string, Record<string, unknown>>> = {};
 
+function isPresetPreservingPatch(
+  patch: Partial<QuotaRefreshStrategySettings>,
+  hasPricingOrPlugin: boolean,
+): boolean {
+  if (hasPricingOrPlugin) return false;
+  const keys = Object.keys(patch);
+  return keys.length === 1 && (keys[0] === "tokenKeepaliveEnabled" || keys[0] === "localCalcDebugLog");
+}
+
 export interface QuotaRefreshStrategyDialogProps {
   readonly open: boolean;
   readonly initialPlatform?: string;
@@ -158,9 +167,12 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
   function getPluginSettings(platform: PlatformDescriptor, entry: PlatformQuotaStrategyEntry) {
     const plugin = getAIPlatformPlugin(platform.id);
     const native: Record<string, unknown> = platformSettingsByPlatform[platform.id] ?? emptyPluginSettings;
-    const mode = entry.strategy.mode === "custom" ? "hybrid" : entry.strategy.mode;
+    const isCustom = entry.strategy.mode === "custom";
+    const mode = isCustom ? "hybrid" : entry.strategy.mode;
     const defaults = (plugin?.resolveRefreshPresetPatch?.(mode, native) ?? emptyPluginSettings) as Record<string, unknown>;
-    const effective: Record<string, unknown> = { ...defaults, ...native, ...entry.pluginSettings };
+    const effective: Record<string, unknown> = isCustom
+      ? { ...defaults, ...native, ...entry.pluginSettings }
+      : { ...native, ...entry.pluginSettings, ...defaults };
     const snapshot = Object.fromEntries(Object.keys(defaults).map((key) => [key, effective[key]]));
     return { effective, snapshot };
   }
@@ -185,9 +197,10 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
     ) {
       autoPatch.platformAutoRefresh = { [platform.id]: true };
     }
+    const liveOff = entry.strategy.mode === "manual_only" || entry.strategy.platformLiveProjection?.[platform.id] === false;
     if (
       !autoPatch.platformLiveProjection &&
-      entry.strategy.mode === "manual_only" &&
+      liveOff &&
       (autoPatch.localPollSeconds !== undefined ||
         autoPatch.budgetSourceMode !== undefined ||
         autoPatch.floorClampPct !== undefined ||
@@ -197,20 +210,9 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
     ) {
       autoPatch.platformLiveProjection = { [platform.id]: true };
     }
-    const keepaliveOnly =
-      Object.keys(autoPatch).length === 1 &&
-      autoPatch.tokenKeepaliveEnabled !== undefined &&
-      !options.pricing &&
-      !options.pluginPatch;
-    if (keepaliveOnly) {
-      const nextKeepalive = autoPatch.tokenKeepaliveEnabled;
-      const strategy: QuotaRefreshStrategySettings = {
-        ...entry.strategy,
-        tokenKeepaliveEnabled: nextKeepalive,
-      };
-      const customProfile = entry.customProfile
-        ? { ...entry.customProfile, tokenKeepaliveEnabled: nextKeepalive }
-        : undefined;
+    if (isPresetPreservingPatch(autoPatch, Boolean(options.pricing || options.pluginPatch))) {
+      const strategy: QuotaRefreshStrategySettings = { ...entry.strategy, ...autoPatch };
+      const customProfile = entry.customProfile ? { ...entry.customProfile, ...autoPatch } : undefined;
       change(platform.id, { ...entry, strategy, customProfile }, false, !!options.debounce);
       return;
     }
@@ -230,14 +232,17 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
     const { effective, snapshot } = getPluginSettings(platform, entry);
     const currentMode = entry.strategy.mode;
     if (mode === currentMode) return;
-    const preservedKeepalive = entry.strategy.tokenKeepaliveEnabled ?? true;
+    const preserved = {
+      tokenKeepaliveEnabled: entry.strategy.tokenKeepaliveEnabled ?? true,
+      localCalcDebugLog: entry.strategy.localCalcDebugLog,
+    };
     const customProfile = currentMode === "custom" ? entry.strategy : entry.customProfile;
     const customPluginSettings = currentMode === "custom" ? snapshot : entry.customPluginSettings;
     if (mode === "custom") {
       const strategy: QuotaRefreshStrategySettings = {
         ...(customProfile ?? entry.strategy),
         mode,
-        tokenKeepaliveEnabled: preservedKeepalive,
+        ...preserved,
       };
       const pluginSettings = customPluginSettings ?? snapshot;
       change(platform.id, {
@@ -247,7 +252,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
     }
     const strategy: QuotaRefreshStrategySettings = {
       ...buildPresetStrategy(mode, platform),
-      tokenKeepaliveEnabled: preservedKeepalive,
+      ...preserved,
     };
     const pluginSettings = getAIPlatformPlugin(platform.id)?.resolveRefreshPresetPatch?.(mode, effective) ?? undefined;
     change(platform.id, { ...entry, strategy, customProfile, pluginSettings, customPluginSettings }, platform.supportsLive, false);
@@ -338,7 +343,9 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
               </div>
               {descriptor && entry && (
                 <div role="radiogroup" aria-label="刷新策略模式" className="inline-flex shrink-0 rounded-full border border-[var(--mote-border)] bg-[var(--mote-surface-subtle)] p-0.5">
-                  {ModeMeta.map((mode) => {
+                  {ModeMeta.filter(
+                    (mode) => mode.id !== "local_first" || descriptor.supportsLive || entry.strategy.mode === "local_first",
+                  ).map((mode) => {
                     const active = entry.strategy.mode === mode.id;
                     return (
                       <button

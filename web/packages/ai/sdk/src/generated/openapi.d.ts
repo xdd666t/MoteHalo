@@ -1700,10 +1700,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        credMtimeAnchors: number;
-                        instanceBoundDirs: number;
-                        logAnchors: number;
-                        windowAnchors: number;
+                        cancelled?: boolean;
+                        completedAtMs: number;
+                        forceReparse: boolean;
+                        platforms: {
+                            attributedEvents: number;
+                            attribution: {
+                                credMtimeAnchors: number;
+                                instanceBoundDirs: number;
+                                logAnchors: number;
+                                windowAnchors: number;
+                            };
+                            availableAccountKeys?: string[];
+                            calibratedAccounts: number;
+                            displayName: string;
+                            error?: string;
+                            gapAccounts: number;
+                            parsedEvents: number;
+                            platform: string;
+                            scannedFiles: number;
+                            unattributedEvents: number;
+                        }[];
+                        scope: string;
+                        totalAttributed: number;
+                        totalCalibrated: number;
+                        totalEvents: number;
+                        totalUnattributed: number;
                     };
                 };
             };
@@ -1965,6 +1987,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -2651,6 +2674,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -3373,6 +3397,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                                 displayCurrency: string;
+                                localFirstZeroAutoMigratedV1?: boolean;
                                 platformDefaultModeMigratedV1?: boolean;
                                 platformStrategies?: {
                                     [key: string]: {
@@ -4171,6 +4196,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -4881,6 +4907,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -5591,6 +5618,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -6363,6 +6391,7 @@ export interface operations {
                             [key: string]: string;
                         };
                         displayCurrency: string;
+                        localFirstZeroAutoMigratedV1?: boolean;
                         platformDefaultModeMigratedV1?: boolean;
                         platformStrategies?: {
                             [key: string]: {
@@ -6550,6 +6579,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -7328,6 +7358,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -8707,6 +8738,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -9192,6 +9224,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                                 displayCurrency: string;
+                                localFirstZeroAutoMigratedV1?: boolean;
                                 platformDefaultModeMigratedV1?: boolean;
                                 platformStrategies?: {
                                     [key: string]: {
@@ -9958,6 +9991,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -11184,6 +11218,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -11938,6 +11973,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -12600,6 +12636,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -13361,6 +13398,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -14071,6 +14109,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -14868,6 +14907,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -15530,6 +15570,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -16227,6 +16268,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -17054,6 +17096,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -17829,6 +17872,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -18257,6 +18301,7 @@ export interface operations {
                         [key: string]: string;
                     };
                     displayCurrency: string;
+                    localFirstZeroAutoMigratedV1?: boolean;
                     platformDefaultModeMigratedV1?: boolean;
                     platformStrategies?: {
                         [key: string]: {
@@ -18389,6 +18434,7 @@ export interface operations {
                             [key: string]: string;
                         };
                         displayCurrency: string;
+                        localFirstZeroAutoMigratedV1?: boolean;
                         platformDefaultModeMigratedV1?: boolean;
                         platformStrategies?: {
                             [key: string]: {
@@ -18535,6 +18581,7 @@ export interface operations {
                             [key: string]: string;
                         };
                         displayCurrency: string;
+                        localFirstZeroAutoMigratedV1?: boolean;
                         platformDefaultModeMigratedV1?: boolean;
                         platformStrategies?: {
                             [key: string]: {
@@ -18905,6 +18952,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -19605,6 +19653,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {
@@ -20397,6 +20446,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                             displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
                             platformDefaultModeMigratedV1?: boolean;
                             platformStrategies?: {
                                 [key: string]: {

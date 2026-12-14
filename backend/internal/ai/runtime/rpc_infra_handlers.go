@@ -87,6 +87,8 @@ func (r *Runtime) registerSettingsAndWakeupRPC(reg contract.RPCRegistrar) {
 		gs, err := r.Repo.UpdateGlobalSettings(ctx, func(current *spi.GlobalAISettings) {
 			gs.PlatformStrategies = current.PlatformStrategies
 			gs.PlatformStrategiesMigratedV1 = current.PlatformStrategiesMigratedV1
+			gs.PlatformDefaultModeMigratedV1 = current.PlatformDefaultModeMigratedV1
+			gs.LocalFirstZeroAutoMigratedV1 = current.LocalFirstZeroAutoMigratedV1
 			*current = gs
 		})
 		if err != nil {

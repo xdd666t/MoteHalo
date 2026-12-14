@@ -277,7 +277,7 @@ func (c *Coordinator) fillFallbackLiveVerifyDecision(
 	if dec.shouldRefresh {
 		return dec
 	}
-	if autoEnabled && strat.Mode != "local_first" {
+	if autoEnabled {
 		if okSmart, reason := lq.EvaluateSmartRefresh(ctx, activeAcc, nowMs); okSmart {
 			dec.shouldRefresh = true
 			dec.triggerReason = spi.NonEmptyOr(reason, "smart_refresh")

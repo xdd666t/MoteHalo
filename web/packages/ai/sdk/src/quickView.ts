@@ -21,6 +21,7 @@ export const DefaultGlobalAISettings: GlobalAISettings = {
   pricingMode: "standard",
   scheduledPollingResetV1: true,
   platformDefaultModeMigratedV1: true,
+  localFirstZeroAutoMigratedV1: true,
   refreshStrategy: {
     mode: "hybrid",
     activeRefreshMinutes: 0,
@@ -75,7 +76,12 @@ export function resolvePlatformRefreshStrategy(
       ...base,
       mode: "local_first",
       foregroundRefreshEnabled: false,
+      activeRefreshMinutes: 0,
+      autoRefreshMinutes: 0,
+      resetDueAutoVerify: false,
       localPollSeconds: 10,
+      platformAutoRefresh: { [descriptor.id]: false },
+      platformLiveProjection: { [descriptor.id]: true },
     };
   }
   const defaultPreset = base.mode === "hybrid" || base.mode === "local_first";
@@ -83,7 +89,7 @@ export function resolvePlatformRefreshStrategy(
     ? { ...base, foregroundRefreshEnabled: false, activeRefreshMinutes: 0, autoRefreshMinutes: 0, resetDueAutoVerify: false }
     : base;
   return {
-    strategy: defaultPreset && descriptor.defaultAutoRefreshDisabled
+    strategy: defaultPreset && (descriptor.defaultAutoRefreshDisabled || strategy.mode === "local_first")
       ? { ...strategy, platformAutoRefresh: { [descriptor.id]: false } }
       : strategy,
     customProfile: legacy ? settings?.quotaRefreshCustomProfile : undefined,

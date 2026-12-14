@@ -225,7 +225,7 @@ func TestRefreshAccountViaMockCLI(t *testing.T) {
 
 func TestSmartRefreshConservativePresetsAndFloor(t *testing.T) {
 	def := DefaultSettings().SmartRefresh
-	if def.Profile != "conservative" || def.MinCooldownSeconds != 600 || def.MaxHourlyRefreshes != 4 ||
+	if def.Enabled || def.Profile != "conservative" || def.MinCooldownSeconds != 600 || def.MaxHourlyRefreshes != 4 ||
 		def.UltraLite5hDropPct != 25 || def.UltraLiteWeeklyDropPct != 8 ||
 		def.Ultra5hDropPct != 15 || def.UltraWeeklyDropPct != 5 ||
 		def.Pro5hDropPct != 30 || def.ProWeeklyDropPct != 12 ||

@@ -146,6 +146,7 @@ export interface GlobalAISettings {
   readonly platformStrategies?: Readonly<Record<string, PlatformQuotaStrategyEntry>>;
   readonly platformStrategiesMigratedV1?: boolean;
   readonly platformDefaultModeMigratedV1?: boolean;
+  readonly localFirstZeroAutoMigratedV1?: boolean;
   readonly privacyMode: boolean;
   readonly customClientPaths?: Readonly<Record<string, string>>;
   readonly displayCurrency: string;

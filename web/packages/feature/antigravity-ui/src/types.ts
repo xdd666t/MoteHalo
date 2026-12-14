@@ -123,7 +123,7 @@ export const AntigravitySmartRefreshPresets: Readonly<
 };
 
 export const DefaultAntigravitySmartRefreshSettings: AntigravitySmartRefreshSettings = {
-  enabled: true,
+  enabled: false,
   ...AntigravitySmartRefreshPresets.conservative,
 };
 

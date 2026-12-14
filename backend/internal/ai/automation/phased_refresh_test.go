@@ -508,4 +508,36 @@ func TestPerPlatformStrategyIsolationInCoordinatorAndDebugLog(t *testing.T) {
 	if !strings.Contains(content, `"platform":"beta"`) {
 		t.Fatalf("beta has localCalcDebugLog=true so beta log lines must be written: %s", content)
 	}
+
+	// Verify local_first with PlatformAutoRefresh=false blocks EvaluateSmartRefresh (zero auto requests),
+	// whereas custom with PlatformAutoRefresh=true triggers EvaluateSmartRefresh without hidden mode blocking.
+	refreshedMu.Lock()
+	refreshed = nil
+	refreshedMu.Unlock()
+	gs.PlatformStrategies["alpha"] = spi.PlatformQuotaStrategyEntry{
+		Strategy: spi.QuotaRefreshStrategySettings{
+			Mode:                "local_first",
+			PlatformAutoRefresh: map[string]bool{"alpha": false},
+		},
+		PricingMode: "standard",
+	}
+	gs.PlatformStrategies["beta"] = spi.PlatformQuotaStrategyEntry{
+		Strategy: spi.QuotaRefreshStrategySettings{
+			Mode:                "custom",
+			PlatformAutoRefresh: map[string]bool{"beta": true},
+		},
+		PricingMode: "standard",
+	}
+	if err = repo.SaveGlobalSettings(ctx, gs); err != nil {
+		t.Fatalf("save updated global settings: %v", err)
+	}
+	env.RiskGuard = hostenv.NewRiskGuardState()
+	coord.processLiveQuotaForPlatform(ctx, alphaPlug, alphaPlug, time.Now().UnixMilli())
+	coord.processLiveQuotaForPlatform(ctx, betaPlug, betaPlug, time.Now().UnixMilli())
+	refreshedMu.Lock()
+	gotRef := append([]string(nil), refreshed...)
+	refreshedMu.Unlock()
+	if len(gotRef) != 1 || gotRef[0] != "beta:b1" {
+		t.Fatalf("expected local_first(auto=false) skipped and custom(auto=true) smart-refreshed, got %v", gotRef)
+	}
 }

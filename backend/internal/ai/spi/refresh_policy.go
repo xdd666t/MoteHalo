@@ -116,7 +116,13 @@ func presetQuotaStrategy(mode string, desc PlatformDescriptor) QuotaRefreshStrat
 	case "local_first":
 		strat.Mode = "local_first"
 		strat.ForegroundRefreshEnabled = false
+		strat.ActiveRefreshMinutes = 0
+		strat.AutoRefreshMinutes = 0
+		strat.ResetDueAutoVerify = false
 		strat.LocalPollSeconds = 10
+		if id != "" {
+			strat.PlatformLiveProjection = map[string]bool{id: true}
+		}
 	case "remote_first":
 		strat.Mode = "remote_first"
 		strat.ActiveRefreshMinutes = 15
@@ -137,7 +143,8 @@ func presetQuotaStrategy(mode string, desc PlatformDescriptor) QuotaRefreshStrat
 		strat = withoutScheduledPolling(strat)
 	}
 	if id != "" {
-		strat.PlatformAutoRefresh = map[string]bool{id: IsPlatformAutoRefreshEnabledForDescriptor(strat, desc)}
+		autoOn := strat.Mode != "local_first" && IsPlatformAutoRefreshEnabledForDescriptor(strat, desc)
+		strat.PlatformAutoRefresh = map[string]bool{id: autoOn}
 	}
 	return strat
 }
@@ -193,6 +200,7 @@ func MigratePlatformQuotaStrategies(gs *GlobalAISettings, catalog []PlatformDesc
 		}
 		gs.PlatformStrategiesMigratedV1 = true
 		gs.PlatformDefaultModeMigratedV1 = true
+		gs.LocalFirstZeroAutoMigratedV1 = true
 		return true
 	}
 	if !gs.PlatformDefaultModeMigratedV1 {
@@ -219,7 +227,35 @@ func MigratePlatformQuotaStrategies(gs *GlobalAISettings, catalog []PlatformDesc
 		gs.PlatformDefaultModeMigratedV1 = true
 		changed = true
 	}
+	if !gs.LocalFirstZeroAutoMigratedV1 {
+		migrateLocalFirstEntriesZeroAuto(gs, catalog)
+		gs.LocalFirstZeroAutoMigratedV1 = true
+		changed = true
+	}
 	return changed
+}
+
+func migrateLocalFirstEntriesZeroAuto(gs *GlobalAISettings, catalog []PlatformDescriptor) {
+	gs.PlatformStrategies = cloneStrategyEntries(gs.PlatformStrategies)
+	for _, desc := range catalog {
+		id := strings.ToLower(strings.TrimSpace(desc.ID))
+		entry, exists := gs.PlatformStrategies[id]
+		if !exists || entry.Strategy.Mode != "local_first" {
+			continue
+		}
+		keepalive := entry.Strategy.TokenKeepaliveEnabled
+		debugLog := entry.Strategy.LocalCalcDebugLog
+		targetMode := "local_first"
+		if !desc.SupportsLive {
+			targetMode = "manual_only"
+		}
+		next := presetQuotaStrategy(targetMode, desc)
+		next.TokenKeepaliveEnabled = keepalive
+		next.LocalCalcDebugLog = debugLog
+		entry.Strategy = next
+		entry.PluginSettings = nil
+		gs.PlatformStrategies[id] = NormalizePlatformQuotaStrategyEntry(id, entry)
+	}
 }
 
 func withoutScheduledPolling(strategy QuotaRefreshStrategySettings) QuotaRefreshStrategySettings {

@@ -35,9 +35,9 @@ describe("@mote/feature-antigravity-ui", () => {
     expect(screen.getByTestId("smart-refresh-settings-card")).toBeTruthy();
 
     const hybridPatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("hybrid", {});
-    expect(hybridPatch?.smartRefresh).toMatchObject({ enabled: true, profile: "balanced" });
+    expect(hybridPatch?.smartRefresh).toMatchObject({ enabled: true, profile: "conservative" });
     const localPatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("local_first", {});
-    expect(localPatch?.smartRefresh).toMatchObject({ enabled: true, profile: "conservative" });
+    expect(localPatch?.smartRefresh).toMatchObject({ enabled: false, profile: "conservative" });
     const remotePatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("remote_first", {});
     expect(remotePatch?.smartRefresh).toMatchObject({ enabled: true, profile: "sensitive" });
     const manualPatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("manual_only", {
@@ -50,12 +50,13 @@ describe("@mote/feature-antigravity-ui", () => {
     const onChange = vi.fn();
     render(
       <AntigravitySmartRefreshCard
-        value={DefaultAntigravitySmartRefreshSettings}
+        value={{ ...DefaultAntigravitySmartRefreshSettings, enabled: true }}
         onChange={onChange}
       />,
     );
 
     expect(DefaultAntigravitySmartRefreshSettings).toMatchObject({
+      enabled: false,
       profile: "conservative",
       minCooldownSeconds: 600,
       maxHourlyRefreshes: 4,

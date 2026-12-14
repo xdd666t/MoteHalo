@@ -660,25 +660,91 @@ describe("@mote/ai-workbench", () => {
     );
 
     expect(screen.getByTestId("qrs-mode-local_first").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: "Local Default AI 参与自动刷新" }).getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("switch", { name: "切回前台自动刷新当前活跃号" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("qrs-auto-refresh-dependents").className).toContain("opacity-60");
     fireEvent.click(screen.getByRole("tab", { name: /本地计算与日志/ }));
     expect(screen.getByTestId("qrs-poll-10").getAttribute("aria-checked")).toBe("true");
 
-    // 另一平台保持默认「混合」
+    // 开关本地调试日志不破坏「本地」预设模式，且切回「混合」时保留
+    fireEvent.click(screen.getByRole("switch", { name: "开启本地计算调试日志" }));
+    await waitFor(() => {
+      expect(onSaveStrategy).toHaveBeenLastCalledWith(
+        "localplat",
+        expect.objectContaining({
+          strategy: expect.objectContaining({ mode: "local_first", localCalcDebugLog: true }),
+        }),
+      );
+    });
+    expect(screen.getByTestId("qrs-mode-local_first").getAttribute("aria-checked")).toBe("true");
+
+    // 另一平台不支持本地推算：保持默认「混合」且隐藏「本地」档位
     fireEvent.click(screen.getByTestId("qrs-plat-tab-siblingplat"));
     expect(screen.getByTestId("qrs-mode-hybrid").getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByTestId("qrs-mode-local_first")).toBeNull();
 
-    // 切回 localplat 后仍可手动切换回「混合」模式
+    // 切回 localplat 后仍可手动切换回「混合」模式并保留调试日志状态
     fireEvent.click(screen.getByTestId("qrs-plat-tab-localplat"));
     fireEvent.click(screen.getByTestId("qrs-mode-hybrid"));
     await waitFor(() => {
       expect(onSaveStrategy).toHaveBeenLastCalledWith(
         "localplat",
         expect.objectContaining({
-          strategy: expect.objectContaining({ mode: "hybrid" }),
+          strategy: expect.objectContaining({ mode: "hybrid", localCalcDebugLog: true }),
         }),
       );
     });
+  });
+
+  it("hides lowQuotaPreGuardVerify when autoSwitchUnsupported and keeps preset plugin values authoritative over stale native settings", () => {
+    const noAutoSwitchLive: PlatformDescriptor = {
+      ...MOCK_DESC,
+      id: "aglike",
+      displayName: "AG Like",
+      supportsLive: true,
+      autoSwitchUnsupported: true,
+      defaultStrategyMode: "local_first",
+      defaultPollingOffInHybrid: true,
+    };
+    clearAIPlatformPlugins();
+    registerAIPlatformPlugin({
+      id: "aglike",
+      displayName: "AG Like",
+      shortName: "AG",
+      route: "/ai/aglike",
+      brandColorLight: "#2563EB",
+      brandColorDark: "#60A5FA",
+      order: 99,
+      renderIcon: () => null,
+      renderAccountCard: () => null,
+      resolveRefreshPresetPatch: (mode) => ({ smartRefresh: { enabled: mode === "hybrid" } }),
+      renderRefreshStrategyExtra: ({ settings }) => (
+        <div data-testid="aglike-extra">{String((settings.smartRefresh as { enabled?: boolean })?.enabled)}</div>
+      ),
+    });
+    render(
+      <QuotaRefreshStrategyDialog
+        open
+        catalog={[noAutoSwitchLive]}
+        settings={{
+          ...DefaultGlobalAISettings,
+          platformStrategies: {
+            aglike: {
+              strategy: { ...DefaultGlobalAISettings.refreshStrategy, mode: "local_first", platformAutoRefresh: { aglike: false } },
+              pricingMode: "standard",
+              pluginSettings: { smartRefresh: { enabled: true } },
+            },
+          },
+        }}
+        platformSettingsByPlatform={{ aglike: { smartRefresh: { enabled: true } } }}
+        onClose={() => {}}
+        onSaveStrategy={async () => {}}
+      />,
+    );
+    expect(screen.getByTestId("aglike-extra").textContent).toBe("false");
+    fireEvent.click(screen.getByRole("tab", { name: /本地计算与日志/ }));
+    expect(screen.queryByRole("switch", { name: "推算跌破自动切号阈值时提前远端核验" })).toBeNull();
+    clearAIPlatformPlugins();
   });
 
   it("renders full-height platform sidebar without bottom footer and puts tabs inside right pane", () => {

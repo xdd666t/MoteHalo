@@ -257,13 +257,14 @@ func TestPerPlatformStrategyResolutionMigrationAndResetV1(t *testing.T) {
 	gamma := PlatformDescriptor{
 		ID:                        "gamma",
 		DisplayName:               "Gamma",
+		SupportsLive:              true,
 		DefaultPollingOffInHybrid: true,
 		DefaultStrategyMode:       "local_first",
 		LegacyPollingOptInKey:     "legacyOptIn",
 		QuotaStrategySettingKeys:  []string{"smartRefresh"},
 	}
 
-	// 1. Default isolation: gamma defaults to local_first (10s poll, polling/resetDue off) while alpha & beta default to hybrid
+	// 1. Default isolation: gamma defaults to local_first (10s poll, auto-refresh & polling/resetDue off) while alpha & beta default to hybrid
 	fresh := DefaultGlobalAISettings()
 	alphaStrat, alphaPricing := ResolvePlatformQuotaStrategy(fresh, alpha)
 	betaStrat, _ := ResolvePlatformQuotaStrategy(fresh, beta)
@@ -274,8 +275,8 @@ func TestPerPlatformStrategyResolutionMigrationAndResetV1(t *testing.T) {
 	if betaStrat.Mode != "hybrid" || IsPlatformAutoRefreshEnabledForDescriptor(betaStrat, beta) {
 		t.Fatalf("beta DefaultAutoRefreshDisabled should start disabled in hybrid: %+v", betaStrat)
 	}
-	if gammaStrat.Mode != "local_first" || gammaStrat.LocalPollSeconds != 10 || gammaStrat.ForegroundRefreshEnabled || gammaStrat.ActiveRefreshMinutes != 0 || gammaStrat.AutoRefreshMinutes != 0 || gammaStrat.ResetDueAutoVerify {
-		t.Fatalf("gamma DefaultStrategyMode=local_first should start in local_first with polling/resetDue off: %+v", gammaStrat)
+	if gammaStrat.Mode != "local_first" || gammaStrat.LocalPollSeconds != 10 || IsPlatformAutoRefreshEnabledForDescriptor(gammaStrat, gamma) || gammaStrat.ForegroundRefreshEnabled || gammaStrat.ActiveRefreshMinutes != 0 || gammaStrat.AutoRefreshMinutes != 0 || gammaStrat.ResetDueAutoVerify {
+		t.Fatalf("gamma DefaultStrategyMode=local_first should start in local_first with zero auto-refresh and polling/resetDue off: %+v", gammaStrat)
 	}
 
 	// 2. Modifying alpha entry must never affect beta or gamma
@@ -324,6 +325,48 @@ func TestPerPlatformStrategyResolutionMigrationAndResetV1(t *testing.T) {
 	}
 	if alreadyV1.PlatformStrategies["gamma"].Strategy.Mode != "hybrid" {
 		t.Fatalf("expected user-chosen hybrid to stay hybrid after migration flag set")
+	}
+
+	// 2c. One-time LocalFirstZeroAutoMigratedV1 zeroes auto-refresh & stale pluginSettings on live local_first
+	//     and converts non-live local_first entries to manual_only while preserving keepalive/debugLog.
+	localMig := GlobalAISettings{
+		PlatformStrategiesMigratedV1:  true,
+		PlatformDefaultModeMigratedV1: true,
+		PlatformStrategies: map[string]PlatformQuotaStrategyEntry{
+			"alpha": {
+				Strategy: QuotaRefreshStrategySettings{
+					Mode:                "local_first",
+					PlatformAutoRefresh: map[string]bool{"alpha": true},
+					LocalCalcDebugLog:   true,
+				},
+				PricingMode: "standard",
+			},
+			"gamma": {
+				Strategy: QuotaRefreshStrategySettings{
+					Mode:                "local_first",
+					PlatformAutoRefresh: map[string]bool{"gamma": true},
+					ResetDueAutoVerify:  true,
+					LocalCalcDebugLog:   true,
+				},
+				PricingMode:    "standard",
+				PluginSettings: json.RawMessage(`{"smartRefresh":{"enabled":true}}`),
+			},
+		},
+	}
+	if !MigratePlatformQuotaStrategies(&localMig, []PlatformDescriptor{alpha, gamma}, nil) {
+		t.Fatalf("expected LocalFirstZeroAutoMigratedV1 migration to report changed")
+	}
+	if !localMig.LocalFirstZeroAutoMigratedV1 {
+		t.Fatalf("expected LocalFirstZeroAutoMigratedV1 flag set")
+	}
+	if got := localMig.PlatformStrategies["alpha"].Strategy; got.Mode != "manual_only" || IsPlatformAutoRefreshEnabledForDescriptor(got, alpha) || !got.LocalCalcDebugLog {
+		t.Fatalf("expected non-live alpha local_first migrated to manual_only keeping debugLog, got %+v", got)
+	}
+	if got := localMig.PlatformStrategies["gamma"]; got.Strategy.Mode != "local_first" || IsPlatformAutoRefreshEnabledForDescriptor(got.Strategy, gamma) || got.Strategy.ResetDueAutoVerify || !got.Strategy.LocalCalcDebugLog || len(got.PluginSettings) != 0 {
+		t.Fatalf("expected live gamma local_first zero-auto with stale pluginSettings cleared, got %+v", got)
+	}
+	if MigratePlatformQuotaStrategies(&localMig, []PlatformDescriptor{alpha, gamma}, nil) {
+		t.Fatalf("expected LocalFirstZeroAutoMigratedV1 to be idempotent")
 	}
 
 	// 3. One-time migration preserves customized legacy global values & respects LegacyPollingOptInKey

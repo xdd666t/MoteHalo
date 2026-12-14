@@ -27,13 +27,13 @@ export const ModeMeta: readonly {
     id: "hybrid",
     label: "智能混合",
     shortLabel: "混合",
-    hint: "智能混合（推荐）：按平台默认设置启用前台刷新、本地推算与消费驱动刷新，关闭定时巡检。",
+    hint: "智能混合（推荐）：按平台默认设置启用本地推算与消费驱动自校准，关闭定时巡检。",
   },
   {
     id: "local_first",
     label: "极致本地",
     shortLabel: "本地",
-    hint: "极致本地（最低请求）：关闭前台与后台定时轮询，适用平台每 10 秒扫描本地消费，并按平台默认设置核验到期窗口。",
+    hint: "极致本地（零后台查额）：关闭全部自动远端刷新与定时轮询，仅每 10 秒扫描本地会话消费实时推算余量。",
   },
   {
     id: "remote_first",
@@ -78,12 +78,14 @@ export function buildPresetStrategy(
       };
     case "local_first":
       return {
-        ...base,
+        ...defaults,
         mode: "local_first",
         foregroundRefreshEnabled: false,
-        resetDueAutoVerify: desc.defaultPollingOffInHybrid ? false : base.resetDueAutoVerify,
+        activeRefreshMinutes: 0,
+        autoRefreshMinutes: 0,
+        resetDueAutoVerify: false,
         localPollSeconds: 10,
-        platformAutoRefresh: { [desc.id]: !desc.defaultAutoRefreshDisabled },
+        platformAutoRefresh: { [desc.id]: false },
         platformLiveProjection: { [desc.id]: true },
       };
     case "remote_first":

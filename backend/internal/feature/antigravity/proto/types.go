@@ -188,8 +188,10 @@ func TierSmartRefreshThresholds(cfg SmartRefreshSettings, tier string) (float64,
 }
 
 func DefaultSettings() Settings {
+	sr := PresetSmartRefreshSettings("conservative")
+	sr.Enabled = false
 	return Settings{
-		SmartRefresh: PresetSmartRefreshSettings("conservative"), BackgroundPoolRefresh: false, SyncIDE: true, SyncCLI: true,
+		SmartRefresh: sr, BackgroundPoolRefresh: false, SyncIDE: true, SyncCLI: true,
 	}
 }
 

@@ -66,6 +66,9 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
     );
   }
 
+  const liveOn = strategy.mode !== "manual_only" && (strategy.platformLiveProjection?.[descriptor.id] ?? true);
+  const dimWhenLiveOff = liveOn ? "" : "opacity-60 transition-opacity";
+
   return (
     <div className="flex flex-col gap-3" data-testid="qrs-tab-local">
       <div
@@ -74,84 +77,94 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
       >
         <ToggleRow
           title={`${descriptor.displayName} 本地消费实时推算余量`}
-          desc="以远端额度为锚点，按本地新增消费推算窗口余量。"
-          checked={strategy.mode !== "manual_only" && (strategy.platformLiveProjection?.[descriptor.id] ?? true)}
+          desc={
+            liveOn
+              ? "以远端额度为锚点，按本地新增消费推算窗口余量。"
+              : "已关闭本地实时推算；调整下方推算参数将自动切为自定义并重新启用。"
+          }
+          checked={liveOn}
           onChange={(enabled) => onPatchStrategy({ platformLiveProjection: { [descriptor.id]: enabled } })}
           ariaLabel={`启用 ${descriptor.displayName} 本地实时推算`}
         />
 
-        <PillRow
-          title="本地消费扫描周期"
-          desc="仅在会话文件指纹变动时解析（无变更零 CPU）；10s 响应最快，60s 最省电"
-          ariaLabel="本地消费扫描周期"
-          options={[
-            { val: 10, label: "10s" },
-            { val: 20, label: "20s (推荐)" },
-            { val: 30, label: "30s" },
-            { val: 60, label: "60s" },
-          ]}
-          value={strategy.localPollSeconds}
-          testIdPrefix="qrs-poll"
-          onChange={(v) => onPatchStrategy({ localPollSeconds: v })}
-        />
+        <div className={`flex flex-col gap-3 ${dimWhenLiveOff}`} data-testid="qrs-live-projection-dependents">
+          <PillRow
+            title="本地消费扫描周期"
+            desc="仅在会话文件指纹变动时解析（无变更零 CPU）；10s 响应最快，60s 最省电"
+            ariaLabel="本地消费扫描周期"
+            options={[
+              { val: 10, label: "10s" },
+              { val: 20, label: "20s (推荐)" },
+              { val: 30, label: "30s" },
+              { val: 60, label: "60s" },
+            ]}
+            value={strategy.localPollSeconds}
+            testIdPrefix="qrs-poll"
+            onChange={(v) => onPatchStrategy({ localPollSeconds: v })}
+          />
 
-        <PillRow<QuotaRefreshStrategySettings["budgetSourceMode"]>
-          title="周期 100% 容量基准口径"
-          desc="决定每消耗 $1 对应扣除多少百分比；智能分层优先本周期实测校准，其次 EWMA，最后套餐先验"
-          ariaLabel="周期容量基准口径"
-          options={[
-            { val: "auto", label: "智能分层" },
-            { val: "ewma_prior", label: "EWMA+先验" },
-            { val: "prior_only", label: "仅套餐先验" },
-          ]}
-          value={strategy.budgetSourceMode}
-          testIdPrefix="qrs-budget"
-          onChange={(v) => onPatchStrategy({ budgetSourceMode: v })}
-        />
+          <PillRow<QuotaRefreshStrategySettings["budgetSourceMode"]>
+            title="周期 100% 容量基准口径"
+            desc="决定每消耗 $1 对应扣除多少百分比；智能分层优先本周期实测校准，其次 EWMA，最后套餐先验"
+            ariaLabel="周期容量基准口径"
+            options={[
+              { val: "auto", label: "智能分层" },
+              { val: "ewma_prior", label: "EWMA+先验" },
+              { val: "prior_only", label: "仅套餐先验" },
+            ]}
+            value={strategy.budgetSourceMode}
+            testIdPrefix="qrs-budget"
+            onChange={(v) => onPatchStrategy({ budgetSourceMode: v })}
+          />
 
-        <PillRow
-          title="防误判耗尽安全封底"
-          desc="远端未返回 0% 前，本地扣减最低封底值（防止估算偏差将可用账号误标 0%）"
-          ariaLabel="防误判耗尽安全封底"
-          options={[
-            { val: 0, label: "不封底 (0%)" },
-            { val: 1, label: "1% (推荐)" },
-            { val: 2, label: "2%" },
-            { val: 5, label: "5%" },
-          ]}
-          value={strategy.floorClampPct}
-          testIdPrefix="qrs-floor"
-          onChange={(v) => onPatchStrategy({ floorClampPct: v })}
-        />
+          <PillRow
+            title="防误判耗尽安全封底"
+            desc="远端未返回 0% 前，本地扣减最低封底值（防止估算偏差将可用账号误标 0%）"
+            ariaLabel="防误判耗尽安全封底"
+            options={[
+              { val: 0, label: "不封底 (0%)" },
+              { val: 1, label: "1% (推荐)" },
+              { val: 2, label: "2%" },
+              { val: 5, label: "5%" },
+            ]}
+            value={strategy.floorClampPct}
+            testIdPrefix="qrs-floor"
+            onChange={(v) => onPatchStrategy({ floorClampPct: v })}
+          />
+        </div>
 
         {pricing}
 
-        <ToggleRow
-          borderTop
-          title="跨过重置时间后从 100% 虚拟满血续算"
-          desc="当窗口跨过 ResetAt 但尚未拉取远端时，以 ResetAt 为新起点从 100% 开始扣除本机新消费"
-          checked={strategy.crossResetVirtualAnchor}
-          onChange={(v) => onPatchStrategy({ crossResetVirtualAnchor: v })}
-          ariaLabel="跨过重置时间后从 100% 虚拟满血续算"
-        />
+        <div className={`flex flex-col gap-3 ${dimWhenLiveOff}`}>
+          <ToggleRow
+            borderTop
+            title="跨过重置时间后从 100% 虚拟满血续算"
+            desc="当窗口跨过 ResetAt 但尚未拉取远端时，以 ResetAt 为新起点从 100% 开始扣除本机新消费"
+            checked={strategy.crossResetVirtualAnchor}
+            onChange={(v) => onPatchStrategy({ crossResetVirtualAnchor: v })}
+            ariaLabel="跨过重置时间后从 100% 虚拟满血续算"
+          />
 
-        <ToggleRow
-          borderTop
-          title="跨设备消耗断层防污染保护"
-          desc="远端校验发现本机无消费或真实跌幅远超推算时标记为跨端断层，阻断污染 EWMA 容量记忆"
-          checked={strategy.remoteGapAntiPollution}
-          onChange={(v) => onPatchStrategy({ remoteGapAntiPollution: v })}
-          ariaLabel="跨设备消耗断层防污染保护"
-        />
+          <ToggleRow
+            borderTop
+            title="跨设备消耗断层防污染保护"
+            desc="远端校验发现本机无消费或真实跌幅远超推算时标记为跨端断层，阻断污染 EWMA 容量记忆"
+            checked={strategy.remoteGapAntiPollution}
+            onChange={(v) => onPatchStrategy({ remoteGapAntiPollution: v })}
+            ariaLabel="跨设备消耗断层防污染保护"
+          />
 
-        <ToggleRow
-          borderTop
-          title="推算跌破自动切号/预警阈值时提前远端核验"
-          desc="推算跌破阈值时触发受冷却保护的远端核验。"
-          checked={strategy.lowQuotaPreGuardVerify}
-          onChange={(v) => onPatchStrategy({ lowQuotaPreGuardVerify: v })}
-          ariaLabel="推算跌破自动切号阈值时提前远端核验"
-        />
+          {!descriptor.autoSwitchUnsupported && (
+            <ToggleRow
+              borderTop
+              title="推算跌破自动切号/预警阈值时提前远端核验"
+              desc="推算跌破阈值时触发受冷却保护的远端核验。"
+              checked={strategy.lowQuotaPreGuardVerify}
+              onChange={(v) => onPatchStrategy({ lowQuotaPreGuardVerify: v })}
+              ariaLabel="推算跌破自动切号阈值时提前远端核验"
+            />
+          )}
+        </div>
       </div>
 
       {/* 本地计算调试日志卡片（默认关闭） */}

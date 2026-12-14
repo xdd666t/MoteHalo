@@ -242,19 +242,21 @@ type GlobalAISettings struct {
 	AutoBackup                AutoBackupSettings            `json:"autoBackup"`
 	WakeupRiskAccepted        bool                          `json:"wakeupRiskAccepted"`
 	ScheduledPollingResetV1   bool                          `json:"scheduledPollingResetV1,omitempty"`
-	PlatformStrategies       map[string]PlatformQuotaStrategyEntry `json:"platformStrategies,omitempty"`
-	PlatformStrategiesMigratedV1 bool `json:"platformStrategiesMigratedV1,omitempty"`
-	PlatformDefaultModeMigratedV1 bool `json:"platformDefaultModeMigratedV1,omitempty"`
+	PlatformStrategies            map[string]PlatformQuotaStrategyEntry `json:"platformStrategies,omitempty"`
+	PlatformStrategiesMigratedV1  bool                                  `json:"platformStrategiesMigratedV1,omitempty"`
+	PlatformDefaultModeMigratedV1 bool                                  `json:"platformDefaultModeMigratedV1,omitempty"`
+	LocalFirstZeroAutoMigratedV1  bool                                  `json:"localFirstZeroAutoMigratedV1,omitempty"`
 }
 
 func DefaultGlobalAISettings() GlobalAISettings {
 	return GlobalAISettings{
-		PrivacyMode:             false,
-		CustomClientPaths:       map[string]string{},
-		DisplayCurrency:         "USD",
-		PricingMode:             "standard",
-		ScheduledPollingResetV1: true,
+		PrivacyMode:                   false,
+		CustomClientPaths:             map[string]string{},
+		DisplayCurrency:               "USD",
+		PricingMode:                   "standard",
+		ScheduledPollingResetV1:       true,
 		PlatformDefaultModeMigratedV1: true,
+		LocalFirstZeroAutoMigratedV1:  true,
 		RefreshStrategy: QuotaRefreshStrategySettings{
 			Mode:                     "hybrid",
 			ActiveRefreshMinutes:     0,

@@ -251,9 +251,11 @@ func (r *Repository) readGlobalSettingsLocked(ctx context.Context) (spi.GlobalAI
 	if len(raw) == 0 {
 		def.PlatformStrategiesMigratedV1 = len(r.strategyCatalog) > 0
 		def.PlatformDefaultModeMigratedV1 = len(r.strategyCatalog) > 0
+		def.LocalFirstZeroAutoMigratedV1 = len(r.strategyCatalog) > 0
 	} else {
 		def.ScheduledPollingResetV1 = false
 		def.PlatformDefaultModeMigratedV1 = false
+		def.LocalFirstZeroAutoMigratedV1 = false
 		if err := json.Unmarshal(raw, &def); err != nil {
 			return spi.DefaultGlobalAISettings(), err
 		}

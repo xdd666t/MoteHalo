@@ -18,6 +18,8 @@ export const PlatformScheduleSection: React.FC<{
   readonly onChangePlatformSettings: (next: Record<string, unknown>, debounce?: boolean) => void;
 }> = ({ descriptor, strategy, platformSettings, onPatchStrategy, onChangePlatformSettings }) => {
   const plugin = getAIPlatformPlugin(descriptor.id);
+  const autoRefreshOn = isPlatformAutoRefreshEnabled(strategy, descriptor);
+  const dimWhenPaused = autoRefreshOn ? "" : "opacity-60 transition-opacity";
 
   return (
     <div className="flex flex-col gap-3" data-testid="qrs-tab-schedule">
@@ -27,57 +29,63 @@ export const PlatformScheduleSection: React.FC<{
       >
         <ToggleRow
           title={`${descriptor.displayName} 参与前台与后台自动刷新`}
-          desc="关闭后暂停此平台的前台、定时与消费驱动刷新。"
-          checked={isPlatformAutoRefreshEnabled(strategy, descriptor)}
+          desc={
+            autoRefreshOn
+              ? "关闭后暂停此平台的前台、定时与消费驱动刷新。"
+              : "已暂停此平台的自动远端刷新；打开下方任意自动刷新项将自动切为自定义并恢复生效。"
+          }
+          checked={autoRefreshOn}
           onChange={(enabled) => onPatchStrategy({ platformAutoRefresh: { [descriptor.id]: enabled } })}
           ariaLabel={`${descriptor.displayName} 参与自动刷新`}
         />
-        <ToggleRow
-          borderTop
-          title="切回前台自动刷新当前活跃号"
-          desc="窗口从后台切回前台可见时安全拉取一次此平台的当前活跃账号（走 60s 冷却 + 单飞去重）"
-          checked={strategy.foregroundRefreshEnabled}
-          onChange={(v) => onPatchStrategy({ foregroundRefreshEnabled: v })}
-          ariaLabel="切回前台自动刷新当前活跃号"
-        />
-        <PillRow
-          title="当前活跃账号定时刷新"
-          desc="定时刷新此平台当前生效的 1 个账号；默认关闭以降低风控，如需定时可设 ≥15m"
-          ariaLabel="活跃账号高频刷新间隔"
-          options={[
-            { val: 0, label: "关闭" },
-            { val: 15, label: "15m" },
-            { val: 30, label: "30m" },
-            { val: 60, label: "60m" },
-          ]}
-          value={strategy.activeRefreshMinutes}
-          testIdPrefix="qrs-active-interval"
-          onChange={(v) => onPatchStrategy({ activeRefreshMinutes: v })}
-        />
-        <PillRow
-          title="全量账号池后台串行巡检"
-          desc="严格单线程串行 + 随机抖动，自动跳过禁用与风控账号；默认关闭以降低风控，如需定时可设 ≥30m"
-          ariaLabel="后台定时自动刷新间隔"
-          options={[
-            { val: 0, label: "关闭" },
-            { val: 30, label: "30m" },
-            { val: 60, label: "60m" },
-            { val: 120, label: "120m" },
-          ]}
-          value={strategy.autoRefreshMinutes}
-          testIdPrefix="qrs-auto-interval"
-          onChange={(v) => onPatchStrategy({ autoRefreshMinutes: v })}
-        />
-        {descriptor.supportsLive && (
+        <div className={`flex flex-col gap-3 ${dimWhenPaused}`} data-testid="qrs-auto-refresh-dependents">
           <ToggleRow
             borderTop
-            title="窗口重置到期自动远端核验"
-            desc="当支持本地推算的平台已消耗窗口跨过 ResetAt 满 20s 后，自动向远端核验一次"
-            checked={strategy.resetDueAutoVerify}
-            onChange={(v) => onPatchStrategy({ resetDueAutoVerify: v })}
-            ariaLabel="窗口重置到期自动远端核验"
+            title="切回前台自动刷新当前活跃号"
+            desc="窗口从后台切回前台可见时安全拉取一次此平台的当前活跃账号（走 60s 冷却 + 单飞去重）"
+            checked={strategy.foregroundRefreshEnabled}
+            onChange={(v) => onPatchStrategy({ foregroundRefreshEnabled: v })}
+            ariaLabel="切回前台自动刷新当前活跃号"
           />
-        )}
+          <PillRow
+            title="当前活跃账号定时刷新"
+            desc="定时刷新此平台当前生效的 1 个账号；默认关闭以降低风控，如需定时可设 ≥15m"
+            ariaLabel="活跃账号高频刷新间隔"
+            options={[
+              { val: 0, label: "关闭" },
+              { val: 15, label: "15m" },
+              { val: 30, label: "30m" },
+              { val: 60, label: "60m" },
+            ]}
+            value={strategy.activeRefreshMinutes}
+            testIdPrefix="qrs-active-interval"
+            onChange={(v) => onPatchStrategy({ activeRefreshMinutes: v })}
+          />
+          <PillRow
+            title="全量账号池后台串行巡检"
+            desc="严格单线程串行 + 随机抖动，自动跳过禁用与风控账号；默认关闭以降低风控，如需定时可设 ≥30m"
+            ariaLabel="后台定时自动刷新间隔"
+            options={[
+              { val: 0, label: "关闭" },
+              { val: 30, label: "30m" },
+              { val: 60, label: "60m" },
+              { val: 120, label: "120m" },
+            ]}
+            value={strategy.autoRefreshMinutes}
+            testIdPrefix="qrs-auto-interval"
+            onChange={(v) => onPatchStrategy({ autoRefreshMinutes: v })}
+          />
+          {descriptor.supportsLive && (
+            <ToggleRow
+              borderTop
+              title="窗口重置到期自动远端核验"
+              desc="当支持本地推算的平台已消耗窗口跨过 ResetAt 满 20s 后，自动向远端核验一次"
+              checked={strategy.resetDueAutoVerify}
+              onChange={(v) => onPatchStrategy({ resetDueAutoVerify: v })}
+              ariaLabel="窗口重置到期自动远端核验"
+            />
+          )}
+        </div>
         {descriptor.supportsTokenKeepalive && (
           <ToggleRow
             borderTop
@@ -88,7 +96,10 @@ export const PlatformScheduleSection: React.FC<{
             ariaLabel={`${descriptor.displayName} 后台 OAuth 令牌自动保活`}
           />
         )}
-        <div className="flex flex-col gap-2 pt-2" style={{ borderTop: "1px solid var(--mote-border)" }}>
+        <div
+          className={`flex flex-col gap-2 pt-2 ${dimWhenPaused}`}
+          style={{ borderTop: "1px solid var(--mote-border)" }}
+        >
           <ToggleRow
             title="后台远端刷新静默时段（免打扰）"
             desc="静默期间暂停此平台的自动远端请求（支持跨午夜如 23:30~07:00）；本地推算与手动刷新不受影响"
@@ -132,12 +143,16 @@ export const PlatformScheduleSection: React.FC<{
           <span>{plugin?.refreshSkipRuleDesc ?? "自动刷新会跳过禁用或需要重新登录的账号。手动刷新随时可用。"}</span>
         </div>
       </div>
-      {plugin?.renderRefreshStrategyExtra?.({
-        platform: descriptor.id,
-        settings: platformSettings,
-        disabled: false,
-        onChange: onChangePlatformSettings,
-      })}
+      {plugin?.renderRefreshStrategyExtra && (
+        <div className={dimWhenPaused}>
+          {plugin.renderRefreshStrategyExtra({
+            platform: descriptor.id,
+            settings: platformSettings,
+            disabled: false,
+            onChange: onChangePlatformSettings,
+          })}
+        </div>
+      )}
       {descriptor.supportsLive && (
         <div
           className="flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px]"
