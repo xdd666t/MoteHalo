@@ -66,8 +66,8 @@ func (s *Service) instanceCapable(platformID string) (spi.PlatformPlugin, spi.In
 	if !ok {
 		return nil, nil, fmt.Errorf("不支持的多开平台: %s", platformID)
 	}
-	ic, ok := plug.(spi.InstanceCapable)
-	if !ok {
+	ic := spi.ResolveCapabilities(plug).Instances.Lifecycle
+	if ic == nil {
 		return plug, nil, fmt.Errorf("平台 %s 未启用多开隔离能力", plug.Descriptor().DisplayName)
 	}
 	return plug, ic, nil
@@ -528,7 +528,7 @@ func (s *Service) processImageNames(platformID, targetVariant string) []string {
 	if !ok {
 		return nil
 	}
-	if ipc, ok := plug.(spi.InstanceProcessCapable); ok {
+	if ipc := spi.ResolveCapabilities(plug).Instances.Process; ipc != nil {
 		return ipc.ProcessImageNames(targetVariant)
 	}
 	return nil

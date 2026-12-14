@@ -65,7 +65,7 @@ func (c *Coordinator) BuildAutoSwitchRuntimeView(
 		}
 	}
 	if activeAcc != nil {
-		if sigCap, okS := plug.(spi.LivePreGuardSignalCapable); okS {
+		if sigCap := spi.ResolveCapabilities(plug).LiveQuota.PreGuard; sigCap != nil {
 			pre := sigCap.InspectPreGuardState(ctx, *activeAcc, nowMs)
 			view.BurnRatePctPerMin = pre.BurnRatePctPerMin
 			view.EtaSeconds = pre.EtaSeconds
@@ -201,7 +201,7 @@ func (c *Coordinator) DryRunAutoSwitch(ctx context.Context, platformID string) (
 	if !dec.ShouldSwitch {
 		for i := range accs {
 			if accs[i].ID == activeID {
-				if sigCap, okS := plug.(spi.LivePreGuardSignalCapable); okS {
+				if sigCap := spi.ResolveCapabilities(plug).LiveQuota.PreGuard; sigCap != nil {
 					pre := sigCap.InspectPreGuardState(ctx, accs[i], nowMs)
 					if pre.HighConfidenceDirect || pre.Needed {
 						dec.ShouldSwitch = true

@@ -111,7 +111,7 @@ func (r *Runtime) resolveClientReconcile(ctx context.Context, plug spi.PlatformP
 		_ = r.Repo.SetActiveAccountID(ctx, plat, matchedID)
 	}
 	if matchedID != "" {
-		if uc, ok := plug.(spi.UsageCapable); ok {
+		if uc := spi.ResolveCapabilities(plug).Usage.Core; uc != nil {
 			for _, a := range accs {
 				if a.ID == matchedID {
 					scope := plat
@@ -397,7 +397,7 @@ func (r *Runtime) BuildPlatformSnapshot(ctx context.Context, platformID string) 
 	insts := r.Instances.List(ctx, plat)
 	wakeups, _ := r.Repo.ListWakeupTasks(ctx, plat)
 	rawCfg := r.Repo.GetPlatformSettings(ctx, plat)
-	if sc, ok := plug.(spi.SettingsCapable); ok {
+	if sc := spi.ResolveCapabilities(plug).Meta.Settings; sc != nil {
 		if len(rawCfg) == 0 {
 			rawCfg = sc.DefaultPlatformSettings()
 		} else {

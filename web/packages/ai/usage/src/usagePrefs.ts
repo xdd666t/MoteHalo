@@ -148,10 +148,10 @@ export async function fetchAccountUsagePref(
   const cleanAcc = normalizeAccountPrefKey(accountKey);
   const cached = readCachedAccountUsagePref(cleanPlat, cleanAcc);
   try {
-    const res = (await env.backend.call("ai.getAccountUsagePref", {
+    const res = await env.backend.call("ai.getAccountUsagePref", {
       platform: cleanPlat,
       accountKey: cleanAcc,
-    })) as unknown as Partial<AccountUsagePref> | undefined;
+    });
     if (res && typeof res === "object" && (typeof res.preset === "string" || typeof res.activeTab === "string")) {
       const normalized = normalizePrefObject(res, cleanPlat, cleanAcc);
       if (normalized.updatedAt > 0 || !cached) {
@@ -189,11 +189,11 @@ export async function saveAccountUsagePref(
   );
   writeCachedAccountUsagePref(optimistic);
   try {
-    const res = (await env.backend.call("ai.setAccountUsagePref", {
+    const res = await env.backend.call("ai.setAccountUsagePref", {
       ...patch,
       platform: cleanPlat,
       accountKey: cleanAcc,
-    })) as unknown as Partial<AccountUsagePref> | undefined;
+    });
     if (res && typeof res === "object" && typeof res.preset === "string") {
       const saved = normalizePrefObject(res, cleanPlat, cleanAcc);
       writeCachedAccountUsagePref(saved);

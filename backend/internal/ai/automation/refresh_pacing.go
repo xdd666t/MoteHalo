@@ -18,7 +18,7 @@ func (c *Coordinator) resolveRefreshPacing(platformID string, gentle bool) (maxC
 		return maxConc, minMs, maxMs
 	}
 	if plug, ok := c.host.Plugin(strings.ToLower(strings.TrimSpace(platformID))); ok {
-		if pac, hasPacing := plug.(spi.RefreshPacingCapable); hasPacing {
+		if pac := spi.ResolveCapabilities(plug).Meta.RefreshPacing; pac != nil {
 			if mc := pac.RefreshMaxConcurrency(); mc > 0 {
 				maxConc = mc
 			}

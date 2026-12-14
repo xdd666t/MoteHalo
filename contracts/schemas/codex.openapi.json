@@ -1,0 +1,647 @@
+{
+  "info": {
+    "title": "Mote RPC Contract (codex)",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/rpc/codex.cachedResetTimes": {
+      "post": {
+        "operationId": "codex.cachedResetTimes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ accountId: string }",
+        "x-resp-ts": "{ availableCount: number; credits: Array\u003c{ grantedAt?: number; expiresAt?: number }\u003e; checkedAt: number; confirmation?: string } | null"
+      }
+    },
+    "/rpc/codex.cancelCliInstall": {
+      "post": {
+        "operationId": "codex.cancelCliInstall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"
+      }
+    },
+    "/rpc/codex.cancelWakeup": {
+      "post": {
+        "operationId": "codex.cancelWakeup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ cancelled: boolean }"
+      }
+    },
+    "/rpc/codex.consumeResetCredit": {
+      "post": {
+        "operationId": "codex.consumeResetCredit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ accountId: string; confirmation: string }",
+        "x-resp-ts": "{ reset: boolean }"
+      }
+    },
+    "/rpc/codex.degradeActive": {
+      "post": {
+        "operationId": "codex.degradeActive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ batch: { id: string; revision: number; createdAt: number; finishedAt?: number; status: \"running\" | \"cancelling\" | \"completed\" | \"cancelled\" | \"interrupted\"; benchmarkId: string; prompt: string; model: string; effort: string; concurrency: number; refreshAfter: boolean; transport: string; items: Array\u003c{ id: string; accountId: string; accountEmail: string; workspaceName?: string; planType?: string; status: \"queued\" | \"running\" | \"completed\" | \"failed\" | \"cancelled\" | \"interrupted\"; startedAt?: number; finishedAt?: number; roundIndex?: number; totalRounds?: number; replyPreview?: string; hasHtml: boolean; error?: string; responseModel?: string; usage?: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; totalTokens?: number }; quota?: { consumedPercent?: number; beforeRemainingPercent?: number; remainingPercent?: number; windowMinutes?: number; resetAt?: number } }\u003e; error?: string } | null }"
+      }
+    },
+    "/rpc/codex.degradeArtifact": {
+      "post": {
+        "operationId": "codex.degradeArtifact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ batchId: string; itemId: string }",
+        "x-resp-ts": "{ rawReply: string; html?: string; subReplies?: string[]; subExpectedCounts?: number[] }"
+      }
+    },
+    "/rpc/codex.degradeCancel": {
+      "post": {
+        "operationId": "codex.degradeCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ batchId: string }",
+        "x-resp-ts": "{ id: string; revision: number; createdAt: number; finishedAt?: number; status: \"running\" | \"cancelling\" | \"completed\" | \"cancelled\" | \"interrupted\"; benchmarkId: string; prompt: string; model: string; effort: string; concurrency: number; refreshAfter: boolean; transport: string; items: Array\u003c{ id: string; accountId: string; accountEmail: string; workspaceName?: string; planType?: string; status: \"queued\" | \"running\" | \"completed\" | \"failed\" | \"cancelled\" | \"interrupted\"; startedAt?: number; finishedAt?: number; roundIndex?: number; totalRounds?: number; replyPreview?: string; hasHtml: boolean; error?: string; responseModel?: string; usage?: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; totalTokens?: number }; quota?: { consumedPercent?: number; beforeRemainingPercent?: number; remainingPercent?: number; windowMinutes?: number; resetAt?: number } }\u003e; error?: string }"
+      }
+    },
+    "/rpc/codex.degradeCleanupExpired": {
+      "post": {
+        "operationId": "codex.degradeCleanupExpired",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ deletedCount: number }"
+      }
+    },
+    "/rpc/codex.degradeClearAll": {
+      "post": {
+        "operationId": "codex.degradeClearAll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ deletedCount: number }"
+      }
+    },
+    "/rpc/codex.degradeDelete": {
+      "post": {
+        "operationId": "codex.degradeDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ batchId: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/codex.degradeDismiss": {
+      "post": {
+        "operationId": "codex.degradeDismiss",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ batchId: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/codex.degradeGetBatch": {
+      "post": {
+        "operationId": "codex.degradeGetBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ batchId: string }",
+        "x-resp-ts": "{ id: string; revision: number; createdAt: number; finishedAt?: number; status: \"running\" | \"cancelling\" | \"completed\" | \"cancelled\" | \"interrupted\"; benchmarkId: string; prompt: string; model: string; effort: string; concurrency: number; refreshAfter: boolean; transport: string; items: Array\u003c{ id: string; accountId: string; accountEmail: string; workspaceName?: string; planType?: string; status: \"queued\" | \"running\" | \"completed\" | \"failed\" | \"cancelled\" | \"interrupted\"; startedAt?: number; finishedAt?: number; roundIndex?: number; totalRounds?: number; replyPreview?: string; hasHtml: boolean; error?: string; responseModel?: string; usage?: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; totalTokens?: number }; quota?: { consumedPercent?: number; beforeRemainingPercent?: number; remainingPercent?: number; windowMinutes?: number; resetAt?: number } }\u003e; error?: string }"
+      }
+    },
+    "/rpc/codex.degradeHistory": {
+      "post": {
+        "operationId": "codex.degradeHistory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ offset?: number; limit?: number }",
+        "x-resp-ts": "{ items: Array\u003c{ id: string; createdAt: number; finishedAt?: number; status: \"running\" | \"cancelling\" | \"completed\" | \"cancelled\" | \"interrupted\"; benchmarkId: string; model: string; effort: string; total: number; completed: number; failed: number }\u003e; hasMore: boolean; total: number }"
+      }
+    },
+    "/rpc/codex.degradeRetentionGet": {
+      "post": {
+        "operationId": "codex.degradeRetentionGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ days: number }"
+      }
+    },
+    "/rpc/codex.degradeRetentionSet": {
+      "post": {
+        "operationId": "codex.degradeRetentionSet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ days: number }",
+        "x-resp-ts": "{ days: number }"
+      }
+    },
+    "/rpc/codex.degradeRetryItem": {
+      "post": {
+        "operationId": "codex.degradeRetryItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ batchId: string; itemId: string }",
+        "x-resp-ts": "{ id: string; revision: number; createdAt: number; finishedAt?: number; status: \"running\" | \"cancelling\" | \"completed\" | \"cancelled\" | \"interrupted\"; benchmarkId: string; prompt: string; model: string; effort: string; concurrency: number; refreshAfter: boolean; transport: string; items: Array\u003c{ id: string; accountId: string; accountEmail: string; workspaceName?: string; planType?: string; status: \"queued\" | \"running\" | \"completed\" | \"failed\" | \"cancelled\" | \"interrupted\"; startedAt?: number; finishedAt?: number; roundIndex?: number; totalRounds?: number; replyPreview?: string; hasHtml: boolean; error?: string; responseModel?: string; usage?: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; totalTokens?: number }; quota?: { consumedPercent?: number; beforeRemainingPercent?: number; remainingPercent?: number; windowMinutes?: number; resetAt?: number } }\u003e; error?: string }"
+      }
+    },
+    "/rpc/codex.degradeStart": {
+      "post": {
+        "operationId": "codex.degradeStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ accountIds: string[]; benchmarkId: string; prompt?: string; model: string; reasoningEffort?: string; concurrency?: number; refreshAfter?: boolean }",
+        "x-resp-ts": "{ id: string; revision: number; createdAt: number; finishedAt?: number; status: \"running\" | \"cancelling\" | \"completed\" | \"cancelled\" | \"interrupted\"; benchmarkId: string; prompt: string; model: string; effort: string; concurrency: number; refreshAfter: boolean; transport: string; items: Array\u003c{ id: string; accountId: string; accountEmail: string; workspaceName?: string; planType?: string; status: \"queued\" | \"running\" | \"completed\" | \"failed\" | \"cancelled\" | \"interrupted\"; startedAt?: number; finishedAt?: number; roundIndex?: number; totalRounds?: number; replyPreview?: string; hasHtml: boolean; error?: string; responseModel?: string; usage?: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; totalTokens?: number }; quota?: { consumedPercent?: number; beforeRemainingPercent?: number; remainingPercent?: number; windowMinutes?: number; resetAt?: number } }\u003e; error?: string }"
+      }
+    },
+    "/rpc/codex.getResetCreditTimes": {
+      "post": {
+        "operationId": "codex.getResetCreditTimes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ accountId: string }",
+        "x-resp-ts": "{ availableCount: number; credits: Array\u003c{ grantedAt?: number; expiresAt?: number }\u003e; checkedAt: number; confirmation?: string }"
+      }
+    },
+    "/rpc/codex.installCli": {
+      "post": {
+        "operationId": "codex.installCli",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"
+      }
+    },
+    "/rpc/codex.upsertApiKey": {
+      "post": {
+        "operationId": "codex.upsertApiKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id?: string; name?: string; apiKey?: string; baseUrl?: string; model?: string; notes?: string }",
+        "x-resp-ts": "{ accountId: string }"
+      }
+    },
+    "/rpc/codex.wakeupAccounts": {
+      "post": {
+        "operationId": "codex.wakeupAccounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ accountIds: string[]; engine?: \"cli\" | \"api\"; prompt?: string; model?: string; reasoningEffort?: string; refreshAfter?: boolean }",
+        "x-resp-ts": "{ total: number; successCount: number; failureCount: number; cancelled?: boolean; engine: \"cli\" | \"api\"; model: string; prompt: string; durationMs: number; records: Array\u003c{ accountId: string; email: string; workspaceName?: string; engine: \"cli\" | \"api\"; success: boolean; httpStatus?: number; model: string; reasoningEffort: string; reply?: string; error?: string; quotaRefreshError?: string; durationMs: number }\u003e }"
+      }
+    },
+    "/rpc/codex.wakeupCliStatus": {
+      "post": {
+        "operationId": "codex.wakeupCliStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"
+      }
+    }
+  }
+}

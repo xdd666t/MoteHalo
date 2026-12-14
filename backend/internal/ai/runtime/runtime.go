@@ -178,7 +178,7 @@ func newRuntimeInternal(
 	})
 	rt.Fingerprint = fingerprint.NewService(repo, func(platformID string) []string {
 		if p, ok := rt.Plugin(platformID); ok {
-			if ic, ok := p.(spi.InstanceCapable); ok {
+			if ic := spi.ResolveCapabilities(p).Instances.Lifecycle; ic != nil {
 				return ic.HostDataRoots()
 			}
 		}
@@ -247,7 +247,8 @@ func (r *Runtime) bootstrapUsageTimelineForPlugin(p spi.PlatformPlugin) {
 	if r == nil || r.Usage == nil || r.Usage.Timeline == nil || r.Repo == nil {
 		return
 	}
-	uc, ok := p.(spi.UsageCapable)
+	uc := spi.ResolveCapabilities(p).Usage.Core
+	ok := uc != nil
 	if !ok {
 		return
 	}
@@ -364,7 +365,7 @@ func (r *Runtime) CloseWithContext(ctx context.Context) {
 		r.Automation.Safety.WaitPending()
 	}
 	for _, plugin := range r.AllPlugins() {
-		if calibration, ok := plugin.(spi.UsageCalibrationCapable); ok {
+		if calibration := spi.ResolveCapabilities(plugin).Usage.Calibration; calibration != nil {
 			calibration.FlushUsageCalibration()
 		}
 	}

@@ -147,7 +147,7 @@ func (s *Service) BuildPortableBundle(ctx context.Context, platformFilter string
 			usedGroupIDs[pa.GroupID] = struct{}{}
 		}
 		if plug, ok := s.host.Plugin(a.Platform); ok {
-			if tc, ok := plug.(spi.TransferCapable); ok {
+			if tc := spi.ResolveCapabilities(plug).Transfer.Transfer; tc != nil {
 				pa = tc.SanitizeExportAccount(pa, mode)
 			}
 		}
@@ -249,7 +249,7 @@ func (s *Service) ExportRecycled(ctx context.Context, recycleIDs []string, passp
 			}
 		}
 		if plug, ok := s.host.Plugin(a.Platform); ok {
-			if tc, ok := plug.(spi.TransferCapable); ok {
+			if tc := spi.ResolveCapabilities(plug).Transfer.Transfer; tc != nil {
 				pa = tc.SanitizeExportAccount(pa, "encrypted")
 			}
 		}
@@ -282,7 +282,7 @@ func (s *Service) ExportSyncBundle(ctx context.Context) spi.PortableBundleV2 {
 		for plat, raw := range rawPlatformSettings {
 			cleaned := stripMachineLocalPlatformSettingPaths(raw)
 			if plug, ok := s.host.Plugin(plat); ok {
-				if san, ok := plug.(spi.SettingsSyncSanitizer); ok {
+				if san := spi.ResolveCapabilities(plug).Transfer.SettingsSyncSanitizer; san != nil {
 					cleaned = san.SanitizeSyncedSettings(cleaned, nil)
 				}
 			}
@@ -465,7 +465,7 @@ func (s *Service) ApplySyncBundle(ctx context.Context, incoming spi.PortableBund
 		localRaw := s.repo.GetPlatformSettings(ctx, plat)
 		finalRaw := preserveLocalPlatformSettingPaths(raw, localRaw)
 		if plug, ok := s.host.Plugin(plat); ok {
-			if san, ok := plug.(spi.SettingsSyncSanitizer); ok {
+			if san := spi.ResolveCapabilities(plug).Transfer.SettingsSyncSanitizer; san != nil {
 				finalRaw = san.SanitizeSyncedSettings(finalRaw, localRaw)
 			}
 		}

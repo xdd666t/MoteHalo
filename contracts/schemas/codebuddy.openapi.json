@@ -1,0 +1,183 @@
+{
+  "info": {
+    "title": "Mote RPC Contract (codebuddy)",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/rpc/codebuddy.importTokens": {
+      "post": {
+        "operationId": "codebuddy.importTokens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ text: string; partitionKey?: string }",
+        "x-resp-ts": "{ added: number; updated: number }"
+      }
+    },
+    "/rpc/codebuddy.installTerminalFollow": {
+      "post": {
+        "operationId": "codebuddy.installTerminalFollow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ installed: boolean; pointerPath: string; pointerExists: boolean; activePartition?: string; activeAccountId?: string; profilePaths: string[]; installedProfiles: string[] }"
+      }
+    },
+    "/rpc/codebuddy.launchCli": {
+      "post": {
+        "operationId": "codebuddy.launchCli",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ accountId?: string; workDir?: string }",
+        "x-resp-ts": "{ launched: boolean; authPath: string }"
+      }
+    },
+    "/rpc/codebuddy.linkageStatus": {
+      "post": {
+        "operationId": "codebuddy.linkageStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ cliAvailable: boolean; cliBinaryPath?: string; cliAuthPath: string; cliAuthExists: boolean; vscodeDetected: boolean; vscodeDbPath?: string; jetbrainsTargets: Array\u003c{ name: string; configDir: string; pluginInstalled: boolean }\u003e }"
+      }
+    },
+    "/rpc/codebuddy.terminalFollowStatus": {
+      "post": {
+        "operationId": "codebuddy.terminalFollowStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ installed: boolean; pointerPath: string; pointerExists: boolean; activePartition?: string; activeAccountId?: string; profilePaths: string[]; installedProfiles: string[] }"
+      }
+    },
+    "/rpc/codebuddy.uninstallTerminalFollow": {
+      "post": {
+        "operationId": "codebuddy.uninstallTerminalFollow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ installed: boolean; pointerPath: string; pointerExists: boolean; activePartition?: string; activeAccountId?: string; profilePaths: string[]; installedProfiles: string[] }"
+      }
+    }
+  }
+}

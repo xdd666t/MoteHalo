@@ -1,0 +1,67 @@
+{
+  "info": {
+    "title": "Mote RPC Contract (zcode)",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/rpc/zcode.addApiKey": {
+      "post": {
+        "operationId": "zcode.addApiKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ apiKey: string; provider?: string; label?: string }",
+        "x-resp-ts": "{ accountId: string }"
+      }
+    },
+    "/rpc/zcode.importTokens": {
+      "post": {
+        "operationId": "zcode.importTokens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ text: string; partitionKey?: string }",
+        "x-resp-ts": "{ added: number; updated: number }"
+      }
+    }
+  }
+}

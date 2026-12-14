@@ -14,6 +14,7 @@ spi
            ├─► proxy
            ├─► fingerprint
            ├─► usage
+           ├─► platformkit (跨平台共享辅助：通用加密包导出/归一化/切号辅助)
            ├─► instances   (依赖 proxy, fingerprint)
            ├─► transfer    (mote.ai.bundle.v2 加密导入导出、本地备份与 WebDAV 同步)
            ├─► tray        (托盘菜单与任务栏浮窗贡献)
@@ -21,9 +22,11 @@ spi
            └─► runtime     (组合所有通用服务，注册 ai.* 公共 RPC + 各插件专属 RPC)
 ```
 
-## 可选能力 SPI（`internal/ai/spi`）
+## 可选能力 SPI（`internal/ai/spi`）与聚合能力门面
 
-每个独立 AI 平台包位于 `backend/internal/feature/<id>/`（当前已内置 16 个自治 AI 平台包），必须实现核心 `spi.PlatformPlugin`（经 `spi.RuntimeServices` 注入 `Store` / `Host` / `OAuth` / `Proxy` / `SwitchSafety` / `Events` / 零耦合跨平台只读 `Peers` 目录），并按需实现以下可选能力接口：
+每个独立 AI 平台包位于 `backend/internal/feature/<id>/`（当前已内置 15 个自治 AI 平台包），必须实现核心 `spi.PlatformPlugin`（经 `spi.RuntimeServices` 注入 `Store` / `Host` / `OAuth` / `Proxy` / `SwitchSafety` / `Events` / 零耦合跨平台只读 `Peers` 目录），并按需实现以下可选能力接口（或通过 `spi.CapabilitiesProvider` 一次性返回 `spi.PlatformCapabilities`）。
+
+> **门禁约定**：`backend/internal/ai/*` 微内核各子包统一经 `spi.ResolveCapabilities(plug)` 读取能力分面，严禁在 `ai/spi` 之外散落 `plug.(spi.*Capable)` 运行时类型断言（由 `mote-cli arch check` 自动阻断）。
 
 - **认证与签到**：
   - `spi.OAuthCapable`：浏览器 OAuth / Device Flow 登录与回调处理
@@ -52,6 +55,6 @@ spi
 
 ## 如何新增 AI 平台（0 改动共享核心）
 
-1. 新建 `backend/internal/feature/<id>/` 实现 `spi.PlatformPlugin` 及所需可选能力接口（附带真实断言的 `*_test.go` 单测）。
-2. 在唯一后端组合根 `backend/internal/app/background/feature_contracts.go` 的 `defaultAIPlugins()` 中追加 1 行实例化，并在 `backend/internal/cli/arch_*.go` 的平台 ID / 作用域白名单中登记 `<id>`。
+1. 新建 `backend/internal/feature/<id>/` 实现 `spi.PlatformPlugin` 及所需可选能力接口（附带真实断言的 `*_test.go` 单测；通用导入导出样板可复用 `internal/ai/platformkit`）。
+2. 在单一清单 `config/platforms.manifest.json` 登记 `<id>`，并在唯一后端组合根 `backend/internal/app/background/feature_contracts.go` 的 `defaultAIPlugins()` 中追加 1 行实例化。
 3. 运行 `go -C backend run ./cmd/mote-cli arch gen-contracts --feature <id>` 与 `go -C backend run ./cmd/mote-cli arch test-feature <id>`。

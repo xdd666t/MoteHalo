@@ -65,10 +65,10 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
     setImportError(null);
     setImportBusy(true);
     try {
-      const prev = (await env.backend.call("settings.previewBackup", {
+      const prev = await env.backend.call("settings.previewBackup", {
         path: clean,
         passphrase: effectivePass || undefined,
-      })) as unknown as BackupPreviewResult;
+      });
       setImportPreview(prev);
       if (prev.needsPassword) {
         showMoteToast("检测到加密备份，请输入主密码后点击「验证解密」");

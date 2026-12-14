@@ -152,8 +152,8 @@ func (e *Engine) resolvePlugin(platformID string) (spi.PlatformPlugin, spi.Usage
 	if !ok {
 		return nil, nil, errors.New("未知的 AI 平台: " + plat)
 	}
-	uc, ok := plug.(spi.UsageCapable)
-	if !ok {
+	uc := spi.ResolveCapabilities(plug).Usage.Core
+	if uc == nil {
 		return nil, nil, errors.New("该平台未提供用量统计能力: " + plat)
 	}
 	return plug, uc, nil
@@ -314,7 +314,7 @@ func (e *Engine) GetSummaries(ctx context.Context, platformID string, forceScan 
 	accs, _ := e.repo.ListAccounts(ctx, plat)
 	prefs := e.repo.ListAccountUsagePrefs(ctx, plat)
 	var keyResolver func(spi.UsageEvent) string
-	if mr, ok := plug.(spi.PricingModelResolver); ok {
+	if mr := spi.ResolveCapabilities(plug).Usage.PricingResolver; mr != nil {
 		keyResolver = mr.ResolvePricingModelKey
 	}
 
@@ -466,7 +466,7 @@ func (e *Engine) GetDashboard(ctx context.Context, q spi.UsageDashboardQuery) (s
 			cycleKey = activeKey
 		}
 		resolved := false
-		if cc, ok := plug.(spi.UsageCycleCapable); ok {
+		if cc := spi.ResolveCapabilities(plug).Usage.Cycle; cc != nil {
 			if targetAcc, exists := accByKey[cycleKey]; exists {
 				if sMs, eMs, rMs, okCycle := cc.ResolveActiveQuotaCycle(ctx, targetAcc, nowMs); okCycle && sMs > 0 && eMs > sMs {
 					win.StartMs = sMs
@@ -503,7 +503,7 @@ func (e *Engine) GetDashboard(ctx context.Context, q spi.UsageDashboardQuery) (s
 	}
 
 	var keyResolver func(spi.UsageEvent) string
-	if mr, ok := plug.(spi.PricingModelResolver); ok {
+	if mr := spi.ResolveCapabilities(plug).Usage.PricingResolver; mr != nil {
 		keyResolver = mr.ResolvePricingModelKey
 	}
 	metrics := ComputeDashboardMetricsWith(selected, win, rates, spi.ResolvePlatformPricingMode(gs, plat), keyResolver)
@@ -581,7 +581,7 @@ func (e *Engine) GetDashboard(ctx context.Context, q spi.UsageDashboardQuery) (s
 			res.EstimatedTotalCostUsd = &totVal
 		}
 	}
-	if cc, ok := plug.(spi.UsageCalibrationCapable); ok {
+	if cc := spi.ResolveCapabilities(plug).Usage.Calibration; cc != nil {
 		hist := cc.GetWeeklyBudgetHistory(selectedAcc)
 		res.WeeklyHistory = hist.Entries
 		res.OfficialShifts = hist.OfficialShifts

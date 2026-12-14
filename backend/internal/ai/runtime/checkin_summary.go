@@ -20,7 +20,7 @@ func (r *Runtime) SummarizeCheckins(ctx context.Context) []contract.AICheckinPla
 	out := make([]contract.AICheckinPlatformSummary, 0, len(plugins))
 
 	for _, plug := range plugins {
-		if _, ok := plug.(spi.CheckinCapable); !ok {
+		if spi.ResolveCapabilities(plug).Checkin.Checkin == nil {
 			continue
 		}
 		desc := plug.Descriptor()
@@ -79,8 +79,8 @@ func (r *Runtime) TriggerPlatformCheckinAll(ctx context.Context, platformID stri
 	if !ok {
 		return contract.AICheckinPlatformSummary{}, fmt.Errorf("未找到目标平台: %s", platformID)
 	}
-	cc, ok := plug.(spi.CheckinCapable)
-	if !ok {
+	cc := spi.ResolveCapabilities(plug).Checkin.Checkin
+	if cc == nil {
 		return contract.AICheckinPlatformSummary{}, fmt.Errorf("平台 %s 未启用签到能力", plug.Descriptor().DisplayName)
 	}
 	rec, err := cc.PerformCheckinAll(ctx, spi.NonEmptyOr(strings.TrimSpace(trigger), "freebies_overview"))

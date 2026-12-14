@@ -8,11 +8,7 @@ const EMPTY_VALUE_SENTINEL = "__mote_select_empty__";
 
 function ensureRadixSelectDomApis(): void {
   if (typeof Element === "undefined") return;
-  const proto = Element.prototype as unknown as {
-    hasPointerCapture?: (id: number) => boolean;
-    releasePointerCapture?: (id: number) => void;
-    scrollIntoView?: (arg?: unknown) => void;
-  };
+  const proto: Partial<Element> = Element.prototype;
   if (typeof proto.hasPointerCapture !== "function") {
     proto.hasPointerCapture = () => false;
   }
@@ -67,12 +63,17 @@ function extractOptionsFromChildren(children: React.ReactNode): MoteSelectOption
   return result;
 }
 
+export interface MoteSelectChangeEvent {
+  readonly target: { readonly value: string; readonly name: string };
+  readonly currentTarget: { readonly value: string; readonly name: string };
+}
+
 export interface MoteSelectProps {
   readonly value?: string | number;
   readonly defaultValue?: string | number;
   readonly options?: readonly MoteSelectOption[];
   readonly onValueChange?: (value: string) => void;
-  readonly onChange?: React.ChangeEventHandler<HTMLSelectElement>;
+  readonly onChange?: (event: MoteSelectChangeEvent) => void;
   readonly compact?: boolean;
   readonly disabled?: boolean;
   readonly placeholder?: string;
@@ -122,11 +123,8 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
     const nextRaw = decodeValue(nextEncoded);
     onValueChange?.(nextRaw);
     if (onChange) {
-      const synthetic = {
-        target: { value: nextRaw, name: name ?? "" },
-        currentTarget: { value: nextRaw, name: name ?? "" },
-      } as unknown as React.ChangeEvent<HTMLSelectElement>;
-      onChange(synthetic);
+      const target = { value: nextRaw, name: name ?? "" };
+      onChange({ target, currentTarget: target });
     }
   };
 

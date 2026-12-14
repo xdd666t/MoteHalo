@@ -70,8 +70,9 @@ func (e *Engine) GetRecoveryStatus(ctx context.Context, scope string) (spi.Usage
 	anyGapPrompt := false
 
 	for _, plug := range e.host.AllPlugins() {
-		uc, okU := plug.(spi.UsageCapable)
-		if !okU {
+		plugCaps := spi.ResolveCapabilities(plug).Usage
+		uc := plugCaps.Core
+		if uc == nil {
 			continue
 		}
 		d := plug.Descriptor()
@@ -80,14 +81,12 @@ func (e *Engine) GetRecoveryStatus(ctx context.Context, scope string) (spi.Usage
 			continue
 		}
 		caps := uc.UsageCapabilities()
-		rc, hasRec := plug.(spi.UsageRecoveryCapable)
-		supportsLocal := hasRec || (caps.SourceKind != "cloud" && caps.Mode != "credits_snapshot")
-		if !supportsLocal {
+		rc := plugCaps.Recovery
+		if rc == nil && (caps.SourceKind == "cloud" || caps.Mode == "credits_snapshot") {
 			continue
 		}
-
 		var probe spi.UsageSourceProbe
-		if hasRec {
+		if rc != nil {
 			probe = rc.ProbeLocalUsageSources(ctx)
 		}
 		accs, _ := e.repo.ListAccounts(ctx, plat)
@@ -136,7 +135,7 @@ func (e *Engine) GetRecoveryStatus(ctx context.Context, scope string) (spi.Usage
 			Platform:             plat,
 			DisplayName:          spi.NonEmptyOr(d.DisplayName, plat),
 			SourceLabel:          spi.NonEmptyOr(probe.SourceLabel, caps.SourceLabel),
-			SupportsLocalScan:    supportsLocal,
+			SupportsLocalScan:    true,
 			CandidateFiles:       probe.CandidateFiles,
 			InstanceDirs:         probe.InstanceDirs,
 			TotalBytes:           probe.TotalBytes,
@@ -272,7 +271,8 @@ func (e *Engine) RunSilentBootstrapIfNeeded(ctx context.Context, scope string) (
 		if ctx != nil && ctx.Err() != nil {
 			return spi.UsageRecoveryRunResult{}, false
 		}
-		uc, okU := plug.(spi.UsageCapable)
+		uc := spi.ResolveCapabilities(plug).Usage.Core
+		okU := uc != nil
 		if !okU {
 			continue
 		}
@@ -281,7 +281,8 @@ func (e *Engine) RunSilentBootstrapIfNeeded(ctx context.Context, scope string) (
 			continue
 		}
 		caps := uc.UsageCapabilities()
-		rc, hasRec := plug.(spi.UsageRecoveryCapable)
+		rc := spi.ResolveCapabilities(plug).Usage.Recovery
+		hasRec := rc != nil
 		if !hasRec && (caps.SourceKind == "cloud" || caps.Mode == "credits_snapshot") {
 			continue
 		}
@@ -317,7 +318,7 @@ func (e *Engine) RunSilentBootstrapIfNeeded(ctx context.Context, scope string) (
 		if ctx != nil && ctx.Err() != nil {
 			break
 		}
-		uc := plug.(spi.UsageCapable)
+		uc := spi.ResolveCapabilities(plug).Usage.Core
 		resItem := e.runPlatformRecovery(ctx, plug, uc, spi.ResolvePlatformPricingMode(gs, plug.Descriptor().ID), false, nowMs)
 		out.Platforms = append(out.Platforms, resItem)
 		out.TotalEvents += resItem.ParsedEvents
@@ -364,7 +365,8 @@ func (e *Engine) RunRecoveryScan(parent context.Context, req spi.UsageRecoveryRu
 
 	var targets []spi.PlatformPlugin
 	for _, plug := range e.host.AllPlugins() {
-		uc, ok := plug.(spi.UsageCapable)
+		uc := spi.ResolveCapabilities(plug).Usage.Core
+		ok := uc != nil
 		if !ok {
 			continue
 		}
@@ -374,7 +376,7 @@ func (e *Engine) RunRecoveryScan(parent context.Context, req spi.UsageRecoveryRu
 		}
 		if sc == "all" {
 			caps := uc.UsageCapabilities()
-			_, hasRec := plug.(spi.UsageRecoveryCapable)
+			hasRec := spi.ResolveCapabilities(plug).Usage.Recovery != nil
 			if !hasRec && (caps.SourceKind == "cloud" || caps.Mode == "credits_snapshot") {
 				continue
 			}
@@ -395,7 +397,7 @@ func (e *Engine) RunRecoveryScan(parent context.Context, req spi.UsageRecoveryRu
 		}
 		d := plug.Descriptor()
 		plat := strings.ToLower(strings.TrimSpace(d.ID))
-		uc := plug.(spi.UsageCapable)
+		uc := spi.ResolveCapabilities(plug).Usage.Core
 		label := spi.NonEmptyOr(d.DisplayName, plat)
 
 		if !req.Silent {
@@ -466,7 +468,9 @@ func (e *Engine) runPlatformRecovery(
 	}
 	sort.Strings(item.AvailableAccountKeys)
 
-	rc, hasRec := plug.(spi.UsageRecoveryCapable)
+	rc := spi.ResolveCapabilities(plug).Usage.Recovery
+
+	hasRec := rc != nil
 	if hasRec {
 		probe := rc.ProbeLocalUsageSources(ctx)
 		item.ScannedFiles = probe.CandidateFiles

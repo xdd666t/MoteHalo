@@ -115,12 +115,12 @@ func (c *Coordinator) runActiveRefreshLoop() {
 
 func (c *Coordinator) runLiveQuotaLoop() {
 	c.runPlatformRefreshLoop(c.liveWk, func(plug spi.PlatformPlugin, strategy spi.QuotaRefreshStrategySettings) time.Duration {
-		if _, ok := plug.(spi.LiveQuotaCapable); !ok || strategy.Mode == "manual_only" {
+		if spi.ResolveCapabilities(plug).LiveQuota.Projector == nil || strategy.Mode == "manual_only" {
 			return 0
 		}
 		return time.Duration(strategy.LocalPollSeconds) * time.Second
 	}, func(ctx context.Context, plug spi.PlatformPlugin) {
-		c.processLiveQuotaForPlatform(ctx, plug, plug.(spi.LiveQuotaCapable), time.Now().UnixMilli())
+		c.processLiveQuotaForPlatform(ctx, plug, spi.ResolveCapabilities(plug).LiveQuota.Projector, time.Now().UnixMilli())
 	})
 }
 
@@ -217,7 +217,7 @@ func (c *Coordinator) automaticRefreshTarget(ctx context.Context, plug spi.Platf
 	if !projected.CanRefresh {
 		return RefreshTarget{}, false
 	}
-	if filter, ok := plug.(spi.RefreshFilterCapable); ok && !filter.ShouldAutoRefreshAccount(ctx, account, false) {
+	if filter := spi.ResolveCapabilities(plug).Meta.RefreshFilter; filter != nil && !filter.ShouldAutoRefreshAccount(ctx, account, false) {
 		return RefreshTarget{}, false
 	}
 	plat := plug.Descriptor().ID

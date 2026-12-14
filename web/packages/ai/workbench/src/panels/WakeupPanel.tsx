@@ -5,10 +5,7 @@ import {
   MoteBadge,
   MoteButton,
   MoteConfirmDialog,
-  MoteDialogFrame,
-  MoteInlineFeedback,
   MoteIconButton,
-  MoteInput,
   MoteSwitch,
   showMoteToast,
 } from "@mote/core-design-system";
@@ -22,6 +19,7 @@ import {
   type WakeupHistoryEntry,
   type WakeupTask,
 } from "@mote/ai-sdk";
+import { WakeupHistoryList, WakeupTaskEditorDialog } from "./WakeupPanelParts";
 
 export interface WakeupPanelProps {
   readonly platform: string;
@@ -36,7 +34,6 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
 
   const [showHistory, setShowHistory] = useTraceBool(AITraceKeys.aiAutomationShowHistory);
   const [busyWakeupId, setBusyWakeupId] = useState<string | null>(null);
-
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | undefined>(undefined);
   const [taskName, setTaskName] = useState("");
@@ -67,13 +64,17 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
     [privacyMode, snapshot.accounts],
   );
 
-  const historyQuery = useRpcQuery("ai.listWakeupHistory", { platform }, {
-    queryKey: ["ai.listWakeupHistory", platform, scopedTasks.map(t => [t.id, t.lastRunAt, t.lastStatus])],
-    enabled: showHistory && supportsWakeup,
-    networkMode: "always",
-    staleTime: 0,
-    select: (entries) => entries.slice(0, 50) as WakeupHistoryEntry[],
-  });
+  const historyQuery = useRpcQuery(
+    "ai.listWakeupHistory",
+    { platform },
+    {
+      queryKey: ["ai.listWakeupHistory", platform, scopedTasks.map((t) => [t.id, t.lastRunAt, t.lastStatus])],
+      enabled: showHistory && supportsWakeup,
+      networkMode: "always",
+      staleTime: 0,
+      select: (entries) => entries.slice(0, 50) as WakeupHistoryEntry[],
+    },
+  );
   const history = historyQuery.data ?? [];
 
   const runWithRiskConfirmation = (action: () => Promise<void>) => {
@@ -134,13 +135,13 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
   };
 
   const times = taskTimes.split(/[,，\s]+/).filter(Boolean);
-  const invalidTimes = taskMode === "schedule" &&
+  const invalidTimes =
+    taskMode === "schedule" &&
     (!times.length || times.some((value) => !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(value)));
 
   const submitTask = async () => {
     if (!taskName.trim() || invalidTimes) return;
     const parsedTimes = [...new Set(times.map((value) => value.padStart(5, "0")))];
-
     const execute = async () => {
       setSavingTask(true);
       try {
@@ -161,12 +162,8 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
         setSavingTask(false);
       }
     };
-
-    if (taskEnabled) {
-      runWithRiskConfirmation(execute);
-    } else {
-      await execute();
-    }
+    if (taskEnabled) runWithRiskConfirmation(execute);
+    else await execute();
   };
 
   return (
@@ -244,14 +241,22 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
                       {t.lastStatus && (
                         <MoteBadge
                           tone={
-                            t.lastStatus === "running" ? "neutral" : t.lastStatus === "ok"
-                              ? "success"
-                              : t.lastStatus === "partial"
-                                ? "warning"
-                                : "danger"
+                            t.lastStatus === "running"
+                              ? "neutral"
+                              : t.lastStatus === "ok"
+                                ? "success"
+                                : t.lastStatus === "partial"
+                                  ? "warning"
+                                  : "danger"
                           }
                         >
-                          {t.lastStatus === "running" ? "唤醒中" : t.lastStatus === "ok" ? "上次成功" : t.lastStatus === "partial" ? "部分成功" : "上次失败"}
+                          {t.lastStatus === "running"
+                            ? "唤醒中"
+                            : t.lastStatus === "ok"
+                              ? "上次成功"
+                              : t.lastStatus === "partial"
+                                ? "部分成功"
+                                : "上次失败"}
                         </MoteBadge>
                       )}
                     </div>
@@ -267,8 +272,8 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
                       checked={t.enabled}
                       ariaLabel={`启用 ${t.name}`}
                       onChange={(nextEnabled) => {
-                        const exec = async () => {
-                          await upsertWakeupTask({
+                        const toggle = () =>
+                          upsertWakeupTask({
                             id: t.id,
                             platform: t.platform,
                             name: t.name,
@@ -277,11 +282,9 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
                             times: t.times,
                             accountIds: t.accountIds,
                             model: t.model,
+                          }).catch((error) => {
+                            showMoteToast(error instanceof Error ? error.message : "更新唤醒任务失败");
                           });
-                        };
-                        const toggle = () => exec().catch((error) => {
-                          showMoteToast(error instanceof Error ? error.message : "更新唤醒任务失败");
-                        });
                         if (nextEnabled) runWithRiskConfirmation(toggle);
                         else void toggle();
                       }}
@@ -316,151 +319,35 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
         )}
 
         {showHistory && (
-          <div className="flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--mote-border)" }}>
-            <div className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
-              最近唤醒历史 ({history.length}/50)
-            </div>
-            {historyQuery.isLoading ? (
-              <Loader2 className="animate-spin" size={14} aria-label="读取唤醒记录" />
-            ) : historyQuery.isError ? (
-              <p role="alert">唤醒记录读取失败，请收起后重试。</p>
-            ) : history.length === 0 ? (
-              <div className="py-4 text-center text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-                暂无执行记录
-              </div>
-            ) : (
-              <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto pr-1">
-                {history.map((h) => (
-                  <div
-                    key={h.id}
-                    className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]"
-                    style={{ backgroundColor: "var(--mote-surface-subtle)" }}
-                  >
-                    <div className="min-w-0 truncate">
-                      <span className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-                        {h.taskName}
-                      </span>
-                      <span className="ml-2" style={{ color: "var(--mote-text-secondary)" }}>
-                        {h.summary}
-                      </span>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
-                      {formatShortDateTime(h.executedAt)} ({h.durationMs}ms)
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <WakeupHistoryList
+            isLoading={historyQuery.isLoading}
+            isError={historyQuery.isError}
+            history={history}
+          />
         )}
       </section>
 
-      <MoteDialogFrame
+      <WakeupTaskEditorDialog
         open={taskDialogOpen}
+        editingTaskId={editingTaskId}
+        taskName={taskName}
+        taskMode={taskMode}
+        taskTimes={taskTimes}
+        taskEnabled={taskEnabled}
+        taskAccountIds={taskAccountIds}
+        accountOptions={wakeupAccountOptions}
+        invalidTimes={invalidTimes}
+        savingTask={savingTask}
         onClose={() => setTaskDialogOpen(false)}
-        title={editingTaskId ? "编辑唤醒任务" : "新建唤醒任务"}
-        subtitle="按计划时间或窗口重置到达后触发后台轻量配额探针"
-        size="sm"
-        fixedHeight="450px"
-        footer={
-          <div className="flex w-full items-center justify-between gap-3">
-            <MoteInlineFeedback
-              message={invalidTimes ? "请输入有效的 24 小时时间" : ""}
-              tone="danger"
-              testId="wakeup-task-times-error"
-              title="请输入有效的 24 小时时间，例如 08:00, 13:30"
-            />
-            <div className="flex shrink-0 items-center gap-2">
-              <MoteButton variant="secondary" onClick={() => setTaskDialogOpen(false)}>
-                取消
-              </MoteButton>
-              <MoteButton variant="primary" disabled={savingTask || !taskName.trim() || invalidTimes} onClick={() => void submitTask()}>
-                {savingTask ? "保存中..." : "保存任务"}
-              </MoteButton>
-            </div>
-          </div>
+        onChangeName={setTaskName}
+        onChangeMode={setTaskMode}
+        onChangeTimes={setTaskTimes}
+        onChangeEnabled={setTaskEnabled}
+        onToggleAccountId={(id) =>
+          setTaskAccountIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
         }
-      >
-        <div className="flex flex-col gap-3 text-xs">
-          <label className="flex flex-col gap-1">
-            <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>任务名称</span>
-            <MoteInput value={taskName} onChange={(e) => setTaskName(e.target.value)} placeholder="如：早间 08:00 预热" />
-          </label>
-
-          <div className="flex flex-col gap-1">
-            <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>触发模式</span>
-            <div className="flex items-center gap-2">
-              {(
-                [
-                  { id: "schedule", label: "每日定时 (HH:MM)" },
-                  { id: "on_reset", label: "窗口重置后自动触发" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setTaskMode(opt.id)}
-                  className="h-8 flex-1 rounded-[8px] text-xs font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: taskMode === opt.id ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                    color: taskMode === opt.id ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                    border: taskMode === opt.id ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {taskMode === "schedule" && (
-            <label className="flex flex-col gap-1">
-              <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
-                触发时间点（逗号分隔 24 小时制 HH:MM）
-              </span>
-              <MoteInput aria-invalid={invalidTimes} value={taskTimes} onChange={(e) => setTaskTimes(e.target.value)} placeholder="07:30, 13:00, 18:30" />
-            </label>
-          )}
-
-          <div className="flex flex-col gap-1">
-            <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
-              作用账号（留空表示该平台全部可用账号）
-            </span>
-            <div
-              className="flex max-h-[120px] flex-col gap-1 overflow-y-auto rounded-[9px] p-2"
-              style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
-            >
-              {wakeupAccountOptions.length === 0 ? (
-                <span style={{ color: "var(--mote-text-tertiary)" }}>暂无可选账号</span>
-              ) : (
-                wakeupAccountOptions.map((o) => {
-                  const checked = taskAccountIds.includes(o.id);
-                  return (
-                    <label key={o.id} className="flex cursor-pointer items-center gap-2 py-0.5">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setTaskAccountIds((prev) =>
-                            checked ? prev.filter((id) => id !== o.id) : [...prev, o.id],
-                          )
-                        }
-                        className="h-3.5 w-3.5 accent-[var(--mote-accent)]"
-                      />
-                      <span className="truncate">{o.label}</span>
-                    </label>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-1">
-            <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>保存后立即启用</span>
-            <MoteSwitch checked={taskEnabled} onChange={setTaskEnabled} ariaLabel="保存后立即启用" />
-          </div>
-        </div>
-      </MoteDialogFrame>
+        onSubmit={() => void submitTask()}
+      />
 
       <MoteConfirmDialog
         open={Boolean(pendingRiskAction)}

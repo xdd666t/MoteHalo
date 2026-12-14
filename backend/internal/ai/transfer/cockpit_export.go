@@ -57,7 +57,7 @@ func (s *Service) exportCockpitJSON(ctx context.Context, req spi.ExportRequest) 
 			}
 		}
 		var item map[string]any
-		if ce, ok := plug.(spi.CockpitExportCapable); ok {
+		if ce := spi.ResolveCapabilities(plug).Transfer.CockpitExport; ce != nil {
 			exported, keep := ce.ExportCockpitItem(acc, rawCreds)
 			if !keep || len(exported) == 0 {
 				continue

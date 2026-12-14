@@ -70,7 +70,8 @@ func (c *Coordinator) syncWatchTargets(fw *platform.FileWatcher) {
 	activeByPlat := make(map[string]bool)
 
 	for _, plug := range c.host.AllPlugins() {
-		watcherCap, ok := plug.(spi.LocalActivityWatchCapable)
+		watcherCap := spi.ResolveCapabilities(plug).LiveQuota.ActivityWatch
+		ok := watcherCap != nil
 		if !ok {
 			continue
 		}
@@ -198,8 +199,8 @@ func (c *Coordinator) handleWatchedFilesChanged(paths []string) {
 		if !ok {
 			continue
 		}
-		watchCap, ok := plug.(spi.LocalActivityWatchCapable)
-		if !ok {
+		watchCap := spi.ResolveCapabilities(plug).LiveQuota.ActivityWatch
+		if watchCap == nil {
 			continue
 		}
 		sig := watchCap.OnLocalActivity(ctx, matched, nowMs)
@@ -240,7 +241,7 @@ func (c *Coordinator) HandleLocalActivitySignal(ctx context.Context, plug spi.Pl
 			inv.InvalidateUsageCache(plat)
 		}
 		platChanged := false
-		if lq, ok := plug.(spi.LiveQuotaCapable); ok {
+		if lq := spi.ResolveCapabilities(plug).LiveQuota.Projector; lq != nil {
 			platChanged = c.processLiveQuotaForPlatformActiveOnly(ctx, plug, lq, nowMs)
 		}
 		if !platChanged {

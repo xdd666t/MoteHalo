@@ -36,9 +36,15 @@ export class BackendRpcError extends Error {
   }
 }
 
+declare global {
+  interface Window {
+    mygo?: MyGoRuntimeBridge;
+  }
+}
+
 function resolveMyGoRuntime(): MyGoRuntimeBridge | null {
   if (typeof window === "undefined") return null;
-  const candidate = (window as unknown as { mygo?: MyGoRuntimeBridge }).mygo;
+  const candidate = window.mygo;
   if (candidate && typeof candidate.call === "function") {
     return candidate;
   }

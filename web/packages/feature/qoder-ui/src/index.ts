@@ -11,6 +11,5 @@ export {
   QoderCheckinToolbarExtra,
   QoderRegionFilterExtra,
 } from "./QoderOverviewAndFloating";
-export { QoderPage } from "./QoderPage";
 export { qoderAIPlugin } from "./plugin";
-export { QODER_ROUTE_ID, qoderFeatureManifest } from "./manifest";
+export { QODER_ROUTE_ID, QoderPage, qoderFeatureManifest } from "./manifest";

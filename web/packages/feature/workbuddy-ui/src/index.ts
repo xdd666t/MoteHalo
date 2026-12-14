@@ -8,6 +8,5 @@ export {
   WorkBuddyAutoGuardSection,
   WorkBuddyToolbarExtra,
 } from "./WorkBuddyOverviewAndFloating";
-export { WorkBuddyPage } from "./WorkBuddyPage";
 export { workbuddyAIPlugin } from "./plugin";
-export { WORKBUDDY_ROUTE_ID, workbuddyFeatureManifest } from "./manifest";
+export { WORKBUDDY_ROUTE_ID, WorkBuddyPage, workbuddyFeatureManifest } from "./manifest";

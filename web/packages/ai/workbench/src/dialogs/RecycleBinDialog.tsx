@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { useAppEnvironment, useRpcQuery } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteButton, MoteDialogFrame, MoteIconButton, showMoteToast } from "@mote/core-design-system";
 import {
   AITraceKeys,
@@ -10,7 +10,6 @@ import {
   getAllAIPlatformPlugins,
   maskIdentity,
   useAIStore,
-  type RecycledAccountView,
 } from "@mote/ai-sdk";
 
 export interface RecycleBinDialogProps {
@@ -42,26 +41,23 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
     setFilterState(next);
     env.traceManager?.set(AITraceKeys.aiRecycleBinPlatform, next);
   };
-  const [entries, setEntries] = useState<readonly RecycledAccountView[]>([]);
-  const [loading, setLoading] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
 
-  const reload = async (plat: string = filter) => {
-    setLoading(true);
-    try {
-      const list = (await env.backend.call("ai.listRecycled", {
-        platform: plat === "all" ? undefined : plat,
-      })) as unknown as RecycledAccountView[];
-      setEntries(Array.isArray(list) ? list : []);
-    } finally {
-      setLoading(false);
-    }
+  const recycleQuery = useRpcQuery(
+    "ai.listRecycled",
+    { platform: filter === "all" ? undefined : filter },
+    { enabled: open, staleTime: 0 },
+  );
+  const entries = Array.isArray(recycleQuery.data) ? recycleQuery.data : [];
+  const loading = recycleQuery.isFetching;
+
+  const reload = async () => {
+    await recycleQuery.refetch();
   };
 
   useEffect(() => {
     if (!open) return;
     setConfirmEmpty(false);
-    void reload(filter);
   }, [open, filter]);
 
   return (
@@ -83,7 +79,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                     platform: filter === "all" ? undefined : filter,
                   });
                   setConfirmEmpty(false);
-                  await Promise.all([reload(filter), loadOverview()]);
+                  await Promise.all([reload(), loadOverview()]);
                   showMoteToast("已清空回收站");
                 }}
               >
@@ -171,7 +167,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                       icon={<RotateCcw size={11} />}
                       onClick={async () => {
                         await env.backend.call("ai.restoreRecycled", { recycleId: item.recycleId });
-                        await Promise.all([reload(filter), loadOverview(), loadPlatform(item.platform)]);
+                        await Promise.all([reload(), loadOverview(), loadPlatform(item.platform)]);
                         showMoteToast("已恢复账号");
                       }}
                     >
@@ -184,7 +180,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                       aria-label="永久销毁"
                       onClick={async () => {
                         await env.backend.call("ai.purgeRecycled", { recycleIds: [item.recycleId] });
-                        await Promise.all([reload(filter), loadOverview()]);
+                        await Promise.all([reload(), loadOverview()]);
                         showMoteToast("已永久销毁");
                       }}
                     >

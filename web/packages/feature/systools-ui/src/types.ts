@@ -295,6 +295,30 @@ export interface UnlockerActionResult {
   warnings?: string[];
 }
 
+export interface HostsProfile {
+  id: string;
+  name: string;
+  content: string;
+  enabled: boolean;
+  updatedAt: number;
+}
+
+export interface HostsSnapshot {
+  systemPath: string;
+  systemContent: string;
+  profiles: HostsProfile[];
+}
+
+export interface EnvSnapshot {
+  userPathEntries: Array<{ path: string; exists: boolean; scope?: string }>;
+  systemPathEntries: Array<{ path: string; exists: boolean; scope?: string }>;
+  userVariables: Array<{ key: string; value: string; scope?: string }>;
+  systemVariables: Array<{ key: string; value: string; scope?: string }>;
+  userDeadCount: number;
+  systemDeadCount: number;
+  variables: Array<{ key: string; value: string; scope?: string }>;
+}
+
 export const DEFAULT_TASKBAR_CONFIG: TaskbarMonitorConfig = {
   enabled: false,
   style: "trio",

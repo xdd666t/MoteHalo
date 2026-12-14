@@ -12,11 +12,8 @@ import {
   DefaultWebdavStatusSnapshot,
   normalizeWebdavSnapshot,
   type WebdavBackupItem,
-  type WebdavRestoreApplyResult,
   type WebdavRestorePreviewResult,
   type WebdavStatusSnapshot,
-  type WebdavTestConnectionResult,
-  type WebdavUploadResult,
 } from "@mote/domain";
 import { showMoteToast } from "@mote/core-design-system";
 
@@ -184,7 +181,7 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
     if (busy) return;
     try {
       await persistConfig({ enabled: true });
-      const res = (await env.backend.call("webdav.testConnection", {})) as unknown as WebdavTestConnectionResult;
+      const res = await env.backend.call("webdav.testConnection", {});
       await loadSnapshot();
       showMoteToast(res.message || "WebDAV 连接校验成功");
       if (showBackups) {
@@ -207,7 +204,7 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
         showMoteToast("请先设置「同步加密主密码」后再执行云端上传（Mote 严禁明文凭据上云）");
         return;
       }
-      const res = (await env.backend.call("webdav.uploadNow", { force })) as unknown as WebdavUploadResult;
+      const res = await env.backend.call("webdav.uploadNow", { force });
       await loadSnapshot();
       showMoteToast(res.message);
       if (!res.skipped) {
@@ -222,10 +219,10 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
   const handlePreviewRestore = async (fileName: string, passphrase?: string) => {
     setPreviewBusy(true);
     try {
-      const res = (await env.backend.call("webdav.previewRestore", {
+      const res = await env.backend.call("webdav.previewRestore", {
         fileName,
         passphrase: passphrase?.trim() || undefined,
-      })) as unknown as WebdavRestorePreviewResult;
+      });
       setRestorePreview(res);
       if (!passphrase) {
         setRestoreMode("merge");
@@ -275,11 +272,11 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
     }
     setApplyBusy(true);
     try {
-      const res = (await env.backend.call("webdav.applyRestore", {
+      const res = await env.backend.call("webdav.applyRestore", {
         fileName: restorePreview.fileName,
         mode: restoreMode,
         passphrase: effectivePwd,
-      })) as unknown as WebdavRestoreApplyResult;
+      });
       setRestorePreview(null);
       setCustomDecryptPwd("");
       setUseCustomDecryptPwd(false);

@@ -194,7 +194,7 @@ export const SettingsPage: React.FC = () => {
     setSnapshot((prev) => ({ ...prev, settings: next }));
     theme.applyAppearance(next.appearance);
     try {
-      const raw = await env.backend.call("settings.update", next as unknown as Record<string, unknown>);
+      const raw = await env.backend.call("settings.update", next);
       if (seq === saveSeqRef.current) {
         const norm = normalizeSettingsSnapshot(raw);
         settingsRef.current = norm.settings;

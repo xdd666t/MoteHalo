@@ -22,6 +22,7 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/platform"
 	"mote/backend/internal/desktophost"
+	"mote/backend/internal/desktophost/taskbar"
 )
 
 func main() {
@@ -90,7 +91,7 @@ func main() {
 	desktophost.InstallDesktopNetworkHooks()
 
 	wvManager := desktophost.NewWebViewManager(paths.RuntimeDir, *noWindow || *smokeVerify)
-	taskbarMgr := desktophost.NewTaskbarOverlayManager(*noWindow || *smokeVerify)
+	taskbarMgr := taskbar.NewTaskbarOverlayManager(*noWindow || *smokeVerify)
 	taskbarPopoverMgr := desktophost.NewTaskbarPopoverManager(*noWindow || *smokeVerify)
 	unlockerWinMgr := desktophost.NewUnlockerWindowManager(*noWindow || *smokeVerify)
 	usageWinMgr := desktophost.NewUsageWindowManager(*noWindow || *smokeVerify)

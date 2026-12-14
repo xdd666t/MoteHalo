@@ -106,10 +106,10 @@ func (c *Coordinator) EvaluateAutoGuard(ctx context.Context, platformID string) 
 
 func (c *Coordinator) inspectPlatformAutoGuard(ctx context.Context, plug spi.PlatformPlugin, accs []spi.StoredAccount, activeID string, nowMs int64) spi.AutoGuardInspection {
 	plat := plug.Descriptor().ID
-	if inspector, ok := plug.(spi.AutoGuardInspectCapable); ok {
+	if inspector := spi.ResolveCapabilities(plug).AutoGuard.Inspect; inspector != nil {
 		return inspector.InspectAutoGuard(ctx, accs, activeID, nowMs)
 	}
-	if custom, ok := plug.(spi.AutoGuardCapable); ok {
+	if custom := spi.ResolveCapabilities(plug).AutoGuard.Guard; custom != nil {
 		dec := custom.EvaluateAutoGuard(ctx, accs, activeID, nowMs)
 		enabled, _ := extractAutoSwitchGuardSpec(c.repo.GetPlatformSettings(ctx, plat))
 		execMode := spi.NormalizeAutoSwitchExecutionMode(dec.ExecutionMode)
@@ -210,8 +210,8 @@ func (c *Coordinator) executeAutoSwitchDecision(ctx context.Context, plug spi.Pl
 
 	// 若已开启切号后任务自动续跑且平台支持 TaskResumeCapable，在切号写盘/重启前先捕获当前活跃任务现场。
 	var capturedTask *spi.TaskResumeContext
-	taskResumer, supportsResume := plug.(spi.TaskResumeCapable)
-	if dec.AutoResumeEnabled && supportsResume {
+	taskResumer := spi.ResolveCapabilities(plug).AutoGuard.TaskResume
+	if dec.AutoResumeEnabled && taskResumer != nil {
 		if captured, hasActive := taskResumer.CaptureActiveTaskContext(ctx, nowMs); hasActive && captured != nil {
 			capturedTask = captured
 		}
@@ -265,7 +265,7 @@ func (c *Coordinator) executeAutoSwitchDecision(ctx context.Context, plug spi.Pl
 		if c.env != nil && c.env.Log != nil {
 			c.env.Log.Info("ai.autoguard", "触发自动切号成功 platform=%s candidate=%s attempt=%d restart=%v reason=%s", plat, cid, attempted, swRes.Restarted, dec.Reason)
 		}
-		if dec.AutoResumeEnabled && supportsResume {
+		if dec.AutoResumeEnabled && taskResumer != nil {
 			c.dispatchPostSwitchTaskResume(plat, taskResumer, capturedTask, dec, cid, swRes.AccountLabel, swRes.Restarted, nowMs)
 		}
 		return

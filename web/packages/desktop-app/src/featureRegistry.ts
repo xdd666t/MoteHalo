@@ -1,5 +1,5 @@
 import { registerFeatureManifests, type FeatureManifest } from "@mote/core-navigation";
-import { registerAIPlatformPlugins, type AIPlatformClientPlugin } from "@mote/ai-sdk";
+import { registerAIPlatformPlugins, type AnyAIPlatformClientPlugin } from "@mote/ai-sdk";
 import { aiOverviewFeatureManifest } from "@mote/feature-ai-overview-ui";
 import { antigravityAIPlugin, antigravityFeatureManifest } from "@mote/feature-antigravity-ui";
 import { codebuddyAIPlugin, codebuddyFeatureManifest } from "@mote/feature-codebuddy-ui";
@@ -51,7 +51,7 @@ export const DESKTOP_FEATURE_MANIFESTS: readonly FeatureManifest[] = [
  * 15 大独立 AI 平台客户端插件注册表（唯一组合根）：
  * 新增 AI 平台时只需在此处追加 1 行，共享核心与总览页 0 行改动。
  */
-export const DESKTOP_AI_PLUGINS: readonly AIPlatformClientPlugin<any, any, any>[] = [
+export const DESKTOP_AI_PLUGINS: readonly AnyAIPlatformClientPlugin[] = [
   codexAIPlugin,
   antigravityAIPlugin,
   workbuddyAIPlugin,

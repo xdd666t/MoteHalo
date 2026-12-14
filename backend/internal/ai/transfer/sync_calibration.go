@@ -73,7 +73,8 @@ func (s *Service) importUsageCalibrationBundle(bundle spi.PortableCalibrationBun
 		}
 	}
 	for _, plug := range s.host.AllPlugins() {
-		cc, ok := plug.(spi.UsageCalibrationCapable)
+		cc := spi.ResolveCapabilities(plug).Usage.Calibration
+		ok := cc != nil
 		if !ok {
 			continue
 		}

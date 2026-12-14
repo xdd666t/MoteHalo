@@ -134,7 +134,8 @@ func (r *Runtime) TriggerRefreshAll(ctx context.Context, scope string) {
 			continue
 		}
 		accs, _ := r.Repo.ListAccounts(ctx, plat)
-		rf, hasFilter := plug.(spi.RefreshFilterCapable)
+		rf := spi.ResolveCapabilities(plug).Meta.RefreshFilter
+		hasFilter := rf != nil
 		for _, a := range accs {
 			proj := plug.ProjectAccount(a, nowMs)
 			if !proj.CanRefresh {
@@ -250,7 +251,7 @@ func (r *Runtime) SwitchAccount(ctx context.Context, platformID, accountID strin
 			CreatedAt:     time.Now().UnixMilli(),
 		})
 	}
-	if uc, ok := plug.(spi.UsageCapable); ok {
+	if uc := spi.ResolveCapabilities(plug).Usage.Core; uc != nil {
 		accs, _ := r.Repo.ListAccounts(commitCtx, plat)
 		scope := plat
 		if acc.PartitionKey != "" {

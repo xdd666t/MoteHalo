@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useAppEnvironment, type AppEnvironment } from "@mote/app-desktop-ipc";
 import { showMoteToast } from "@mote/core-design-system";
-import type { ProgressEvent } from "@mote/ai-sdk";
 import { ANTIGRAVITYTraceKeys } from "./generated/traceKeys";
 import type { AgyCLIInstallStatus } from "./types";
 
@@ -77,9 +76,9 @@ export function useAgyCliController(
   const fetchStatus = useCallback(
     async (force: boolean): Promise<AgyCLIInstallStatus | null> => {
       try {
-        const next = (await env.backend.call("antigravity.cliStatus", {
+        const next = await env.backend.call("antigravity.cliStatus", {
           force,
-        })) as unknown as AgyCLIInstallStatus;
+        });
         if (next && typeof next === "object") {
           setStatus(next);
           if (next.ready) {
@@ -119,9 +118,8 @@ export function useAgyCliController(
   const busy = starting || isAgyCliBusyPhase(status?.phase);
 
   useEffect(() => {
-    const unsub = env.backend.subscribe("ai.progress", (payload) => {
-      if (!payload || typeof payload !== "object") return;
-      const ev = payload as unknown as ProgressEvent;
+    const unsub = env.backend.subscribe("ai.progress", (ev) => {
+      if (!ev || typeof ev !== "object") return;
       if (ev.kind !== "install_agy_cli") return;
       void fetchStatus(ev.status === "completed" || ev.status === "failed");
     });
@@ -148,10 +146,7 @@ export function useAgyCliController(
     setJustInstalled(false);
     wasBusyRef.current = true;
     try {
-      const next = (await env.backend.call(
-        "antigravity.installCli",
-        {},
-      )) as unknown as AgyCLIInstallStatus;
+      const next = await env.backend.call("antigravity.installCli", {});
       if (next && typeof next === "object") {
         setStatus(next);
       }
@@ -179,10 +174,7 @@ export function useAgyCliController(
 
   const cancelInstall = useCallback(async () => {
     try {
-      const next = (await env.backend.call(
-        "antigravity.cancelCliInstall",
-        {},
-      )) as unknown as AgyCLIInstallStatus;
+      const next = await env.backend.call("antigravity.cancelCliInstall", {});
       if (next && typeof next === "object") {
         setStatus(next);
       }

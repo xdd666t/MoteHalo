@@ -1,25 +1,16 @@
-import React, { Suspense } from "react";
-import type { FeatureManifest } from "@mote/core-navigation";
+import { defineStandardPlatformFeature } from "@mote/ai-workbench";
 import { KiroIcon } from "./KiroIcon";
-const LazyKiroPage = React.lazy(() => import("./KiroPage").then((m) => ({ default: m.KiroPage })));
 
-export const KIRO_ROUTE_ID = "kiro";
-
-export const kiroFeatureManifest: FeatureManifest = {
-  id: KIRO_ROUTE_ID,
+const feature = defineStandardPlatformFeature({
+  id: "kiro",
   order: 22,
   defaultPinned: false,
-  route: {
-    id: KIRO_ROUTE_ID,
-    label: "Kiro",
-    shortLabel: "Kiro",
-    description: "AWS Social / IdC 登录、Prompt Credits 余额刷新与专属 Credits 扣减账本",
-    phaseStatus: "live",
-    keywords: ["kiro", "aws", "idc", "credits", "amazon"],
-    pinEligible: true,
-    fixedSelectable: false,
-    visibleInToolbox: true,
-  },
+  label: "Kiro",
+  description: "AWS Social / IdC 登录、Prompt Credits 余额刷新与专属 Credits 扣减账本",
+  keywords: ["kiro", "aws", "idc", "credits", "amazon"],
   icon: ({ size }) => <KiroIcon size={size} />,
-  renderPage: () => <Suspense fallback={null}><LazyKiroPage /></Suspense>,
-};
+});
+
+export const KIRO_ROUTE_ID = feature.routeId;
+export const KiroPage = feature.Page;
+export const kiroFeatureManifest = feature.manifest;

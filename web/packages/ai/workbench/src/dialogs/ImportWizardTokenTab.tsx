@@ -1,21 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Eye, EyeOff, Loader2, Lock, Sparkles } from "lucide-react";
+import { MoteButton, MoteInlineFeedback, showMoteToast } from "@mote/core-design-system";
 import {
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  RotateCcw,
-  Sparkles,
-} from "lucide-react";
-import { MoteBadge, MoteButton, MoteInlineFeedback, showMoteToast } from "@mote/core-design-system";
-import {
-  PlatformBrandIcon,
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
   type ImportCommitResult,
   type ImportPlatformPreview,
 } from "@mote/ai-sdk";
+import { TokenImportResultCard } from "./ImportWizardTokenResultCard";
 
 export interface TokenImportOptions {
   readonly partitionKey?: string;
@@ -39,9 +31,7 @@ export interface ImportWizardTokenTabProps {
 
 export function detectEncryptedEnvelopeText(raw: string): boolean {
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("{") || !trimmed.includes("mote-ai-encrypted-v2")) {
-    return false;
-  }
+  if (!trimmed.startsWith("{") || !trimmed.includes("mote-ai-encrypted-v2")) return false;
   try {
     const parsed = JSON.parse(trimmed) as { format?: unknown; ciphertext?: unknown };
     return (
@@ -55,9 +45,7 @@ export function detectEncryptedEnvelopeText(raw: string): boolean {
 }
 
 function buildPlatformSummaries(res: ImportCommitResult): readonly ImportPlatformPreview[] {
-  if (Array.isArray(res.platformSummaries) && res.platformSummaries.length > 0) {
-    return res.platformSummaries;
-  }
+  if (Array.isArray(res.platformSummaries) && res.platformSummaries.length > 0) return res.platformSummaries;
   const platforms = Array.isArray(res.platforms) ? res.platforms : [];
   if (platforms.length === 0) return [];
   const total = (res.importedCount ?? 0) + (res.updatedCount ?? 0);
@@ -81,8 +69,7 @@ function formatImportToast(res: ImportCommitResult, summaries: readonly ImportPl
     const parts: string[] = [];
     if (s.newCount > 0) parts.push(`新增 ${s.newCount}`);
     if (s.mergeCount > 0) parts.push(`更新 ${s.mergeCount}`);
-    const detail = parts.length > 0 ? `（${parts.join("，")}）` : `（${s.count || total} 个账号）`;
-    return `已识别并导入 ${name}${detail}`;
+    return `已识别并导入 ${name}${parts.length > 0 ? `（${parts.join("，")}）` : `（${s.count || total} 个账号）`}`;
   }
   if (summaries.length > 1) {
     const names = summaries
@@ -127,7 +114,6 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
   const contextPlugin = getAIPlatformPlugin(platform);
   const hasCustomTab = Boolean(contextPlugin?.renderImportTab);
   const fallbackPlugin = getAIPlatformPlugin(fallbackPlatform || platform);
-
   const isEncryptedText = useMemo(() => detectEncryptedEnvelopeText(rawToken), [rawToken]);
   const needsPassphrase = isEncryptedText || serverNeedsPassphrase;
 
@@ -147,9 +133,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
 
   useEffect(() => {
     if (needsPassphrase && !importResult) {
-      const id = requestAnimationFrame(() => {
-        passInputRef.current?.focus();
-      });
+      const id = requestAnimationFrame(() => passInputRef.current?.focus());
       return () => cancelAnimationFrame(id);
     }
     return undefined;
@@ -174,7 +158,6 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
       passInputRef.current?.focus();
       return;
     }
-
     setSubmitting(true);
     setErrorText("");
     try {
@@ -193,13 +176,10 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
       setShowFallbackPicker(false);
       showMoteToast(formatImportToast(res, summaries));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "解析导入失败";
-      setErrorText(msg);
+      setErrorText(err instanceof Error ? err.message : "解析导入失败");
       if (!needsPassphrase) {
         setShowFallbackPicker(true);
-        if (!fallbackPlatform && orderedPlugins[0]) {
-          setFallbackPlatform(orderedPlugins[0].id);
-        }
+        if (!fallbackPlatform && orderedPlugins[0]) setFallbackPlatform(orderedPlugins[0].id);
       }
     } finally {
       setSubmitting(false);
@@ -210,26 +190,16 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
     () => (importResult ? buildPlatformSummaries(importResult) : []),
     [importResult],
   );
-  const resultTotal = importResult
-    ? (importResult.importedCount ?? 0) + (importResult.updatedCount ?? 0)
-    : 0;
+  const resultTotal = importResult ? (importResult.importedCount ?? 0) + (importResult.updatedCount ?? 0) : 0;
 
   return (
     <div className="flex flex-col gap-3">
       {hasCustomTab && !importResult && (
         <div className="flex items-center gap-2">
-          <MoteButton
-            size="sm"
-            variant={subMode === "token" ? "soft" : "ghost"}
-            onClick={() => setSubMode("token")}
-          >
+          <MoteButton size="sm" variant={subMode === "token" ? "soft" : "ghost"} onClick={() => setSubMode("token")}>
             智能识别（Token / 加密授权）
           </MoteButton>
-          <MoteButton
-            size="sm"
-            variant={subMode === "custom" ? "soft" : "ghost"}
-            onClick={() => setSubMode("custom")}
-          >
+          <MoteButton size="sm" variant={subMode === "custom" ? "soft" : "ghost"} onClick={() => setSubMode("custom")}>
             添加 API Key / 自定义凭据
           </MoteButton>
         </div>
@@ -240,131 +210,13 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
           {contextPlugin.renderImportTab({ platform, onDone: onClose, onClose })}
         </div>
       ) : importResult ? (
-        <div
-          data-testid="token-import-result-card"
-          className="mote-animate-panel flex flex-col gap-3.5 rounded-[12px] p-4"
-          style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
-          }}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <span
-                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor: "var(--mote-success-soft)",
-                  color: "var(--mote-success)",
-                }}
-              >
-                <CheckCircle2 size={16} />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-                    识别并导入完成
-                  </span>
-                  <MoteBadge tone={importResult.encrypted ? "accent" : "neutral"}>
-                    {importResult.encrypted ? "Mote 加密授权" : "自动识别"}
-                  </MoteBadge>
-                </div>
-                <div className="mt-0.5 font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
-                  新增 {importResult.importedCount} · 更新 {importResult.updatedCount}
-                  {importResult.groupCount > 0 ? ` · 同步 ${importResult.groupCount} 个分组` : ""}
-                </div>
-              </div>
-            </div>
-            <MoteBadge tone="success">共 {resultTotal} 账号</MoteBadge>
-          </div>
-
-          {resultSummaries.length > 0 && (
-            <div
-              className={
-                resultSummaries.length === 1
-                  ? "grid grid-cols-1 gap-2"
-                  : resultSummaries.length === 2
-                    ? "grid grid-cols-2 gap-2"
-                    : "grid grid-cols-2 gap-2 sm:grid-cols-3"
-              }
-            >
-              {resultSummaries.map((p) => {
-                const pPlugin = getAIPlatformPlugin(p.platform);
-                const softBg = pPlugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-                const accent = pPlugin?.brandColorLight ?? "var(--mote-accent)";
-                return (
-                  <div
-                    key={p.platform}
-                    data-testid={`token-result-platform-${p.platform}`}
-                    className="flex flex-col gap-1.5 rounded-[10px] p-3 transition-colors"
-                    style={{
-                      backgroundColor: "var(--mote-surface)",
-                      border: "1px solid var(--mote-border)",
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px]"
-                          style={{ backgroundColor: softBg, color: accent }}
-                        >
-                          <PlatformBrandIcon platformId={p.platform} size={13} />
-                        </span>
-                        <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-                          {pPlugin?.displayName ?? p.label ?? p.platform}
-                        </span>
-                      </div>
-                      <MoteBadge tone="accent">{p.count} 账号</MoteBadge>
-                    </div>
-                    <div className="font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
-                      新增 {p.newCount} · 更新 {p.mergeCount}
-                    </div>
-                    {p.samples && p.samples.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-0.5">
-                        {p.samples.map((sample) => (
-                          <span
-                            key={sample}
-                            className="max-w-full truncate rounded-[6px] px-1.5 py-0.5 font-mono text-[10px]"
-                            style={{
-                              backgroundColor: "var(--mote-surface-subtle)",
-                              color: "var(--mote-text-tertiary)",
-                            }}
-                          >
-                            {sample}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-              后台已自动同步刷新导入账号的配额状态
-            </span>
-            <div className="flex items-center gap-2">
-              <MoteButton
-                size="sm"
-                variant="secondary"
-                data-testid="token-import-more-btn"
-                icon={<RotateCcw size={12} />}
-                onClick={handleResetForNext}
-              >
-                继续导入
-              </MoteButton>
-              <MoteButton
-                size="sm"
-                variant="primary"
-                data-testid="token-import-done-btn"
-                onClick={onClose}
-              >
-                完成
-              </MoteButton>
-            </div>
-          </div>
-        </div>
+        <TokenImportResultCard
+          importResult={importResult}
+          resultSummaries={resultSummaries}
+          resultTotal={resultTotal}
+          onResetForNext={handleResetForNext}
+          onClose={onClose}
+        />
       ) : (
         <div className="flex flex-col">
           <div className="flex items-center justify-between gap-3" data-testid="token-import-header-row">
@@ -377,26 +229,12 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               variant="primary"
               data-testid="token-import-submit-btn"
               disabled={submitting || !rawToken.trim() || (needsPassphrase && !passphrase.trim())}
-              icon={
-                submitting ? (
-                  <Loader2 size={13} className="animate-spin" />
-                ) : needsPassphrase ? (
-                  <Lock size={13} />
-                ) : (
-                  <Sparkles size={13} />
-                )
-              }
+              icon={submitting ? <Loader2 size={13} className="animate-spin" /> : needsPassphrase ? <Lock size={13} /> : <Sparkles size={13} />}
               onClick={() => void handleSubmit(showFallbackPicker && !needsPassphrase)}
             >
               {submitting
-                ? needsPassphrase
-                  ? "正在解密并导入..."
-                  : "正在识别并导入..."
-                : needsPassphrase
-                  ? "解密并导入账号"
-                  : showFallbackPicker
-                    ? "按指定平台导入"
-                    : "自动识别并导入"}
+                ? needsPassphrase ? "正在解密并导入..." : "正在识别并导入..."
+                : needsPassphrase ? "解密并导入账号" : showFallbackPicker ? "按指定平台导入" : "自动识别并导入"}
             </MoteButton>
           </div>
 
@@ -409,9 +247,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               setErrorText("");
               setServerNeedsPassphrase(false);
               setShowFallbackPicker(false);
-              if (!next.trim()) {
-                setPassphrase("");
-              }
+              if (!next.trim()) setPassphrase("");
             }}
             placeholder="粘贴任意平台 Token / 账号 JSON，或 Mote 加密授权文本（支持批量粘贴，自动识别平台）..."
             className={`mote-focus-ring mt-2.5 w-full resize-none rounded-[11px] p-3 font-mono text-xs leading-5 outline-none transition-colors duration-150 ${
@@ -424,7 +260,6 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
             }}
           />
 
-          {/* 加密授权主密码直接常驻输入框（固定高度，避免主输入框随识别态跳动） */}
           <div
             data-testid="token-encrypted-passphrase-box"
             className="mt-2.5 flex items-center gap-2.5 rounded-[11px] px-3 py-2 transition-colors duration-150"
@@ -456,11 +291,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                     void handleSubmit(false);
                   }
                 }}
-                placeholder={
-                  needsPassphrase
-                    ? "已识别加密授权，请输入导出时设置的主密码解密"
-                    : "仅 Mote 加密授权文本需要（普通 Token 可留空）"
-                }
+                placeholder={needsPassphrase ? "已识别加密授权，请输入导出时设置的主密码解密" : "仅 Mote 加密授权文本需要（普通 Token 可留空）"}
                 className="mote-focus-ring h-8 w-full rounded-[9px] px-2.5 pr-8 text-xs transition-colors placeholder:text-[var(--mote-text-tertiary)]"
                 style={{
                   backgroundColor: "var(--mote-surface)",
@@ -481,7 +312,6 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
             </div>
           </div>
 
-          {/* 识别失败或需选国内/国际区时的按需轻量兜底区（折叠态零占位） */}
           <div
             className={`grid transition-all duration-200 ease-out ${
               showFallbackPicker && !needsPassphrase
@@ -493,10 +323,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               <div
                 data-testid="token-fallback-picker"
                 className="flex flex-col gap-2.5 rounded-[11px] p-3"
-                style={{
-                  backgroundColor: "var(--mote-surface-subtle)",
-                  border: "1px solid var(--mote-border)",
-                }}
+                style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
@@ -512,26 +339,13 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                         setErrorText("");
                       }}
                       className="h-7 rounded-[8px] px-2.5 text-xs outline-none cursor-pointer"
-                      style={{
-                        backgroundColor: "var(--mote-surface)",
-                        color: "var(--mote-text-primary)",
-                        border: "1px solid var(--mote-border)",
-                      }}
+                      style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
                     >
                       {orderedPlugins.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.displayName}
-                        </option>
+                        <option key={p.id} value={p.id}>{p.displayName}</option>
                       ))}
                     </select>
-                    <MoteButton
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setShowFallbackPicker(false);
-                        setErrorText("");
-                      }}
-                    >
+                    <MoteButton size="sm" variant="ghost" onClick={() => { setShowFallbackPicker(false); setErrorText(""); }}>
                       收起
                     </MoteButton>
                   </div>
@@ -547,11 +361,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
           </div>
 
           <div className="mt-2 flex items-center gap-2.5" data-testid="token-import-action-row">
-            <MoteInlineFeedback
-              message={errorText}
-              tone="danger"
-              testId="token-import-error"
-            />
+            <MoteInlineFeedback message={errorText} tone="danger" testId="token-import-error" />
           </div>
         </div>
       )}

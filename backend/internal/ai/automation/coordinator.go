@@ -33,14 +33,8 @@ type HostPort interface {
 	BroadcastProgress(ev spi.ProgressEvent)
 }
 
-// Coordinator 统一编排后台定时刷新、活跃号策略、自动切号守卫、全平台定时签到、定时唤醒与实时配额推算。
-type Coordinator struct {
-	repo    *store.Repository
-	env     *hostenv.Env
-	host    HostPort
-	Safety  *SwitchSafety
-	liveLog *usage.LiveQuotaDebugLogger
-
+// guardEngineState 封装自动切号守卫、风暴冷却、预热缓存、Turn 边界延迟切号与中断任务续跑子域状态。
+type guardEngineState struct {
 	autoGuardMu      sync.Mutex
 	autoSwitchLast   map[string]int64
 	autoFailUntil    map[string]int64
@@ -55,6 +49,32 @@ type Coordinator struct {
 	guardRefreshMu   sync.Mutex
 	guardRefreshLast map[string]time.Time
 
+	prewarmMu       sync.Mutex
+	prewarmCache    map[string]prewarmEntry
+	prewarmInFlight map[string]bool
+
+	turnMu       sync.Mutex
+	pendingTurns map[string]*pendingTurnSwitch
+}
+
+func newGuardEngineState() guardEngineState {
+	return guardEngineState{
+		autoSwitchLast:   make(map[string]int64),
+		autoFailUntil:    make(map[string]int64),
+		autoDepartUntil:  make(map[string]int64),
+		autoRestartTimes: make(map[string][]int64),
+		autoStormUntil:   make(map[string]int64),
+		lastTaskResume:   make(map[string]spi.TaskResumeResult),
+		resumeRelayTrack: make(map[string]resumeRelayCounter),
+		guardRefreshLast: make(map[string]time.Time),
+		prewarmCache:     make(map[string]prewarmEntry),
+		prewarmInFlight:  make(map[string]bool),
+		pendingTurns:     make(map[string]*pendingTurnSwitch),
+	}
+}
+
+// liveWatchState 封装 OS 文件活动监听与实时配额外推/归零核验子域状态。
+type liveWatchState struct {
 	liveMu         sync.Mutex
 	resetTriggered map[string]int64
 	preGuardLast   map[string]int64
@@ -65,34 +85,71 @@ type Coordinator struct {
 	watchSpecs      map[string][]spi.WatchDirSpec
 	lastSignalAt    map[string]int64
 	turnActiveUntil map[string]int64
+}
 
-	prewarmMu       sync.Mutex
-	prewarmCache    map[string]prewarmEntry
-	prewarmInFlight map[string]bool
+func newLiveWatchState() liveWatchState {
+	return liveWatchState{
+		resetTriggered:  make(map[string]int64),
+		preGuardLast:    make(map[string]int64),
+		watcherActive:   make(map[string]bool),
+		watchSpecs:      make(map[string][]spi.WatchDirSpec),
+		lastSignalAt:    make(map[string]int64),
+		turnActiveUntil: make(map[string]int64),
+	}
+}
 
-	turnMu       sync.Mutex
-	pendingTurns map[string]*pendingTurnSwitch
-
+// tokenKeeperState 封装后台静默 OAuth 令牌保活调度子域状态。
+type tokenKeeperState struct {
 	keepaliveMu          sync.Mutex
 	keepaliveNextAttempt map[string]time.Time
 	keepaliveNextScan    map[string]time.Time
 	keepaliveStartupWait time.Duration
 	keepaliveTick        time.Duration
+}
 
-	tasks hostenv.TaskRegistry
+func newTokenKeeperState() tokenKeeperState {
+	return tokenKeeperState{
+		keepaliveNextAttempt: make(map[string]time.Time),
+		keepaliveNextScan:    make(map[string]time.Time),
+		keepaliveStartupWait: tokenKeeperStartupDelay,
+		keepaliveTick:        tokenKeeperTickInterval,
+	}
+}
 
-	bgCtx       context.Context
-	bgWG        *sync.WaitGroup
+// wakeupState 封装定时保活唤醒并发防重入子域状态。
+type wakeupState struct {
+	wakeMu      sync.Mutex
+	wakeRunning map[string]bool
+}
+
+// coordinatorSignals 集中管理后台各调度循环的唤醒信号通道。
+type coordinatorSignals struct {
 	schedWake   chan struct{}
 	activeWake  chan struct{}
 	guardWake   chan struct{}
 	checkinWk   chan struct{}
 	wakeupWk    chan struct{}
-	wakeMu      sync.Mutex
-	wakeRunning map[string]bool
 	liveWk      chan struct{}
 	watchWk     chan struct{}
 	keepaliveWk chan struct{}
+}
+
+// Coordinator 统一编排后台定时刷新、活跃号策略、自动切号守卫、全平台定时签到、定时唤醒与实时配额推算。
+type Coordinator struct {
+	repo    *store.Repository
+	env     *hostenv.Env
+	host    HostPort
+	Safety  *SwitchSafety
+	liveLog *usage.LiveQuotaDebugLogger
+	tasks   hostenv.TaskRegistry
+	bgCtx   context.Context
+	bgWG    *sync.WaitGroup
+
+	guardEngineState
+	liveWatchState
+	tokenKeeperState
+	wakeupState
+	coordinatorSignals
 }
 
 func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgCtx context.Context, bgWG *sync.WaitGroup) *Coordinator {
@@ -106,37 +163,22 @@ func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgC
 		host:             host,
 		Safety:           NewSwitchSafety(repo, env),
 		liveLog:          liveLog,
-		autoSwitchLast:   make(map[string]int64),
-		autoFailUntil:    make(map[string]int64),
-		autoDepartUntil:  make(map[string]int64),
-		autoRestartTimes: make(map[string][]int64),
-		autoStormUntil:   make(map[string]int64),
-		lastTaskResume:   make(map[string]spi.TaskResumeResult),
-		resumeRelayTrack: make(map[string]resumeRelayCounter),
-		guardRefreshLast: make(map[string]time.Time),
-		resetTriggered:   make(map[string]int64),
-		preGuardLast:     make(map[string]int64),
-		watcherActive:    make(map[string]bool),
-		watchSpecs:       make(map[string][]spi.WatchDirSpec),
-		lastSignalAt:     make(map[string]int64),
-		turnActiveUntil:  make(map[string]int64),
-		prewarmCache:         make(map[string]prewarmEntry),
-		prewarmInFlight:      make(map[string]bool),
-		pendingTurns:         make(map[string]*pendingTurnSwitch),
-		keepaliveNextAttempt: make(map[string]time.Time),
-		keepaliveNextScan:    make(map[string]time.Time),
-		keepaliveStartupWait: tokenKeeperStartupDelay,
-		keepaliveTick:        tokenKeeperTickInterval,
-		bgCtx:                bgCtx,
-		bgWG:                 bgWG,
-		schedWake:            make(chan struct{}, 1),
-		activeWake:           make(chan struct{}, 1),
-		guardWake:            make(chan struct{}, 1),
-		checkinWk:            make(chan struct{}, 1),
-		wakeupWk:             make(chan struct{}, 1),
-		liveWk:               make(chan struct{}, 1),
-		watchWk:              make(chan struct{}, 1),
-		keepaliveWk:          make(chan struct{}, 1),
+		bgCtx:            bgCtx,
+		bgWG:             bgWG,
+		guardEngineState: newGuardEngineState(),
+		liveWatchState:   newLiveWatchState(),
+		tokenKeeperState: newTokenKeeperState(),
+		wakeupState:      wakeupState{wakeRunning: make(map[string]bool)},
+		coordinatorSignals: coordinatorSignals{
+			schedWake:   make(chan struct{}, 1),
+			activeWake:  make(chan struct{}, 1),
+			guardWake:   make(chan struct{}, 1),
+			checkinWk:   make(chan struct{}, 1),
+			wakeupWk:    make(chan struct{}, 1),
+			liveWk:      make(chan struct{}, 1),
+			watchWk:     make(chan struct{}, 1),
+			keepaliveWk: make(chan struct{}, 1),
+		},
 	}
 }
 
@@ -204,7 +246,7 @@ func (c *Coordinator) runCheckinLoop() {
 		}
 		var checkinWG sync.WaitGroup
 		for _, plug := range c.host.AllPlugins() {
-			if cc, ok := plug.(spi.CheckinCapable); ok {
+			if cc := spi.ResolveCapabilities(plug).Checkin.Checkin; cc != nil {
 				checkinWG.Add(1)
 				go func(capPlug spi.CheckinCapable) {
 					defer checkinWG.Done()

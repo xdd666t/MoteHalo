@@ -1,8 +1,10 @@
 import React from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AppEnvironmentProvider,
+  useBackendEventInvalidation,
+  useRpcMutation,
   useRpcQuery,
   type AppEnvironment,
 } from "../index";
@@ -67,5 +69,50 @@ describe("TanStack Query RPC bridge in @mote/app-desktop-ipc", () => {
       expect(screen.getByTestId("c2").textContent).toBe("1");
     });
     expect(callSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("invalidates query caches via useRpcMutation and useBackendEventInvalidation", async () => {
+    let version = 1;
+    const { env, emit } = createMockEnv(async (method) => {
+      if (method === "diagnostics.queryLogs") {
+        return { entries: [{ id: String(version), level: "INFO", scope: "core", message: `v${version}`, timestamp: version }] };
+      }
+      if (method === "diagnostics.clearLogs") {
+        version += 1;
+        return { ok: true };
+      }
+      return {};
+    });
+
+    const Panel: React.FC = () => {
+      const q = useRpcQuery("diagnostics.queryLogs", { limit: 10 });
+      const clearMut = useRpcMutation("diagnostics.clearLogs", {
+        invalidateMethods: ["diagnostics.queryLogs"],
+      });
+      useBackendEventInvalidation("host.appForeground", ["diagnostics.queryLogs"]);
+      return (
+        <div>
+          <span data-testid="ver">{String((q.data?.entries?.[0] as { message?: string } | undefined)?.message ?? "")}</span>
+          <button type="button" onClick={() => clearMut.mutate({})}>
+            clear
+          </button>
+        </div>
+      );
+    };
+
+    render(
+      <AppEnvironmentProvider value={env}>
+        <Panel />
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("ver").textContent).toBe("v1"));
+
+    fireEvent.click(screen.getByRole("button", { name: "clear" }));
+    await waitFor(() => expect(screen.getByTestId("ver").textContent).toBe("v2"));
+
+    version = 3;
+    emit("host.appForeground", { reason: "focus" });
+    await waitFor(() => expect(screen.getByTestId("ver").textContent).toBe("v3"));
   });
 });

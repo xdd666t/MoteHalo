@@ -123,7 +123,8 @@ func (c *Coordinator) RunTokenKeepaliveCycle(ctx context.Context) bool {
 		if ctx.Err() != nil {
 			break
 		}
-		keeper, ok := plug.(spi.TokenKeepaliveCapable)
+		keeper := spi.ResolveCapabilities(plug).Auth.TokenKeepalive
+		ok := keeper != nil
 		if !ok {
 			continue
 		}

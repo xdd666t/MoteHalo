@@ -7,6 +7,5 @@ export { KiroAccountCard } from "./KiroAccountCard";
 export { KiroDetailBody } from "./KiroDetailBody";
 export { KiroCreditsLedgerTab } from "./KiroCreditsLedgerTab";
 export { ActiveKiroSummary, FloatingKiroBody } from "./KiroOverviewAndFloating";
-export { KiroPage } from "./KiroPage";
 export { kiroAIPlugin } from "./plugin";
-export { KIRO_ROUTE_ID, kiroFeatureManifest } from "./manifest";
+export { KIRO_ROUTE_ID, KiroPage, kiroFeatureManifest } from "./manifest";

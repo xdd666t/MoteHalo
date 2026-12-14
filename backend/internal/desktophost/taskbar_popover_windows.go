@@ -10,7 +10,19 @@ import (
 	"github.com/egoist/mygo"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/desktophost/taskbar"
 )
+
+type popWinRect struct {
+	Left, Top, Right, Bottom int32
+}
+
+type popMonitorInfo struct {
+	CbSize    uint32
+	RcMonitor popWinRect
+	RcWork    popWinRect
+	DwFlags   uint32
+}
 
 var (
 	popUser32             = syscall.NewLazyDLL("user32.dll")
@@ -60,12 +72,12 @@ func positionTaskbarPopoverNative(win *mygo.Window, anchor contract.TaskbarAncho
 	}
 
 	// 获取锚点所在显示器工作区
-	work := OverlayRect{Left: 0, Top: 0, Right: 1920, Bottom: 1032}
+	work := taskbar.OverlayRect{Left: 0, Top: 0, Right: 1920, Bottom: 1032}
 	ptPacked := uintptr(uint32(anchorCenterX)) | (uintptr(uint32(anchor.Top)) << 32)
 	if hMon, _, _ := procPopMonitorFromPt.Call(ptPacked, popMONITOR_DEFAULTTONEAR); hMon != 0 {
-		mi := winMONITORINFO{CbSize: uint32(unsafe.Sizeof(winMONITORINFO{}))}
+		mi := popMonitorInfo{CbSize: uint32(unsafe.Sizeof(popMonitorInfo{}))}
 		if ok, _, _ := procPopGetMonitorInfo.Call(hMon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
-			work = OverlayRect{
+			work = taskbar.OverlayRect{
 				Left:   int(mi.RcWork.Left),
 				Top:    int(mi.RcWork.Top),
 				Right:  int(mi.RcWork.Right),

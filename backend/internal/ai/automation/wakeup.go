@@ -134,7 +134,7 @@ func (c *Coordinator) tickWakeupTasks(ctx context.Context, dispatch func(string,
 		if !ok || !plug.Descriptor().SupportsWakeup {
 			continue
 		}
-		if _, okW := plug.(spi.WakeupCapable); !okW {
+		if spi.ResolveCapabilities(plug).AutoGuard.Wakeup == nil {
 			continue
 		}
 		if t.Mode == "on_reset" {
@@ -211,8 +211,8 @@ func (c *Coordinator) executeWakeupTask(ctx context.Context, id, trigger string,
 		entry.DurationMs = time.Now().UnixMilli() - startMs
 		return entry, errors.Join(errors.New(entry.Summary), c.repo.AppendWakeupHistory(ctx, entry))
 	}
-	wc, ok := plug.(spi.WakeupCapable)
-	if !ok {
+	wc := spi.ResolveCapabilities(plug).AutoGuard.Wakeup
+	if wc == nil {
 		entry.Summary = "当前平台不支持唤醒请求"
 		entry.DurationMs = time.Now().UnixMilli() - startMs
 		return entry, errors.Join(errors.New(entry.Summary), c.repo.AppendWakeupHistory(ctx, entry))

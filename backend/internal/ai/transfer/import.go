@@ -340,7 +340,7 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 func (s *Service) claimItemViaPlugins(item map[string]any, hint string, pv *pendingPreview) bool {
 	// 优先让与 hint 匹配的平台尝试认领（含平台别名）
 	if matched, ok := s.resolvePluginByHint(hint); ok {
-		if tc, ok := matched.(spi.TransferCapable); ok {
+		if tc := spi.ResolveCapabilities(matched).Transfer.Transfer; tc != nil {
 			if cmd, claimed, err := tc.ClaimImportItem(item, hint); claimed && err == nil {
 				cmd.Platform = matched.Descriptor().ID
 				pv.Commands[cmd.Platform] = append(pv.Commands[cmd.Platform], cmd)
@@ -349,7 +349,7 @@ func (s *Service) claimItemViaPlugins(item map[string]any, hint string, pv *pend
 		}
 	}
 	for _, p := range s.host.AllPlugins() {
-		if tc, ok := p.(spi.TransferCapable); ok {
+		if tc := spi.ResolveCapabilities(p).Transfer.Transfer; tc != nil {
 			if cmd, claimed, err := tc.ClaimImportItem(item, hint); claimed && err == nil {
 				cmd.Platform = p.Descriptor().ID
 				pv.Commands[cmd.Platform] = append(pv.Commands[cmd.Platform], cmd)

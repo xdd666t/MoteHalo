@@ -1,19 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Activity,
-  CalendarCheck2,
-  FlaskConical,
-  History,
-  Loader2,
-  Repeat,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { FlaskConical, History, Loader2, Repeat, SlidersHorizontal } from "lucide-react";
 import { MoteBadge, MoteButton, MoteSwitch, showMoteToast } from "@mote/core-design-system";
 import { useTraceBool } from "@mote/app-desktop-ipc";
 import {
   AITraceKeys,
-  maskIdentity,
   useAIPlatformPlugin,
   useAIStore,
   type AutoSwitchDryRunResult,
@@ -23,18 +13,9 @@ import {
   type PercentAutoSwitchConfig,
   type PlatformSnapshot,
 } from "@mote/ai-sdk";
-import {
-  AutoGuardAdvancedSection,
-  AutoGuardExecutionModeSelector,
-  AutoGuardNumberField,
-  AutoGuardScopeSelector,
-  AutoGuardSettingCard,
-  AutoGuardStrategySelector,
-  DefaultPercentAutoSwitchConfig,
-  type AutoCheckinBrief,
-} from "./PlatformAutoGuardSection";
-import { AutoSwitchRelayQueue, AutoSwitchTaskResumeCard } from "./AutoSwitchRelayPreview";
+import { DefaultPercentAutoSwitchConfig, type AutoCheckinBrief } from "./PlatformAutoGuardSection";
 import { AutoSwitchCandidatePickerModal } from "./AutoSwitchCandidatePickerModal";
+import { AutomationConfigBody } from "./AutomationConfigBody";
 
 export interface AutomationPanelProps {
   readonly platform: string;
@@ -51,12 +32,8 @@ function resolveSettingsSectionKey(settings: Record<string, unknown>): "autoSwit
 }
 
 function readAutoSwitchRaw(settings: Record<string, unknown>): Record<string, unknown> {
-  const key = resolveSettingsSectionKey(settings);
-  const raw = settings[key];
-  if (raw && typeof raw === "object") {
-    return raw as Record<string, unknown>;
-  }
-  return {};
+  const raw = settings[resolveSettingsSectionKey(settings)];
+  return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
 }
 
 function resolveExecutionMode(raw: Record<string, unknown>): AutoSwitchExecutionMode {
@@ -90,13 +67,6 @@ function formatEtaLabel(etaSeconds?: number): string {
   const hrs = Math.floor(mins / 60);
   const rem = mins % 60;
   return rem > 0 ? `预计 ${hrs}h${rem}m 触阈` : `预计 ${hrs}h 触阈`;
-}
-
-function formatPlannedAction(action: string): string {
-  if (action === "sync_idle_credentials") return "客户端未运行 · 静默同步凭据不弹窗";
-  if (action === "turn_boundary_wait") return "单步边界极速重启（≤8s，低额紧急抢切）";
-  if (action === "immediate_restart") return "立即极速重启客户端";
-  return "不执行切号";
 }
 
 export const AutomationPanel: React.FC<AutomationPanelProps> = ({
@@ -139,11 +109,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
     setCandidatePickerOpen(false);
   }, [platform]);
 
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    };
-  }, []);
+  useEffect(() => () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); }, []);
 
   const persistPlatformSettings = async (next: Record<string, unknown>) => {
     latestRef.current = next;
@@ -159,10 +125,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
     }
   };
 
-  const mergeSection = (
-    prev: Record<string, unknown>,
-    patch: Record<string, unknown>,
-  ): Record<string, unknown> => {
+  const mergeSection = (prev: Record<string, unknown>, patch: Record<string, unknown>) => {
     const key = resolveSettingsSectionKey(prev);
     const base =
       key === "alert"
@@ -199,17 +162,11 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   const accent = plugin?.brandColorLight ?? snapshot.descriptor.brandColorLight ?? "var(--mote-accent)";
   const privacy = snapshot.globalSettings.privacyMode;
   const scopedGroups = useMemo(
-    () =>
-      snapshot.groups.filter(
-        (g) => g.platform.trim().toLowerCase() === platform.trim().toLowerCase(),
-      ),
+    () => snapshot.groups.filter((g) => g.platform.trim().toLowerCase() === platform.trim().toLowerCase()),
     [platform, snapshot.groups],
   );
   const scopedTags = useMemo(
-    () =>
-      snapshot.tags.filter(
-        (t) => t.platform.trim().toLowerCase() === platform.trim().toLowerCase(),
-      ),
+    () => snapshot.tags.filter((t) => t.platform.trim().toLowerCase() === platform.trim().toLowerCase()),
     [platform, snapshot.tags],
   );
 
@@ -225,13 +182,9 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
     rawSection.scopeMode === "group" || rawSection.scopeMode === "selected" ? rawSection.scopeMode : "all";
   const candidateGroupId = typeof rawSection.candidateGroupId === "string" ? rawSection.candidateGroupId : "";
   const candidateAccountIds = useMemo(
-    () =>
-      Array.isArray(rawSection.candidateAccountIds)
-        ? (rawSection.candidateAccountIds as string[])
-        : EMPTY_CANDIDATE_IDS,
+    () => (Array.isArray(rawSection.candidateAccountIds) ? (rawSection.candidateAccountIds as string[]) : EMPTY_CANDIDATE_IDS),
     [rawSection.candidateAccountIds],
   );
-
   const tunables = useMemo<AutoSwitchGuardTunables>(() => {
     const raw = rawSection as AutoSwitchGuardTunables;
     return {
@@ -255,36 +208,20 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   const etaLabel = formatEtaLabel(view?.etaSeconds);
   const autoCheckin = snapshot.descriptor.supportsCheckin ? readAutoCheckin(draftSettings) : undefined;
 
-  const statusBadge = (() => {
-    if (!enabled) return { tone: "neutral" as const, text: "未开启" };
-    if (view?.state === "waiting_turn_end") {
-      return {
-        tone: "warning" as const,
-        text: `等待本轮结束 · ${view.pendingTurnWaitSec ?? 0}s`,
-      };
-    }
-    if (view?.state === "cooldown") {
-      return { tone: "neutral" as const, text: `冷却中 · ${view.cooldownRemainingSec ?? 0}s` };
-    }
-    if (candidateCount === 0) {
-      return { tone: "warning" as const, text: "已开启 · 待补健康号" };
-    }
-    return {
-      tone: "success" as const,
-      text: isRealtimeWatcher ? "运行中 · 实时监听" : "运行中 · 自适应监测",
-    };
-  })();
-
-  const handleOpenSettings = () => {
-    if (onOpenSettings) onOpenSettings();
-    else openDialog({ kind: "settings", platform, initialTab: "checkin" });
-  };
+  const statusBadge = !enabled
+    ? { tone: "neutral" as const, text: "未开启" }
+    : view?.state === "waiting_turn_end"
+      ? { tone: "warning" as const, text: `等待本轮结束 · ${view.pendingTurnWaitSec ?? 0}s` }
+      : view?.state === "cooldown"
+        ? { tone: "neutral" as const, text: `冷却中 · ${view.cooldownRemainingSec ?? 0}s` }
+        : candidateCount === 0
+          ? { tone: "warning" as const, text: "已开启 · 待补健康号" }
+          : { tone: "success" as const, text: isRealtimeWatcher ? "运行中 · 实时监听" : "运行中 · 自适应监测" };
 
   const handleDryRun = async () => {
     setDryRunning(true);
     try {
-      const res = await dryRunAutoSwitch(platform);
-      setDryRunResult(res);
+      setDryRunResult(await dryRunAutoSwitch(platform));
     } catch (err) {
       showMoteToast(err instanceof Error ? err.message : "演练检测失败");
     } finally {
@@ -298,7 +235,6 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
         className="flex flex-col gap-3 rounded-[12px] p-4"
         style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
       >
-        {/* 顶栏唯一控制条：总开关置顶，去掉冗余蓝色「保存策略」按钮 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             {!autoSwitchUnsupported && (
@@ -318,9 +254,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
               <h3 className="text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
                 {displayName} 自动切号
               </h3>
-              {!autoSwitchUnsupported && (
-                <MoteBadge tone={statusBadge.tone}>{statusBadge.text}</MoteBadge>
-              )}
+              {!autoSwitchUnsupported && <MoteBadge tone={statusBadge.tone}>{statusBadge.text}</MoteBadge>}
               {enabled && etaLabel && (
                 <span className="font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
                   {etaLabel}
@@ -376,168 +310,41 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
             {displayName} 账号不直接持有可评估的配额余额，请在账号列表中手动切换或前往关联平台配置自动切号。
           </div>
         ) : (
-          <>
-            {/* 演练结果内联横幅（仅点击演练后显示） */}
-            {dryRunResult && (
-              <div
-                data-testid="guard-dryrun-result"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-xs"
-                style={{
-                  backgroundColor: "var(--mote-accent-soft)",
-                  border: "1px solid var(--mote-accent)",
-                  color: "var(--mote-text-primary)",
-                }}
-              >
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <FlaskConical size={13} style={{ color: "var(--mote-accent)" }} className="shrink-0" />
-                  <span>
-                    {dryRunResult.wouldTriggerNow
-                      ? `当前已命中触发条件（${dryRunResult.triggerReason || "低额"}）`
-                      : "当前未触阈（监控正常）"}
-                    {dryRunResult.blockedReason ? ` · ${dryRunResult.blockedReason}` : ""}
-                    {dryRunResult.nextCandidate
-                      ? ` · 下一棒：${maskIdentity(dryRunResult.nextCandidate.title, privacy)}（${dryRunResult.nextCandidate.primaryMetric}${dryRunResult.nextCandidate.prewarmed ? " · 已预热" : ""}）`
-                      : ""}
-                    {` · 执行方式：${formatPlannedAction(dryRunResult.plannedAction)}`}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="关闭演练结果"
-                  onClick={() => setDryRunResult(null)}
-                  className="cursor-pointer p-0.5"
-                  style={{ color: "var(--mote-text-secondary)" }}
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            )}
-
-            {/* Zone 1：后端单一真相接力管线（默认开关关闭时同样常显，支持点击「可用候补」打开自定义候选弹窗） */}
-            <AutoSwitchRelayQueue
-              snapshot={snapshot}
-              onOpenCandidatePicker={() => setCandidatePickerOpen(true)}
-            />
-
-            {/* Zone 2：全平台完全一致的两栏扁平配置区 */}
-            <div className="grid gap-3 lg:grid-cols-2">
-              <AutoGuardSettingCard>
-                {plugin?.renderAutoGuardSection ? (
-                  plugin.renderAutoGuardSection({
-                    platform,
-                    settings: draftSettings,
-                    groups: scopedGroups,
-                    accounts: snapshot.accounts,
-                    privacyMode: privacy,
-                    saving: savingGuard,
-                    onSave: async (next) => {
-                      const merged = next as Record<string, unknown>;
-                      setDraftSettings(merged);
-                      await persistPlatformSettings(merged);
-                    },
-                    onPatchImmediate: patchSectionImmediate,
-                    onPatchDebounced: patchSectionDebounced,
-                  })
-                ) : (
-                  <AutoGuardNumberField
-                    label="剩余配额触发阈值 (%)"
-                    value={config.threshold}
-                    min={1}
-                    max={90}
-                    onChange={(threshold) => patchSectionDebounced({ threshold })}
-                  />
-                )}
-
-                <AutoGuardScopeSelector
-                  scopeMode={scopeMode}
-                  groupId={candidateGroupId}
-                  selectedAccountIds={candidateAccountIds}
-                  groups={scopedGroups}
-                  accounts={snapshot.accounts}
-                  privacyMode={privacy}
-                  onOpenCandidatePicker={() => setCandidatePickerOpen(true)}
-                  onChange={(nextScope, nextGroupId, nextIds) =>
-                    patchSectionImmediate({
-                      scopeMode: nextScope,
-                      candidateGroupId: nextGroupId,
-                      ...(nextIds ? { candidateAccountIds: nextIds } : {}),
-                    })
-                  }
-                />
-
-                <AutoGuardStrategySelector
-                  value={selectionStrategy}
-                  onChange={(nextStrategy) => patchSectionImmediate({ selectionStrategy: nextStrategy })}
-                />
-              </AutoGuardSettingCard>
-
-              <AutoGuardSettingCard>
-                <AutoGuardExecutionModeSelector
-                  value={execMode}
-                  onChange={(nextMode) =>
-                    patchSectionImmediate({
-                      executionMode: nextMode,
-                    })
-                  }
-                />
-
-                {supportsTaskResume && (
-                  <AutoSwitchTaskResumeCard
-                    displayName={displayName}
-                    tunables={tunables}
-                    lastResume={snapshot.lastTaskResume}
-                    onPatchImmediate={(p) => patchSectionImmediate(p as Record<string, unknown>)}
-                    onPatchDebounced={(p) => patchSectionDebounced(p as Record<string, unknown>)}
-                  />
-                )}
-
-                <div
-                  className="mt-auto flex flex-col gap-2 pt-2.5 text-xs"
-                  style={{ borderTop: "1px solid var(--mote-border)" }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5" style={{ color: "var(--mote-text-secondary)" }}>
-                      <Activity size={12} style={{ color: isRealtimeWatcher ? "var(--mote-success)" : "var(--mote-text-tertiary)" }} />
-                      监测通道：{isRealtimeWatcher ? "内核文件实时监听 (<50ms)" : "自适应频率轮询"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openDialog({ kind: "refresh_strategy", scope: platform })}
-                      className="text-[11px] font-medium cursor-pointer hover:underline"
-                      style={{ color: "var(--mote-accent)" }}
-                    >
-                      调整频率 ›
-                    </button>
-                  </div>
-
-                  {autoCheckin && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5" style={{ color: "var(--mote-text-secondary)" }}>
-                        <CalendarCheck2 size={12} />
-                        错峰签到：{autoCheckin.enabled ? `${autoCheckin.startTime} - ${autoCheckin.endTime}` : "未开启"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleOpenSettings}
-                        className="text-[11px] font-medium cursor-pointer hover:underline"
-                        style={{ color: "var(--mote-accent)" }}
-                      >
-                        配置窗口 ›
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </AutoGuardSettingCard>
-            </div>
-
-            {/* Zone 3：默认折叠的高级护栏手风琴（OperationTrace 持久化） */}
-            <AutoGuardAdvancedSection
-              tunables={tunables}
-              open={advancedOpen}
-              onToggle={setAdvancedOpen}
-              onPatch={(p) => patchSectionImmediate(p as Record<string, unknown>)}
-            />
-          </>
+          <AutomationConfigBody
+            platform={platform}
+            displayName={displayName}
+            snapshot={snapshot}
+            plugin={plugin}
+            draftSettings={draftSettings}
+            scopedGroups={scopedGroups}
+            privacy={privacy}
+            savingGuard={savingGuard}
+            dryRunResult={dryRunResult}
+            config={config}
+            scopeMode={scopeMode}
+            candidateGroupId={candidateGroupId}
+            candidateAccountIds={candidateAccountIds}
+            selectionStrategy={selectionStrategy}
+            execMode={execMode}
+            supportsTaskResume={supportsTaskResume}
+            tunables={tunables}
+            isRealtimeWatcher={isRealtimeWatcher}
+            autoCheckin={autoCheckin}
+            advancedOpen={advancedOpen}
+            onClearDryRun={() => setDryRunResult(null)}
+            onOpenCandidatePicker={() => setCandidatePickerOpen(true)}
+            onSaveAll={async (merged) => {
+              setDraftSettings(merged);
+              await persistPlatformSettings(merged);
+            }}
+            onPatchImmediate={patchSectionImmediate}
+            onPatchDebounced={patchSectionDebounced}
+            onOpenRefreshStrategy={() => openDialog({ kind: "refresh_strategy", scope: platform })}
+            onOpenCheckinSettings={() =>
+              onOpenSettings ? onOpenSettings() : openDialog({ kind: "settings", platform, initialTab: "checkin" })
+            }
+            onToggleAdvanced={setAdvancedOpen}
+          />
         )}
       </section>
 
@@ -557,18 +364,9 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
           selectedAccountIds={candidateAccountIds}
           privacyMode={privacy}
           onApplySelected={(ids) =>
-            patchSectionImmediate({
-              scopeMode: "selected",
-              candidateGroupId,
-              candidateAccountIds: [...ids],
-            })
+            patchSectionImmediate({ scopeMode: "selected", candidateGroupId, candidateAccountIds: [...ids] })
           }
-          onResetAll={() =>
-            patchSectionImmediate({
-              scopeMode: "all",
-              candidateGroupId: "",
-            })
-          }
+          onResetAll={() => patchSectionImmediate({ scopeMode: "all", candidateGroupId: "" })}
         />
       )}
     </div>

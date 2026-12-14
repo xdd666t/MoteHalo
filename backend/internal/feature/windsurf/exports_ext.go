@@ -2,9 +2,9 @@ package windsurf
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"mote/backend/internal/ai/hostenv"
+	"mote/backend/internal/ai/platformkit"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 )
@@ -55,28 +55,11 @@ func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessa
 
 func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active spi.StoredAccount, _ spi.AccountProjection, _ int64) contract.TaskbarAIPlatformQuota {
 	q := decodeQuota(active)
-	item := base
-	item.ShortName = "Windsurf"
-	item.PrimaryLabel = "WS"
-	item.PrimaryPct = -1
-	item.PrimaryText = "--"
-	item.SecondaryLabel = ""
-	item.SecondaryPct = -1
-	item.SecondaryText = item.AccountLabel
-	item.HasAlert = false
-	if q == nil {
-		return item
+	spec := platformkit.PercentTaskbarSpec{ShortName: "Windsurf", PrimaryLabel: "WS"}
+	if q != nil {
+		spec.Unlimited = q.IsUnlimited
+		spec.HasUsage = q.HasUsage
+		spec.RemainingPct = float64(q.RemainingPercent)
 	}
-	if q.IsUnlimited {
-		item.Unlimited = true
-		item.PrimaryPct = 100
-		item.PrimaryText = "MAX"
-		return item
-	}
-	if q.HasUsage {
-		item.PrimaryPct = hostenv.ClampQuotaInt(q.RemainingPercent)
-		item.PrimaryText = fmt.Sprintf("%d%%", item.PrimaryPct)
-		item.HasAlert = item.PrimaryPct < 20
-	}
-	return item
+	return platformkit.FormatPercentTaskbarQuota(base, spec)
 }

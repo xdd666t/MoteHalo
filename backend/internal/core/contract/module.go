@@ -10,17 +10,20 @@ import (
 // HandlerFunc 是统一的 JSON-RPC 处理签名。
 type HandlerFunc func(ctx context.Context, rawParams json.RawMessage) (any, error)
 
-// RPCSchemaEntry 描述单条 JSON-RPC 方法的权威契约（供 mote-cli 同步生成前端强类型映射）。
+// RPCSchemaEntry 描述单条 JSON-RPC 方法的权威契约（供 mote-cli 同步生成 OpenAPI 3.1 与前端强类型映射）。
 type RPCSchemaEntry struct {
-	Method string
-	ReqTS  string
-	RespTS string
+	Method   string
+	ReqTS    string
+	RespTS   string
+	ReqType  any
+	RespType any
 }
 
 // EventTopicEntry 描述后端 SSE / MyGo 广播事件的权威契约。
 type EventTopicEntry struct {
-	Topic     string
-	PayloadTS string
+	Topic       string
+	PayloadTS   string
+	PayloadType any
 }
 
 // TraceMigrationFunc 用于将历史 OperationTrace 键幂等迁移至当前模块命名空间。
@@ -55,6 +58,7 @@ type FeatureContract struct {
 	CORSHeaders      []string
 	FrontendPkg      string
 	TraceConstPrefix string
+	TSImports        []string
 }
 
 // DecodeParams 是统一的 JSON-RPC 入参解码辅助函数，供核心与各业务模块共享。

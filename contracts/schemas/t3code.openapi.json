@@ -1,0 +1,154 @@
+{
+  "info": {
+    "title": "Mote RPC Contract (t3code)",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/rpc/t3code.bindProvider": {
+      "post": {
+        "operationId": "t3code.bindProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ t3InstanceId?: string; providerInstanceId: string; driver: string; displayName?: string; accountId: string }",
+        "x-resp-ts": "{ t3InstanceId: string; stateDir: string; t3Running: boolean; providers: Array\u003c{ instanceId: string; driver: string; displayName: string; enabled: boolean; boundAccountId?: string; boundAccountName?: string; boundPlan?: string; boundRemaining?: number; homePath?: string; authStatus?: string; statusMessage?: string; updatedAt?: number }\u003e; bindableAccounts: Array\u003c{ platform: string; accountId: string; title: string; subtitle?: string; planLabel?: string; remainingPct?: number; health?: string }\u003e }"
+      }
+    },
+    "/rpc/t3code.importTokens": {
+      "post": {
+        "operationId": "t3code.importTokens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ text: string }",
+        "x-resp-ts": "{ added: number; updated: number }"
+      }
+    },
+    "/rpc/t3code.listProviders": {
+      "post": {
+        "operationId": "t3code.listProviders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ t3InstanceId?: string }",
+        "x-resp-ts": "{ t3InstanceId: string; stateDir: string; t3Running: boolean; providers: Array\u003c{ instanceId: string; driver: string; displayName: string; enabled: boolean; boundAccountId?: string; boundAccountName?: string; boundPlan?: string; boundRemaining?: number; homePath?: string; authStatus?: string; statusMessage?: string; updatedAt?: number }\u003e; bindableAccounts: Array\u003c{ platform: string; accountId: string; title: string; subtitle?: string; planLabel?: string; remainingPct?: number; health?: string }\u003e }"
+      }
+    },
+    "/rpc/t3code.removeProvider": {
+      "post": {
+        "operationId": "t3code.removeProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ t3InstanceId?: string; providerInstanceId: string }",
+        "x-resp-ts": "{ t3InstanceId: string; stateDir: string; t3Running: boolean; providers: Array\u003c{ instanceId: string; driver: string; displayName: string; enabled: boolean; boundAccountId?: string; boundAccountName?: string; boundPlan?: string; boundRemaining?: number; homePath?: string; authStatus?: string; statusMessage?: string; updatedAt?: number }\u003e; bindableAccounts: Array\u003c{ platform: string; accountId: string; title: string; subtitle?: string; planLabel?: string; remainingPct?: number; health?: string }\u003e }"
+      }
+    },
+    "/rpc/t3code.usageSummary": {
+      "post": {
+        "operationId": "t3code.usageSummary",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ instanceId?: string; rangeDays?: number; cacheOnly?: boolean }",
+        "x-resp-ts": "{ instanceId: string; stateDir: string; t3Running: boolean; liveConnected: boolean; fromCache: boolean; rangeDays: number; fetchedAt?: number; summary?: { source?: string; providerCount?: number; totalModels?: number; providers?: Array\u003c{ instanceId?: string; driver?: string; displayName?: string; status?: string; modelCount?: number; checkedAt?: string; usageLimits?: unknown }\u003e }; error?: string }"
+      }
+    }
+  }
+}

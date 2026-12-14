@@ -38,9 +38,9 @@ func (e *Engine) GetEvents(ctx context.Context, q spi.UsageEventsQuery) (spi.Usa
 	modelFilter := strings.ToLower(strings.TrimSpace(q.Model))
 	modelGroupFilter := strings.ToLower(strings.TrimSpace(q.ModelGroup))
 	statusFilter := strings.ToLower(strings.TrimSpace(q.Status))
-	mgCapable, _ := plug.(spi.UsageModelGroupCapable)
+	mgCapable := spi.ResolveCapabilities(plug).Usage.ModelGroup
 	var keyResolver func(spi.UsageEvent) string
-	if mr, ok := plug.(spi.PricingModelResolver); ok {
+	if mr := spi.ResolveCapabilities(plug).Usage.PricingResolver; mr != nil {
 		keyResolver = mr.ResolvePricingModelKey
 	}
 
@@ -195,7 +195,7 @@ func (e *Engine) GetPricing(ctx context.Context, platformID string) (spi.Pricing
 	gs := e.repo.GetGlobalSettings(ctx)
 	fxRates, fxUpd, fxSrc := e.FX.Snapshot()
 	checkedAt, source, status := standardPricingDate, "plugin+standard", "ok"
-	if pr, ok := plug.(spi.PricingRefreshCapable); ok {
+	if pr := spi.ResolveCapabilities(plug).Usage.PricingRefresh; pr != nil {
 		ca, src, st := pr.PricingMeta()
 		checkedAt = spi.NonEmptyOr(ca, checkedAt)
 		source = spi.NonEmptyOr(src, source)
@@ -221,7 +221,7 @@ func (e *Engine) RefreshPricing(ctx context.Context, platformID string) (spi.Pri
 		httpClient = e.env.Client
 	}
 	if plug, _, err := e.resolvePlugin(platformID); err == nil {
-		if pr, ok := plug.(spi.PricingRefreshCapable); ok && (e.env == nil || !e.env.Isolated) {
+		if pr := spi.ResolveCapabilities(plug).Usage.PricingRefresh; pr != nil && (e.env == nil || !e.env.Isolated) {
 			_, _ = pr.RefreshPricing(ctx, httpClient)
 		}
 	}

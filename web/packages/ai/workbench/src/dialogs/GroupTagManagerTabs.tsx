@@ -1,0 +1,315 @@
+import React from "react";
+import { Check, Edit3, Plus, Trash2, X } from "lucide-react";
+import { MoteButton, MoteIconButton, MoteInput } from "@mote/core-design-system";
+import type { AccountGroup, AccountTag } from "@mote/ai-sdk";
+
+export interface GroupsManagerTabProps {
+  readonly activeLabel: string;
+  readonly scopedGroups: readonly AccountGroup[];
+  readonly newName: string;
+  readonly editingId: string | null;
+  readonly editingName: string;
+  readonly saving: boolean;
+  readonly onChangeNewName: (v: string) => void;
+  readonly onChangeEditingName: (v: string) => void;
+  readonly onCreateGroup: () => void;
+  readonly onStartEdit: (id: string, name: string) => void;
+  readonly onCancelEdit: () => void;
+  readonly onRenameGroup: (id: string) => void;
+  readonly onDeleteGroup: (id: string) => void;
+}
+
+export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
+  activeLabel,
+  scopedGroups,
+  newName,
+  editingId,
+  editingName,
+  saving,
+  onChangeNewName,
+  onChangeEditingName,
+  onCreateGroup,
+  onStartEdit,
+  onCancelEdit,
+  onRenameGroup,
+  onDeleteGroup,
+}) => (
+  <>
+    <div className="flex items-center gap-2">
+      <div className="flex-1">
+        <MoteInput
+          data-testid="group-manager-create-input"
+          value={newName}
+          onChange={(e) => onChangeNewName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onCreateGroup();
+            }
+          }}
+          placeholder={`新建 ${activeLabel} 分组名称`}
+        />
+      </div>
+      <MoteButton
+        variant="primary"
+        size="sm"
+        data-testid="group-manager-create-btn"
+        disabled={saving || !newName.trim()}
+        icon={<Plus size={13} />}
+        onClick={onCreateGroup}
+      >
+        新建
+      </MoteButton>
+    </div>
+
+    {scopedGroups.length === 0 ? (
+      <div
+        className="flex flex-1 items-center justify-center rounded-[10px] px-5 py-6 text-center text-xs leading-5"
+        style={{
+          backgroundColor: "var(--mote-surface-subtle)",
+          border: "1px dashed var(--mote-border)",
+          color: "var(--mote-text-tertiary)",
+        }}
+      >
+        该平台暂无分组，可在上方新建或导入备份自动同步（删除分组不会移除账号）。
+      </div>
+    ) : (
+      <div className="flex flex-col gap-1.5">
+        {scopedGroups.map((g) => (
+          <div
+            key={g.id}
+            data-testid={`group-manager-row-${g.id}`}
+            className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2"
+            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          >
+            {editingId === g.id ? (
+              <div className="flex flex-1 items-center gap-1.5">
+                <MoteInput
+                  data-testid={`group-manager-rename-input-${g.id}`}
+                  value={editingName}
+                  onChange={(e) => onChangeEditingName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      onRenameGroup(g.id);
+                    } else if (e.key === "Escape") {
+                      onCancelEdit();
+                    }
+                  }}
+                />
+                <MoteIconButton size="sm" title="确认重命名" aria-label="确认重命名" onClick={() => onRenameGroup(g.id)}>
+                  <Check size={13} />
+                </MoteIconButton>
+                <MoteIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
+                  <X size={13} />
+                </MoteIconButton>
+              </div>
+            ) : (
+              <>
+                <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                  {g.name}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <MoteIconButton size="sm" title="重命名" aria-label="重命名" onClick={() => onStartEdit(g.id, g.name)}>
+                    <Edit3 size={12} />
+                  </MoteIconButton>
+                  <MoteIconButton size="sm" variant="danger" title="删除分组" aria-label="删除分组" onClick={() => onDeleteGroup(g.id)}>
+                    <Trash2 size={12} />
+                  </MoteIconButton>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    )}
+  </>
+);
+
+export interface TagsManagerTabProps {
+  readonly activeLabel: string;
+  readonly scopedTags: readonly AccountTag[];
+  readonly tagCounts: Readonly<Record<string, number>>;
+  readonly newName: string;
+  readonly editingId: string | null;
+  readonly editingName: string;
+  readonly pendingDeleteId: string | null;
+  readonly saving: boolean;
+  readonly onChangeNewName: (v: string) => void;
+  readonly onChangeEditingName: (v: string) => void;
+  readonly onCreateTag: () => void;
+  readonly onStartEdit: (id: string, name: string) => void;
+  readonly onCancelEdit: () => void;
+  readonly onRenameTag: (id: string) => void;
+  readonly onRequestDelete: (id: string | null) => void;
+  readonly onConfirmDeleteTag: (id: string) => void;
+}
+
+export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
+  activeLabel,
+  scopedTags,
+  tagCounts,
+  newName,
+  editingId,
+  editingName,
+  pendingDeleteId,
+  saving,
+  onChangeNewName,
+  onChangeEditingName,
+  onCreateTag,
+  onStartEdit,
+  onCancelEdit,
+  onRenameTag,
+  onRequestDelete,
+  onConfirmDeleteTag,
+}) => (
+  <>
+    <div className="flex items-center gap-2">
+      <div className="flex-1">
+        <MoteInput
+          data-testid="tag-manager-create-input"
+          value={newName}
+          onChange={(e) => onChangeNewName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onCreateTag();
+            }
+          }}
+          placeholder={`新建 ${activeLabel} 标签名称`}
+        />
+      </div>
+      <MoteButton
+        variant="primary"
+        size="sm"
+        data-testid="tag-manager-create-btn"
+        disabled={saving || !newName.trim().replace(/^#+/, "").trim()}
+        icon={<Plus size={13} />}
+        onClick={onCreateTag}
+      >
+        新建
+      </MoteButton>
+    </div>
+
+    {scopedTags.length === 0 ? (
+      <div
+        className="flex flex-1 items-center justify-center rounded-[10px] px-5 py-6 text-center text-xs leading-5"
+        style={{
+          backgroundColor: "var(--mote-surface-subtle)",
+          border: "1px dashed var(--mote-border)",
+          color: "var(--mote-text-tertiary)",
+        }}
+      >
+        该平台暂无自定义标签，可在上方新建后用于账号编辑、批量打标与筛选。
+      </div>
+    ) : (
+      <div className="flex flex-col gap-1.5">
+        {scopedTags.map((tag) => {
+          const count = tagCounts[tag.name] ?? 0;
+          const isConfirming = pendingDeleteId === tag.id;
+          return (
+            <div
+              key={tag.id}
+              data-testid={`tag-manager-row-${tag.id}`}
+              className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2"
+              style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            >
+              {editingId === tag.id ? (
+                <div className="flex flex-1 items-center gap-1.5">
+                  <MoteInput
+                    data-testid={`tag-manager-rename-input-${tag.id}`}
+                    value={editingName}
+                    onChange={(e) => onChangeEditingName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        onRenameTag(tag.id);
+                      } else if (e.key === "Escape") {
+                        onCancelEdit();
+                      }
+                    }}
+                  />
+                  <MoteIconButton
+                    size="sm"
+                    title="确认重命名"
+                    aria-label="确认重命名"
+                    data-testid={`tag-manager-rename-confirm-${tag.id}`}
+                    onClick={() => onRenameTag(tag.id)}
+                  >
+                    <Check size={13} />
+                  </MoteIconButton>
+                  <MoteIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
+                    <X size={13} />
+                  </MoteIconButton>
+                </div>
+              ) : isConfirming ? (
+                <div
+                  className="flex flex-1 items-center justify-between gap-2"
+                  data-testid={`tag-manager-delete-confirm-${tag.id}`}
+                >
+                  <span className="truncate text-[11px] font-medium" style={{ color: "var(--mote-danger)" }}>
+                    删除 #{tag.name} 并从 {count} 个账号移除？
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <MoteButton
+                      size="sm"
+                      variant="danger"
+                      disabled={saving}
+                      data-testid={`tag-manager-delete-yes-${tag.id}`}
+                      onClick={() => onConfirmDeleteTag(tag.id)}
+                    >
+                      确认删除
+                    </MoteButton>
+                    <MoteButton size="sm" variant="ghost" disabled={saving} onClick={() => onRequestDelete(null)}>
+                      取消
+                    </MoteButton>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                      #{tag.name}
+                    </span>
+                    <span
+                      data-testid={`tag-manager-count-${tag.id}`}
+                      className="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums"
+                      style={{
+                        backgroundColor: "var(--mote-surface)",
+                        color: count > 0 ? "var(--mote-text-secondary)" : "var(--mote-text-tertiary)",
+                        border: "1px solid var(--mote-border)",
+                      }}
+                    >
+                      {count > 0 ? `${count} 个账号` : "未使用"}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <MoteIconButton
+                      size="sm"
+                      title="重命名标签"
+                      aria-label="重命名标签"
+                      data-testid={`tag-manager-edit-${tag.id}`}
+                      onClick={() => onStartEdit(tag.id, tag.name)}
+                    >
+                      <Edit3 size={12} />
+                    </MoteIconButton>
+                    <MoteIconButton
+                      size="sm"
+                      variant="danger"
+                      title="删除标签"
+                      aria-label="删除标签"
+                      data-testid={`tag-manager-delete-${tag.id}`}
+                      onClick={() => onRequestDelete(tag.id)}
+                    >
+                      <Trash2 size={12} />
+                    </MoteIconButton>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    )}
+  </>
+);

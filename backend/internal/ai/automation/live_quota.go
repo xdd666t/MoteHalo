@@ -95,7 +95,7 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 				}
 				platChanged = true
 			}
-		} else if vc, okV := plug.(spi.LiveQuotaVerifyCapable); okV {
+		} else if vc := spi.ResolveCapabilities(plug).LiveQuota.Verify; vc != nil {
 			if cleared, changed := vc.ClearLiveQuota(ctx, a); changed && len(cleared) > 0 {
 				if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: cleared}); mErr == nil {
 					a = saved
@@ -141,7 +141,7 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 
 	// 精细预检：黄区备用号预热 + 高置信红区 0-RTT 直切 + 归零绕过 90s 核验冷却。
 	if liveEnabled {
-		if sigCap, okS := plug.(spi.LivePreGuardSignalCapable); okS {
+		if sigCap := spi.ResolveCapabilities(plug).LiveQuota.PreGuard; sigCap != nil {
 			pre := sigCap.InspectPreGuardState(ctx, *activeAcc, nowMs)
 			if pre.InYellowBand && allowsAutomaticRefresh(strat, desc, nowTime) {
 				insp := c.inspectPlatformAutoGuard(ctx, plug, accs, activeID, nowMs)
@@ -191,7 +191,7 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 		}
 	}
 	if !shouldRefresh && strat.ResetDueAutoVerify {
-		if vc, okV := plug.(spi.LiveQuotaVerifyCapable); okV {
+		if vc := spi.ResolveCapabilities(plug).LiveQuota.Verify; vc != nil {
 			if winKey, rAt, due := vc.FindResetDueWindow(ctx, *activeAcc, nowMs, resetDueGraceMs); due && rAt > 0 {
 				rk := plat + ":" + activeAcc.ID + ":" + winKey
 				if !c.isResetAlreadyTriggered(rk, rAt) {
@@ -205,7 +205,7 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 		}
 	}
 	if !shouldRefresh && liveEnabled && strat.LowQuotaPreGuardVerify {
-		if vc, okV := plug.(spi.LiveQuotaVerifyCapable); okV {
+		if vc := spi.ResolveCapabilities(plug).LiveQuota.Verify; vc != nil {
 			if reason, needed := vc.NeedsLowQuotaPreGuardVerify(ctx, *activeAcc, nowMs); needed {
 				shouldRefresh = true
 				needsVerifyCooldown = true
@@ -274,7 +274,7 @@ func (c *Coordinator) RecomputeLiveQuota(ctx context.Context, platforms ...strin
 		if len(platforms) > 0 && platforms[0] != "" && platforms[0] != plug.Descriptor().ID {
 			continue
 		}
-		if lq, ok := plug.(spi.LiveQuotaCapable); ok {
+		if lq := spi.ResolveCapabilities(plug).LiveQuota.Projector; lq != nil {
 			jobs = append(jobs, recomputeJob{plug: plug, lq: lq})
 		}
 	}
@@ -299,7 +299,7 @@ func (c *Coordinator) RecomputeLiveQuota(ctx context.Context, platforms ...strin
 					_, _ = c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: updatedQuota})
 					platChanged = true
 				}
-			} else if vc, okV := plug.(spi.LiveQuotaVerifyCapable); okV {
+			} else if vc := spi.ResolveCapabilities(plug).LiveQuota.Verify; vc != nil {
 				if cleared, changed := vc.ClearLiveQuota(ctx, a); changed && len(cleared) > 0 {
 					_, _ = c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: cleared})
 					platChanged = true

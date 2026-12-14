@@ -2,9 +2,9 @@ package kiro
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"mote/backend/internal/ai/hostenv"
+	"mote/backend/internal/ai/platformkit"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 )
@@ -68,19 +68,10 @@ func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessa
 
 func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active spi.StoredAccount, _ spi.AccountProjection, _ int64) contract.TaskbarAIPlatformQuota {
 	q := decodeQuota(active)
-	item := base
-	item.ShortName = "Kiro"
-	item.PrimaryLabel = "KR"
-	item.PrimaryPct = -1
-	item.PrimaryText = "--"
-	item.SecondaryLabel = ""
-	item.SecondaryPct = -1
-	item.SecondaryText = item.AccountLabel
-	item.HasAlert = false
+	spec := platformkit.PercentTaskbarSpec{ShortName: "Kiro", PrimaryLabel: "KR"}
 	if q != nil && q.HasCredits {
-		item.PrimaryPct = hostenv.ClampQuotaInt(q.RemainingPercent)
-		item.PrimaryText = fmt.Sprintf("%d%%", item.PrimaryPct)
-		item.HasAlert = item.PrimaryPct < 20
+		spec.HasUsage = true
+		spec.RemainingPct = float64(q.RemainingPercent)
 	}
-	return item
+	return platformkit.FormatPercentTaskbarQuota(base, spec)
 }

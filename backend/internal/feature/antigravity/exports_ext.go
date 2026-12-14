@@ -13,6 +13,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/antigravity/hub"
 )
 
 var (
@@ -181,7 +182,7 @@ func (p *Plugin) reconcileClientTargets(ctx context.Context, accs []spi.StoredAc
 		ClientExePath:    spi.NonEmptyOr(deskExe.ExePath, ideExe.ExePath),
 		ClientExeExists:  deskExe.ExePath != "" || ideExe.ExePath != "",
 		InstallKind:      spi.NonEmptyOr(deskExe.InstallKind, ideExe.InstallKind),
-		InstalledVersion: ResolveInstalledDesktopVersion(spi.NonEmptyOr(deskExe.ExePath, ideExe.ExePath)),
+		InstalledVersion: hub.ResolveInstalledDesktopVersion(spi.NonEmptyOr(deskExe.ExePath, ideExe.ExePath)),
 		ActiveAccountID:  effectiveActive,
 		DiskMatched:     matchedID != "",
 		SyncWarning:     strings.Join(warnings, "；"),

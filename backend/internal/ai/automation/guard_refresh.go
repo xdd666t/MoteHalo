@@ -64,7 +64,7 @@ func (c *Coordinator) TickAdaptiveAutoGuardRefresh(ctx context.Context) int {
 			continue
 		}
 		// 已启用本地实时配额推算的平台由 20s LiveQuotaLoop + LowQuotaPreGuardVerify 负责，不重复轮询。
-		if _, isLive := plug.(spi.LiveQuotaCapable); isLive && liveProjectionEnabled(strat, plat) {
+		if spi.ResolveCapabilities(plug).LiveQuota.Projector != nil && liveProjectionEnabled(strat, plat) {
 			continue
 		}
 		enabled, threshold := extractAutoSwitchGuardSpec(c.repo.GetPlatformSettings(ctx, plat))
@@ -91,7 +91,7 @@ func (c *Coordinator) TickAdaptiveAutoGuardRefresh(ctx context.Context) int {
 		if !proj.CanRefresh || !proj.EligibleForAuto || proj.Unlimited {
 			continue
 		}
-		if rf, hasFilter := plug.(spi.RefreshFilterCapable); hasFilter && !rf.ShouldAutoRefreshAccount(ctx, acc, false) {
+		if rf := spi.ResolveCapabilities(plug).Meta.RefreshFilter; rf != nil && !rf.ShouldAutoRefreshAccount(ctx, acc, false) {
 			continue
 		}
 

@@ -4,7 +4,6 @@ import type {
   AccountUsageSummary,
   SmartRefreshStatus,
   UsageCapabilities,
-  UsageSummariesResponse,
 } from "@mote/ai-sdk";
 
 export interface PlatformUsageController {
@@ -42,10 +41,10 @@ export function usePlatformUsage(
     queries: targets.map((platform) => ({
       queryKey: platformUsageSummaryQueryKey(platform),
       queryFn: async () =>
-        (await env.backend.call("ai.getUsageSummaries", {
+        await env.backend.call("ai.getUsageSummaries", {
           platform,
           forceScan: false,
-        })) as unknown as UsageSummariesResponse,
+        }),
       staleTime: 15_000,
     })),
   });
@@ -56,10 +55,10 @@ export function usePlatformUsage(
       if (!key) return;
       try {
         if (forceScan) {
-          const res = (await env.backend.call("ai.getUsageSummaries", {
+          const res = await env.backend.call("ai.getUsageSummaries", {
             platform: key,
             forceScan: true,
-          })) as unknown as UsageSummariesResponse;
+          });
           if (res && typeof res === "object") {
             queryClient.setQueryData(platformUsageSummaryQueryKey(key), res);
           }

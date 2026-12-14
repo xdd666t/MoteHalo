@@ -33,7 +33,10 @@ export function ensurePinyinLoaded(): Promise<boolean> {
   if (!loadingPromise) {
     loadingPromise = import("pinyin-pro")
       .then((mod) => {
-        cachedPinyinFn = mod.pinyin as unknown as PinyinFn;
+        cachedPinyinFn = (text, options) => {
+          const out = mod.pinyin(text, { ...options, type: "array" });
+          return Array.isArray(out) ? out : [String(out)];
+        };
         return true;
       })
       .catch(() => false);

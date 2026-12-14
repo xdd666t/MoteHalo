@@ -16,7 +16,8 @@ func (e *Engine) GetWeeklyBudgetHistory(_ context.Context, platformID, accountKe
 	if err != nil {
 		return spi.WeeklyBudgetHistoryResult{}, err
 	}
-	cc, ok := plug.(spi.UsageCalibrationCapable)
+	cc := spi.ResolveCapabilities(plug).Usage.Calibration
+	ok := cc != nil
 	if !ok {
 		return spi.WeeklyBudgetHistoryResult{
 			Platform:       plat,
@@ -39,12 +40,13 @@ func (e *Engine) ResetAccountCalibration(ctx context.Context, platformID, accoun
 	if err != nil {
 		return 0, err
 	}
-	cc, ok := plug.(spi.UsageCalibrationCapable)
+	cc := spi.ResolveCapabilities(plug).Usage.Calibration
+	ok := cc != nil
 	if !ok {
 		return 0, errors.New("该平台暂不支持周额校准重置")
 	}
 	removed := cc.ResetAccountCalibration(accKey)
-	if rc, hasRec := plug.(spi.UsageRecoveryCapable); hasRec && e.repo != nil {
+	if rc := spi.ResolveCapabilities(plug).Usage.Recovery; rc != nil && e.repo != nil {
 		gs := e.repo.GetGlobalSettings(ctx)
 		pricingMode := spi.ResolvePlatformPricingMode(gs, plat)
 		if scan, sErr := e.scanEvents(ctx, plat, uc, false, false, pricingMode); sErr == nil && scan != nil {

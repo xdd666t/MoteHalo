@@ -279,7 +279,10 @@ export interface AIPlatformClientPlugin<
   readonly formatQuotaSummary?: (acc: PublicAccountEnvelope<TPayload, TQuota>) => string;
 }
 
-type AnyPlatformPlugin = AIPlatformClientPlugin<any, any, any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyAIPlatformClientPlugin = AIPlatformClientPlugin<any, any, any>;
+
+type AnyPlatformPlugin = AnyAIPlatformClientPlugin;
 
 const pluginRegistry = new Map<string, AnyPlatformPlugin>();
 const listeners = new Set<() => void>();

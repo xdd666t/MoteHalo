@@ -37,3 +37,4 @@ export * from "./dialogs/InstanceEditorDialog";
 export * from "./dialogs/LocalUsageScanDialog";
 export * from "./StandardPlatformWorkbench";
 export * from "./AIRuntimeProvider";
+export * from "./defineStandardPlatformFeature";

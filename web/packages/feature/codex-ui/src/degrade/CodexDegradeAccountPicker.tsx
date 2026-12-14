@@ -1,0 +1,163 @@
+import React from "react";
+import { Search, Shield } from "lucide-react";
+import { MoteBadge } from "@mote/core-design-system";
+import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@mote/ai-sdk";
+import { codexPlanLabel } from "../codexHelpers";
+import { resolveHourlyPct, resolveWeeklyPct } from "../CodexWakeupParts";
+import type { CodexPayload, CodexQuota } from "../types";
+import { CODEX_DEGRADE_TAG, hasCodexDegradeTag } from "./degradeTagHelper";
+
+type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
+
+export const CodexDegradeAccountPicker: React.FC<{
+  readonly eligibleAccounts: readonly CodexAccount[];
+  readonly filteredAccounts: readonly CodexAccount[];
+  readonly selectedIds: readonly string[];
+  readonly selectedSet: ReadonlySet<string>;
+  readonly fullQuotaIds: readonly string[];
+  readonly nonDegradedIds: readonly string[];
+  readonly hasAnyTaggedDegraded: boolean;
+  readonly allFilteredSelected: boolean;
+  readonly accountSearch: string;
+  readonly starting: boolean;
+  readonly privacyMode: boolean;
+  readonly nowMs: number;
+  readonly onSearchChange: (q: string) => void;
+  readonly onChangeSelectedIds: (next: readonly string[]) => void;
+}> = ({
+  eligibleAccounts,
+  filteredAccounts,
+  selectedIds,
+  selectedSet,
+  fullQuotaIds,
+  nonDegradedIds,
+  hasAnyTaggedDegraded,
+  allFilteredSelected,
+  accountSearch,
+  starting,
+  privacyMode,
+  nowMs,
+  onSearchChange,
+  onChangeSelectedIds,
+}) => (
+  <div
+    className="flex min-h-0 flex-col gap-2 rounded-[11px] p-2.5"
+    style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+  >
+    <div className="flex items-center justify-between gap-2">
+      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <Shield size={12} style={{ color: "var(--mote-accent)" }} />
+        待测 OAuth 账号 ({selectedIds.length}/{eligibleAccounts.length})
+      </span>
+      <div className="flex items-center gap-1">
+        {hasAnyTaggedDegraded && nonDegradedIds.length > 0 && (
+          <button
+            type="button"
+            disabled={starting}
+            data-testid="codex-degrade-select-non-degraded"
+            onClick={() => onChangeSelectedIds(nonDegradedIds)}
+            className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--mote-surface)]"
+            style={{ color: "var(--mote-accent)", border: "1px solid var(--mote-border)" }}
+          >
+            排除#{CODEX_DEGRADE_TAG} ({nonDegradedIds.length})
+          </button>
+        )}
+        {fullQuotaIds.length > 0 && (
+          <button
+            type="button"
+            disabled={starting}
+            onClick={() => onChangeSelectedIds(fullQuotaIds)}
+            className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--mote-surface)]"
+            style={{ color: "var(--mote-success)", border: "1px solid var(--mote-border)" }}
+          >
+            仅满额 ({fullQuotaIds.length})
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={starting || filteredAccounts.length === 0}
+          data-testid="codex-degrade-toggle-all"
+          onClick={() => {
+            const vis = new Set(filteredAccounts.map((a) => a.id));
+            if (allFilteredSelected) onChangeSelectedIds(selectedIds.filter((id) => !vis.has(id)));
+            else onChangeSelectedIds(Array.from(new Set([...selectedIds, ...vis])));
+          }}
+          className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--mote-surface)]"
+          style={{ color: "var(--mote-text-secondary)", border: "1px solid var(--mote-border)" }}
+        >
+          {allFilteredSelected ? "取消全选" : "全选"}
+        </button>
+      </div>
+    </div>
+
+    <div
+      className="flex h-8 shrink-0 items-center rounded-[8px] px-2.5"
+      style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+    >
+      <Search size={12} className="mr-1.5 shrink-0" style={{ color: "var(--mote-text-tertiary)" }} />
+      <input
+        type="text"
+        data-testid="codex-degrade-account-search"
+        value={accountSearch}
+        onChange={(e) => onSearchChange(e.target.value)}
+        placeholder="筛选邮箱、工作区或套餐..."
+        className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--mote-text-tertiary)]"
+        style={{ color: "var(--mote-text-primary)" }}
+      />
+    </div>
+
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
+      {filteredAccounts.length === 0 ? (
+        <div className="py-10 text-center text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          暂无可用的 Codex OAuth 账号（已自动过滤 API Key 与受限账号）
+        </div>
+      ) : (
+        filteredAccounts.map((acc) => {
+          const checked = selectedSet.has(acc.id);
+          const email = maskIdentity(acc.identity || acc.displayName || acc.id, privacyMode);
+          const plan = codexPlanLabel(acc);
+          const hPct = resolveHourlyPct(acc, nowMs);
+          const wPct = resolveWeeklyPct(acc, nowMs);
+          return (
+            <label
+              key={acc.id}
+              data-testid={`codex-degrade-acc-${acc.id}`}
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 transition-colors"
+              style={{
+                backgroundColor: checked ? "var(--mote-surface)" : "transparent",
+                border: checked ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              }}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={starting}
+                  onChange={() =>
+                    onChangeSelectedIds(checked ? selectedIds.filter((id) => id !== acc.id) : [...selectedIds, acc.id])
+                  }
+                  className="h-3.5 w-3.5 shrink-0 accent-[var(--mote-accent)]"
+                />
+                <div className="min-w-0">
+                  <div className="truncate text-[11.5px] font-medium" style={{ color: "var(--mote-text-primary)" }}>{email}</div>
+                  {acc.payload?.accountName && (
+                    <div className="truncate text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>{acc.payload.accountName}</div>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1 font-mono text-[10px] tabular-nums">
+                {hasCodexDegradeTag(acc.tags) && <MoteBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteBadge>}
+                <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+                <MoteBadge tone={hPct >= 0 ? quotaTone(hPct) : "neutral"}>5h {hPct >= 0 ? `${hPct}%` : "--"}</MoteBadge>
+                <MoteBadge tone={wPct >= 0 ? quotaTone(wPct) : "neutral"}>7d {wPct >= 0 ? `${wPct}%` : "--"}</MoteBadge>
+              </div>
+            </label>
+          );
+        })
+      )}
+    </div>
+    <div className="text-[10px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+      说明：每次检测会通过隔离沙盒向账号发送 1 次提示词（ModelTrace 为 3 轮）并按正常对话消耗少许额度。
+    </div>
+  </div>
+);

@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/desktophost/taskbar"
 )
 
 func positionTaskbarPopoverNative(win *mygo.Window, anchor contract.TaskbarAnchorRect, logicalW, logicalH int) {
@@ -15,7 +16,7 @@ func positionTaskbarPopoverNative(win *mygo.Window, anchor contract.TaskbarAncho
 		return
 	}
 	work := mygo.Screen.PrimaryDisplay().WorkArea
-	x, y := computeUnixPopoverPosition(work.X, work.Y, work.Width, work.Height, anchor, logicalW, logicalH, runtime.GOOS == "darwin")
+	x, y := taskbar.ComputeUnixPopoverPosition(work.X, work.Y, work.Width, work.Height, anchor, logicalW, logicalH, runtime.GOOS == "darwin")
 	win.SetPosition(x, y)
 }
 

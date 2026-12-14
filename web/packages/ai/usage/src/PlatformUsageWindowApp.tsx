@@ -73,7 +73,7 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
       .call("ai.getGlobalSettings", {})
       .then((res) => {
         if (alive && res && typeof res === "object") {
-          setLocalSettings({ ...DefaultGlobalAISettings, ...(res as unknown as Partial<GlobalAISettings>) });
+          setLocalSettings({ ...DefaultGlobalAISettings, ...res });
         }
       })
       .catch(() => {});

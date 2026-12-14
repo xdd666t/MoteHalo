@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	"mote/backend/internal/ai/hostenv"
@@ -25,50 +24,9 @@ type Plugin struct {
 	OAuthClientID     string
 	OAuthClientSecret string
 
-	AgyBinaryOverride    string
-	AgyManifestBaseURL   string
-	AgyAllowLoopbackTest bool
-	AgyRunner            agyCLIRunner
-
-	oauthDiscoveryMu   sync.Mutex
-	discoveredID       string
-	discoveredIDs      []string
-	discoveredSecrets  []string
-	discoveredVerified bool
-	discoveredSrcPath  string
-	discoveredSrcSize  int64
-	discoveredSrcMod   int64
-
-	oauthMu sync.Mutex
-	pending *pendingOAuth
-
-	cacheMu sync.Mutex
-	qCache  map[string]cachedQuota
-
-	agyProbeMu    sync.Mutex
-	agyProbeCache *agyCLIProbeCache
-
-	agyVerMu      sync.Mutex
-	agyVerBin     string
-	agyVerSize    int64
-	agyVerModNano int64
-	agyVerChecked bool
-	agyVerErr     *agyCLIQuotaError
-
-	agyInstallMu  sync.Mutex
-	agyInstallJob *agyCLIInstallJob
-
-	scanner    *convDBScanner
-	calibrator *usage.QuotaCalibrator
-	pricing    *agPricingStore
-	liveLog    *usage.LiveQuotaDebugLogger
-	liveCache  agLiveQuotaCache
-
-	reconcileMu sync.RWMutex
-	reconciles  map[string]usage.LiveReconcileRecord
-
-	cliProfileMu    sync.Mutex
-	cliProfileLocks map[string]*sync.Mutex
+	agOAuthState
+	agCLIState
+	agUsageState
 }
 
 type cachedQuota struct {
@@ -132,12 +90,15 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		ID:          PlatformID,
 		RPCPrefixes: []string{"antigravity."},
 		RPCSchemas: []contract.RPCSchemaEntry{
-			{Method: "antigravity.cliStatus", ReqTS: "{ force?: boolean }", RespTS: "Record<string, unknown>"},
-			{Method: "antigravity.installCli", ReqTS: "Record<string, never>", RespTS: "Record<string, unknown>"},
-			{Method: "antigravity.cancelCliInstall", ReqTS: "Record<string, never>", RespTS: "Record<string, unknown>"},
+			{Method: "antigravity.cliStatus", ReqTS: "{ force?: boolean }", RespTS: "AgyCLIInstallStatus"},
+			{Method: "antigravity.installCli", ReqTS: "Record<string, never>", RespTS: "AgyCLIInstallStatus"},
+			{Method: "antigravity.cancelCliInstall", ReqTS: "Record<string, never>", RespTS: "AgyCLIInstallStatus"},
 		},
 		FrontendPkg:      "feature/antigravity-ui",
 		TraceConstPrefix: "ANTIGRAVITY",
+		TSImports: []string{
+			`import type { AgyCLIInstallStatus } from "../types";`,
+		},
 		Trace: &contract.TraceNamespace{
 			Prefix: "antigravity",
 			Defaults: map[string]string{

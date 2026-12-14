@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	"mote/backend/internal/ai/hostenv"
@@ -28,45 +27,11 @@ type Plugin struct {
 	ResponsesURL     string
 	OAuthClientID    string
 
-	oauthDiscoveryMu sync.Mutex
-	discoveredID     string
-
-	oauthMu sync.Mutex
-	pending *pendingOAuth
-
 	wakeupState
-	cliInstallMu              sync.Mutex
-	cliInstallJob             *codexCLIInstallJob
-	CodexCLIBinaryOverride    string
-	CodexCLIRunner            CodexCLIRunnerFunc
-	DegradeCLIRunner          DegradeCLIRunnerFunc
-	DegradeCLICapsOverride    *DegradeCLICapabilities
-	DegradeSkipJitter         bool
-	TaskResumeRunner          TaskResumeRunnerFunc
-	WakeupSkipJitter          bool
-	CodexNpmRegistryBaseURL   string
-	CodexGitHubLatestURL      string
-	CodexInstallAllowLoopback bool
-
-	degradeMu        sync.Mutex
-	degradeStore     *degradeStore
-	activeDegrade    *degradeActiveJob
-	degradeCapsMu    sync.Mutex
-	degradeCapsCache map[string]DegradeCLICapabilities
-
-	scanner    *rolloutScanner
-	calibrator *usage.QuotaCalibrator
-	liveLog    *usage.LiveQuotaDebugLogger
-	liveCache  codexLiveQuotaCache
-
-	resetCredits resetCreditCache
-
-	reconcileMu sync.RWMutex
-	reconciles  map[string]usage.LiveReconcileRecord
-
-	smartMu      sync.Mutex
-	smartHistory []int64
-	smartStatus  spi.SmartRefreshStatus
+	codexOAuthState
+	codexCLIState
+	codexDegradeState
+	codexUsageState
 }
 
 var (

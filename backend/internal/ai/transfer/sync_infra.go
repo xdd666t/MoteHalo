@@ -89,7 +89,8 @@ func (s *Service) exportUsagePortableData(ctx context.Context, platformFilter st
 	}
 	if s.host != nil {
 		for _, plug := range s.host.AllPlugins() {
-			cc, ok := plug.(spi.UsageCalibrationCapable)
+			cc := spi.ResolveCapabilities(plug).Usage.Calibration
+			ok := cc != nil
 			if !ok {
 				continue
 			}
@@ -257,7 +258,7 @@ func (s *Service) diffInfraSyncModules(
 	locCalSet := make(map[string]bool)
 	if s.host != nil {
 		for _, plug := range s.host.AllPlugins() {
-			if cc, ok := plug.(spi.UsageCalibrationCapable); ok {
+			if cc := spi.ResolveCapabilities(plug).Usage.Calibration; cc != nil {
 				b := cc.ExportUsageCalibrationBundle()
 				for _, m := range b.Memories {
 					locCalSet[strings.ToLower(m.Platform)+"::"+m.Kind+"::"+m.Key] = true

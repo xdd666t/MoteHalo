@@ -204,7 +204,7 @@ const ShellPageContent: React.FC<{
         return env.backend.call("settings.update", {
           ...norm.settings,
           appearance: { ...norm.settings.appearance, themeMode: nextMode },
-        } as unknown as Record<string, unknown>);
+        });
       })
       .catch(() => {});
   };

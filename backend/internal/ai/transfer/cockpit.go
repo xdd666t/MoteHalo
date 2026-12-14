@@ -27,7 +27,7 @@ func (s *Service) resolvePluginByHint(hint string) (spi.PlatformPlugin, bool) {
 		if strings.ToLower(p.Descriptor().ID) == clean {
 			return p, true
 		}
-		if cc, ok := p.(spi.CockpitImportCapable); ok {
+		if cc := spi.ResolveCapabilities(p).Transfer.CockpitImport; cc != nil {
 			for _, alias := range cc.ImportAliases() {
 				if strings.ToLower(strings.TrimSpace(alias)) == clean {
 					return p, true
@@ -212,7 +212,7 @@ func (s *Service) parseCockpitConfigGroups(cfg map[string]any, pv *pendingPrevie
 
 	// 插件声明的顶层配置分组键（零平台硬编码）
 	for _, plug := range s.host.AllPlugins() {
-		if cc, ok := plug.(spi.CockpitImportCapable); ok {
+		if cc := spi.ResolveCapabilities(plug).Transfer.CockpitImport; cc != nil {
 			pid := plug.Descriptor().ID
 			for _, cfgKey := range cc.CockpitGroupConfigKeys() {
 				if raw, exists := cfg[cfgKey]; exists {
@@ -262,8 +262,8 @@ func (s *Service) dedupePreviewCommands(pv *pendingPreview) {
 			continue
 		}
 		plug, _ := s.host.Plugin(plat)
-		cc, hasCC := plug.(spi.CockpitImportCapable)
-
+		cc := spi.ResolveCapabilities(plug).Transfer.CockpitImport
+		hasCC := cc != nil
 		seen := make(map[string]int, len(list))
 		out := make([]spi.UpsertAccountCmd, 0, len(list))
 		for _, cmd := range list {

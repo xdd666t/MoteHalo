@@ -11,6 +11,5 @@ export {
   TraeRegionFilterExtra,
   TraeVariantPickerExtra,
 } from "./TraeOverviewAndFloating";
-export { TraePage } from "./TraePage";
 export { traeAIPlugin } from "./plugin";
-export { TRAE_ROUTE_ID, traeFeatureManifest } from "./manifest";
+export { TRAE_ROUTE_ID, TraePage, traeFeatureManifest } from "./manifest";

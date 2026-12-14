@@ -1,8 +1,7 @@
 import "./generated/rpcContract";
-export { t3codeFeatureManifest, T3CODE_ROUTE_ID } from "./manifest";
+export { t3codeFeatureManifest, T3CODE_ROUTE_ID, T3CodePage } from "./manifest";
 export { t3codeAIPlugin } from "./plugin";
 export { T3CodeIcon } from "./T3CodeIcon";
-export { T3CodePage } from "./T3CodePage";
 export type {
   T3CodeBindableAccountView,
   T3CodePayload,

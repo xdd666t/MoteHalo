@@ -90,7 +90,8 @@ func (c *Coordinator) runStandbyPrewarmSync(ctx context.Context, plat string, ca
 	if !ok {
 		return
 	}
-	prewarmer, hasPrewarm := plug.(spi.CandidatePrewarmCapable)
+	prewarmer := spi.ResolveCapabilities(plug).AutoGuard.Prewarm
+	hasPrewarm := prewarmer != nil
 	nowMs := time.Now().UnixMilli()
 	quarantineMs := spi.EffectiveAutoFailQuarantineMs(quarantineMin)
 

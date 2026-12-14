@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { useAppEnvironment, useRpcQuery } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
 import {
   AITraceKeys,
@@ -10,7 +10,6 @@ import {
   getAllAIPlatformPlugins,
   maskIdentity,
   useAIStore,
-  type SwitchHistoryEntry,
 } from "@mote/ai-sdk";
 
 export interface SwitchHistoryDialogProps {
@@ -42,27 +41,24 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
     setFilterState(next);
     env.traceManager?.set(AITraceKeys.aiSwitchHistoryPlatform, next);
   };
-  const [entries, setEntries] = useState<readonly SwitchHistoryEntry[]>([]);
-  const [loading, setLoading] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const reload = async (plat: string = filter) => {
-    setLoading(true);
-    try {
-      const list = (await env.backend.call("ai.listSwitchHistory", {
-        platform: plat === "all" ? undefined : plat,
-      })) as unknown as SwitchHistoryEntry[];
-      setEntries(Array.isArray(list) ? list : []);
-    } finally {
-      setLoading(false);
-    }
+  const historyQuery = useRpcQuery(
+    "ai.listSwitchHistory",
+    { platform: filter === "all" ? undefined : filter },
+    { enabled: open, staleTime: 0 },
+  );
+  const entries = Array.isArray(historyQuery.data) ? historyQuery.data : [];
+  const loading = historyQuery.isFetching;
+
+  const reload = async () => {
+    await historyQuery.refetch();
   };
 
   useEffect(() => {
     if (!open) return;
     setConfirmId(null);
-    void reload(filter);
   }, [open, filter]);
 
   return (
@@ -158,7 +154,7 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                               try {
                                 await env.backend.call("ai.rollbackSwitch", { snapshotId: h.snapshotId! });
                                 setConfirmId(null);
-                                await Promise.all([reload(filter), loadOverview(), loadPlatform(h.platform)]);
+                                await Promise.all([reload(), loadOverview(), loadPlatform(h.platform)]);
                                 showMoteToast("已回滚至切前本机凭据");
                               } catch (err) {
                                 showMoteToast(err instanceof Error ? err.message : "回滚失败");

@@ -1,0 +1,1202 @@
+{
+  "info": {
+    "title": "Mote RPC Contract (core)",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/rpc/diagnostics.clearLogs": {
+      "post": {
+        "operationId": "diagnostics.clearLogs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/diagnostics.queryLogs": {
+      "post": {
+        "operationId": "diagnostics.queryLogs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ level?: string; scope?: string; keyword?: string; limit?: number }",
+        "x-resp-ts": "{ entries: unknown[] }"
+      }
+    },
+    "/rpc/host.automationInfo": {
+      "post": {
+        "operationId": "host.automationInfo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ cliPath: string; cliDetected: boolean; dataDir: string; mcpConfigJson: string; doctorCommand: string }"
+      }
+    },
+    "/rpc/host.closeWindow": {
+      "post": {
+        "operationId": "host.closeWindow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/host.maximizeWindow": {
+      "post": {
+        "operationId": "host.maximizeWindow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ ok: boolean; maximized?: boolean }"
+      }
+    },
+    "/rpc/host.minimizeWindow": {
+      "post": {
+        "operationId": "host.minimizeWindow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/host.openExternal": {
+      "post": {
+        "operationId": "host.openExternal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ url: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/host.openPath": {
+      "post": {
+        "operationId": "host.openPath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ path: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/host.pickDirectory": {
+      "post": {
+        "operationId": "host.pickDirectory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ title?: string; defaultDir?: string }",
+        "x-resp-ts": "{ path: string | null }"
+      }
+    },
+    "/rpc/host.pickFile": {
+      "post": {
+        "operationId": "host.pickFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ title?: string; defaultDir?: string }",
+        "x-resp-ts": "{ path: string | null }"
+      }
+    },
+    "/rpc/host.pickFiles": {
+      "post": {
+        "operationId": "host.pickFiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ title?: string; defaultDir?: string; extensions?: string[] }",
+        "x-resp-ts": "{ paths: string[] }"
+      }
+    },
+    "/rpc/host.pickSavePath": {
+      "post": {
+        "operationId": "host.pickSavePath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ title?: string; defaultName?: string; extensions?: string[] }",
+        "x-resp-ts": "{ path: string | null }"
+      }
+    },
+    "/rpc/host.readClipboard": {
+      "post": {
+        "operationId": "host.readClipboard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ text: string }"
+      }
+    },
+    "/rpc/host.registerLocalFiles": {
+      "post": {
+        "operationId": "host.registerLocalFiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ paths: string[] }",
+        "x-resp-ts": "{ files: unknown[] }"
+      }
+    },
+    "/rpc/host.saveFileAs": {
+      "post": {
+        "operationId": "host.saveFileAs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ sourcePath: string; title?: string; defaultName?: string }",
+        "x-resp-ts": "{ savedPath: string | null }"
+      }
+    },
+    "/rpc/host.showInFolder": {
+      "post": {
+        "operationId": "host.showInFolder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ path: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/host.windowStatus": {
+      "post": {
+        "operationId": "host.windowStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ attached: boolean; maximized?: boolean; nativeReady: boolean; appVersion: string; platformKey: string; os?: string; arch?: string; vaultProtectionMode?: string; capabilities?: { fileUnlocker: boolean; contextMenu: boolean; registryEnvWrite: boolean; taskbarMonitor: boolean; nativeTrafficLights: boolean }; httpBaseUrl: string; sessionToken?: string }"
+      }
+    },
+    "/rpc/host.writeClipboard": {
+      "post": {
+        "operationId": "host.writeClipboard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ text: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/settings.exportBackup": {
+      "post": {
+        "operationId": "settings.exportBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ passphrase?: string }",
+        "x-resp-ts": "{ backupPath: string; decryptorHtmlPath?: string }"
+      }
+    },
+    "/rpc/settings.importBackup": {
+      "post": {
+        "operationId": "settings.importBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ path: string; passphrase?: string; restoreSettings?: boolean; restoreAI?: boolean }",
+        "x-resp-ts": "{ restoredSettings: boolean; restoredAccounts: number }"
+      }
+    },
+    "/rpc/settings.previewBackup": {
+      "post": {
+        "operationId": "settings.previewBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ path: string; passphrase?: string }",
+        "x-resp-ts": "{ path: string; fileName: string; sizeBytes: number; encrypted: boolean; needsPassword: boolean; format: string; version: string; exportedAt: string; hasSettings: boolean; hasTaskbarConfig?: boolean; accountCount: number; hostsProfileCount?: number; freebiesTaskCount?: number; freebiesKeyCount?: number; traceKeyCount?: number }"
+      }
+    },
+    "/rpc/settings.snapshot": {
+      "post": {
+        "operationId": "settings.snapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/settings.update": {
+      "post": {
+        "operationId": "settings.update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/trace.snapshot": {
+      "post": {
+        "operationId": "trace.snapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "Record\u003cstring, string\u003e"
+      }
+    },
+    "/rpc/trace.writeBatch": {
+      "post": {
+        "operationId": "trace.writeBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ updates: Record\u003cstring, string\u003e }",
+        "x-resp-ts": "Record\u003cstring, string\u003e"
+      }
+    },
+    "/rpc/updater.check": {
+      "post": {
+        "operationId": "updater.check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ manual?: boolean }",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/updater.install": {
+      "post": {
+        "operationId": "updater.install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/updater.skipVersion": {
+      "post": {
+        "operationId": "updater.skipVersion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ version?: string }",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/updater.status": {
+      "post": {
+        "operationId": "updater.status",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/webdav.applyRestore": {
+      "post": {
+        "operationId": "webdav.applyRestore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ fileName: string; mode: string; passphrase?: string }",
+        "x-resp-ts": "{ fileName: string; mode: 'merge' | 'replace'; diff: { mode: 'merge' | 'replace'; totalAdded: number; totalUpdated: number; totalKept: number; totalRemoved: number; modules: readonly { label: string; added: number; updated: number; keptLocal: number; removed: number }[] } }"
+      }
+    },
+    "/rpc/webdav.deleteBackup": {
+      "post": {
+        "operationId": "webdav.deleteBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ fileName: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/webdav.dismissNotice": {
+      "post": {
+        "operationId": "webdav.dismissNotice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/webdav.exportDecryptor": {
+      "post": {
+        "operationId": "webdav.exportDecryptor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ fileName: string }",
+        "x-resp-ts": "{ htmlPath: string }"
+      }
+    },
+    "/rpc/webdav.listBackups": {
+      "post": {
+        "operationId": "webdav.listBackups",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ items: unknown[] }"
+      }
+    },
+    "/rpc/webdav.previewRestore": {
+      "post": {
+        "operationId": "webdav.previewRestore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ fileName: string; passphrase?: string }",
+        "x-resp-ts": "{ fileName: string; sizeBytes: number; manifest: { format: string; appVersion: string; createdAt: string; createdAtMs: number; deviceName?: string; encrypted: boolean; kdf: string; cipher: string; compression?: string; iterations: number; fingerprint: string; stats: { hasSettings: boolean; hasAISettings: boolean; hasTaskbarConfig?: boolean; aiPlatformCounts?: Readonly\u003cRecord\u003cstring, number\u003e\u003e; groupCount: number; wakeupTaskCount: number; proxyCount?: number; fingerprintCount?: number; instanceCount?: number; hostsProfileCount: number; freebiesTaskCount?: number; freebiesAccountCount?: number; freebiesKeyCount?: number; traceKeyCount: number } }; unlocked: boolean; autoUnlockedVault: boolean; needsPassword: boolean; decryptError?: string; mergeDiff?: { mode: 'merge' | 'replace'; totalAdded: number; totalUpdated: number; totalKept: number; totalRemoved: number; modules: readonly { label: string; added: number; updated: number; keptLocal: number; removed: number }[] }; replaceDiff?: { mode: 'merge' | 'replace'; totalAdded: number; totalUpdated: number; totalKept: number; totalRemoved: number; modules: readonly { label: string; added: number; updated: number; keptLocal: number; removed: number }[] } }"
+      }
+    },
+    "/rpc/webdav.snapshot": {
+      "post": {
+        "operationId": "webdav.snapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/webdav.testConnection": {
+      "post": {
+        "operationId": "webdav.testConnection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "{ ok: boolean; baseUrl: string; remoteDir: string; targetDirUrl: string; message: string }"
+      }
+    },
+    "/rpc/webdav.updateConfig": {
+      "post": {
+        "operationId": "webdav.updateConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/webdav.uploadNow": {
+      "post": {
+        "operationId": "webdav.uploadNow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ force?: boolean }",
+        "x-resp-ts": "{ skipped: boolean; fileName?: string; uploadedAt?: number; sizeBytes?: number; remoteDir?: string; deletedExpiredFiles?: readonly string[]; message: string }"
+      }
+    }
+  },
+  "x-events": {
+    "host.appForeground": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ reason?: string }"
+    },
+    "host.navigateRoute": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ route: string; subTab?: string }"
+    },
+    "host.popoverRoute": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ view: string; kind: string; platform?: string }"
+    },
+    "host.popoverVisibility": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ visible: boolean }"
+    },
+    "host.windowState": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "Record\u003cstring, unknown\u003e"
+    },
+    "settings.updated": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "Record\u003cstring, unknown\u003e"
+    },
+    "trace.updated": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ updates: Record\u003cstring, string\u003e; replace?: boolean }"
+    },
+    "updater.progress": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "Record\u003cstring, unknown\u003e"
+    },
+    "updater.status": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "Record\u003cstring, unknown\u003e"
+    },
+    "webdav.updated": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "Record\u003cstring, unknown\u003e"
+    }
+  }
+}

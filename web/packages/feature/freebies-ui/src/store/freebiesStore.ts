@@ -82,7 +82,7 @@ export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
         set({ loading: true });
       }
       try {
-        const raw = (await env.backend.call("freebies.snapshot", {})) as unknown as FreebiesSnapshot;
+        const raw = await env.backend.call("freebies.snapshot", {});
         if (disposed || reqId !== seq) return;
         set({ snapshot: raw, loading: false });
       } catch (err) {
@@ -260,7 +260,7 @@ export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
 
       upsertVaultKey: async (payload) => {
         try {
-          await env.backend.call("freebies.upsertVaultKey", payload as unknown as Record<string, unknown>);
+          await env.backend.call("freebies.upsertVaultKey", payload);
           showMoteToast("API Key 已加密存入保险箱", { tone: "success" });
           await loadSnapshot(true);
           return true;
@@ -273,10 +273,7 @@ export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
       smartImportVaultKey: async (payload) => {
         set({ importingKey: true });
         try {
-          const res = (await env.backend.call(
-            "freebies.smartImportVaultKey",
-            payload as unknown as Record<string, unknown>,
-          )) as unknown as SmartVaultImportResult;
+          const res = await env.backend.call("freebies.smartImportVaultKey", payload);
           if (res.status === "saved") {
             showMoteToast(res.message, { tone: "success" });
             await loadSnapshot(true);
@@ -351,7 +348,7 @@ export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
 
       updatePolicy: async (policy) => {
         try {
-          await env.backend.call("freebies.updatePolicy", policy as unknown as Record<string, unknown>);
+          await env.backend.call("freebies.updatePolicy", policy);
           showMoteToast("同步策略已保存", { tone: "success" });
           await loadSnapshot(true);
         } catch (err) {
@@ -361,7 +358,7 @@ export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
 
       upsertProxy: async (payload) => {
         try {
-          await env.backend.call("freebies.upsertProxy", payload as unknown as Record<string, unknown>);
+          await env.backend.call("freebies.upsertProxy", payload);
           showMoteToast("代理配置已保存", { tone: "success" });
           await loadSnapshot(true);
           return true;

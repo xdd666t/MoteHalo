@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "aiPlatforms": [
+    { "id": "codex", "tier": "heavy", "unambiguous": true },
+    { "id": "antigravity", "tier": "heavy", "unambiguous": true },
+    { "id": "workbuddy", "tier": "standard", "unambiguous": true },
+    { "id": "trae", "tier": "standard", "unambiguous": true },
+    { "id": "qoder", "tier": "standard", "unambiguous": true },
+    { "id": "kiro", "tier": "standard", "unambiguous": true },
+    { "id": "cursor", "tier": "standard", "unambiguous": false },
+    { "id": "copilot", "tier": "standard", "unambiguous": false },
+    { "id": "windsurf", "tier": "standard", "unambiguous": true },
+    { "id": "zed", "tier": "standard", "unambiguous": false },
+    { "id": "grok", "tier": "standard", "unambiguous": true },
+    { "id": "codebuddy", "tier": "standard", "unambiguous": true },
+    { "id": "zcode", "tier": "standard", "unambiguous": true },
+    { "id": "minimaxcode", "tier": "standard", "unambiguous": true },
+    { "id": "t3code", "tier": "standard", "unambiguous": true }
+  ],
+  "nonAIWorkshops": ["systools", "freebies"],
+  "systemBackendFeatures": ["settings", "webdav", "updater"],
+  "systemWebFeatures": ["ai-overview-ui", "settings-ui", "updater-ui"]
+}

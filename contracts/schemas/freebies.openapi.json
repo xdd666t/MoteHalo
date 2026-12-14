@@ -1,0 +1,603 @@
+{
+  "info": {
+    "title": "Mote RPC Contract (freebies)",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/rpc/freebies.cancelTask": {
+      "post": {
+        "operationId": "freebies.cancelTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ taskId: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/freebies.copyVaultSnippet": {
+      "post": {
+        "operationId": "freebies.copyVaultSnippet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string; format: string }",
+        "x-resp-ts": "{ snippet: string }"
+      }
+    },
+    "/rpc/freebies.deleteCustomOffer": {
+      "post": {
+        "operationId": "freebies.deleteCustomOffer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/freebies.deleteFeed": {
+      "post": {
+        "operationId": "freebies.deleteFeed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/freebies.deleteProxy": {
+      "post": {
+        "operationId": "freebies.deleteProxy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/freebies.deleteVaultKey": {
+      "post": {
+        "operationId": "freebies.deleteVaultKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string }",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/freebies.probeAllVaultKeys": {
+      "post": {
+        "operationId": "freebies.probeAllVaultKeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ total: number; healthy: number }"
+      }
+    },
+    "/rpc/freebies.probeVaultKey": {
+      "post": {
+        "operationId": "freebies.probeVaultKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string }",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.refreshFeeds": {
+      "post": {
+        "operationId": "freebies.refreshFeeds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ feedId?: string; force?: boolean }",
+        "x-resp-ts": "{ results: unknown[] }"
+      }
+    },
+    "/rpc/freebies.runAllDueCheckins": {
+      "post": {
+        "operationId": "freebies.runAllDueCheckins",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.setOfferState": {
+      "post": {
+        "operationId": "freebies.setOfferState",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/freebies.smartImportVaultKey": {
+      "post": {
+        "operationId": "freebies.smartImportVaultKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "SmartVaultImportResult"
+      }
+    },
+    "/rpc/freebies.snapshot": {
+      "post": {
+        "operationId": "freebies.snapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "FreebiesSnapshot"
+      }
+    },
+    "/rpc/freebies.testProxy": {
+      "post": {
+        "operationId": "freebies.testProxy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string; probeUrl?: string }",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.triggerAICheckinAll": {
+      "post": {
+        "operationId": "freebies.triggerAICheckinAll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ platformId: string }",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.updatePolicy": {
+      "post": {
+        "operationId": "freebies.updatePolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.upsertCustomOffer": {
+      "post": {
+        "operationId": "freebies.upsertCustomOffer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.upsertFeed": {
+      "post": {
+        "operationId": "freebies.upsertFeed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.upsertProxy": {
+      "post": {
+        "operationId": "freebies.upsertProxy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    },
+    "/rpc/freebies.upsertVaultKey": {
+      "post": {
+        "operationId": "freebies.upsertVaultKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "object",
+        "x-resp-ts": "Record\u003cstring, unknown\u003e"
+      }
+    }
+  },
+  "x-events": {
+    "freebies.navigateTool": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ tool: string }"
+    },
+    "freebies.updated": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ updatedAtMs: number }"
+    }
+  }
+}

@@ -20,7 +20,7 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
 
   const loadContextMenu = useCallback(async () => {
     try {
-      const res = (await env.backend.call("systools.contextMenuStatus", {})) as unknown as ContextMenuStatus;
+      const res = await env.backend.call("systools.contextMenuStatus", {});
       setCtxStatus(res);
     } catch {
       // ignore
@@ -40,7 +40,7 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
   const toggleContextMenu = async (enabled: boolean) => {
     setTogglingCtx(true);
     try {
-      const res = (await env.backend.call("systools.setContextMenu", { enabled })) as unknown as ContextMenuStatus;
+      const res = await env.backend.call("systools.setContextMenu", { enabled });
       setCtxStatus(res);
       showMoteToast(
         enabled

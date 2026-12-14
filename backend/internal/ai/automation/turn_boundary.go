@@ -45,7 +45,7 @@ func (c *Coordinator) TriggerImmediateGuardCheck(platformID string) {
 			return
 		}
 		// 若为实时推算平台，先立即刷新一次本地推算与预检（含黄区预热 / 高置信直切），再做守卫评估。
-		if lq, isLive := plug.(spi.LiveQuotaCapable); isLive {
+		if lq := spi.ResolveCapabilities(plug).LiveQuota.Projector; lq != nil {
 			c.processLiveQuotaForPlatform(ctx, plug, lq, time.Now().UnixMilli())
 		}
 		c.EvaluateAutoGuard(ctx, plat)

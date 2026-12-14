@@ -1,25 +1,17 @@
-import React, { Suspense } from "react";
-import type { FeatureManifest } from "@mote/core-navigation";
+import { defineStandardPlatformFeature } from "@mote/ai-workbench";
 import { MinimaxCodeIcon } from "./MinimaxCodeIcon";
-const LazyMinimaxCodePage = React.lazy(() => import("./MinimaxCodePage").then((m) => ({ default: m.MinimaxCodePage })));
 
-export const MINIMAXCODE_ROUTE_ID = "minimaxcode";
-
-export const minimaxcodeFeatureManifest: FeatureManifest = {
-  id: MINIMAXCODE_ROUTE_ID,
+const feature = defineStandardPlatformFeature({
+  id: "minimaxcode",
   order: 31,
   defaultPinned: false,
-  route: {
-    id: MINIMAXCODE_ROUTE_ID,
-    label: "MiniMax Code",
-    shortLabel: "MiniMax",
-    description: "MiniMax Code 国内 (CN) / 国际 (EN) PKCE 设备码登录、套餐积分监控、每日签到与隔离多开",
-    phaseStatus: "live",
-    keywords: ["minimax", "minimaxcode", "minimax code", "mcode", "海螺", "签到"],
-    pinEligible: true,
-    fixedSelectable: false,
-    visibleInToolbox: true,
-  },
+  label: "MiniMax Code",
+  shortLabel: "MiniMax",
+  description: "MiniMax Code 国内 (CN) / 国际 (EN) PKCE 设备码登录、套餐积分监控、每日签到与隔离多开",
+  keywords: ["minimax", "minimaxcode", "minimax code", "mcode", "海螺", "签到"],
   icon: ({ size }) => <MinimaxCodeIcon size={size} />,
-  renderPage: () => <Suspense fallback={null}><LazyMinimaxCodePage /></Suspense>,
-};
+});
+
+export const MINIMAXCODE_ROUTE_ID = feature.routeId;
+export const MinimaxCodePage = feature.Page;
+export const minimaxcodeFeatureManifest = feature.manifest;

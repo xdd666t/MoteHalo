@@ -10,6 +10,12 @@ import (
 )
 
 func TestBringWindowToFrontAppliesTopmostAndRestoresMinimized(t *testing.T) {
+	user32Test := syscall.NewLazyDLL("user32.dll")
+	procCreateWindowExW := user32Test.NewProc("CreateWindowExW")
+	procDestroyWindow := user32Test.NewProc("DestroyWindow")
+	procGetWindowLongPtrW := user32Test.NewProc("GetWindowLongPtrW")
+	procIsWindowVisible := user32Test.NewProc("IsWindowVisible")
+
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 

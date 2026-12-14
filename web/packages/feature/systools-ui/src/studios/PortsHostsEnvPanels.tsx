@@ -245,7 +245,7 @@ export const HostsPanel: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const res = (await env.backend.call("systools.hostsSnapshot", {})) as unknown as HostsSnapshot;
+      const res = await env.backend.call("systools.hostsSnapshot", {});
       setSnap(res);
       setEditor(res.systemContent ?? "");
     } catch (err) {
@@ -259,10 +259,10 @@ export const HostsPanel: React.FC = () => {
 
   const toggleProfile = async (prof: HostsProfile, enabled: boolean) => {
     try {
-      const next = (await env.backend.call("systools.upsertHostsProfile", {
+      const next = await env.backend.call("systools.upsertHostsProfile", {
         ...prof,
         enabled,
-      })) as unknown as HostsSnapshot;
+      });
       setSnap(next);
     } catch (err) {
       showMoteToast(err instanceof Error ? err.message : "更新方案状态失败");
@@ -307,11 +307,11 @@ export const HostsPanel: React.FC = () => {
             onClick={async () => {
               setBusyAction("save_profile");
               try {
-                const res = (await env.backend.call("systools.upsertHostsProfile", {
+                const res = await env.backend.call("systools.upsertHostsProfile", {
                   name: newName.trim(),
                   content: editor,
                   enabled: true,
-                })) as unknown as HostsSnapshot;
+                });
                 setSnap(res);
                 setNewName("");
                 showMoteToast("方案已保存");
@@ -363,7 +363,7 @@ export const HostsPanel: React.FC = () => {
           setDeleteTarget(null);
           if (!target) return;
           try {
-            const res = (await env.backend.call("systools.deleteHostsProfile", { id: target.id })) as unknown as HostsSnapshot;
+            const res = await env.backend.call("systools.deleteHostsProfile", { id: target.id });
             setSnap(res);
             showMoteToast(`已删除方案「${target.name}」`);
           } catch (err) {
@@ -426,7 +426,7 @@ export const EnvVaultPanel: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const res = (await env.backend.call("systools.inspectEnv", {})) as unknown as EnvSnapshot;
+      const res = await env.backend.call("systools.inspectEnv", {});
       setSnap(res);
     } catch (err) {
       showMoteToast(err instanceof Error ? err.message : "读取环境变量失败");

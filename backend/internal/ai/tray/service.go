@@ -185,7 +185,7 @@ func BuildTaskbarQuotaSnapshotWith(
 		}
 		if resolveActive != nil {
 			if plug, storedAcc, ok := resolveActive(d.ID, active.ID); ok {
-				if customizer, okC := plug.(spi.TaskbarQuotaCapable); okC {
+				if customizer := spi.ResolveCapabilities(plug).Meta.TaskbarQuota; customizer != nil {
 					item = customizer.FormatTaskbarQuota(item, storedAcc, *active, nowMs)
 				}
 			}
