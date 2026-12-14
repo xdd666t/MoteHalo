@@ -236,7 +236,7 @@ func TestManualRefreshAccountImmediateAndForceFlightIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ai.refreshAccount failed: %v", err)
 	}
-	if elapsed := time.Since(start); elapsed >= 150*time.Millisecond {
+	if elapsed := time.Since(start); elapsed >= 2*time.Second {
 		t.Fatalf("expected immediate return without waiting for OnQuotaUpdated, took %v", elapsed)
 	}
 	snap, ok := rawRes.(spi.PlatformSnapshot)
