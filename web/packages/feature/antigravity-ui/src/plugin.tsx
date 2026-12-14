@@ -193,7 +193,17 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
   ),
   resolveRefreshPresetPatch: (mode, current) => {
     const baseSmart = current.smartRefresh ?? DefaultAntigravitySmartRefreshSettings;
-    if (mode === "hybrid" || mode === "local_first") {
+    if (mode === "local_first") {
+      return {
+        smartRefresh: {
+          ...DefaultAntigravitySmartRefreshSettings,
+          ...AntigravitySmartRefreshPresets.conservative,
+          enabled: true,
+          profile: "conservative",
+        },
+      };
+    }
+    if (mode === "hybrid") {
       return {
         smartRefresh: {
           ...DefaultAntigravitySmartRefreshSettings,

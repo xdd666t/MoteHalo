@@ -124,7 +124,7 @@ export const AntigravitySmartRefreshPresets: Readonly<
 
 export const DefaultAntigravitySmartRefreshSettings: AntigravitySmartRefreshSettings = {
   enabled: true,
-  ...AntigravitySmartRefreshPresets.balanced,
+  ...AntigravitySmartRefreshPresets.conservative,
 };
 
 export interface AntigravitySettings {

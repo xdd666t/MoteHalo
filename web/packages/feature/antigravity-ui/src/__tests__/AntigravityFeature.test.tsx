@@ -36,6 +36,8 @@ describe("@mote/feature-antigravity-ui", () => {
 
     const hybridPatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("hybrid", {});
     expect(hybridPatch?.smartRefresh).toMatchObject({ enabled: true, profile: "balanced" });
+    const localPatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("local_first", {});
+    expect(localPatch?.smartRefresh).toMatchObject({ enabled: true, profile: "conservative" });
     const remotePatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("remote_first", {});
     expect(remotePatch?.smartRefresh).toMatchObject({ enabled: true, profile: "sensitive" });
     const manualPatch = antigravityAIPlugin.resolveRefreshPresetPatch?.("manual_only", {
@@ -54,19 +56,37 @@ describe("@mote/feature-antigravity-ui", () => {
     );
 
     expect(DefaultAntigravitySmartRefreshSettings).toMatchObject({
-      profile: "balanced",
-      minCooldownSeconds: 300,
-      maxHourlyRefreshes: 6,
-      ultraLite5hDropPct: 15,
-      ultraLiteWeeklyDropPct: 5,
-      ultra5hDropPct: 10,
-      ultraWeeklyDropPct: 3,
-      pro5hDropPct: 20,
-      proWeeklyDropPct: 8,
-      free5hDropPct: 25,
-      freeWeeklyDropPct: 10,
-      lowQuotaAccelerate: true,
+      profile: "conservative",
+      minCooldownSeconds: 600,
+      maxHourlyRefreshes: 4,
+      ultraLite5hDropPct: 25,
+      ultraLiteWeeklyDropPct: 8,
+      ultra5hDropPct: 15,
+      ultraWeeklyDropPct: 5,
+      pro5hDropPct: 30,
+      proWeeklyDropPct: 12,
+      free5hDropPct: 35,
+      freeWeeklyDropPct: 15,
+      lowQuotaAccelerate: false,
     });
+
+    fireEvent.click(screen.getByTestId("smart-refresh-profile-balanced"));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        profile: "balanced",
+        minCooldownSeconds: 300,
+        maxHourlyRefreshes: 6,
+        ultraLite5hDropPct: 15,
+        ultraLiteWeeklyDropPct: 5,
+        ultra5hDropPct: 10,
+        ultraWeeklyDropPct: 3,
+        pro5hDropPct: 20,
+        proWeeklyDropPct: 8,
+        free5hDropPct: 25,
+        freeWeeklyDropPct: 10,
+        lowQuotaAccelerate: true,
+      }),
+    );
 
     fireEvent.click(screen.getByTestId("smart-refresh-profile-conservative"));
     expect(onChange).toHaveBeenLastCalledWith(

@@ -175,7 +175,7 @@ type AgyCLIInstallStatus struct {
 
 func DefaultSettings() Settings {
 	return Settings{
-		SmartRefresh:          PresetSmartRefreshSettings("balanced"),
+		SmartRefresh:          PresetSmartRefreshSettings("conservative"),
 		BackgroundPoolRefresh: false,
 		SyncIDE:               true,
 		SyncCLI:               true,
@@ -186,7 +186,7 @@ func NormalizeSettings(in Settings) Settings {
 	sr := &in.SmartRefresh
 	prof := strings.ToLower(strings.TrimSpace(sr.Profile))
 	if prof != "balanced" && prof != "sensitive" && prof != "conservative" && prof != "custom" {
-		prof = "balanced"
+		prof = "conservative"
 	}
 	sr.Profile = prof
 	if prof != "custom" {

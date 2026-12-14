@@ -221,11 +221,20 @@ func TestRefreshAccountViaMockCLI(t *testing.T) {
 
 func TestSmartRefreshConservativePresetsAndFloor(t *testing.T) {
 	def := DefaultSettings().SmartRefresh
-	if def.Profile != "balanced" || def.MinCooldownSeconds != 300 || def.MaxHourlyRefreshes != 6 ||
-		def.UltraLite5hDropPct != 15 || def.UltraLiteWeeklyDropPct != 5 ||
-		def.Ultra5hDropPct != 10 || def.UltraWeeklyDropPct != 3 ||
-		def.Pro5hDropPct != 20 || def.ProWeeklyDropPct != 8 || !def.LowQuotaAccelerate {
-		t.Fatalf("unexpected balanced defaults: %+v", def)
+	if def.Profile != "conservative" || def.MinCooldownSeconds != 600 || def.MaxHourlyRefreshes != 4 ||
+		def.UltraLite5hDropPct != 25 || def.UltraLiteWeeklyDropPct != 8 ||
+		def.Ultra5hDropPct != 15 || def.UltraWeeklyDropPct != 5 ||
+		def.Pro5hDropPct != 30 || def.ProWeeklyDropPct != 12 ||
+		def.Free5hDropPct != 35 || def.FreeWeeklyDropPct != 15 || def.LowQuotaAccelerate {
+		t.Fatalf("unexpected conservative defaults: %+v", def)
+	}
+
+	bal := PresetSmartRefreshSettings("balanced")
+	if bal.Profile != "balanced" || bal.MinCooldownSeconds != 300 || bal.MaxHourlyRefreshes != 6 ||
+		bal.UltraLite5hDropPct != 15 || bal.UltraLiteWeeklyDropPct != 5 ||
+		bal.Ultra5hDropPct != 10 || bal.UltraWeeklyDropPct != 3 ||
+		bal.Pro5hDropPct != 20 || bal.ProWeeklyDropPct != 8 || !bal.LowQuotaAccelerate {
+		t.Fatalf("unexpected balanced preset: %+v", bal)
 	}
 
 	cons := PresetSmartRefreshSettings("conservative")
