@@ -131,3 +131,113 @@ export function NewComp() {
 		t.Fatalf("expected LegacyLong within allowance (7 <= 7) to pass, got:\n%s", joined)
 	}
 }
+
+func TestPackageBudgetRatchetBlocksGrowthAndAllowsShrinkage(t *testing.T) {
+	repoRoot := t.TempDir()
+	mustWriteFile(t, filepath.Join(repoRoot, ".arch-quality-baseline.json"), `{
+  "maxGoFuncLines": 100,
+  "maxWebComponentLines": 400,
+  "maxPkgFiles": 2,
+  "maxPkgLines": 20,
+  "goFuncLineAllowances": {},
+  "webComponentLineAllowances": {},
+  "webAsUnknownAllowances": {},
+  "pkgBudgetAllowances": {
+    "backend/internal/legacy": { "files": 3, "lines": 12 }
+  }
+}`)
+
+	// legacy 包保持 3 文件 9 行（符合存量上限 3 文件 / 12 行 -> 放行）
+	for _, f := range []string{"a.go", "b.go", "c.go"} {
+		mustWriteFile(t, filepath.Join(repoRoot, "backend", "internal", "legacy", f), "package legacy\n\nvar _ = 1\n")
+	}
+	// newpkg 包新增 3 文件（无豁免且超过 maxPkgFiles=2 -> 阻断）
+	for _, f := range []string{"a.go", "b.go", "c.go"} {
+		mustWriteFile(t, filepath.Join(repoRoot, "backend", "internal", "newpkg", f), "package newpkg\n\nvar _ = 1\n")
+	}
+
+	errs := checkQualityRatchets(repoRoot)
+	joined := strings.Join(errs, "\n")
+	if !strings.Contains(joined, "包/目录体量棘轮阻断 (3文件/9行 > 2文件/20行): backend/internal/newpkg") {
+		t.Fatalf("expected newpkg budget violation, got:\n%s", joined)
+	}
+	if strings.Contains(joined, "backend/internal/legacy") {
+		t.Fatalf("expected legacy pkg within allowance to pass, got:\n%s", joined)
+	}
+}
+
+func TestCompareBaselineMonotonicDetectsRelaxationAndAllowsTightening(t *testing.T) {
+	baseLine := []byte(`{"maxWebLines":800,"legacyAllowances":{"web/a.ts":820}}`)
+	relaxedLine := []byte(`{"maxWebLines":850,"legacyAllowances":{"web/a.ts":830,"web/b.ts":810}}`)
+	errs, err := compareLineBaselineMonotonic(baseLine, relaxedLine)
+	if err != nil {
+		t.Fatalf("compareLineBaselineMonotonic failed: %v", err)
+	}
+	joined := strings.Join(errs, "\n")
+	for _, want := range []string{
+		"禁止放宽 maxWebLines (800 -> 850)",
+		"禁止调大存量额度 (820 -> 830): web/a.ts",
+		"禁止新增存量豁免项: web/b.ts (810)",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("expected line monotonic violation %q, got:\n%s", want, joined)
+		}
+	}
+
+	baseQual := []byte(`{
+  "maxGoFuncLines": 100,
+  "maxWebComponentLines": 400,
+  "maxWebFuncLines": 150,
+  "maxPkgFiles": 12,
+  "maxPkgLines": 3000,
+  "goFuncLineAllowances": {"a.go::F": 120},
+  "webComponentLineAllowances": {},
+  "webFuncLineAllowances": {"a.ts::useX": 200},
+  "webAsUnknownAllowances": {},
+  "pkgBudgetAllowances": {"backend/internal/x": {"files": 15, "lines": 3500}}
+}`)
+	tightenedQual := []byte(`{
+  "maxGoFuncLines": 100,
+  "maxWebComponentLines": 400,
+  "maxWebFuncLines": 150,
+  "maxPkgFiles": 12,
+  "maxPkgLines": 3000,
+  "goFuncLineAllowances": {"a.go::F": 110},
+  "webComponentLineAllowances": {},
+  "webFuncLineAllowances": {},
+  "webAsUnknownAllowances": {},
+  "pkgBudgetAllowances": {"backend/internal/x": {"files": 14, "lines": 3400}}
+}`)
+	if qErrs, err := compareQualityBaselineMonotonic(baseQual, tightenedQual); err != nil || len(qErrs) > 0 {
+		t.Fatalf("expected tightened quality baseline to pass, err=%v errs=%v", err, qErrs)
+	}
+
+	relaxedQual := []byte(`{
+  "maxGoFuncLines": 120,
+  "maxWebComponentLines": 400,
+  "maxWebFuncLines": 150,
+  "maxPkgFiles": 12,
+  "maxPkgLines": 3000,
+  "goFuncLineAllowances": {"a.go::F": 125},
+  "webComponentLineAllowances": {},
+  "webFuncLineAllowances": {"a.ts::useX": 200, "b.ts::useNew": 180},
+  "webAsUnknownAllowances": {},
+  "pkgBudgetAllowances": {"backend/internal/x": {"files": 16, "lines": 3500}, "backend/internal/y": {"files": 13, "lines": 1000}}
+}`)
+	qErrs, err := compareQualityBaselineMonotonic(baseQual, relaxedQual)
+	if err != nil {
+		t.Fatalf("compareQualityBaselineMonotonic failed: %v", err)
+	}
+	qJoined := strings.Join(qErrs, "\n")
+	for _, want := range []string{
+		"禁止放宽 maxGoFuncLines (100 -> 120)",
+		"禁止调大存量额度 (120 -> 125): a.go::F",
+		"禁止新增存量豁免项: b.ts::useNew (180)",
+		"禁止调大目录文件数额度 (15 -> 16): backend/internal/x",
+		"禁止新增存量豁免目录: backend/internal/y",
+	} {
+		if !strings.Contains(qJoined, want) {
+			t.Fatalf("expected quality monotonic violation %q, got:\n%s", want, qJoined)
+		}
+	}
+}

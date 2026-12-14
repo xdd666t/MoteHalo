@@ -1,0 +1,146 @@
+import React from "react";
+import { RefreshCw } from "lucide-react";
+import { MoteButton } from "@mote/core-design-system";
+import type { PricingState } from "@mote/ai-sdk";
+
+export interface UsageModelPricingCardProps {
+  readonly pricing: PricingState | null;
+  readonly refreshingPricing: boolean;
+  readonly pricingMode: "standard" | "promo" | string;
+  readonly showPromoToggle?: boolean;
+  readonly onRefreshPricing: () => void;
+  readonly onChangePricingMode: (mode: "standard" | "promo") => void;
+}
+
+export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
+  pricing,
+  refreshingPricing,
+  pricingMode,
+  showPromoToggle = false,
+  onRefreshPricing,
+  onChangePricingMode,
+}) => (
+  <div
+    className="overflow-hidden rounded-[14px]"
+    style={{
+      backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
+      border: "1px solid var(--usage-card-border, var(--mote-border))",
+    }}
+  >
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+      style={{ borderBottom: "1px solid var(--usage-card-border, var(--mote-border))" }}
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          模型参考单价（每百万 Token / USD）
+        </span>
+        {pricing && (
+          <span className="text-[11px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+            {pricing.status === "live" ? "实时同步" : "内置快照"} · {pricing.checkedAt.slice(0, 10)}
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {showPromoToggle && (
+          <div
+            className="inline-flex items-center gap-0.5 rounded-full p-[2px]"
+            style={{
+              backgroundColor: "var(--usage-pill-track, var(--mote-surface-subtle))",
+              border: "1px solid var(--usage-card-border, var(--mote-border))",
+            }}
+          >
+            {(
+              [
+                { id: "standard", label: "标准价" },
+                { id: "promo", label: "促销价" },
+              ] as const
+            ).map((opt) => {
+              const active = pricingMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangePricingMode(opt.id)}
+                  className="h-[24px] rounded-full px-2.5 text-[11.5px] cursor-pointer transition-colors"
+                  style={{
+                    fontWeight: active ? 500 : 400,
+                    backgroundColor: active ? "var(--usage-pill-active, var(--mote-surface))" : "transparent",
+                    color: active ? "var(--mote-text-primary)" : "var(--mote-text-secondary)",
+                    boxShadow: active ? "var(--mote-shadow-pill)" : "none",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <MoteButton
+          size="sm"
+          variant="secondary"
+          disabled={refreshingPricing}
+          icon={<RefreshCw size={12} className={refreshingPricing ? "animate-spin" : ""} />}
+          onClick={onRefreshPricing}
+        >
+          同步价格/汇率
+        </MoteButton>
+      </div>
+    </div>
+
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-left text-[13px] tabular-nums">
+        <thead>
+          <tr
+            className="h-9 text-[12px]"
+            style={{
+              color: "var(--mote-text-tertiary)",
+              borderBottom: "1px solid var(--usage-card-border, var(--mote-border))",
+            }}
+          >
+            <th className="px-4 font-normal">模型标识</th>
+            <th className="px-3 text-right font-normal">未缓存输入</th>
+            <th className="px-3 text-right font-normal">缓存读取</th>
+            <th className="px-3 text-right font-normal">输出（含思考）</th>
+            <th className="px-4 text-right font-normal">备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(pricing?.rates ?? []).map((r) => {
+            const useNext = pricingMode === "standard" && Boolean(r.until && r.nextInput);
+            const inp = useNext ? (r.nextInput ?? r.input) : r.input;
+            const cache = useNext ? (r.nextCache ?? r.cache) : r.cache;
+            const out = useNext ? (r.nextOutput ?? r.output) : r.output;
+            return (
+              <tr
+                key={r.model}
+                className="h-11 border-b transition-colors last:border-b-0 hover:bg-[var(--mote-surface-subtle)]"
+                style={{ borderColor: "var(--usage-card-border, var(--mote-border))" }}
+              >
+                <td className="px-4 font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                  {r.model}
+                </td>
+                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                  ${inp.toFixed(2)}
+                </td>
+                <td
+                  className="px-3 text-right"
+                  style={{ color: "var(--usage-success-text, var(--mote-success))" }}
+                >
+                  ${cache.toFixed(3)}
+                </td>
+                <td className="px-3 text-right" style={{ color: "var(--mote-text-primary)" }}>
+                  ${out.toFixed(2)}
+                </td>
+                <td className="px-4 text-right text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                  {r.until ? `促销期至 ${r.until}` : r.cacheWrite ? `缓存写入 $${r.cacheWrite}` : "标准计费"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </div>
+);

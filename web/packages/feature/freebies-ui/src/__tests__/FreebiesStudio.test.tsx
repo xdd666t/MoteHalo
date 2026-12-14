@@ -351,4 +351,41 @@ describe("freebies-ui", () => {
     await waitFor(() => expect(screen.getByTestId("freebies-policy-studio")).toBeTruthy());
     expect(screen.queryByTestId("mote-error-boundary-fallback")).toBeNull();
   });
+
+  it("allows clearing and typing multi-digit sync hours in PolicyProxyStudio before saving", async () => {
+    const callSpy = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "freebies.snapshot") return MOCK_SNAPSHOT;
+      if (method === "freebies.updatePolicy") {
+        return { ...MOCK_SNAPSHOT, policy: params };
+      }
+      return { ok: true };
+    });
+
+    const env = createMockEnv(callSpy);
+    render(
+      <AppEnvironmentProvider value={env}>
+        <NavigationProvider value={createMockNav()}>
+          <MoteOverlayProvider>
+            <FreebiesPage />
+          </MoteOverlayProvider>
+        </NavigationProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("freebies-overview-studio")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("freebies-item-policy"));
+    const input = (await screen.findByLabelText("同步周期（小时）")) as HTMLInputElement;
+    expect(input.value).toBe("6");
+
+    // 清空不应被强行重置为 6，允许连续输入 12
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.value).toBe("");
+    fireEvent.change(input, { target: { value: "12" } });
+    expect(input.value).toBe("12");
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("freebies.updatePolicy", { autoRefreshFeedHours: 12 });
+    });
+  });
 });

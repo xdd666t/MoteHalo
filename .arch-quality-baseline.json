@@ -1,6 +1,9 @@
 {
   "maxGoFuncLines": 100,
   "maxWebComponentLines": 400,
+  "maxWebFuncLines": 150,
+  "maxPkgFiles": 12,
+  "maxPkgLines": 3000,
   "goFuncLineAllowances": {
     "cmd/mote-desktop/main.go::main": 275,
     "internal/ai/automation/autoguard.go::(*Coordinator).executeAutoSwitchDecision": 116,
@@ -145,5 +148,129 @@
     "internal/feature/zed/types.go::(*Plugin).ProjectAccount": 101
   },
   "webComponentLineAllowances": {},
-  "webAsUnknownAllowances": {}
+  "webFuncLineAllowances": {
+    "web/packages/ai/sdk/src/store/accountActionsSlice.ts::createAccountActionsSlice": 362,
+    "web/packages/ai/sdk/src/store/settingsAndUiSlice.ts::createSettingsAndUiSlice": 164,
+    "web/packages/ai/usage/src/usagePrefs.ts::useAccountUsagePrefController": 228,
+    "web/packages/ai/usage/src/usePlatformUsage.ts::usePlatformUsage": 167,
+    "web/packages/ai/usage/src/usePlatformUsageController.ts::usePlatformUsageController": 392,
+    "web/packages/ai/workbench/src/useWorkbenchController.ts::useWorkbenchController": 423,
+    "web/packages/app/shell/src/shellStore.ts::createShellStore": 456,
+    "web/packages/domain/src/updater/UpdaterController.ts::createUpdaterPromptSession": 227,
+    "web/packages/feature/antigravity-ui/src/useAgyCliInstaller.ts::useAgyCliController": 173,
+    "web/packages/feature/codex-ui/src/degrade/scoring.ts::evaluateRule": 185,
+    "web/packages/feature/freebies-ui/src/store/freebiesStore.ts::createFreebiesStore": 349,
+    "web/packages/feature/settings-ui/src/webdav/useWebdavController.ts::useWebdavController": 360
+  },
+  "webAsUnknownAllowances": {},
+  "pkgBudgetAllowances": {
+    "backend/internal/ai/automation": {
+      "files": 16,
+      "lines": 4558
+    },
+    "backend/internal/ai/runtime": {
+      "files": 12,
+      "lines": 3024
+    },
+    "backend/internal/ai/spi": {
+      "files": 11,
+      "lines": 3627
+    },
+    "backend/internal/ai/store": {
+      "files": 9,
+      "lines": 3256
+    },
+    "backend/internal/ai/usage": {
+      "files": 16,
+      "lines": 6173
+    },
+    "backend/internal/cli/arch": {
+      "files": 11,
+      "lines": 3095
+    },
+    "backend/internal/cli/release": {
+      "files": 15,
+      "lines": 4853
+    },
+    "backend/internal/core/platform": {
+      "files": 19,
+      "lines": 2653
+    },
+    "backend/internal/core/process": {
+      "files": 19,
+      "lines": 4043
+    },
+    "backend/internal/desktophost": {
+      "files": 24,
+      "lines": 3353
+    },
+    "backend/internal/desktophost/taskbar": {
+      "files": 16,
+      "lines": 4643
+    },
+    "backend/internal/feature/antigravity": {
+      "files": 34,
+      "lines": 10242
+    },
+    "backend/internal/feature/codebuddy": {
+      "files": 14,
+      "lines": 4943
+    },
+    "backend/internal/feature/codex": {
+      "files": 37,
+      "lines": 12378
+    },
+    "backend/internal/feature/freebies": {
+      "files": 13,
+      "lines": 3409
+    },
+    "backend/internal/feature/qoder": {
+      "files": 13,
+      "lines": 4173
+    },
+    "backend/internal/feature/systools": {
+      "files": 29,
+      "lines": 6355
+    },
+    "backend/internal/feature/trae": {
+      "files": 11,
+      "lines": 4003
+    },
+    "backend/internal/feature/workbuddy": {
+      "files": 15,
+      "lines": 5501
+    },
+    "web/packages/ai/usage/src": {
+      "files": 17,
+      "lines": 4773
+    },
+    "web/packages/ai/workbench/src/dialogs": {
+      "files": 29,
+      "lines": 8370
+    },
+    "web/packages/ai/workbench/src/panels": {
+      "files": 13,
+      "lines": 4668
+    },
+    "web/packages/app/shell/src": {
+      "files": 15,
+      "lines": 3340
+    },
+    "web/packages/core/design-system/src/overlay": {
+      "files": 15,
+      "lines": 2803
+    },
+    "web/packages/feature/antigravity-ui/src": {
+      "files": 15,
+      "lines": 2393
+    },
+    "web/packages/feature/codex-ui/src": {
+      "files": 17,
+      "lines": 3285
+    },
+    "web/packages/feature/codex-ui/src/degrade": {
+      "files": 16,
+      "lines": 4280
+    }
+  }
 }

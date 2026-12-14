@@ -143,6 +143,8 @@ func runArchCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 		return arch.RunTestFeature(repoRoot, target)
 	case "tighten-ratchet":
 		return arch.RunTightenQualityRatchet(repoRoot)
+	case "check-ratchet-monotonic":
+		return arch.RunCheckRatchetMonotonic(repoRoot, flags.Strings["base"])
 	default:
 		return unknownCommand("arch", sub)
 	}
@@ -313,7 +315,7 @@ func printUsage() {
   doctor      [--data-dir <dir>] [--json]                                         检查本机 Mote 后台连通性与账号概览
   account     platforms | list <platform> | quota <platform> <id> [--refresh] | switch <platform> <id> [--target <v>]
   mcp         serve [--data-dir <dir>]                                            启动本机 stdio MCP Server（零外部依赖）
-  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] | test-feature <id> | tighten-ratchet
+  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] | test-feature <id> | tighten-ratchet | check-ratchet-monotonic [--base <ref>]
   changelog   next-version | add <entry>... | bump [--notes <text>] | check | normalize
   windows     generate-icon | stop-processes [--root <dir>] | build-exe [--skip-tests] [--skip-web] [--skip-build] | build-installer [--skip-web] [--skip-build] [--compression fast|normal|max] | build-portable [--skip-build] | package-all [--skip-web] [--skip-build]
   macos       build-app [--arch arm64|amd64] [--skip-web] [--skip-build] | build-dmg [--arch arm64|amd64] [--skip-web] [--skip-build] | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]

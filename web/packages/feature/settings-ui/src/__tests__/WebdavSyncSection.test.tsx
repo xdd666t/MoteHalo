@@ -336,4 +336,53 @@ describe("WebdavSyncSection", () => {
       expect(callSpy).toHaveBeenCalledWith("webdav.uploadNow", { force: true });
     });
   });
+
+  it("allows disabling WebDAV even when unsaved draft URL is invalid", async () => {
+    const { env, callSpy } = createMockEnv({
+      snapshot: {
+        config: {
+          enabled: true,
+          autoSync: false,
+          url: "https://dav.jianguoyun.com/dav",
+          username: "alice@example.com",
+          remoteDir: "MoteBackups",
+          retentionDays: 30,
+          intervalHours: 24,
+          hasPassword: true,
+          hasSyncPassphrase: true,
+        },
+        operation: "idle",
+        deviceName: "DEV-PC",
+      },
+      onCall: (method, params) => {
+        if (method === "webdav.updateConfig" && String(params.url ?? "").startsWith("ftp://")) {
+          throw new Error("WebDAV 服务地址必须以 https:// 或 http:// 开头");
+        }
+        return undefined;
+      },
+    });
+
+    render(
+      <AppEnvironmentProvider value={env}>
+        <WebdavSyncSection />
+      </AppEnvironmentProvider>,
+    );
+
+    const urlInput = (await screen.findByTestId("webdav-url-input")) as HTMLInputElement;
+    fireEvent.change(urlInput, { target: { value: "ftp://invalid" } });
+
+    const toggle = screen.getByRole("switch", { name: "启用 WebDAV 云端加密同步" });
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith(
+        "webdav.updateConfig",
+        expect.objectContaining({
+          enabled: false,
+          url: "https://dav.jianguoyun.com/dav",
+        }),
+      );
+      expect(screen.queryByTestId("webdav-url-input")).toBeNull();
+    });
+  });
 });

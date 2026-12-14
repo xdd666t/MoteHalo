@@ -1,0 +1,125 @@
+import React from "react";
+import { ArrowUpRight } from "lucide-react";
+import {
+  cacheHitColor,
+  formatTtftShort,
+  formatUsageMoney,
+  formatUsageTokens,
+  type UsageDashboardResult,
+} from "@mote/ai-sdk";
+import { modelChartColor } from "../UsageCharts";
+import { formatCompactCount } from "../UsageSurfaceTokens";
+
+export interface UsageModelDetailTableProps {
+  readonly models: UsageDashboardResult["models"];
+  readonly currency: string;
+  readonly fxRate: number;
+  readonly onDrillDown: (opts: { tab: "requests" | "errors"; modelGroup?: string }) => void;
+}
+
+export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
+  models,
+  currency,
+  fxRate,
+  onDrillDown,
+}) => (
+  <section
+    className="overflow-hidden rounded-[14px]"
+    style={{
+      backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
+      border: "1px solid var(--usage-card-border, var(--mote-border))",
+    }}
+  >
+    <div
+      className="flex items-center justify-between px-4 py-3"
+      style={{ borderBottom: "1px solid var(--usage-card-border, var(--mote-border))" }}
+    >
+      <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--mote-text-primary)" }}>
+        模型数据明细
+      </h2>
+      <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        点击任意行可下钻筛选请求事件
+      </span>
+    </div>
+    {models.length === 0 ? (
+      <div className="py-6 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+        此时间范围内暂无模型明细
+      </div>
+    ) : (
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-[13px] tabular-nums">
+          <thead>
+            <tr
+              className="h-9 text-[12px]"
+              style={{
+                color: "var(--mote-text-tertiary)",
+                borderBottom: "1px solid var(--usage-card-border, var(--mote-border))",
+              }}
+            >
+              <th className="px-4 font-normal">模型</th>
+              <th className="px-3 text-right font-normal">请求次数</th>
+              <th className="px-3 text-right font-normal">Token</th>
+              <th className="px-3 text-right font-normal">缓存命中</th>
+              <th className="px-3 text-right font-normal">费用</th>
+              <th className="px-3 text-right font-normal">平均首字</th>
+              <th className="px-3 text-right font-normal">平均速度</th>
+              <th className="px-4 text-right font-normal">峰值速度</th>
+            </tr>
+          </thead>
+          <tbody>
+            {models.map((m, idx) => (
+              <tr
+                key={m.id || idx}
+                onClick={() => onDrillDown({ tab: "requests", modelGroup: m.id })}
+                className="group h-11 cursor-pointer border-b transition-colors last:border-b-0 hover:bg-[var(--mote-surface-subtle)]"
+                style={{ borderColor: "var(--usage-card-border, var(--mote-border))" }}
+              >
+                <td className="px-4 font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="h-[7px] w-[7px] shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: `color-mix(in oklab, ${modelChartColor(idx)} 82%, var(--mote-surface))`,
+                      }}
+                    />
+                    <span>{m.id || "未知模型"}</span>
+                    <ArrowUpRight size={12} className="opacity-35 transition-opacity group-hover:opacity-80" />
+                  </span>
+                </td>
+                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                  {formatCompactCount(m.requests)}
+                </td>
+                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                  {formatUsageTokens(m.tokens)}
+                </td>
+                <td
+                  className="px-3 text-right font-medium"
+                  style={{
+                    color:
+                      m.cacheHitPercent != null && m.cacheHitPercent >= 80
+                        ? "var(--usage-success-text, var(--mote-success))"
+                        : cacheHitColor(m.cacheHitPercent),
+                  }}
+                >
+                  {m.cacheHitPercent != null ? `${m.cacheHitPercent.toFixed(1)}%` : "-"}
+                </td>
+                <td className="px-3 text-right font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                  {m.costUsd != null ? formatUsageMoney(m.costUsd, currency, fxRate) : "-"}
+                </td>
+                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                  {formatTtftShort(m.avgTtftMs)}
+                </td>
+                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                  {m.avgTps != null ? `${m.avgTps.toFixed(1)} tok/s` : "-"}
+                </td>
+                <td className="px-4 text-right" style={{ color: "var(--mote-text-tertiary)" }}>
+                  {m.peakTps != null ? `${m.peakTps.toFixed(1)} tok/s` : "-"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+);

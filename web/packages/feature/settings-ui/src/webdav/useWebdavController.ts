@@ -27,6 +27,71 @@ const WEBDAV_LIST_BACKUPS_KEY = MoteQueryKeys.rpc("webdav.listBackups", {});
 const normalizeRestoreMode = (raw: string): "merge" | "replace" =>
   raw === "replace" ? "replace" : "merge";
 
+interface WebdavDraftFields {
+  readonly enabled: boolean;
+  readonly autoSync: boolean;
+  readonly url: string;
+  readonly username: string;
+  readonly passwordDraft: string;
+  readonly syncPassDraft: string;
+  readonly remoteDir: string;
+  readonly retentionDays: number;
+}
+
+interface WebdavConfigOverrides {
+  enabled?: boolean;
+  autoSync?: boolean;
+  url?: string;
+  username?: string;
+  password?: string;
+  syncPassphrase?: string;
+  remoteDir?: string;
+  retentionDays?: number;
+}
+
+function buildWebdavConfigPayload(
+  draft: WebdavDraftFields,
+  overrides?: WebdavConfigOverrides,
+) {
+  const rawRetention = overrides?.retentionDays ?? draft.retentionDays;
+  return {
+    enabled: overrides?.enabled ?? draft.enabled,
+    autoSync: overrides?.autoSync ?? draft.autoSync,
+    url: (overrides?.url ?? draft.url).trim(),
+    username: (overrides?.username ?? draft.username).trim(),
+    password: (overrides?.password ?? draft.passwordDraft).trim(),
+    syncPassphrase: (overrides?.syncPassphrase ?? draft.syncPassDraft).trim(),
+    remoteDir: (overrides?.remoteDir ?? draft.remoteDir).trim() || "MoteBackups",
+    retentionDays: Number.isFinite(rawRetention)
+      ? Math.max(0, Math.min(3650, Math.round(rawRetention)))
+      : 30,
+    intervalHours: 24,
+  };
+}
+
+async function persistWebdavToggleWithFallback(
+  persistConfig: (overrides?: WebdavConfigOverrides) => Promise<WebdavStatusSnapshot>,
+  snapshotConfig: WebdavStatusSnapshot["config"],
+  patch: { enabled?: boolean; autoSync?: boolean },
+  disabling: boolean,
+): Promise<void> {
+  try {
+    await persistConfig(patch);
+  } catch (err) {
+    if (!disabling) throw err;
+    // 停用开关不应被未保存的无效草稿字段卡死，回退使用已落盘的有效配置。
+    await persistConfig({
+      ...patch,
+      url: snapshotConfig.url,
+      username: snapshotConfig.username,
+      password: "",
+      syncPassphrase: "",
+      remoteDir: snapshotConfig.remoteDir,
+      retentionDays: snapshotConfig.retentionDays,
+    });
+  }
+}
+
 export function useWebdavController(options: UseWebdavControllerOptions = {}) {
   const env = useAppEnvironment();
   const queryClient = useQueryClient();
@@ -100,29 +165,11 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
   }, [env, loadSnapshot, syncDraftFromSnapshot]);
 
   const persistConfig = useCallback(
-    async (overrides?: {
-      enabled?: boolean;
-      autoSync?: boolean;
-      url?: string;
-      username?: string;
-      password?: string;
-      syncPassphrase?: string;
-      remoteDir?: string;
-      retentionDays?: number;
-    }): Promise<WebdavStatusSnapshot> => {
-      const nextPayload = {
-        enabled: overrides?.enabled ?? enabled,
-        autoSync: overrides?.autoSync ?? autoSync,
-        url: (overrides?.url ?? url).trim(),
-        username: (overrides?.username ?? username).trim(),
-        password: (overrides?.password ?? passwordDraft).trim(),
-        syncPassphrase: (overrides?.syncPassphrase ?? syncPassDraft).trim(),
-        remoteDir: (overrides?.remoteDir ?? remoteDir).trim() || "MoteBackups",
-        retentionDays: Number.isFinite(overrides?.retentionDays ?? retentionDays)
-          ? Math.max(0, Math.min(3650, Math.round(overrides?.retentionDays ?? retentionDays)))
-          : 30,
-        intervalHours: 24,
-      };
+    async (overrides?: WebdavConfigOverrides): Promise<WebdavStatusSnapshot> => {
+      const nextPayload = buildWebdavConfigPayload(
+        { enabled, autoSync, url, username, passwordDraft, syncPassDraft, remoteDir, retentionDays },
+        overrides,
+      );
       const raw = await env.backend.call("webdav.updateConfig", nextPayload);
       const norm = normalizeWebdavSnapshot(raw);
       dirtyTextRef.current = false;
@@ -139,7 +186,7 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
   const handleToggleEnabled = async (next: boolean) => {
     setEnabled(next);
     try {
-      await persistConfig({ enabled: next });
+      await persistWebdavToggleWithFallback(persistConfig, snapshot.config, { enabled: next }, !next);
       showMoteToast(next ? "已启用 WebDAV 云端同步" : "已停用 WebDAV 云端同步");
     } catch (err) {
       setEnabled(!next);
@@ -154,7 +201,7 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
     }
     setAutoSync(next);
     try {
-      await persistConfig({ autoSync: next });
+      await persistWebdavToggleWithFallback(persistConfig, snapshot.config, { autoSync: next }, !next);
       showMoteToast(next ? "已开启 24 小时后台静默加密备份" : "已关闭 24 小时自动备份");
     } catch (err) {
       setAutoSync(!next);

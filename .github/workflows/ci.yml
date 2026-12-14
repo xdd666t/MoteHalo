@@ -60,6 +60,12 @@ jobs:
           wait $PID_TC
           wait $PID_TEST
           wait $PID_BUILD
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+            /tmp/mote-cli arch check-ratchet-monotonic --base "origin/${{ github.base_ref }}"
+          elif git fetch --no-tags --depth=2 origin "${{ github.sha }}" 2>/dev/null && git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            /tmp/mote-cli arch check-ratchet-monotonic --base HEAD~1
+          fi
 
       - name: Upload shared web-dist artifact
         uses: actions/upload-artifact@v7

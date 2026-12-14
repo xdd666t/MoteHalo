@@ -135,7 +135,32 @@ func newMetricsCollector() *metricsCollector {
 }
 
 func (c *metricsCollector) ListAdapters() []NetworkAdapterInfo {
-	rows := readMibIfRows()
+	return filterSelectableAdapters(readMibIfRows())
+}
+
+func isFilterDriverInterface(r mibIfRow2, name, desc string) bool {
+	// Windows NDIS LightWeight Filter (LWF) 子接口会附着在真实网卡上且 OperStatus 同为 Up，不应污染网卡下拉列表。
+	if (r.InterfaceAndOperStatusFlags & 0x02) != 0 {
+		return true
+	}
+	low := strings.ToLower(name + " " + desc)
+	filterHints := []string{
+		"qos packet scheduler",
+		"wfp 802.3",
+		"wfp native mac",
+		"lightweight filter",
+		"filter driver",
+		"switch extension filter",
+	}
+	for _, h := range filterHints {
+		if strings.Contains(low, h) {
+			return true
+		}
+	}
+	return false
+}
+
+func filterSelectableAdapters(rows []mibIfRow2) []NetworkAdapterInfo {
 	out := make([]NetworkAdapterInfo, 0, len(rows))
 	seen := make(map[string]struct{}, len(rows))
 	for _, r := range rows {
@@ -145,6 +170,9 @@ func (c *metricsCollector) ListAdapters() []NetworkAdapterInfo {
 		name := strings.TrimSpace(syscall.UTF16ToString(r.Alias[:]))
 		desc := strings.TrimSpace(syscall.UTF16ToString(r.Description[:]))
 		if name == "" {
+			continue
+		}
+		if isFilterDriverInterface(r, name, desc) {
 			continue
 		}
 		if _, dup := seen[name]; dup {

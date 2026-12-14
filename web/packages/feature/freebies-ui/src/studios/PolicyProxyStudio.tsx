@@ -20,6 +20,7 @@ export const PolicyProxyStudio: React.FC = () => {
   const testProxy = FreebiesStoreContext.useSelector((s) => s.testProxy);
 
   const [policy, setPolicy] = useState<PolicyConfig | null>(snapshot?.policy ?? null);
+  const [hoursDraft, setHoursDraft] = useState(() => String(snapshot?.policy?.autoRefreshFeedHours ?? 6));
   const [proxyDialogOpen, setProxyDialogOpen] = useState(false);
   const [editingProxy, setEditingProxy] = useState<ProxyView | null>(null);
   const [pName, setPName] = useState("");
@@ -32,8 +33,16 @@ export const PolicyProxyStudio: React.FC = () => {
   useEffect(() => {
     if (snapshot?.policy) {
       setPolicy(snapshot.policy);
+      setHoursDraft(String(snapshot.policy.autoRefreshFeedHours));
     }
   }, [snapshot?.policy]);
+
+  const resolveClampedHours = (raw: string, fallback = 6): number => {
+    if (raw.trim() === "") return fallback;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(1, Math.min(72, Math.round(parsed)));
+  };
 
   const openCreateProxy = () => {
     setEditingProxy(null);
@@ -80,17 +89,27 @@ export const PolicyProxyStudio: React.FC = () => {
                 type="number"
                 min={1}
                 max={72}
-                value={policy.autoRefreshFeedHours}
-                onChange={(e) =>
-                  setPolicy({ ...policy, autoRefreshFeedHours: Number(e.target.value) || 6 })
-                }
+                aria-label="同步周期（小时）"
+                value={hoursDraft}
+                onChange={(e) => setHoursDraft(e.target.value)}
+                onBlur={() => {
+                  const clamped = resolveClampedHours(hoursDraft, policy.autoRefreshFeedHours || 6);
+                  setHoursDraft(String(clamped));
+                  setPolicy({ ...policy, autoRefreshFeedHours: clamped });
+                }}
                 className="h-8 w-20 text-center font-mono"
               />
               <MoteButton
                 size="sm"
                 variant="primary"
                 icon={<Save size={13} />}
-                onClick={() => void updatePolicy(policy)}
+                onClick={() => {
+                  const clamped = resolveClampedHours(hoursDraft, policy.autoRefreshFeedHours || 6);
+                  const nextPolicy = { ...policy, autoRefreshFeedHours: clamped };
+                  setHoursDraft(String(clamped));
+                  setPolicy(nextPolicy);
+                  void updatePolicy(nextPolicy);
+                }}
               >
                 保存
               </MoteButton>

@@ -20,11 +20,16 @@ const (
 )
 
 type qualityBaselineConfig struct {
-	MaxGoFuncLines             int            `json:"maxGoFuncLines"`
-	MaxWebComponentLines       int            `json:"maxWebComponentLines"`
-	GoFuncLineAllowances       map[string]int `json:"goFuncLineAllowances"`
-	WebComponentLineAllowances map[string]int `json:"webComponentLineAllowances"`
-	WebAsUnknownAllowances     map[string]int `json:"webAsUnknownAllowances"`
+	MaxGoFuncLines             int                  `json:"maxGoFuncLines"`
+	MaxWebComponentLines       int                  `json:"maxWebComponentLines"`
+	MaxWebFuncLines            int                  `json:"maxWebFuncLines,omitempty"`
+	MaxPkgFiles                int                  `json:"maxPkgFiles,omitempty"`
+	MaxPkgLines                int                  `json:"maxPkgLines,omitempty"`
+	GoFuncLineAllowances       map[string]int       `json:"goFuncLineAllowances"`
+	WebComponentLineAllowances map[string]int       `json:"webComponentLineAllowances"`
+	WebFuncLineAllowances      map[string]int       `json:"webFuncLineAllowances,omitempty"`
+	WebAsUnknownAllowances     map[string]int       `json:"webAsUnknownAllowances"`
+	PkgBudgetAllowances        map[string]pkgBudget `json:"pkgBudgetAllowances,omitempty"`
 }
 
 var (
@@ -59,8 +64,14 @@ func loadQualityBaseline(repoRoot string) (qualityBaselineConfig, bool) {
 	if cfg.WebComponentLineAllowances == nil {
 		cfg.WebComponentLineAllowances = map[string]int{}
 	}
+	if cfg.WebFuncLineAllowances == nil {
+		cfg.WebFuncLineAllowances = map[string]int{}
+	}
 	if cfg.WebAsUnknownAllowances == nil {
 		cfg.WebAsUnknownAllowances = map[string]int{}
+	}
+	if cfg.PkgBudgetAllowances == nil {
+		cfg.PkgBudgetAllowances = map[string]pkgBudget{}
 	}
 	return cfg, true
 }
@@ -291,20 +302,34 @@ func scanWebQualityMetrics(webPackagesRoot string, maxComponentLines int) (longC
 	return longComponents, asUnknownCounts
 }
 
-// SnapshotQualityBaseline 生成当前仓库的精确质量棘轮基线（供初始化或收紧基线使用）。
+func scanWebQualityAll(repoRoot string, maxComponentLines, maxFuncLines int) (longComponents, longFuncs, asUnknownCounts map[string]int) {
+	if report, ok := scanWebQualityViaTSAST(repoRoot, maxComponentLines, maxFuncLines); ok {
+		return report.Components, report.Functions, report.AsUnknown
+	}
+	comps, casts := scanWebQualityMetrics(filepath.Join(repoRoot, "web", "packages"), maxComponentLines)
+	return comps, map[string]int{}, casts
+}
+
+// SnapshotQualityBaseline 生成当前仓库的精确五维质量棘轮基线（供初始化或收紧基线使用）。
 func SnapshotQualityBaseline(repoRoot string) qualityBaselineConfig {
 	goLong := scanGoLongFunctions(filepath.Join(repoRoot, "backend"), defaultMaxGoFuncLines)
-	webComps, webCasts := scanWebQualityMetrics(filepath.Join(repoRoot, "web", "packages"), defaultMaxWebComponentLines)
+	webComps, webFuncs, webCasts := scanWebQualityAll(repoRoot, defaultMaxWebComponentLines, defaultMaxWebFuncLines)
+	pkgBudgets := scanPackageBudgets(repoRoot, defaultMaxPkgFiles, defaultMaxPkgLines)
 	return qualityBaselineConfig{
 		MaxGoFuncLines:             defaultMaxGoFuncLines,
 		MaxWebComponentLines:       defaultMaxWebComponentLines,
+		MaxWebFuncLines:            defaultMaxWebFuncLines,
+		MaxPkgFiles:                defaultMaxPkgFiles,
+		MaxPkgLines:                defaultMaxPkgLines,
 		GoFuncLineAllowances:       goLong,
 		WebComponentLineAllowances: webComps,
+		WebFuncLineAllowances:      webFuncs,
 		WebAsUnknownAllowances:     webCasts,
+		PkgBudgetAllowances:        pkgBudgets,
 	}
 }
 
-// checkQualityRatchets 执行 Go 超长函数、Web 巨型组件与 `as unknown as` 类型逃逸三项只减不增（delta <= 0）真棘轮校验。
+// checkQualityRatchets 执行 Go 超长函数、Web 巨型组件、Web 超长函数/Hook、`as unknown as` 与包/目录体量五项只减不增真棘轮校验。
 func checkQualityRatchets(repoRoot string) []string {
 	cfg, ok := loadQualityBaseline(repoRoot)
 	if !ok {
@@ -323,7 +348,11 @@ func checkQualityRatchets(repoRoot string) []string {
 		}
 	}
 
-	webComps, webCasts := scanWebQualityMetrics(filepath.Join(repoRoot, "web", "packages"), cfg.MaxWebComponentLines)
+	effectiveWebFuncMax := cfg.MaxWebFuncLines
+	if effectiveWebFuncMax <= 0 {
+		effectiveWebFuncMax = defaultMaxWebFuncLines
+	}
+	webComps, webFuncs, webCasts := scanWebQualityAll(repoRoot, cfg.MaxWebComponentLines, effectiveWebFuncMax)
 	for key, lines := range webComps {
 		limit := cfg.MaxWebComponentLines
 		if allow, exists := cfg.WebComponentLineAllowances[key]; exists && allow > limit {
@@ -334,10 +363,52 @@ func checkQualityRatchets(repoRoot string) []string {
 		}
 	}
 
+	if cfg.MaxWebFuncLines > 0 {
+		for key, lines := range webFuncs {
+			limit := cfg.MaxWebFuncLines
+			if allow, exists := cfg.WebFuncLineAllowances[key]; exists && allow > limit {
+				limit = allow
+			}
+			if lines > limit {
+				errs = append(errs, fmt.Sprintf("Web 函数/Hook 长度棘轮阻断 (%d > %d): %s", lines, limit, key))
+			}
+		}
+	}
+
 	for key, cnt := range webCasts {
 		limit := cfg.WebAsUnknownAllowances[key]
 		if cnt > limit {
 			errs = append(errs, fmt.Sprintf("Web `as unknown as` 棘轮阻断 (%d > %d): %s", cnt, limit, key))
+		}
+	}
+
+	if cfg.MaxPkgFiles > 0 || cfg.MaxPkgLines > 0 {
+		maxFiles := cfg.MaxPkgFiles
+		if maxFiles <= 0 {
+			maxFiles = defaultMaxPkgFiles
+		}
+		maxLines := cfg.MaxPkgLines
+		if maxLines <= 0 {
+			maxLines = defaultMaxPkgLines
+		}
+		pkgBudgets := scanPackageBudgets(repoRoot, maxFiles, maxLines)
+		for dir, cur := range pkgBudgets {
+			allow, existed := cfg.PkgBudgetAllowances[dir]
+			if !existed {
+				errs = append(errs, fmt.Sprintf("包/目录体量棘轮阻断 (%d文件/%d行 > %d文件/%d行): %s", cur.Files, cur.Lines, maxFiles, maxLines, dir))
+				continue
+			}
+			fileLimit := maxFiles
+			if allow.Files > fileLimit {
+				fileLimit = allow.Files
+			}
+			lineLimit := maxLines
+			if allow.Lines > lineLimit {
+				lineLimit = allow.Lines
+			}
+			if cur.Files > fileLimit || cur.Lines > lineLimit {
+				errs = append(errs, fmt.Sprintf("包/目录体量棘轮阻断 (%d文件/%d行 > 存量上限 %d文件/%d行): %s", cur.Files, cur.Lines, fileLimit, lineLimit, dir))
+			}
 		}
 	}
 
@@ -351,7 +422,11 @@ func tightenMap(existing, current map[string]int) map[string]int {
 		if curVal <= 0 {
 			continue
 		}
-		if prevVal, ok := existing[k]; ok && prevVal < curVal {
+		prevVal, ok := existing[k]
+		if !ok {
+			continue
+		}
+		if prevVal < curVal {
 			out[k] = prevVal
 		} else {
 			out[k] = curVal
@@ -365,12 +440,31 @@ func RunTightenQualityRatchet(repoRoot string) int {
 	current := SnapshotQualityBaseline(repoRoot)
 	next := current
 	if existing, ok := loadQualityBaseline(repoRoot); ok {
+		maxWebFuncs := existing.MaxWebFuncLines
+		webFuncAllowances := tightenMap(existing.WebFuncLineAllowances, current.WebFuncLineAllowances)
+		if maxWebFuncs <= 0 {
+			maxWebFuncs = current.MaxWebFuncLines
+			webFuncAllowances = current.WebFuncLineAllowances
+		}
+		maxPkgFiles := existing.MaxPkgFiles
+		maxPkgLines := existing.MaxPkgLines
+		pkgAllowances := tightenPkgBudgetMap(existing.PkgBudgetAllowances, current.PkgBudgetAllowances)
+		if maxPkgFiles <= 0 && maxPkgLines <= 0 {
+			maxPkgFiles = current.MaxPkgFiles
+			maxPkgLines = current.MaxPkgLines
+			pkgAllowances = current.PkgBudgetAllowances
+		}
 		next = qualityBaselineConfig{
 			MaxGoFuncLines:             existing.MaxGoFuncLines,
 			MaxWebComponentLines:       existing.MaxWebComponentLines,
+			MaxWebFuncLines:            maxWebFuncs,
+			MaxPkgFiles:                maxPkgFiles,
+			MaxPkgLines:                maxPkgLines,
 			GoFuncLineAllowances:       tightenMap(existing.GoFuncLineAllowances, current.GoFuncLineAllowances),
 			WebComponentLineAllowances: tightenMap(existing.WebComponentLineAllowances, current.WebComponentLineAllowances),
+			WebFuncLineAllowances:      webFuncAllowances,
 			WebAsUnknownAllowances:     tightenMap(existing.WebAsUnknownAllowances, current.WebAsUnknownAllowances),
+			PkgBudgetAllowances:        pkgAllowances,
 		}
 	}
 	raw, err := json.MarshalIndent(next, "", "  ")
@@ -385,11 +479,13 @@ func RunTightenQualityRatchet(repoRoot string) int {
 		return 1
 	}
 	fmt.Printf(
-		"[arch tighten-ratchet] 已更新 %s: Go超长函数=%d, Web巨型组件=%d, Web as-unknown-as文件=%d\n",
+		"[arch tighten-ratchet] 已更新 %s: Go超长函数=%d, Web巨型组件=%d, Web超长函数=%d, Web as-unknown-as文件=%d, 超限目录/包=%d\n",
 		qualityBaselineFileName,
 		len(next.GoFuncLineAllowances),
 		len(next.WebComponentLineAllowances),
+		len(next.WebFuncLineAllowances),
 		len(next.WebAsUnknownAllowances),
+		len(next.PkgBudgetAllowances),
 	)
 	return 0
 }

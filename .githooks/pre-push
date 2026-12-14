@@ -12,15 +12,36 @@ if [ -d "D:/Develop/SDK/go_sdk/bin" ]; then
 fi
 export PATH
 
-echo "==> [pre-push] 1/3 Go + Web architecture check"
-go -C "$REPO_ROOT/backend" run ./cmd/mote-cli arch check
+EXT=""
+case "$(uname -s 2>/dev/null || echo "")" in
+  MINGW*|MSYS*|CYGWIN*) EXT=".exe" ;;
+esac
 
-echo "==> [pre-push] 2/3 Web TypeScript type check"
+TMP_DIR="$(mktemp -d)"
+CLI_BIN="$TMP_DIR/mote-cli$EXT"
+cleanup() {
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+echo "==> [pre-push] 构建 mote-cli"
+go -C "$REPO_ROOT/backend" build -o "$CLI_BIN" ./cmd/mote-cli
+
+echo "==> [pre-push] 1/4 Go + Web architecture check"
+"$CLI_BIN" arch check
+
+echo "==> [pre-push] 2/4 Ratchet baseline monotonic check"
+if git rev-parse --verify origin/main >/dev/null 2>&1; then
+  "$CLI_BIN" arch check-ratchet-monotonic --base origin/main
+fi
+
+echo "==> [pre-push] 3/4 Web TypeScript type check"
 if command -v pnpm >/dev/null 2>&1; then
   pnpm --dir "$REPO_ROOT/web" typecheck
 elif [ -x "$REPO_ROOT/web/node_modules/.bin/tsc" ]; then
   (cd "$REPO_ROOT/web" && ./node_modules/.bin/tsc -b)
 fi
 
-echo "==> [pre-push] 3/3 Changelog consistency check"
-go -C "$REPO_ROOT/backend" run ./cmd/mote-cli changelog check
+echo "==> [pre-push] 4/4 Changelog consistency check"
+"$CLI_BIN" changelog check
+echo "==> [pre-push] 全部防劣化门禁通过。"

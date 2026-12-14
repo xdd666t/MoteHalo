@@ -16,7 +16,7 @@
   - `ai/{sdk, usage, workbench}` 为零平台硬编码的前端共享 AI 积木层（详见 [web/packages/ai/ARCHITECTURE.md](./web/packages/ai/ARCHITECTURE.md)），内部严格执行单向 DAG：`@mote/ai-sdk ← @mote/ai-usage ← @mote/ai-workbench`，严禁反向依赖 `feature/*-ui`、`app/shell`、`desktop-app`；非 AI 体系模块严禁导入 `@mote/ai-*`（`desktop-app` 组合根仅允许导入 `@mote/ai-sdk` 执行 `registerAIPlatformPlugins`）；
   - `app/shell` 严禁直接依赖 `feature/*-ui` 或 `desktop-app`，所有导航、图标、命令面板与拖拽投放路由均通过 `@mote/core-navigation` 的声明式 `FeatureManifest` 聚合；
   - `feature/*-ui`（含 `ai-overview-ui`、15 大自治 AI 平台包 `codex-ui` / `antigravity-ui` / `workbuddy-ui` / `trae-ui` / `qoder-ui` / `kiro-ui` / `cursor-ui` / `copilot-ui` / `windsurf-ui` / `zed-ui` / `grok-ui` / `codebuddy-ui` / `zcode-ui` / `minimaxcode-ui` / `t3code-ui` 与 `systools-ui` / `freebies-ui` / `settings-ui` / `updater-ui`）仅经各自 `index.ts` 暴露，严禁跨 `feature/*-ui` 直接导入，严禁反向依赖 `@mote/app-shell` / `@mote/desktop-app`，严禁深层穿透 `@mote/<pkg>/...` 或相对路径 `../` 越狱跨包，严禁私调其他业务模块的 RPC/事件；
-  - Web 非测试单文件执行 **800 行硬上限 + `.arch-line-baseline.json` 存量只减不增（`delta <= 0`）真棘轮**；同时 `.arch-quality-baseline.json` 执行多维单调质量棘轮（Go 超长函数 / Web `>=400` 行巨型组件 / Web `as unknown as` 类型逃逸，支持 `mote-cli arch tighten-ratchet` 收紧），`mote-cli arch check` 强制校验幽灵依赖（`package.json` 声明）、Tailwind `content` 覆盖及反敷衍测试门禁（Go `ai/*` & `feature/*` 必须有真实断言单测，Web `feature/*-ui` 必须含 `>= 2` 个真实 RTL `render()` + DOM 断言用例）；
+  - Web 非测试单文件执行 **800 行硬上限 + `.arch-line-baseline.json` 存量只减不增（`delta <= 0`）真棘轮**；同时 `.arch-quality-baseline.json` 执行五维单调质量棘轮（Go 超长函数 `<=100` / Web 巨型组件 `<=400` / Web 超长函数与 Hook `<=150` / Web `as unknown as` 类型逃逸 / 单目录包体量 `<=12 文件且 <=3000 行`，Web 侧经 `web/scripts/check-ts-quality.mjs` 真实 TS Compiler AST 扫描，支持 `mote-cli arch tighten-ratchet` 收紧与 `mote-cli arch check-ratchet-monotonic --base <ref>` 反放水校验），`mote-cli arch check` 强制校验幽灵依赖（`package.json` 声明）、Tailwind `content` 覆盖及反敷衍测试门禁（Go `ai/*` & `feature/*` 必须有真实断言单测，Web `feature/*-ui` 必须含 `>= 2` 个真实 RTL `render()` + DOM 断言用例）；本地推送门禁位于 `.githooks/pre-push`（运行 `git config core.hooksPath .githooks` 启用）；
   - 标准 AI 平台前端模块优先通过 `@mote/ai-workbench` 的 `defineStandardPlatformFeature(...)` 声明式工厂生成路由、页面与 Manifest；状态与数据获取遵循混合分层：Go 后端推送快照与客户端交互态统一由 `@mote/core-foundation` 的分片 Zustand Vanilla Store（`createStore` + `useScopedStore` + `createScopedStoreContext`）闭环管理（禁止全局可变单例与 props 透传 `vm`/`viewModel`）；按需拉取/变更/事件失效经 `@mote/app-desktop-ipc` 的 `useRpcQuery` / `useRpcMutation` / `useRpcInvalidator` / `useBackendEventInvalidation`（TanStack Query v5）管理。
 
 ## 用户操作痕迹持久化、复现与跨机备份还原铁律（由 `mote-cli arch check` 自动阻断）
@@ -51,8 +51,10 @@ go -C backend run ./cmd/mote-cli arch gen-contracts --feature <id>
 go -C backend run ./cmd/mote-cli arch test-feature <id>
 
 # 全仓集成与发版验证
+git config core.hooksPath .githooks   # 首次克隆启用本地防劣化 pre-push 门禁
 go -C backend run ./cmd/mote-cli arch gen-contracts
 go -C backend run ./cmd/mote-cli arch check
+go -C backend run ./cmd/mote-cli arch check-ratchet-monotonic --base origin/main
 go -C backend run ./cmd/mote-cli changelog check
 go -C backend test -race -count=1 ./...
 pnpm --dir web typecheck

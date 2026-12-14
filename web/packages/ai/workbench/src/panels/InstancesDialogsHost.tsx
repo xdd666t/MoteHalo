@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { AlertTriangle, CheckCircle2, Play, XCircle } from "lucide-react";
 import { useAppEnvironment } from "@mote/app-desktop-ipc";
 import { MoteButton, MoteDialogFrame, MoteSwitch, showMoteToast } from "@mote/core-design-system";
@@ -8,9 +8,14 @@ import type {
   PlatformSnapshot,
   ProxyBindingConfig,
 } from "@mote/ai-sdk";
-import { FingerprintVaultDialog, type FingerprintProfileInput } from "../dialogs/FingerprintVaultDialog";
-import { InstanceEditorDialog, type ManagedInstanceForm } from "../dialogs/InstanceEditorDialog";
-import { ProxyPoolDialog, type ProxyProfileInput } from "../dialogs/ProxyPoolDialog";
+import type { FingerprintProfileInput } from "../dialogs/FingerprintVaultDialog";
+import type { ManagedInstanceForm } from "../dialogs/InstanceEditorDialog";
+import type { ProxyProfileInput } from "../dialogs/ProxyPoolDialog";
+import {
+  FingerprintVaultDialog,
+  InstanceEditorDialog,
+  ProxyPoolDialog,
+} from "../lazyDialogs";
 
 export interface InstancesDialogsHostProps {
   readonly platform: string;
@@ -65,7 +70,8 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
 
   return (
     <>
-      <InstanceEditorDialog
+      <Suspense fallback={null}>
+        <InstanceEditorDialog
         open={editorOpen}
         platform={platform}
         editingInstance={editingInstance}
@@ -157,6 +163,7 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
           showMoteToast(`已复制 ${lbl}`);
         }}
       />
+      </Suspense>
 
       <MoteDialogFrame
         open={Boolean(preflightReport)}
