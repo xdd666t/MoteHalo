@@ -238,6 +238,7 @@ func (m *TaskbarOverlayManager) Close() {
 	m.mu.Lock()
 	tc := m.sharedTray
 	m.sharedTray = nil
+	m.cfg.Enabled = false
 	m.mu.Unlock()
 	if tc != nil {
 		tc.SetMenuPrefixProvider(nil)
