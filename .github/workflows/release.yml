@@ -244,7 +244,7 @@ jobs:
         env:
           CGO_ENABLED: "1"
         run: |
-          go -C backend test -race -count=1 ./internal/core/platform ./internal/core/process ./internal/desktophost ./internal/feature/systools ./internal/feature/antigravity ./internal/cli
+          go -C backend test -race -count=1 ./internal/core/platform/... ./internal/core/process/... ./internal/desktophost/... ./internal/feature/systools/... ./internal/feature/antigravity/... ./internal/cli/...
 
   # ==================== Wave 2 (T≈45s 极薄原生打包端：零 Go SDK / 零 Node) ====================
   package-windows:
