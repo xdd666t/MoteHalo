@@ -67,10 +67,6 @@ func (p *Plugin) buildUpsertCmd(in wbUpsertInput) spi.UpsertAccountCmd {
 	}
 }
 
-func (p *Plugin) newRequest(ctx context.Context, method, path string, bodyObj any, accessToken, uid, enterpriseID, domain string, noAuthHeaders bool) (*http.Request, error) {
-	return p.newRequestFor(ctx, PartitionCN, method, path, bodyObj, accessToken, uid, enterpriseID, domain, noAuthHeaders)
-}
-
 func (p *Plugin) newRequestFor(ctx context.Context, partition, method, path string, bodyObj any, accessToken, uid, enterpriseID, domain string, noAuthHeaders bool) (*http.Request, error) {
 	var bodyReader io.Reader
 	if bodyObj != nil {

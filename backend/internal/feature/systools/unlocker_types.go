@@ -64,6 +64,7 @@ type UnlockerActionResult struct {
 	Warnings              []string `json:"warnings,omitempty"`
 }
 
+//nolint:unused // invoked by unlocker_action_windows.go on Windows builds
 var criticalSystemProcessNames = map[string]struct{}{
 	"system":       {},
 	"registry":     {},

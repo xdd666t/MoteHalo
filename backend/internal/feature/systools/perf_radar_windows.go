@@ -19,11 +19,10 @@ import (
 )
 
 var (
-	stNtdll                       = syscall.NewLazyDLL("ntdll.dll")
-	procNtQuerySystemInfo         = stNtdll.NewProc("NtQuerySystemInformation")
-	procK32GetProcessMemoryInfo   = stKernel32.NewProc("K32GetProcessMemoryInfo")
-	procK32EmptyWorkingSet        = stKernel32.NewProc("K32EmptyWorkingSet")
-	procGetLogicalDriveStringsW   = stKernel32.NewProc("GetLogicalDriveStringsW")
+	stNtdll                     = syscall.NewLazyDLL("ntdll.dll")
+	procNtQuerySystemInfo       = stNtdll.NewProc("NtQuerySystemInformation")
+	procK32EmptyWorkingSet      = stKernel32.NewProc("K32EmptyWorkingSet")
+	procGetLogicalDriveStringsW = stKernel32.NewProc("GetLogicalDriveStringsW")
 )
 
 const (
@@ -40,19 +39,6 @@ type systemProcessorPerformanceInfo struct {
 	InterruptTime  int64
 	InterruptCount uint32
 	_pad           uint32
-}
-
-type perfProcessMemoryCounters struct {
-	Cb                         uint32
-	PageFaultCount             uint32
-	PeakWorkingSetSize         uintptr
-	WorkingSetSize             uintptr
-	QuotaPeakPagedPoolUsage    uintptr
-	QuotaPagedPoolUsage        uintptr
-	QuotaPeakNonPagedPoolUsage uintptr
-	QuotaNonPagedPoolUsage     uintptr
-	PagefileUsage              uintptr
-	PeakPagefileUsage          uintptr
 }
 
 type procTimeSnap struct {
@@ -440,10 +426,6 @@ func LaunchTaskManager() error {
 		return fmt.Errorf("启动任务管理器失败: %w", callErr)
 	}
 	return nil
-}
-
-func filetimeU64(ft windows.Filetime) uint64 {
-	return uint64(ft.HighDateTime)<<32 | uint64(ft.LowDateTime)
 }
 
 func clampPct100(v float64) float64 {

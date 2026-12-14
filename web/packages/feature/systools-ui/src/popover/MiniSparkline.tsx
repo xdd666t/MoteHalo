@@ -1,6 +1,6 @@
 import React, { useId, useMemo } from "react";
 
-export interface SparklineSeries {
+interface SparklineSeries {
   readonly id: string;
   readonly values: readonly number[];
   readonly stroke: string;

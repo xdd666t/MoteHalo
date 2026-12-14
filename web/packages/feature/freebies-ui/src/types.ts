@@ -93,7 +93,7 @@ export interface ProxyView {
   readonly updatedAt: number;
 }
 
-export interface AICheckinPlatformSummary {
+interface AICheckinPlatformSummary {
   readonly platformId: string;
   readonly displayName: string;
   readonly shortName: string;
@@ -104,7 +104,7 @@ export interface AICheckinPlatformSummary {
   readonly lastMessage?: string;
 }
 
-export interface OverviewStats {
+interface OverviewStats {
   readonly date: string;
   readonly aiPlatforms: readonly AICheckinPlatformSummary[];
   readonly totalAllAccounts: number;

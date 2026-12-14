@@ -18,7 +18,7 @@ export function normalizePopoverAccountKey(key: string | null | undefined): stri
   return plat && id ? `${plat}:${id}` : null;
 }
 
-export function quotaToneColor(pct: number | null): string {
+function quotaToneColor(pct: number | null): string {
   if (pct === null) return "var(--mote-text-secondary)";
   if (pct < 20) return "#DC2626";
   if (pct < 45) return "#D97706";

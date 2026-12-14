@@ -206,7 +206,7 @@ func (g *RiskGuardState) ClearAccountBackoff(platformID, accountID string) {
 }
 
 func CalcExponentialBackoff(consecutive int, retryAfter time.Duration) time.Duration {
-	base := 2 * time.Minute
+	var base time.Duration
 	switch {
 	case consecutive <= 1:
 		base = 2 * time.Minute

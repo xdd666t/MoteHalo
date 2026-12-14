@@ -53,7 +53,6 @@ type qoderUsageScanner struct {
 	archive      []spi.UsageEvent
 	lastScanAt   int64
 	cachedEvents []spi.UsageEvent
-	dirtyDisk    bool
 }
 
 func newQoderUsageScanner(cacheDir string) *qoderUsageScanner {

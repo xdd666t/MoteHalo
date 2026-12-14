@@ -207,16 +207,6 @@ func (p *Plugin) ProjectSummary(accs []spi.StoredAccount, activeID string, nowMs
 	})
 }
 
-func (p *Plugin) loadSettings(ctx context.Context) Settings {
-	cfg := DefaultSettings()
-	if p.svc.Store != nil {
-		if raw := p.svc.Store.GetPlatformSettings(ctx); len(raw) > 0 {
-			_ = json.Unmarshal(raw, &cfg)
-		}
-	}
-	return NormalizeSettings(cfg)
-}
-
 func (p *Plugin) ShouldAutoRefreshAccount(_ context.Context, acc spi.StoredAccount, force bool) bool {
 	if force {
 		return true

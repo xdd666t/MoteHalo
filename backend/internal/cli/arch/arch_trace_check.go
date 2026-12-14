@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"mote/backend/internal/app/background"
+	"mote/backend/internal/cli/arch/report"
 	"mote/backend/internal/core/persistence"
 )
 
@@ -169,7 +170,7 @@ func checkOperationTraceUsageAndCoverage(repoRoot string) []string {
 			if readErr != nil {
 				return nil
 			}
-			stripped := stripTSComments(string(raw))
+			stripped := report.StripTSComments(string(raw))
 			rel, _ := filepath.Rel(packagesRoot, p)
 			slashRel := filepath.ToSlash(rel)
 

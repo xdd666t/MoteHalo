@@ -69,5 +69,3 @@ export const AIEmptyState: React.FC<AIEmptyStateProps> = ({
     </div>
   );
 };
-
-export const AIHubEmptyState = AIEmptyState;

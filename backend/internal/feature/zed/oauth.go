@@ -56,7 +56,7 @@ func decryptAccessToken(priv *rsa.PrivateKey, encryptedB64 string) (string, erro
 	}
 	plain, err := rsa.DecryptOAEP(sha256.New(), rand.Reader, priv, ciphertext, nil)
 	if err != nil {
-		plain, err = rsa.DecryptPKCS1v15(rand.Reader, priv, ciphertext)
+		plain, err = rsa.DecryptPKCS1v15(rand.Reader, priv, ciphertext) //nolint:staticcheck // Zed OAuth protocol fallback compatibility
 		if err != nil {
 			return "", fmt.Errorf("解密 Zed access_token 失败: %w", err)
 		}

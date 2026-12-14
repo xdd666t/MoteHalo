@@ -209,13 +209,11 @@ func MigratePlatformQuotaStrategies(gs *GlobalAISettings, catalog []PlatformDesc
 					Strategy:    presetQuotaStrategy(defaultMode, desc),
 					PricingMode: "standard",
 				})
-				changed = true
 				continue
 			}
 			if entry.Strategy.Mode == "hybrid" && defaultMode != "hybrid" {
 				entry.Strategy = presetQuotaStrategy(defaultMode, desc)
 				gs.PlatformStrategies[id] = NormalizePlatformQuotaStrategyEntry(id, entry)
-				changed = true
 			}
 		}
 		gs.PlatformDefaultModeMigratedV1 = true

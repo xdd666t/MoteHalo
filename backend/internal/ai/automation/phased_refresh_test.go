@@ -251,13 +251,10 @@ func TestBatchRefreshExecutesImmediatelyWithoutJitterDelay(t *testing.T) {
 
 type pacedMockPlugin struct {
 	mockAutoPlugin
-	defaultOff bool
-	filterFn   func(ctx context.Context, acc spi.StoredAccount, force bool) bool
-	inFlight   int32
-	maxSeen    int32
-	mu         sync.Mutex
+	defaultOff  bool
+	filterFn    func(ctx context.Context, acc spi.StoredAccount, force bool) bool
+	mu          sync.Mutex
 	seenSources []string
-	seenQuotaOnly []bool
 }
 
 func (p *pacedMockPlugin) Descriptor() spi.PlatformDescriptor {

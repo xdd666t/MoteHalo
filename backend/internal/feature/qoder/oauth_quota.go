@@ -254,7 +254,6 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 			if newExp > 0 {
 				pl.ExpiresAt = newExp
 			}
-			credsChanged = true
 			sealed := p.sealCredentials(creds)
 			_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
 				CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
@@ -289,7 +288,6 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		if newExp > 0 {
 			pl.ExpiresAt = newExp
 		}
-		credsChanged = true
 		sealed := p.sealCredentials(creds)
 		_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
 			CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),

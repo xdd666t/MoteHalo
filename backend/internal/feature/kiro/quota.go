@@ -86,10 +86,10 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		}
 		didRefresh = true
 		if newAT != "" {
-			accessTok, creds.AccessToken, credsChanged = newAT, newAT, true
+			accessTok, creds.AccessToken = newAT, newAT
 		}
 		if newRT != "" {
-			refreshTok, creds.RefreshToken, credsChanged = newRT, newRT, true
+			refreshTok, creds.RefreshToken = newRT, newRT
 		}
 		if newExp > 0 {
 			pl.ExpiresAt = newExp
@@ -145,10 +145,10 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 			return mut, refErr
 		}
 		if newAT != "" {
-			accessTok, creds.AccessToken, credsChanged = newAT, newAT, true
+			accessTok, creds.AccessToken = newAT, newAT
 		}
 		if newRT != "" {
-			refreshTok, creds.RefreshToken, credsChanged = newRT, newRT, true
+			creds.RefreshToken = newRT
 		}
 		if newExp > 0 {
 			pl.ExpiresAt = newExp

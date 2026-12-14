@@ -51,14 +51,14 @@ function artifactCacheKey(batchId: string, itemId: string): string {
   return `${batchId}:${itemId}`;
 }
 
-export function subscribeCodexDegradeStore(listener: () => void): () => void {
+function subscribeCodexDegradeStore(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 }
 
-export function getCodexDegradeSnapshot(): CodexDegradeStoreSnapshot {
+function getCodexDegradeSnapshot(): CodexDegradeStoreSnapshot {
   return state;
 }
 

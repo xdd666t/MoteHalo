@@ -1,11 +1,14 @@
 package arch
 
 import (
-	"mote/backend/internal/cli/cliutil"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"mote/backend/internal/cli/arch/quality"
+	"mote/backend/internal/cli/arch/report"
+	"mote/backend/internal/cli/cliutil"
 )
 
 func mustWriteFile(t *testing.T, path, content string) {
@@ -111,7 +114,9 @@ export type Bad = AppSettings;
 }`)
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "systools-ui", "src", "ghost.ts"), `
 import ghost from "ghost-undeclared-lib";
+import fs from "node:fs";
 export const g = ghost;
+void fs;
 `)
 
 	errs := checkWebBoundaries(repoRoot, pkgs)
@@ -133,6 +138,7 @@ export const g = ghost;
 		"core/* 禁止向上依赖",
 		"Web 单文件超行数上限 (17 > 15)",
 		"禁止幽灵依赖：包 feature/systools-ui 的 package.json 未声明 ghost-undeclared-lib",
+		"禁止渲染层导入 node:* 原生模块 (feature/systools-ui/src/ghost.ts -> node:fs)",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("expected Web violation containing %q, got:\n%s", want, joined)
@@ -370,8 +376,12 @@ describe("good", () => {
 });
 `)
 
-	errs := checkTestQualityGuardrails(repo)
-	joined := strings.Join(errs, "\n")
+	viols := quality.CheckTestQualityGuardrails(repo)
+	var rendered []string
+	for _, v := range viols {
+		rendered = append(rendered, report.FormatHuman(v))
+	}
+	joined := strings.Join(rendered, "\n")
 	for _, want := range []string{
 		"反敷衍测试门禁 [Go 零覆盖黑洞]: ai/emptycore 缺少 *_test.go",
 		"反敷衍测试门禁 [Go 无断言空测试]: feature/hollowfeat/feat_test.go 的 TestDoesNothing",

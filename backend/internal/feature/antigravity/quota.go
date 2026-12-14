@@ -143,11 +143,6 @@ func validProjectID(pid string) string {
 	return t
 }
 
-func isMissingAGTier(raw string) bool {
-	u := strings.ToUpper(strings.TrimSpace(raw))
-	return u == "" || u == "UNKNOWN"
-}
-
 func normalizeSubscriptionTier(raw string) string {
 	u := strings.ToUpper(strings.TrimSpace(raw))
 	switch {

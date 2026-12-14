@@ -76,7 +76,7 @@ func cliValueFlags() map[string]bool {
 		"archs": true, "target": true, "targets": true, "dir": true, "out": true, "out-dir": true,
 		"ref": true, "release-id": true, "upload-url": true, "checksums": true,
 		"checksums-out": true, "manifest-dir": true, "expected-count": true, "concurrency": true,
-		"github-output": true,
+		"github-output": true, "days": true, "top": true, "max-commits": true,
 	}
 }
 
@@ -134,6 +134,17 @@ func runArchCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 		return arch.RunArchCheckWithOptions(repoRoot, arch.ArchCheckOptions{
 			Scope: flags.Strings["scope"],
 			Base:  flags.Strings["base"],
+			JSON:  flags.Bools["json"],
+		})
+	case "audit":
+		days, _ := strconv.Atoi(flags.Strings["days"])
+		top, _ := strconv.Atoi(flags.Strings["top"])
+		maxCommits, _ := strconv.Atoi(flags.Strings["max-commits"])
+		return arch.RunAudit(repoRoot, arch.ArchAuditOptions{
+			Days:       days,
+			MaxCommits: maxCommits,
+			Top:        top,
+			JSON:       flags.Bools["json"],
 		})
 	case "test-feature":
 		target := flags.Strings["feature"]
@@ -315,7 +326,7 @@ func printUsage() {
   doctor      [--data-dir <dir>] [--json]                                         检查本机 Mote 后台连通性与账号概览
   account     platforms | list <platform> | quota <platform> <id> [--refresh] | switch <platform> <id> [--target <v>]
   mcp         serve [--data-dir <dir>]                                            启动本机 stdio MCP Server（零外部依赖）
-  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] | test-feature <id> | tighten-ratchet | check-ratchet-monotonic [--base <ref>]
+  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] [--json] | audit [--days <n>] [--top <n>] [--json] | test-feature <id> | tighten-ratchet | check-ratchet-monotonic [--base <ref>]
   changelog   next-version | add <entry>... | bump [--notes <text>] | check | normalize
   windows     generate-icon | stop-processes [--root <dir>] | build-exe [--skip-tests] [--skip-web] [--skip-build] | build-installer [--skip-web] [--skip-build] [--compression fast|normal|max] | build-portable [--skip-build] | package-all [--skip-web] [--skip-build]
   macos       build-app [--arch arm64|amd64] [--skip-web] [--skip-build] | build-dmg [--arch arm64|amd64] [--skip-web] [--skip-build] | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": ["@testing-library/jest-dom"],
+  "workspaces": {
+    ".": {
+      "entry": ["src/main.tsx", "scripts/check-ts-quality.mjs"],
+      "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.mjs"]
+    },
+    "packages/feature/*": {
+      "entry": [
+        "src/index.{ts,tsx}",
+        "src/generated/**/*.{ts,tsx}",
+        "src/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@mote/app-desktop-ipc"]
+    },
+    "packages/**": {
+      "entry": [
+        "src/index.{ts,tsx}",
+        "src/generated/**/*.{ts,tsx}",
+        "src/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": ["src/**/*.{ts,tsx}"]
+    }
+  }
+}

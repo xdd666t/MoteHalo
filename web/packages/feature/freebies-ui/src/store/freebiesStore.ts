@@ -17,13 +17,7 @@ import type {
   VaultKeyUpsertPayload,
 } from "./freebiesStorePayloads";
 
-export type {
-  ProxyUpsertPayload,
-  SmartVaultImportPayload,
-  VaultKeyUpsertPayload,
-} from "./freebiesStorePayloads";
-
-export type FreebiesTaskId = "refresh_feeds" | "run_all_due_checkins" | "probe_all_vault_keys";
+type FreebiesTaskId = "refresh_feeds" | "run_all_due_checkins" | "probe_all_vault_keys";
 
 export interface FreebiesStoreState {
   readonly snapshot: FreebiesSnapshot | null;

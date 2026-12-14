@@ -218,6 +218,7 @@ func runTCPProbe(ctx context.Context, id, label string, targets []string, accept
 	}
 }
 
+//nolint:unused // invoked by network_radar_windows.go on Windows builds
 func sortActiveConnSummaries(list []ProcessConnSummary, limit int) []ProcessConnSummary {
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Count != list[j].Count {

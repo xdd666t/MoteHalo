@@ -13,7 +13,7 @@ export interface GrokPayload {
   readonly hasGrokCodeAccess?: boolean;
 }
 
-export interface GrokProductUsage {
+interface GrokProductUsage {
   readonly product: string;
   readonly usagePercent?: number;
   readonly used?: number;

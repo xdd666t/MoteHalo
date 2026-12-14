@@ -64,7 +64,7 @@ func RunCaptureWithEnv(
 	case waitErr = <-waitCh:
 	case <-ctx.Done():
 		_ = terminateProcessTree(cmd.Process, job)
-		<-waitCh
+		<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
 		<-readCh
 		return nil, -1, ctx.Err()
 	}

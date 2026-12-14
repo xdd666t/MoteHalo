@@ -83,7 +83,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 				if newAT, newRT, newExp, refErr := p.tryRefreshToken(ctx, spec, origin, accessTok, refreshTok, authRaw, dkRaw); refErr == nil && newAT != "" {
 					accessTok, creds.AccessToken, credsChanged = newAT, newAT, true
 					if newRT != "" {
-						refreshTok, creds.RefreshToken = newRT, newRT
+						creds.RefreshToken = newRT
 					}
 					if newExp > 0 {
 						pl.ExpiresAt = newExp

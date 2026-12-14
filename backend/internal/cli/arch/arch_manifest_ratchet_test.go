@@ -1,12 +1,23 @@
 package arch
 
 import (
-	"mote/backend/internal/cli/cliutil"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"mote/backend/internal/cli/arch/quality"
+	"mote/backend/internal/cli/arch/report"
+	"mote/backend/internal/cli/cliutil"
 )
+
+func formatViolations(viols []report.Violation) string {
+	lines := make([]string, 0, len(viols))
+	for _, v := range viols {
+		lines = append(lines, report.FormatHuman(v))
+	}
+	return strings.Join(lines, "\n")
+}
 
 func TestPlatformManifestAlignmentRealRepo(t *testing.T) {
 	repoRoot, err := cliutil.FindRepoRoot("")
@@ -115,8 +126,8 @@ export function NewComp() {
 }
 `)
 
-	errs := checkQualityRatchets(repoRoot)
-	joined := strings.Join(errs, "\n")
+	errs := quality.CheckQualityRatchets(repoRoot)
+	joined := formatViolations(errs)
 	for _, want := range []string{
 		"Go 函数长度棘轮阻断 (8 > 5): internal/demo/sample.go::NewLong",
 		"Web 组件长度棘轮阻断 (9 > 7): web/packages/feature/demo-ui/src/View.tsx::LegacyComp",
@@ -156,8 +167,8 @@ func TestPackageBudgetRatchetBlocksGrowthAndAllowsShrinkage(t *testing.T) {
 		mustWriteFile(t, filepath.Join(repoRoot, "backend", "internal", "newpkg", f), "package newpkg\n\nvar _ = 1\n")
 	}
 
-	errs := checkQualityRatchets(repoRoot)
-	joined := strings.Join(errs, "\n")
+	errs := quality.CheckQualityRatchets(repoRoot)
+	joined := formatViolations(errs)
 	if !strings.Contains(joined, "包/目录体量棘轮阻断 (3文件/9行 > 2文件/20行): backend/internal/newpkg") {
 		t.Fatalf("expected newpkg budget violation, got:\n%s", joined)
 	}
@@ -169,7 +180,7 @@ func TestPackageBudgetRatchetBlocksGrowthAndAllowsShrinkage(t *testing.T) {
 func TestCompareBaselineMonotonicDetectsRelaxationAndAllowsTightening(t *testing.T) {
 	baseLine := []byte(`{"maxWebLines":800,"legacyAllowances":{"web/a.ts":820}}`)
 	relaxedLine := []byte(`{"maxWebLines":850,"legacyAllowances":{"web/a.ts":830,"web/b.ts":810}}`)
-	errs, err := compareLineBaselineMonotonic(baseLine, relaxedLine)
+	errs, err := quality.CompareLineBaselineMonotonic(baseLine, relaxedLine)
 	if err != nil {
 		t.Fatalf("compareLineBaselineMonotonic failed: %v", err)
 	}
@@ -208,7 +219,7 @@ func TestCompareBaselineMonotonicDetectsRelaxationAndAllowsTightening(t *testing
   "webAsUnknownAllowances": {},
   "pkgBudgetAllowances": {"backend/internal/x": {"files": 14, "lines": 3400}}
 }`)
-	if qErrs, err := compareQualityBaselineMonotonic(baseQual, tightenedQual); err != nil || len(qErrs) > 0 {
+	if qErrs, err := quality.CompareQualityBaselineMonotonic(baseQual, tightenedQual); err != nil || len(qErrs) > 0 {
 		t.Fatalf("expected tightened quality baseline to pass, err=%v errs=%v", err, qErrs)
 	}
 
@@ -224,7 +235,7 @@ func TestCompareBaselineMonotonicDetectsRelaxationAndAllowsTightening(t *testing
   "webAsUnknownAllowances": {},
   "pkgBudgetAllowances": {"backend/internal/x": {"files": 16, "lines": 3500}, "backend/internal/y": {"files": 13, "lines": 1000}}
 }`)
-	qErrs, err := compareQualityBaselineMonotonic(baseQual, relaxedQual)
+	qErrs, err := quality.CompareQualityBaselineMonotonic(baseQual, relaxedQual)
 	if err != nil {
 		t.Fatalf("compareQualityBaselineMonotonic failed: %v", err)
 	}

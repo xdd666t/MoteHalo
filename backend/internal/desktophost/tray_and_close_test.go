@@ -43,8 +43,12 @@ func TestTrayControllerCloseStopsRetryCleanly(t *testing.T) {
 		return nil, nil
 	}, []time.Duration{5 * time.Second})
 	// Close 应立即终止后台等待协程，不泄漏、不竞态
+	start := time.Now()
 	ctrl.Close()
 	ctrl.Close()
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("expected Close to cancel 5s retry promptly, took %v", elapsed)
+	}
 }
 
 func TestExitCoordinatorClosesTrayBeforeBackendShutdownAndIsIdempotent(t *testing.T) {

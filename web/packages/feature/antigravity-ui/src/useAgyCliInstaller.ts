@@ -4,7 +4,7 @@ import { showMoteToast } from "@mote/core-design-system";
 import { ANTIGRAVITYTraceKeys } from "./generated/traceKeys";
 import type { AgyCLIInstallStatus } from "./types";
 
-export function isAgyCliBusyPhase(phase?: string): boolean {
+function isAgyCliBusyPhase(phase?: string): boolean {
   return (
     phase === "checking" ||
     phase === "downloading" ||
@@ -40,38 +40,61 @@ export const AgyCliProvider: React.FC<{ readonly children: React.ReactNode }> = 
   return React.createElement(AgyCliContext.Provider, { value: controller }, children);
 };
 
+function useAgyCliDismissedState(traceManager: AppEnvironment["traceManager"]) {
+  const [dismissed, setDismissedState] = useState<boolean>(
+    () => traceManager?.get(ANTIGRAVITYTraceKeys.antigravityCliFloatingDismissed) === "true",
+  );
+  const setDismissed = useCallback(
+    (next: boolean) => {
+      setDismissedState(next);
+      traceManager?.set(
+        ANTIGRAVITYTraceKeys.antigravityCliFloatingDismissed,
+        next ? "true" : "false",
+      );
+    },
+    [traceManager],
+  );
+  useEffect(() => {
+    if (typeof traceManager?.subscribe !== "function") return;
+    return traceManager.subscribe(() => {
+      setDismissedState(
+        traceManager.get(ANTIGRAVITYTraceKeys.antigravityCliFloatingDismissed) === "true",
+      );
+    });
+  }, [traceManager]);
+  return [dismissed, setDismissed] as const;
+}
+
 export function useAgyCliController(
   env: AppEnvironment,
   options: { readonly enabled: boolean },
 ): AgyCliController {
   const { enabled } = options;
   const [status, setStatus] = useState<AgyCLIInstallStatus | null>(null);
-  const [dismissed, setDismissedState] = useState<boolean>(
-    () => env.traceManager?.get(ANTIGRAVITYTraceKeys.antigravityCliFloatingDismissed) === "true",
-  );
-  const setDismissed = useCallback(
-    (next: boolean) => {
-      setDismissedState(next);
-      env.traceManager?.set(
-        ANTIGRAVITYTraceKeys.antigravityCliFloatingDismissed,
-        next ? "true" : "false",
-      );
-    },
-    [env.traceManager],
-  );
-  useEffect(() => {
-    if (typeof env.traceManager?.subscribe !== "function") return;
-    return env.traceManager.subscribe(() => {
-      setDismissedState(
-        env.traceManager.get(ANTIGRAVITYTraceKeys.antigravityCliFloatingDismissed) === "true",
-      );
-    });
-  }, [env.traceManager]);
+  const [dismissed, setDismissed] = useAgyCliDismissedState(env.traceManager);
   const [starting, setStarting] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
   const [forceVisible, setForceVisible] = useState(false);
   const wasBusyRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const notifyInstallReady = useCallback(
+    (next: AgyCLIInstallStatus) => {
+      setDismissed(false);
+      if (!wasBusyRef.current) return;
+      wasBusyRef.current = false;
+      setJustInstalled(true);
+      showMoteToast(
+        `官方 agy CLI ${next.installedVersion ? `v${next.installedVersion} ` : ""}已安装就绪`,
+      );
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = setTimeout(() => {
+        setJustInstalled(false);
+        setForceVisible(false);
+      }, 5000);
+    },
+    [setDismissed],
+  );
 
   const fetchStatus = useCallback(
     async (force: boolean): Promise<AgyCLIInstallStatus | null> => {
@@ -79,35 +102,22 @@ export function useAgyCliController(
         const next = await env.backend.call("antigravity.cliStatus", {
           force,
         });
-        if (next && typeof next === "object") {
-          setStatus(next);
-          if (next.ready) {
-            setDismissed(false);
-            if (wasBusyRef.current) {
-              wasBusyRef.current = false;
-              setJustInstalled(true);
-              showMoteToast(
-                `官方 agy CLI ${next.installedVersion ? `v${next.installedVersion} ` : ""}已安装就绪`,
-              );
-              if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-              hideTimerRef.current = setTimeout(() => {
-                setJustInstalled(false);
-                setForceVisible(false);
-              }, 5000);
-            }
-          } else if (isAgyCliBusyPhase(next.phase)) {
-            wasBusyRef.current = true;
-          } else if (next.phase === "failed" || next.phase === "cancelled") {
-            wasBusyRef.current = false;
-          }
-          return next;
+        if (!next || typeof next !== "object") return null;
+        setStatus(next);
+        if (next.ready) {
+          notifyInstallReady(next);
+        } else if (isAgyCliBusyPhase(next.phase)) {
+          wasBusyRef.current = true;
+        } else if (next.phase === "failed" || next.phase === "cancelled") {
+          wasBusyRef.current = false;
         }
+        return next;
       } catch {
         // ignore when isolated
+        return null;
       }
-      return null;
     },
-    [env.backend],
+    [env.backend, notifyInstallReady],
   );
 
   useEffect(() => {

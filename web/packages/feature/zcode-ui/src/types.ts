@@ -1,7 +1,5 @@
 import type { PercentAutoSwitchConfig } from "@mote/ai-sdk";
 
-export type ZCodeProvider = "bigmodel" | "zai";
-
 export interface ZCodeTeamPlan {
   readonly organizationId: string;
   readonly projectId: string;

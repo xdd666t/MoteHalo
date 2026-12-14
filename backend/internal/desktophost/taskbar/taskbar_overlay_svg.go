@@ -13,11 +13,6 @@ type svgEdge struct {
 	x2, y2 float64
 }
 
-type svgLayer struct {
-	edges   []svgEdge
-	opacity float64
-}
-
 type svgPathParser struct {
 	s string
 	i int

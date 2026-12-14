@@ -92,6 +92,7 @@ type netByteCounters struct {
 	tx   uint64
 }
 
+//nolint:unused // invoked from metrics_darwin.go and metrics_linux.go on Unix builds
 func isUnixVirtualInterface(name string) bool {
 	low := strings.ToLower(strings.TrimSpace(name))
 	if low == "" || low == "lo" || low == "lo0" {

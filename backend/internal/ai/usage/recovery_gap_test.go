@@ -13,9 +13,8 @@ import (
 
 type mockRecoveryPlugin struct {
 	*mockUsagePlugin
-	probe      spi.UsageSourceProbe
-	calibrator *QuotaCalibrator
-	rebuilt    int
+	probe   spi.UsageSourceProbe
+	rebuilt int
 }
 
 func (m *mockRecoveryPlugin) ProbeLocalUsageSources(_ context.Context) spi.UsageSourceProbe {

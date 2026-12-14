@@ -1,0 +1,20 @@
+{
+  "minLines": 8,
+  "minTokens": 80,
+  "format": ["typescript", "tsx"],
+  "reporters": ["console"],
+  "gitignore": true,
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.tsbuild/**",
+    "**/coverage/**",
+    "**/__tests__/**",
+    "**/src/generated/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.d.ts",
+    "**/RpcContractMap.ts",
+    "**/OperationTraceKeys.ts"
+  ]
+}

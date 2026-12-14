@@ -263,26 +263,6 @@ func drawSlenderArrowDown(img *image.RGBA, cx, cy, height, scale float64, col co
 	ras.Draw(img, b, image.NewUniform(col), image.Point{})
 }
 
-func drawMiniChevronDown(img *image.RGBA, cx, cy, size, scale float64, col color.NRGBA) {
-	b := img.Bounds()
-	ras := vector.NewRasterizer(b.Dx(), b.Dy())
-	hw := float32(size * 0.85)
-	hh := float32(size * 0.45)
-	t := float32(math.Max(0.8, 0.9*scale))
-	mid := float32(cx)
-	top := float32(cy) - hh*0.5
-	bot := float32(cy) + hh*0.8
-
-	ras.MoveTo(mid-hw, top)
-	ras.LineTo(mid, bot)
-	ras.LineTo(mid+hw, top)
-	ras.LineTo(mid+hw, top+t)
-	ras.LineTo(mid, bot+t)
-	ras.LineTo(mid-hw, top+t)
-	ras.ClosePath()
-	ras.Draw(img, b, image.NewUniform(col), image.Point{})
-}
-
 func drawTextLeft(img *image.RGBA, fc font.Face, text string, x, baseline int, col color.NRGBA) {
 	d := &font.Drawer{
 		Dst:  img,
@@ -434,6 +414,8 @@ func maxInt(a, b int) int {
 }
 
 // rgbaToPremultipliedBGRA 将 image.RGBA (已预乘 Alpha) 复制为 Win32 UpdateLayeredWindow 所需的 BGRA 字节序列。
+//
+//nolint:unused // invoked by taskbar_overlay_windows.go on Windows builds
 func rgbaToPremultipliedBGRA(img *image.RGBA, dst []byte) {
 	src := img.Pix
 	n := len(src)

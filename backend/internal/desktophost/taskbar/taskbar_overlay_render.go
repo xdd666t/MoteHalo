@@ -368,7 +368,7 @@ func RenderTaskbarOverlayWithZone(
 			brandCol := platformBrandDotColorForQuota(q, isLight)
 			ringCol := resolveQuotaRingColor(q, pal)
 
-			textLeft := slot.Left
+			var textLeft int
 			if !plan.CompactAI {
 				ringCx := float64(slot.Left) + px(10.2)
 				ringCy := float64(h) * 0.50

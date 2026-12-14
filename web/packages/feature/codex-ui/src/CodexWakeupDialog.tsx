@@ -17,7 +17,6 @@ import {
   CodexWakeupModelConfigBar,
   resolveHourlyPct,
   resolveWeeklyPct,
-  type CodexWakeupModelPreset,
   type WakeupSortBy,
 } from "./CodexWakeupParts";
 import { CODEXTraceKeys } from "./generated/traceKeys";
@@ -30,7 +29,7 @@ import type {
   CodexWakeupRecord,
 } from "./types";
 
-export { CODEX_WAKEUP_MODEL_PRESETS, type CodexWakeupModelPreset };
+export { CODEX_WAKEUP_MODEL_PRESETS };
 
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
 const EMPTY_SELECTED_IDS: readonly string[] = [];

@@ -36,7 +36,7 @@ func pbEncodeString(fieldNum uint32, value string) []byte {
 }
 
 func pbEncodeVarintField(fieldNum uint32, value uint64) []byte {
-	out := pbEncodeVarint((uint64(fieldNum) << 3) | 0)
+	out := pbEncodeVarint(uint64(fieldNum) << 3)
 	return append(out, pbEncodeVarint(value)...)
 }
 

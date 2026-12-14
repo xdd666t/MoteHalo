@@ -1,7 +1,6 @@
 import React from "react";
 import {
   Activity,
-  Bot,
   KeyRound,
   Radar,
   ShieldCheck,
@@ -18,10 +17,6 @@ export const FreebiesRadarIcon: React.FC<IconProps> = ({ size = 18, strokeWidth 
 
 export const OverviewIcon: React.FC<IconProps> = ({ size = 15, strokeWidth = 1.8 }) => (
   <Activity size={size} strokeWidth={strokeWidth} />
-);
-
-export const TasksWorkshopIcon: React.FC<IconProps> = ({ size = 15, strokeWidth = 1.8 }) => (
-  <Bot size={size} strokeWidth={strokeWidth} />
 );
 
 export const KeyVaultIcon: React.FC<IconProps> = ({ size = 15, strokeWidth = 1.8 }) => (

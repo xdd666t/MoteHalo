@@ -41,7 +41,7 @@ export interface TaskbarGlyphLayerSpec {
   opacity?: number;
 }
 
-export interface TaskbarAIPlatformCatalogEntry {
+interface TaskbarAIPlatformCatalogEntry {
   platform: string;
   displayName: string;
   shortName: string;
@@ -98,7 +98,7 @@ export interface SystemMetricsSample {
   timestampMs: number;
 }
 
-export interface ActiveAdapterDetail {
+interface ActiveAdapterDetail {
   name: string;
   description: string;
   ipv4: string;
@@ -158,7 +158,7 @@ export interface NetworkRadarSnapshot {
   updatedAtMs: number;
 }
 
-export interface LatencyProbeItem {
+interface LatencyProbeItem {
   id: string;
   label: string;
   target: string;
@@ -172,13 +172,13 @@ export interface LatencyProbeReport {
   checkedAt: number;
 }
 
-export interface ProcessPIDDetail {
+interface ProcessPIDDetail {
   pid: number;
   cpuPercent: number;
   memoryMb: number;
 }
 
-export interface ProcessGroupEntry {
+interface ProcessGroupEntry {
   name: string;
   displayName: string;
   count: number;
@@ -190,7 +190,7 @@ export interface ProcessGroupEntry {
   pids: ProcessPIDDetail[];
 }
 
-export interface DiskSpaceEntry {
+interface DiskSpaceEntry {
   drive: string;
   label: string;
   usedGb: number;
@@ -245,7 +245,7 @@ export interface ContextMenuStatus {
   win11Hint: string;
 }
 
-export interface LockedHandleInfo {
+interface LockedHandleInfo {
   handleValue: number;
   objectPath: string;
   accessMask: number;
@@ -295,7 +295,7 @@ export interface UnlockerActionResult {
   warnings?: string[];
 }
 
-export interface HostsProfile {
+interface HostsProfile {
   id: string;
   name: string;
   content: string;

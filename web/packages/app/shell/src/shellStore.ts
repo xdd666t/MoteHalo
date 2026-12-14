@@ -597,5 +597,3 @@ export function createShellStore(env: AppEnvironment): ShellStore {
 export const ShellStoreContext = createScopedStoreContext<ShellStoreState, ShellStore>(
   "ShellStore",
 );
-
-export { MainRouteIds };

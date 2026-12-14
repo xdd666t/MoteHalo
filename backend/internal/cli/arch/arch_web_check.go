@@ -1,29 +1,23 @@
 package arch
 
 import (
-	"mote/backend/internal/cli/cliutil"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"mote/backend/internal/cli/arch/quality"
+	"mote/backend/internal/cli/arch/report"
+	"mote/backend/internal/cli/cliutil"
 )
-
-const defaultMaxWebLines = 800
-
-type lineBaselineConfig struct {
-	MaxWebLines      int            `json:"maxWebLines"`
-	LegacyAllowances map[string]int `json:"legacyAllowances"`
-}
 
 var (
 	tsFromImportRe    = regexp.MustCompile(`(?m)(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?)\s+from\s+["']([^"']+)["']`)
 	tsSideEffectImpRe = regexp.MustCompile(`(?m)^\s*import\s+["']([^"']+)["']`)
 	tsDynamicImpRe    = regexp.MustCompile(`(?:import|require)\(\s*["']([^"']+)["']\s*\)`)
 	tsBackendCallRe   = regexp.MustCompile(`backend\.(?:call|subscribe)\(\s*["']([a-z0-9_]+)\.[a-zA-Z0-9_]+["']`)
-	tsBlockCommentRe  = regexp.MustCompile(`(?s)/\*.*?\*/`)
-	tsLineCommentRe   = regexp.MustCompile(`(?m)//.*$`)
 	twContentBlockRe  = regexp.MustCompile(`(?s)content\s*:\s*\[([^\]]*)\]`)
 	twStringLiteralRe = regexp.MustCompile(`["']([^"']+)["']`)
 	twBraceGroupRe    = regexp.MustCompile(`\{([^}]+)\}`)
@@ -36,23 +30,8 @@ var sharedPlatformRPCPrefixes = map[string]bool{
 	"diagnostics": true,
 }
 
-func loadWebLineBaseline(repoRoot string) lineBaselineConfig {
-	cfg := lineBaselineConfig{
-		MaxWebLines:      defaultMaxWebLines,
-		LegacyAllowances: map[string]int{},
-	}
-	raw, err := os.ReadFile(filepath.Join(repoRoot, ".arch-line-baseline.json"))
-	if err != nil {
-		return cfg
-	}
-	if err = json.Unmarshal(raw, &cfg); err == nil {
-		if cfg.MaxWebLines <= 0 {
-			cfg.MaxWebLines = defaultMaxWebLines
-		}
-		if cfg.LegacyAllowances == nil {
-			cfg.LegacyAllowances = map[string]int{}
-		}
-	}
+func loadWebLineBaseline(repoRoot string) quality.LineBaselineConfig {
+	cfg, _ := quality.LoadLineBaseline(repoRoot)
 	return cfg
 }
 
@@ -203,7 +182,7 @@ func checkWebBoundaries(repoRoot, packagesRoot string) []string {
 
 		// 1. 前端单文件 800 行硬上限 + 存量超标文件 delta <= 0 棘轮（自动生成文件跳过）
 		if !strings.Contains(slashRel, "/src/generated/") && !strings.HasSuffix(slashRel, "/RpcContractMap.ts") && !strings.HasSuffix(slashRel, "/OperationTraceKeys.ts") {
-			lines := countPhysicalLines(raw)
+			lines := report.CountPhysicalLines(raw)
 			capLimit := baseline.MaxWebLines
 			if legacyCap, ok := baseline.LegacyAllowances[repoSlashRel]; ok && legacyCap > capLimit {
 				capLimit = legacyCap
@@ -231,7 +210,7 @@ func checkWebBoundaries(repoRoot, packagesRoot string) []string {
 				}
 			}
 		}
-		stripped := stripTSComments(string(raw))
+		stripped := report.StripTSComments(string(raw))
 		specifiers := extractTSSpecifiers(stripped)
 
 		declaredDeps, enforceDeps := loadPackageDeclaredDeps(pkgRoot, depCache)
@@ -307,9 +286,7 @@ func expandTailwindBraces(pattern string) []string {
 	alts := strings.Split(pattern[loc[2]:loc[3]], ",")
 	var out []string
 	for _, alt := range alts {
-		for _, rest := range expandTailwindBraces(prefix + strings.TrimSpace(alt) + suffix) {
-			out = append(out, rest)
-		}
+		out = append(out, expandTailwindBraces(prefix+strings.TrimSpace(alt)+suffix)...)
 	}
 	return out
 }
@@ -362,11 +339,6 @@ func classifyWebPackage(packagesRoot, slashRel string) (pkgRoot, layer, pkgName 
 	return packagesRoot, "", ""
 }
 
-func stripTSComments(src string) string {
-	noBlock := tsBlockCommentRe.ReplaceAllString(src, "")
-	return tsLineCommentRe.ReplaceAllString(noBlock, "")
-}
-
 func extractTSSpecifiers(src string) []string {
 	seen := make(map[string]struct{})
 	var out []string
@@ -403,6 +375,12 @@ func validateWebSpecifier(filePath, pkgRoot, slashRel, layer, pkgName, spec stri
 		if err != nil || relToPkg == ".." || strings.HasPrefix(relToPkg, ".."+string(os.PathSeparator)) {
 			errs = append(errs, fmt.Sprintf("禁止相对路径越狱跨包导入 (%s -> %s)", slashRel, spec))
 		}
+		return errs
+	}
+
+	// A1. 渲染层生产代码严禁导入 node:* 原生模块
+	if strings.HasPrefix(spec, "node:") {
+		errs = append(errs, fmt.Sprintf("禁止渲染层导入 node:* 原生模块 (%s -> %s)", slashRel, spec))
 		return errs
 	}
 
@@ -445,6 +423,11 @@ func validateWebSpecifier(filePath, pkgRoot, slashRel, layer, pkgName, spec stri
 	}
 
 	// C. 分层单向 DAG 矩阵检查
+	return append(errs, validateWebLayerMatrix(slashRel, layer, pkgName, spec)...)
+}
+
+func validateWebLayerMatrix(slashRel, layer, pkgName, spec string) []string {
+	var errs []string
 	switch layer {
 	case "core":
 		if strings.HasPrefix(spec, "@mote/app-") ||

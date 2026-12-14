@@ -14,7 +14,6 @@
   "dependencies": {
     "@mote/app-desktop-ipc": "workspace:*",
     "@mote/core-design-system": "workspace:*",
-    "@mote/core-foundation": "workspace:*",
     "@mote/core-navigation": "workspace:*",
     "@mote/core-persistence": "workspace:*",
     "lucide-react": "^0.511.0"

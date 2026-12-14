@@ -57,7 +57,6 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	planResp, _ := p.dashboardRead(ctx, accessTok, "GetPlanInfo", map[string]any{})
 	periodResp, periodErr := p.dashboardRead(ctx, accessTok, "GetCurrentPeriodUsage", map[string]any{})
 	if periodErr != nil && strings.Contains(periodErr.Error(), "HTTP 401") && !didRefresh && refreshTok != "" {
-		didRefresh = true
 		newAT, newRT, shouldLogout, rErr := p.refreshOAuthToken(ctx, refreshTok)
 		if shouldLogout {
 			reason := "Cursor 会话已登出，请重新登录"
@@ -68,7 +67,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		if rErr == nil && newAT != "" {
 			accessTok, creds.AccessToken, credsChanged = newAT, newAT, true
 			if newRT != "" {
-				refreshTok, creds.RefreshToken = newRT, newRT
+				creds.RefreshToken = newRT
 			}
 			sealed := p.sealCredentials(creds)
 			_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{CredentialsSealed: &sealed})

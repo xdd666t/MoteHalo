@@ -50,9 +50,7 @@ func ensureWebDistBuilt(repoRoot string, skipWeb bool, forceWeb bool) error {
 		}
 		return nil
 	}
-	if !forceWeb && cliutil.FileExists(filepath.Join(distDir, "index.html")) {
-		// 默认执行完整 pnpm build，保证打包产物与最新前端源码一致
-	}
+	_ = forceWeb
 	pnpmBin := cliutil.ResolveBinary("pnpm")
 	if err := cliutil.RunStreaming(webDir, nil, pnpmBin, "build"); err != nil {
 		return fmt.Errorf("Web 前端构建失败: %w", err)

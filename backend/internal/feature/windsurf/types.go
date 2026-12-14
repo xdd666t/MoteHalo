@@ -122,16 +122,6 @@ func (p *Plugin) NormalizePlatformSettings(raw json.RawMessage) json.RawMessage 
 	return hostenv.MustMarshalJSON(NormalizeSettings(cfg))
 }
 
-func (p *Plugin) loadSettings(ctx context.Context) Settings {
-	cfg := DefaultSettings()
-	if p.svc.Store != nil {
-		if raw := p.svc.Store.GetPlatformSettings(ctx); len(raw) > 0 {
-			_ = json.Unmarshal(raw, &cfg)
-		}
-	}
-	return NormalizeSettings(cfg)
-}
-
 func decodePayload(acc spi.StoredAccount) Payload {
 	pl, _ := hostenv.UnmarshalJSON[Payload](acc.Payload)
 	return pl

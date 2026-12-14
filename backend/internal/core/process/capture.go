@@ -196,7 +196,7 @@ func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error
 			}
 		case <-stopGraceC:
 			_ = terminateProcessTree(cmd.Process, jobHandle)
-			<-waitCh
+			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
 			return CaptureResult{
 				Stdout:   stdoutBuf.Bytes(),
 				Stderr:   stderrBuf.Bytes(),
@@ -214,7 +214,7 @@ func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error
 			}
 		case <-idleC:
 			_ = terminateProcessTree(cmd.Process, jobHandle)
-			<-waitCh
+			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
 			return CaptureResult{
 				Stdout:   stdoutBuf.Bytes(),
 				Stderr:   stderrBuf.Bytes(),
@@ -222,7 +222,7 @@ func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error
 			}, fmt.Errorf("%w (%s 超过 %s 无输出)", ErrIdleTimeout, opts.Name, opts.IdleTimeout)
 		case <-ctx.Done():
 			_ = terminateProcessTree(cmd.Process, jobHandle)
-			<-waitCh
+			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
 			return CaptureResult{
 				Stdout:   stdoutBuf.Bytes(),
 				Stderr:   stderrBuf.Bytes(),

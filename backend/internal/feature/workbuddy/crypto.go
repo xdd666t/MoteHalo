@@ -422,10 +422,6 @@ func (p *Plugin) cachedOfficialKey(partition string) *wbOfficialKey {
 	return p.keyCachePtr(partition).key
 }
 
-func (p *Plugin) getOfficialKey(ctx context.Context) (*wbOfficialKey, error) {
-	return p.getOfficialKeyFor(ctx, PartitionCN)
-}
-
 func (p *Plugin) getOfficialKeyFor(ctx context.Context, partition string) (*wbOfficialKey, error) {
 	p.wbKeyMu.Lock()
 	defer p.wbKeyMu.Unlock()

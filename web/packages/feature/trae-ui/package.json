@@ -17,7 +17,6 @@
     "@mote/ai-workbench": "workspace:*",
     "@mote/app-desktop-ipc": "workspace:*",
     "@mote/core-design-system": "workspace:*",
-    "@mote/core-navigation": "workspace:*",
     "lucide-react": "^0.511.0"
   },
   "peerDependencies": {

@@ -262,7 +262,7 @@ func taskbarOverlayWndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uin
 		dock := mgr.cfg.Dock
 		mgr.mu.Unlock()
 		if mgr.winVisible && !ownerBound && dock != "floating" && lParam != 0 {
-			wp := (*winWINDOWPOS)(unsafe.Pointer(lParam))
+			wp := (*winWINDOWPOS)(unsafe.Pointer(lParam)) //nolint:govet // Win32 WM_WINDOWPOSCHANGING passes C WINDOWPOS* via lParam
 			if (wp.Flags & ovSWP_NOZORDER) == 0 {
 				wp.HwndInsertAfter = ovHWND_TOPMOST
 			}

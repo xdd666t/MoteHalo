@@ -1,11 +1,11 @@
 // ModelTrace 数字指纹评分核心（MIT License, Copyright 2026 xqy2006，按需懒加载 unifiedBank.json）。
 
-export const VALUE_MIN = 1;
-export const VALUE_MAX = 355;
-export const DIMENSION = VALUE_MAX - VALUE_MIN + 1;
-export const ALPHA = 0.5;
+const VALUE_MIN = 1;
+const VALUE_MAX = 355;
+const DIMENSION = VALUE_MAX - VALUE_MIN + 1;
+const ALPHA = 0.5;
 
-export interface ModelTraceBankModel {
+interface ModelTraceBankModel {
   readonly id: string;
   readonly display_name: string;
   readonly family?: string;
@@ -34,7 +34,7 @@ export interface ModelTraceBank {
   };
 }
 
-export interface ModelTraceCandidateResult {
+interface ModelTraceCandidateResult {
   readonly model: string;
   readonly displayName: string;
   readonly probability: number;
@@ -45,14 +45,14 @@ export interface ModelTraceCandidateResult {
   readonly familyName: string;
 }
 
-export interface ModelTraceDiagnostic {
+interface ModelTraceDiagnostic {
   readonly index: number;
   readonly parsedNumbers: number;
   readonly minimumNumbers: number;
   readonly accepted: boolean;
 }
 
-export interface ModelTraceFamilyProbability {
+interface ModelTraceFamilyProbability {
   readonly family: string;
   readonly displayName: string;
   readonly probability: number;
@@ -82,7 +82,7 @@ export function loadModelTraceBank(): Promise<ModelTraceBank> {
   return cachedBankPromise;
 }
 
-export function parseModelTraceNumbers(text: string): number[] {
+function parseModelTraceNumbers(text: string): number[] {
   const runs: number[][] = [];
   let current: number[] = [];
   let previousEnd = 0;

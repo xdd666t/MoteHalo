@@ -8,9 +8,6 @@ import {
   type PublicAccountEnvelope,
 } from "@mote/ai-sdk";
 
-import { DetailMetaRow } from "../cards/DetailMetaRow";
-export { DetailMetaRow };
-
 export interface AccountDetailDialogProps {
   readonly open?: boolean;
   readonly account: PublicAccountEnvelope | null | undefined;

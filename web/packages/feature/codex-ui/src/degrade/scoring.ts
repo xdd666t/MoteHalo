@@ -5,7 +5,7 @@ import {
 } from "./benchmarks";
 import { exactJsonEqual, parseExactJson } from "./strictJson";
 
-export interface DegradeScoreCheck {
+interface DegradeScoreCheck {
   readonly label: string;
   readonly passed: boolean;
   readonly dimension: "format" | "answer";
@@ -22,7 +22,7 @@ export interface DegradeScoreResult {
   readonly checks: readonly DegradeScoreCheck[];
 }
 
-export const DEGRADE_GRADING_MAX_CHARS = 64 * 1024;
+const DEGRADE_GRADING_MAX_CHARS = 64 * 1024;
 const MILK_NUMBER_RE = /(?:\*\*)?(\d+(?:\.\d+)?)(?:\*\*)?\s*(?:inches|inch|英寸)/gi;
 
 function evaluateMilk(reply: string): { valid: boolean; checks: DegradeScoreCheck[]; answerValid: boolean } {

@@ -270,19 +270,19 @@ func (c *metricsCollector) Sample(adapterName string) contract.SystemMetricsSamp
 }
 
 func readMibIfRows() []mibIfRow2 {
-	var tablePtr uintptr
+	var tablePtr unsafe.Pointer
 	ret, _, _ := procGetIfTable2.Call(uintptr(unsafe.Pointer(&tablePtr)))
-	if ret != 0 || tablePtr == 0 {
+	if ret != 0 || tablePtr == nil {
 		return nil
 	}
-	defer procFreeMibTable.Call(tablePtr)
+	defer procFreeMibTable.Call(uintptr(tablePtr))
 
-	numEntries := *(*uint32)(unsafe.Pointer(tablePtr))
+	numEntries := *(*uint32)(tablePtr)
 	if numEntries == 0 || numEntries > 4096 {
 		return nil
 	}
 	// MIB_IF_TABLE2: NumEntries (4 bytes) + 4-byte padding + Table[] at offset 8
-	base := unsafe.Add(unsafe.Pointer(tablePtr), 8)
+	base := unsafe.Add(tablePtr, 8)
 	rows := unsafe.Slice((*mibIfRow2)(base), int(numEntries))
 	out := make([]mibIfRow2, len(rows))
 	copy(out, rows)
@@ -329,11 +329,6 @@ func (c *metricsCollector) readNetworkTotalsCached(adapterFilter string, now tim
 	c.cachedLabel = label
 	c.cachedLUIDAt = now
 	c.mu.Unlock()
-	return inOctets, outOctets, label
-}
-
-func readNetworkTotals(adapterFilter string) (inOctets, outOctets uint64, label string) {
-	inOctets, outOctets, label, _ = readNetworkTotalsWithLUIDs(strings.TrimSpace(adapterFilter))
 	return inOctets, outOctets, label
 }
 

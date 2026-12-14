@@ -10,14 +10,14 @@ import {
   type WeeklyBudgetHistoryEntry,
 } from "@mote/ai-sdk";
 
-export function formatShortMonthDay(ms: number): string {
+function formatShortMonthDay(ms: number): string {
   if (!ms || !Number.isFinite(ms)) return "--";
   const d = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
 }
 
-export function formatShiftDelta(pct: number | undefined): string {
+function formatShiftDelta(pct: number | undefined): string {
   if (pct == null || !Number.isFinite(pct) || Math.abs(pct) < 0.1) return "持平";
   return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }

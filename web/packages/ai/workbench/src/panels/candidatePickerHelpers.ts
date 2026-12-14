@@ -30,7 +30,7 @@ const TIER_FALLBACK_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** 归一化账号套餐键（兼容 tierKey 与 planLabel 展示文本） */
-export function resolveAccountTierKey(acc: PublicAccountEnvelope): string {
+function resolveAccountTierKey(acc: PublicAccountEnvelope): string {
   const raw = (acc.projection.tierKey || acc.projection.planLabel || "").trim().toUpperCase();
   if (!raw) return "FREE";
   if ((raw.includes("ULTRA") && raw.includes("LITE")) || raw.includes("5X")) return "ULTRA_LITE";
@@ -51,7 +51,7 @@ export function resolveAccountTierKey(acc: PublicAccountEnvelope): string {
   return raw;
 }
 
-export function getTierSortRank(tierKey: string): number {
+function getTierSortRank(tierKey: string): number {
   return TIER_RANK_ORDER[tierKey] ?? 6;
 }
 

@@ -6,9 +6,7 @@ import (
 	"testing"
 )
 
-type stubCorePlugin struct {
-	caps *PlatformCapabilities
-}
+type stubCorePlugin struct{}
 
 func (s *stubCorePlugin) Descriptor() PlatformDescriptor { return PlatformDescriptor{ID: "stub"} }
 func (s *stubCorePlugin) Init(RuntimeServices)           {}

@@ -28,8 +28,10 @@ description: 统一 Mote 仓库改动的调查、实现、验证和交付闭环�
    - 涉及拆解超长函数、巨型组件或超限目录时，先执行 `go -C backend run ./cmd/mote-cli arch tighten-ratchet` 将减下来的存量债焊死进基线（严禁手动调大基线阈值或新增豁免）
    - `go -C backend run ./cmd/mote-cli arch check`
    - `go -C backend run ./cmd/mote-cli arch check-ratchet-monotonic --base origin/main`
+   - `golangci-lint run ./...`（在 `backend/` 目录下）
    - `go -C backend test -race -count=1 ./...`
    - `pnpm --dir web typecheck`
+   - `pnpm --dir web lint:knip`
    - `pnpm --dir web test`
    - 涉及 UI / 打包时：`pnpm --dir web build` 及必要端到端自检
 3. 确认工作树无残留临时构建产物或无关改动。

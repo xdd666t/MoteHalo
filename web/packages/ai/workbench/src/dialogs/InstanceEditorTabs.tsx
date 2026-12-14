@@ -8,7 +8,7 @@ import type {
   ProxyProfileView,
 } from "@mote/ai-sdk";
 
-export type ProxyMode = NonNullable<ProxyBindingConfig["mode"]>;
+type ProxyMode = NonNullable<ProxyBindingConfig["mode"]>;
 
 export interface InstanceEditorDraft {
   name: string;

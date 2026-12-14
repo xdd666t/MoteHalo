@@ -16,7 +16,6 @@
     "@mote/ai-usage": "workspace:*",
     "@mote/ai-workbench": "workspace:*",
     "@mote/core-design-system": "workspace:*",
-    "@mote/core-navigation": "workspace:*",
     "lucide-react": "^0.511.0"
   },
   "peerDependencies": {

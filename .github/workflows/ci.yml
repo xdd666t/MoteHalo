@@ -47,17 +47,26 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm --dir web install --frozen-lockfile
 
-      - name: Architecture, changelog & parallel frontend verification + build
+      - name: Install golangci-lint (matched to backend/go.mod toolchain)
+        run: |
+          go -C backend install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Architecture, lint, changelog & parallel frontend verification + build
         run: |
           go -C backend build -o /tmp/mote-cli ./cmd/mote-cli
           /tmp/mote-cli arch check & PID_ARCH=$!
           /tmp/mote-cli changelog check & PID_CL=$!
+          (cd backend && golangci-lint run ./...) & PID_GOLINT=$!
           pnpm --dir web typecheck & PID_TC=$!
+          pnpm --dir web lint:knip & PID_KNIP=$!
           pnpm --dir web test & PID_TEST=$!
           pnpm --dir web exec vite build & PID_BUILD=$!
           wait $PID_ARCH
           wait $PID_CL
+          wait $PID_GOLINT
           wait $PID_TC
+          wait $PID_KNIP
           wait $PID_TEST
           wait $PID_BUILD
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -66,6 +75,15 @@ jobs:
           elif git fetch --no-tags --depth=2 origin "${{ github.sha }}" 2>/dev/null && git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
             /tmp/mote-cli arch check-ratchet-monotonic --base HEAD~1
           fi
+
+      - name: Web code duplication report (jscpd, non-blocking)
+        run: |
+          {
+            echo "### Web Code Duplication Report (jscpd)"
+            echo '```text'
+            pnpm --dir web lint:duplication --silent || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload shared web-dist artifact
         uses: actions/upload-artifact@v7

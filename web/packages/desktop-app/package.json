@@ -16,7 +16,6 @@
     "@mote/app-desktop-ipc": "workspace:*",
     "@mote/app-shell": "workspace:*",
     "@mote/core-design-system": "workspace:*",
-    "@mote/core-foundation": "workspace:*",
     "@mote/core-navigation": "workspace:*",
     "@mote/core-persistence": "workspace:*",
     "@mote/domain": "workspace:*",

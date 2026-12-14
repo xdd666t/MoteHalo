@@ -1,7 +1,6 @@
 package arch
 
 import (
-	"bytes"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -10,6 +9,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"mote/backend/internal/cli/arch/report"
 )
 
 const maxGoLines = 600
@@ -19,14 +20,6 @@ var forbiddenCorePersistenceTokens = []string{
 	`"ai.`,
 	`"codex.`,
 	`"antigravity.`,
-}
-
-func countPhysicalLines(raw []byte) int {
-	if len(raw) == 0 {
-		return 0
-	}
-	trimmed := bytes.TrimSuffix(raw, []byte("\n"))
-	return bytes.Count(trimmed, []byte("\n")) + 1
 }
 
 // checkGoBoundariesAndLineCaps 执行后端 Go 全矩阵单向 DAG 边界、行数上限、core 纯净度与零平台硬编码泄露校验。
@@ -46,7 +39,7 @@ func checkGoBoundariesAndLineCaps(internalRoot string) []string {
 			return nil
 		}
 		if !isTest {
-			lines := countPhysicalLines(raw)
+			lines := report.CountPhysicalLines(raw)
 			if lines > maxGoLines {
 				errs = append(errs, fmt.Sprintf("Go 单文件超行数上限 (%d > %d): %s", lines, maxGoLines, slashRel))
 			}

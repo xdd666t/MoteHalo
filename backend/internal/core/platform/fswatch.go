@@ -91,10 +91,9 @@ type watchDebouncer struct {
 
 	mu        sync.Mutex
 	closed    bool
-	pending   map[string]struct{}
-	firstAt   time.Time
-	timer     *time.Timer
-	flushStop chan struct{}
+	pending map[string]struct{}
+	firstAt time.Time
+	timer   *time.Timer
 }
 
 func newWatchDebouncer(debounce time.Duration, onBatch func(paths []string)) *watchDebouncer {

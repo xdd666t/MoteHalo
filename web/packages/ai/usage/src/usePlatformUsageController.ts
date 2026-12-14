@@ -13,7 +13,7 @@ import type { UsageModalTab } from "./openUsageWindow";
 import type { UsageDatePreset } from "./UsageOverviewTab";
 import { useAccountUsagePrefController, usageEventQueryTraceKey } from "./usagePrefs";
 
-export const FALLBACK_CAPABILITIES: UsageCapabilities = {
+const FALLBACK_CAPABILITIES: UsageCapabilities = {
   platform: "",
   mode: "token_full",
   sourceKind: "local",

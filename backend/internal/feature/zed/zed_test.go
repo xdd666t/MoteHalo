@@ -188,7 +188,7 @@ func TestZedRefresh401429MissingCredsAndPKCS1v15Fallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctV15, err := rsa.EncryptPKCS1v15(rand.Reader, &priv.PublicKey, []byte("pkcs1_secret_tok"))
+	ctV15, err := rsa.EncryptPKCS1v15(rand.Reader, &priv.PublicKey, []byte("pkcs1_secret_tok")) //nolint:staticcheck // tests Zed OAuth PKCS1v15 fallback compatibility
 	if err != nil {
 		t.Fatal(err)
 	}

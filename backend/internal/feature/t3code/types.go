@@ -1,7 +1,6 @@
 package t3code
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -151,16 +150,6 @@ func (p *Plugin) NormalizePlatformSettings(raw json.RawMessage) json.RawMessage 
 		_ = json.Unmarshal(raw, &cfg)
 	}
 	return hostenv.MustMarshalJSON(NormalizeSettings(cfg))
-}
-
-func (p *Plugin) loadSettings(ctx context.Context) Settings {
-	cfg := DefaultSettings()
-	if p.svc.Store != nil {
-		if raw := p.svc.Store.GetPlatformSettings(ctx); len(raw) > 0 {
-			_ = json.Unmarshal(raw, &cfg)
-		}
-	}
-	return NormalizeSettings(cfg)
 }
 
 func decodePayload(acc spi.StoredAccount) Payload {

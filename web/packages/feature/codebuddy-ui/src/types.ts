@@ -34,7 +34,7 @@ export interface CodeBuddyPackage {
   readonly expireAt?: number;
 }
 
-export interface CodeBuddyCreditGroup {
+interface CodeBuddyCreditGroup {
   readonly key: string;
   readonly label: string;
   readonly total: number;

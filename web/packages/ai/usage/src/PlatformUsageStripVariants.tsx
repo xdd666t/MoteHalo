@@ -3,7 +3,7 @@ import { Activity, ChevronRight } from "lucide-react";
 import { MoteTooltip } from "@mote/core-design-system";
 import type { AccountUsageSummary } from "@mote/ai-sdk";
 
-export function formatCrShort(v: number | null | undefined): string {
+function formatCrShort(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "0";
   if (Math.abs(v) >= 1000) return `${(v / 1000).toFixed(1)}K`;
   if (Math.abs(v - Math.round(v)) < 0.05) return String(Math.round(v));
