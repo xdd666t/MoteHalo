@@ -15,14 +15,24 @@ import (
 
 func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
-		Platform: PlatformID, Mode: "token_full", SourceKind: "local", SourceLabel: "WorkBuddy 本地 JSONL 与日志",
+		Platform: PlatformID, Mode: "token_full", SourceKind: "local", SourceLabel: "WorkBuddy 本地 JSONL 与限频日志",
 		HasCacheMetrics: true, HasLatencyMetrics: true, HasErrorEvents: true, HasBucketPrediction: true,
 		HasPricingTable: true, CanManualSync: true,
-		DataSourceHint: "增量解析 ~/.workbuddy/projects/**/*.jsonl 与本地 429 限频日志",
+		DataSourceHint: "只读增量解析 ~/.workbuddy/projects/**/*.jsonl（含隔离多开实例）与严格 HTTP 429 API 限频日志",
 	}
 }
 
-func (p *Plugin) PricingRates() []spi.PricingRate { return usage.DefaultStandardLLMRates() }
+func (p *Plugin) PricingRates() []spi.PricingRate {
+	wbRates := []spi.PricingRate{
+		{Model: "deepseek-v4.1-flash", Input: 0.25, Cache: 0.025, Output: 1.00, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "hy4-flash-free", Input: 0, Cache: 0, Output: 0, Source: "workbuddy-free", VerifiedAt: "2026-12-15"},
+		{Model: "hy4-flash", Input: 0.10, Cache: 0.01, Output: 0.40, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "hunyuan-2.0", Input: 0.30, Cache: 0.03, Output: 1.20, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "kimi-k2.5", Input: 0.60, Cache: 0.10, Output: 2.50, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "minimax-m2.5", Input: 0.30, Cache: 0.03, Output: 1.20, Source: "reference", VerifiedAt: "2026-12-15"},
+	}
+	return usage.MergePricingRates(wbRates, usage.DefaultStandardLLMRates())
+}
 
 func (p *Plugin) UsageAccountKey(acc spi.StoredAccount) string {
 	pl := decodePayload(acc)
@@ -37,12 +47,55 @@ func (p *Plugin) wbSourceDirs() (jsonlDirs, logDirs []string) {
 	return []string{
 			filepath.Join(home, ".workbuddy", "projects"),
 			filepath.Join(home, ".workbuddy-ai", "projects"),
-			filepath.Join(home, ".codebuddy", "projects"),
 		}, []string{
 			filepath.Join(home, ".workbuddy", "logs"),
 			filepath.Join(home, ".workbuddy-ai", "logs"),
 			filepath.Join(appData, "WorkBuddy", "logs"),
+			filepath.Join(appData, "WorkBuddy AI", "logs"),
 		}
+}
+
+func (p *Plugin) wbBoundInstanceRoots(ctx context.Context) []session.BoundUsageRoot {
+	if p.svc.Store == nil {
+		return nil
+	}
+	insts, err := p.svc.Store.ListInstances(ctx)
+	if err != nil || len(insts) == 0 {
+		return nil
+	}
+	accs, _ := p.svc.Store.ListAccounts(ctx)
+	accKeyByID := make(map[string]string, len(accs))
+	for _, a := range accs {
+		if k := p.UsageAccountKey(a); k != "" {
+			accKeyByID[a.ID] = k
+		}
+	}
+	seen := make(map[string]bool)
+	var out []session.BoundUsageRoot
+	for _, inst := range insts {
+		prof := strings.TrimSpace(inst.ProfileDir)
+		if prof == "" {
+			continue
+		}
+		cl := filepath.Clean(prof)
+		lk := strings.ToLower(cl)
+		if seen[lk] {
+			continue
+		}
+		seen[lk] = true
+		out = append(out, session.BoundUsageRoot{
+			JSONLDirs: []string{
+				filepath.Join(cl, ".workbuddy", "projects"),
+				filepath.Join(cl, ".workbuddy-ai", "projects"),
+			},
+			LogDirs: []string{
+				filepath.Join(cl, ".workbuddy", "logs"),
+				filepath.Join(cl, ".workbuddy-ai", "logs"),
+			},
+			AccountKey: accKeyByID[strings.TrimSpace(inst.BindAccountID)],
+		})
+	}
+	return out
 }
 
 func (p *Plugin) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (spi.UsageScanResult, error) {
@@ -50,7 +103,8 @@ func (p *Plugin) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (s
 		return spi.UsageScanResult{SyncStatus: "ok"}, nil
 	}
 	jsonlDirs, logDirs := p.wbSourceDirs()
-	events, found := p.scanner.Scan(jsonlDirs, logDirs, req.ForceReparseAll || req.BypassThrottle)
+	bound := p.wbBoundInstanceRoots(ctx)
+	events, found := p.scanner.ScanWithBoundRoots(jsonlDirs, logDirs, bound, req.ForceReparseAll || req.BypassThrottle)
 	singleFallback := ""
 	if p.svc.Store != nil {
 		if accs, err := p.svc.Store.ListAccounts(ctx); err == nil && len(accs) == 1 {
@@ -190,6 +244,9 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 
 func (p *Plugin) ProbeLocalUsageSources(ctx context.Context) spi.UsageSourceProbe {
 	jsonlDirs, _ := p.wbSourceDirs()
+	for _, b := range p.wbBoundInstanceRoots(ctx) {
+		jsonlDirs = append(jsonlDirs, b.JSONLDirs...)
+	}
 	return session.ProbeLocalUsageDirs(ctx, jsonlDirs)
 }
 

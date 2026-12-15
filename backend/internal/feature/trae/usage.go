@@ -44,15 +44,16 @@ type traeUsageFetcher struct {
 func newTraeUsageFetcher(cacheDir string) *traeUsageFetcher {
 	p := ""
 	if cacheDir != "" {
-		p = filepath.Join(cacheDir, "trae_usage_archive_v1.json")
+		p = filepath.Join(cacheDir, "trae_usage_archive_v2.json")
 	}
 	f := &traeUsageFetcher{path: p, accounts: map[string]cloudAccountCache{}}
 	if p != "" {
 		if raw, err := os.ReadFile(p); err == nil {
 			var disk struct {
+				Version  int                          `json:"version"`
 				Accounts map[string]cloudAccountCache `json:"accounts"`
 			}
-			if json.Unmarshal(raw, &disk) == nil && disk.Accounts != nil {
+			if json.Unmarshal(raw, &disk) == nil && disk.Version == 2 && disk.Accounts != nil {
 				f.accounts = disk.Accounts
 			}
 		}
@@ -68,7 +69,7 @@ func (f *traeUsageFetcher) saveLocked() {
 	if b, err := json.Marshal(struct {
 		Version  int                          `json:"version"`
 		Accounts map[string]cloudAccountCache `json:"accounts"`
-	}{Version: 1, Accounts: f.accounts}); err == nil {
+	}{Version: 2, Accounts: f.accounts}); err == nil {
 		_ = persistence.AtomicWriteFile(f.path, b, 0o600)
 	}
 }

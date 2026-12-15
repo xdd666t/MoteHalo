@@ -1,8 +1,6 @@
 package codec
 
 import (
-	"bufio"
-	"bytes"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -25,11 +23,10 @@ import (
 )
 
 const (
-	usageCacheVersion = 1
+	usageCacheVersion = 2
 	scanMinIntervalMs = 15 * 1000
 	archiveRetMs      = 90 * 24 * 60 * 60 * 1000
 	archiveMaxReqs    = 20000
-	maxJSONLLineBytes = 8 * 1024 * 1024
 )
 
 type LocalSource struct {
@@ -78,7 +75,7 @@ func (s *UsageScanner) loadDiskLocked() {
 		return
 	}
 	s.loadedDisk = true
-	if raw, err := os.ReadFile(filepath.Join(s.cacheDir, "qoder_events_cache_v1.json")); err == nil {
+	if raw, err := os.ReadFile(filepath.Join(s.cacheDir, "qoder_events_cache_v2.json")); err == nil {
 		var disk struct {
 			Version int                        `json:"version"`
 			Files   map[string]fileEventsEntry `json:"files"`
@@ -87,7 +84,7 @@ func (s *UsageScanner) loadDiskLocked() {
 			s.fileCache = disk.Files
 		}
 	}
-	if raw, err := os.ReadFile(filepath.Join(s.cacheDir, "qoder_usage_archive_v1.json")); err == nil {
+	if raw, err := os.ReadFile(filepath.Join(s.cacheDir, "qoder_usage_archive_v2.json")); err == nil {
 		var archived []spi.UsageEvent
 		if json.Unmarshal(raw, &archived) == nil {
 			s.archive = archived
@@ -106,10 +103,10 @@ func (s *UsageScanner) flushSnapshot(files map[string]fileEventsEntry, archive [
 		Version int                        `json:"version"`
 		Files   map[string]fileEventsEntry `json:"files"`
 	}{Version: usageCacheVersion, Files: files}); err == nil {
-		_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "qoder_events_cache_v1.json"), b, 0o600)
+		_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "qoder_events_cache_v2.json"), b, 0o600)
 	}
 	if b, err := json.Marshal(archive); err == nil {
-		_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "qoder_usage_archive_v1.json"), b, 0o600)
+		_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "qoder_usage_archive_v2.json"), b, 0o600)
 	}
 }
 
@@ -448,130 +445,4 @@ func scanLocalDBEventRow(rows *sql.Rows, channel string, sessProject map[string]
 		Kind: channel, Role: "ide", InputTokens: inTok, CacheReadTokens: cacheTok,
 		OutputTokens: outTok, ThinkingTokens: thinkTok, CacheHitPercent: hitPct, Status: "success",
 	}, true
-}
-
-func parseTokenInfo(m map[string]any) (uncachedIn, cacheRead, outTok, thinkTok int64) {
-	firstF := func(keys ...string) float64 {
-		for _, k := range keys {
-			if f, ok := hostenv.AnyFloat(m[k]); ok && f > 0 {
-				return f
-			}
-		}
-		return 0
-	}
-	p := int64(math.Max(0, firstF("prompt_tokens", "input_tokens", "inputTokens")))
-	c := int64(math.Max(0, firstF("cached_tokens", "cache_read_tokens", "cache_read_input_tokens", "cachedTokens")))
-	o := int64(math.Max(0, firstF("completion_tokens", "output_tokens", "outputTokens")))
-	t := int64(math.Max(0, firstF("reasoning_tokens", "thinking_tokens")))
-	_, isOpenAI := m["prompt_tokens"]
-	if isOpenAI && c > 0 && c <= p {
-		return p - c, c, o, t
-	}
-	return p, c, o, t
-}
-
-func parseModelInfo(raw string, tokObj map[string]any) string {
-	trimmed := strings.TrimSpace(raw)
-	if strings.HasPrefix(trimmed, "{") {
-		var obj map[string]any
-		if json.Unmarshal([]byte(trimmed), &obj) == nil && obj != nil {
-			if m := hostenv.FirstString(obj, "model", "model_name", "modelName", "name", "id"); m != "" {
-				return m
-			}
-		}
-	} else if trimmed != "" {
-		return trimmed
-	}
-	return hostenv.FirstString(tokObj, "model", "model_name", "modelName")
-}
-
-func parseCLIJSONL(path, channel string) ([]spi.UsageEvent, bool) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, false
-	}
-	defer f.Close()
-	convID := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	projName := filepath.Base(filepath.Dir(path))
-	reader := bufio.NewReaderSize(f, 64*1024)
-	var events []spi.UsageEvent
-	lineNo := 0
-	for {
-		line, rErr := readBoundedLine(reader, maxJSONLLineBytes)
-		if len(line) > 0 {
-			lineNo++
-			if ev, ok := parseCLIJSONLLine(line, channel, convID, projName, lineNo); ok {
-				events = append(events, ev)
-			}
-		}
-		if rErr != nil {
-			break
-		}
-	}
-	return events, true
-}
-
-func parseCLIJSONLLine(line []byte, channel, convID, projName string, lineNo int) (spi.UsageEvent, bool) {
-	trimmed := bytes.TrimSpace(line)
-	if len(trimmed) == 0 || trimmed[0] != '{' {
-		return spi.UsageEvent{}, false
-	}
-	var doc map[string]any
-	if json.Unmarshal(trimmed, &doc) != nil || doc == nil {
-		return spi.UsageEvent{}, false
-	}
-	u := extractUsageMap(doc)
-	if u == nil {
-		return spi.UsageEvent{}, false
-	}
-	inTok, cacheTok, outTok, thinkTok := parseTokenInfo(u)
-	if inTok == 0 && cacheTok == 0 && outTok == 0 {
-		return spi.UsageEvent{}, false
-	}
-	tsMs := hostenv.ParseTimestampMs(doc["timestamp"])
-	if tsMs <= 0 {
-		tsMs = hostenv.ParseTimestampMs(doc["gmt_create"])
-	}
-	if tsMs <= 0 {
-		tsMs = time.Now().UnixMilli()
-	}
-	modelName := spi.NonEmptyOr(hostenv.ExtractNestedString(doc, []string{"message", "model"}, []string{"model"}, []string{"model_name"}), "auto")
-	var hitPct *float64
-	if tot := inTok + cacheTok; tot > 0 {
-		v := math.Round((float64(cacheTok)/float64(tot)*100)*10) / 10
-		hitPct = &v
-	}
-	return spi.UsageEvent{
-		ID: fmt.Sprintf("qoder-cli:%s:%s:%d", channel, convID, lineNo), ConversationID: convID,
-		StepIndex: lineNo, ProjectName: projName, TimestampMs: tsMs, Model: modelName,
-		Kind: channel, Role: "cli", InputTokens: inTok, CacheReadTokens: cacheTok,
-		OutputTokens: outTok, ThinkingTokens: thinkTok, CacheHitPercent: hitPct, Status: "success",
-	}, true
-}
-
-func readBoundedLine(r *bufio.Reader, maxBytes int) ([]byte, error) {
-	var buf []byte
-	for {
-		frag, isPrefix, err := r.ReadLine()
-		if len(buf)+len(frag) <= maxBytes {
-			buf = append(buf, frag...)
-		}
-		if !isPrefix || err != nil {
-			return buf, err
-		}
-	}
-}
-
-func extractUsageMap(doc map[string]any) map[string]any {
-	for _, k := range []string{"usage", "token_info", "turnUsage"} {
-		if u, ok := doc[k].(map[string]any); ok {
-			return u
-		}
-	}
-	if msg, ok := doc["message"].(map[string]any); ok {
-		if u, ok := msg["usage"].(map[string]any); ok {
-			return u
-		}
-	}
-	return nil
 }

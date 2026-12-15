@@ -60,11 +60,18 @@ func TestCursorTokenNormalizeDPoPQuotaWalletAndSwitch(t *testing.T) {
 		t.Fatalf("unexpected legacy quota: %+v", q)
 	}
 
-	// 5. CSV usage parser
-	csvData := "Date,Kind,Model,Input (w/o Cache Write),Cache Read,Output Tokens,Cost\n2026-04-01T10:00:00Z,Included,claude-3-7-sonnet,1000,500,300,$0.12\n"
+	// 5. CSV & API usage parser: stable index-independent ID across sync shifts & API/CSV fallback + errored event status
+	csvData := "Date,Kind,Model,Input (w/o Cache Write),Cache Read,Output Tokens,Cost\n2026-04-01T10:00:00Z,Included,claude-3-7-sonnet,1000,500,300,$0.12\n2026-04-01T10:05:00Z,\"Errored, No Charge\",claude-3-7-sonnet,0,0,0,$0\n"
 	evs, ok := parseUsageCSVBytes([]byte(csvData), "cur_1", "dev@cursor.sh")
-	if !ok || len(evs) != 1 || evs[0].InputTokens != 1000 || evs[0].CacheReadTokens != 500 {
+	if !ok || len(evs) != 2 || evs[0].InputTokens != 1000 || evs[0].CacheReadTokens != 500 || evs[1].Status != "error" {
 		t.Fatalf("unexpected CSV parse result: ok=%v evs=%+v", ok, evs)
+	}
+	apiEvs := parseEventObjects([]map[string]any{
+		{"timestamp": "2026-04-01T10:10:00Z", "model": "claude-3-7-sonnet", "kind": "Included", "tokenUsage": map[string]any{"inputTokens": 200, "outputTokens": 50}},
+		{"timestamp": "2026-04-01T10:00:00Z", "model": "claude-3-7-sonnet", "kind": "Included", "tokenUsage": map[string]any{"inputTokens": 1000, "cacheReadTokens": 500, "outputTokens": 300}},
+	}, "cur_1", "dev@cursor.sh", 0)
+	if len(apiEvs) != 2 || apiEvs[1].ID != evs[0].ID {
+		t.Fatalf("expected identical stable ID across API shift & CSV fallback: api=%q csv=%q", apiEvs[1].ID, evs[0].ID)
 	}
 
 	// 6. Single-transaction state.vscdb switch + stale key deletion + reconcile

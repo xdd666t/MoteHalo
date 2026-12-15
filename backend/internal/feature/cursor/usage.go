@@ -52,15 +52,16 @@ type cursorUsageFetcher struct {
 func newCursorUsageFetcher(cacheDir string) *cursorUsageFetcher {
 	p := ""
 	if cacheDir != "" {
-		p = filepath.Join(cacheDir, "cursor_usage_archive_v1.json")
+		p = filepath.Join(cacheDir, "cursor_usage_archive_v2.json")
 	}
 	f := &cursorUsageFetcher{path: p, accounts: map[string]cloudAccountCache{}}
 	if p != "" {
 		if raw, err := os.ReadFile(p); err == nil {
 			var disk struct {
+				Version  int                          `json:"version"`
 				Accounts map[string]cloudAccountCache `json:"accounts"`
 			}
-			if json.Unmarshal(raw, &disk) == nil && disk.Accounts != nil {
+			if json.Unmarshal(raw, &disk) == nil && disk.Version == 2 && disk.Accounts != nil {
 				f.accounts = disk.Accounts
 			}
 		}
@@ -76,7 +77,7 @@ func (f *cursorUsageFetcher) saveLocked() {
 	if b, err := json.Marshal(struct {
 		Version  int                          `json:"version"`
 		Accounts map[string]cloudAccountCache `json:"accounts"`
-	}{Version: 1, Accounts: f.accounts}); err == nil {
+	}{Version: 2, Accounts: f.accounts}); err == nil {
 		_ = persistence.AtomicWriteFile(f.path, b, 0o600)
 	}
 }
@@ -360,8 +361,29 @@ func extractEventObjects(doc map[string]any) []map[string]any {
 	return nil
 }
 
+func stableCursorEventID(accID, explicitID string, tsMs int64, modelName string, inTok, cacheRead, outTok int64, occ map[string]int) string {
+	if trimmed := strings.TrimSpace(explicitID); trimmed != "" {
+		return fmt.Sprintf("cursor:%s:id:%s", accID, trimmed)
+	}
+	base := fmt.Sprintf("cursor:%s:%d:%s:%d:%d:%d", accID, tsMs, strings.ToLower(strings.TrimSpace(modelName)), inTok, cacheRead, outTok)
+	occ[base]++
+	if occ[base] == 1 {
+		return base
+	}
+	return fmt.Sprintf("%s#%d", base, occ[base])
+}
+
+func cursorEventStatus(kind string) (string, string) {
+	low := strings.ToLower(strings.TrimSpace(kind))
+	if strings.Contains(low, "error") || strings.Contains(low, "failed") {
+		return "error", strings.TrimSpace(kind)
+	}
+	return "success", ""
+}
+
 func parseEventObjects(items []map[string]any, accID, acctKey string, fallbackMs int64) []spi.UsageEvent {
 	out := make([]spi.UsageEvent, 0, len(items))
+	occ := make(map[string]int, len(items))
 	for i, m := range items {
 		tsMs := hostenv.ParseTimestampMs(m["timestamp"])
 		if tsMs <= 0 {
@@ -403,7 +425,9 @@ func parseEventObjects(items []map[string]any, accID, acctKey string, fallbackMs
 				costPtr = &usd
 			}
 		}
-		if inTok == 0 && cacheRead == 0 && outTok == 0 && costPtr == nil {
+		kind := hostenv.FirstString(m, "kind", "billingKind")
+		status, errMsg := cursorEventStatus(kind)
+		if inTok == 0 && cacheRead == 0 && outTok == 0 && costPtr == nil && status != "error" {
 			continue
 		}
 		var hitPct *float64
@@ -411,11 +435,12 @@ func parseEventObjects(items []map[string]any, accID, acctKey string, fallbackMs
 			v := math.Round((float64(cacheRead)/float64(tot)*100)*10) / 10
 			hitPct = &v
 		}
+		explicitID := hostenv.FirstString(m, "id", "eventId", "requestId", "uuid", "billingItemId")
 		out = append(out, spi.UsageEvent{
-			ID: fmt.Sprintf("cursor:%s:%d:%s:%d:%d", accID, tsMs, modelName, outTok, i),
+			ID: stableCursorEventID(accID, explicitID, tsMs, modelName, inTok, cacheRead, outTok, occ),
 			ConversationID: "cursor:" + accID, StepIndex: i + 1, TimestampMs: tsMs,
-			Model: modelName, Kind: hostenv.FirstString(m, "kind", "billingKind"), AccountEmail: acctKey,
-			InputTokens: inTok, CacheReadTokens: cacheRead, OutputTokens: outTok, CacheHitPercent: hitPct, CostUsd: costPtr, Status: "success",
+			Model: modelName, Kind: kind, AccountEmail: acctKey,
+			InputTokens: inTok, CacheReadTokens: cacheRead, OutputTokens: outTok, CacheHitPercent: hitPct, CostUsd: costPtr, Status: status, Error: errMsg,
 		})
 	}
 	return out
@@ -465,6 +490,7 @@ func parseUsageCSVBytes(raw []byte, accID, acctKey string) ([]spi.UsageEvent, bo
 		return 0
 	}
 	var out []spi.UsageEvent
+	occ := make(map[string]int, len(rows))
 	for idx, row := range rows[1:] {
 		tsMs := hostenv.ParseTimestampMs(cell(row, dateCol))
 		if tsMs <= 0 {
@@ -477,7 +503,9 @@ func parseUsageCSVBytes(raw []byte, accID, acctKey string) ([]spi.UsageEvent, bo
 		if v, err := strconv.ParseFloat(strings.TrimPrefix(cell(row, costCol), "$"), 64); err == nil && v > 0 {
 			costPtr = &v
 		}
-		if inTok == 0 && cacheRead == 0 && outTok == 0 && costPtr == nil {
+		kind := cell(row, kindCol)
+		status, errMsg := cursorEventStatus(kind)
+		if inTok == 0 && cacheRead == 0 && outTok == 0 && costPtr == nil && status != "error" {
 			continue
 		}
 		var hitPct *float64
@@ -486,10 +514,10 @@ func parseUsageCSVBytes(raw []byte, accID, acctKey string) ([]spi.UsageEvent, bo
 			hitPct = &v
 		}
 		out = append(out, spi.UsageEvent{
-			ID: fmt.Sprintf("cursor-csv:%s:%d:%s:%d:%d", accID, tsMs, modelName, outTok, idx),
+			ID: stableCursorEventID(accID, "", tsMs, modelName, inTok, cacheRead, outTok, occ),
 			ConversationID: "cursor:" + accID, StepIndex: idx + 1, TimestampMs: tsMs,
-			Model: modelName, Kind: cell(row, kindCol), AccountEmail: acctKey,
-			InputTokens: inTok, CacheReadTokens: cacheRead, OutputTokens: outTok, CacheHitPercent: hitPct, CostUsd: costPtr, Status: "success",
+			Model: modelName, Kind: kind, AccountEmail: acctKey,
+			InputTokens: inTok, CacheReadTokens: cacheRead, OutputTokens: outTok, CacheHitPercent: hitPct, CostUsd: costPtr, Status: status, Error: errMsg,
 		})
 	}
 	return out, true
