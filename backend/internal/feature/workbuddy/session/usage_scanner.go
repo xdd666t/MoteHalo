@@ -307,6 +307,38 @@ func (s *UsageScanner) flushCacheSnap(snap map[string]wbFileCacheEntry) {
 	}
 }
 
+func DefaultUsageCapabilities() spi.UsageCapabilities {
+	return spi.UsageCapabilities{
+		Platform: codec.PlatformID, Mode: "token_full", SourceKind: "local", SourceLabel: "WorkBuddy 本地 JSONL 与限频日志",
+		HasCacheMetrics: true, HasLatencyMetrics: true, HasErrorEvents: true, HasBucketPrediction: true,
+		HasPricingTable: true, CanManualSync: true,
+		DataSourceHint: "只读增量解析 ~/.workbuddy/projects/**/*.jsonl（含隔离多开实例）与严格 HTTP 429 API 限频日志",
+	}
+}
+
+func DefaultSourceDirs(home, appData string) (jsonlDirs, logDirs []string) {
+	return []string{
+			filepath.Join(home, ".workbuddy", "projects"),
+			filepath.Join(home, ".workbuddy-ai", "projects"),
+		}, []string{
+			filepath.Join(home, ".workbuddy", "logs"),
+			filepath.Join(home, ".workbuddy-ai", "logs"),
+			filepath.Join(appData, "WorkBuddy", "logs"),
+			filepath.Join(appData, "WorkBuddy AI", "logs"),
+		}
+}
+
+func DefaultPricingRates() []spi.PricingRate {
+	return []spi.PricingRate{
+		{Model: "deepseek-v4.1-flash", Input: 0.25, Cache: 0.025, Output: 1.00, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "hy4-flash-free", Input: 0, Cache: 0, Output: 0, Source: "workbuddy-free", VerifiedAt: "2026-12-15"},
+		{Model: "hy4-flash", Input: 0.10, Cache: 0.01, Output: 0.40, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "hunyuan-2.0", Input: 0.30, Cache: 0.03, Output: 1.20, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "kimi-k2.5", Input: 0.60, Cache: 0.10, Output: 2.50, Source: "reference", VerifiedAt: "2026-12-15"},
+		{Model: "minimax-m2.5", Input: 0.30, Cache: 0.03, Output: 1.20, Source: "reference", VerifiedAt: "2026-12-15"},
+	}
+}
+
 func PriorBudgetUsd(planBadge string) float64 {
 	p := strings.ToUpper(strings.TrimSpace(planBadge))
 	switch {

@@ -92,8 +92,6 @@ func (l *kiroCreditsLedger) Observe(accountID, accountLabel string, q *Quota, no
 		if delta == 0 && nowMs-last.TimestampMs < kiroLedgerMinRecordGapMs {
 			return
 		}
-	} else if usedTotal > 0 {
-		delta = math.Round(usedTotal*100) / 100
 	}
 
 	entry := spi.CreditsDeltaEntry{

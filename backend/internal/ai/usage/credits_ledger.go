@@ -237,6 +237,42 @@ func (l *CreditsLedger) Query(accountFilter string, startMs, endMs int64) []spi.
 	return out
 }
 
+// EnsureBaseline 在该账号尚未建立积分账本锚点时惰性写入初始快照（Delta=0），避免首次刷新前的历史存量被误算为当期消耗。
+func (l *CreditsLedger) EnsureBaseline(in CreditSnapshotInput, nowMs int64) bool {
+	accID := strings.TrimSpace(in.AccountID)
+	accKey := strings.ToLower(strings.TrimSpace(in.AccountKey))
+	if l == nil || (accID == "" && accKey == "") || in.CreditsTotal <= 0 {
+		return false
+	}
+	l.mu.RLock()
+	for i := len(l.entries) - 1; i >= 0; i-- {
+		if (accID != "" && l.entries[i].AccountID == accID) || (accKey != "" && strings.EqualFold(l.entries[i].AccountKey, accKey)) {
+			l.mu.RUnlock()
+			return false
+		}
+	}
+	l.mu.RUnlock()
+	l.Observe(in, nowMs)
+	return true
+}
+
+// WindowStats 返回指定账号在 [startMs, endMs] 内观测到的真实扣减总量与最早快照锚点时间。
+func (l *CreditsLedger) WindowStats(accountFilter string, startMs, endMs int64) (sumDelta float64, firstTs int64, hasEntries bool) {
+	entries := l.Query(accountFilter, startMs, endMs)
+	if len(entries) == 0 {
+		return 0, 0, false
+	}
+	for _, e := range entries {
+		if e.DeltaCredits > 0 {
+			sumDelta += e.DeltaCredits
+		}
+		if firstTs == 0 || e.TimestampMs < firstTs {
+			firstTs = e.TimestampMs
+		}
+	}
+	return round2(sumDelta), firstTs, true
+}
+
 // SumDelta 汇总指定账号在 [startMs, endMs] 区间内记录到的真实积分扣减总量。
 func (l *CreditsLedger) SumDelta(accountFilter string, startMs, endMs int64) (float64, bool) {
 	entries := l.Query(accountFilter, startMs, endMs)

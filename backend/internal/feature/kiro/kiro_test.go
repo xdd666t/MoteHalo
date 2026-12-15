@@ -128,12 +128,12 @@ func TestKiroHashQuotaSwitchWritebackAndLedger(t *testing.T) {
 	plug.ledger.Observe(acc.ID, acc.Identity, &Quota{HasCredits: true, CreditsTotal: 500, CreditsUsed: 100, CreditsRemaining: 400, RemainingPercent: 80}, now-24*3600*1000)
 	plug.ledger.Observe(acc.ID, acc.Identity, &Quota{HasCredits: true, CreditsTotal: 500, CreditsUsed: 140, CreditsRemaining: 360, RemainingPercent: 72}, now)
 	entries := plug.CreditsLedger(ctx, acc.ID)
-	if len(entries) != 2 || entries[0].DeltaCredits != 40 {
-		t.Fatalf("unexpected ledger entries: %+v", entries)
+	if len(entries) != 2 || entries[0].DeltaCredits != 40 || entries[1].DeltaCredits != 0 {
+		t.Fatalf("unexpected ledger entries (baseline must be Delta=0, next=40): %+v", entries)
 	}
 	burn, days, ok := plug.ledger.BurnStats(acc.ID, &Quota{HasCredits: true, CreditsTotal: 500, CreditsUsed: 140, CreditsRemaining: 360}, now)
-	if !ok || burn <= 0 || days <= 0 {
-		t.Fatalf("expected positive burn stats, got burn=%v days=%v ok=%v", burn, days, ok)
+	if !ok || burn != 40 || days != 9 {
+		t.Fatalf("expected exact burn=40 days=9 (without inflating baseline 100), got burn=%v days=%v ok=%v", burn, days, ok)
 	}
 
 	san := plug.SanitizeExportAccount(spi.PortableAccount{

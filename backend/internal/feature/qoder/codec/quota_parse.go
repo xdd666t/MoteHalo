@@ -191,3 +191,49 @@ func applyResolvedQuotaFields(resolved map[string]any, q *Quota) {
 	q.UpgradeURL = hostenv.FirstString(resolved, "upgradeUrl")
 	q.AddCreditsURL = hostenv.FirstString(resolved, "addCreditsUrl", "add_credits_url", "topUpUrl")
 }
+
+func BucketRemain(b QuotaBucket) float64 {
+	if !b.Present {
+		return 0
+	}
+	if b.Remaining > 0 {
+		return b.Remaining
+	}
+	if b.Total > 0 {
+		return math.Max(0, b.Total-b.Used)
+	}
+	return 0
+}
+
+// ResolveCycleCredits 计算 Qoder 本轮精确积分消耗、有效总池与剩余比例，并隔离永久赠送池及历史加量包残留。
+func ResolveCycleCredits(q *Quota, ledgerDelta float64, ledgerFirstTs int64, hasLedger, hasLocal bool, firstLocalMs, nowMs int64) (usedCr, totCr, remFrac, rawUsed, rawTot float64) {
+	remFrac = 1.0
+	if q == nil {
+		return
+	}
+	if q.HasUsage {
+		remFrac = math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0))
+	}
+	hasUser := q.UserQuota.Present && q.UserQuota.Total > 0
+	hasAddOn := q.AddOnQuota.Present && (q.AddOnQuota.Total > 0 || q.AddOnQuota.Remaining > 0)
+	if !hasUser && !hasAddOn {
+		return
+	}
+	leftCr := BucketRemain(q.UserQuota) + BucketRemain(q.AddOnQuota)
+	userUsed, addOnUsed := math.Max(0, q.UserQuota.Used), math.Max(0, q.AddOnQuota.Used)
+	rawUsed, rawTot = userUsed+addOnUsed, leftCr+userUsed+addOnUsed
+	if q.ExpiresAt > nowMs {
+		usedCr = math.Max(userUsed, ledgerDelta)
+	} else if !hasLocal {
+		usedCr = ledgerDelta
+	} else if hasLedger && (firstLocalMs == 0 || ledgerFirstTs <= firstLocalMs) {
+		usedCr = ledgerDelta
+	} else {
+		usedCr = math.Max(userUsed, ledgerDelta)
+	}
+	totCr = math.Max(0, leftCr+usedCr)
+	if totCr > 0 {
+		remFrac = math.Max(0, math.Min(1, leftCr/totCr))
+	}
+	return usedCr, totCr, remFrac, rawUsed, rawTot
+}

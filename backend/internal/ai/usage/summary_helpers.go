@@ -23,6 +23,7 @@ type WindowAggregateStats struct {
 	OutputTokens    int64
 	CostUsd         float64
 	UnpricedCount   int
+	FirstEventMs    int64
 	CacheHitPercent *float64
 	CacheSavingsUsd float64
 }
@@ -77,6 +78,9 @@ func AggregateEventsForAccount(
 		}
 		if ev.TimestampMs <= 0 || ev.TimestampMs < startMs || ev.TimestampMs > endMs {
 			continue
+		}
+		if st.FirstEventMs == 0 || ev.TimestampMs < st.FirstEventMs {
+			st.FirstEventMs = ev.TimestampMs
 		}
 		st.RequestCount++
 		switch ev.Status {

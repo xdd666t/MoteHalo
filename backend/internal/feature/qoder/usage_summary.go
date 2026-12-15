@@ -12,6 +12,7 @@ import (
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
+	"mote/backend/internal/feature/qoder/codec"
 )
 
 func qoderPriorBudgetUsd(planTag string) float64 {
@@ -45,22 +46,32 @@ func qoderBucketInput(ch, key, tier, pricingMode string, remFrac, usedCr, totCr 
 	}
 }
 
+func qoderResolveCycleCredits(q *Quota, ledger *usage.CreditsLedger, key string, win usage.DateWindow, st usage.WindowAggregateStats, nowMs int64) (usedCr, totCr, remFrac, rawUsed, rawTot float64, hasLedger bool) {
+	var ledgerDelta float64
+	var ledgerFirstTs int64
+	if ledger != nil {
+		ledgerDelta, ledgerFirstTs, hasLedger = ledger.WindowStats(key, win.StartMs, nowMs)
+	}
+	usedCr, totCr, remFrac, rawUsed, rawTot = codec.ResolveCycleCredits(q, ledgerDelta, ledgerFirstTs, hasLedger, st.RequestCount > 0 || st.CostUsd > 0, st.FirstEventMs, nowMs)
+	return usedCr, totCr, remFrac, rawUsed, rawTot, hasLedger
+}
+
 func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
 	key, pl, q := p.UsageAccountKey(acc), decodePayload(acc), decodeQuota(acc)
-	tier, remFrac := spi.NonEmptyOr(pl.PlanType, "FREE"), 1.0
-	var usedCr, totCr float64
+	tier := spi.NonEmptyOr(pl.PlanType, "FREE")
 	var resetMs int64
 	if q != nil {
 		tier, resetMs = spi.NonEmptyOr(q.PlanTag, tier), q.ExpiresAt
-		if q.HasUsage {
-			remFrac = math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0))
-		}
-		if q.UserQuota.Present && q.UserQuota.Total > 0 {
-			usedCr, totCr = q.UserQuota.Used, q.UserQuota.Total
-		}
 	}
 	win := usage.ResolveResetWindow(resetMs, usage.DefaultMonthSpanMs, nowMs, q != nil && q.RemainingPercent >= 100, acc.LastRefreshedAt)
 	st := usage.AggregateEventsForAccount(events, key, win.StartMs, nowMs, rates, pricingMode, nil)
+	usedCr, totCr, remFrac, rawUsed, rawTot, hasLedger := qoderResolveCycleCredits(q, p.ledger, key, win, st, nowMs)
+	if p.ledger != nil && !hasLedger && rawTot > 0 {
+		p.ledger.EnsureBaseline(usage.CreditSnapshotInput{
+			Platform: PlatformID, AccountID: acc.ID, AccountKey: key, AccountLabel: spi.NonEmptyOr(acc.Identity, pl.DisplayName),
+			CreditsUsed: rawUsed, CreditsTotal: rawTot, RemainingPercent: int(math.Round(remFrac * 100)), ResetAtMs: resetMs,
+		}, nowMs)
+	}
 	sum := spi.AccountUsageSummary{
 		AccountID: acc.ID, AccountKey: key, Email: spi.NonEmptyOr(acc.Identity, pl.DisplayName),
 		Tier: strings.ToUpper(tier), WindowStatus: win.Status, WindowStartMs: win.StartMs, WindowResetMs: win.ResetMs,
@@ -72,7 +83,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 	}
 	if p.calibrator != nil {
 		in := qoderBucketInput(pl.Channel, key, tier, pricingMode, remFrac, usedCr, totCr, resetMs)
-		if totCr > 0 && st.CostUsd > 0 && st.RequestCount >= 6 && st.UnpricedCount == 0 {
+		if totCr > 0 && usedCr > 0 && st.CostUsd > 0 && st.RequestCount >= 6 && st.UnpricedCount == 0 {
 			p.calibrator.EnsureCreditRateSeeded(in, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
 		}
 		est := p.calibrator.EstimateOnly(in, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
@@ -110,28 +121,25 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 		return
 	}
 	nowMs, pl, key := time.Now().UnixMilli(), decodePayload(acc), p.UsageAccountKey(acc)
-	var usedCr, totCr float64
-	if q.UserQuota.Present && q.UserQuota.Total > 0 {
-		usedCr, totCr = q.UserQuota.Used, q.UserQuota.Total
-		if p.ledger != nil {
-			p.ledger.Observe(usage.CreditSnapshotInput{
-				Platform: PlatformID, AccountID: acc.ID, AccountKey: key, AccountLabel: spi.NonEmptyOr(acc.Identity, pl.DisplayName),
-				CreditsUsed: usedCr, CreditsTotal: totCr, RemainingPercent: q.RemainingPercent, ResetAtMs: q.ExpiresAt,
-			}, nowMs)
-		}
+	win := usage.ResolveResetWindow(q.ExpiresAt, usage.DefaultMonthSpanMs, nowMs, q.RemainingPercent >= 100, acc.LastRefreshedAt)
+	_, _, initRemFrac, rawUsed, rawTot, _ := qoderResolveCycleCredits(q, nil, key, win, usage.WindowAggregateStats{}, nowMs)
+	if rawTot > 0 && p.ledger != nil {
+		p.ledger.Observe(usage.CreditSnapshotInput{
+			Platform: PlatformID, AccountID: acc.ID, AccountKey: key, AccountLabel: spi.NonEmptyOr(acc.Identity, pl.DisplayName),
+			CreditsUsed: rawUsed, CreditsTotal: rawTot, RemainingPercent: int(math.Round(initRemFrac * 100)), ResetAtMs: q.ExpiresAt,
+		}, nowMs)
 	}
 	if p.calibrator == nil || p.scanner == nil {
 		return
 	}
 	res, _ := p.ScanOrFetchEvents(ctx, spi.UsageScanReq{})
-	win := usage.ResolveResetWindow(q.ExpiresAt, usage.DefaultMonthSpanMs, nowMs, q.RemainingPercent >= 100, acc.LastRefreshedAt)
 	pricingMode := "standard"
 	if p.svc.Store != nil {
 		pricingMode = spi.ResolvePlatformPricingMode(p.svc.Store.GetGlobalSettings(ctx), PlatformID)
 	}
 	st := usage.AggregateEventsForAccount(res.Events, key, win.StartMs, nowMs, p.PricingRates(), pricingMode, nil)
 	tier := spi.NonEmptyOr(q.PlanTag, spi.NonEmptyOr(pl.PlanType, "FREE"))
-	remFrac := math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0))
+	usedCr, totCr, remFrac, _, _, _ := qoderResolveCycleCredits(q, p.ledger, key, win, st, nowMs)
 	p.calibrator.ObserveAndEstimate(qoderBucketInput(pl.Channel, key, tier, pricingMode, remFrac, usedCr, totCr, q.ExpiresAt), st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
 }
 
@@ -213,11 +221,9 @@ func (p *Plugin) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAcc
 		pl := decodePayload(acc)
 		key := p.UsageAccountKey(acc)
 		tier := spi.NonEmptyOr(q.PlanTag, spi.NonEmptyOr(pl.PlanType, "FREE"))
-		var usedCr, totCr float64
-		if q.UserQuota.Present && q.UserQuota.Total > 0 {
-			usedCr, totCr = q.UserQuota.Used, q.UserQuota.Total
-		}
-		remFrac := math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0))
+		win := usage.ResolveResetWindow(q.ExpiresAt, usage.DefaultMonthSpanMs, nowMs, q.RemainingPercent >= 100, acc.LastRefreshedAt)
+		curSt := usage.AggregateEventsForAccount(events, key, win.StartMs, nowMs, rates, pricingMode, nil)
+		usedCr, totCr, remFrac, _, _, _ := qoderResolveCycleCredits(q, p.ledger, key, win, curSt, nowMs)
 		in := qoderBucketInput(pl.Channel, key, tier, pricingMode, remFrac, usedCr, totCr, q.ExpiresAt)
 		est := p.calibrator.ReevaluateCycleCheckpoints(in, func(sMs, eMs int64) (float64, int64, int, int) {
 			st := usage.AggregateEventsForAccount(events, key, sMs, eMs, rates, pricingMode, nil)

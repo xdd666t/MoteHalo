@@ -67,6 +67,9 @@ func (c *QuotaCalibrator) computeEstimateLocked(
 	hasRemoteGap := remoteGapLocked ||
 		(!hasFullStart && len(pts) > 0 && pts[0].Fraction < 0.995 && pts[0].ObservedRequests == 0 && syncedOtherUsd <= 0) ||
 		(startedRemotely && syncedOtherUsd <= 0 && delta >= 0.01)
+	if delta < 0.01 && cur.ObservedRequests == 0 {
+		hasRemoteGap = false
+	}
 
 	var cleanSegs []cleanCalibSeg
 	var gapSegs []GapSegment

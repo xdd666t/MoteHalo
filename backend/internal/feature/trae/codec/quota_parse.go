@@ -218,7 +218,7 @@ func applyCreditsQuotaPacks(q *Quota, packs []map[string]any, isCN bool) {
 			limit += capVal
 			rem += math.Max(capVal-spent, 0)
 		}
-		if hasCap && capVal != 0 {
+		if hasCap && capVal > 0 {
 			used += spent
 		}
 	}
