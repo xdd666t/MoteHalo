@@ -57,7 +57,10 @@ func TestWorkBuddyEncryptedSwitchAndCreditsAndScanner(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
-	res, err := rt.SwitchAccount(ctx, PlatformID, acc.ID, spi.SwitchOptions{})
+	res, err := rt.SwitchAccount(ctx, PlatformID, acc.ID, spi.SwitchOptions{AutoIdleWriteOnly: true})
+	if err == nil && !res.CredentialsVerified {
+		t.Fatal("missing credential verification")
+	}
 	if err != nil || res.AccountID != acc.ID {
 		t.Fatalf("SwitchAccount failed: res=%+v err=%v", res, err)
 	}
@@ -175,7 +178,10 @@ func TestWorkBuddyInternationalPartitionIsolationAndSwitch(t *testing.T) {
 	}
 
 	// International account switch writes to workbuddy-desktop-ai.info without touching workbuddy-desktop.info.
-	res, err := rt.SwitchAccount(ctx, PlatformID, glAcc.ID, spi.SwitchOptions{})
+	res, err := rt.SwitchAccount(ctx, PlatformID, glAcc.ID, spi.SwitchOptions{AutoIdleWriteOnly: true})
+	if err == nil && !res.CredentialsVerified {
+		t.Fatal("missing credential verification")
+	}
 	if err != nil || filepath.Base(res.WrittenTarget) != wbAIAuthFile {
 		t.Fatalf("SwitchAccount Global failed: res=%+v err=%v", res, err)
 	}

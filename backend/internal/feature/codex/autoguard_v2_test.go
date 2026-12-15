@@ -2,6 +2,7 @@ package codex
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -170,7 +171,26 @@ func TestCodexLocalActivitySniffsTurnBoundaryAndRateLimit(t *testing.T) {
 	if proto.RawMatchesAccount(raw, oldAcc, proto.Payload{AccountID: "acct_old"}, proto.Credentials{}) {
 		t.Fatalf("expected RawMatchesAccount to reject mismatched AccountID even with same email")
 	}
-	if !proto.RawMatchesAccount(raw, oldAcc, proto.Payload{AccountID: "acct_new"}, proto.Credentials{}) {
-		t.Fatalf("expected RawMatchesAccount to match exact AccountID")
+	if proto.RawMatchesAccount(raw, oldAcc, proto.Payload{AccountID: "acct_new"}, proto.Credentials{}) {
+		t.Fatal("shared workspace alone cannot prove member identity")
+	}
+	if !proto.RawMatchesAccount(raw, oldAcc, proto.Payload{AccountID: "acct_new"}, proto.Credentials{AccessToken: "tok"}) {
+		t.Fatal("expected matching credentials and workspace")
+	}
+}
+
+func TestSwitchRequiresPermanentAuthEvidence(t *testing.T) {
+	p := New()
+	for _, tc := range []struct {
+		code      int
+		msg       string
+		permanent bool
+	}{
+		{401, "HTTP 401", false}, {429, "HTTP 429", false}, {0, "context deadline exceeded", false}, {401, "token_revoked", true},
+	} {
+		mut := p.handleUsageFetchFailure(context.Background(), &refreshFlowState{}, tc.code, 0, errors.New(tc.msg))
+		if mut.QuotaError == nil || (mut.RequiresReauth != nil && *mut.RequiresReauth) != tc.permanent {
+			t.Errorf("wrong classification for %q", tc.msg)
+		}
 	}
 }

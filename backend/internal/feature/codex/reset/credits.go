@@ -241,7 +241,7 @@ func (e *Engine) resetIdentity(acc spi.StoredAccount, pl proto.Payload) (proto.I
 	}
 	ident := proto.ExtractIdentity(creds.IDToken, creds.AccessToken)
 	accountID := spi.NonEmptyOr(pl.AccountID, ident.AccountID)
-	if accountID == "" || identityMismatch(ident.AccountID, pl.AccountID) || identityMismatch(ident.UserID, pl.UserID) {
+	if accountID == "" || identityMismatch(ident.AccountID, pl.AccountID) || proto.UserIDsConflict(ident.UserID, pl.UserID) || proto.CheckCredentialIdentityMismatch(acc, pl, creds) != "" {
 		return proto.Identity{}, "", errors.New("无法确认账号身份，已停止操作")
 	}
 	return proto.Identity{AccountID: accountID, UserID: spi.NonEmptyOr(pl.UserID, ident.UserID)}, creds.AccessToken, nil
@@ -413,7 +413,7 @@ func (e *Engine) requestResetCreditTimes(ctx context.Context, acc spi.StoredAcco
 	}
 	if err != nil || len(body) > limit || json.Unmarshal(body, &payload) != nil ||
 		payload.AvailableCount == nil || *payload.AvailableCount < 0 ||
-		identityMismatch(payload.AccountID, accountID) || identityMismatch(payload.UserID, userID) {
+		identityMismatch(payload.AccountID, accountID) || proto.UserIDsConflict(payload.UserID, userID) {
 		return empty, 0, errors.New("无法核实该账号的重置明细")
 	}
 	count, credits := payload.Available()

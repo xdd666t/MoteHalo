@@ -248,3 +248,25 @@ func (r *Repository) FinishWakeupTask(ctx context.Context, t spi.WakeupTask) err
 	}
 	return err
 }
+
+// LocalSwitchGuards 不进入平台设置、跨机同步或导出的账号数据。
+func (r *Repository) LocalSwitchGuards(ctx context.Context) (map[string]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT platform,state FROM ai_local_switch_guard`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var p, s string
+		if err := rows.Scan(&p, &s); err != nil {
+			return nil, err
+		}
+		out[p] = s
+	}
+	return out, rows.Err()
+}
+func (r *Repository) SaveLocalSwitchGuard(ctx context.Context, plat, state string) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO ai_local_switch_guard(platform,state) VALUES(?,?) ON CONFLICT(platform) DO UPDATE SET state=excluded.state`, plat, state)
+	return err
+}

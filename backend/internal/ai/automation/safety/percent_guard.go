@@ -53,11 +53,12 @@ func InspectPercentGuardAt(cfg spi.PercentAutoSwitchConfig, accs []spi.StoredAcc
 	ranked := spi.RankAutoGuardCandidates(cfg.SelectionStrategy, cands, nowMs)
 	insp.RankedCandidates = buildPercentCandidateViews(cfg.SelectionStrategy, ranked, metaByID, nowMs)
 
-	if !cfg.AutoSwitchEnabled || act.idx < 0 || len(ranked) == 0 {
+	if !cfg.AutoSwitchEnabled || act.idx < 0 {
 		return insp
 	}
 	reason, urgent, shouldTrigger := resolvePercentSwitchTrigger(cfg, projs[act.idx], act, threshold, nowMs)
-	if !shouldTrigger {
+	insp.ActiveHealthy = !shouldTrigger && (projs[act.idx].Unlimited || projs[act.idx].RemainingPct != nil)
+	if !shouldTrigger || len(ranked) == 0 {
 		return insp
 	}
 	insp.Decision = buildPercentSwitchDecision(cfg, execMode, ranked, reason, urgent, act.abnormal)
@@ -84,7 +85,7 @@ func resolvePercentGuardActive(accs []spi.StoredAccount, projs []spi.AccountProj
 	}
 	cur := projs[act.idx]
 	act.part = strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(cur.PartitionKey, accs[act.idx].PartitionKey)))
-	act.abnormal, act.brokenReason = spi.IsActiveAccountBroken(accs[act.idx], cur)
+	act.abnormal, act.brokenReason = spi.IsActiveAccountBroken(accs[act.idx])
 	act.remainPtr = cur.RemainingPct
 	return act
 }

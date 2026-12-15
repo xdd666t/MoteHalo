@@ -41,17 +41,20 @@ func (e *Engine) InspectAutoGuard(ctx context.Context, accs []spi.StoredAccount,
 		TriggerHint:       fmt.Sprintf("5h ≤ %d%% · 7d ≤ %d%%", cfg.PrimaryThreshold, cfg.SecondaryThreshold),
 	}
 
-	cur, curProj := e.findActiveAccount(accs, activeID, nowMs)
+	cur := findActiveAccount(accs, activeID)
 	cands, metaByID, skipped := e.collectAutoGuardCandidates(accs, activeID, cfg, nowMs)
 	insp.Skipped = skipped
 	ranked := spi.RankAutoGuardCandidates(cfg.SelectionStrategy, cands, nowMs)
 	insp.RankedCandidates = buildRankedCandidateViews(ranked, metaByID, cfg.SelectionStrategy, nowMs)
 
-	if !cfg.AutoSwitchEnabled || cur == nil || len(ranked) == 0 || proto.DecodePayload(*cur).AuthMode == "apikey" {
+	if !cfg.AutoSwitchEnabled || cur == nil || proto.DecodePayload(*cur).AuthMode == "apikey" {
 		return insp
 	}
-	reason, urgent, activeAbnormal := resolveAutoGuardTrigger(*cur, curProj, cfg, nowMs)
-	if reason == "" {
+	reason, urgent, activeAbnormal := resolveAutoGuardTrigger(*cur, cfg, nowMs)
+	if q := proto.DecodeQuota(*cur); q != nil {
+		insp.ActiveHealthy = reason == "" && (q.HourlyPresent || q.WeeklyPresent)
+	}
+	if reason == "" || len(ranked) == 0 {
 		return insp
 	}
 	insp.Decision = spi.AutoSwitchDecision{
@@ -73,13 +76,13 @@ func (e *Engine) InspectAutoGuard(ctx context.Context, accs []spi.StoredAccount,
 	return insp
 }
 
-func (e *Engine) findActiveAccount(accs []spi.StoredAccount, activeID string, nowMs int64) (*spi.StoredAccount, spi.AccountProjection) {
+func findActiveAccount(accs []spi.StoredAccount, activeID string) *spi.StoredAccount {
 	for i := range accs {
 		if accs[i].ID == activeID {
-			return &accs[i], e.deps.ProjectAccount(accs[i], nowMs)
+			return &accs[i]
 		}
 	}
-	return nil, spi.AccountProjection{}
+	return nil
 }
 
 func (e *Engine) collectAutoGuardCandidates(
@@ -225,8 +228,8 @@ func buildRankedCandidateViews(ranked []string, metaByID map[string]autoGuardCan
 	return views
 }
 
-func resolveAutoGuardTrigger(cur spi.StoredAccount, curProj spi.AccountProjection, cfg proto.AutoSwitchConfig, nowMs int64) (reason string, urgent, activeAbnormal bool) {
-	if broken, brokenMsg := spi.IsActiveAccountBroken(cur, curProj); broken {
+func resolveAutoGuardTrigger(cur spi.StoredAccount, cfg proto.AutoSwitchConfig, nowMs int64) (reason string, urgent, activeAbnormal bool) {
+	if broken, brokenMsg := spi.IsActiveAccountBroken(cur); broken {
 		return brokenMsg, true, true
 	}
 	qCur := proto.DecodeQuota(cur)

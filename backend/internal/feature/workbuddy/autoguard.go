@@ -26,16 +26,15 @@ type wbActiveGuardState struct {
 	brokenReason   string
 }
 
-func (p *Plugin) resolveActiveGuardState(accs []spi.StoredAccount, activeID string, nowMs int64) wbActiveGuardState {
+func resolveActiveGuardState(accs []spi.StoredAccount, activeID string) wbActiveGuardState {
 	var st wbActiveGuardState
 	for i := range accs {
 		if accs[i].ID != activeID {
 			continue
 		}
 		st.cur = &accs[i]
-		curProj := p.ProjectAccount(accs[i], nowMs)
 		st.curPart = decodePayload(accs[i]).Partition
-		if broken, msg := spi.IsActiveAccountBroken(accs[i], curProj); broken {
+		if broken, msg := spi.IsActiveAccountBroken(accs[i]); broken {
 			st.activeAbnormal, st.brokenReason = true, msg
 		}
 		if q := decodeQuota(accs[i]); q != nil {
@@ -100,7 +99,7 @@ func (p *Plugin) InspectAutoGuard(ctx context.Context, accs []spi.StoredAccount,
 		SelectionStrategy: spi.NormalizeAutoSwitchSelectionStrategy(cfg.SelectionStrategy),
 		TriggerHint:       fmt.Sprintf("剩余积分 ≤ %s", hostenv.FormatCompactCredits(cfg.CreditLeftThreshold)),
 	}
-	st := p.resolveActiveGuardState(accs, activeID, nowMs)
+	st := resolveActiveGuardState(accs, activeID)
 	minCand := spi.ClampMinCandidateRemaining(cfg.MinCandidateRemaining)
 	cands := make([]spi.AutoGuardCandidate, 0, len(accs))
 	metaByID := make(map[string]wbAutoGuardCandMeta, len(accs))
@@ -128,11 +127,12 @@ func (p *Plugin) InspectAutoGuard(ctx context.Context, accs []spi.StoredAccount,
 			ReasonTag: spi.FormatAutoGuardCandidateReason(cfg.SelectionStrategy, idx, m.cand, m.proj.PrimaryMetric, nowMs),
 		})
 	}
-	if !cfg.AutoSwitchEnabled || st.cur == nil || len(ranked) == 0 {
+	if !cfg.AutoSwitchEnabled || st.cur == nil {
 		return insp
 	}
 	reason, urgent := resolveWBAutoSwitchTrigger(cfg, st)
-	if reason == "" {
+	insp.ActiveHealthy = reason == "" && decodeQuota(*st.cur) != nil
+	if reason == "" || len(ranked) == 0 {
 		return insp
 	}
 	insp.Decision = spi.AutoSwitchDecision{

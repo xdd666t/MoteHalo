@@ -136,7 +136,9 @@ func (r *Runtime) registerSettingsAndWakeupRPC(reg contract.RPCRegistrar) {
 		return r.Automation.DryRunAutoSwitch(ctx, p.Platform)
 	})
 	contract.Handle(reg, "ai.resetAutoSwitchGuard", func(ctx context.Context, p platformParam) (spi.PlatformSnapshot, error) {
-		r.Automation.ResetAutoSwitchGuard(ctx, p.Platform)
+		if err := r.Automation.ResetAutoSwitchGuard(ctx, p.Platform); err != nil {
+			return spi.PlatformSnapshot{}, err
+		}
 		return r.NotifyAndReturnPlatformSnapshot(ctx, p.Platform)
 	})
 	contract.Handle(reg, "ai.upsertWakeupTask", func(ctx context.Context, in spi.WakeupTaskInput) (spi.WakeupTask, error) {

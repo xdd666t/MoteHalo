@@ -22,7 +22,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	label := spi.NonEmptyOr(pl.GitHubLogin, spi.NonEmptyOr(acc.DisplayName, acc.Identity))
 
 	restart := opts.ShouldRestartClient()
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	credTarget := zedCredTarget()
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存本机 Zed 系统凭据快照")
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, nil, []platform.CredentialSpec{zedCredSpec("")})
@@ -34,12 +34,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	exe := p.ResolveExecutable(custom)
 	if restart && exe.ExePath != "" {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Zed 客户端")
-		_ = p.StopClient(ctx, "")
+		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在写入"+hostenv.OSCredentialStoreLabel())
 	if err := p.svc.Host.Creds().Write(zedCredSpec(userID), []byte(creds.AccessToken)); err != nil {
-		return spi.SwitchResult{}, fmt.Errorf("写入 Zed 系统凭据失败: %w", err)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("写入 Zed 系统凭据失败: %w", err)
 	}
 
 	var warn string
@@ -52,7 +54,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 
 	return spi.SwitchResult{
 		Platform:      PlatformID,

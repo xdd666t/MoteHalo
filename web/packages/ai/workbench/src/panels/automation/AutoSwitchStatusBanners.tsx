@@ -28,6 +28,8 @@ function eventToneAndLabel(kind: AutoSwitchEventSummary["kind"]): {
   readonly label: string;
 } {
   switch (kind) {
+    case "reset":
+      return { tone: "neutral", label: "已重置" };
     case "switched":
       return { tone: "success", label: "已切号" };
     case "storm_tripped":
@@ -46,7 +48,10 @@ export const AutoSwitchStormBanner: React.FC<{
   readonly resetting: boolean;
   readonly onReset: () => void;
 }> = ({ view, resetting, onReset }) => {
-  if (!view?.stormActive) return null;
+  if (!view?.enabled) return null;
+  const paused = view.state === "paused";
+  const retry = view.state === "retry_wait";
+  if (!view.stormActive && !paused && !retry && view.state !== "refresh_blocked") return null;
   const level = view.stormLevel && view.stormLevel > 0 ? view.stormLevel : 1;
   return (
     <div
@@ -62,17 +67,17 @@ export const AutoSwitchStormBanner: React.FC<{
         <ShieldAlert size={14} className="mt-0.5 shrink-0" style={{ color: "var(--mote-warning)" }} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-            <span>防重启风暴熔断退避中</span>
-            <MoteBadge tone="warning">
-              第 {level} 档 · 剩 {formatCompactDuration(view.cooldownRemainingSec)}
-            </MoteBadge>
+            <span>{paused ? "自动切号已暂停" : retry ? "操作未确认，冷却后至多重试一次" : view.state === "refresh_blocked" ? "暂缓自动切号" : "防重启风暴熔断退避中"}</span>
+            {(retry || view.stormActive) && !paused && <MoteBadge tone="warning">
+              {retry ? "复查" : `第 ${level} 档`} · 剩 {formatCompactDuration(view.cooldownRemainingSec)}
+            </MoteBadge>}
           </div>
           <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
-            {view.stormReason || "短时连续自动重启已达阈值，已自动拉长冷却以保护客户端；可排查后手动解除。"}
+            {view.guardDetail || view.stormReason || "短时连续自动重启已达阈值，已自动拉长冷却以保护客户端；可排查后手动解除。"}
           </div>
         </div>
       </div>
-      <MoteButton
+      {(paused || view.stormActive) && <MoteButton
         size="sm"
         variant="secondary"
         disabled={resetting}
@@ -80,8 +85,8 @@ export const AutoSwitchStormBanner: React.FC<{
         icon={resetting ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
         onClick={onReset}
       >
-        立即解除熔断
-      </MoteButton>
+        {paused ? "检查后重置保护" : "立即解除熔断"}
+      </MoteButton>}
     </div>
   );
 };

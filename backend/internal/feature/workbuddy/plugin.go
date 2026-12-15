@@ -31,17 +31,17 @@ type Plugin struct {
 }
 
 var (
-	_ spi.PlatformPlugin   = (*Plugin)(nil)
-	_ spi.OAuthCapable     = (*Plugin)(nil)
-	_ spi.CheckinCapable   = (*Plugin)(nil)
-	_ spi.InstanceCapable  = (*Plugin)(nil)
+	_ spi.PlatformPlugin          = (*Plugin)(nil)
+	_ spi.OAuthCapable            = (*Plugin)(nil)
+	_ spi.CheckinCapable          = (*Plugin)(nil)
+	_ spi.InstanceCapable         = (*Plugin)(nil)
 	_ spi.UsageCapable            = (*Plugin)(nil)
 	_ spi.UsageRecoveryCapable    = (*Plugin)(nil)
 	_ spi.UsageCalibrationCapable = (*Plugin)(nil)
-	_ spi.AutoGuardCapable = (*Plugin)(nil)
-	_ spi.TransferCapable       = (*Plugin)(nil)
-	_ spi.SettingsCapable       = (*Plugin)(nil)
-	_ spi.TokenKeepaliveCapable = (*Plugin)(nil)
+	_ spi.AutoGuardCapable        = (*Plugin)(nil)
+	_ spi.TransferCapable         = (*Plugin)(nil)
+	_ spi.SettingsCapable         = (*Plugin)(nil)
+	_ spi.TokenKeepaliveCapable   = (*Plugin)(nil)
 )
 
 func New() *Plugin {
@@ -213,7 +213,19 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		[]string{"WorkBuddy.exe", "WorkBuddy-app.exe", "WorkBuddyAI.exe", "WorkBuddyAI-app.exe"},
 		workbuddyMacAppPathFilters(""),
 	)
-	matchedID := p.identifyDiskAccount(ctx, accs)
+	parts := []string{PartitionCN, PartitionGlobal}
+	for _, a := range accs {
+		if a.ID != activeID {
+			continue
+		}
+		part := decodePayload(a).Partition
+		if part == PartitionGlobal {
+			parts[0], parts[1] = parts[1], parts[0]
+		}
+		running = p.svc.Host.Launcher().IsAnyMatchingRunning(specForPartition(part).ExeNames, workbuddyMacAppPathFilters(part))
+		break
+	}
+	matchedID := p.identifyDiskAccount(ctx, accs, parts)
 
 	st := spi.ClientStatus{
 		Platform: PlatformID, DisplayName: "WorkBuddy",
@@ -232,8 +244,8 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 	return st, matchedID
 }
 
-func (p *Plugin) identifyDiskAccount(ctx context.Context, accs []spi.StoredAccount) string {
-	for _, part := range []string{PartitionCN, PartitionGlobal} {
+func (p *Plugin) identifyDiskAccount(ctx context.Context, accs []spi.StoredAccount, parts []string) string {
+	for _, part := range parts {
 		authFile := p.authFilePathFor(part)
 		if !hostenv.FileExistsRegular(authFile) || hostenv.FileExistsRegular(logoutMarkerPath(authFile)) {
 			continue

@@ -166,7 +166,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if err := validateSwitchPreconditions(pl, creds.RefreshToken); err != nil {
 		return spi.SwitchResult{}, err
 	}
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	p.emitSwitchStage(taskID, 1, acc.Identity, "正在刷新并校验 Google Token")
 
 	access, refresh, idTok, expSec, warns, err := p.prepareSwitchToken(ctx, acc, pl, creds)
@@ -180,7 +180,9 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	target := strings.ToLower(strings.TrimSpace(opts.Target))
 	debugArgs, hubsToRestart, foreignFocusHWND, stopWarns := p.stopTargetsForSwitch(ctx, taskID, acc.Identity, target, cfg, opts, restartClient)
-	warns = append(warns, stopWarns...)
+	if len(stopWarns) > 0 {
+		return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %s", strings.Join(stopWarns, "；"))
+	}
 
 	p.emitSwitchStage(taskID, 3, acc.Identity, "正在并发原子写入三端凭据")
 	credPayload, payloadBytes, err := marshalSwitchCredPayloads(access, refresh, idTok, expSec)
@@ -189,7 +191,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	writtenTargets, writeWarns, writeErr := p.writeSwitchTargetsConcurrent(ctx, acc.Identity, pl, cfg, fbPath, cliDir, cliPath, dbPaths, credPayload, payloadBytes, access, refresh, idTok, expSec)
 	if writeErr != nil {
-		return spi.SwitchResult{}, writeErr
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, writeErr
 	}
 	warns = append(warns, writeWarns...)
 
@@ -198,9 +200,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	warnText := strings.Join(warns, "；")
 	writtenStr := strings.Join(writtenTargets, " | ")
-	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitDone(taskID, acc.Identity, warnText)
-	}
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: acc.Identity,
 		SnapshotID: snapID, WrittenTarget: writtenStr, Restarted: restarted, RestartWarn: warnText,
@@ -259,7 +258,7 @@ func (p *Plugin) captureSwitchSnapshot(cfg Settings, fbPath, cliPath string, dbP
 }
 
 func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, target string, cfg Settings, opts spi.SwitchOptions, restartClient bool) (debugArgs []string, hubsToRestart []hub.Snapshot, foreignFocusHWND uintptr, warns []string) {
-	if runtime.GOOS == "darwin" && p.svc.Host != nil && !p.svc.Host.IsolatedHost() && target != "cli" {
+	if restartClient && runtime.GOOS == "darwin" && p.svc.Host != nil && !p.svc.Host.IsolatedHost() && target != "cli" {
 		hubTarget := spi.NonEmptyOr(target, "desktop")
 		if hubs := hub.SnapshotMacSharedHubs(p.svc.Host.HomeDir(), hubTarget, cfg.SyncIDE && restartClient); len(hubs) > 0 {
 			var hubWarns []string

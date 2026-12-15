@@ -198,17 +198,19 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	storPath := p.storagePathForVariant(pl.Variant)
 	label := spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(acc.Identity, pl.UserID)))
 	restart := opts.ShouldRestartClient()
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Trae 快照")
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{storPath}, nil)
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
-		_ = p.StopClient(ctx, pl.Variant)
+		if stopErr := p.StopClient(ctx, pl.Variant); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在加密注入 "+spec.DisplayName+" storage.json")
 	prevUID := p.capturePrevTraeUID(storPath, pl.Variant)
 	if err := p.injectToStoragePath(storPath, acc); err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	writtenTarget := storPath
 	var warns []string
@@ -230,7 +232,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		}
 	}
 	warn := strings.Join(warns, "；")
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label,
 		SnapshotID: snapID, WrittenTarget: writtenTarget, Restarted: restarted, RestartWarn: warn,

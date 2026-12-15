@@ -1876,6 +1876,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -1889,12 +1890,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -1920,6 +1923,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -2577,6 +2581,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -2590,12 +2595,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -2621,6 +2628,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -4116,6 +4124,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -4129,12 +4138,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -4160,6 +4171,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -4841,6 +4853,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -4854,12 +4867,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -4885,6 +4900,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -5566,6 +5582,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -5579,12 +5596,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -5610,6 +5629,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -7324,6 +7344,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -7337,12 +7358,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -7368,6 +7391,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -8745,6 +8769,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -8758,12 +8783,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -8789,6 +8816,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -10015,6 +10043,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -10028,12 +10057,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -10059,6 +10090,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -10873,6 +10905,7 @@ export interface operations {
                         canRollback: boolean;
                         createdAt: number;
                         id: string;
+                        outcome?: string;
                         platform: string;
                         reason?: string;
                         snapshotId?: string;
@@ -12015,6 +12048,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -12028,12 +12062,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -12059,6 +12095,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -12692,6 +12729,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -12705,12 +12743,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -12736,6 +12776,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -13468,6 +13509,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -13481,12 +13523,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -13512,6 +13556,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -14145,6 +14190,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -14158,12 +14204,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -14189,6 +14237,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -14870,6 +14919,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -14883,12 +14933,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -14914,6 +14966,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -15682,6 +15735,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -15695,12 +15749,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -15726,6 +15782,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -16359,6 +16416,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -16372,12 +16430,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -16403,6 +16463,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -17071,6 +17132,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -17084,12 +17146,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -17115,6 +17179,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -17913,6 +17978,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -17926,12 +17992,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -17957,6 +18025,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -18539,7 +18608,10 @@ export interface operations {
                     "application/json": {
                         accountId: string;
                         accountLabel: string;
+                        clientReady: boolean;
+                        credentialsVerified: boolean;
                         message?: string;
+                        operationId?: string;
                         platform: string;
                         restartWarn?: string;
                         restarted: boolean;
@@ -18703,6 +18775,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -18716,12 +18789,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -18747,6 +18822,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -19800,6 +19876,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -19813,12 +19890,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -19844,6 +19923,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -20515,6 +20595,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -20528,12 +20609,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -20559,6 +20642,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;
@@ -21322,6 +21406,7 @@ export interface operations {
                             activeHealth?: string;
                             activeMetric?: string;
                             activeTitle?: string;
+                            attempt?: number;
                             burnRatePctPerMin?: number;
                             candidates?: {
                                 effectivePct?: number;
@@ -21335,12 +21420,14 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            credentialsOnly?: boolean;
                             debugLogEnabled?: boolean;
                             debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            guardDetail?: string;
                             lastEvent?: {
                                 atMs: number;
                                 detail?: string;
@@ -21366,6 +21453,7 @@ export interface operations {
                             stormLevel?: number;
                             stormReason?: string;
                             triggerHint?: string;
+                            turnAware: boolean;
                         };
                         client: {
                             activeAccountId?: string;

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"mote/backend/internal/ai/automation/safety"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/process"
 )
@@ -99,15 +100,27 @@ func (r *Runtime) resolveClientReconcile(ctx context.Context, plug spi.PlatformP
 		}
 	}()
 
+	mu := r.Env.LockForPlatformSwitch(plat)
+	locked := mu.TryLock()
+	if locked {
+		defer mu.Unlock()
+	}
 	status, matchedID := plug.ReconcileClient(ctx, accs, activeID)
+	if !locked || r.Automation.HoldReconcile(plat, matchedID, status) {
+		matchedID = ""
+		status.ActiveAccountID, status.ActiveLabel, status.DiskMatched = "", "", false
+	}
 	call.status = status
 	call.matchedID = matchedID
+	if !locked || ctx.Err() != nil || r.Repo.GetActiveAccountID(ctx, plat) != activeID {
+		return status, matchedID
+	}
 
 	r.mu.Lock()
 	r.reconcileCache[plat] = cachedClientState{status: status, matchedID: matchedID, at: time.Now()}
 	r.mu.Unlock()
 	r.fastOvCache.bumpReconcile()
-	if matchedID != "" && matchedID != activeID {
+	if status.DiskMatched && matchedID != "" && matchedID != activeID {
 		_ = r.Repo.SetActiveAccountID(ctx, plat, matchedID)
 	}
 	r.recordReconcileUsageTimeline(plug, plat, accs, matchedID)
@@ -180,8 +193,11 @@ func (r *Runtime) IsPlatformClientRunningFresh(ctx context.Context, platformID s
 	plat := plug.Descriptor().ID
 	accs, _ := r.Repo.ListAccounts(ctx, plat)
 	activeID := r.Repo.GetActiveAccountID(ctx, plat)
-	st, _ := r.resolveClientReconcile(ctx, plug, accs, activeID, true)
-	return st.Running
+	if plug.Descriptor().CredentialsOnly {
+		return false
+	}
+	st, _ := plug.ReconcileClient(ctx, accs, activeID)
+	return safety.ClientRunning(st, activeID)
 }
 
 func (r *Runtime) ReconcileAll(ctx context.Context) spi.OverviewSnapshot {
@@ -235,7 +251,7 @@ func buildPublicAccountEnvelope(a spi.StoredAccount, proj spi.AccountProjection)
 		Priority: a.Priority, Status: a.Status, RequiresReauth: a.RequiresReauth,
 		ReauthReason: a.ReauthReason, QuotaError: a.QuotaError,
 		HasCredentials: strings.TrimSpace(a.CredentialsSealed) != "",
-		Payload: a.Payload, Quota: a.Quota, Projection: proj,
+		Payload:        a.Payload, Quota: a.Quota, Projection: proj,
 		CreatedAt: a.CreatedAt, LastUsedAt: a.LastUsedAt,
 		LastSwitchedAt: a.LastSwitchedAt, LastRefreshedAt: a.LastRefreshedAt,
 	}

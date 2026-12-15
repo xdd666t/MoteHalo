@@ -1,0 +1,237 @@
+package safety
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/core/logging"
+	"mote/backend/internal/core/process"
+)
+
+func ClientRunning(st spi.ClientStatus, id string) bool {
+	for _, target := range st.Targets {
+		if id != "" && target.ActiveAccountID == id {
+			return target.Running
+		}
+	}
+	return st.Running
+}
+
+// Always bypass both caches. A plugin may echo the preferred ID when no credential matched.
+func (r *SwitchSafety) probeSwitch(ctx context.Context, plug spi.PlatformPlugin, preferred string) (spi.ClientStatus, string, error) {
+	accs, err := r.repo.ListAccounts(ctx, plug.Descriptor().ID)
+	if err != nil {
+		return spi.ClientStatus{}, "", err
+	}
+	process.InvalidateProcessSnapshotCache()
+	st, id := plug.ReconcileClient(ctx, accs, preferred)
+	if st.ProbeError != nil {
+		return st, "", st.ProbeError
+	}
+	if !st.DiskMatched {
+		id = ""
+	}
+	return st, id, ctx.Err()
+}
+
+func (r *SwitchSafety) checkSwitchSource(ctx context.Context, plug spi.PlatformPlugin, plat string, opts spi.SwitchOptions) error {
+	active := r.repo.GetActiveAccountID(ctx, plat)
+	st, id, err := r.probeSwitch(ctx, plug, active)
+	if err != nil {
+		return err
+	}
+	if id != "" && id != active {
+		return errors.New("客户端当前账号已变化，取消自动切换")
+	}
+	if !plug.Descriptor().CredentialsOnly && ClientRunning(st, active) == opts.AutoIdleWriteOnly {
+		return errors.New("客户端运行状态已变化，取消自动切换")
+	}
+	if id == "" && (st.Running || st.CredentialPath != "" && st.Detected) {
+		return errors.New("客户端当前凭据无法核实，已停止自动操作")
+	}
+	return nil
+}
+
+func (r *SwitchSafety) recoverFailedWrite(ctx context.Context, plug spi.PlatformPlugin, a spi.StoredAccount, res spi.SwitchResult, cause error) error {
+	if !res.RollbackSafe || res.SnapshotID == "" {
+		return cause
+	}
+	st, id, err := r.probeSwitch(ctx, plug, a.ID)
+	old := r.repo.GetActiveAccountID(ctx, a.Platform)
+	if err != nil || st.Running || (id != "" && id != a.ID && id != old) {
+		return fmt.Errorf("写入失败，客户端状态变化，未覆盖现有凭据: %w", cause)
+	}
+	if _, err = r.RollbackSnapshot(ctx, res.SnapshotID); err != nil {
+		return fmt.Errorf("写入失败且恢复快照失败（%v）: %w", err, cause)
+	}
+	return fmt.Errorf("写入失败，已恢复切前快照: %w", cause)
+}
+
+func (r *SwitchSafety) confirmSwitch(ctx context.Context, plug spi.PlatformPlugin, a spi.StoredAccount, opts spi.SwitchOptions, res *spi.SwitchResult) error {
+	if res.AccountID != a.ID {
+		return errors.New("切换返回的账号与目标不一致")
+	}
+	if res.EnvOnly {
+		res.Message = res.WrittenTarget
+		return nil
+	}
+	restart := opts.ShouldRestartClient() && !plug.Descriptor().CredentialsOnly
+	if restart && !res.Restarted {
+		return errors.New("凭据已写入，但客户端未能启动：" + spi.NonEmptyOr(res.RestartWarn, "请检查启动路径"))
+	}
+	if res.CredentialsVerified && strings.EqualFold(opts.Target, "cli") {
+		res.Message = "已核对 CLI 凭据"
+		return nil
+	}
+	deadline := time.Now().Add(9 * time.Second)
+	var stable time.Time
+	for {
+		st, id, err := r.probeSwitch(ctx, plug, a.ID)
+		if err != nil {
+			return fmt.Errorf("核验目标凭据失败: %w", err)
+		}
+		if id != "" && id != a.ID {
+			res.CredentialsVerified = false
+			return errors.New("凭据回弹或实际账号与目标不符")
+		}
+		if id == "" || restart && !ClientRunning(st, a.ID) {
+			if !restart || time.Now().After(deadline) || !stable.IsZero() {
+				res.CredentialsVerified = id == a.ID
+				return errors.New("未能确认目标凭据或客户端稳定运行")
+			}
+		} else {
+			res.CredentialsVerified = true
+			if !restart {
+				res.Message = "已核对目标凭据，未重启客户端"
+				return nil
+			}
+			if stable.IsZero() {
+				stable = time.Now()
+			}
+			if time.Since(stable) >= 2*time.Second {
+				res.ClientReady = true
+				res.Message = "已核对目标凭据，客户端已重新启动"
+				return nil
+			}
+		}
+		delay := 250 * time.Millisecond
+		if !stable.IsZero() {
+			delay = time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+		}
+	}
+}
+
+func (r *SwitchSafety) saveSwitchOutcome(ctx context.Context, a spi.StoredAccount, opts spi.SwitchOptions, res spi.SwitchResult, err error) error {
+	outcome := res.Message
+	if err != nil {
+		stage := "客户端操作"
+		if res.RollbackSafe {
+			stage = "写入凭据"
+		} else if res.AccountID != "" {
+			stage = "核验目标"
+			if opts.ShouldRestartClient() && !res.Restarted && !res.EnvOnly {
+				stage = "启动客户端"
+			}
+		}
+		if errors.Is(err, spi.ErrSwitchStateNotSaved) {
+			stage = "记录结果"
+		}
+		outcome = "切换未确认 · " + stage + " · " + logging.RedactSecrets(err.Error())
+	}
+	if opts.Attempt > 0 {
+		outcome = fmt.Sprintf("第 %d 次 · %s", opts.Attempt, outcome)
+	}
+	label := spi.NonEmptyOr(res.AccountLabel, spi.NonEmptyOr(a.DisplayName, a.Identity))
+	entry := spi.SwitchHistoryEntry{ID: opts.OperationID, Platform: a.Platform, AccountID: a.ID, AccountLabel: label,
+		Trigger: opts.Trigger, Reason: strings.TrimSpace(opts.AutoReason), Outcome: outcome, WrittenTarget: res.WrittenTarget, SnapshotID: res.SnapshotID, CreatedAt: time.Now().UnixMilli()}
+	ref := ""
+	if entry.SnapshotID != "" {
+		ref = "disk:" + entry.SnapshotID
+	}
+	if e := r.repo.AppendSwitchHistory(ctx, entry, ref); e != nil {
+		if err != nil {
+			return errors.Join(err, e)
+		}
+		return fmt.Errorf("%w: 保存历史失败: %w", spi.ErrSwitchStateNotSaved, e)
+	}
+	return err
+}
+
+func (r *SwitchSafety) Execute(ctx context.Context, plug spi.PlatformPlugin, accountID string, opts spi.SwitchOptions, confirming func(string)) (spi.SwitchResult, error) {
+	plat := plug.Descriptor().ID
+	if ctx.Err() != nil {
+		return spi.SwitchResult{}, ctx.Err()
+	}
+	if opts.OperationID == "" {
+		opts.OperationID = "sw_" + spi.RandomHex(8)
+	}
+
+	acc, found, err := r.repo.GetAccount(ctx, plat, accountID)
+	if err != nil {
+		return spi.SwitchResult{}, err
+	}
+	if !found {
+		return spi.SwitchResult{}, errors.New("目标账号不存在")
+	}
+	opts.Platform = plat
+	opts.AccountID = acc.ID
+	if opts.Trigger == "" {
+		opts.Trigger = "manual"
+	}
+
+	if opts.Trigger == "auto" {
+		if err := r.checkSwitchSource(ctx, plug, plat, opts); err != nil {
+			return spi.SwitchResult{OperationID: opts.OperationID}, r.saveSwitchOutcome(ctx, acc, opts, spi.SwitchResult{}, err)
+		}
+	} else if !opts.AutoIdleWriteOnly && !plug.Descriptor().CredentialsOnly {
+		st, _, probeErr := r.probeSwitch(ctx, plug, acc.ID)
+		if probeErr != nil {
+			return spi.SwitchResult{}, probeErr
+		}
+		opts.AutoIdleWriteOnly = !ClientRunning(st, acc.ID) || strings.EqualFold(opts.Target, "cli")
+	}
+	res, err := plug.SwitchAccount(ctx, acc, opts)
+	res.OperationID = opts.OperationID
+	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 18*time.Second)
+	defer cancel()
+
+	if err != nil {
+		err = r.recoverFailedWrite(commitCtx, plug, acc, res, err)
+	} else {
+		if opts.Trigger == "auto" {
+			confirming(plat)
+		}
+		r.EmitStage(opts.OperationID, 4, 5, res.AccountLabel, "正在核验目标凭据")
+		err = r.confirmSwitch(commitCtx, plug, acc, opts, &res)
+	}
+	if err == nil {
+		if e := r.repo.RecordAccountSwitch(commitCtx, plat, acc.ID); e != nil {
+			err = fmt.Errorf("%w: %w", spi.ErrSwitchStateNotSaved, e)
+		}
+	}
+	err = r.saveSwitchOutcome(commitCtx, acc, opts, res, err)
+	ev := spi.ProgressEvent{TaskID: opts.OperationID, Kind: "switch_account", Platform: plat, Label: res.AccountLabel, Done: 1, Completed: 1, Total: 1}
+	if err != nil {
+		res.Message = logging.RedactSecrets(err.Error())
+		ev.Status, ev.Failed = "failed", 1
+	} else {
+		ev.Status, ev.Succeeded = "completed", 1
+	}
+	ev.Message, ev.CurrentLabel = res.Message, res.Message
+	r.env.Broadcast("ai.progress", ev)
+	return res, err
+}
+
+// Recheck requires the same evidence after an interrupted or failed attempt.
+func (r *SwitchSafety) Recheck(ctx context.Context, plug spi.PlatformPlugin, id string, restart bool) error {
+	return r.confirmSwitch(ctx, plug, spi.StoredAccount{ID: id}, spi.SwitchOptions{AutoIdleWriteOnly: !restart}, &spi.SwitchResult{AccountID: id, Restarted: restart})
+}

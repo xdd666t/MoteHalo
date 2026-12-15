@@ -9,10 +9,10 @@ import (
 )
 
 const (
-	prewarmFreshTTLMs        = 5 * 60 * 1000
-	prewarmMinRetryGapMs     = 90 * 1000
-	prewarmQuotaStaleMs      = 10 * 60 * 1000
-	prewarmMaxCandidatesTry  = 2
+	prewarmFreshTTLMs       = 5 * 60 * 1000
+	prewarmMinRetryGapMs    = 90 * 1000
+	prewarmQuotaStaleMs     = 10 * 60 * 1000
+	prewarmMaxCandidatesTry = 2
 )
 
 type prewarmEntry struct {
@@ -193,7 +193,7 @@ func (c *Coordinator) refreshStaleStandbyQuota(
 	}
 	c.markPrewarmResult(plat, acc.ID, false, nowMs)
 	if latest, f, _ := c.repo.GetAccount(ctx, plat, acc.ID); f {
-		if broken, _ := spi.IsActiveAccountBroken(latest, plug.ProjectAccount(latest, nowMs)); broken {
+		if broken, _ := spi.IsActiveAccountBroken(latest); broken {
 			if c.guard != nil {
 				c.guard.MarkFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
 			}

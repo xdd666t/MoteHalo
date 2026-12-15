@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	watchDebounceDuration  = 120 * time.Millisecond
-	watchResyncInterval    = 60 * time.Second
-	turnInProgressLeaseMs  = 15_000
+	watchDebounceDuration = 120 * time.Millisecond
+	watchResyncInterval   = 60 * time.Second
+
 	signalVerifyCooldownMs = 15_000
 )
 
@@ -143,19 +143,19 @@ func (c *Coordinator) isTurnInProgress(platformID string, nowMs int64) bool {
 		return false
 	}
 	c.watchMu.Lock()
-	until := c.turnActiveUntil[strings.ToLower(strings.TrimSpace(platformID))]
+	active := c.activeTurns[strings.ToLower(strings.TrimSpace(platformID))]
 	c.watchMu.Unlock()
-	return until > nowMs
+	return active
 }
 
 func (c *Coordinator) setTurnProgressState(platformID string, inProgress, completed bool, nowMs int64) {
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	c.watchMu.Lock()
 	c.lastSignalAt[plat] = nowMs
-	if completed {
-		c.turnActiveUntil[plat] = 0
-	} else if inProgress {
-		c.turnActiveUntil[plat] = nowMs + turnInProgressLeaseMs
+	if inProgress {
+		c.activeTurns[plat] = true
+	} else if completed {
+		delete(c.activeTurns, plat)
 	}
 	c.watchMu.Unlock()
 }
@@ -232,6 +232,9 @@ func (c *Coordinator) HandleLocalActivitySignal(ctx context.Context, plug spi.Pl
 	}
 	c.setTurnProgressState(plat, sig.TurnInProgress, sig.TurnCompleted, nowMs)
 
+	if sig.TurnCompleted && !sig.TurnInProgress && (sig.AuthErrorHit || sig.RateLimitHit) {
+		c.clearPendingTurnSwitch(plat)
+	}
 	if sig.AuthErrorHit {
 		msg := spi.NonEmptyOr(strings.TrimSpace(sig.AuthErrorMsg), "鉴权失败")
 		c.triggerSignalRemoteVerify(ctx, plat, "本机捕获鉴权失效线索: "+msg, nowMs)
@@ -242,7 +245,7 @@ func (c *Coordinator) HandleLocalActivitySignal(ctx context.Context, plug spi.Pl
 		c.triggerSignalRemoteVerify(ctx, plat, "本机捕获限流线索: "+msg, nowMs)
 		return
 	}
-	if sig.TurnCompleted {
+	if sig.TurnCompleted && !sig.TurnInProgress {
 		c.releasePendingTurnSwitch(ctx, plat, "本轮生成已结束")
 	}
 	if sig.UsageChanged {
@@ -287,6 +290,9 @@ func (c *Coordinator) triggerSignalRemoteVerify(ctx context.Context, plat, reaso
 	})
 	vCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	_ = c.host.RefreshAccount(spi.WithAutoVerifyRefresh(spi.WithQuotaOnlyRefresh(vCtx)), plat, activeID, false)
-	c.EvaluateAutoGuard(ctx, plat)
+	if !c.guardRefreshAllowed(ctx, plat, activeID) {
+		return
+	}
+	err := c.host.RefreshAccount(spi.WithAutoVerifyRefresh(spi.WithQuotaOnlyRefresh(vCtx)), plat, activeID, false)
+	c.afterGuardRefresh(ctx, plat, activeID, err)
 }

@@ -3,7 +3,6 @@ package automation
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -13,10 +12,9 @@ import (
 )
 
 const (
-	autoSwitchMaxAttempts       = 5
-	candidateFreshVerifyTTLMs   = 60 * 1000
-	candidateVerifyTimeout      = 12 * time.Second
-	postSwitchReconcileSettleMs = 2_000
+	autoSwitchMaxAttempts     = 5
+	candidateFreshVerifyTTLMs = 60 * 1000
+	candidateVerifyTimeout    = 12 * time.Second
 )
 
 // AutoSwitchDebugLogPath 返回自动切号排障 JSONL 日志文件路径。
@@ -39,6 +37,9 @@ func (c *Coordinator) emitAutoSwitchDebug(ctx context.Context, plat string, rec 
 	}
 	if !c.loadGuardTunables(ctx, plat).DebugLogEnabled {
 		return
+	}
+	if rec.OperationID == "" {
+		rec.OperationID, _ = ctx.Value(guardOperationKey{}).(string)
 	}
 	rec.Platform = plat
 	c.switchLog.Emit(true, rec)
@@ -70,7 +71,11 @@ func (c *Coordinator) EvaluateAutoGuard(ctx context.Context, platformID string) 
 		})
 		return
 	}
-	defer c.guard.EndSwitch(plat)
+	defer func() { c.guard.EndSwitch(plat); c.host.NotifyPlatformChanged(plat) }()
+	ctx = c.withGuardEpoch(ctx, plat)
+	if !c.guardReady(ctx, plug, plat) {
+		return
+	}
 
 	accs, err := c.repo.ListAccounts(ctx, plat)
 	if err != nil || len(accs) < 2 {
@@ -80,9 +85,27 @@ func (c *Coordinator) EvaluateAutoGuard(ctx context.Context, platformID string) 
 	if activeID == "" {
 		return
 	}
+	x, _, epoch := c.guard.Status(plat)
+	if x.Attempt > 0 {
+		current, found, e := c.repo.GetAccount(ctx, plat, activeID)
+		if !found || e != nil {
+			return
+		}
+		if broken, _ := spi.IsActiveAccountBroken(current); !broken && !c.verifyGuardQuota(ctx, plug, activeID, time.Now().UnixMilli()) {
+			return
+		}
+		accs, err = c.repo.ListAccounts(ctx, plat)
+		if err != nil || !c.guard.Current(plat, epoch) {
+			return
+		}
+	}
 	nowMs := time.Now().UnixMilli()
 	insp := c.inspectPlatformAutoGuard(ctx, plug, accs, activeID, nowMs)
-	if !insp.Decision.ShouldSwitch {
+	if !insp.Enabled || !insp.Decision.ShouldSwitch {
+		if x.Attempt > 0 && insp.ActiveHealthy && c.guard.Current(plat, epoch) {
+			c.guard.Finish(plat, "", nowMs)
+		}
+		c.clearPendingTurnSwitch(plat)
 		return
 	}
 	c.executeAutoSwitchDecision(ctx, plug, plat, activeID, insp.Decision, nowMs)
@@ -147,8 +170,12 @@ func (c *Coordinator) executeAutoSwitchDecision(ctx context.Context, plug spi.Pl
 		return
 	}
 	cooldownMs := spi.EffectiveAutoSwitchCooldownMs(dec.CooldownSec)
-	if !dec.Urgent && !c.guard.CanTriggerCooldown(plat, nowMs, cooldownMs) {
+	if dec.Urgent {
+		cooldownMs = safety.AutoRestartUrgentFloorMs
+	}
+	if !c.guard.CanTriggerCooldown(plat, nowMs, cooldownMs) {
 		remSec := c.guard.CooldownRemainingSeconds(plat, nowMs, cooldownMs)
+		c.guard.Schedule(plat, nowMs+int64(remSec)*1000)
 		c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 			Event: "blocked_cooldown", ActiveID: activeID, CooldownSec: remSec, Reason: dec.Reason,
 		})
@@ -158,17 +185,16 @@ func (c *Coordinator) executeAutoSwitchDecision(ctx context.Context, plug spi.Pl
 	if len(candidates) == 0 {
 		return
 	}
-	execMode := spi.NormalizeAutoSwitchExecutionMode(dec.ExecutionMode)
 	guiRunning, guiKnown := c.isPlatformGUIRunningFresh(ctx, plat)
 	autoIdleWriteOnly := guiKnown && !guiRunning
-	if !autoIdleWriteOnly && c.blockByRestartGuard(ctx, plat, activeID, dec, nowMs) {
+	if c.blockByRestartGuard(ctx, plat, activeID, dec, nowMs) {
 		return
 	}
-	if c.deferToTurnBoundary(ctx, plug, plat, execMode, autoIdleWriteOnly, dec, candidates[0], nowMs) {
+	c.guard.Phase(plat, "verifying")
+	c.host.NotifyPlatformChanged(plat)
+	if !dec.ActiveAbnormal && !c.verifyGuardQuota(ctx, plug, activeID, nowMs) {
 		return
 	}
-	c.clearPendingTurnSwitch(plat)
-
 	taskResumer := spi.ResolveCapabilities(plug).AutoGuard.TaskResume
 	capturedTask := capturePreSwitchTask(ctx, dec.AutoResumeEnabled, taskResumer, nowMs)
 	c.tryAutoSwitchCandidates(ctx, plug, plat, activeID, candidates, dec, autoIdleWriteOnly, guiRunning, cooldownMs, taskResumer, capturedTask, nowMs)
@@ -179,6 +205,7 @@ func (c *Coordinator) blockByRestartGuard(ctx context.Context, plat, activeID st
 	if !blocked {
 		return false
 	}
+	c.guard.Schedule(plat, nowMs+int64(remSec)*1000)
 	evKind := "blocked"
 	logEvent := "blocked_storm"
 	if justTripped {
@@ -213,7 +240,7 @@ func (c *Coordinator) deferToTurnBoundary(
 	firstCandidate string,
 	nowMs int64,
 ) bool {
-	if execMode != spi.AutoSwitchExecTurnBoundary || autoIdleWriteOnly || dec.ActiveAbnormal || !c.isTurnInProgress(plat, nowMs) {
+	if execMode != spi.AutoSwitchExecTurnBoundary || autoIdleWriteOnly || !c.isTurnInProgress(plat, nowMs) {
 		return false
 	}
 	targetTitle := firstCandidate
@@ -245,8 +272,19 @@ func (c *Coordinator) tryAutoSwitchCandidates(
 		if c.guard.IsFailQuarantined(plat, cid, nowMs) || c.guard.IsDeparted(plat, cid, nowMs) {
 			continue
 		}
+		epoch, hasEpoch := ctx.Value(guardEpochKey{}).(uint64)
+		if hasEpoch && !c.guard.Current(plat, epoch) {
+			return
+		}
+		if !c.guardRefreshAllowed(ctx, plat, cid) {
+			continue
+		}
 		attempted++
+		verifyStart := time.Now()
 		verifiedMetric, candTitle, okVerify, verifyErr := c.verifyCandidateBeforeSwitch(ctx, plug, plat, activeID, cid, nowMs)
+		if ctx.Err() != nil || hasEpoch && !c.guard.Current(plat, epoch) {
+			return
+		}
 		if !okVerify {
 			c.guard.MarkFailQuarantine(plat, cid, nowMs, quarantineMs)
 			detail := fmt.Sprintf("候选账号 %s 切前远端验活未通过（%s），已隔离并顺位检验下一候选", candTitle, verifyErr)
@@ -254,7 +292,7 @@ func (c *Coordinator) tryAutoSwitchCandidates(
 				Kind: "verify_failed", Reason: "切前候选验活未通过", Detail: detail, TargetTitle: candTitle, AtMs: nowMs,
 			})
 			c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
-				Event: "candidate_verify_fail", ActiveID: activeID, TargetID: cid, TargetLabel: candTitle,
+				Event: "candidate_verify_fail", DurationMs: time.Since(verifyStart).Milliseconds(), ActiveID: activeID, TargetID: cid, TargetLabel: candTitle,
 				ExecutionMode: dec.ExecutionMode, GUIRunning: &guiRunning, Reason: dec.Reason, Error: verifyErr,
 			})
 			continue
@@ -263,42 +301,17 @@ func (c *Coordinator) tryAutoSwitchCandidates(
 		if verifiedMetric != "" {
 			autoReason = fmt.Sprintf("%s；目标号验活通过（%s）", dec.Reason, verifiedMetric)
 		}
-		c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
-			Event: "switch_start", ActiveID: activeID, TargetID: cid, TargetLabel: candTitle,
-			ExecutionMode: dec.ExecutionMode, GUIRunning: &guiRunning, Urgent: dec.Urgent, Reason: autoReason,
-		})
-		opts := spi.SwitchOptions{
-			Platform:          plat,
-			AccountID:         cid,
-			Trigger:           "auto",
-			AutoReason:        autoReason,
-			AutoIdleWriteOnly: autoIdleWriteOnly,
-		}
-		swRes, swErr := c.host.SwitchAccount(ctx, plat, cid, opts)
-		if errors.Is(swErr, spi.ErrSwitchStateNotSaved) {
-			c.guard.MarkAutoSwitch(plat, nowMs)
-			c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
-				Event: "switch_fail", ActiveID: activeID, TargetID: cid, TargetLabel: candTitle, Error: swErr.Error(),
-			})
-			if c.env != nil && c.env.Log != nil {
-				c.env.Log.Warn("ai.autoguard", "自动切号已写入客户端但记录未保存 platform=%s candidate=%s err=%v", plat, cid, swErr)
-			}
+		if c.deferToTurnBoundary(ctx, plug, plat, spi.NormalizeAutoSwitchExecutionMode(dec.ExecutionMode), autoIdleWriteOnly, dec, cid, nowMs) {
 			return
 		}
-		if swErr != nil {
-			c.guard.MarkFailQuarantine(plat, cid, nowMs, quarantineMs)
-			c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
-				Kind: "blocked", Reason: "切号执行失败，已隔离候选", Detail: swErr.Error(), TargetTitle: candTitle, AtMs: nowMs,
-			})
-			c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
-				Event: "switch_fail", ActiveID: activeID, TargetID: cid, TargetLabel: candTitle, Error: swErr.Error(),
-			})
-			if c.env != nil && c.env.Log != nil {
-				c.env.Log.Warn("ai.autoguard", "自动切号候选失败，尝试下一候选 platform=%s candidate=%s attempt=%d err=%v", plat, cid, attempted, swErr)
-			}
-			continue
+		c.clearPendingTurnSwitch(plat)
+		started := time.Now()
+		swRes, unlock, ok := c.commitAutoSwitch(ctx, plug, plat, activeID, cid, dec, autoReason, autoIdleWriteOnly, nowMs)
+		if !ok {
+			return
 		}
-		c.finalizeAutoSwitchSuccess(ctx, plat, activeID, cid, attempted, cooldownMs, dec, autoReason, swRes, taskResumer, capturedTask, nowMs)
+		defer unlock()
+		c.finalizeAutoSwitchSuccess(ctx, plat, activeID, cid, attempted, cooldownMs, dec, autoReason, swRes, taskResumer, capturedTask, time.Since(started).Milliseconds(), max(nowMs, time.Now().UnixMilli()))
 		return
 	}
 	if attempted > 0 {
@@ -316,22 +329,15 @@ func (c *Coordinator) verifyCandidateBeforeSwitch(
 	plat, activeID, cid string,
 	nowMs int64,
 ) (metric, title string, ok bool, failReason string) {
+	start := time.Now()
 	acc, found, err := c.repo.GetAccount(ctx, plat, cid)
 	if err != nil || !found {
 		return "", cid, false, "候选账号不存在"
 	}
 	proj := plug.ProjectAccount(acc, nowMs)
 	title = spi.NonEmptyOr(proj.Title, acc.Identity)
-	needsRefresh := proj.CanRefresh && (acc.LastRefreshedAt <= 0 ||
-		nowMs-acc.LastRefreshedAt > candidateFreshVerifyTTLMs ||
-		(proj.ResetAtMs > 0 && nowMs >= proj.ResetAtMs && acc.LastRefreshedAt < proj.ResetAtMs))
-	if needsRefresh {
-		vCtx, cancel := context.WithTimeout(ctx, candidateVerifyTimeout)
-		refErr := c.host.RefreshAccount(spi.WithAutoVerifyRefresh(vCtx), plat, cid, false)
-		cancel()
-		if refErr != nil {
-			return "", title, false, "远端配额核验失败: " + refErr.Error()
-		}
+	if !c.verifyGuardQuota(ctx, plug, cid, nowMs) {
+		return "", title, false, "远端配额核验未通过"
 	}
 	accs, lErr := c.repo.ListAccounts(ctx, plat)
 	if lErr != nil {
@@ -341,7 +347,7 @@ func (c *Coordinator) verifyCandidateBeforeSwitch(
 	for _, cand := range insp.RankedCandidates {
 		if cand.ID == cid {
 			c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
-				Event: "candidate_verify_ok", ActiveID: activeID, TargetID: cid, TargetLabel: cand.Title,
+				Event: "candidate_verify_ok", DurationMs: time.Since(start).Milliseconds(), ActiveID: activeID, TargetID: cid, TargetLabel: cand.Title,
 				Detail: "实测可用指标: " + cand.PrimaryMetric,
 			})
 			return cand.PrimaryMetric, cand.Title, true, ""
@@ -365,7 +371,7 @@ func (c *Coordinator) finalizeAutoSwitchSuccess(
 	swRes spi.SwitchResult,
 	taskResumer spi.TaskResumeCapable,
 	capturedTask *spi.TaskResumeContext,
-	nowMs int64,
+	durationMs, nowMs int64,
 ) {
 	c.guard.ClearFailQuarantine(plat, cid)
 	c.guard.ClearDeparted(plat, cid)
@@ -373,65 +379,24 @@ func (c *Coordinator) finalizeAutoSwitchSuccess(
 		c.guard.MarkDeparted(plat, activeID, nowMs, max(cooldownMs, safety.AutoDepartedDefaultCooldownMs))
 	}
 	c.guard.MarkAutoSwitch(plat, nowMs)
-	if swRes.Restarted {
-		c.guard.RecordAutoRestart(plat, nowMs)
+	if !c.guard.Finish(plat, "", nowMs) {
+		return
 	}
 	restarted := swRes.Restarted
 	c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
 		Kind: "switched", Reason: autoReason, TargetTitle: swRes.AccountLabel, AtMs: nowMs,
 	})
 	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
-		Event: "switch_ok", ActiveID: activeID, TargetID: cid, TargetLabel: swRes.AccountLabel,
+		Event: "switch_ok", OperationID: swRes.OperationID, DurationMs: durationMs, ActiveID: activeID, TargetID: cid, TargetLabel: swRes.AccountLabel,
 		ExecutionMode: dec.ExecutionMode, Restarted: &restarted, Reason: autoReason,
 	})
 	if c.env != nil && c.env.Log != nil {
 		c.env.Log.Info("ai.autoguard", "触发自动切号成功 platform=%s candidate=%s attempt=%d restart=%v reason=%s", plat, cid, attempted, swRes.Restarted, autoReason)
 	}
 	c.host.NotifyPlatformChanged(plat)
-	if swRes.Restarted && activeID != "" && activeID != cid {
-		c.schedulePostSwitchBounceCheck(plat, activeID, cid, swRes.AccountLabel)
+	if epoch, _ := ctx.Value(guardEpochKey{}).(uint64); dec.AutoResumeEnabled && taskResumer != nil && c.guard.Current(plat, epoch) {
+		c.dispatchPostSwitchTaskResume(plat, taskResumer, capturedTask, dec, cid, swRes.AccountLabel, swRes.Restarted, epoch, nowMs)
 	}
-	if dec.AutoResumeEnabled && taskResumer != nil {
-		c.dispatchPostSwitchTaskResume(plat, taskResumer, capturedTask, dec, cid, swRes.AccountLabel, swRes.Restarted, nowMs)
-	}
-}
-
-func (c *Coordinator) schedulePostSwitchBounceCheck(plat, oldActiveID, targetID, targetLabel string) {
-	if c == nil || c.bgCtx == nil || c.bgCtx.Err() != nil {
-		return
-	}
-	c.spawn(func() {
-		c.waitClientReadyAfterRestart(c.bgCtx, plat)
-		select {
-		case <-c.bgCtx.Done():
-			return
-		case <-time.After(postSwitchReconcileSettleMs * time.Millisecond):
-		}
-		vCtx, cancel := context.WithTimeout(c.bgCtx, 8*time.Second)
-		defer cancel()
-		c.host.ReconcilePlatform(vCtx, plat)
-		curActive := c.repo.GetActiveAccountID(vCtx, plat)
-		if curActive == oldActiveID {
-			nowMs := time.Now().UnixMilli()
-			reason := "切号重启后客户端凭据被回写为旧账号，已触发指数退避熔断防止循环重启"
-			remSec, lvl := c.guard.TripStorm(plat, reason, nowMs)
-			c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
-				Kind: "storm_tripped", Reason: reason, Detail: fmt.Sprintf("退避冷却 %ds（第 %d 档）", remSec, lvl), TargetTitle: targetLabel, AtMs: nowMs,
-			})
-			c.emitAutoSwitchDebug(vCtx, plat, safety.AutoSwitchDebugRecord{
-				Event: "post_reconcile_bounce", ActiveID: curActive, TargetID: targetID, TargetLabel: targetLabel,
-				StormLevel: lvl, CooldownSec: remSec, Reason: reason,
-			})
-			if c.env != nil && c.env.Log != nil {
-				c.env.Log.Warn("ai.autoguard", "检测到切后凭据回弹至旧账号 platform=%s old=%s target=%s stormLevel=%d cooldown=%ds", plat, oldActiveID, targetID, lvl, remSec)
-			}
-			c.host.NotifyPlatformChanged(plat)
-			return
-		}
-		c.emitAutoSwitchDebug(vCtx, plat, safety.AutoSwitchDebugRecord{
-			Event: "post_reconcile_ok", ActiveID: curActive, TargetID: targetID, TargetLabel: targetLabel,
-		})
-	})
 }
 
 func collectDecisionCandidates(dec spi.AutoSwitchDecision, activeID string) []string {
@@ -455,27 +420,33 @@ func collectDecisionCandidates(dec spi.AutoSwitchDecision, activeID string) []st
 	return out
 }
 
-// OnManualSwitch 在用户手动切号后清理目标账号的防乒乓/失败隔离，并重置该平台的重启风暴熔断器与挂起回合。
-func (c *Coordinator) OnManualSwitch(platformID, accountID string) {
-	if c == nil || c.guard == nil {
-		return
-	}
-	plat := strings.ToLower(strings.TrimSpace(platformID))
+// BeginManual invalidates older decisions before waiting for the shared platform lock.
+func (c *Coordinator) BeginManual(plat string) func() {
+	done := c.guard.BeginManual(plat)
 	c.clearPendingTurnSwitch(plat)
-	c.guard.ResetPlatform(plat, accountID)
+	return done
+}
+
+func (c *Coordinator) OnManualSwitch(plat, id string) {
+	c.clearPendingTurnSwitch(plat)
+	c.guard.ClearDeparted(plat, id)
+	c.guard.ClearFailQuarantine(plat, id)
+	c.guard.ManualResult(plat, id, true)
 }
 
 // ResetAutoSwitchGuard 手动解除指定平台的熔断退避、候选隔离与挂起回合状态。
-func (c *Coordinator) ResetAutoSwitchGuard(ctx context.Context, platformID string) {
+func (c *Coordinator) ResetAutoSwitchGuard(ctx context.Context, platformID string) error {
 	if c == nil || c.guard == nil {
-		return
+		return fmt.Errorf("保护状态无法重置，请等待当前操作结束并检查数据库")
 	}
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	c.clearPendingTurnSwitch(plat)
-	c.guard.ResetPlatform(plat, "")
+	if !c.guard.ResetPlatform(plat) {
+		return fmt.Errorf("保护状态无法重置，请等待当前操作结束并检查数据库")
+	}
 	nowMs := time.Now().UnixMilli()
 	c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
-		Kind: "switched", Reason: "已手动解除熔断并重置候选隔离", AtMs: nowMs,
+		Kind: "reset", Reason: "已手动解除熔断并重置候选隔离", AtMs: nowMs,
 	})
 	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 		Event: "guard_reset", Reason: "用户手动解除熔断与候选隔离",
@@ -483,4 +454,5 @@ func (c *Coordinator) ResetAutoSwitchGuard(ctx context.Context, platformID strin
 	if c.host != nil {
 		c.host.NotifyPlatformChanged(plat)
 	}
+	return nil
 }

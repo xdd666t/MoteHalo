@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -136,7 +137,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	dbPath := hostenv.VSCodeStateDBPath(root)
 
 	restart := opts.ShouldRestartClient()
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Windsurf state.vscdb 键级快照")
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, nil, nil, []spi.SQLiteKeyBackupSpec{
 		{
@@ -151,11 +152,13 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	})
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Windsurf")
-		_ = p.StopClient(ctx, "")
+		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在写入 Windsurf state.vscdb 认证状态")
 	if err := p.injectIntoDataRoot(ctx, root, acc); err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	var warn string
 	restarted := false
@@ -167,7 +170,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 	return spi.SwitchResult{
 		Platform:      PlatformID,
 		AccountID:     acc.ID,

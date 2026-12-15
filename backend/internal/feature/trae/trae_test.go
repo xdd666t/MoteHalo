@@ -74,7 +74,10 @@ func TestTraeByteCryptoDeviceProofQuotaAndSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
-	res, err := rt.SwitchAccount(ctx, PlatformID, acc.ID, spi.SwitchOptions{})
+	res, err := rt.SwitchAccount(ctx, PlatformID, acc.ID, spi.SwitchOptions{AutoIdleWriteOnly: true})
+	if err == nil && !res.CredentialsVerified {
+		t.Fatal("missing credential verification")
+	}
 	if err != nil || res.WrittenTarget == "" {
 		t.Fatalf("SwitchAccount: res=%+v err=%v", res, err)
 	}

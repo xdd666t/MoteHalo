@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	resetDueGraceMs        = 20_000
-	liveVerifyCooldownMs   = 90_000
+	resetDueGraceMs      = 20_000
+	liveVerifyCooldownMs = 90_000
 )
 
 // LiveQuotaLogPath 返回实时配额推算调试日志 JSONL 文件路径。
@@ -99,7 +99,7 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 	}
 	activeProj := plug.ProjectAccount(*activeAcc, nowMs)
 	if !desc.AutoSwitchUnsupported {
-		if broken, _ := spi.IsActiveAccountBroken(*activeAcc, activeProj); broken {
+		if broken, _ := spi.IsActiveAccountBroken(*activeAcc); broken {
 			c.EvaluateAutoGuard(ctx, plat)
 			return platChanged
 		}
@@ -319,11 +319,12 @@ func (c *Coordinator) executeLiveVerifyRefresh(
 	if dec.needsVerifyCooldown {
 		refreshCtx = spi.WithAutoVerifyRefresh(refreshCtx)
 	}
-	if refErr := c.host.RefreshAccount(refreshCtx, plat, activeAcc.ID, false); refErr == nil && dec.resetDueKey != "" {
+	refErr := c.host.RefreshAccount(refreshCtx, plat, activeAcc.ID, false)
+	if refErr == nil && dec.resetDueKey != "" {
 		c.markResetTriggered(dec.resetDueKey, dec.resetDueAt)
 	}
 	if !desc.AutoSwitchUnsupported {
-		c.EvaluateAutoGuard(ctx, plat)
+		c.afterGuardRefresh(ctx, plat, activeAcc.ID, refErr)
 	}
 }
 
@@ -407,4 +408,3 @@ func (c *Coordinator) RecomputeLiveQuota(ctx context.Context, platforms ...strin
 	}
 	return changedPlatforms
 }
-

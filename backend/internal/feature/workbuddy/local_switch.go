@@ -147,7 +147,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	pl := decodePayload(acc)
 	label := spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(acc.Identity, pl.UID)))
 	restart := opts.ShouldRestartClient()
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	spec := specForPartition(pl.Partition)
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "准备切号并留存快照")
 	authFile := p.authFilePathFor(pl.Partition)
@@ -155,12 +155,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在完整关闭 "+spec.DisplayName+" 客户端")
-		_ = p.StopClient(ctx, pl.Partition)
+		if stopErr := p.StopClient(ctx, pl.Partition); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在原子写入 "+spec.DisplayName+" 登录态")
 	prevUID, prevEnt := p.captureSourceUIDBeforeSwitch(ctx, authFile, pl.Partition, pl.UID)
 	if err := p.writeSessionToFile(ctx, authFile, acc, true); err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	transferNote, transferWarn := p.maybeTransferSessionsOnSwitch(ctx, prevUID, prevEnt, pl)
 	var warns []string
@@ -181,7 +183,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if transferNote != "" {
 		writtenTarget += " | " + transferNote
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, restartWarn)
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label,
 		SnapshotID: snapID, WrittenTarget: writtenTarget, Restarted: restarted, RestartWarn: restartWarn,

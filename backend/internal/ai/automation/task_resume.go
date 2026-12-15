@@ -80,7 +80,7 @@ func (c *Coordinator) dispatchPostSwitchTaskResume(
 	captured *spi.TaskResumeContext,
 	dec spi.AutoSwitchDecision,
 	newAccountID, newAccountLabel string,
-	clientRestartedGUI bool,
+	clientRestartedGUI bool, epoch uint64,
 	nowMs int64,
 ) {
 	if captured == nil {
@@ -118,8 +118,15 @@ func (c *Coordinator) dispatchPostSwitchTaskResume(
 		runCtx = context.Background()
 	}
 	c.spawn(func() {
-		if clientRestartedGUI {
-			c.waitClientReadyAfterRestart(runCtx, plat)
+		if runCtx.Err() != nil || !c.guard.Current(plat, epoch) {
+			return
+		}
+		latest, ok := resumer.CaptureActiveTaskContext(runCtx, time.Now().UnixMilli())
+		if !ok || latest == nil || latest.SessionID != captured.SessionID || latest.LastUserGoal != captured.LastUserGoal {
+			return
+		}
+		if !c.guard.Current(plat, epoch) || !c.loadGuardTunables(runCtx, plat).AutoSwitchEnabled {
+			return
 		}
 		res := resumer.ResumeInterruptedTask(runCtx, captured, opts)
 		res.RelayCount = relayIdx

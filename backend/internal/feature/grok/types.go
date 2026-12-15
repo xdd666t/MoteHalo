@@ -115,23 +115,23 @@ func NormalizeSettings(in Settings) Settings {
 
 func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 	return spi.PlatformDescriptor{
-		ID:              PlatformID,
-		DisplayName:     "Grok CLI",
-		ShortName:       "Grok",
-		MicroCode:       "GK",
-		BrandColorLight: "#18181B",
-		BrandColorDark:  "#F4F4F5",
-		BrandSoftBg:     "rgba(113, 113, 122, 0.14)",
-		GlyphKind:       "grok",
-		GlyphLayers:     []contract.GlyphLayerSpec{{Path: grokBrandSVG, Opacity: 1.0}},
-		GlyphScale:      2.1,
-		Subtitle:        "Grok CLI xAI OIDC 设备码授权、API Key / 第三方兼容模型配置、账单额度监控与 GROK_HOME 终端多开",
-		Order:           95,
-		DefaultPinned:   false,
+		ID: PlatformID, CredentialsOnly: true,
+		DisplayName:            "Grok CLI",
+		ShortName:              "Grok",
+		MicroCode:              "GK",
+		BrandColorLight:        "#18181B",
+		BrandColorDark:         "#F4F4F5",
+		BrandSoftBg:            "rgba(113, 113, 122, 0.14)",
+		GlyphKind:              "grok",
+		GlyphLayers:            []contract.GlyphLayerSpec{{Path: grokBrandSVG, Opacity: 1.0}},
+		GlyphScale:             2.1,
+		Subtitle:               "Grok CLI xAI OIDC 设备码授权、API Key / 第三方兼容模型配置、账单额度监控与 GROK_HOME 终端多开",
+		Order:                  95,
+		DefaultPinned:          false,
 		SupportsOAuth:          true,
 		SupportsMulti:          true,
 		SupportsTokenKeepalive: true,
-		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: "Grok CLI 可执行文件路径"}},
+		PathKeys:               []spi.PathKeySpec{{Key: PlatformID, Label: "Grok CLI 可执行文件路径"}},
 	}
 }
 

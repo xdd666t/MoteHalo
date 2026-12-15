@@ -26,33 +26,34 @@ type BoundRolloutRoot struct {
 type TokTuple struct{ Input, Cached, Output, Reasoning, Total int64 }
 
 type CachedRolloutFile struct {
-	Stamp          string               `json:"stamp"`
-	LastOffset     int64                `json:"lastOffset,omitempty"`
-	LastSize       int64                `json:"lastSize,omitempty"`
-	PrevTotal      TokTuple             `json:"prevTotal,omitempty"`
-	HasPrev        bool                 `json:"hasPrev,omitempty"`
-	StepIdx        int                  `json:"stepIdx,omitempty"`
-	LineNo         int                  `json:"lineNo,omitempty"`
-	ConvID         string               `json:"convId,omitempty"`
-	ProjPath       string               `json:"projPath,omitempty"`
-	ProjName       string               `json:"projName,omitempty"`
-	Src            string               `json:"src,omitempty"`
-	CurModel       string               `json:"curModel,omitempty"`
-	Events         []spi.UsageEvent     `json:"events"`
-	Weekly         *proto.WeeklySample  `json:"weekly,omitempty"`
-	WeeklySamples  []proto.WeeklySample `json:"weeklySamples,omitempty"`
-	WeeklyScanned     bool `json:"weeklyScanned,omitempty"`
-	WeeklyStreamV2    bool `json:"weeklyStreamV2,omitempty"`
-	TimingV1          bool `json:"timingV1,omitempty"`
-	StepStartMs       int64 `json:"stepStartMs,omitempty"`
-	StepFirstTokMs    int64 `json:"stepFirstTokMs,omitempty"`
-	StepModelEndMs    int64 `json:"stepModelEndMs,omitempty"`
-	NextStepStartMs   int64 `json:"nextStepStartMs,omitempty"`
-	StepSawToolExec   bool `json:"stepSawToolExec,omitempty"`
-	TurnStartEventIdx int  `json:"turnStartEventIdx,omitempty"`
+	Stamp             string               `json:"stamp"`
+	LastOffset        int64                `json:"lastOffset,omitempty"`
+	LastSize          int64                `json:"lastSize,omitempty"`
+	PrevTotal         TokTuple             `json:"prevTotal,omitempty"`
+	HasPrev           bool                 `json:"hasPrev,omitempty"`
+	StepIdx           int                  `json:"stepIdx,omitempty"`
+	LineNo            int                  `json:"lineNo,omitempty"`
+	ConvID            string               `json:"convId,omitempty"`
+	ProjPath          string               `json:"projPath,omitempty"`
+	ProjName          string               `json:"projName,omitempty"`
+	Src               string               `json:"src,omitempty"`
+	CurModel          string               `json:"curModel,omitempty"`
+	Events            []spi.UsageEvent     `json:"events"`
+	Weekly            *proto.WeeklySample  `json:"weekly,omitempty"`
+	WeeklySamples     []proto.WeeklySample `json:"weeklySamples,omitempty"`
+	WeeklyScanned     bool                 `json:"weeklyScanned,omitempty"`
+	WeeklyStreamV2    bool                 `json:"weeklyStreamV2,omitempty"`
+	TimingV1          bool                 `json:"timingV1,omitempty"`
+	StepStartMs       int64                `json:"stepStartMs,omitempty"`
+	StepFirstTokMs    int64                `json:"stepFirstTokMs,omitempty"`
+	StepModelEndMs    int64                `json:"stepModelEndMs,omitempty"`
+	NextStepStartMs   int64                `json:"nextStepStartMs,omitempty"`
+	StepSawToolExec   bool                 `json:"stepSawToolExec,omitempty"`
+	TurnStartEventIdx int                  `json:"turnStartEventIdx,omitempty"`
 }
 
 type Scanner struct {
+	activeTurns   map[string]string
 	mu            sync.Mutex
 	ioMu          sync.Mutex
 	cachePath     string

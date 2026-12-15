@@ -1,0 +1,99 @@
+package proto
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"mote/backend/internal/ai/hostenv"
+	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/core/process"
+)
+
+func DesktopTarget(exe spi.ExecutableTarget, spec string) spi.ExecutableTarget {
+	if spec = strings.TrimSpace(spec); spec != "" && !process.IsWindowsAppsPath(spec) {
+		return spi.ExecutableTarget{InstallKind: "exe", ExePath: spec}
+	}
+	return exe
+}
+
+func desktopPath(path string) bool {
+	path = strings.ToLower(filepath.ToSlash(path))
+	return path != "" && !strings.HasSuffix(path, ".cmd") && !strings.HasSuffix(path, ".bat") &&
+		!strings.HasSuffix(path, "/resources/codex.exe") && !strings.HasSuffix(path, "/bin/codex")
+}
+
+func sameDesktopPath(actual, want string) bool {
+	actual = strings.ToLower(filepath.ToSlash(actual))
+	want = strings.ToLower(filepath.ToSlash(want))
+	if !desktopPath(want) {
+		return false
+	}
+	if strings.HasSuffix(want, ".app") {
+		return strings.HasPrefix(actual, want+"/contents/macos/")
+	}
+	return actual == want
+}
+
+func desktopRoots(entries []process.ProcessSnapshotEntry, path string) ([]uint32, error) {
+	var out []uint32
+	related := make(map[uint32]bool)
+	for _, e := range entries {
+		if sameDesktopPath(e.Exe, path) {
+			related[e.PID] = true
+		}
+	}
+	for _, e := range entries {
+		if !related[e.PID] || related[e.PPID] {
+			continue
+		}
+		args := strings.ToLower(filepath.ToSlash(e.Cmdline))
+		if strings.Contains(args, "--type=") || strings.Contains(args, "--user-data-dir") || strings.Contains(args, "/ai_instances/") {
+			continue
+		}
+		if args == "" {
+			return nil, errors.New("无法识别客户端实例，请先手动退出客户端")
+		}
+		out = append(out, e.PID)
+	}
+	if len(out) > 1 {
+		return nil, errors.New("存在多个主客户端，无法安全选择重启目标")
+	}
+	return out, nil
+}
+
+func DesktopRunning(host spi.HostServices, target spi.ExecutableTarget) (bool, error) {
+	if host.IsolatedHost() {
+		return host.Launcher().IsAnyMatchingRunning(ProcessNames(), MacAppPathFilters()), nil
+	}
+	pids, err := desktopRoots(process.SnapshotProcesses(), target.ExePath)
+	return len(pids) > 0, err
+}
+
+func StopDesktop(ctx context.Context, host spi.HostServices, target spi.ExecutableTarget, automatic bool) error {
+	if host.IsolatedHost() {
+		return host.Launcher().StopProcessTree(ctx, ProcessNames(), MacAppPathFilters(), 6*time.Second)
+	}
+	if !desktopPath(target.ExePath) || !hostenv.AppTargetExists(target.ExePath) {
+		return errors.New("无法确认桌面应用启动路径，请在设置中指定有效的桌面客户端")
+	}
+	pids, err := desktopRoots(process.SnapshotProcesses(), target.ExePath)
+	if err != nil {
+		return err
+	}
+	if len(pids) == 0 {
+		if automatic {
+			return errors.New("主客户端已退出，已取消自动重启")
+		}
+		return nil
+	}
+	if err = host.Launcher().StopPIDs(ctx, pids, false, 6*time.Second); err != nil {
+		return err
+	}
+	if running, err := DesktopRunning(host, target); err != nil || running {
+		return errors.New("原客户端仍在运行，已取消写入")
+	}
+	return ctx.Err()
+}

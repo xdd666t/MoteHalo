@@ -636,4 +636,67 @@ describe("@mote/feature-codex-ui", () => {
     fireEvent.click(screen.getByTestId("codex-more-sel-1"));
     expect(screen.getByTestId("codex-select-sel-1").textContent).toContain("已选");
   });
+
+  it("shows inline reauth action when tokenRevoked is true even if requiresReauth was cleared", () => {
+    const nowMs = Date.now();
+    const onReauth = vi.fn();
+    render(
+      <CodexAccountCard
+        ctx={{
+          account: {
+            id: "revoked-team",
+            platform: "codex",
+            identity: "sta@example.com",
+            displayName: "Team Workspace",
+            status: "active",
+            priority: 0,
+            hasCredentials: true,
+            requiresReauth: false,
+            quotaError: "Codex 配额响应 user_id 与目标账号不匹配",
+            projection: {
+              id: "revoked-team",
+              platform: "codex",
+              title: "sta@example.com",
+              subtitle: "Team Workspace",
+              planLabel: "TEAM",
+              tierKey: "TEAM",
+              health: "abnormal",
+              score: -100,
+              primaryMetric: "50%/90%",
+              searchHaystack: "sta@example.com",
+              canRefresh: true,
+              canSwitch: false,
+              canCheckin: false,
+              eligibleForAuto: false,
+            },
+            payload: { authMode: "oauth", planType: "team", tokenRevoked: true },
+            quota: { hourlyPercentage: 50, hourlyPresent: true, weeklyPercentage: 90, weeklyPresent: true, updatedAt: nowMs },
+            createdAt: nowMs,
+            lastUsedAt: nowMs,
+            lastRefreshedAt: nowMs,
+          },
+          nowMs,
+          isActive: false,
+          isSelected: false,
+          isRecommended: false,
+          isBusy: false,
+          privacyMode: false,
+          onToggleSelect: vi.fn(),
+          onSwitch: vi.fn(),
+          onRefresh: vi.fn(),
+          onReauth,
+          onDelete: vi.fn(),
+          onOpenDetail: vi.fn(),
+          onOpenMeta: vi.fn(),
+          onOpenLaunch: vi.fn(),
+        }}
+      />,
+    );
+
+    const card = screen.getByTestId("codex-card-revoked-team");
+    expect(card.textContent).toContain("已撤销");
+    expect(card.textContent).toContain("Codex 配额响应 user_id 与目标账号不匹配");
+    fireEvent.click(screen.getByText("重新授权"));
+    expect(onReauth).toHaveBeenCalledTimes(1);
+  });
 });

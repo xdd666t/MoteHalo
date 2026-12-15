@@ -44,7 +44,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	creds := p.openCredentials(acc)
 	label := spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(pl.Email, acc.Identity))
 	restart := opts.ShouldRestartClient()
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 
 	if strings.ToLower(strings.TrimSpace(opts.Target)) == "cli" {
 		return p.switchCLITarget(ctx, acc, pl, creds, label, taskID, restart)
@@ -58,12 +58,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, nil, sqliteSpecs)
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
-		_ = p.StopClient(ctx, pl.Partition)
+		if stopErr := p.StopClient(ctx, pl.Partition); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, fmt.Sprintf("正在加密写入 %s SecretStorage", spec.DisplayName))
 	_, prevUID, _ := p.readLocalTokenFromRoot(root, pl.Partition)
 	if err := p.injectIntoDataRoot(root, acc); err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	targetsDesc, warns := p.syncSwitchLinkages(ctx, cfg, root, prevUID, spec, acc, pl, creds)
 
@@ -77,7 +79,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		}
 	}
 	warn := strings.Join(warns, "；")
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
 		WrittenTarget: "已写入 " + strings.Join(targetsDesc, " + "), Restarted: restarted, RestartWarn: warn,
@@ -91,7 +92,11 @@ func (p *Plugin) switchCLITarget(ctx context.Context, acc spi.StoredAccount, pl 
 	p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, "正在注入 CodeBuddy CLI (cbc) 登录态")
 	writtenPath, err := p.writeCLIAuthFile(acc, pl, creds)
 	if err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
+	}
+	token, uid, partition, checkErr := p.readLocalCLIToken()
+	if checkErr != nil || token == "" || token != creds.AccessToken || partition != pl.Partition || (uid != "" && pl.UID != "" && uid != pl.UID) {
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("CLI 凭据读回不匹配")
 	}
 	var warn string
 	restarted := false
@@ -102,10 +107,9 @@ func (p *Plugin) switchCLITarget(ctx context.Context, acc spi.StoredAccount, pl 
 			restarted = true
 		}
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
-		WrittenTarget: fmt.Sprintf("已写入 CodeBuddy CLI (%s)", filepath.Base(writtenPath)), Restarted: restarted, RestartWarn: warn,
+		CredentialsVerified: true, WrittenTarget: fmt.Sprintf("已写入 CodeBuddy CLI (%s)", filepath.Base(writtenPath)), Restarted: restarted, RestartWarn: warn,
 	}, nil
 }
 

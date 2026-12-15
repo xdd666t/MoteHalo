@@ -67,6 +67,7 @@ func infraTableDDL() []string {
 		`CREATE TABLE IF NOT EXISTS ai_proxy_bindings (scope_key TEXT PRIMARY KEY, config_json TEXT NOT NULL, updated_at INTEGER NOT NULL);`,
 		`CREATE TABLE IF NOT EXISTS ai_fingerprints (id TEXT PRIMARY KEY, name TEXT NOT NULL, profile_json TEXT NOT NULL, updated_at INTEGER NOT NULL);`,
 		`CREATE TABLE IF NOT EXISTS ai_fingerprint_bindings (account_key TEXT PRIMARY KEY, fingerprint_id TEXT NOT NULL, updated_at INTEGER NOT NULL);`,
+		`CREATE TABLE IF NOT EXISTS ai_local_switch_guard (platform TEXT PRIMARY KEY, state TEXT NOT NULL);`,
 		`CREATE TABLE IF NOT EXISTS ai_switch_history (
 			id TEXT PRIMARY KEY,
 			platform TEXT NOT NULL,
@@ -118,6 +119,15 @@ func InitSchema(db *sql.DB) error {
 	if metadataColumn == 0 {
 		if _, err := db.Exec(`ALTER TABLE ai_accounts ADD COLUMN metadata_updated_at INTEGER NOT NULL DEFAULT 0`); err != nil {
 			return fmt.Errorf("迁移账号数据表失败: %w", err)
+		}
+	}
+	var outcomeCol int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('ai_switch_history') WHERE name='outcome'`).Scan(&outcomeCol); err != nil {
+		return err
+	}
+	if outcomeCol == 0 {
+		if _, err := db.Exec(`ALTER TABLE ai_switch_history ADD COLUMN outcome TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
 		}
 	}
 	var historyReasonCol int

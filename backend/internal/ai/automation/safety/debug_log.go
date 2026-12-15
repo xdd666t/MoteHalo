@@ -19,6 +19,8 @@ const (
 
 // AutoSwitchDebugRecord 是自动切号排障日志的单条结构化 JSONL 记录（严禁包含凭据或敏感密钥）。
 type AutoSwitchDebugRecord struct {
+	OperationID   string `json:"operationId,omitempty"`
+	DurationMs    int64  `json:"durationMs,omitempty"`
 	Ts            string `json:"ts"`
 	TsMs          int64  `json:"tsMs"`
 	Platform      string `json:"platform"`
@@ -83,6 +85,9 @@ func (l *AutoSwitchDebugLogger) Emit(enabled bool, rec AutoSwitchDebugRecord) {
 		rec.TsMs = time.Now().UnixMilli()
 	}
 	rec.Ts = time.UnixMilli(rec.TsMs).Format("2006-01-02T15:04:05.000Z07:00")
+	rec.TargetLabel = ""
+	rec.ActiveID = logging.RedactSecrets(rec.ActiveID)
+	rec.TargetID = logging.RedactSecrets(rec.TargetID)
 	rec.Reason = logging.RedactSecrets(strings.TrimSpace(rec.Reason))
 	rec.Detail = logging.RedactSecrets(strings.TrimSpace(rec.Detail))
 	rec.Error = logging.RedactSecrets(strings.TrimSpace(rec.Error))

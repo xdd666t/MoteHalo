@@ -113,7 +113,7 @@ func NewRuntimeWithHome(
 	plugins ...spi.PlatformPlugin,
 ) (*Runtime, error) {
 	appData, localApp := hostenv.ResolveOSUserDataDirs(home, true)
-	return newRuntimeInternal(paths, ps, vault, logger, onBroadcast, home, appData, localApp, true, hostenv.NewMemoryCredentialStore(), hostenv.OSClientLauncher{}, plugins)
+	return newRuntimeInternal(paths, ps, vault, logger, onBroadcast, home, appData, localApp, true, hostenv.NewMemoryCredentialStore(), hostenv.NoopClientLauncher{}, plugins)
 }
 
 func newRuntimeInternal(

@@ -62,6 +62,18 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 	}
 
 	creds := p.openCredentials(acc)
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
+		return spi.TokenKeepaliveResult{
+			Status:      spi.TokenKeepaliveUnchanged,
+			HasMutation: true,
+			Mutation: spi.AccountMutation{
+				Payload:        hostenv.MustMarshalJSON(pl),
+				QuotaError:     &mismatchMsg,
+				RequiresReauth: hostenv.BoolPtr(true),
+				ReauthReason:   &mismatchMsg,
+			},
+		}, proto.IdentityMismatchError{Message: mismatchMsg}
+	}
 	if strings.TrimSpace(creds.RefreshToken) == "" {
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, nil
 	}

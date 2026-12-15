@@ -260,7 +260,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	tokPath := clerkTokensPath(stateDir)
 	wantRestart := opts.ShouldRestartClient()
 
-	taskID := "switch-t3code-" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	var snapID string
 	if p.svc.SwitchSafety != nil {
 		p.svc.SwitchSafety.EmitStage(taskID, 1, 3, label, "保存切号前快照")
@@ -270,7 +270,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	var warns []string
 	if wantRestart {
 		if err := p.StopClient(ctx, PlatformID); err != nil {
-			warns = append(warns, "停止 T3 Code 失败: "+err.Error())
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("停止 T3 Code 失败: %w", err)
 		}
 	}
 
@@ -278,7 +278,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, "写入 Clerk 会话凭据")
 	}
 	if err := writeClerkTokenFile(stateDir, creds.ClerkJWT); err != nil {
-		return spi.SwitchResult{}, fmt.Errorf("写入 T3 Code Clerk 凭据失败: %w", err)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("写入 T3 Code Clerk 凭据失败: %w", err)
 	}
 
 	restarted := false
@@ -293,9 +293,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		}
 	}
 	warnText := strings.Join(warns, "；")
-	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitDone(taskID, label, warnText)
-	}
 	return spi.SwitchResult{
 		Platform:      PlatformID,
 		AccountID:     acc.ID,

@@ -10,12 +10,12 @@ import (
 )
 
 const (
-	adaptiveGuardTickInterval    = 15 * time.Second
-	adaptiveGuardCriticalWindow  = 30 * time.Second
-	adaptiveGuardMidWindow       = 2 * time.Minute
-	adaptiveGuardHealthyWindow   = 10 * time.Minute
-	adaptiveGuardCriticalMargin  = 15
-	adaptiveGuardMidPctCeiling   = 50
+	adaptiveGuardTickInterval   = 15 * time.Second
+	adaptiveGuardCriticalWindow = 30 * time.Second
+	adaptiveGuardMidWindow      = 2 * time.Minute
+	adaptiveGuardHealthyWindow  = 10 * time.Minute
+	adaptiveGuardCriticalMargin = 15
+	adaptiveGuardMidPctCeiling  = 50
 )
 
 type clientRunningChecker interface {
@@ -31,6 +31,9 @@ func (c *Coordinator) runAdaptiveGuardLoop() {
 			return
 		case <-c.guardWake:
 		case <-timer.C:
+		}
+		for _, p := range c.guard.Due(time.Now().UnixMilli()) {
+			c.EvaluateAutoGuard(c.bgCtx, p)
 		}
 		c.TickAdaptiveAutoGuardRefresh(c.bgCtx)
 		timer.Reset(adaptiveGuardTickInterval)
@@ -100,7 +103,7 @@ func (c *Coordinator) evaluateAdaptiveGuardPlugin(
 		return adaptiveGuardTarget{}, false
 	}
 	proj := plug.ProjectAccount(acc, nowMs)
-	if broken, _ := spi.IsActiveAccountBroken(acc, proj); broken {
+	if broken, _ := spi.IsActiveAccountBroken(acc); broken {
 		c.EvaluateAutoGuard(ctx, plat)
 		return adaptiveGuardTarget{}, false
 	}
@@ -159,8 +162,8 @@ func (c *Coordinator) claimAdaptiveGuardSlot(plat, activeID string, now time.Tim
 func (c *Coordinator) executeAdaptiveGuardTargets(ctx context.Context, due []adaptiveGuardTarget) {
 	verifyCtx := spi.WithAutoVerifyRefresh(ctx)
 	runTarget := func(t adaptiveGuardTarget) {
-		_ = c.host.RefreshAccount(verifyCtx, t.plat, t.activeID, false)
-		c.EvaluateAutoGuard(ctx, t.plat)
+		err := c.host.RefreshAccount(verifyCtx, t.plat, t.activeID, false)
+		c.afterGuardRefresh(ctx, t.plat, t.activeID, err)
 	}
 	if len(due) == 1 {
 		runTarget(due[0])

@@ -9,7 +9,6 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"time"
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
@@ -130,8 +129,8 @@ func (p *Plugin) Init(svc spi.RuntimeServices) {
 
 func (p *Plugin) wakeupDeps() wakeup.Deps {
 	return wakeup.Deps{
-		Svc:                 p.svc,
-		ResponsesURL:        func() string { return p.ResponsesURL },
+		Svc:          p.svc,
+		ResponsesURL: func() string { return p.ResponsesURL },
 		FallbackCLIRunner: func() wakeup.CodexCLIRunnerFunc {
 			if p.DegradeCLIRunner != nil {
 				return func(ctx context.Context, binary string, args []string, workDir string, extraEnv, removeEnv []string) (process.CaptureResult, error) {
@@ -362,17 +361,15 @@ func (p *Plugin) candidateExePaths() []string {
 }
 
 func (p *Plugin) StopClient(ctx context.Context, _ string) error {
-	return p.svc.Host.Launcher().StopProcessTree(ctx, proto.ProcessNames(), proto.MacAppPathFilters(), 6*time.Second)
+	return proto.StopDesktop(ctx, p.svc.Host, p.desktopTarget(ctx, p.loadSettings(ctx)), false)
 }
 
-func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
-	cfg := p.loadSettings(ctx)
-	if spec := strings.TrimSpace(cfg.SpecifiedAppPath); spec != "" && !process.IsWindowsAppsPath(spec) && hostenv.AppTargetExists(spec) {
-		_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(spec, nil, nil, "")
-		return err
-	}
+func (p *Plugin) desktopTarget(ctx context.Context, cfg Settings) spi.ExecutableTarget {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
-	target := p.ResolveExecutable(gs.CustomClientPaths)
+	return proto.DesktopTarget(p.ResolveExecutable(gs.CustomClientPaths), cfg.SpecifiedAppPath)
+}
+func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
+	target := p.desktopTarget(ctx, p.loadSettings(ctx))
 	switch target.InstallKind {
 	case "msix":
 		return p.svc.Host.Launcher().LaunchStoreApp(ctx, target.StoreAppID)
@@ -385,14 +382,13 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 }
 
 func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, activeID string) (spi.ClientStatus, string) {
-	gs := p.svc.Store.GetGlobalSettings(ctx)
-	exeTarget := p.ResolveExecutable(gs.CustomClientPaths)
+	exeTarget := p.desktopTarget(ctx, p.loadSettings(ctx))
 	hasCred, credPath := p.detectLocalCredential()
-	running := p.svc.Host.Launcher().IsAnyMatchingRunning(proto.ProcessNames(), proto.MacAppPathFilters())
+	running, probeErr := proto.DesktopRunning(p.svc.Host, exeTarget)
 
 	st := spi.ClientStatus{
 		Platform: PlatformID, DisplayName: "Codex",
-		Detected: hasCred || exeTarget.InstallKind != "none", Running: running,
+		Detected: hasCred || exeTarget.InstallKind != "none", Running: running, ProbeError: probeErr,
 		CredentialPath: credPath, ClientExePath: exeTarget.ExePath,
 		ClientExeExists: exeTarget.InstallKind != "none", InstallKind: exeTarget.InstallKind,
 		StoreAppID: exeTarget.StoreAppID, InstalledVersion: exeTarget.Version,
@@ -400,14 +396,11 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 
 	matchedID := ""
 	if raw, err := p.readLocalAuthRaw(); err == nil && len(raw) > 0 {
-		for _, a := range accs {
-			if proto.RawMatchesAccount(raw, a, proto.DecodePayload(a), p.openCredentials(a)) {
-				matchedID = a.ID
-				st.ActiveAccountID = a.ID
-				st.ActiveLabel = spi.NonEmptyOr(a.Identity, a.DisplayName)
-				st.DiskMatched = true
-				break
-			}
+		if matched, ok := proto.MatchBestAccount(raw, accs, p.openCredentials); ok {
+			matchedID = matched.ID
+			st.ActiveAccountID = matched.ID
+			st.ActiveLabel = spi.NonEmptyOr(matched.Identity, matched.DisplayName)
+			st.DiskMatched = true
 		}
 	}
 	if matchedID == "" && activeID != "" {

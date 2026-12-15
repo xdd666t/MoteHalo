@@ -292,6 +292,9 @@ export interface SwitchOptions {
 }
 
 export interface SwitchResult {
+  readonly credentialsVerified?: boolean;
+  readonly clientReady?: boolean;
+  readonly operationId?: string;
   readonly platform: string;
   readonly accountId: string;
   readonly accountLabel: string;
@@ -303,6 +306,7 @@ export interface SwitchResult {
 }
 
 export interface SwitchHistoryEntry {
+  readonly outcome?: string;
   readonly id: string;
   readonly platform: string;
   readonly accountId: string;

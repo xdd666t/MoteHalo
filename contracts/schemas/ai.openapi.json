@@ -540,6 +540,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -588,6 +591,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -604,6 +610,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -693,9 +702,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -2952,6 +2965,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -3000,6 +3016,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -3016,6 +3035,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -3105,9 +3127,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -7965,6 +7991,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -8013,6 +8042,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -8029,6 +8061,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -8118,9 +8153,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -10406,6 +10445,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -10454,6 +10496,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -10470,6 +10515,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -10559,9 +10607,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -12847,6 +12899,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -12895,6 +12950,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -12911,6 +12969,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -13000,9 +13061,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -18334,6 +18399,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -18382,6 +18450,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -18398,6 +18469,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -18487,9 +18561,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -23077,6 +23155,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -23125,6 +23206,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -23141,6 +23225,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -23230,9 +23317,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -27580,6 +27671,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -27628,6 +27722,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -27644,6 +27741,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -27733,9 +27833,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -30253,6 +30357,9 @@
                         "type": "integer"
                       },
                       "id": {
+                        "type": "string"
+                      },
+                      "outcome": {
                         "type": "string"
                       },
                       "platform": {
@@ -33502,6 +33609,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -33550,6 +33660,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -33566,6 +33679,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -33655,9 +33771,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -35885,6 +36005,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -35933,6 +36056,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -35949,6 +36075,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -36038,9 +36167,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -38454,6 +38587,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -38502,6 +38638,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -38518,6 +38657,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -38607,9 +38749,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -40837,6 +40983,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -40885,6 +41034,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -40901,6 +41053,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -40990,9 +41145,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -43278,6 +43437,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -43326,6 +43488,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -43342,6 +43507,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -43431,9 +43599,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -45940,6 +46112,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -45988,6 +46163,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -46004,6 +46182,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -46093,9 +46274,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -48323,6 +48508,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -48371,6 +48559,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -48387,6 +48578,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -48476,9 +48670,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -50775,6 +50973,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -50823,6 +51024,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -50839,6 +51043,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -50928,9 +51135,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -53514,6 +53725,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -53562,6 +53776,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -53578,6 +53795,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -53667,9 +53887,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -55617,7 +55841,16 @@
                     "accountLabel": {
                       "type": "string"
                     },
+                    "clientReady": {
+                      "type": "boolean"
+                    },
+                    "credentialsVerified": {
+                      "type": "boolean"
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "operationId": {
                       "type": "string"
                     },
                     "platform": {
@@ -55637,6 +55870,8 @@
                     }
                   },
                   "required": [
+                    "credentialsVerified",
+                    "clientReady",
                     "platform",
                     "accountId",
                     "accountLabel",
@@ -56074,6 +56309,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -56122,6 +56360,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -56138,6 +56379,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -56227,9 +56471,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -59790,6 +60038,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -59838,6 +60089,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -59854,6 +60108,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -59943,9 +60200,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -62257,6 +62518,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -62305,6 +62569,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -62321,6 +62588,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -62410,9 +62680,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -64986,6 +65260,9 @@
                         "activeTitle": {
                           "type": "string"
                         },
+                        "attempt": {
+                          "type": "integer"
+                        },
                         "burnRatePctPerMin": {
                           "type": "number"
                         },
@@ -65034,6 +65311,9 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "credentialsOnly": {
+                          "type": "boolean"
+                        },
                         "debugLogEnabled": {
                           "type": "boolean"
                         },
@@ -65050,6 +65330,9 @@
                           "type": "integer"
                         },
                         "executionMode": {
+                          "type": "string"
+                        },
+                        "guardDetail": {
                           "type": "string"
                         },
                         "lastEvent": {
@@ -65139,9 +65422,13 @@
                         },
                         "triggerHint": {
                           "type": "string"
+                        },
+                        "turnAware": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
+                        "turnAware",
                         "enabled",
                         "state",
                         "detectionMode",
@@ -69509,6 +69796,9 @@
               "activeTitle": {
                 "type": "string"
               },
+              "attempt": {
+                "type": "integer"
+              },
               "burnRatePctPerMin": {
                 "type": "number"
               },
@@ -69557,6 +69847,9 @@
               "cooldownRemainingSec": {
                 "type": "integer"
               },
+              "credentialsOnly": {
+                "type": "boolean"
+              },
               "debugLogEnabled": {
                 "type": "boolean"
               },
@@ -69573,6 +69866,9 @@
                 "type": "integer"
               },
               "executionMode": {
+                "type": "string"
+              },
+              "guardDetail": {
                 "type": "string"
               },
               "lastEvent": {
@@ -69662,9 +69958,13 @@
               },
               "triggerHint": {
                 "type": "string"
+              },
+              "turnAware": {
+                "type": "boolean"
               }
             },
             "required": [
+              "turnAware",
               "enabled",
               "state",
               "detectionMode",

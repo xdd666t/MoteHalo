@@ -76,9 +76,11 @@ func (p *v2TestPlugin) ImportLocal(context.Context, string) ([]spi.UpsertAccount
 func (p *v2TestPlugin) ReconcileClient(context.Context, []spi.StoredAccount, string) (spi.ClientStatus, string) {
 	return spi.ClientStatus{Platform: p.id}, ""
 }
-func (p *v2TestPlugin) ResolveExecutable(map[string]string) spi.ExecutableTarget { return spi.ExecutableTarget{} }
-func (p *v2TestPlugin) StopClient(context.Context, string) error                  { return nil }
-func (p *v2TestPlugin) LaunchClient(context.Context, string) error                { return nil }
+func (p *v2TestPlugin) ResolveExecutable(map[string]string) spi.ExecutableTarget {
+	return spi.ExecutableTarget{}
+}
+func (p *v2TestPlugin) StopClient(context.Context, string) error   { return nil }
+func (p *v2TestPlugin) LaunchClient(context.Context, string) error { return nil }
 func (p *v2TestPlugin) ProjectLiveQuota(_ context.Context, acc spi.StoredAccount, _ int64) (json.RawMessage, bool) {
 	return acc.Quota, p.liveChanged
 }
@@ -133,9 +135,12 @@ func (h *v2TestHost) RefreshAccount(ctx context.Context, plat, id string, force 
 		return errors.New("not found")
 	}
 	_, err := h.plug.RefreshAccount(ctx, acc, force)
+	if err == nil {
+		_, err = h.repo.ApplyAccountMutation(ctx, plat, id, spi.AccountMutation{TouchedRefreshed: true})
+	}
 	return err
 }
-func (h *v2TestHost) SwitchAccount(ctx context.Context, plat, id string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
+func (h *v2TestHost) SwitchAccountLocked(ctx context.Context, plat, id string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	h.mu.Lock()
 	delay := h.switchDelay
 	h.mu.Unlock()
@@ -149,10 +154,10 @@ func (h *v2TestHost) SwitchAccount(ctx context.Context, plat, id string, opts sp
 	_ = h.repo.SetActiveAccountID(ctx, plat, id)
 	return h.plug.SwitchAccount(ctx, spi.StoredAccount{ID: id, Platform: plat, Identity: id + "@test"}, opts)
 }
-func (h *v2TestHost) NotifyPlatformChanged(string)               {}
-func (h *v2TestHost) InvalidateReconcileCache()                  {}
-func (h *v2TestHost) ReconcilePlatform(context.Context, string)  {}
-func (h *v2TestHost) BroadcastProgress(spi.ProgressEvent)        {}
+func (h *v2TestHost) NotifyPlatformChanged(string)              {}
+func (h *v2TestHost) InvalidateReconcileCache()                 {}
+func (h *v2TestHost) ReconcilePlatform(context.Context, string) {}
+func (h *v2TestHost) BroadcastProgress(spi.ProgressEvent)       {}
 func (h *v2TestHost) IsPlatformClientRunning(context.Context, string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -414,7 +419,7 @@ func TestAutoSwitchAntiPingPongRestartFloorAndStormBreaker(t *testing.T) {
 		Quota: json.RawMessage(`{"pct":60}`),
 	})
 
-	baseNow := int64(1_800_000_000_000)
+	baseNow := time.Now().UnixMilli()
 	// 1. 首次紧急切号：a1 -> a2（重启 GUI）
 	dec1 := spi.AutoSwitchDecision{
 		ShouldSwitch: true, CandidateID: "a2", CandidateIDs: []string{"a2", "a3", "a4"},
@@ -552,7 +557,7 @@ func TestConcurrentEvaluateAutoGuardPreventsDoubleRestartAndUnsupportedIsolation
 	})
 
 	var wg sync.WaitGroup
-	for range 5 {
+	for range 100 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -682,4 +687,111 @@ func BenchmarkKeyLevelSQLiteSnapshot_vs_FullFile(b *testing.B) {
 		}
 		safety.WaitPending()
 	})
+}
+
+func TestGuardRefreshFailureCannotSwitchFromStaleQuota(t *testing.T) {
+	c, repo, plug, h := newV2TestHarness(t)
+	ctx := context.Background()
+	_ = repo.SavePlatformSettings(ctx, plug.id, json.RawMessage(`{"autoSwitch":{"autoSwitchEnabled":true,"threshold":15}}`))
+	for id, q := range map[string]string{"a": `{"pct":3}`, "b": `{"pct":93}`} {
+		_, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{Platform: plug.id, ID: id, Identity: id + "@test", Quota: json.RawMessage(q), SetActive: id == "a", LastRefreshedAt: time.Now().UnixMilli()})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.refreshHook = func(_ context.Context, _, id string) error {
+		if id == "a" {
+			return errors.New("HTTP 429")
+		}
+		return nil
+	}
+	c.HandleLocalActivitySignal(ctx, plug, spi.LocalActivitySignal{RateLimitHit: true})
+	if len(h.switchedTo) != 0 {
+		t.Fatal("stale quota triggered switch", h.switchedTo)
+	}
+}
+func TestSilentTurnMustStayProtected(t *testing.T) {
+	c, _, _, _ := newV2TestHarness(t)
+	c.setTurnProgressState("demov2", true, false, 1000)
+	if !c.isTurnInProgress("demov2", 302000) {
+		t.Fatal("silence is not completion")
+	}
+}
+
+func TestDurableRestartIncident(t *testing.T) {
+	_, repo, plug, _ := newV2TestHarness(t)
+	p := plug.id
+	load := func() *safety.GuardTracker { g := safety.NewGuardTracker(); g.Restore(repo); return g }
+	g := load()
+	now := time.Now().UnixMilli()
+	if n, ok := g.Reserve(p, "source", "first", 0, true, now); !ok || n != 1 {
+		t.Fatal("first reservation")
+	}
+	// Simulate termination between closing the application and committing the result.
+	g = load()
+	x, _, _ := g.Status(p)
+	if x.Pending || x.Paused || x.Attempt != 1 || x.RetryAt != now+600000 {
+		t.Fatalf("lost cooldown %+v", x)
+	}
+	if _, ok := g.Reserve(p, "source", "second", 0, true, x.RetryAt-1); ok {
+		t.Fatal("early retry")
+	}
+	if n, ok := g.Reserve(p, "source", "second", 0, true, x.RetryAt); !ok || n != 2 {
+		t.Fatal("retry")
+	}
+	if !g.Finish(p, "bounce", x.RetryAt) {
+		t.Fatal("persist")
+	}
+	g = load()
+	x, _, _ = g.Status(p)
+	if !x.Paused || x.Detail != "bounce" {
+		t.Fatalf("lost pause %+v", x)
+	}
+	if _, ok := g.Reserve(p, "source", "third", 0, true, x.RetryAt+3600000); ok {
+		t.Fatal("unbounded retries")
+	}
+	if !g.ResetPlatform(p) {
+		t.Fatal("explicit reset")
+	}
+}
+
+func TestManualWinsDuringVerificationAndUnreachableCandidatesNeverRestart(t *testing.T) {
+	for _, manual := range []bool{true, false} {
+		c, repo, plug, h := newV2TestHarness(t)
+		ctx := context.Background()
+		p := plug.id
+		if err := repo.SavePlatformSettings(ctx, p, json.RawMessage(`{"autoSwitch":{"autoSwitchEnabled":true,"threshold":15}}`)); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []string{"a", "b", "c", "d", "e", "f"} {
+			q := `{"pct":93}`
+			var ts int64
+			if id == "a" {
+				q = `{"pct":1}`
+				ts = time.Now().UnixMilli()
+			}
+			_, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{Platform: p, ID: id, Identity: id + "@test", Quota: json.RawMessage(q), SetActive: id == "a", LastRefreshedAt: ts})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		h.guiRunning = true
+		h.refreshHook = func(ctx context.Context, p, id string) error {
+			if !manual {
+				return errors.New("unreachable")
+			}
+			done := c.BeginManual(p)
+			defer done()
+			if err := repo.SetActiveAccountID(ctx, p, "f"); err != nil {
+				t.Fatal(err)
+			}
+			c.OnManualSwitch(p, "f")
+			_, err := repo.ApplyAccountMutation(ctx, p, id, spi.AccountMutation{TouchedRefreshed: true})
+			return err
+		}
+		c.EvaluateAutoGuard(ctx, p)
+		if len(h.switchedTo) > 0 || manual && repo.GetActiveAccountID(ctx, p) != "f" || !manual && len(h.refreshCalls) != 5 {
+			t.Fatalf("manual=%v refreshed=%v switches=%v", manual, h.refreshCalls, h.switchedTo)
+		}
+	}
 }

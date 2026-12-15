@@ -48,19 +48,21 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	ideDB := filepath.Join(ideRoot, "User", "globalStorage", "state.vscdb")
 
 	restart := opts.ShouldRestartClient()
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 "+spec.DisplayName+" 键级快照")
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, []string{deskFile, cliFile}, nil, buildSwitchSQLiteSpecs(spec, ideDB))
 
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
-		_ = p.StopClient(ctx, ch)
+		if stopErr := p.StopClient(ctx, ch); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在注入 "+spec.DisplayName+" 凭据")
 	written, writeWarns := p.writeSwitchTargets(spec, acc, pl, creds, accessTok, refreshTok, deskDir, deskFile, cliDir, cliFile, ideRoot, ideDB)
 	warnParts = append(warnParts, writeWarns...)
 	if len(written) == 0 {
-		return spi.SwitchResult{}, fmt.Errorf("未能写入任何 %s 客户端存储", spec.DisplayName)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("未能写入任何 %s 客户端存储", spec.DisplayName)
 	}
 	p.recordSwitchTimeline(ctx, acc, pl, ch)
 
@@ -74,7 +76,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		}
 	}
 	warn := strings.Join(warnParts, "；")
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
 		WrittenTarget: fmt.Sprintf("已写入 %s (%s)", spec.DisplayName, strings.Join(written, "+")),

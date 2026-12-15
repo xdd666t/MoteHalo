@@ -205,7 +205,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	label := spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(pl.Email, acc.Identity))
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	dataDir := p.defaultDataDir()
 	nsHome := namespaceHome(dataDir, authScope{BuildEnv: normalizeBuildEnv(pl.BuildEnv), Region: pl.Region})
 	authPath := filepath.Join(nsHome, "auth.json")
@@ -217,12 +217,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	shouldRestart := opts.ShouldRestartClient()
 	if shouldRestart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, "正在关闭运行中的 MiniMax Code")
-		_ = p.StopClient(ctx, "")
+		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, "正在原子写入 auth.json 与 auth-state.json")
 	written, err := writeAuthToDataDir(dataDir, pl, creds)
 	if err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	var restarted bool
 	var restartWarn string
@@ -233,7 +235,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, restartWarn)
 	return spi.SwitchResult{
 		Platform:      PlatformID,
 		AccountID:     acc.ID,

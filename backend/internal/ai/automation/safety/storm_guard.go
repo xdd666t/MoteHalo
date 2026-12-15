@@ -27,6 +27,14 @@ var stormBackoffTiersMs = [...]int64{
 // GuardTracker 集中管理按平台隔离的自动切号在途互斥、冷却、失败隔离、防乒乓、指数退避风暴熔断与最近决策事件。
 type GuardTracker struct {
 	mu           sync.Mutex
+	journal      GuardStore
+	loadFailed   bool
+	executions   map[string]Execution
+	epochs       map[string]uint64
+	manual       map[string]int
+	unconfirmed  map[string]string
+	phases       map[string]string
+	wakeAt       map[string]int64
 	inFlight     map[string]bool
 	lastSwitch   map[string]int64
 	failUntil    map[string]int64
@@ -41,6 +49,7 @@ type GuardTracker struct {
 
 func NewGuardTracker() *GuardTracker {
 	return &GuardTracker{
+		unconfirmed: map[string]string{}, executions: map[string]Execution{}, epochs: map[string]uint64{}, manual: map[string]int{}, phases: map[string]string{}, wakeAt: map[string]int64{},
 		inFlight:     make(map[string]bool),
 		lastSwitch:   make(map[string]int64),
 		failUntil:    make(map[string]int64),
@@ -62,7 +71,7 @@ func (g *GuardTracker) TryBeginSwitch(platformID string) bool {
 	plat := normPlat(platformID)
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.inFlight[plat] {
+	if g.inFlight[plat] || g.manual[plat] > 0 {
 		return false
 	}
 	g.inFlight[plat] = true
@@ -73,6 +82,7 @@ func (g *GuardTracker) EndSwitch(platformID string) {
 	plat := normPlat(platformID)
 	g.mu.Lock()
 	delete(g.inFlight, plat)
+	delete(g.phases, plat)
 	g.mu.Unlock()
 }
 
@@ -134,6 +144,11 @@ func (g *GuardTracker) MarkFailQuarantine(platformID, accountID string, nowMs, q
 	key := normPlat(platformID) + ":" + accountID
 	g.mu.Lock()
 	g.failUntil[key] = nowMs + quarantineMs
+	p := normPlat(platformID)
+	if g.wakeAt[p] == 0 || g.wakeAt[p] > g.failUntil[key] {
+		g.wakeAt[p] = g.failUntil[key]
+	}
+	g.saveLocked(p)
 	g.mu.Unlock()
 }
 
@@ -202,23 +217,6 @@ func (g *GuardTracker) remainingMinutes(store map[string]int64, key string, nowM
 	return mins, true
 }
 
-func (g *GuardTracker) RecordAutoRestart(platformID string, nowMs int64) {
-	plat := normPlat(platformID)
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	kept := pruneTimestamps(g.restartTimes[plat], nowMs-AutoRestartStormWindowMs)
-	kept = append(kept, nowMs)
-	g.restartTimes[plat] = kept
-}
-
-// TripStorm 手动触发或自动升级指数退避熔断（10m → 30m → 60m）。
-func (g *GuardTracker) TripStorm(platformID, reason string, nowMs int64) (remSec int, level int) {
-	plat := normPlat(platformID)
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.tripStormLocked(plat, reason, nowMs)
-}
-
 func (g *GuardTracker) tripStormLocked(plat, reason string, nowMs int64) (int, int) {
 	prevLevel := g.stormLevel[plat]
 	if last := g.lastStormAt[plat]; last > 0 && nowMs-last > StormLevelDecayMs {
@@ -232,6 +230,8 @@ func (g *GuardTracker) tripStormLocked(plat, reason string, nowMs int64) (int, i
 	g.stormUntil[plat] = nowMs + durMs
 	g.stormReason[plat] = spi.NonEmptyOr(strings.TrimSpace(reason), fmt.Sprintf("10 分钟内连续自动重启达 %d 次，触发指数退避熔断", AutoRestartStormMaxCount))
 	delete(g.restartTimes, plat)
+	g.wakeAt[plat] = nowMs + durMs
+	g.saveLocked(plat)
 	return int((durMs + 999) / 1000), level
 }
 
@@ -292,13 +292,18 @@ func (g *GuardTracker) RestartGuardStatus(platformID string, nowMs int64) (remSe
 	return 0, false, 0, ""
 }
 
-// ResetPlatform 清空指定平台的熔断、退避档位与重启计数；若 accountID 为空则同步清理该平台所有候选隔离/防乒乓标记。
-func (g *GuardTracker) ResetPlatform(platformID, accountID string) {
+// ResetPlatform is reserved for explicit user resets.
+func (g *GuardTracker) ResetPlatform(platformID string) bool {
 	plat := normPlat(platformID)
-	accID := strings.TrimSpace(accountID)
 	g.mu.Lock()
 	defer g.mu.Unlock()
-
+	if g.executions[plat].Pending {
+		return false
+	}
+	g.epochs[plat]++
+	delete(g.executions, plat)
+	delete(g.unconfirmed, plat)
+	delete(g.wakeAt, plat)
 	delete(g.stormUntil, plat)
 	delete(g.stormLevel, plat)
 	delete(g.stormReason, plat)
@@ -307,12 +312,6 @@ func (g *GuardTracker) ResetPlatform(platformID, accountID string) {
 	delete(g.lastSwitch, plat)
 
 	prefix := plat + ":"
-	if accID != "" {
-		key := prefix + accID
-		delete(g.failUntil, key)
-		delete(g.departUntil, key)
-		return
-	}
 	for k := range g.failUntil {
 		if strings.HasPrefix(k, prefix) {
 			delete(g.failUntil, k)
@@ -323,6 +322,7 @@ func (g *GuardTracker) ResetPlatform(platformID, accountID string) {
 			delete(g.departUntil, k)
 		}
 	}
+	return g.saveLocked(plat)
 }
 
 func (g *GuardTracker) RecordEvent(platformID string, ev spi.AutoSwitchEventSummary) {
@@ -348,7 +348,7 @@ func pruneTimestamps(raw []int64, cutoff int64) []int64 {
 	if len(raw) == 0 {
 		return nil
 	}
-	out := raw[:0]
+	out := make([]int64, 0, len(raw))
 	for _, ts := range raw {
 		if ts > cutoff {
 			out = append(out, ts)

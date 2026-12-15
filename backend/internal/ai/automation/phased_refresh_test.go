@@ -72,11 +72,11 @@ func (h *mockAutoHost) RefreshAccount(_ context.Context, platformID, accountID s
 	h.mu.Unlock()
 	return nil
 }
-func (h *mockAutoHost) SwitchAccount(_ context.Context, _ string, _ string, _ spi.SwitchOptions) (spi.SwitchResult, error) {
+func (h *mockAutoHost) SwitchAccountLocked(_ context.Context, _ string, _ string, _ spi.SwitchOptions) (spi.SwitchResult, error) {
 	return spi.SwitchResult{}, nil
 }
-func (h *mockAutoHost) NotifyPlatformChanged(_ string) {}
-func (h *mockAutoHost) InvalidateReconcileCache()      {}
+func (h *mockAutoHost) NotifyPlatformChanged(_ string)                {}
+func (h *mockAutoHost) InvalidateReconcileCache()                     {}
 func (h *mockAutoHost) ReconcilePlatform(_ context.Context, _ string) {}
 func (h *mockAutoHost) BroadcastProgress(ev spi.ProgressEvent) {
 	h.mu.Lock()
@@ -265,7 +265,7 @@ func (p *pacedMockPlugin) Descriptor() spi.PlatformDescriptor {
 		DefaultAutoRefreshDisabled: p.defaultOff,
 	}
 }
-func (p *pacedMockPlugin) RefreshMaxConcurrency() int { return 1 }
+func (p *pacedMockPlugin) RefreshMaxConcurrency() int   { return 1 }
 func (p *pacedMockPlugin) RefreshSpacingMs() (int, int) { return 2000, 4500 }
 func (p *pacedMockPlugin) ShouldAutoRefreshAccount(ctx context.Context, acc spi.StoredAccount, force bool) bool {
 	p.mu.Lock()
@@ -398,14 +398,17 @@ func (h *pacingTestHost) AllPlugins() []spi.PlatformPlugin {
 	}
 	return out
 }
-func (h *pacingTestHost) Plugin(id string) (spi.PlatformPlugin, bool) { p, ok := h.plugins[id]; return p, ok }
+func (h *pacingTestHost) Plugin(id string) (spi.PlatformPlugin, bool) {
+	p, ok := h.plugins[id]
+	return p, ok
+}
 func (h *pacingTestHost) RefreshAccount(ctx context.Context, plat, id string, _ bool) error {
 	if h.onRefresh != nil {
 		h.onRefresh(ctx, plat, id)
 	}
 	return nil
 }
-func (h *pacingTestHost) SwitchAccount(context.Context, string, string, spi.SwitchOptions) (spi.SwitchResult, error) {
+func (h *pacingTestHost) SwitchAccountLocked(context.Context, string, string, spi.SwitchOptions) (spi.SwitchResult, error) {
 	return spi.SwitchResult{}, nil
 }
 func (h *pacingTestHost) NotifyPlatformChanged(string)              {}

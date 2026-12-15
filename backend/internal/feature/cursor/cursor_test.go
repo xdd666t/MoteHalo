@@ -97,7 +97,10 @@ func TestCursorTokenNormalizeDPoPQuotaWalletAndSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := rt.SwitchAccount(ctx, PlatformID, acc.ID, spi.SwitchOptions{})
+	res, err := rt.SwitchAccount(ctx, PlatformID, acc.ID, spi.SwitchOptions{AutoIdleWriteOnly: true})
+	if err == nil && !res.CredentialsVerified {
+		t.Fatal("missing credential verification")
+	}
 	if err != nil || res.AccountID != acc.ID || res.AccountLabel != "dev@cursor.sh" {
 		t.Fatalf("SwitchAccount failed: res=%+v err=%v", res, err)
 	}

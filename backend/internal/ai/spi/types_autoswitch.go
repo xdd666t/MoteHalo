@@ -79,6 +79,7 @@ type AutoSwitchSkippedAccount struct {
 
 // AutoGuardInspection 是平台守卫单次只读评估的完整真相输出（决策 + 全量候选 + 跳过明细），供执行器与 UI 视图共享。
 type AutoGuardInspection struct {
+	ActiveHealthy     bool // 已确认当前账号无需接管，与候选池是否为空无关。
 	Enabled           bool
 	ExecutionMode     string
 	SelectionStrategy string
@@ -99,6 +100,11 @@ type AutoSwitchEventSummary struct {
 
 // AutoSwitchRuntimeView 是后端输出给前端的自动切号单一真相运行态视图（彻底替代前端模拟排序）。
 type AutoSwitchRuntimeView struct {
+	CredentialsOnly bool   `json:"credentialsOnly,omitempty"`
+	GuardDetail     string `json:"guardDetail,omitempty"`
+	TurnAware       bool   `json:"turnAware"`
+	Attempt         int    `json:"attempt,omitempty"`
+
 	Enabled              bool                       `json:"enabled"`
 	State                string                     `json:"state"`         // disabled | monitoring | prewarming | waiting_turn_end | storm_cooldown | cooldown | no_candidate | unsupported
 	DetectionMode        string                     `json:"detectionMode"` // realtime_watcher | adaptive_poll
@@ -226,8 +232,8 @@ func itoaSimple(n int) string {
 	return string(buf[i:])
 }
 
-// IsActiveAccountBroken 判断活跃账号是否已因鉴权失效、封禁、停用或异常健康度彻底不可用（需故障接管）。
-func IsActiveAccountBroken(acc StoredAccount, proj AccountProjection) (bool, string) {
+// IsActiveAccountBroken 判断活跃账号是否已因鉴权失效、封禁或停用彻底不可用（需故障接管）。
+func IsActiveAccountBroken(acc StoredAccount) (bool, string) {
 	if acc.RequiresReauth {
 		reason := strings.TrimSpace(acc.ReauthReason)
 		if reason != "" {
@@ -240,12 +246,6 @@ func IsActiveAccountBroken(acc StoredAccount, proj AccountProjection) (bool, str
 		return true, "当前账号已被封禁，触发故障接管"
 	case "disabled":
 		return true, "当前账号已被停用，触发故障接管"
-	}
-	if strings.EqualFold(strings.TrimSpace(proj.Health), "abnormal") {
-		if w := strings.TrimSpace(proj.StatusWarning); w != "" {
-			return true, "当前账号状态异常（" + w + "），触发故障接管"
-		}
-		return true, "当前账号处于不可用异常态，触发故障接管"
 	}
 	return false, ""
 }

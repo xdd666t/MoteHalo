@@ -205,7 +205,10 @@ func ReadCredSpecs(host spi.HostServices, baseDir, service, prefix string) ([]by
 	specs := CredSpecs(baseDir, service, prefix)
 	for _, spec := range specs {
 		raw, found, err := host.Creds().Read(spec)
-		if err == nil && found && len(bytes.TrimSpace(raw)) > 0 {
+		if err != nil {
+			return nil, spec, false, err
+		}
+		if found && len(bytes.TrimSpace(raw)) > 0 {
 			return bytes.TrimSpace(raw), spec, true, nil
 		}
 	}
@@ -221,7 +224,10 @@ func ReadWindowsDirectAuth(host spi.HostServices, baseDir string) ([]byte, error
 }
 
 func WriteWindowsDirectAuth(host spi.HostServices, baseDir string, payload map[string]any) error {
-	_, spec, found, _ := ReadCredSpecs(host, baseDir, "Codex Auth", "cli")
+	_, spec, found, readErr := ReadCredSpecs(host, baseDir, "Codex Auth", "cli")
+	if readErr != nil {
+		return readErr
+	}
 	if !found {
 		spec = PrimaryCredSpec(baseDir, "Codex Auth", "cli")
 	}
@@ -272,6 +278,9 @@ func WriteWindowsAgeAuth(host spi.HostServices, baseDir, agePath string, payload
 	}
 	passphrase := strings.TrimSpace(string(passBytes))
 	if !found || passphrase == "" {
+		if hostenv.FileExistsRegular(agePath) {
+			return errors.New("现有加密凭据缺少密钥，已取消写入")
+		}
 		buf := make([]byte, 32)
 		_, _ = rand.Read(buf)
 		passphrase = base64.StdEncoding.EncodeToString(buf)
@@ -279,7 +288,10 @@ func WriteWindowsAgeAuth(host spi.HostServices, baseDir, agePath string, payload
 			return wErr
 		}
 	}
-	doc := loadExistingAgeDoc(agePath, passphrase)
+	doc, err := loadExistingAgeDoc(agePath, passphrase)
+	if err != nil {
+		return err
+	}
 	serialized, _ := json.Marshal(payload)
 	secMap, _ := doc["secrets"].(map[string]any)
 	if secMap == nil {
@@ -297,29 +309,73 @@ func WriteWindowsAgeAuth(host spi.HostServices, baseDir, agePath string, payload
 	if err != nil {
 		return err
 	}
-	_, _ = w.Write(docBytes)
-	_ = w.Close()
+	if _, err = w.Write(docBytes); err != nil {
+		return err
+	}
+	if err = w.Close(); err != nil {
+		return err
+	}
 	return persistence.AtomicWriteFile(agePath, out.Bytes(), 0o600)
 }
 
-func loadExistingAgeDoc(agePath, passphrase string) map[string]any {
-	doc := map[string]any{"version": 1, "secrets": map[string]any{}}
-	existing, err := os.ReadFile(agePath)
+func loadExistingAgeDoc(agePath, passphrase string) (map[string]any, error) {
+	b, err := os.ReadFile(agePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]any{"version": 1, "secrets": map[string]any{}}, nil
+	}
 	if err != nil {
-		return doc
+		return nil, err
 	}
 	ident, err := age.NewScryptIdentity(passphrase)
 	if err != nil {
-		return doc
+		return nil, err
 	}
-	rdr, err := age.Decrypt(bytes.NewReader(existing), ident)
+	reader, err := age.Decrypt(bytes.NewReader(b), ident)
 	if err != nil {
-		return doc
+		return nil, err
 	}
-	if plain, err := io.ReadAll(io.LimitReader(rdr, 8<<20)); err == nil {
-		_ = json.Unmarshal(plain, &doc)
+	data, err := io.ReadAll(io.LimitReader(reader, 8<<20))
+	if err != nil {
+		return nil, err
 	}
-	return doc
+	var doc map[string]any
+	if json.Unmarshal(data, &doc) != nil || doc == nil {
+		return nil, errors.New("原有加密凭据损坏，已取消覆盖")
+	}
+	if _, ok := doc["secrets"].(map[string]any); !ok {
+		return nil, errors.New("加密凭据格式无法识别")
+	}
+	return doc, nil
+}
+
+// ReadPrimaryAuth follows the same storage selection as the writer, with no fallback to a stale mirror.
+func ReadPrimaryAuth(host spi.HostServices, home string) ([]byte, error) {
+	mode := ParseCredStoreMode(home)
+	if mode == CredModeEphemeral {
+		return nil, errors.New("临时登录态不支持本地切号")
+	}
+	agePath := filepath.Join(home, "secrets", "codex_auth.age")
+	direct := IsDirectKeyringStore(home)
+	if mode == CredModeKeyring || mode == CredModeAuto || direct {
+		if !direct && hostenv.FileExistsRegular(agePath) {
+			return ReadWindowsAgeAuth(host, home, agePath)
+		}
+		raw, _, found, err := ReadCredSpecs(host, home, "Codex Auth", "cli")
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			return raw, nil
+		}
+		if mode == CredModeKeyring || direct {
+			return nil, os.ErrNotExist
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join(home, "auth.json"))
+	if errors.Is(err, os.ErrNotExist) && hostenv.FileExistsRegular(agePath) {
+		return ReadWindowsAgeAuth(host, home, agePath)
+	}
+	return raw, err
 }
 
 func WriteCredStoreForSwitch(host spi.HostServices, home, authPath, agePath string, merged map[string]any) ([]string, error) {
@@ -345,15 +401,26 @@ func WriteCredStoreForSwitch(host spi.HostServices, home, authPath, agePath stri
 	written = append(written, authPath)
 	if mode == CredModeAuto || direct {
 		if hasAge && !IsDirectKeyringStore(home) {
-			if WriteWindowsAgeAuth(host, home, agePath, merged) == nil {
-				written = append(written, agePath)
+			if err = WriteWindowsAgeAuth(host, home, agePath, merged); err != nil {
+				return written, err
 			}
-		} else if _, err := ReadWindowsDirectAuth(host, home); direct || err == nil {
-			if WriteWindowsDirectAuth(host, home, merged) == nil {
+			written = append(written, agePath)
+		} else {
+			_, _, found, e := ReadCredSpecs(host, home, "Codex Auth", "cli")
+			if e != nil {
+				return written, e
+			}
+			if direct || found {
+				if err = WriteWindowsDirectAuth(host, home, merged); err != nil {
+					return written, err
+				}
 				written = append(written, "CredManager:Codex Auth")
 			}
 		}
-	} else if hasAge && WriteWindowsAgeAuth(host, home, agePath, merged) == nil {
+	} else if hasAge {
+		if err = WriteWindowsAgeAuth(host, home, agePath, merged); err != nil {
+			return written, err
+		}
 		written = append(written, agePath)
 	}
 	return written, nil
@@ -372,45 +439,89 @@ func writeKeyringPrimary(host spi.HostServices, home, authPath, agePath string, 
 		}
 		written = append(written, "CredManager:Codex Auth")
 	}
-	if hostenv.FileExistsRegular(authPath) && persistence.AtomicWriteFile(authPath, enc, 0o600) == nil {
+	if hostenv.FileExistsRegular(authPath) {
+		if err := persistence.AtomicWriteFile(authPath, enc, 0o600); err != nil {
+			return written, err
+		}
 		written = append(written, authPath)
 	}
 	return written, nil
 }
 
 func RawMatchesAccount(raw []byte, acc spi.StoredAccount, pl Payload, creds Credentials) bool {
+	return ScoreRawAccountMatch(raw, acc, pl, creds) >= 2
+}
+
+// ScoreRawAccountMatch 评估本机 auth.json 与指定账号的匹配度（0 表示不匹配，1..4 越高越精确）。
+// 共享 Team 工作区下多成员具有相同的 account_id / organization_id，必须先拦截 user_id 与邮箱冲突。
+func ScoreRawAccountMatch(raw []byte, acc spi.StoredAccount, pl Payload, creds Credentials) int {
 	var af AuthFile
 	if json.Unmarshal(raw, &af) != nil {
-		return false
+		return 0
 	}
 	if pl.AuthMode == "apikey" {
 		if af.AuthMode != "" && !strings.EqualFold(af.AuthMode, "apikey") {
-			return false
+			return 0
 		}
 		k, _ := af.OpenAIAPIKey.(string)
-		return creds.APIKey != "" && strings.TrimSpace(k) == creds.APIKey
+		if creds.APIKey != "" && strings.TrimSpace(k) == creds.APIKey {
+			return 4
+		}
+		return 0
 	}
 	if strings.EqualFold(af.AuthMode, "apikey") || af.Tokens == nil {
-		return false
-	}
-	if creds.RefreshToken != "" && strings.TrimSpace(af.Tokens.RefreshToken) == creds.RefreshToken {
-		return true
+		return 0
 	}
 	ident := ExtractIdentity(af.Tokens.IDToken, af.Tokens.AccessToken)
 	localAccID := spi.NonEmptyOr(strings.TrimSpace(af.Tokens.AccountID), ident.AccountID)
-	if pl.AccountID != "" && localAccID != "" {
-		if !strings.EqualFold(pl.AccountID, localAccID) {
-			return false
-		}
-		if pl.OrganizationID != "" && ident.OrganizationID != "" && !strings.EqualFold(pl.OrganizationID, ident.OrganizationID) {
-			return false
-		}
-		return true
+	if IdentityConflictReason(acc, pl, ident, localAccID) != "" {
+		return 0
 	}
-	if pl.OrganizationID != "" && ident.OrganizationID != "" && !strings.EqualFold(pl.OrganizationID, ident.OrganizationID) {
-		return false
+	localRef := strings.TrimSpace(af.Tokens.RefreshToken)
+	if creds.RefreshToken != "" && localRef != "" && localRef == creds.RefreshToken {
+		return 4
 	}
-	return acc.Identity != "" && ident.Email != "" && strings.EqualFold(acc.Identity, ident.Email)
+	localAT := strings.TrimSpace(af.Tokens.AccessToken)
+	if creds.AccessToken != "" && localAT != "" && localAT == creds.AccessToken {
+		return 4
+	}
+	userMatched := pl.UserID != "" && ident.UserID != "" && !UserIDsConflict(pl.UserID, ident.UserID) && strings.EqualFold(pl.UserID, ident.UserID)
+	accEmail := strings.TrimSpace(acc.Identity)
+	emailMatched := strings.Contains(accEmail, "@") && ident.Email != "" && strings.EqualFold(accEmail, ident.Email)
+	if pl.AccountID != "" && localAccID != "" && strings.EqualFold(pl.AccountID, localAccID) {
+		if userMatched || emailMatched {
+			return 3
+		}
+		if (ident.UserID == "" && ident.Email == "") || (pl.UserID == "" && !strings.Contains(accEmail, "@")) {
+			return 1
+		}
+		return 0
+	}
+	if userMatched || emailMatched {
+		return 2
+	}
+	return 0
+}
+
+// MatchBestAccount 仅接受唯一的成员级匹配，不能以选中态打破平局。
+func MatchBestAccount(raw []byte, accs []spi.StoredAccount, openCreds func(spi.StoredAccount) Credentials) (spi.StoredAccount, bool) {
+	var best spi.StoredAccount
+	bestScore := 0
+	for _, a := range accs {
+		score := ScoreRawAccountMatch(raw, a, DecodePayload(a), openCreds(a))
+		if score <= 0 {
+			continue
+		}
+		if score == bestScore {
+			best = spi.StoredAccount{}
+			continue
+		}
+		if score > bestScore {
+			best = a
+			bestScore = score
+		}
+	}
+	return best, bestScore >= 2 && best.ID != ""
 }
 
 func ShouldAdoptLocalSnapshot(localAcc, localRef string, localLastRef int64, curAcc, curRef string, curUpd int64) bool {

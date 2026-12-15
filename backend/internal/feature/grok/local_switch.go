@@ -172,12 +172,12 @@ func (p *Plugin) syncGrokToOpenCode(ctx context.Context, accID string, pl Payloa
 	return true, ""
 }
 
-func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, _ spi.SwitchOptions) (spi.SwitchResult, error) {
+func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	cfg := p.loadSettings(ctx)
 	label := spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(pl.Email, acc.Identity))
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 
 	if pl.AuthMode == AuthModeAPIKey {
 		if creds.APIKey == "" {
@@ -202,14 +202,13 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, _ spi
 				warn = w
 			}
 		}
-		p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 		return spi.SwitchResult{
 			Platform:      PlatformID,
 			AccountID:     acc.ID,
 			AccountLabel:  label,
 			SnapshotID:    snapID,
-			WrittenTarget: writtenTarget,
-			RestartWarn:   warn,
+			WrittenTarget: writtenTarget, EnvOnly: true,
+			RestartWarn: warn,
 		}, nil
 	}
 	var refreshErr error
@@ -232,7 +231,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, _ spi
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, snapFiles, nil)
 	p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, "正在写入 Grok CLI 官方凭据")
 	if err := writeAuthRegistryEntry(authPath, pl, creds); err != nil {
-		return spi.SwitchResult{}, fmt.Errorf("写入 ~/.grok/auth.json 失败: %w", err)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("写入 ~/.grok/auth.json 失败: %w", err)
 	}
 	writtenTarget := "已原子写入 ~/.grok/auth.json"
 	var warn string
@@ -243,7 +242,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, _ spi
 			warn = w
 		}
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 	return spi.SwitchResult{
 		Platform:      PlatformID,
 		AccountID:     acc.ID,

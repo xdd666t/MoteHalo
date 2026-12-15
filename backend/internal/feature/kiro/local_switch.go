@@ -148,10 +148,10 @@ func (p *Plugin) readLocalAuth() (upsertInput, error) {
 		Email: strings.ToLower(strings.TrimSpace(email)), UserID: userID, LoginProvider: provider,
 		AuthMethod: authMethod, IDCRegion: spi.NonEmptyOr(hostenv.FirstString(authRaw, "region", "idcRegion"), "us-east-1"),
 		IssuerURL: hostenv.FirstString(authRaw, "startUrl", "issuerUrl", "issuer_url"),
-		ClientID: clientID, ClientIDHash: clientIDHash, Scopes: hostenv.FirstString(authRaw, "scopes"),
-		LoginHint: hostenv.FirstString(authRaw, "loginHint", "login_hint"),
-		TokenType: spi.NonEmptyOr(hostenv.FirstString(authRaw, "tokenType", "token_type"), "Bearer"),
-		ExpiresAt: hostenv.ParseTimestampMs(authRaw["expiresAt"]),
+		ClientID:  clientID, ClientIDHash: clientIDHash, Scopes: hostenv.FirstString(authRaw, "scopes"),
+		LoginHint:   hostenv.FirstString(authRaw, "loginHint", "login_hint"),
+		TokenType:   spi.NonEmptyOr(hostenv.FirstString(authRaw, "tokenType", "token_type"), "Bearer"),
+		ExpiresAt:   hostenv.ParseTimestampMs(authRaw["expiresAt"]),
 		AccessToken: accessTok, RefreshToken: refreshTok, ClientSecret: clientSecret,
 		AuthRaw: authRaw, ProfileRaw: profileRaw, UsageRaw: usageRaw,
 	}, nil
@@ -374,16 +374,18 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 
 	restart := opts.ShouldRestartClient()
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Kiro 快照")
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, backupPaths, nil)
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Kiro")
-		_ = p.StopClient(ctx, "")
+		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在写入 Kiro SSO 凭据缓存")
 	if err := p.injectAccountToPaths(p.ssoCacheDir(), profPath, acc); err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	var warn string
 	restarted := false
@@ -395,7 +397,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, warn)
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
 		WrittenTarget: fmt.Sprintf("已写入 Kiro %s 凭据缓存", spi.NonEmptyOr(pl.AuthMethod, "social")),

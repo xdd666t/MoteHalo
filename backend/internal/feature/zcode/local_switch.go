@@ -428,7 +428,7 @@ func (p *Plugin) injectAccountIntoDirs(v2Dir, settingsPath string, acc spi.Store
 func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	pl := decodePayload(acc)
 	label := spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(pl.Email, acc.Identity))
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	v2Dir := p.defaultV2Dir()
 	settingsPath := p.defaultSettingsPath()
 	credsPath := filepath.Join(v2Dir, credentialsFileName)
@@ -440,12 +440,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	shouldRestart := opts.ShouldRestartClient()
 	if shouldRestart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, "正在关闭运行中的 ZCode")
-		_ = p.StopClient(ctx, "")
+		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, "正在加密写入 ZCode 账号配置")
 	target, err := p.injectAccountIntoDirs(v2Dir, settingsPath, acc)
 	if err != nil {
-		return spi.SwitchResult{}, err
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	var restarted bool
 	var restartWarn string
@@ -456,7 +458,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	p.svc.SwitchSafety.EmitDone(taskID, label, restartWarn)
 	return spi.SwitchResult{
 		Platform:      PlatformID,
 		AccountID:     acc.ID,
@@ -586,4 +587,3 @@ func (p *Plugin) matchDiskOAuthAccount(credsPath string, accs []spi.StoredAccoun
 	}
 	return spi.StoredAccount{}, false
 }
-

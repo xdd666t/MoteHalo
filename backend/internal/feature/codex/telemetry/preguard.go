@@ -85,6 +85,10 @@ func (e *Engine) PrewarmCandidate(ctx context.Context, acc spi.StoredAccount, no
 		return spi.AccountMutation{}, false, nil
 	}
 	creds := e.deps.OpenCredentials(acc)
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
+		e.deps.RecordAuthError(ctx, acc, pl, mismatchMsg, true, false)
+		return spi.AccountMutation{}, false, proto.IdentityMismatchError{Message: mismatchMsg}
+	}
 	if strings.TrimSpace(creds.RefreshToken) == "" {
 		return spi.AccountMutation{}, false, nil
 	}

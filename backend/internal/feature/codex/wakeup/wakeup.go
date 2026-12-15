@@ -326,6 +326,10 @@ func (m *Manager) wakeupSingleAccount(ctx context.Context, acc spi.StoredAccount
 
 func (m *Manager) ensureWakeupAPIToken(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, officialUsing bool) (spi.StoredAccount, proto.Payload, proto.Credentials, string) {
 	creds := m.deps.OpenCredentials(acc)
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
+		m.deps.RecordAuthError(ctx, acc, pl, mismatchMsg, true, false)
+		return acc, pl, creds, mismatchMsg
+	}
 	if (creds.AccessToken == "" || proto.IsJWTExpired(creds.AccessToken)) && creds.RefreshToken != "" && !officialUsing {
 		origCreds := creds
 		refreshed, errCode, err := m.deps.RefreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)

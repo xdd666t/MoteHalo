@@ -19,6 +19,7 @@ func IsJWTExpired(jwt string) bool {
 
 func ExtractIdentity(idToken, accessToken string) Identity {
 	var out Identity
+	fallbackSub := ""
 	apply := func(claims map[string]any) {
 		if claims == nil {
 			return
@@ -37,11 +38,58 @@ func ExtractIdentity(idToken, accessToken string) Identity {
 			out.OrganizationID = spi.NonEmptyOr(out.OrganizationID, extractOrgID(auth))
 			out.SubscriptionActiveUntil = spi.NonEmptyOr(out.SubscriptionActiveUntil, hostenv.FirstString(auth, "chatgpt_subscription_active_until", "subscription_active_until"))
 		}
-		out.UserID = spi.NonEmptyOr(out.UserID, hostenv.FirstString(claims, "sub"))
+		fallbackSub = spi.NonEmptyOr(fallbackSub, hostenv.FirstString(claims, "sub"))
 	}
 	apply(hostenv.DecodeJWTPayload(accessToken))
 	apply(hostenv.DecodeJWTPayload(idToken))
+	out.UserID = spi.NonEmptyOr(out.UserID, fallbackSub)
 	return out
+}
+
+// IsCanonicalChatGPTUserID 判断是否为 ChatGPT 体系 user_id（非 auth0|... 等 OIDC sub）。
+func IsCanonicalChatGPTUserID(uid string) bool {
+	u := strings.TrimSpace(uid)
+	return u != "" && !strings.Contains(u, "|")
+}
+
+// UserIDsConflict 判断两个 Codex user_id 是否明确指向不同用户。
+// 若一侧为历史 OIDC sub（含 "|"），另一侧为 ChatGPT user_id，因命名空间不同不判冲突，交由邮箱/工作区校验。
+func UserIDsConflict(a, b string) bool {
+	aa, bb := strings.TrimSpace(a), strings.TrimSpace(b)
+	if aa == "" || bb == "" {
+		return false
+	}
+	if strings.Contains(aa, "|") != strings.Contains(bb, "|") {
+		return false
+	}
+	return !strings.EqualFold(aa, bb)
+}
+
+// IdentityConflictReason 检查给定 JWT 身份是否与目标账号的 AccountID / OrganizationID / UserID / 邮箱冲突。
+func IdentityConflictReason(acc spi.StoredAccount, pl Payload, ident Identity, localAccID string) string {
+	if pl.AccountID != "" && localAccID != "" && !strings.EqualFold(pl.AccountID, localAccID) {
+		return "本地凭据所属工作区（account_id）与当前账号不一致，请重新 OAuth 授权"
+	}
+	if pl.OrganizationID != "" && ident.OrganizationID != "" && !strings.EqualFold(pl.OrganizationID, ident.OrganizationID) {
+		return "本地凭据所属组织（organization_id）与当前账号不一致，请重新 OAuth 授权"
+	}
+	if UserIDsConflict(pl.UserID, ident.UserID) {
+		return "本地凭据所属用户（user_id）与当前账号不一致，请重新 OAuth 授权"
+	}
+	accEmail := strings.TrimSpace(acc.Identity)
+	if strings.Contains(accEmail, "@") && ident.Email != "" && !strings.EqualFold(accEmail, ident.Email) {
+		return "本地凭据邮箱与当前账号不一致，请重新 OAuth 授权"
+	}
+	return ""
+}
+
+// CheckCredentialIdentityMismatch 校验账号库内存储的 OAuth JWT 凭据是否与目标账号身份冲突。
+func CheckCredentialIdentityMismatch(acc spi.StoredAccount, pl Payload, creds Credentials) string {
+	if pl.AuthMode == "apikey" {
+		return ""
+	}
+	ident := ExtractIdentity(creds.IDToken, creds.AccessToken)
+	return IdentityConflictReason(acc, pl, ident, ident.AccountID)
 }
 
 func extractOrgID(auth map[string]any) string {

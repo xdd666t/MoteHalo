@@ -25,7 +25,7 @@ type HostPort interface {
 	AllPlugins() []spi.PlatformPlugin
 	Plugin(platformID string) (spi.PlatformPlugin, bool)
 	RefreshAccount(ctx context.Context, platformID, accountID string, force bool) error
-	SwitchAccount(ctx context.Context, platformID, accountID string, opts spi.SwitchOptions) (spi.SwitchResult, error)
+	SwitchAccountLocked(ctx context.Context, platformID, accountID string, opts spi.SwitchOptions) (spi.SwitchResult, error)
 	NotifyPlatformChanged(platformID string)
 	InvalidateReconcileCache()
 	ReconcilePlatform(ctx context.Context, platformID string)
@@ -75,22 +75,22 @@ type liveWatchState struct {
 	resetTriggered map[string]int64
 	preGuardLast   map[string]int64
 
-	watchMu         sync.Mutex
-	watcher         *fswatch.FileWatcher
-	watcherActive   map[string]bool
-	watchSpecs      map[string][]spi.WatchDirSpec
-	lastSignalAt    map[string]int64
-	turnActiveUntil map[string]int64
+	watchMu       sync.Mutex
+	watcher       *fswatch.FileWatcher
+	watcherActive map[string]bool
+	watchSpecs    map[string][]spi.WatchDirSpec
+	lastSignalAt  map[string]int64
+	activeTurns   map[string]bool
 }
 
 func newLiveWatchState() liveWatchState {
 	return liveWatchState{
-		resetTriggered:  make(map[string]int64),
-		preGuardLast:    make(map[string]int64),
-		watcherActive:   make(map[string]bool),
-		watchSpecs:      make(map[string][]spi.WatchDirSpec),
-		lastSignalAt:    make(map[string]int64),
-		turnActiveUntil: make(map[string]int64),
+		resetTriggered: make(map[string]int64),
+		preGuardLast:   make(map[string]int64),
+		watcherActive:  make(map[string]bool),
+		watchSpecs:     make(map[string][]spi.WatchDirSpec),
+		lastSignalAt:   make(map[string]int64),
+		activeTurns:    make(map[string]bool),
 	}
 }
 
@@ -148,6 +148,9 @@ func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgC
 			liveWk:     make(chan struct{}, 1),
 			watchWk:    make(chan struct{}, 1),
 		},
+	}
+	if repo != nil {
+		c.guard.Restore(repo)
 	}
 	taskHost := func() tasks.HostPort { return c.host }
 	c.TokenKeeper = tasks.NewTokenKeeper(repo, env, taskHost, bgCtx)

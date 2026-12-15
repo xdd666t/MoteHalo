@@ -66,9 +66,9 @@ func (f *fakePlugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, 
 	return spi.AccountMutation{Quota: json.RawMessage(`{"pct":90}`), TouchedRefreshed: true}, nil
 }
 
-func (f *fakePlugin) UsageCapabilities() spi.UsageCapabilities             { return spi.UsageCapabilities{} }
-func (f *fakePlugin) PricingRates() []spi.PricingRate                      { return nil }
-func (f *fakePlugin) UsageAccountKey(acc spi.StoredAccount) string         { return acc.Identity }
+func (f *fakePlugin) UsageCapabilities() spi.UsageCapabilities     { return spi.UsageCapabilities{} }
+func (f *fakePlugin) PricingRates() []spi.PricingRate              { return nil }
+func (f *fakePlugin) UsageAccountKey(acc spi.StoredAccount) string { return acc.Identity }
 func (f *fakePlugin) ScanOrFetchEvents(_ context.Context, _ spi.UsageScanReq) (spi.UsageScanResult, error) {
 	return spi.UsageScanResult{}, nil
 }
@@ -93,13 +93,15 @@ func (f *fakePlugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, o
 	if hook != nil {
 		return hook(ctx, acc, opts)
 	}
-	return spi.SwitchResult{Platform: f.id, AccountID: acc.ID, AccountLabel: acc.Identity}, nil
+	return spi.SwitchResult{Platform: f.id, AccountID: acc.ID, AccountLabel: acc.Identity, Restarted: true}, nil
 }
 func (f *fakePlugin) ImportLocal(_ context.Context, _ string) ([]spi.UpsertAccountCmd, error) {
 	return []spi.UpsertAccountCmd{{Platform: f.id, Identity: f.id + "@local.test", DisplayName: "Local " + f.id}}, nil
 }
 func (f *fakePlugin) ReconcileClient(_ context.Context, _ []spi.StoredAccount, activeID string) (spi.ClientStatus, string) {
-	return spi.ClientStatus{Platform: f.id, DisplayName: f.id, Detected: true}, activeID
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return spi.ClientStatus{Platform: f.id, DisplayName: f.id, Detected: true, DiskMatched: f.switched != "", ActiveAccountID: f.switched, Running: f.switched != ""}, f.switched
 }
 func (f *fakePlugin) ResolveExecutable(_ map[string]string) spi.ExecutableTarget {
 	return spi.ExecutableTarget{}
@@ -124,7 +126,7 @@ type fakeRegistrar struct {
 	handlers map[string]contract.HandlerFunc
 }
 
-func (r *fakeRegistrar) Register(method string, fn contract.HandlerFunc) { r.handlers[method] = fn }
+func (r *fakeRegistrar) Register(method string, fn contract.HandlerFunc)  { r.handlers[method] = fn }
 func (r *fakeRegistrar) RegisterHTTPHandler(_ string, _ http.HandlerFunc) {}
 func (r *fakeRegistrar) CheckAuth(_ *http.Request) bool                   { return true }
 func (r *fakeRegistrar) BaseURL() string                                  { return "http://127.0.0.1:0" }
@@ -485,7 +487,7 @@ func TestSwitchAccountPersistsAfterRequestCancellation(t *testing.T) {
 			return spi.SwitchResult{}, err
 		}
 		cancel()
-		return spi.SwitchResult{AccountID: a.ID}, nil
+		return spi.SwitchResult{AccountID: a.ID, Restarted: true}, nil
 	}}
 	rt, err := NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
@@ -526,7 +528,7 @@ func TestSwitchAccountPropagatesAccountProxyContext(t *testing.T) {
 		order: 1,
 		switchHook: func(ctx context.Context, acc spi.StoredAccount, _ spi.SwitchOptions) (spi.SwitchResult, error) {
 			gotSpec, gotHasProxy = aiproxy.ResolvedProxyFromContext(ctx)
-			return spi.SwitchResult{Platform: "alpha", AccountID: acc.ID}, nil
+			return spi.SwitchResult{Platform: "alpha", AccountID: acc.ID, Restarted: true}, nil
 		},
 	}
 	rt, err := NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir, BackupsDir: filepath.Join(dir, "backups")}, nil, vault, nil, nil, pA)

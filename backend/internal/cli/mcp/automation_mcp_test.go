@@ -1,12 +1,12 @@
 package mcp
 
 import (
-	"mote/backend/internal/cli/usercmd"
 	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"mote/backend/internal/cli/usercmd"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -37,7 +37,7 @@ func (p *fakeAutoPlugin) Descriptor() spi.PlatformDescriptor {
 }
 
 func (p *fakeAutoPlugin) ReconcileClient(_ context.Context, _ []spi.StoredAccount, activeID string) (spi.ClientStatus, string) {
-	return spi.ClientStatus{Platform: "demoai", DisplayName: "DemoAI", Detected: true, DiskMatched: true, ActiveAccountID: activeID}, activeID
+	return spi.ClientStatus{Platform: "demoai", DisplayName: "DemoAI", Detected: true, Running: true, DiskMatched: p.switchedTo != "", ActiveAccountID: p.switchedTo}, p.switchedTo
 }
 
 func (p *fakeAutoPlugin) ResolveExecutable(_ map[string]string) spi.ExecutableTarget {
@@ -57,8 +57,8 @@ func (p *fakeAutoPlugin) SwitchAccount(_ context.Context, acc spi.StoredAccount,
 		Platform:      "demoai",
 		AccountID:     acc.ID,
 		AccountLabel:  acc.DisplayName,
-		WrittenTarget: "demo-disk-auth.json",
-		Message:       "switched ok",
+		WrittenTarget: "demo-disk-auth.json", Restarted: true,
+		Message: "switched ok",
 	}, nil
 }
 
@@ -222,7 +222,7 @@ func TestUserCLIAutomationCommandsAndZeroSecretLeak(t *testing.T) {
 	if code := usercmd.RunAccountCommand([]string{"switch", "demoai", "acc-demo-2", "--data-dir", dir, "--json"}, &out, &errBuf); code != 0 {
 		t.Fatalf("switch exit=%d stderr=%s", code, errBuf.String())
 	}
-	if plug.switchedTo != "acc-demo-2" {
+	if plug.switchedTo != "acc-demo-2" || !strings.Contains(out.String(), "已核对目标凭据") {
 		t.Fatalf("expected switchedTo acc-demo-2, got %q", plug.switchedTo)
 	}
 }

@@ -108,13 +108,16 @@ export const CodexAccountCard: React.FC<{
 
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
   const isSwitching = Boolean(ctx.busySwitch);
-  const hasReauthAction = Boolean((account.requiresReauth || disabled) && !isApiKey && ctx.onReauth);
+  const hasReauthAction = Boolean(
+    (account.requiresReauth || p.tokenRevoked || disabled) && !isApiKey && ctx.onReauth,
+  );
   const alertMessage =
-    account.requiresReauth || disabled || p.deviceRestricted || account.quotaError
+    account.requiresReauth || p.tokenRevoked || disabled || p.deviceRestricted || account.quotaError
       ? p.deviceRestrictedReason ||
         p.disabledReason ||
         account.reauthReason ||
-        account.quotaError
+        account.quotaError ||
+        (p.tokenRevoked ? "Codex 授权已被撤销，请重新授权" : undefined)
       : undefined;
 
   return (

@@ -52,6 +52,26 @@ func (c *Coordinator) BuildAutoSwitchRuntimeView(
 	c.populateRuntimeViewCandidates(plat, insp, nowMs, view)
 	c.populateRuntimeViewTimers(ctx, plat, nowMs, view)
 	view.State = deriveAutoSwitchRuntimeState(view)
+	view.TurnAware = spi.ResolveCapabilities(plug).LiveQuota.ActivityWatch != nil
+	view.CredentialsOnly = plug.Descriptor().CredentialsOnly
+	x, phase, _ := c.guard.Status(plat)
+	view.Attempt = x.Attempt
+	view.GuardDetail = x.Detail
+	if view.Enabled {
+		strat, _ := spi.ResolvePlatformQuotaStrategy(c.repo.GetGlobalSettings(ctx), plug.Descriptor())
+		switch {
+		case x.Paused:
+			view.State = "paused"
+		case phase != "":
+			view.State = phase
+		case x.Attempt > 0:
+			view.State = "retry_wait"
+			view.CooldownRemainingSec = max(view.CooldownRemainingSec, int((x.RetryAt-nowMs+999)/1000))
+		case !allowsAutomaticRefresh(strat, plug.Descriptor(), time.UnixMilli(nowMs)):
+			view.State = "refresh_blocked"
+			view.GuardDetail = "自动刷新已关闭或处于静默时段，暂时无法远端核验"
+		}
+	}
 	return view
 }
 
@@ -159,7 +179,7 @@ func deriveAutoSwitchRuntimeState(view *spi.AutoSwitchRuntimeView) string {
 		return "disabled"
 	case view.StormActive:
 		return "storm_cooldown"
-	case view.PendingTurnWaitSec > 0:
+	case view.PendingTargetTitle != "":
 		return "waiting_turn_end"
 	case len(view.Candidates) == 0:
 		return "no_candidate"
@@ -219,14 +239,24 @@ func (c *Coordinator) DryRunAutoSwitch(ctx context.Context, platformID string) (
 		return res, nil
 	}
 
+	switch view.State {
+	case "paused", "retry_wait", "refresh_blocked", "verifying", "switching", "confirming":
+		res.BlockedReason = spi.NonEmptyOr(view.GuardDetail, "当前已有切号任务")
+		return res, nil
+	}
 	dec := insp.Decision
 	if dec.ShouldSwitch {
 		res.WouldTriggerNow = true
 		res.TriggerReason = dec.Reason
 		res.Urgent = dec.Urgent
-		res.BlockedReason = c.resolveDryRunBlockedReason(plat, dec, view.CooldownRemainingSec, guiKnown, guiRunning, nowMs)
+		res.BlockedReason = c.resolveDryRunBlockedReason(plat, dec, view.CooldownRemainingSec, nowMs)
 	}
-	res.PlannedAction = resolveDryRunPlannedAction(insp.ExecutionMode, dec, guiKnown, guiRunning)
+	if res.WouldTriggerNow && res.BlockedReason == "" {
+		res.PlannedAction = resolveDryRunPlannedAction(insp.ExecutionMode, view.TurnAware && c.isTurnInProgress(plat, nowMs), guiKnown, guiRunning)
+		res.TriggerReason += "（执行前将重新核验当前账号和候选）"
+	} else {
+		res.WouldTriggerNow = false
+	}
 	return res, nil
 }
 
@@ -234,16 +264,13 @@ func (c *Coordinator) resolveDryRunBlockedReason(
 	plat string,
 	dec spi.AutoSwitchDecision,
 	cooldownRemainingSec int,
-	guiKnown, guiRunning bool,
 	nowMs int64,
 ) string {
-	if !(guiKnown && !guiRunning) {
-		if guardRem, stormActive, stormLevel, stormReason := c.guard.RestartGuardStatus(plat, nowMs); guardRem > 0 {
-			if stormActive {
-				return fmt.Sprintf("指数退避熔断中（第 %d 档，还剩 %ds · %s）", stormLevel, guardRem, stormReason)
-			}
-			return fmt.Sprintf("客户端刚重启过，防连切保护中（还剩 %ds）", guardRem)
+	if guardRem, stormActive, stormLevel, stormReason := c.guard.RestartGuardStatus(plat, nowMs); guardRem > 0 {
+		if stormActive {
+			return fmt.Sprintf("指数退避熔断中（第 %d 档，还剩 %ds · %s）", stormLevel, guardRem, stormReason)
 		}
+		return fmt.Sprintf("客户端刚重启过，防连切保护中（还剩 %ds）", guardRem)
 	}
 	if !dec.Urgent && cooldownRemainingSec > 0 {
 		return fmt.Sprintf("冷却中（还剩 %ds，归零时将自动旁路）", cooldownRemainingSec)
@@ -251,12 +278,12 @@ func (c *Coordinator) resolveDryRunBlockedReason(
 	return ""
 }
 
-func resolveDryRunPlannedAction(executionMode string, dec spi.AutoSwitchDecision, guiKnown, guiRunning bool) string {
+func resolveDryRunPlannedAction(executionMode string, waiting, guiKnown, guiRunning bool) string {
 	execMode := spi.NormalizeAutoSwitchExecutionMode(executionMode)
 	switch {
 	case guiKnown && !guiRunning:
 		return "sync_idle_credentials"
-	case execMode == spi.AutoSwitchExecTurnBoundary && !dec.ActiveAbnormal:
+	case execMode == spi.AutoSwitchExecTurnBoundary && waiting:
 		return "turn_boundary_wait"
 	default:
 		return "immediate_restart"

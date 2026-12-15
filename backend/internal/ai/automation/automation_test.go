@@ -156,6 +156,7 @@ func (p *fakeAutoPlugin) StopClient(context.Context, string) error   { return ni
 func (p *fakeAutoPlugin) LaunchClient(context.Context, string) error { return nil }
 
 type fakeHostPort struct {
+	repo            *store.Repository
 	mu              sync.Mutex
 	plugins         map[string]spi.PlatformPlugin
 	refreshed       []string
@@ -188,9 +189,13 @@ func (h *fakeHostPort) RefreshAccount(ctx context.Context, plat, accID string, _
 	if err, ok := h.failRefresh[key]; ok {
 		return err
 	}
+	if h.repo != nil {
+		_, err := h.repo.ApplyAccountMutation(ctx, plat, accID, spi.AccountMutation{TouchedRefreshed: true})
+		return err
+	}
 	return nil
 }
-func (h *fakeHostPort) SwitchAccount(_ context.Context, plat, accID string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
+func (h *fakeHostPort) SwitchAccountLocked(_ context.Context, plat, accID string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.switched = append(h.switched, opts)
@@ -207,9 +212,9 @@ func (h *fakeHostPort) IsPlatformClientRunning(_ context.Context, plat string) b
 	}
 	return h.runningByPlat[plat]
 }
-func (h *fakeHostPort) NotifyPlatformChanged(string)               {}
-func (h *fakeHostPort) InvalidateReconcileCache()                  {}
-func (h *fakeHostPort) ReconcilePlatform(context.Context, string)  {}
+func (h *fakeHostPort) NotifyPlatformChanged(string)              {}
+func (h *fakeHostPort) InvalidateReconcileCache()                 {}
+func (h *fakeHostPort) ReconcilePlatform(context.Context, string) {}
 func (h *fakeHostPort) BroadcastProgress(ev spi.ProgressEvent) {
 	h.mu.Lock()
 	h.progressEvts = append(h.progressEvts, ev)
@@ -243,7 +248,7 @@ func TestCoordinatorAutoGuardCooldownAndRefreshStrategies(t *testing.T) {
 		id:      "alpha",
 		pctByID: map[string]int{"a1": 8, "a2": 90},
 	}
-	host := &fakeHostPort{
+	host := &fakeHostPort{repo: repo,
 		plugins:     map[string]spi.PlatformPlugin{"alpha": plug},
 		failRefresh: map[string]error{},
 	}
@@ -255,7 +260,7 @@ func TestCoordinatorAutoGuardCooldownAndRefreshStrategies(t *testing.T) {
 	coord := NewCoordinator(repo, env, host, ctx, &bgWG)
 
 	// Seed 2 accounts and enable auto-switch threshold=15
-	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{ID: "a1", Platform: "alpha", Identity: "a1@test"})
+	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{ID: "a1", Platform: "alpha", Identity: "a1@test", MarkRefreshed: true})
 	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{ID: "a2", Platform: "alpha", Identity: "a2@test"})
 	_ = repo.SetActiveAccountID(ctx, "alpha", "a1")
 	_ = repo.SavePlatformSettings(ctx, "alpha", json.RawMessage(`{"autoSwitch":{"autoSwitchEnabled":true,"threshold":15,"restartOnAutoSwitch":true}}`))
@@ -358,7 +363,7 @@ func TestEvaluatePercentGuardBoundariesResetRecoveryAndMultiCandidateFailover(t 
 		t.Fatalf("expected no switch when active > threshold, got %+v", decAbove)
 	}
 
-	// 3. Coordinator 多候选 Failover：候选 1 切换失败后同轮立刻降级尝试候选 2，不锁死平台
+	// 3. Coordinator 多候选 Failover：开始操作客户端后，即使失败也不能连续停启
 	ctx := context.Background()
 	repo, err := store.NewRepository(nil, nil)
 	if err != nil {
@@ -370,7 +375,7 @@ func TestEvaluatePercentGuardBoundariesResetRecoveryAndMultiCandidateFailover(t 
 		id:      "beta",
 		pctByID: map[string]int{"b1": 5, "b2": 95, "b3": pct80},
 	}
-	host := &fakeHostPort{
+	host := &fakeHostPort{repo: repo,
 		plugins:    map[string]spi.PlatformPlugin{"beta": plug},
 		failSwitch: map[string]error{"beta:b2": errors.New("token revoked")},
 	}
@@ -385,20 +390,13 @@ func TestEvaluatePercentGuardBoundariesResetRecoveryAndMultiCandidateFailover(t 
 	_ = repo.SavePlatformSettings(ctx, "beta", json.RawMessage(`{"autoSwitch":{"autoSwitchEnabled":true,"threshold":15,"selectionStrategy":"max_quota"}}`))
 
 	coord.EvaluateAutoGuard(ctx, "beta")
-	if len(host.switched) != 2 || host.switched[0].AccountID != "b2" || host.switched[1].AccountID != "b3" {
-		t.Fatalf("expected immediate failover b2->b3 in same round, got %+v", host.switched)
+	if len(host.switched) != 1 || host.switched[0].AccountID != "b2" {
+		t.Fatalf("one client operation per round, got %+v", host.switched)
 	}
-
-	// 4. 全部候选失败时不得写入成功冷却，修复后可立刻重试成功
-	host.switched = nil
-	host.failSwitch["beta:b3"] = errors.New("disk locked")
 	coord2 := NewCoordinator(repo, env, host, ctx, &wg)
 	coord2.EvaluateAutoGuard(ctx, "beta")
-	if len(host.switched) != 2 {
-		t.Fatalf("expected both b2 and b3 attempted, got %+v", host.switched)
-	}
-	if !coord2.guard.CanTriggerCooldown("beta", time.Now().UnixMilli(), safety.AutoSwitchDefaultCooldownMs) {
-		t.Fatalf("expected platform cooldown NOT set when all candidates failed")
+	if len(host.switched) != 1 {
+		t.Fatal("restart lost protection")
 	}
 }
 
@@ -414,7 +412,7 @@ func TestAdaptiveAutoGuardRefreshSkipsIdleAndRefreshesRunning(t *testing.T) {
 		id:      "gamma",
 		pctByID: map[string]int{"g1": 22, "g2": 90},
 	}
-	host := &fakeHostPort{
+	host := &fakeHostPort{repo: repo,
 		plugins:         map[string]spi.PlatformPlugin{"gamma": plug},
 		runningByPlat:   map[string]bool{"gamma": false},
 		hasRunningCheck: true,
@@ -454,10 +452,10 @@ func TestAdaptiveAutoGuardRefreshSkipsIdleAndRefreshesRunning(t *testing.T) {
 
 type fakeResumablePlugin struct {
 	fakeAutoPlugin
-	captured   *spi.TaskResumeContext
-	resumeCnt  int
-	lastOpts   spi.TaskResumeOptions
-	mu         sync.Mutex
+	captured  *spi.TaskResumeContext
+	resumeCnt int
+	lastOpts  spi.TaskResumeOptions
+	mu        sync.Mutex
 }
 
 func (p *fakeResumablePlugin) CaptureActiveTaskContext(_ context.Context, _ int64) (*spi.TaskResumeContext, bool) {
@@ -501,7 +499,7 @@ func TestCoordinatorAutoResumeAndCircuitBreaker(t *testing.T) {
 			LastUserGoal: "修复自动切号",
 		},
 	}
-	host := &fakeHostPort{plugins: map[string]spi.PlatformPlugin{"delta": plug}}
+	host := &fakeHostPort{repo: repo, plugins: map[string]spi.PlatformPlugin{"delta": plug}}
 	env := &hostenv.Env{Isolated: true, RiskGuard: hostenv.NewRiskGuardState()}
 	var wg sync.WaitGroup
 	coord := NewCoordinator(repo, env, host, ctx, &wg)
@@ -511,9 +509,11 @@ func TestCoordinatorAutoResumeAndCircuitBreaker(t *testing.T) {
 	_ = repo.SetActiveAccountID(ctx, "delta", "d1")
 	_ = repo.SavePlatformSettings(ctx, "delta", json.RawMessage(`{"autoSwitch":{"autoSwitchEnabled":true,"threshold":15,"restartOnAutoSwitch":false,"autoResumeEnabled":true,"autoResumeMode":"auto","autoResumeMaxRelays":2}}`))
 
-	// 1st & 2nd urgent switches succeed and trigger auto-resume
+	// Exercise the relay budget separately from the restart floor
+	coord.ResetAutoSwitchGuard(ctx, "delta")
 	coord.EvaluateAutoGuard(ctx, "delta")
 	wg.Wait()
+	coord.ResetAutoSwitchGuard(ctx, "delta")
 	coord.EvaluateAutoGuard(ctx, "delta")
 	wg.Wait()
 	if plug.resumeCnt != 2 {
@@ -525,6 +525,7 @@ func TestCoordinatorAutoResumeAndCircuitBreaker(t *testing.T) {
 	}
 
 	// 3rd switch within 30m hits circuit breaker (maxRelays=2) -> Mode=circuit_open and no extra resume spawn
+	coord.ResetAutoSwitchGuard(ctx, "delta")
 	coord.EvaluateAutoGuard(ctx, "delta")
 	wg.Wait()
 	if plug.resumeCnt != 2 {
@@ -533,5 +534,48 @@ func TestCoordinatorAutoResumeAndCircuitBreaker(t *testing.T) {
 	lastBroken := coord.LastTaskResume("delta")
 	if lastBroken == nil || lastBroken.Mode != "circuit_open" || lastBroken.Succeeded {
 		t.Fatalf("expected circuit_open LastTaskResume, got %+v", lastBroken)
+	}
+}
+
+func TestRecoveredGuardOnlyRetriesWhenStillNecessary(t *testing.T) {
+	for _, pct := range []int{5, 95} {
+		ctx := context.Background()
+		repo, err := store.NewRepository(nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = repo.Close() })
+		plug := &fakeAutoPlugin{id: "beta", pctByID: map[string]int{"b1": pct, "b2": 90}}
+		host := &fakeHostPort{repo: repo, plugins: map[string]spi.PlatformPlugin{"beta": plug}, failSwitch: map[string]error{"beta:b2": errors.New("launch failed")}}
+		for _, id := range []string{"b1", "b2"} {
+			if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{Platform: "beta", ID: id, Identity: id + "@test", SetActive: id == "b1"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := repo.SavePlatformSettings(ctx, "beta", json.RawMessage(`{"autoSwitch":{"autoSwitchEnabled":true,"threshold":15}}`)); err != nil {
+			t.Fatal(err)
+		}
+		g := safety.NewGuardTracker()
+		g.Restore(repo)
+		past := time.Now().Add(-11 * time.Minute).UnixMilli()
+		if _, ok := g.Reserve("beta", "b1", "b2", 0, true, past); !ok || !g.Finish("beta", "launch failed", past) {
+			t.Fatal("failed to simulate initial incident")
+		}
+		env := &hostenv.Env{Isolated: true, RiskGuard: hostenv.NewRiskGuardState()}
+		coord := NewCoordinator(repo, env, host, ctx, &sync.WaitGroup{})
+		due := coord.guard.Due(time.Now().UnixMilli())
+		if len(due) != 1 || due[0] != "beta" {
+			t.Fatal("retry not scheduled", due)
+		}
+		coord.EvaluateAutoGuard(ctx, "beta")
+		coord = NewCoordinator(repo, env, host, ctx, &sync.WaitGroup{})
+		coord.EvaluateAutoGuard(ctx, "beta")
+		view, _, _ := coord.guard.Status("beta")
+		if pct == 5 && (len(host.switched) != 1 || host.switched[0].Attempt != 2 || !view.Paused) {
+			t.Fatalf("missing retry or pause %+v %+v", host.switched, view)
+		}
+		if pct == 95 && (len(host.switched) != 0 || view.Attempt != 0) {
+			t.Fatalf("replayed after quota recovery %+v %+v", host.switched, view)
+		}
 	}
 }

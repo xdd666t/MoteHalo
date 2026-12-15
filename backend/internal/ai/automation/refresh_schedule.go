@@ -190,7 +190,7 @@ func (c *Coordinator) refreshAutomatically(ctx context.Context, plug spi.Platfor
 		return false
 	}
 	err = c.host.RefreshAccount(ctx, desc.ID, active, false)
-	c.EvaluateAutoGuard(ctx, desc.ID)
+	c.afterGuardRefresh(ctx, desc.ID, active, err)
 	return err == nil
 }
 

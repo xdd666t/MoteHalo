@@ -186,10 +186,16 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
       </AutoGuardSettingCard>
 
       <AutoGuardSettingCard>
-        <AutoGuardExecutionModeSelector
+        {snapshot.autoSwitchView?.credentialsOnly ? (
+          <span className="text-xs">只同步并核对 CLI 凭据，不重启客户端。</span>
+        ) : snapshot.autoSwitchView?.turnAware === false ? (
+          <span className="text-xs" style={{ color: "var(--mote-warning)" }}>
+            此平台无法检测回合结束。验活通过后将自动重启正在运行的客户端，可能打断当前任务。
+          </span>
+        ) : <AutoGuardExecutionModeSelector
           value={execMode}
           onChange={(nextMode) => onPatchImmediate({ executionMode: nextMode })}
-        />
+        />}
 
         {supportsTaskResume && (
           <AutoSwitchTaskResumeCard

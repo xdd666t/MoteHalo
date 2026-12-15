@@ -168,6 +168,9 @@ func (s *SwitchSafety) CaptureSnapshotEx(platformID string, filePaths []string, 
 	creds := s.captureSnapshotCreds(credSpecs)
 	sqlites := captureSnapshotSQLites(sqliteSpecs)
 
+	if len(files) != len(filePaths) || len(creds) != len(credSpecs) || len(sqlites) != len(sqliteSpecs) {
+		return ""
+	}
 	done := make(chan struct{})
 	s.pendingMu.Lock()
 	if s.pending == nil {
@@ -198,6 +201,9 @@ func captureSnapshotFiles(filePaths []string) []capturedSnapshotFile {
 			continue
 		}
 		raw, err := os.ReadFile(fp)
+		if err != nil && !os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
 			files = append(files, capturedSnapshotFile{targetPath: fp, existed: false})
 			continue
@@ -218,7 +224,10 @@ func (s *SwitchSafety) captureSnapshotCreds(credSpecs []platform.CredentialSpec)
 		}
 		specCopy := spec
 		user, raw, found, err := s.env.CredStore.ReadWithUser(spec)
-		if err != nil || !found {
+		if err != nil {
+			continue
+		}
+		if !found {
 			creds = append(creds, capturedSnapshotCred{spec: specCopy, existed: false})
 			continue
 		}
@@ -274,6 +283,9 @@ func (s *SwitchSafety) persistCapturedSnapshot(snapID, plat string, createdAt in
 		Files:      s.sealSnapshotFiles(snapDir, files),
 		WinCreds:   s.sealSnapshotCreds(creds),
 		SQLiteKeys: s.sealSnapshotSQLites(sqlites),
+	}
+	if len(man.Files) != len(files) || len(man.WinCreds) != len(creds) || len(man.SQLiteKeys) != len(sqlites) {
+		return
 	}
 	encoded, err := json.MarshalIndent(man, "", "  ")
 	if err != nil {
@@ -442,7 +454,9 @@ func (s *SwitchSafety) RollbackSnapshot(ctx context.Context, snapshotID string) 
 func (s *SwitchSafety) restoreSnapshotFiles(snapDir string, files []switchSnapshotFile) error {
 	for _, f := range files {
 		if !f.Existed {
-			_ = os.Remove(f.TargetPath)
+			if err := os.Remove(f.TargetPath); err != nil && !os.IsNotExist(err) {
+				return err
+			}
 			continue
 		}
 		data, rErr := os.ReadFile(filepath.Join(snapDir, f.BackupName))
@@ -485,7 +499,9 @@ func (s *SwitchSafety) restoreSnapshotCreds(creds []switchSnapshotCred) error {
 	for _, cred := range creds {
 		spec := cred.effectiveSpec()
 		if !cred.Existed {
-			_ = s.env.CredStore.Delete(spec)
+			if err := s.env.CredStore.Delete(spec); err != nil && !os.IsNotExist(err) {
+				return err
+			}
 			continue
 		}
 		if cred.BlobSealed == "" || s.env.SecretVault == nil {
@@ -546,20 +562,5 @@ func (s *SwitchSafety) EmitStage(taskID string, step, total int, label, message 
 	s.env.Broadcast("ai.progress", spi.ProgressEvent{
 		TaskID: taskID, Kind: "switch_account", Label: label, CurrentLabel: curLabel,
 		Done: step, Completed: step, Total: total, Message: message, Status: "running",
-	})
-}
-
-func (s *SwitchSafety) EmitDone(taskID, label, warn string) {
-	if s == nil || s.env == nil {
-		return
-	}
-	msg := "切换完成"
-	status := "completed"
-	if strings.TrimSpace(warn) != "" {
-		msg = warn
-	}
-	s.env.Broadcast("ai.progress", spi.ProgressEvent{
-		TaskID: taskID, Kind: "switch_account", Label: label, CurrentLabel: msg,
-		Done: 1, Completed: 1, Total: 1, Succeeded: 1, Message: msg, Status: status,
 	})
 }

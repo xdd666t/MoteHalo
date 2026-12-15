@@ -2,6 +2,7 @@ package rollout
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -16,6 +17,8 @@ func (s *Scanner) IngestChangedPaths(changedPaths []string, nowMs int64) (newEve
 	if s == nil || len(changedPaths) == 0 {
 		return nil, false, false, nil
 	}
+	s.ioMu.Lock()
+	defer s.ioMu.Unlock()
 	seen := make(map[string]struct{}, len(changedPaths))
 	anyChanged := false
 
@@ -30,36 +33,46 @@ func (s *Scanner) IngestChangedPaths(changedPaths []string, nowMs int64) (newEve
 		}
 		seen[lk] = struct{}{}
 
-		delta, errs, inProg, done, changed := s.ingestSinglePath(path, nowMs)
+		if s.activeTurns == nil {
+			s.activeTurns = map[string]string{}
+		}
+		turn, done := readTurnBoundary(path, s.activeTurns[lk])
+		if done {
+			delete(s.activeTurns, lk)
+			turnCompleted = true
+		} else if turn != "" {
+			s.activeTurns[lk] = turn
+		}
+		delta, errs, changed := s.ingestSinglePath(path, nowMs)
 		if !changed {
 			continue
 		}
 		anyChanged = true
 		newEvents = append(newEvents, delta...)
 		errMsgs = append(errMsgs, errs...)
-		turnInProgress = turnInProgress || inProg
-		turnCompleted = turnCompleted || done
+
 	}
 
 	if anyChanged && len(newEvents) > 0 {
 		s.mergeIngestedEvents(newEvents, nowMs)
 	}
-	return newEvents, turnInProgress, turnCompleted, errMsgs
+	turnInProgress = len(s.activeTurns) > 0
+	return newEvents, turnInProgress, turnCompleted && !turnInProgress, errMsgs
 }
 
 const freshBaselineErrWindowMs = 60_000
 
-func (s *Scanner) ingestSinglePath(path string, nowMs int64) (delta []spi.UsageEvent, errMsgs []string, inProg, done, changed bool) {
+func (s *Scanner) ingestSinglePath(path string, nowMs int64) (delta []spi.UsageEvent, errMsgs []string, changed bool) {
 	st, err := os.Stat(path)
 	if err != nil || st.IsDir() {
-		return nil, nil, false, false, false
+		return nil, nil, false
 	}
 	stamp := fmt.Sprintf("%d:%d", st.Size(), st.ModTime().UnixNano())
 	key := strings.ToLower(filepath.ToSlash(path))
 
 	prev, prevEvCount, unchanged := s.lookupIncrementalPrev(key, stamp, st.Size())
 	if unchanged {
-		return nil, nil, false, false, false
+		return nil, nil, false
 	}
 
 	next := parseRolloutIncremental(path, stamp, st.Size(), prev)
@@ -77,18 +90,13 @@ func (s *Scanner) ingestSinglePath(path string, nowMs int64) (delta []spi.UsageE
 			errMsgs = append(errMsgs, ev.Error)
 		}
 	}
-	inProg, done = DetectRolloutTurnState(path)
-	if inProg && nowMs > 0 && nowMs-st.ModTime().UnixMilli() > freshBaselineErrWindowMs {
-		inProg = false
-	}
-
 	s.mu.Lock()
 	if s.files == nil {
 		s.files = make(map[string]CachedRolloutFile)
 	}
 	s.files[key] = next
 	s.mu.Unlock()
-	return delta, errMsgs, inProg, done, true
+	return delta, errMsgs, true
 }
 
 func (s *Scanner) lookupIncrementalPrev(key, stamp string, size int64) (*CachedRolloutFile, int, bool) {
@@ -143,41 +151,60 @@ func isNewerEvent(a, b spi.UsageEvent) bool {
 	return a.TimestampMs > b.TimestampMs || (a.TimestampMs == b.TimestampMs && a.ID < b.ID)
 }
 
-func DetectRolloutTurnState(path string) (inProgress bool, completed bool) {
+// Keep a session active across long tool calls. Only a matching terminal event releases it.
+func readTurnBoundary(path, prior string) (string, bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return false, false
+		return prior, false
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil || st.Size() == 0 {
-		return false, false
+		return prior, false
 	}
-	const tailWindow = 8 * 1024
+	const tailWindow = 128 * 1024
 	start := max(int64(0), st.Size()-tailWindow)
 	if _, err := f.Seek(start, io.SeekStart); err != nil {
-		return false, false
+		return prior, false
 	}
 	buf, err := io.ReadAll(io.LimitReader(f, tailWindow))
 	if err != nil || len(buf) == 0 {
-		return false, false
+		return prior, false
 	}
 	lines := bytes.Split(buf, []byte{'\n'})
-	for i := len(lines) - 1; i >= 0; i-- {
-		ln := bytes.TrimSpace(lines[i])
-		if len(ln) == 0 || ln[0] != '{' {
+	turn := prior
+	done := false
+	for _, ln := range lines {
+		var row struct {
+			Type    string `json:"type"`
+			Payload struct {
+				Type   string `json:"type"`
+				TurnID string `json:"turn_id"`
+			} `json:"payload"`
+		}
+		if json.Unmarshal(ln, &row) != nil || row.Type != "event_msg" && row.Type != "response_item" {
 			continue
 		}
-		if bytes.Contains(ln, []byte(`"task_complete"`)) || bytes.Contains(ln, []byte(`"turn_aborted"`)) || bytes.Contains(ln, []byte(`"turn_complete"`)) {
-			return false, true
-		}
-		if bytes.Contains(ln, []byte(`"user_message"`)) ||
-			bytes.Contains(ln, []byte(`"token_count"`)) ||
-			bytes.Contains(ln, []byte(`"function_call"`)) ||
-			bytes.Contains(ln, []byte(`"agent_reasoning"`)) ||
-			bytes.Contains(ln, []byte(`"reasoning"`)) {
-			return true, false
+		id := row.Payload.TurnID
+		switch row.Payload.Type {
+		case "task_started", "turn_started":
+			turn = spi.NonEmptyOr(id, "active")
+			done = false
+		case "user_message", "function_call", "agent_reasoning", "reasoning":
+			if turn == "" {
+				turn = spi.NonEmptyOr(id, "active")
+			}
+			done = false
+		case "token_count":
+			if !done && turn == "" {
+				turn = spi.NonEmptyOr(id, "active")
+			}
+		case "task_complete", "turn_aborted", "turn_complete":
+			if id == "" || turn == "" || turn == "active" || id == turn {
+				turn = ""
+				done = true
+			}
 		}
 	}
-	return false, false
+	return turn, done
 }

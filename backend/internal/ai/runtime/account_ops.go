@@ -197,70 +197,44 @@ func (r *Runtime) TriggerRefreshAccounts(ctx context.Context, accountsByPlatform
 
 func (r *Runtime) SwitchAccount(ctx context.Context, platformID, accountID string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	plat := strings.ToLower(strings.TrimSpace(platformID))
+	if _, ok := r.Plugin(plat); !ok {
+		return spi.SwitchResult{}, fmt.Errorf("未注册的 AI 平台: %s", plat)
+	}
+	if opts.Trigger == "" || strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
+		opts.Trigger = "manual"
+	}
+	if r.Automation != nil {
+		done := r.Automation.BeginManual(plat)
+		defer done()
+	}
+	mu := r.Env.LockForPlatformSwitch(plat)
+	mu.Lock()
+	defer mu.Unlock()
+	return r.SwitchAccountLocked(ctx, plat, accountID, opts)
+}
+
+// SwitchAccountLocked requires the shared platform lock until verification and bookkeeping finish.
+func (r *Runtime) SwitchAccountLocked(ctx context.Context, plat, accountID string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	plug, ok := r.Plugin(plat)
 	if !ok {
 		return spi.SwitchResult{}, fmt.Errorf("未注册的 AI 平台: %s", plat)
 	}
-	swMu := r.Env.LockForPlatformSwitch(plat)
-	swMu.Lock()
-	defer swMu.Unlock()
-
-	acc, found, err := r.Repo.GetAccount(ctx, plat, accountID)
-	if err != nil {
-		return spi.SwitchResult{}, err
-	}
-	if !found {
-		return spi.SwitchResult{}, errors.New("目标账号不存在")
-	}
-	opts.Platform = plat
-	opts.AccountID = acc.ID
-	if opts.Trigger == "" {
-		opts.Trigger = "manual"
-	}
-
-	swCtx := ctx
 	if r.Proxy != nil {
-		swCtx = r.Proxy.WithAccountProxy(ctx, plat, acc.ID)
+		ctx = r.Proxy.WithAccountProxy(ctx, plat, accountID)
 	}
-	res, err := plug.SwitchAccount(swCtx, acc, opts)
-	if err != nil {
-		return spi.SwitchResult{}, err
+	defer func() { r.InvalidateReconcileCache(); r.NotifyPlatformChanged(plat) }()
+	res, err := r.Automation.Safety.Execute(ctx, plug, accountID, opts, r.Automation.Confirming)
+	if err != nil && opts.Trigger != "auto" {
+		r.Automation.ManualFailed(plat, accountID)
 	}
-	// The client has already switched. Finish local bookkeeping even if the caller has left.
-	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	defer func() {
-		r.InvalidateReconcileCache()
-		r.NotifyPlatformChanged(plat)
-	}()
-	if err := r.Repo.RecordAccountSwitch(commitCtx, plat, acc.ID); err != nil {
-		return spi.SwitchResult{}, fmt.Errorf("%w: %w", spi.ErrSwitchStateNotSaved, err)
-	}
-	if r.Automation != nil && !strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
-		r.Automation.OnManualSwitch(plat, acc.ID)
-	}
-	if r.Automation != nil && r.Automation.Safety != nil {
-		label := spi.NonEmptyOr(res.AccountLabel, spi.NonEmptyOr(acc.DisplayName, acc.Identity))
-		r.Automation.Safety.RecordHistory(commitCtx, spi.SwitchHistoryEntry{
-			Platform:      plat,
-			AccountID:     acc.ID,
-			AccountLabel:  label,
-			Trigger:       spi.NonEmptyOr(opts.Trigger, "manual"),
-			Reason:        strings.TrimSpace(opts.AutoReason),
-			WrittenTarget: res.WrittenTarget,
-			SnapshotID:    res.SnapshotID,
-			CreatedAt:     time.Now().UnixMilli(),
-		})
-	}
-	if uc := spi.ResolveCapabilities(plug).Usage.Core; uc != nil {
-		accs, _ := r.Repo.ListAccounts(commitCtx, plat)
-		scope := plat
-		if acc.PartitionKey != "" {
-			scope = acc.PartitionKey
+	if err == nil {
+		if opts.Trigger != "auto" {
+			r.Automation.OnManualSwitch(plat, accountID)
 		}
-		r.RecordUsageTimeline(scope, uc.UsageAccountKey(acc), time.Now().UnixMilli(), len(accs))
+		accs, _ := r.Repo.ListAccounts(context.WithoutCancel(ctx), plat)
+		r.recordReconcileUsageTimeline(plug, plat, accs, accountID)
 	}
-	return res, nil
+	return res, err
 }
 
 func (r *Runtime) ImportLocal(ctx context.Context, platformID, target string) ([]spi.StoredAccount, error) {

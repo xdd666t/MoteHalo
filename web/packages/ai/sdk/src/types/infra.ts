@@ -30,6 +30,10 @@ export interface AutoSwitchEventSummary {
 }
 
 export interface AutoSwitchRuntimeView {
+  readonly guardDetail?: string;
+  readonly turnAware?: boolean;
+  readonly credentialsOnly?: boolean;
+  readonly attempt?: number;
   readonly enabled: boolean;
   readonly state:
     | "disabled"

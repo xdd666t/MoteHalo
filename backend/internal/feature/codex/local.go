@@ -1,7 +1,6 @@
 package codex
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -42,26 +41,7 @@ func (p *Plugin) detectLocalCredential() (bool, string) {
 }
 
 func (p *Plugin) readLocalAuthRaw() ([]byte, error) {
-	home := p.codexHomeDir()
-	mode := proto.ParseCredStoreMode(home)
-	if mode == proto.CredModeKeyring || proto.IsDirectKeyringStore(home) {
-		if raw, err := proto.ReadWindowsDirectAuth(p.svc.Host, home); err == nil && len(raw) > 0 {
-			return raw, nil
-		}
-		if raw, err := proto.ReadWindowsAgeAuth(p.svc.Host, home, filepath.Join(home, "secrets", "codex_auth.age")); err == nil && len(raw) > 0 {
-			return raw, nil
-		}
-	}
-	if raw, err := os.ReadFile(p.authJSONPath()); err == nil && len(bytes.TrimSpace(raw)) > 0 {
-		return raw, nil
-	}
-	if raw, err := proto.ReadWindowsAgeAuth(p.svc.Host, home, filepath.Join(home, "secrets", "codex_auth.age")); err == nil && len(raw) > 0 {
-		return raw, nil
-	}
-	if raw, err := proto.ReadWindowsDirectAuth(p.svc.Host, home); err == nil && len(raw) > 0 {
-		return raw, nil
-	}
-	return nil, fmt.Errorf("未在本机找到 Codex 登录文件 (%s)", p.authJSONPath())
+	return proto.ReadPrimaryAuth(p.svc.Host, p.codexHomeDir())
 }
 
 func (p *Plugin) mergeActiveAuthJSON(authPath string, next map[string]any) map[string]any {
@@ -80,11 +60,9 @@ func (p *Plugin) syncActiveLocalBeforeSwitch(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	for _, a := range accs {
-		pl := proto.DecodePayload(a)
-		if pl.AuthMode != "apikey" && proto.RawMatchesAccount(raw, a, pl, p.openCredentials(a)) {
-			_, _ = p.syncAccountFromLocalAuthority(ctx, a)
-			return
+	if matched, ok := proto.MatchBestAccount(raw, accs, p.openCredentials); ok {
+		if proto.DecodePayload(matched).AuthMode != "apikey" {
+			_, _ = p.syncAccountFromLocalAuthority(ctx, matched)
 		}
 	}
 }
@@ -106,7 +84,8 @@ func (p *Plugin) syncAccountFromLocalAuthority(ctx context.Context, acc spi.Stor
 	localAcc := strings.TrimSpace(af.Tokens.AccessToken)
 	localRef := strings.TrimSpace(af.Tokens.RefreshToken)
 	localID := strings.TrimSpace(af.Tokens.IDToken)
-	if !proto.ShouldAdoptLocalSnapshot(localAcc, localRef, hostenv.ParseTimestampMs(af.LastRefresh)/1000, creds.AccessToken, creds.RefreshToken, pl.TokenUpdatedAt) {
+	storedMismatched := proto.CheckCredentialIdentityMismatch(acc, pl, creds) != ""
+	if !storedMismatched && !proto.ShouldAdoptLocalSnapshot(localAcc, localRef, hostenv.ParseTimestampMs(af.LastRefresh)/1000, creds.AccessToken, creds.RefreshToken, pl.TokenUpdatedAt) {
 		return acc, false
 	}
 	creds.AccessToken = localAcc
@@ -116,13 +95,24 @@ func (p *Plugin) syncAccountFromLocalAuthority(ctx context.Context, acc spi.Stor
 	if localID != "" {
 		creds.IDToken = localID
 	}
+	localIdent := ExtractIdentity(creds.IDToken, creds.AccessToken)
+	pl.AccountID = spi.NonEmptyOr(pl.AccountID, spi.NonEmptyOr(strings.TrimSpace(af.Tokens.AccountID), localIdent.AccountID))
+	if proto.IsCanonicalChatGPTUserID(localIdent.UserID) || pl.UserID == "" {
+		pl.UserID = spi.NonEmptyOr(localIdent.UserID, pl.UserID)
+	}
+	pl.OrganizationID = spi.NonEmptyOr(pl.OrganizationID, localIdent.OrganizationID)
+	pl.TokenRevoked = false
 	pl.TokenGeneration++
 	pl.TokenUpdatedAt = time.Now().Unix()
 	sealed := p.sealCredentials(creds)
-	updated, err := p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
+	mut := spi.AccountMutation{
 		CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
 		RequiresReauth: hostenv.BoolPtr(false), ReauthReason: hostenv.StrPtr(""),
-	})
+	}
+	if storedMismatched {
+		mut.QuotaError = hostenv.StrPtr("")
+	}
+	updated, err := p.svc.Store.ApplyAccountMutation(ctx, acc.ID, mut)
 	if err != nil {
 		return acc, false
 	}
@@ -213,9 +203,13 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		acc = latest
 		pl = proto.DecodePayload(acc)
 	}
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, p.openCredentials(acc)); mismatchMsg != "" {
+		p.recordAuthError(ctx, acc, pl, mismatchMsg, true, false)
+		return spi.SwitchResult{}, errors.New(mismatchMsg)
+	}
 
 	label := spi.NonEmptyOr(acc.Identity, acc.DisplayName)
-	taskID := "sw_" + spi.RandomHex(4)
+	taskID := opts.OperationID
 	p.emitSwitchStage(taskID, 1, label, "正在校验凭据与留存切前快照")
 
 	acc, pl, creds, warns, err := p.refreshExpiredBeforeSwitch(ctx, acc, pl)
@@ -224,28 +218,43 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	cfg := p.loadSettings(ctx)
 	restartClient := opts.ShouldRestartClient()
+	if !restartClient {
+		cfg.RestartOpenCodeOnSwitch = false
+	}
 	home, authPath, cfgPath := p.codexHomeDir(), p.authJSONPath(), p.configTOMLPath()
 	agePath := filepath.Join(home, "secrets", "codex_auth.age")
 	snapID, wslAuthPath, wslCfgPath := p.captureSwitchSnapshot(cfg, home, authPath, agePath, cfgPath)
 
-	useSpec := (strings.EqualFold(opts.Target, "specified") || (opts.Target == "" && cfg.RestartAppOnSwitch)) && cfg.SpecifiedAppPath != ""
-	var foreignFocusHWND uintptr
-	if restartClient {
-		foreignFocusHWND = p.stopClientBeforeSwitch(ctx, taskID, label, opts, cfg, useSpec)
-	}
-
-	p.emitSwitchStage(taskID, 3, label, "正在原子写入 Codex 登录凭据")
 	nextPayload, err := proto.BuildAuthPayload(pl, creds)
 	if err != nil {
 		return spi.SwitchResult{}, err
 	}
+	if proto.ParseCredStoreMode(home) == proto.CredModeEphemeral {
+		return spi.SwitchResult{}, errors.New("临时登录态无法切号")
+	}
+	if _, readErr := p.readLocalAuthRaw(); readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		return spi.SwitchResult{}, readErr
+	}
+	var foreignFocusHWND uintptr
+	if restartClient {
+		foreignFocusHWND, err = p.stopClientBeforeSwitch(ctx, taskID, label, opts, cfg)
+		if err != nil {
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败: %w", err)
+		}
+	}
+	p.emitSwitchStage(taskID, 3, label, "正在原子写入 Codex 登录凭据")
+	failed := spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}
 	merged := p.mergeActiveAuthJSON(authPath, nextPayload)
 	writtenTargets, err := proto.WriteCredStoreForSwitch(p.svc.Host, home, authPath, agePath, merged)
 	if err != nil {
-		return spi.SwitchResult{}, err
+		return failed, err
+	}
+	raw, checkErr := p.readLocalAuthRaw()
+	if checkErr != nil || proto.ScoreRawAccountMatch(raw, acc, pl, creds) < 2 {
+		return failed, errors.New("写入后目标凭据读回不一致")
 	}
 	if cfgChanged, cfgErr := proto.SyncConfigTOMLForSwitch(cfgPath, pl, label); cfgErr != nil {
-		return spi.SwitchResult{}, fmt.Errorf("同步 Codex config.toml 失败: %w", cfgErr)
+		return failed, fmt.Errorf("同步 Codex config.toml 失败: %w", cfgErr)
 	} else if cfgChanged {
 		writtenTargets = append(writtenTargets, cfgPath)
 	}
@@ -257,15 +266,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	restarted := false
 	if restartClient {
 		var rWarns []string
-		restarted, rWarns = p.restartClientAfterSwitch(ctx, taskID, label, cfg, useSpec, foreignFocusHWND)
+		restarted, rWarns = p.restartClientAfterSwitch(ctx, taskID, label, foreignFocusHWND)
 		warns = append(warns, rWarns...)
 	}
 
 	warnText := strings.Join(warns, "；")
 	writtenStr := strings.Join(writtenTargets, " | ")
-	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitDone(taskID, label, warnText)
-	}
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label,
 		SnapshotID: snapID, WrittenTarget: writtenStr, Restarted: restarted, RestartWarn: warnText,
@@ -335,23 +341,14 @@ func (p *Plugin) captureSwitchSnapshot(cfg Settings, home, authPath, agePath, cf
 	return snapID, wslAuthPath, wslCfgPath
 }
 
-func (p *Plugin) stopClientBeforeSwitch(ctx context.Context, taskID, label string, opts spi.SwitchOptions, cfg Settings, useSpec bool) uintptr {
+func (p *Plugin) stopClientBeforeSwitch(ctx context.Context, taskID, label string, opts spi.SwitchOptions, cfg Settings) (uintptr, error) {
 	var foreignFocusHWND uintptr
 	if strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") && (p.svc.Host == nil || !p.svc.Host.IsolatedHost()) {
 		foreignFocusHWND = captureForeignForegroundWindow()
 	}
 	p.emitSwitchStage(taskID, 2, label, "正在完整关闭 Codex 客户端进程树")
-	if useSpec && !process.IsWindowsAppsPath(cfg.SpecifiedAppPath) {
-		specPath := strings.TrimSpace(cfg.SpecifiedAppPath)
-		if strings.HasSuffix(strings.ToLower(specPath), ".app") {
-			_ = p.svc.Host.Launcher().StopProcessTree(ctx, nil, []string{filepath.Base(specPath) + "/"}, 6*time.Second)
-		} else {
-			_ = p.svc.Host.Launcher().StopProcessTree(ctx, []string{filepath.Base(specPath)}, nil, 6*time.Second)
-		}
-		return foreignFocusHWND
-	}
-	_ = p.StopClient(ctx, "")
-	return foreignFocusHWND
+	target := p.desktopTarget(ctx, cfg)
+	return foreignFocusHWND, proto.StopDesktop(ctx, p.svc.Host, target, opts.Trigger == "auto")
 }
 
 func captureForeignForegroundWindow() uintptr {
@@ -521,19 +518,11 @@ func (p *Plugin) launchHermesSync(wg *sync.WaitGroup, acc spi.StoredAccount, pl 
 	}()
 }
 
-func (p *Plugin) restartClientAfterSwitch(ctx context.Context, taskID, label string, cfg Settings, useSpec bool, foreignFocusHWND uintptr) (bool, []string) {
+func (p *Plugin) restartClientAfterSwitch(ctx context.Context, taskID, label string, foreignFocusHWND uintptr) (bool, []string) {
 	p.emitSwitchStage(taskID, 4, label, "正在重启 Codex 客户端")
 	restarted := false
 	var warns []string
-	if useSpec && !process.IsWindowsAppsPath(cfg.SpecifiedAppPath) {
-		if !hostenv.FileExistsRegular(cfg.SpecifiedAppPath) {
-			warns = append(warns, "指定重启应用路径不存在: "+cfg.SpecifiedAppPath)
-		} else if _, lErr := p.svc.Host.Launcher().LaunchDetachedWithEnv(cfg.SpecifiedAppPath, nil, nil, ""); lErr != nil {
-			warns = append(warns, "重启指定应用失败: "+lErr.Error())
-		} else {
-			restarted = true
-		}
-	} else if lErr := p.LaunchClient(ctx, ""); lErr != nil {
+	if lErr := p.LaunchClient(ctx, ""); lErr != nil {
 		warns = append(warns, lErr.Error())
 	} else {
 		restarted = true

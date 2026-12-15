@@ -55,6 +55,8 @@ type (
 )
 
 var (
+	decodePayload                      = codec.DecodePayload
+	decodeQuota                        = codec.DecodeQuota
 	DefaultSettings                    = codec.DefaultSettings
 	NormalizeSettings                  = codec.NormalizeSettings
 	NormalizePartition                 = codec.NormalizePartition
@@ -130,28 +132,6 @@ func (p *Plugin) loadSettings(ctx context.Context) Settings {
 		}
 	}
 	return NormalizeSettings(cfg)
-}
-
-func decodePayload(acc spi.StoredAccount) Payload {
-	pl, _ := hostenv.UnmarshalJSON[Payload](acc.Payload)
-	if strings.TrimSpace(pl.Partition) != "" {
-		pl.Partition = NormalizePartition(pl.Partition)
-	} else if strings.TrimSpace(acc.PartitionKey) != "" {
-		pl.Partition = NormalizePartition(acc.PartitionKey)
-	} else if strings.Contains(strings.ToLower(pl.Domain), "workbuddy.ai") {
-		pl.Partition = PartitionGlobal
-	} else {
-		pl.Partition = PartitionCN
-	}
-	return pl
-}
-
-func decodeQuota(acc spi.StoredAccount) *Quota {
-	q, ok := hostenv.UnmarshalJSON[Quota](acc.Quota)
-	if !ok {
-		return nil
-	}
-	return &q
 }
 
 func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountProjection {

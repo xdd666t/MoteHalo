@@ -16,36 +16,37 @@ type PathKeySpec struct {
 
 // PlatformDescriptor 是单个 AI 平台的权威静态元数据，由各平台插件自声明，供全系统动态消费。
 type PlatformDescriptor struct {
-	ID              string        `json:"id"`
-	DisplayName     string        `json:"displayName"`
-	ShortName       string        `json:"shortName"`
-	MicroCode       string        `json:"microCode"`
-	BrandColorLight string                    `json:"brandColorLight"`
-	BrandColorDark  string                    `json:"brandColorDark"`
-	BrandSoftBg     string                    `json:"brandSoftBg,omitempty"`
-	GlyphKind       string                    `json:"glyphKind"`
-	GlyphLayers     []contract.GlyphLayerSpec `json:"glyphLayers,omitempty"`
-	GlyphScale      float64                   `json:"glyphScale,omitempty"`
-	Subtitle        string        `json:"subtitle"`
-	Order           int           `json:"order"`
-	DefaultPinned   bool          `json:"defaultPinned"`
-	SupportsOAuth   bool          `json:"supportsOAuth"`
-	SupportsCheckin bool          `json:"supportsCheckin"`
-	SupportsUsage   bool          `json:"supportsUsage"`
-	SupportsLive    bool          `json:"supportsLive"`
-	SupportsMulti         bool          `json:"supportsMulti"`
-	SupportsWakeup             bool          `json:"supportsWakeup"`
-	SupportsTaskResume         bool          `json:"supportsTaskResume,omitempty"`
-	SupportsTokenKeepalive     bool          `json:"supportsTokenKeepalive,omitempty"`
-	AutoSwitchUnsupported      bool          `json:"autoSwitchUnsupported,omitempty"`
-	DefaultAutoRefreshDisabled bool          `json:"defaultAutoRefreshDisabled,omitempty"`
-	DefaultPollingOffInHybrid  bool          `json:"defaultPollingOffInHybrid,omitempty"`
-	DefaultStrategyMode        string        `json:"defaultStrategyMode,omitempty"`
-	DefaultCurrency            string        `json:"defaultCurrency,omitempty"`
-	LegacyPollingOptInKey      string        `json:"-"`
-	QuotaStrategySettingKeys   []string      `json:"-"`
-	Partitions                 []PathKeySpec `json:"partitions,omitempty"`
-	PathKeys        []PathKeySpec `json:"pathKeys,omitempty"`
+	CredentialsOnly            bool                      `json:"-"`
+	ID                         string                    `json:"id"`
+	DisplayName                string                    `json:"displayName"`
+	ShortName                  string                    `json:"shortName"`
+	MicroCode                  string                    `json:"microCode"`
+	BrandColorLight            string                    `json:"brandColorLight"`
+	BrandColorDark             string                    `json:"brandColorDark"`
+	BrandSoftBg                string                    `json:"brandSoftBg,omitempty"`
+	GlyphKind                  string                    `json:"glyphKind"`
+	GlyphLayers                []contract.GlyphLayerSpec `json:"glyphLayers,omitempty"`
+	GlyphScale                 float64                   `json:"glyphScale,omitempty"`
+	Subtitle                   string                    `json:"subtitle"`
+	Order                      int                       `json:"order"`
+	DefaultPinned              bool                      `json:"defaultPinned"`
+	SupportsOAuth              bool                      `json:"supportsOAuth"`
+	SupportsCheckin            bool                      `json:"supportsCheckin"`
+	SupportsUsage              bool                      `json:"supportsUsage"`
+	SupportsLive               bool                      `json:"supportsLive"`
+	SupportsMulti              bool                      `json:"supportsMulti"`
+	SupportsWakeup             bool                      `json:"supportsWakeup"`
+	SupportsTaskResume         bool                      `json:"supportsTaskResume,omitempty"`
+	SupportsTokenKeepalive     bool                      `json:"supportsTokenKeepalive,omitempty"`
+	AutoSwitchUnsupported      bool                      `json:"autoSwitchUnsupported,omitempty"`
+	DefaultAutoRefreshDisabled bool                      `json:"defaultAutoRefreshDisabled,omitempty"`
+	DefaultPollingOffInHybrid  bool                      `json:"defaultPollingOffInHybrid,omitempty"`
+	DefaultStrategyMode        string                    `json:"defaultStrategyMode,omitempty"`
+	DefaultCurrency            string                    `json:"defaultCurrency,omitempty"`
+	LegacyPollingOptInKey      string                    `json:"-"`
+	QuotaStrategySettingKeys   []string                  `json:"-"`
+	Partitions                 []PathKeySpec             `json:"partitions,omitempty"`
+	PathKeys                   []PathKeySpec             `json:"pathKeys,omitempty"`
 }
 
 // StoredAccount 是 SQLite ai_accounts 表的完整持久化行记录（含密文凭据，严禁直返前端）。
@@ -203,18 +204,18 @@ type OverviewPlatformCard struct {
 
 // OverviewSnapshot 是全平台轻量聚合视图（供 AI 总览、任务栏浮窗与全局搜索消费）。
 type OverviewSnapshot struct {
-	Revision            int64                  `json:"revision"`
-	Catalog             []PlatformDescriptor   `json:"catalog"`
-	GlobalSettings      GlobalAISettings       `json:"globalSettings"`
-	Platforms           []OverviewPlatformCard `json:"platforms"`
-	TotalAccounts       int                    `json:"totalAccounts"`
-	HealthyAccounts     int                    `json:"healthyAccounts"`
-	AbnormalAccounts    int                    `json:"abnormalAccounts"`
-	RecycledCount       int                    `json:"recycledCount"`
-	DetectedClients     int                    `json:"detectedClients"`
-	OAuthSession        *OAuthSessionView      `json:"oauthSession,omitempty"`
-	LiveQuotaLogPath    string                 `json:"liveQuotaLogPath,omitempty"`
-	UpdatedAtMs         int64                  `json:"updatedAtMs"`
+	Revision         int64                  `json:"revision"`
+	Catalog          []PlatformDescriptor   `json:"catalog"`
+	GlobalSettings   GlobalAISettings       `json:"globalSettings"`
+	Platforms        []OverviewPlatformCard `json:"platforms"`
+	TotalAccounts    int                    `json:"totalAccounts"`
+	HealthyAccounts  int                    `json:"healthyAccounts"`
+	AbnormalAccounts int                    `json:"abnormalAccounts"`
+	RecycledCount    int                    `json:"recycledCount"`
+	DetectedClients  int                    `json:"detectedClients"`
+	OAuthSession     *OAuthSessionView      `json:"oauthSession,omitempty"`
+	LiveQuotaLogPath string                 `json:"liveQuotaLogPath,omitempty"`
+	UpdatedAtMs      int64                  `json:"updatedAtMs"`
 }
 
 // ClientTargetStatus 描述单平台下某一具体本机端（Desktop / IDE / CLI / WSL / 渠道变体）的实时对账态。
@@ -232,6 +233,7 @@ type ClientTargetStatus struct {
 
 // ClientStatus 描述单个 AI 平台本机客户端的实时探测、运行态与磁盘对账结果。
 type ClientStatus struct {
+	ProbeError       error                `json:"-"`
 	Platform         string               `json:"platform"`
 	DisplayName      string               `json:"displayName"`
 	Detected         bool                 `json:"detected"`
@@ -306,6 +308,8 @@ type AccountMutation struct {
 // 全系统统一采用重启切号模型：手动/托盘/CLI/MCP 切号默认始终停启或拉起目标客户端；
 // 后台自动切号仅在目标 GUI 运行中时执行停启，未运行时经 AutoIdleWriteOnly 静默同步凭据不弹窗。
 type SwitchOptions struct {
+	Attempt           int    `json:"-"`
+	OperationID       string `json:"-"`
 	Platform          string `json:"platform"`
 	AccountID         string `json:"id"`
 	Target            string `json:"target,omitempty"`
@@ -323,6 +327,13 @@ func (o SwitchOptions) ShouldRestartClient() bool {
 
 // SwitchResult 描述切号结果。
 type SwitchResult struct {
+	EnvOnly      bool `json:"-"`
+	RollbackSafe bool `json:"-"`
+
+	CredentialsVerified bool   `json:"credentialsVerified"`
+	ClientReady         bool   `json:"clientReady"`
+	OperationID         string `json:"operationId,omitempty"`
+
 	Platform      string `json:"platform"`
 	AccountID     string `json:"accountId"`
 	AccountLabel  string `json:"accountLabel"`
@@ -363,6 +374,7 @@ type RecycledAccountView struct {
 
 // SwitchHistoryEntry 描述一次切号审计记录。
 type SwitchHistoryEntry struct {
+	Outcome       string `json:"outcome,omitempty"`
 	ID            string `json:"id"`
 	Platform      string `json:"platform"`
 	AccountID     string `json:"accountId"`

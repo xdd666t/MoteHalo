@@ -503,7 +503,10 @@ func runAccountSwitchSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdo
 		_ = writeJSONLine(stdout, res)
 		return 0
 	}
-	fmt.Fprintf(stdout, "已切换 %s 账号至 %s (%s)\n", res.Platform, res.AccountLabel, res.AccountID)
+	fmt.Fprintf(stdout, "%s · %s (%s)\n", res.Platform, res.AccountLabel, res.AccountID)
+	if res.RestartWarn != "" {
+		fmt.Fprintln(stderr, res.RestartWarn)
+	}
 	if res.Message != "" {
 		fmt.Fprintln(stdout, res.Message)
 	}

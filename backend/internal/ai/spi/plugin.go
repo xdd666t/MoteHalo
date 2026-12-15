@@ -90,7 +90,6 @@ type SwitchSafetyServices interface {
 	CaptureSnapshotEx(platformID string, filePaths []string, credSpecs []platform.CredentialSpec, sqliteSpecs []SQLiteKeyBackupSpec) string
 	RecordHistory(ctx context.Context, entry SwitchHistoryEntry)
 	EmitStage(taskID string, step, total int, label, message string)
-	EmitDone(taskID, label, warn string)
 }
 
 // EventServices 提供数据刷新广播、时间线归因记录与后台协作端口。

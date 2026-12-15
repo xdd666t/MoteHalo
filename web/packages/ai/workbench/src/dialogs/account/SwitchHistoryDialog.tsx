@@ -135,6 +135,11 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                     </span>
                   </div>
 
+                  {h.outcome && (
+                    <div className="mt-1 break-words text-xs" data-testid="switch-history-outcome">
+                      {h.outcome}
+                    </div>
+                  )}
                   {h.reason && (
                     <div
                       data-testid="switch-history-reason"

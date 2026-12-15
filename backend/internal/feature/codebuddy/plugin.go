@@ -285,7 +285,20 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		ActiveAccountID: activeID,
 	}
 
-	for _, part := range []string{PartitionCN, PartitionGlobal} {
+	parts := []string{PartitionCN, PartitionGlobal}
+	for _, a := range accs {
+		if a.ID != activeID {
+			continue
+		}
+		part := decodePayload(a).Partition
+		if part == PartitionGlobal {
+			parts[0], parts[1] = parts[1], parts[0]
+		}
+		spec := specForPartition(part)
+		st.Running = p.svc.Host != nil && p.svc.Host.Launcher().IsAnyMatchingRunning(spec.WindowsExes, spec.MacAppFilters)
+		break
+	}
+	for _, part := range parts {
 		tok, uid, err := p.readLocalTokenFromRoot(p.dataRootForPartition(part), part)
 		if err != nil || tok == "" {
 			continue

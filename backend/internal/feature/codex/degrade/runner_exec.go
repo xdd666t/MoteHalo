@@ -152,6 +152,9 @@ func (e *Engine) validateDegradeAccount(acc spi.StoredAccount) (proto.Payload, p
 	if e.deps.OpenCredentials != nil {
 		creds = e.deps.OpenCredentials(acc)
 	}
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
+		return pl, creds, mismatchMsg
+	}
 	if strings.TrimSpace(creds.AccessToken) == "" && strings.TrimSpace(creds.RefreshToken) == "" {
 		return pl, creds, "账号缺少有效 OAuth 凭据，请先重新授权"
 	}

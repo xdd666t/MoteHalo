@@ -212,12 +212,23 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   const etaLabel = formatEtaLabel(view?.etaSeconds);
   const autoCheckin = snapshot.descriptor.supportsCheckin ? readAutoCheckin(draftSettings) : undefined;
 
+  const executionLabels: Record<string, string> = {
+    verifying: "正在验活",
+    switching: "正在切换",
+    confirming: "正在核对目标凭据",
+    paused: "已暂停 · 需要处理",
+    refresh_blocked: "等待远端核验",
+    retry_wait: "等待复查",
+  };
+  const executionLabel = view && executionLabels[view.state];
   const statusBadge = !enabled
     ? { tone: "neutral" as const, text: "未开启" }
+    : executionLabel
+    ? { tone: "warning" as const, text: executionLabel }
     : view?.state === "storm_cooldown" || view?.stormActive
       ? { tone: "warning" as const, text: `熔断退避 · ${view?.cooldownRemainingSec ?? 0}s` }
       : view?.state === "waiting_turn_end"
-        ? { tone: "warning" as const, text: `等待本轮结束 · ${view.pendingTurnWaitSec ?? 0}s` }
+        ? { tone: "warning" as const, text: view.pendingTurnWaitSec ? `等待本轮结束 · ${view.pendingTurnWaitSec}s` : "已暂缓 · 等待会话结束" }
         : view?.state === "cooldown"
           ? { tone: "neutral" as const, text: `冷却中 · ${view.cooldownRemainingSec ?? 0}s` }
           : candidateCount === 0

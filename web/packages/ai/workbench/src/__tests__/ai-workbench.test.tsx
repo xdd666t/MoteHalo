@@ -28,6 +28,7 @@ import {
   StandardPlatformWorkbench,
 } from "../index";
 import { AccountMetaDialog } from "../dialogs/account/AccountMetaDialog";
+import { AutoSwitchStormBanner } from "../panels/automation/AutoSwitchStatusBanners";
 import { AutoSwitchCandidatePickerModal } from "../panels/automation/AutoSwitchCandidatePickerModal";
 
 afterEach(() => {
@@ -3289,4 +3290,17 @@ describe("@mote/ai-workbench", () => {
       expect(backendCall).toHaveBeenCalledWith("ai.resetAutoSwitchGuard", { platform: "demo" });
     });
   });
+});
+
+it("shows the retry countdown and only offers reset after suspension", () => {
+  const reset = vi.fn();
+  const view = { enabled: true, detectionMode: "adaptive_poll", executionMode: "turn_boundary", selectionStrategy: "fefo", guardDetail: "目标凭据回弹" };
+  const panel = render(<AutoSwitchStormBanner view={{ ...view, state: "retry_wait", cooldownRemainingSec: 600 }} resetting={false} onReset={reset} />);
+  expect(screen.getByTestId("guard-storm-banner").textContent).toContain("10m");
+  expect(screen.queryByTestId("guard-reset-storm-btn")).toBeNull();
+  panel.rerender(<AutoSwitchStormBanner view={{ ...view, state: "paused" }} resetting={false} onReset={reset} />);
+  expect(screen.getByText("自动切号已暂停")).toBeTruthy();
+  expect(screen.getByText("目标凭据回弹")).toBeTruthy();
+  fireEvent.click(screen.getByTestId("guard-reset-storm-btn"));
+  expect(reset).toHaveBeenCalledTimes(1);
 });

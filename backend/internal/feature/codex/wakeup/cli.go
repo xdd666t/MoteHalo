@@ -272,6 +272,12 @@ func (m *Manager) validateWakeupCLIAccount(ctx context.Context, cli proto.CodexC
 		}
 	}
 	creds := m.deps.OpenCredentials(acc)
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
+		if m.deps.RecordAuthError != nil {
+			m.deps.RecordAuthError(ctx, acc, pl, mismatchMsg, true, false)
+		}
+		return acc, pl, creds, mismatchMsg
+	}
 	if strings.TrimSpace(creds.AccessToken) == "" && strings.TrimSpace(creds.RefreshToken) == "" {
 		return acc, pl, creds, "账号缺少有效 OAuth 凭据，请先重新授权"
 	}

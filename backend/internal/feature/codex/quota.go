@@ -37,6 +37,14 @@ type windowInfo struct {
 	ResetAt            *int64   `json:"reset_at"`
 }
 
+type usageFetchResult struct {
+	quota      *Quota
+	planType   string
+	respUserID string
+	statusCode int
+	retryAfter time.Duration
+}
+
 type refreshFlowState struct {
 	acc           spi.StoredAccount
 	pl            Payload
@@ -63,18 +71,27 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 		creds:         p.openCredentials(acc),
 		officialUsing: p.isUsedByRunningClient(acc, pl),
 	}
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(st.acc, st.pl, st.creds); mismatchMsg != "" {
+		p.recordAuthError(ctx, st.acc, st.pl, mismatchMsg, true, false)
+		return spi.AccountMutation{
+			Payload:        hostenv.MustMarshalJSON(st.pl),
+			QuotaError:     &mismatchMsg,
+			RequiresReauth: hostenv.BoolPtr(true),
+			ReauthReason:   &mismatchMsg,
+		}, proto.IdentityMismatchError{Message: mismatchMsg}
+	}
 	if err := p.ensureFreshAccessTokenBeforeUsage(ctx, st); err != nil {
 		return spi.AccountMutation{}, err
 	}
 
 	accountHeader := spi.NonEmptyOr(st.pl.AccountID, ExtractIdentity(st.creds.IDToken, st.creds.AccessToken).AccountID)
-	quota, planType, statusCode, retryAfter, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, accountHeader)
+	res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, accountHeader)
 	if errors.Is(err, proto.ErrDeviceRestricted) {
 		return p.deviceRestrictedMutation(st), err
 	}
-	if err != nil && statusCode == http.StatusUnauthorized && st.creds.RefreshToken != "" {
+	if err != nil && res.statusCode == http.StatusUnauthorized && st.creds.RefreshToken != "" {
 		var retMut *spi.AccountMutation
-		quota, planType, statusCode, retryAfter, retMut, err = p.handleUnauthorizedUsageRetry(ctx, st, accountHeader)
+		res, retMut, err = p.handleUnauthorizedUsageRetry(ctx, st, accountHeader)
 		if retMut != nil {
 			return *retMut, err
 		}
@@ -84,9 +101,9 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 		return p.deviceRestrictedMutation(st), err
 	}
 	if err != nil {
-		return p.handleUsageFetchFailure(ctx, st, statusCode, retryAfter, err), err
+		return p.handleUsageFetchFailure(ctx, st, res.statusCode, res.retryAfter, err), err
 	}
-	return p.finalizeRefreshedAccount(ctx, st, quota, planType, accountHeader, force), nil
+	return p.finalizeRefreshedAccount(ctx, st, res.quota, res.planType, res.respUserID, accountHeader, force), nil
 }
 
 func (p *Plugin) ensureFreshAccessTokenBeforeUsage(ctx context.Context, st *refreshFlowState) error {
@@ -121,18 +138,18 @@ func (p *Plugin) handleUnauthorizedUsageRetry(
 	ctx context.Context,
 	st *refreshFlowState,
 	accountHeader string,
-) (*Quota, string, int, time.Duration, *spi.AccountMutation, error) {
+) (usageFetchResult, *spi.AccountMutation, error) {
 	if synced, changed := p.syncAccountFromLocalAuthority(ctx, st.acc); changed {
 		st.acc, st.pl, st.creds = synced, proto.DecodePayload(synced), p.openCredentials(synced)
-		q, pt, code, ra, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, accountHeader)
-		if err == nil || code != http.StatusUnauthorized {
-			return q, pt, code, ra, nil, err
+		res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, accountHeader)
+		if err == nil || res.statusCode != http.StatusUnauthorized {
+			return res, nil, err
 		}
 	}
 	if st.officialUsing {
 		msg := "官方 Codex 客户端正在使用该账号且令牌暂未续期 (HTTP 401)，请等待官方客户端自动刷新后再试"
 		mut := spi.AccountMutation{QuotaError: &msg, TouchedRefreshed: true}
-		return nil, "", http.StatusUnauthorized, 0, &mut, errors.New(msg)
+		return usageFetchResult{statusCode: http.StatusUnauthorized}, &mut, errors.New(msg)
 	}
 	origCreds := st.creds
 	refreshed, errCode, refErr := p.refreshToken(ctx, st.creds.RefreshToken, st.creds.IDToken, st.creds.AccessToken)
@@ -144,8 +161,8 @@ func (p *Plugin) handleUnauthorizedUsageRetry(
 	p.writeBackLocalAuthIfMatchingAndIdle(ctx, st.acc, origCreds, st.pl, st.creds)
 	st.credsDirty = true
 	nextHeader := spi.NonEmptyOr(st.pl.AccountID, ExtractIdentity(st.creds.IDToken, st.creds.AccessToken).AccountID)
-	q, pt, code, ra, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, nextHeader)
-	return q, pt, code, ra, nil, err
+	res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, nextHeader)
+	return res, nil, err
 }
 
 func (p *Plugin) handleUnauthorizedRefreshError(
@@ -153,19 +170,19 @@ func (p *Plugin) handleUnauthorizedRefreshError(
 	st *refreshFlowState,
 	errCode string,
 	refErr error,
-) (*Quota, string, int, time.Duration, *spi.AccountMutation, error) {
+) (usageFetchResult, *spi.AccountMutation, error) {
 	class, reauth, revoked, friendly := proto.ClassifyAuthError(errCode, refErr.Error())
 	if class == proto.AuthErrReused {
 		if synced, changed := p.syncAccountFromLocalAuthority(ctx, st.acc); changed {
 			st.acc, st.pl, st.creds = synced, proto.DecodePayload(synced), p.openCredentials(synced)
 			header := spi.NonEmptyOr(st.pl.AccountID, ExtractIdentity(st.creds.IDToken, st.creds.AccessToken).AccountID)
-			q, pt, code, ra, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, header)
-			return q, pt, code, ra, nil, err
+			res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, header)
+			return res, nil, err
 		}
 	}
 	p.recordAuthError(ctx, st.acc, st.pl, logging.RedactSecrets(friendly), reauth, revoked)
 	empty := spi.AccountMutation{}
-	return nil, "", 0, 0, &empty, refErr
+	return usageFetchResult{}, &empty, refErr
 }
 
 func (p *Plugin) deviceRestrictedMutation(st *refreshFlowState) spi.AccountMutation {
@@ -184,11 +201,19 @@ func (p *Plugin) handleUsageFetchFailure(ctx context.Context, st *refreshFlowSta
 		p.svc.Host.RecordRateLimit(PlatformID, st.acc.ID, retryAfter, "codex_429", true)
 	}
 	_, reauth, revoked, friendly := proto.ClassifyAuthError("", err.Error())
-	if statusCode == http.StatusUnauthorized && !reauth && st.creds.RefreshToken == "" {
+	if errors.Is(err, proto.ErrIdentityMismatch) {
 		reauth = true
 	}
-	p.recordAuthError(ctx, st.acc, st.pl, logging.RedactSecrets(friendly), reauth, revoked)
-	mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(st.pl), QuotaError: hostenv.StrPtr(logging.RedactSecrets(friendly))}
+	if revoked {
+		st.pl.TokenRevoked = true
+	}
+	redacted := logging.RedactSecrets(friendly)
+	p.recordAuthError(ctx, st.acc, st.pl, redacted, reauth, revoked)
+	mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(st.pl), QuotaError: hostenv.StrPtr(redacted)}
+	if reauth {
+		mut.RequiresReauth = hostenv.BoolPtr(true)
+		mut.ReauthReason = hostenv.StrPtr(redacted)
+	}
 	if st.credsDirty {
 		sealed := p.sealCredentials(st.creds)
 		mut.CredentialsSealed = &sealed
@@ -196,7 +221,7 @@ func (p *Plugin) handleUsageFetchFailure(ctx context.Context, st *refreshFlowSta
 	return mut
 }
 
-func (p *Plugin) finalizeRefreshedAccount(ctx context.Context, st *refreshFlowState, quota *Quota, planType, accountHeader string, force bool) spi.AccountMutation {
+func (p *Plugin) finalizeRefreshedAccount(ctx context.Context, st *refreshFlowState, quota *Quota, planType, respUserID, accountHeader string, force bool) spi.AccountMutation {
 	nowMs := time.Now().UnixMilli()
 	tokenIdent := ExtractIdentity(st.creds.IDToken, st.creds.AccessToken)
 	var meta accountCheckMeta
@@ -219,7 +244,13 @@ func (p *Plugin) finalizeRefreshedAccount(ctx context.Context, st *refreshFlowSt
 		p.svc.Host.ClearAccountBackoff(PlatformID, st.acc.ID)
 	}
 	st.pl.AccountID = spi.NonEmptyOr(st.pl.AccountID, spi.NonEmptyOr(meta.AccountID, tokenIdent.AccountID))
-	st.pl.UserID = spi.NonEmptyOr(tokenIdent.UserID, st.pl.UserID)
+	if proto.IsCanonicalChatGPTUserID(tokenIdent.UserID) {
+		st.pl.UserID = tokenIdent.UserID
+	} else if proto.IsCanonicalChatGPTUserID(respUserID) {
+		st.pl.UserID = respUserID
+	} else {
+		st.pl.UserID = spi.NonEmptyOr(tokenIdent.UserID, st.pl.UserID)
+	}
 	st.pl.OrganizationID = spi.NonEmptyOr(tokenIdent.OrganizationID, st.pl.OrganizationID)
 	st.pl.PlanType = spi.NonEmptyOr(spi.NonEmptyOr(strings.TrimSpace(planType), meta.PlanType), st.pl.PlanType)
 	if meta.FreeWithoutActiveSub {
@@ -271,10 +302,10 @@ func (p *Plugin) isUsedByRunningClient(acc spi.StoredAccount, pl Payload) bool {
 	return proto.RawMatchesAccount(raw, acc, pl, p.openCredentials(acc))
 }
 
-func (p *Plugin) fetchUsage(ctx context.Context, pl Payload, accessToken, chatgptAccountID string) (*Quota, string, int, time.Duration, error) {
+func (p *Plugin) fetchUsage(ctx context.Context, pl Payload, accessToken, chatgptAccountID string) (usageFetchResult, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.UsageURL, nil)
 	if err != nil {
-		return nil, "", 0, 0, err
+		return usageFetchResult{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/json")
@@ -284,34 +315,41 @@ func (p *Plugin) fetchUsage(ctx context.Context, pl Payload, accessToken, chatgp
 	}
 	resp, err := p.svc.Host.HTTPClient().Do(req)
 	if err != nil {
-		return nil, "", 0, 0, fmt.Errorf("查询 Codex 配额网络失败: %w", err)
+		return usageFetchResult{}, fmt.Errorf("查询 Codex 配额网络失败: %w", err)
 	}
 	defer resp.Body.Close()
 	retryAfter := hostenv.ParseRetryAfterDuration(resp.Header)
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if proto.IsDeviceLimitMessage(body) {
-			return nil, "", resp.StatusCode, retryAfter, proto.ErrDeviceRestricted
+			return usageFetchResult{statusCode: resp.StatusCode, retryAfter: retryAfter}, proto.ErrDeviceRestricted
 		}
 		if code := oauth.ExtractJSONErrorCode(body); code != "" {
-			return nil, "", resp.StatusCode, retryAfter, fmt.Errorf("Codex 配额接口返回 HTTP %d (%s)", resp.StatusCode, code)
+			return usageFetchResult{statusCode: resp.StatusCode, retryAfter: retryAfter}, fmt.Errorf("Codex 配额接口返回 HTTP %d (%s)", resp.StatusCode, code)
 		}
-		return nil, "", resp.StatusCode, retryAfter, fmt.Errorf("Codex 配额接口返回 HTTP %d", resp.StatusCode)
+		return usageFetchResult{statusCode: resp.StatusCode, retryAfter: retryAfter}, fmt.Errorf("Codex 配额接口返回 HTTP %d", resp.StatusCode)
 	}
+	var respUID string
 	var rawMap map[string]any
 	if json.Unmarshal(body, &rawMap) == nil {
 		if respAccID := hostenv.FirstString(rawMap, "account_id"); respAccID != "" && pl.AccountID != "" && !strings.EqualFold(respAccID, pl.AccountID) {
-			return nil, "", resp.StatusCode, 0, errors.New("Codex 配额响应 account_id 与目标账号不匹配")
+			return usageFetchResult{statusCode: resp.StatusCode}, proto.IdentityMismatchError{Message: "Codex 配额响应 account_id 与目标账号不匹配，请重新 OAuth 授权"}
 		}
-		if respUID := hostenv.FirstString(rawMap, "user_id"); respUID != "" && pl.UserID != "" && !strings.EqualFold(respUID, pl.UserID) {
-			return nil, "", resp.StatusCode, 0, errors.New("Codex 配额响应 user_id 与目标账号不匹配")
+		respUID = hostenv.FirstString(rawMap, "user_id")
+		if proto.UserIDsConflict(respUID, pl.UserID) {
+			return usageFetchResult{statusCode: resp.StatusCode}, proto.IdentityMismatchError{Message: "Codex 配额响应 user_id 与目标账号不匹配，请重新 OAuth 授权"}
 		}
 	}
 	var ur usageResponse
 	if err = json.Unmarshal(body, &ur); err != nil {
-		return nil, "", resp.StatusCode, 0, fmt.Errorf("解析 Codex 配额响应失败: %w", err)
+		return usageFetchResult{statusCode: resp.StatusCode}, fmt.Errorf("解析 Codex 配额响应失败: %w", err)
 	}
-	return normalizeQuota(&ur), ur.PlanType, resp.StatusCode, 0, nil
+	return usageFetchResult{
+		quota:      normalizeQuota(&ur),
+		planType:   ur.PlanType,
+		respUserID: respUID,
+		statusCode: resp.StatusCode,
+	}, nil
 }
 
 func normalizeQuota(ur *usageResponse) *Quota {

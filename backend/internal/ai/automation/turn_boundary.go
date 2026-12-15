@@ -13,8 +13,6 @@ import (
 const (
 	turnBoundaryMaxWaitDuration = 5 * time.Minute
 	turnBoundaryPollInterval    = 3 * time.Second
-	clientReadyPollMaxWait      = 4 * time.Second
-	clientReadyPollInterval     = 150 * time.Millisecond
 )
 
 type pendingTurnSwitch struct {
@@ -36,6 +34,8 @@ func (c *Coordinator) TriggerImmediateGuardCheck(platformID string) {
 	if plat == "" {
 		return
 	}
+	c.guard.Invalidate(plat)
+	c.clearPendingTurnSwitch(plat)
 	runCtx := c.bgCtx
 	if runCtx == nil {
 		runCtx = context.Background()
@@ -109,14 +109,11 @@ func (c *Coordinator) pollPendingTurnSwitch(plat string) {
 	}
 	if !c.isTurnInProgress(plat, nowMs) {
 		c.turnMu.Unlock()
-		c.releasePendingTurnSwitch(runCtx, plat, "会话已静默，放行安全切号")
+		c.releasePendingTurnSwitch(runCtx, plat, "已确认回合结束")
 		return
 	}
 	if nowMs >= pt.deadlineMs {
-		delete(c.pendingTurns, plat)
-		if pt.timer != nil {
-			pt.timer.Stop()
-		}
+		pt.timer = nil
 		targetTitle := pt.targetTitle
 		c.turnMu.Unlock()
 		msg := "等待本轮生成结束超过 5 分钟，已暂缓本次自动切号以免打断对话"
@@ -153,8 +150,8 @@ func (c *Coordinator) clearPendingTurnSwitch(plat string) bool {
 
 func (c *Coordinator) getPendingTurnSwitch(plat string) (targetTitle string, waitSec int, active bool) {
 	c.turnMu.Lock()
+	defer c.turnMu.Unlock()
 	pt := c.pendingTurns[plat]
-	c.turnMu.Unlock()
 	if pt == nil {
 		return "", 0, false
 	}
@@ -178,9 +175,7 @@ func (c *Coordinator) releasePendingTurnSwitch(ctx context.Context, plat, trigge
 	if !ok || pt == nil {
 		return
 	}
-	c.watchMu.Lock()
-	c.turnActiveUntil[plat] = 0
-	c.watchMu.Unlock()
+
 	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 		Event: "turn_release", TargetID: pt.targetID, TargetLabel: pt.targetTitle, Reason: pt.reason, Detail: triggerNote,
 	})
@@ -203,32 +198,4 @@ func (c *Coordinator) isPlatformGUIRunningFresh(ctx context.Context, plat string
 		return true, false
 	}
 	return checker.IsPlatformClientRunning(ctx, plat), true
-}
-
-// waitClientReadyAfterRestart 用无缓存真实进程探测替代 30s 脏缓存与盲等，客户端一旦拉起立刻放行续跑闭环。
-func (c *Coordinator) waitClientReadyAfterRestart(ctx context.Context, plat string) {
-	_, hasFresh := c.host.(freshClientRunningChecker)
-	_, hasCached := c.host.(clientRunningChecker)
-	if !hasFresh && !hasCached {
-		select {
-		case <-ctx.Done():
-		case <-time.After(600 * time.Millisecond):
-		}
-		return
-	}
-	deadline := time.Now().Add(clientReadyPollMaxWait)
-	for time.Now().Before(deadline) {
-		if running, _ := c.isPlatformGUIRunningFresh(ctx, plat); running {
-			select {
-			case <-ctx.Done():
-			case <-time.After(250 * time.Millisecond):
-			}
-			return
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(clientReadyPollInterval):
-		}
-	}
 }

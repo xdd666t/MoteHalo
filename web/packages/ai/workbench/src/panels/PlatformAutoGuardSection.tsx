@@ -519,7 +519,7 @@ export const AutoGuardAdvancedSection: React.FC<{
         >
           <CompactPillGroup
             title="切号成功后防抖冷却"
-            desc="仅在真正切号成功后生效；候选失败时立刻顺位降级不触发冷却"
+            desc="候选验活失败会顺位检查。执行后未确认将冷却 10 分钟，最多重试一次。"
             value={cooldown}
             options={COOLDOWN_PRESETS}
             testIdPrefix="guard-cooldown"

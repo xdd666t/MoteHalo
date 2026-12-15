@@ -178,7 +178,8 @@ func (e *Engine) ReconcileInstanceWriteback(ctx context.Context, profileDir stri
 	localAcc := strings.TrimSpace(af.Tokens.AccessToken)
 	localRef := strings.TrimSpace(af.Tokens.RefreshToken)
 	localID := strings.TrimSpace(af.Tokens.IDToken)
-	if !proto.ShouldAdoptLocalSnapshot(localAcc, localRef, hostenv.ParseTimestampMs(af.LastRefresh)/1000, creds.AccessToken, creds.RefreshToken, pl.TokenUpdatedAt) {
+	storedMismatched := proto.CheckCredentialIdentityMismatch(acc, pl, creds) != ""
+	if !storedMismatched && !proto.ShouldAdoptLocalSnapshot(localAcc, localRef, hostenv.ParseTimestampMs(af.LastRefresh)/1000, creds.AccessToken, creds.RefreshToken, pl.TokenUpdatedAt) {
 		return false
 	}
 	creds.AccessToken = localAcc
@@ -188,12 +189,25 @@ func (e *Engine) ReconcileInstanceWriteback(ctx context.Context, profileDir stri
 	if localID != "" {
 		creds.IDToken = localID
 	}
+	localIdent := proto.ExtractIdentity(creds.IDToken, creds.AccessToken)
+	pl.AccountID = spi.NonEmptyOr(pl.AccountID, spi.NonEmptyOr(strings.TrimSpace(af.Tokens.AccountID), localIdent.AccountID))
+	if proto.IsCanonicalChatGPTUserID(localIdent.UserID) || pl.UserID == "" {
+		pl.UserID = spi.NonEmptyOr(localIdent.UserID, pl.UserID)
+	}
+	pl.OrganizationID = spi.NonEmptyOr(pl.OrganizationID, localIdent.OrganizationID)
+	pl.TokenRevoked = false
 	pl.TokenGeneration++
 	pl.TokenUpdatedAt = time.Now().Unix()
 	sealed := e.deps.SealCredentials(creds)
-	_, err = e.deps.Svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
+	mut := spi.AccountMutation{
 		CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
-	})
+	}
+	if storedMismatched {
+		mut.RequiresReauth = hostenv.BoolPtr(false)
+		mut.ReauthReason = hostenv.StrPtr("")
+		mut.QuotaError = hostenv.StrPtr("")
+	}
+	_, err = e.deps.Svc.Store.ApplyAccountMutation(ctx, acc.ID, mut)
 	return err == nil
 }
 

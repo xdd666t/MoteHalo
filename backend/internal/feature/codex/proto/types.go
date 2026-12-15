@@ -29,7 +29,18 @@ const (
 	CLIAccountTimeout            = 75 * time.Second
 )
 
-var ErrDeviceRestricted = errors.New(DeviceLimitMsg)
+var (
+	ErrDeviceRestricted = errors.New(DeviceLimitMsg)
+	ErrIdentityMismatch = errors.New("Codex 账号凭据与目标账号身份不匹配")
+)
+
+type IdentityMismatchError struct {
+	Message string
+}
+
+func (e IdentityMismatchError) Error() string { return e.Message }
+
+func (e IdentityMismatchError) Is(target error) bool { return target == ErrIdentityMismatch }
 
 type AuthErrorClass string
 
