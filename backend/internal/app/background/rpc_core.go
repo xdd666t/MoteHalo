@@ -192,6 +192,26 @@ func (g *RuntimeGraph) registerHostDialogRPC() {
 		g.rememberDialogDir(ctx, "shell.last_file_dir", dirs[0], true)
 		return map[string]any{"path": dirs[0]}, nil
 	})
+	reg("host.pickPath", func(ctx context.Context, raw json.RawMessage) (any, error) {
+		p, err := contract.DecodeParams[struct {
+			Title      string `json:"title"`
+			DefaultDir string `json:"defaultDir"`
+		}](raw)
+		if err != nil {
+			return nil, err
+		}
+		defDir := g.resolveDialogDefaultDir(p.DefaultDir, "shell.last_file_dir")
+		picked, pickErr := foundation.PickFileOrDirectory(p.Title, defDir)
+		if pickErr != nil || strings.TrimSpace(picked) == "" {
+			return map[string]any{"path": nil}, nil
+		}
+		isDir := false
+		if info, statErr := os.Stat(picked); statErr == nil && info.IsDir() {
+			isDir = true
+		}
+		g.rememberDialogDir(ctx, "shell.last_file_dir", picked, isDir)
+		return map[string]any{"path": picked}, nil
+	})
 	reg("host.pickSavePath", g.handlePickSavePathRPC)
 	reg("host.saveFileAs", g.handleSaveFileAsRPC)
 }

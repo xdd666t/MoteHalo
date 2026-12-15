@@ -187,6 +187,9 @@ describe("systools-ui", () => {
           win11Hint: "零管理员写入当前用户注册表",
         };
       }
+      if (method === "host.pickPath") {
+        return { path: "D:\\demo\\picked-folder" };
+      }
       if (method === "systools.unlockerScan") {
         return {
           targetPath: "D:\\demo\\locked.txt",
@@ -198,6 +201,19 @@ describe("systools-ui", () => {
           hasProtectedLocks: false,
           scanDurationMs: 42,
           processes: [
+            {
+              pid: 13208,
+              name: "explorer.exe",
+              exePath: "C:\\Windows\\explorer.exe",
+              appType: "explorer",
+              handles: [{ handleValue: 96, objectPath: "D:\\demo\\locked.txt", accessMask: 0x12019f, canCloseDirectly: true }],
+              handleCount: 1,
+              canUnlockWithoutAdmin: true,
+              requiresAdmin: false,
+              isCriticalSystem: false,
+              isExplorer: true,
+              source: "nt",
+            },
             {
               pid: 4321,
               name: "node.exe",
@@ -237,8 +253,19 @@ describe("systools-ui", () => {
 
     await waitFor(() => {
       expect(screen.getByText("已注册 · 零管理员 HKCU")).toBeTruthy();
+      expect(screen.getByText("explorer.exe")).toBeTruthy();
+      expect(screen.getByText("桌面外壳 · 禁杀")).toBeTruthy();
       expect(screen.getByText("node.exe")).toBeTruthy();
     });
+
+    // 选文件与选文件夹已合并为单个「浏览」按钮，点击走 host.pickPath
+    expect(screen.queryByRole("button", { name: "选文件" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "选文件夹" })).toBeNull();
+    expect(screen.getByRole("button", { name: "浏览" })).toBeTruthy();
+
+    // explorer.exe 允许释放句柄，但严禁显示「结束进程」按钮（仅普通进程 node.exe 有 1 个结束进程按钮）
+    expect(screen.getAllByRole("button", { name: "释放句柄" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "结束进程" })).toHaveLength(1);
 
     fireEvent.click(screen.getByText("解除占用"));
     await waitFor(() => {
@@ -248,6 +275,19 @@ describe("systools-ui", () => {
           targetPath: "D:\\demo\\locked.txt",
           action: "unlock",
         }),
+      );
+    });
+
+    // 点击合并后的「浏览」按钮触发统一文件/文件夹选择并重新扫描
+    fireEvent.click(screen.getByRole("button", { name: "浏览" }));
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith(
+        "host.pickPath",
+        expect.objectContaining({ title: expect.stringContaining("选定文件夹") }),
+      );
+      expect(callSpy).toHaveBeenCalledWith(
+        "systools.unlockerScan",
+        expect.objectContaining({ targetPath: "D:\\demo\\picked-folder" }),
       );
     });
 

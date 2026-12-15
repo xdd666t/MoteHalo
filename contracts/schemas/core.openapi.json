@@ -324,6 +324,35 @@
         "x-resp-ts": "{ paths: string[] }"
       }
     },
+    "/rpc/host.pickPath": {
+      "post": {
+        "operationId": "host.pickPath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ title?: string; defaultDir?: string }",
+        "x-resp-ts": "{ path: string | null }"
+      }
+    },
     "/rpc/host.pickSavePath": {
       "post": {
         "operationId": "host.pickSavePath",

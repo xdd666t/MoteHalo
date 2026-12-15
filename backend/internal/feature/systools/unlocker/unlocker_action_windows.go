@@ -126,7 +126,11 @@ func executeUnlockOnly(ctx context.Context, target string, pidFilter []int, term
 		}
 
 		// 若仍无句柄被关闭（例如 Restart Manager 检出但属于 CWD/DLL 映射）且显式允许终止，则温和/强制结束该非关键进程
-		if closedHere == 0 && terminateIfLocked && !proc.IsExplorer {
+		if closedHere == 0 && terminateIfLocked && !proc.IsExplorer && !proc.IsCriticalSystem {
+			if allowed, _ := CanTerminateProcess(proc.PID, proc.Name); !allowed {
+				res.RemainingLockedPIDs = append(res.RemainingLockedPIDs, proc.PID)
+				continue
+			}
 			if tErr := terminateOneProcess(proc.PID); tErr == nil {
 				res.TerminatedPIDs = append(res.TerminatedPIDs, proc.PID)
 			} else {
@@ -195,8 +199,10 @@ func closeRemoteHandles(pid int, handles []LockedHandleInfo) int {
 func executeTerminatePIDs(_ context.Context, pids []int, elevated bool) (UnlockerActionResult, error) {
 	res := UnlockerActionResult{UsedElevation: elevated}
 	for _, pid := range pids {
-		if pid <= 4 || pid == os.Getpid() {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("禁止终止系统核心进程或 Mote 自身 (PID %d)", pid))
+		procName := lookupProcessNameByPID(pid)
+		if allowed, reason := CanTerminateProcess(pid, procName); !allowed {
+			res.RemainingLockedPIDs = append(res.RemainingLockedPIDs, pid)
+			res.Warnings = append(res.Warnings, reason)
 			continue
 		}
 		if err := terminateOneProcess(pid); err != nil {
@@ -210,14 +216,52 @@ func executeTerminatePIDs(_ context.Context, pids []int, elevated bool) (Unlocke
 		}
 	}
 	res.Success = len(res.RemainingLockedPIDs) == 0 && len(res.TerminatedPIDs) > 0
-	if res.Success {
+	switch {
+	case res.Success:
 		res.Message = fmt.Sprintf("已成功结束 %d 个占用进程", len(res.TerminatedPIDs))
-	} else if res.NeedsAdminForResidual {
+	case len(res.TerminatedPIDs) == 0 && !res.NeedsAdminForResidual && len(res.Warnings) > 0:
+		res.Message = res.Warnings[0]
+	case res.NeedsAdminForResidual:
 		res.Message = "部分高权限进程无法在普通用户态结束，可按需单次提权处理"
-	} else {
+	default:
 		res.Message = "结束进程未完全完成，请查看详情"
 	}
 	return res, nil
+}
+
+func lookupProcessNameByPID(pid int) string {
+	if pid <= 0 {
+		return ""
+	}
+	if hProc, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid)); err == nil {
+		defer windows.CloseHandle(hProc)
+		var buf [512]uint16
+		sz := uint32(len(buf))
+		if windows.QueryFullProcessImageName(hProc, 0, &buf[0], &sz) == nil && sz > 0 {
+			if base := filepath.Base(syscall.UTF16ToString(buf[:sz])); base != "" {
+				return base
+			}
+		}
+	}
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(snap)
+	var pe windows.ProcessEntry32
+	pe.Size = uint32(unsafe.Sizeof(pe))
+	if windows.Process32First(snap, &pe) != nil {
+		return ""
+	}
+	for {
+		if int(pe.ProcessID) == pid {
+			return strings.TrimSpace(windows.UTF16ToString(pe.ExeFile[:]))
+		}
+		if windows.Process32Next(snap, &pe) != nil {
+			break
+		}
+	}
+	return ""
 }
 
 func terminateOneProcess(pid int) error {

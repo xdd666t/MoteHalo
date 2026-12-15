@@ -160,15 +160,12 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
         renameDraft={renameDraft}
         onChangeDraftPath={setDraftPath}
         onScanDraft={() => applyTargetAndScan(draftPath)}
-        onPickFile={() =>
-          void env.backend.call("host.pickFile", { title: "选择需要解除占用或删除的文件" })
+        onPickTarget={() =>
+          void env.backend.call("host.pickPath", {
+            title: "选择文件或文件夹（文件点「打开」，文件夹点「选定文件夹」）",
+          })
             .then((res) => { if (res.path) applyTargetAndScan(res.path); })
-            .catch((err) => showMoteToast(err instanceof Error ? err.message : "选择文件失败"))
-        }
-        onPickFolder={() =>
-          void env.backend.call("host.pickDirectory", { title: "选择需要解除占用或删除的文件夹" })
-            .then((res) => { if (res.path) applyTargetAndScan(res.path); })
-            .catch((err) => showMoteToast(err instanceof Error ? err.message : "选择文件夹失败"))
+            .catch((err) => showMoteToast(err instanceof Error ? err.message : "选择文件或文件夹失败"))
         }
         onUnlock={() => void runAction("unlock", { targetPath: actionTargetPath, action: "unlock", terminateIfLocked: false })}
         onDeleteTrash={() => void runAction("delete-trash", { targetPath: actionTargetPath, action: "delete", deleteMode: "trash", terminateIfLocked: false })}
@@ -232,7 +229,9 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
         onToggleDetails={() => setShowDetails((v) => !v)}
         onScanDraft={() => applyTargetAndScan(draftPath)}
         onUnlockPid={(pid) => void runAction(`unlock-${pid}`, { targetPath: draftPath.trim(), action: "unlock", pids: [pid] })}
-        onRequestKillProc={setConfirmKillProc}
+        onRequestKillProc={(proc) => {
+          if (!proc.isCriticalSystem && !proc.isExplorer) setConfirmKillProc(proc);
+        }}
         onRevealExe={(exePath) => void env.backend.call("systools.revealInExplorer", { targetPath: exePath }).catch(() => {})}
       />
 
@@ -255,9 +254,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
         title="确认强制结束占用进程？"
         description={
           confirmKillProc
-            ? confirmKillProc.isExplorer
-              ? `进程 explorer.exe (PID ${confirmKillProc.pid}) 是 Windows 桌面与资源管理器，终止会导致桌面短暂重启。建议优先使用「释放句柄」。仍要结束吗？`
-              : `强制终止「${confirmKillProc.name}」(PID ${confirmKillProc.pid})，该程序未保存的工作可能会丢失。`
+            ? `强制终止「${confirmKillProc.name}」(PID ${confirmKillProc.pid})，该程序未保存的工作可能会丢失。`
             : ""
         }
         confirmLabel="确认结束"

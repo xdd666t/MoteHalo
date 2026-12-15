@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 
@@ -136,5 +137,60 @@ func TestUnlockerValidationRejectsDotRenameAndEmptyReveal(t *testing.T) {
 		}); err == nil {
 			t.Fatalf("expected rename to %q to fail", bad)
 		}
+	}
+}
+
+func TestTerminateActionRefusesCurrentAndExplorerProcesses(t *testing.T) {
+	dir := t.TempDir()
+	res, err := ExecuteUnlockerAction(context.Background(), UnlockerActionRequest{
+		TargetPath: dir,
+		Action:     "terminate",
+		PIDs:       []int{os.Getpid()},
+	})
+	if err != nil {
+		t.Fatalf("ExecuteUnlockerAction returned unexpected error: %v", err)
+	}
+	if res.Success || len(res.TerminatedPIDs) != 0 || len(res.RemainingLockedPIDs) != 1 {
+		t.Fatalf("expected self PID termination to be refused, got %+v", res)
+	}
+
+	// 若本机存在 explorer.exe，验证 lookupProcessNameByPID 与后端硬拦截能安全拒绝终止而不影响桌面
+	snap, snapErr := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if snapErr != nil {
+		return
+	}
+	defer windows.CloseHandle(snap)
+	var pe windows.ProcessEntry32
+	pe.Size = uint32(unsafe.Sizeof(pe))
+	if windows.Process32First(snap, &pe) != nil {
+		return
+	}
+	explorerPID := 0
+	for {
+		name := windows.UTF16ToString(pe.ExeFile[:])
+		if IsExplorerProcessName(name) {
+			explorerPID = int(pe.ProcessID)
+			break
+		}
+		if windows.Process32Next(snap, &pe) != nil {
+			break
+		}
+	}
+	if explorerPID == 0 {
+		return
+	}
+	if got := lookupProcessNameByPID(explorerPID); !IsExplorerProcessName(got) {
+		t.Fatalf("expected lookupProcessNameByPID(%d) to return explorer.exe, got %q", explorerPID, got)
+	}
+	expRes, expErr := ExecuteUnlockerAction(context.Background(), UnlockerActionRequest{
+		TargetPath: dir,
+		Action:     "terminate",
+		PIDs:       []int{explorerPID},
+	})
+	if expErr != nil {
+		t.Fatalf("ExecuteUnlockerAction(explorer) unexpected error: %v", expErr)
+	}
+	if expRes.Success || len(expRes.TerminatedPIDs) != 0 || len(expRes.RemainingLockedPIDs) != 1 {
+		t.Fatalf("expected explorer.exe termination to be refused, got %+v", expRes)
 	}
 }

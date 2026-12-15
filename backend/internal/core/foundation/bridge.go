@@ -34,6 +34,7 @@ type NativeDesktopBridge interface {
 	IsReady() bool
 	PickDirectories(title string, defaultDir string, multiple bool) ([]string, error)
 	PickFiles(title string, defaultDir string, multiple bool, filters []FileFilter) ([]string, error)
+	PickFileOrDirectory(title string, defaultDir string) (string, error)
 	SaveFileDialog(title string, defaultPath string, filters []FileFilter) (string, error)
 	OpenPath(path string) error
 	ShowItemInFolder(path string)
@@ -83,6 +84,14 @@ func PickFiles(title, defaultDir string, multiple bool, filters []FileFilter) ([
 		return nil, errNoBridge
 	}
 	return b.PickFiles(title, defaultDir, multiple, filters)
+}
+
+func PickFileOrDirectory(title, defaultDir string) (string, error) {
+	b := currentBridge()
+	if b == nil || !b.IsReady() {
+		return "", errNoBridge
+	}
+	return b.PickFileOrDirectory(title, defaultDir)
 }
 
 func SaveFileDialog(title, defaultPath string, filters []FileFilter) (string, error) {

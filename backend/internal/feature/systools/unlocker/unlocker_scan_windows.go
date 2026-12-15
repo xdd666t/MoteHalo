@@ -500,11 +500,10 @@ func hydrateProcessMeta(p *LockingProcessInfo, elevated bool) {
 			p.Name = fmt.Sprintf("PID %d", p.PID)
 		}
 	}
-	low := strings.ToLower(strings.TrimSpace(p.Name))
-	if _, crit := criticalSystemProcessNames[low]; crit || p.PID <= 4 {
+	if IsCriticalSystemProcess(p.PID, p.Name) {
 		p.IsCriticalSystem = true
 	}
-	if low == "explorer.exe" {
+	if IsExplorerProcessName(p.Name) {
 		p.IsExplorer = true
 		p.AppType = "explorer"
 	}

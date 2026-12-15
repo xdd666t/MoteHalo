@@ -17,6 +17,7 @@ type fakeDesktopBridge struct {
 	openedURLs  []string
 	pickedDirs  []string
 	pickedFiles []string
+	pickedPath  string
 	savePath    string
 }
 
@@ -26,6 +27,9 @@ func (f *fakeDesktopBridge) PickDirectories(_, _ string, _ bool) ([]string, erro
 }
 func (f *fakeDesktopBridge) PickFiles(_, _ string, _ bool, _ []FileFilter) ([]string, error) {
 	return f.pickedFiles, nil
+}
+func (f *fakeDesktopBridge) PickFileOrDirectory(_, _ string) (string, error) {
+	return f.pickedPath, nil
 }
 func (f *fakeDesktopBridge) SaveFileDialog(_, _ string, _ []FileFilter) (string, error) {
 	return f.savePath, nil
@@ -105,6 +109,9 @@ func TestNativeDesktopBridgeUnreadyAndReadyDispatch(t *testing.T) {
 	if _, err := PickFiles("t", "", false, nil); err == nil {
 		t.Fatalf("expected PickFiles error when unready")
 	}
+	if _, err := PickFileOrDirectory("t", ""); err == nil {
+		t.Fatalf("expected PickFileOrDirectory error when unready")
+	}
 	if _, err := SaveFileDialog("t", "", nil); err == nil {
 		t.Fatalf("expected SaveFileDialog error when unready")
 	}
@@ -134,6 +141,7 @@ func TestNativeDesktopBridgeUnreadyAndReadyDispatch(t *testing.T) {
 		ready:       true,
 		pickedDirs:  []string{"/dir/a"},
 		pickedFiles: []string{"/file/b"},
+		pickedPath:  "/dir/or-file",
 		savePath:    "/file/out.json",
 	}
 	RegisterNativeDesktopBridge(fake)
@@ -147,6 +155,10 @@ func TestNativeDesktopBridgeUnreadyAndReadyDispatch(t *testing.T) {
 	files, err := PickFiles("pick", "", true, nil)
 	if err != nil || len(files) != 1 || files[0] != "/file/b" {
 		t.Fatalf("PickFiles mismatch: %v err=%v", files, err)
+	}
+	pickedPath, err := PickFileOrDirectory("pick", "")
+	if err != nil || pickedPath != "/dir/or-file" {
+		t.Fatalf("PickFileOrDirectory mismatch: %q err=%v", pickedPath, err)
 	}
 	out, err := SaveFileDialog("save", "", nil)
 	if err != nil || out != "/file/out.json" {

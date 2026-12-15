@@ -11,6 +11,7 @@ export interface CoreRpcMethodMap {
   "host.pickFile": { req: { title?: string; defaultDir?: string }; resp: { path: string | null } };
   "host.pickFiles": { req: { title?: string; defaultDir?: string; extensions?: string[] }; resp: { paths: string[] } };
   "host.pickDirectory": { req: { title?: string; defaultDir?: string }; resp: { path: string | null } };
+  "host.pickPath": { req: { title?: string; defaultDir?: string }; resp: { path: string | null } };
   "host.pickSavePath": { req: { title?: string; defaultName?: string; extensions?: string[] }; resp: { path: string | null } };
   "host.saveFileAs": { req: { sourcePath: string; title?: string; defaultName?: string }; resp: { savedPath: string | null } };
   "host.writeClipboard": { req: { text: string }; resp: { ok: boolean } };

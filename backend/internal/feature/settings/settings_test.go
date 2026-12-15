@@ -30,6 +30,9 @@ func (b *fakeDesktopBridge) PickDirectories(string, string, bool) ([]string, err
 func (b *fakeDesktopBridge) PickFiles(string, string, bool, []foundation.FileFilter) ([]string, error) {
 	return nil, nil
 }
+func (b *fakeDesktopBridge) PickFileOrDirectory(string, string) (string, error) {
+	return "", nil
+}
 func (b *fakeDesktopBridge) SaveFileDialog(string, string, []foundation.FileFilter) (string, error) {
 	return "", nil
 }

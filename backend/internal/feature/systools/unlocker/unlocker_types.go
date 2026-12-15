@@ -1,5 +1,11 @@
 package unlocker
 
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
 // LockedHandleInfo 描述单个被进程持有的文件或目录句柄。
 type LockedHandleInfo struct {
 	HandleValue      uint64 `json:"handleValue"`
@@ -64,15 +70,52 @@ type UnlockerActionResult struct {
 	Warnings              []string `json:"warnings,omitempty"`
 }
 
-//nolint:unused // invoked by unlocker_action_windows.go on Windows builds
 var criticalSystemProcessNames = map[string]struct{}{
-	"system":       {},
-	"registry":     {},
-	"smss.exe":     {},
-	"csrss.exe":    {},
-	"wininit.exe":  {},
-	"services.exe": {},
-	"lsass.exe":    {},
-	"winlogon.exe": {},
-	"svchost.exe":  {},
+	"system":              {},
+	"system idle process": {},
+	"registry":            {},
+	"smss.exe":            {},
+	"csrss.exe":           {},
+	"wininit.exe":         {},
+	"services.exe":        {},
+	"lsass.exe":           {},
+	"winlogon.exe":        {},
+	"svchost.exe":         {},
+	"dwm.exe":             {},
+	"sihost.exe":          {},
+	"fontdrvhost.exe":     {},
+	"memory compression":  {},
+}
+
+// IsCriticalSystemProcess 判断进程是否属于系统核心/桌面合成基础设施或 Mote 自身，严禁解除句柄或终止。
+func IsCriticalSystemProcess(pid int, name string) bool {
+	if pid <= 4 || pid == os.Getpid() {
+		return true
+	}
+	low := strings.ToLower(strings.TrimSpace(name))
+	if _, crit := criticalSystemProcessNames[low]; crit {
+		return true
+	}
+	return strings.HasPrefix(low, "mote") && strings.HasSuffix(low, ".exe")
+}
+
+// IsExplorerProcessName 判断进程名是否为 Windows 资源管理器/桌面外壳 explorer.exe。
+func IsExplorerProcessName(name string) bool {
+	return strings.EqualFold(strings.TrimSpace(name), "explorer.exe")
+}
+
+// CanTerminateProcess 校验目标进程是否允许被文件解除占用模块强制终止。
+// 系统核心进程、Mote 自身以及 explorer.exe（桌面与任务栏外壳）一律禁止终止；explorer.exe 仅允许温和释放句柄。
+func CanTerminateProcess(pid int, name string) (bool, string) {
+	label := strings.TrimSpace(name)
+	if label == "" {
+		label = fmt.Sprintf("PID %d", pid)
+	}
+	if IsCriticalSystemProcess(pid, name) {
+		return false, fmt.Sprintf("出于系统保护禁止结束核心进程 %s (PID %d)", label, pid)
+	}
+	if IsExplorerProcessName(name) {
+		return false, fmt.Sprintf("禁止结束 Windows 桌面外壳 explorer.exe (PID %d)，避免任务栏与桌面消失；请使用「释放句柄」温和解锁", pid)
+	}
+	return true, ""
 }

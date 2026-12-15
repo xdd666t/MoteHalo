@@ -37,8 +37,7 @@ export const UnlockerTargetHeader: React.FC<{
   readonly renameDraft: string;
   readonly onChangeDraftPath: (v: string) => void;
   readonly onScanDraft: () => void;
-  readonly onPickFile: () => void;
-  readonly onPickFolder: () => void;
+  readonly onPickTarget: () => void;
   readonly onUnlock: () => void;
   readonly onDeleteTrash: () => void;
   readonly onToggleMore: () => void;
@@ -66,8 +65,7 @@ export const UnlockerTargetHeader: React.FC<{
   renameDraft,
   onChangeDraftPath,
   onScanDraft,
-  onPickFile,
-  onPickFolder,
+  onPickTarget,
   onUnlock,
   onDeleteTrash,
   onToggleMore,
@@ -94,8 +92,16 @@ export const UnlockerTargetHeader: React.FC<{
         placeholder="拖入文件 / 文件夹，或粘贴本机路径后按 Enter 扫描..."
         className="h-9 flex-1 font-mono text-xs"
       />
-      <MoteButton size="sm" variant="secondary" className="h-9 shrink-0" onClick={onPickFile}>选文件</MoteButton>
-      <MoteButton size="sm" variant="secondary" className="h-9 shrink-0" onClick={onPickFolder}>选文件夹</MoteButton>
+      <MoteButton
+        size="sm"
+        variant="secondary"
+        className="h-9 shrink-0"
+        icon={<FolderOpen size={13} />}
+        title="选择需要解除占用或删除的文件或文件夹"
+        onClick={onPickTarget}
+      >
+        浏览
+      </MoteButton>
       <MoteIconButton title="重新扫描占用" disabled={!hasTarget || scanning} onClick={onScanDraft} className="h-9 w-9 shrink-0">
         <RefreshCw size={14} className={scanning ? "animate-spin" : ""} />
       </MoteIconButton>
@@ -300,6 +306,8 @@ export const UnlockerProcessCanvas: React.FC<{
                       {proc.handleCount > 0 && <MoteBadge tone="accent">{proc.handleCount} 个句柄</MoteBadge>}
                       {proc.isCriticalSystem ? (
                         <MoteBadge tone="neutral">系统核心保护</MoteBadge>
+                      ) : proc.isExplorer ? (
+                        <MoteBadge tone="warning">桌面外壳 · 禁杀</MoteBadge>
                       ) : proc.requiresAdmin ? (
                         <MoteBadge tone="warning">需管理员权限</MoteBadge>
                       ) : (
@@ -318,7 +326,7 @@ export const UnlockerProcessCanvas: React.FC<{
                       释放句柄
                     </MoteButton>
                   )}
-                  {!proc.isCriticalSystem && (
+                  {!proc.isCriticalSystem && !proc.isExplorer && (
                     <MoteButton size="sm" variant="danger" className="h-7" disabled={busyAction !== null} onClick={() => onRequestKillProc(proc)}>
                       结束进程
                     </MoteButton>

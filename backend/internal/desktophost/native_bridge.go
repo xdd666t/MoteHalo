@@ -16,6 +16,7 @@ import (
 	"mote/backend/internal/app/desktopipc"
 	"mote/backend/internal/core/foundation"
 	corehttp "mote/backend/internal/core/http"
+	"mote/backend/internal/desktophost/filedialog"
 )
 
 func init() {
@@ -74,6 +75,21 @@ func (b *mygoDesktopBridge) PickFiles(title, defaultDir string, multiple bool, f
 		Multiple:    multiple,
 		Filters:     toFilters(filters),
 	})
+}
+
+func (b *mygoDesktopBridge) PickFileOrDirectory(title, defaultDir string) (string, error) {
+	var ownerHWND uintptr
+	if w := activeWindow(); w != nil {
+		ownerHWND = w.NativeHandle()
+	}
+	if picked, err := filedialog.PickFileOrDirectory(ownerHWND, title, defaultDir); err == nil {
+		return picked, nil
+	}
+	files, err := b.PickFiles(title, defaultDir, false, nil)
+	if err != nil || len(files) == 0 {
+		return "", err
+	}
+	return files[0], nil
 }
 
 func (b *mygoDesktopBridge) SaveFileDialog(title, defaultPath string, filters []foundation.FileFilter) (string, error) {
