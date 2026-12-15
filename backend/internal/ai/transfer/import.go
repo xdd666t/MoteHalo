@@ -112,8 +112,8 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 		allowPlat[strings.ToLower(strings.TrimSpace(p))] = true
 	}
 
-	groupCount, memberGroupByPlat := s.commitImportGroupsAndTags(ctx, pv, allowPlat, in.ImportGroups)
-	imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat := s.commitImportAccounts(ctx, pv, allowPlat, memberGroupByPlat)
+	groupCount, memberGroupByPlat, groupIDRemapByPlat := s.commitImportGroupsAndTags(ctx, pv, allowPlat, in.ImportGroups)
+	imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat := s.commitImportAccounts(ctx, pv, allowPlat, in.ImportGroups, memberGroupByPlat, groupIDRemapByPlat)
 	platformSummaries := s.orderImportPlatformSummaries(summariesByPlat)
 	s.commitImportUsageMetadata(ctx, pv, allowPlat)
 
@@ -133,10 +133,11 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 	}, nil
 }
 
-func (s *Service) commitImportGroupsAndTags(ctx context.Context, pv *pendingPreview, allowPlat map[string]bool, importGroups bool) (int, map[string]map[string]string) {
+func (s *Service) commitImportGroupsAndTags(ctx context.Context, pv *pendingPreview, allowPlat map[string]bool, importGroups bool) (int, map[string]map[string]string, map[string]map[string]string) {
 	memberGroupByPlat := make(map[string]map[string]string)
+	groupIDRemapByPlat := make(map[string]map[string]string)
 	if !importGroups {
-		return 0, memberGroupByPlat
+		return 0, memberGroupByPlat, groupIDRemapByPlat
 	}
 	groupCount := 0
 	for _, g := range pv.Groups {
@@ -148,6 +149,14 @@ func (s *Service) commitImportGroupsAndTags(ctx context.Context, pv *pendingPrev
 			continue
 		}
 		groupCount++
+		plat := strings.ToLower(strings.TrimSpace(saved.Platform))
+		if oldID := strings.TrimSpace(g.ID); oldID != "" && saved.ID != "" && oldID != saved.ID {
+			if groupIDRemapByPlat[plat] == nil {
+				groupIDRemapByPlat[plat] = make(map[string]string)
+			}
+			groupIDRemapByPlat[plat][oldID] = saved.ID
+			_, _ = s.repo.RebindOrphanGroupID(ctx, plat, oldID, saved.ID)
+		}
 		if len(g.MemberKeys) == 0 {
 			continue
 		}
@@ -166,14 +175,16 @@ func (s *Service) commitImportGroupsAndTags(ctx context.Context, pv *pendingPrev
 		}
 		_, _ = s.repo.UpsertTag(ctx, t.Platform, t.ID, t.Name)
 	}
-	return groupCount, memberGroupByPlat
+	return groupCount, memberGroupByPlat, groupIDRemapByPlat
 }
 
 func (s *Service) commitImportAccounts(
 	ctx context.Context,
 	pv *pendingPreview,
 	allowPlat map[string]bool,
+	importGroups bool,
 	memberGroupByPlat map[string]map[string]string,
+	groupIDRemapByPlat map[string]map[string]string,
 ) (imported, updated, skipped int, touched []string, importedIDsByPlat map[string][]string, summariesByPlat map[string]spi.ImportPlatformPreview) {
 	importedIDsByPlat = make(map[string][]string)
 	summariesByPlat = make(map[string]spi.ImportPlatformPreview)
@@ -183,7 +194,7 @@ func (s *Service) commitImportAccounts(
 			continue
 		}
 		touched = append(touched, plat)
-		pNew, pUpdated, pSkip, ids, samples := s.commitPlatformImportCommands(ctx, cmds, memberGroupByPlat[plat])
+		pNew, pUpdated, pSkip, ids, samples := s.commitPlatformImportCommands(ctx, cmds, importGroups, memberGroupByPlat[plat], groupIDRemapByPlat[plat])
 		imported += pNew
 		updated += pUpdated
 		skipped += pSkip
@@ -204,11 +215,17 @@ func (s *Service) commitImportAccounts(
 	return imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat
 }
 
-func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.UpsertAccountCmd, mMap map[string]string) (pNew, pUpdated, pSkip int, ids, samples []string) {
+func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.UpsertAccountCmd, importGroups bool, mMap, groupIDRemap map[string]string) (pNew, pUpdated, pSkip int, ids, samples []string) {
 	seenIDs := make(map[string]bool, len(cmds))
 	samples = make([]string, 0, 3)
 	for _, cmd := range cmds {
-		if cmd.GroupID == "" && len(mMap) > 0 {
+		if !importGroups {
+			cmd.GroupID = ""
+		} else if gid := strings.TrimSpace(cmd.GroupID); gid != "" {
+			if mapped := groupIDRemap[gid]; mapped != "" {
+				cmd.GroupID = mapped
+			}
+		} else if len(mMap) > 0 {
 			cmd.GroupID = matchCommandGroupID(cmd, mMap)
 		}
 		saved, isNew, err := s.repo.UpsertAccount(ctx, cmd)
@@ -341,6 +358,9 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 				PartitionKey: pa.PartitionKey, GroupID: pa.GroupID, Tags: pa.Tags, Notes: pa.Notes,
 				Status: pa.Status, RequiresReauth: pa.RequiresReauth,
 				CredentialsSealed: sealed, Payload: pa.Payload, Quota: pa.Quota,
+				CreatedAt: pa.CreatedAt, LastUsedAt: pa.LastUsedAt,
+				LastSwitchedAt: pa.LastSwitchedAt, LastRefreshedAt: pa.LastRefreshedAt,
+				MetadataUpdatedAt: pa.MetadataUpdatedAt,
 			}
 			pv.Commands[pa.Platform] = append(pv.Commands[pa.Platform], cmd)
 		}

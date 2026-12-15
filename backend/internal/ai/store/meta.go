@@ -26,17 +26,19 @@ func (r *Repository) UpsertGroup(ctx context.Context, platform, id, name string)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if strings.TrimSpace(id) != "" {
-		var existing spi.AccountGroup
-		if err := r.db.QueryRowContext(ctx, `SELECT id, platform, name, sort_order, created_at FROM ai_groups WHERE id = ?`, strings.TrimSpace(id)).Scan(
-			&existing.ID, &existing.Platform, &existing.Name, &existing.Order, &existing.CreatedAt,
-		); err == nil {
+	cleanID := strings.TrimSpace(id)
+	if cleanID != "" {
+		existing, found := r.findGroupByIDLocked(ctx, cleanID)
+		if found && existing.Platform == plat {
 			existing.Name = cleanName
-			if _, err = r.db.ExecContext(ctx, `UPDATE ai_groups SET name = ? WHERE id = ?`, cleanName, existing.ID); err != nil {
+			if _, err := r.db.ExecContext(ctx, `UPDATE ai_groups SET name = ? WHERE id = ?`, cleanName, existing.ID); err != nil {
 				return spi.AccountGroup{}, err
 			}
 			r.bumpRevisionLocked(existing.Platform)
 			return existing, nil
+		}
+		if found {
+			cleanID = ""
 		}
 	}
 	// 同平台同名去重返回
@@ -49,8 +51,12 @@ func (r *Repository) UpsertGroup(ctx context.Context, platform, id, name string)
 
 	var maxOrder int
 	_ = r.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), -1) FROM ai_groups WHERE platform = ?`, plat).Scan(&maxOrder)
+	groupID := cleanID
+	if groupID == "" {
+		groupID = "grp_" + spi.RandomHex(5)
+	}
 	g := spi.AccountGroup{
-		ID:        "grp_" + spi.RandomHex(5),
+		ID:        groupID,
 		Platform:  plat,
 		Name:      cleanName,
 		Order:     maxOrder + 1,
@@ -61,6 +67,40 @@ func (r *Repository) UpsertGroup(ctx context.Context, platform, id, name string)
 	}
 	r.bumpRevisionLocked(plat)
 	return g, nil
+}
+
+func (r *Repository) findGroupByIDLocked(ctx context.Context, id string) (spi.AccountGroup, bool) {
+	var g spi.AccountGroup
+	err := r.db.QueryRowContext(ctx, `SELECT id, platform, name, sort_order, created_at FROM ai_groups WHERE id = ?`, id).Scan(
+		&g.ID, &g.Platform, &g.Name, &g.Order, &g.CreatedAt,
+	)
+	return g, err == nil
+}
+
+// RebindOrphanGroupID 将已指向失效分组 ID 的本机账号重绑到目标分组 ID（仅在 oldGroupID 不存在于 ai_groups 时生效）。
+func (r *Repository) RebindOrphanGroupID(ctx context.Context, platform, oldGroupID, newGroupID string) (int64, error) {
+	plat := normPlatform(platform)
+	oldID := strings.TrimSpace(oldGroupID)
+	newID := strings.TrimSpace(newGroupID)
+	if plat == "" || oldID == "" || newID == "" || oldID == newID {
+		return 0, nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE ai_accounts
+		SET group_id = ?
+		WHERE platform = ? AND group_id = ?
+		  AND NOT EXISTS (SELECT 1 FROM ai_groups WHERE id = ?)
+	`, newID, plat, oldID, oldID)
+	if err != nil {
+		return 0, err
+	}
+	aff, _ := res.RowsAffected()
+	if aff > 0 {
+		r.bumpRevisionLocked(plat)
+	}
+	return aff, nil
 }
 
 func (r *Repository) DeleteGroup(ctx context.Context, id string) error {
@@ -78,10 +118,11 @@ func (r *Repository) DeleteGroup(ctx context.Context, id string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	now := time.Now().UnixMilli()
 	if _, err = tx.ExecContext(ctx, `DELETE FROM ai_groups WHERE id = ?`, gid); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE ai_accounts SET group_id = '' WHERE group_id = ?`, gid); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE ai_accounts SET group_id = '', metadata_updated_at = `+nextAccountMetadataTime+` WHERE group_id = ?`, now, gid); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {
@@ -130,29 +171,14 @@ func (r *Repository) UpsertTag(ctx context.Context, platform, id, name string) (
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if strings.TrimSpace(id) != "" {
-		var existing spi.AccountTag
-		if err := r.db.QueryRowContext(ctx, `SELECT id, platform, name, sort_order, created_at FROM ai_tags WHERE id = ?`, strings.TrimSpace(id)).Scan(
-			&existing.ID, &existing.Platform, &existing.Name, &existing.Order, &existing.CreatedAt,
-		); err == nil {
-			oldName := existing.Name
-			existing.Name = cleanName
-			tx, txErr := r.db.BeginTx(ctx, nil)
-			if txErr != nil {
-				return spi.AccountTag{}, txErr
-			}
-			defer func() { _ = tx.Rollback() }()
-			if _, txErr = tx.ExecContext(ctx, `UPDATE ai_tags SET name = ? WHERE id = ?`, cleanName, existing.ID); txErr != nil {
-				return spi.AccountTag{}, txErr
-			}
-			if !strings.EqualFold(oldName, cleanName) {
-				_ = renameAccountTagTx(ctx, tx, existing.Platform, oldName, cleanName)
-			}
-			if txErr = tx.Commit(); txErr != nil {
-				return spi.AccountTag{}, txErr
-			}
-			r.bumpRevisionLocked(existing.Platform)
-			return existing, nil
+	cleanID := strings.TrimSpace(id)
+	if cleanID != "" {
+		existing, found := r.findTagByIDLocked(ctx, cleanID)
+		if found && existing.Platform == plat {
+			return r.renameTagLocked(ctx, existing, cleanName)
+		}
+		if found {
+			cleanID = ""
 		}
 	}
 
@@ -165,8 +191,12 @@ func (r *Repository) UpsertTag(ctx context.Context, platform, id, name string) (
 
 	var maxOrder int
 	_ = r.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), -1) FROM ai_tags WHERE platform = ?`, plat).Scan(&maxOrder)
+	tagID := cleanID
+	if tagID == "" {
+		tagID = "tag_" + spi.RandomHex(5)
+	}
 	t := spi.AccountTag{
-		ID:        "tag_" + spi.RandomHex(5),
+		ID:        tagID,
 		Platform:  plat,
 		Name:      cleanName,
 		Order:     maxOrder + 1,
@@ -177,6 +207,35 @@ func (r *Repository) UpsertTag(ctx context.Context, platform, id, name string) (
 	}
 	r.bumpRevisionLocked(plat)
 	return t, nil
+}
+
+func (r *Repository) findTagByIDLocked(ctx context.Context, id string) (spi.AccountTag, bool) {
+	var t spi.AccountTag
+	err := r.db.QueryRowContext(ctx, `SELECT id, platform, name, sort_order, created_at FROM ai_tags WHERE id = ?`, id).Scan(
+		&t.ID, &t.Platform, &t.Name, &t.Order, &t.CreatedAt,
+	)
+	return t, err == nil
+}
+
+func (r *Repository) renameTagLocked(ctx context.Context, existing spi.AccountTag, cleanName string) (spi.AccountTag, error) {
+	oldName := existing.Name
+	existing.Name = cleanName
+	tx, txErr := r.db.BeginTx(ctx, nil)
+	if txErr != nil {
+		return spi.AccountTag{}, txErr
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, txErr = tx.ExecContext(ctx, `UPDATE ai_tags SET name = ? WHERE id = ?`, cleanName, existing.ID); txErr != nil {
+		return spi.AccountTag{}, txErr
+	}
+	if !strings.EqualFold(oldName, cleanName) {
+		_ = renameAccountTagTx(ctx, tx, existing.Platform, oldName, cleanName)
+	}
+	if txErr = tx.Commit(); txErr != nil {
+		return spi.AccountTag{}, txErr
+	}
+	r.bumpRevisionLocked(existing.Platform)
+	return existing, nil
 }
 
 func (r *Repository) DeleteTag(ctx context.Context, id string) error {
@@ -263,9 +322,10 @@ func renameAccountTagTx(ctx context.Context, tx *sql.Tx, platform, oldName, newN
 		}
 	}
 	rows.Close()
+	now := time.Now().UnixMilli()
 	for _, u := range updates {
 		raw, _ := json.Marshal(u.tags)
-		if _, err = tx.ExecContext(ctx, `UPDATE ai_accounts SET tags_json = ? WHERE id = ?`, string(raw), u.id); err != nil {
+		if _, err = tx.ExecContext(ctx, `UPDATE ai_accounts SET tags_json = ?, metadata_updated_at = `+nextAccountMetadataTime+` WHERE id = ?`, string(raw), now, u.id); err != nil {
 			return err
 		}
 	}

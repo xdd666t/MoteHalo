@@ -408,19 +408,14 @@ func diffPlatformAccountSet(loc map[string]spi.StoredAccount, inc []spi.Portable
 
 func (s *Service) ApplySyncBundle(ctx context.Context, incoming spi.PortableBundleV2, mode string) error {
 	touched := make(map[string]bool)
-	if err := s.applySyncedSettings(ctx, incoming, mode, touched); err != nil {
-		return err
-	}
 	if mode == "replace" {
 		s.pruneGroupsTagsWakeupsForReplace(ctx, incoming)
 	}
-	for _, g := range incoming.Groups {
-		_, _ = s.repo.UpsertGroup(ctx, g.Platform, g.ID, g.Name)
+	groupIDRemap := s.applySyncedGroupsAndTags(ctx, incoming, touched)
+	if err := s.applySyncedSettings(ctx, incoming, mode, groupIDRemap, touched); err != nil {
+		return err
 	}
-	for _, t := range incoming.Tags {
-		_, _ = s.repo.UpsertTag(ctx, t.Platform, t.ID, t.Name)
-	}
-	if err := s.applySyncedAccounts(ctx, incoming.Accounts, mode, touched); err != nil {
+	if err := s.applySyncedAccounts(ctx, incoming.Accounts, mode, groupIDRemap, touched); err != nil {
 		return err
 	}
 	for _, wk := range incoming.WakeupTasks {
@@ -441,7 +436,7 @@ func (s *Service) ApplySyncBundle(ctx context.Context, incoming spi.PortableBund
 	return nil
 }
 
-func (s *Service) applySyncedSettings(ctx context.Context, incoming spi.PortableBundleV2, mode string, touched map[string]bool) error {
+func (s *Service) applySyncedSettings(ctx context.Context, incoming spi.PortableBundleV2, mode string, groupIDRemap map[string]map[string]string, touched map[string]bool) error {
 	if incoming.GlobalSettings != nil {
 		nextGS := *incoming.GlobalSettings
 		spi.EnforceScheduledPollingResetV1(&nextGS)
@@ -490,6 +485,7 @@ func (s *Service) applySyncedSettings(ctx context.Context, incoming spi.Portable
 				finalRaw = san.SanitizeSyncedSettings(finalRaw, localRaw)
 			}
 		}
+		finalRaw = remapPlatformSettingGroupIDs(finalRaw, groupIDRemap[strings.ToLower(strings.TrimSpace(plat))])
 		_ = s.repo.SavePlatformSettings(ctx, plat, finalRaw)
 	}
 	return nil
@@ -522,10 +518,15 @@ func (s *Service) pruneGroupsTagsWakeupsForReplace(ctx context.Context, incoming
 	}
 }
 
-func (s *Service) applySyncedAccounts(ctx context.Context, incomingAccounts []spi.PortableAccount, mode string, touched map[string]bool) error {
+func (s *Service) applySyncedAccounts(ctx context.Context, incomingAccounts []spi.PortableAccount, mode string, groupIDRemap map[string]map[string]string, touched map[string]bool) error {
 	commands := make([]spi.UpsertAccountCmd, 0, len(incomingAccounts))
 	for _, pa := range incomingAccounts {
 		cmd := syncedAccountCommand(pa)
+		if gid := strings.TrimSpace(cmd.GroupID); gid != "" {
+			if mapped := groupIDRemap[cmd.Platform][gid]; mapped != "" {
+				cmd.GroupID = mapped
+			}
+		}
 		if len(pa.Credentials) > 0 && string(pa.Credentials) != "null" {
 			sealed, err := s.env.SealSecret(string(pa.Credentials))
 			if err != nil {

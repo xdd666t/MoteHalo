@@ -322,6 +322,84 @@ func preserveLocalPlatformSettingPaths(incoming, local json.RawMessage) json.Raw
 	return incoming
 }
 
+func (s *Service) applySyncedGroupsAndTags(ctx context.Context, incoming spi.PortableBundleV2, touched map[string]bool) map[string]map[string]string {
+	remapByPlat := make(map[string]map[string]string)
+	for _, g := range incoming.Groups {
+		saved, err := s.repo.UpsertGroup(ctx, g.Platform, g.ID, g.Name)
+		if err != nil {
+			continue
+		}
+		plat := strings.ToLower(strings.TrimSpace(saved.Platform))
+		if plat != "" {
+			touched[plat] = true
+		}
+		oldID := strings.TrimSpace(g.ID)
+		if oldID == "" || saved.ID == "" || oldID == saved.ID {
+			continue
+		}
+		if remapByPlat[plat] == nil {
+			remapByPlat[plat] = make(map[string]string)
+		}
+		remapByPlat[plat][oldID] = saved.ID
+		_, _ = s.repo.RebindOrphanGroupID(ctx, plat, oldID, saved.ID)
+	}
+	for _, t := range incoming.Tags {
+		if saved, err := s.repo.UpsertTag(ctx, t.Platform, t.ID, t.Name); err == nil {
+			if plat := strings.ToLower(strings.TrimSpace(saved.Platform)); plat != "" {
+				touched[plat] = true
+			}
+		}
+	}
+	return remapByPlat
+}
+
+func remapPlatformSettingGroupIDs(raw json.RawMessage, remap map[string]string) json.RawMessage {
+	if len(raw) == 0 || len(remap) == 0 {
+		return raw
+	}
+	var root any
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return raw
+	}
+	if !remapCandidateGroupIDNode(root, remap) {
+		return raw
+	}
+	if out, err := json.Marshal(root); err == nil {
+		return out
+	}
+	return raw
+}
+
+func remapCandidateGroupIDNode(node any, remap map[string]string) bool {
+	changed := false
+	switch v := node.(type) {
+	case map[string]any:
+		for k, val := range v {
+			if k != "candidateGroupId" {
+				if remapCandidateGroupIDNode(val, remap) {
+					changed = true
+				}
+				continue
+			}
+			cur, ok := val.(string)
+			if !ok {
+				continue
+			}
+			if mapped := remap[strings.TrimSpace(cur)]; mapped != "" && mapped != cur {
+				v[k] = mapped
+				changed = true
+			}
+		}
+	case []any:
+		for _, item := range v {
+			if remapCandidateGroupIDNode(item, remap) {
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
 func (s *Service) applyInfraSyncBundle(ctx context.Context, incoming spi.PortableBundleV2, mode string, touched map[string]bool) {
 	if mode == "replace" {
 		s.pruneInfraForReplace(ctx, incoming, touched)

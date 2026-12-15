@@ -302,3 +302,140 @@ func TestMigrateLegacyGlobalTracesToPerPlatform(t *testing.T) {
 		t.Fatal("migrated per-platform workdir leaked into portable snapshot")
 	}
 }
+
+func TestUpsertGroupAndTagPreserveExplicitIDAndRebindOrphan(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewRepository(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+
+	g, err := repo.UpsertGroup(ctx, "alpha", "grp_remote_1", "A组")
+	if err != nil || g.ID != "grp_remote_1" || g.Name != "A组" {
+		t.Fatalf("expected explicit group id preserved, got %+v err=%v", g, err)
+	}
+	tag, err := repo.UpsertTag(ctx, "alpha", "tag_remote_1", "vip")
+	if err != nil || tag.ID != "tag_remote_1" || tag.Name != "vip" {
+		t.Fatalf("expected explicit tag id preserved, got %+v err=%v", tag, err)
+	}
+	dup, err := repo.UpsertGroup(ctx, "alpha", "grp_other", "a组")
+	if err != nil || dup.ID != "grp_remote_1" {
+		t.Fatalf("expected same-name dedupe returning existing id, got %+v err=%v", dup, err)
+	}
+	crossPlat, err := repo.UpsertGroup(ctx, "beta", "grp_remote_1", "Beta组")
+	if err != nil || crossPlat.ID == "grp_remote_1" || crossPlat.Platform != "beta" {
+		t.Fatalf("expected cross-platform id collision to allocate fresh id, got %+v err=%v", crossPlat, err)
+	}
+
+	if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "acc_orphan", Platform: "alpha", Identity: "orphan@test", GroupID: "grp_orphan_old",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "acc_valid", Platform: "alpha", Identity: "valid@test", GroupID: "grp_remote_1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rebound, err := repo.RebindOrphanGroupID(ctx, "alpha", "grp_orphan_old", "grp_remote_1")
+	if err != nil || rebound != 1 {
+		t.Fatalf("expected 1 orphan rebound, got %d err=%v", rebound, err)
+	}
+	gotOrphan, ok, _ := repo.GetAccount(ctx, "alpha", "acc_orphan")
+	if !ok || gotOrphan.GroupID != "grp_remote_1" {
+		t.Fatalf("expected orphan account rebound to grp_remote_1, got %+v", gotOrphan)
+	}
+	// Rebinding a valid existing group ID must be a no-op
+	if rebound2, err := repo.RebindOrphanGroupID(ctx, "alpha", "grp_remote_1", crossPlat.ID); err != nil || rebound2 != 0 {
+		t.Fatalf("expected valid group id NOT rebound, got %d err=%v", rebound2, err)
+	}
+}
+
+func TestMergeSyncedAccountMetadataAndRuntimeOrthogonal(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewRepository(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+
+	// Case A: local refreshed quota more recently (T=2000, MetaAt=0), incoming edited group/tags/notes at T=1500
+	if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a1", Platform: "alpha", Identity: "a1@test",
+		CreatedAt: 1000, LastRefreshedAt: 2000, Quota: json.RawMessage(`{"pct":90}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	incomingGroup := spi.UpsertAccountCmd{
+		ID: "a1", Platform: "alpha", Identity: "a1@test",
+		GroupID: "grp_a", Notes: "from pc-a", Tags: []string{"vip"},
+		CreatedAt: 1000, LastRefreshedAt: 1200, MetadataUpdatedAt: 1500,
+		Quota: json.RawMessage(`{"pct":50}`),
+	}
+	localBefore, _, _ := repo.GetAccount(ctx, "alpha", "a1")
+	if KeepLocalSyncAccount(localBefore, incomingGroup) {
+		t.Fatal("expected KeepLocalSyncAccount=false when incoming has newer metadata")
+	}
+	if err := repo.MergeSyncedAccount(ctx, incomingGroup); err != nil {
+		t.Fatal(err)
+	}
+	afterA, _, _ := repo.GetAccount(ctx, "alpha", "a1")
+	if afterA.GroupID != "grp_a" || afterA.Notes != "from pc-a" || len(afterA.Tags) != 1 || afterA.Tags[0] != "vip" || afterA.MetadataUpdatedAt != 1500 {
+		t.Fatalf("expected incoming metadata applied, got %+v", afterA)
+	}
+	if afterA.LastRefreshedAt != 2000 || string(afterA.Quota) != `{"pct":90}` {
+		t.Fatalf("expected newer local runtime state preserved, got refreshed=%d quota=%s", afterA.LastRefreshedAt, string(afterA.Quota))
+	}
+
+	// Case B: incoming later clears group/notes/tags at MetaAt=2500 while local refreshed at 3000
+	if err := repo.MergeSyncedAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a1", Platform: "alpha", Identity: "a1@test",
+		GroupID: "", Notes: "", Tags: nil,
+		CreatedAt: 1000, LastRefreshedAt: 1800, MetadataUpdatedAt: 2500,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	afterB, _, _ := repo.GetAccount(ctx, "alpha", "a1")
+	if afterB.GroupID != "" || afterB.Notes != "" || len(afterB.Tags) != 0 || afterB.MetadataUpdatedAt != 2500 {
+		t.Fatalf("expected cleared metadata synced authoritatively, got %+v", afterB)
+	}
+
+	// Case C: local edits group at MetaAt=4000, incoming has newer runtime (5000) but older meta (2500)
+	grpB := "grp_b"
+	if err := repo.UpdateAccountMeta(ctx, "alpha", "a1", "local note", []string{"local"}, &grpB); err != nil {
+		t.Fatal(err)
+	}
+	localC, _, _ := repo.GetAccount(ctx, "alpha", "a1")
+	if err := repo.MergeSyncedAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a1", Platform: "alpha", Identity: "a1@test",
+		GroupID: "grp_stale", Notes: "stale", Tags: []string{"stale"},
+		CreatedAt: 1000, LastRefreshedAt: localC.MetadataUpdatedAt + 5000, MetadataUpdatedAt: 2500,
+		Quota: json.RawMessage(`{"pct":99}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	afterC, _, _ := repo.GetAccount(ctx, "alpha", "a1")
+	if afterC.GroupID != "grp_b" || afterC.Notes != "local note" || string(afterC.Quota) != `{"pct":99}` {
+		t.Fatalf("expected newer incoming quota + newer local metadata both kept, got %+v", afterC)
+	}
+
+	// Case D: legacy backup (both MetadataUpdatedAt==0) fills empty local GroupID while keeping newer runtime
+	if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a_legacy", Platform: "alpha", Identity: "legacy@test",
+		CreatedAt: 1000, LastRefreshedAt: 3000, Quota: json.RawMessage(`{"pct":88}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MergeSyncedAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a_legacy", Platform: "alpha", Identity: "legacy@test",
+		GroupID: "grp_legacy", CreatedAt: 1000, LastRefreshedAt: 1500,
+		Quota: json.RawMessage(`{"pct":40}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	afterD, _, _ := repo.GetAccount(ctx, "alpha", "a_legacy")
+	if afterD.GroupID != "grp_legacy" || afterD.LastRefreshedAt != 3000 || string(afterD.Quota) != `{"pct":88}` {
+		t.Fatalf("expected legacy group backfilled while preserving newer runtime, got %+v", afterD)
+	}
+}

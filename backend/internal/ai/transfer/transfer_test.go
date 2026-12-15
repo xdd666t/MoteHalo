@@ -791,3 +791,134 @@ func TestExportSanitizedRejectedAndEncryptedPasteSummaries(t *testing.T) {
 		t.Fatalf("unexpected platform summary: %+v", sum)
 	}
 }
+
+func TestSyncBundlePreservesAccountGroupAssignmentAndRemapsCollisions(t *testing.T) {
+	ctx := context.Background()
+	newEnv := func(t *testing.T) (*store.Repository, *Service) {
+		t.Helper()
+		dir := t.TempDir()
+		vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		repo, err := store.NewRepository(nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = repo.Close() })
+		env := &hostenv.Env{
+			AppPaths:    foundation.AppPaths{DataDir: dir, BackupsDir: filepath.Join(dir, "backups")},
+			Home:        dir,
+			Isolated:    true,
+			SecretVault: vault,
+		}
+		plug := &mockTransferPlugin{id: "alpha"}
+		return repo, NewService(repo, env, &mockTransferHost{plugins: []spi.PlatformPlugin{plug}}, ctx, nil)
+	}
+
+	// Machine A: create group "A组", assign account a1 to it, and reference it in platform settings.
+	srcRepo, srcSvc := newEnv(t)
+	srcGroup, err := srcRepo.UpsertGroup(ctx, "alpha", "", "A组")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := srcRepo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a1", Platform: "alpha", Identity: "carry@duck.com", DisplayName: "Carry",
+		CreatedAt: 1000, LastRefreshedAt: 1000,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	gid := srcGroup.ID
+	if err := srcRepo.UpdateAccountMeta(ctx, "alpha", "a1", "主力号", []string{"team"}, &gid); err != nil {
+		t.Fatal(err)
+	}
+	if err := srcRepo.SavePlatformSettings(ctx, "alpha", json.RawMessage(`{"autoSwitch":{"scopeMode":"group","candidateGroupId":"`+srcGroup.ID+`"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	bundle := srcSvc.ExportSyncBundle(ctx)
+
+	// 1. Fresh Machine B: group ID must be preserved verbatim so account card groupId matches groups[].id.
+	dstRepo1, dstSvc1 := newEnv(t)
+	if err := dstSvc1.ApplySyncBundle(ctx, bundle, "merge"); err != nil {
+		t.Fatalf("fresh ApplySyncBundle failed: %v", err)
+	}
+	groups1, _ := dstRepo1.ListGroups(ctx, "alpha")
+	acc1, ok1, _ := dstRepo1.GetAccount(ctx, "alpha", "a1")
+	if len(groups1) != 1 || groups1[0].ID != srcGroup.ID || groups1[0].Name != "A组" {
+		t.Fatalf("expected preserved group id %s on fresh machine, got %+v", srcGroup.ID, groups1)
+	}
+	if !ok1 || acc1.GroupID != groups1[0].ID {
+		t.Fatalf("expected account groupId=%s matching group, got %+v", groups1[0].ID, acc1)
+	}
+	for _, entry := range dstSvc1.DiffSyncModules(ctx, bundle, "merge") {
+		if entry.Label == "账号分组" && (entry.Added != 0 || entry.Removed != 0) {
+			t.Fatalf("expected stable group diff after sync, got %+v", entry)
+		}
+	}
+
+	// 2. Machine B already has "A组" under a different local ID AND a previously orphaned account + newer refresh.
+	dstRepo2, dstSvc2 := newEnv(t)
+	localGroup, err := dstRepo2.UpsertGroup(ctx, "alpha", "", "A组")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if localGroup.ID == srcGroup.ID {
+		t.Fatalf("unexpected id collision in test setup")
+	}
+	if _, _, err := dstRepo2.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a1", Platform: "alpha", Identity: "carry@duck.com", GroupID: srcGroup.ID,
+		CreatedAt: 1000, LastRefreshedAt: 9999999999999,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := dstSvc2.ApplySyncBundle(ctx, bundle, "merge"); err != nil {
+		t.Fatalf("collision ApplySyncBundle failed: %v", err)
+	}
+	acc2, ok2, _ := dstRepo2.GetAccount(ctx, "alpha", "a1")
+	if !ok2 || acc2.GroupID != localGroup.ID {
+		t.Fatalf("expected remapped & self-healed groupId=%s, got %+v", localGroup.ID, acc2)
+	}
+	var cfg2 map[string]map[string]any
+	_ = json.Unmarshal(dstRepo2.GetPlatformSettings(ctx, "alpha"), &cfg2)
+	if cfg2["autoSwitch"]["candidateGroupId"] != localGroup.ID {
+		t.Fatalf("expected candidateGroupId remapped to %s, got %+v", localGroup.ID, cfg2)
+	}
+
+	// 3. Machine B already had account with newer refresh and NO group yet -> merge must still apply group from PC-A.
+	dstRepo3, dstSvc3 := newEnv(t)
+	if _, _, err := dstRepo3.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "a1", Platform: "alpha", Identity: "carry@duck.com",
+		CreatedAt: 1000, LastRefreshedAt: 9999999999999,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := dstSvc3.ApplySyncBundle(ctx, bundle, "merge"); err != nil {
+		t.Fatalf("merge with newer local refresh failed: %v", err)
+	}
+	acc3, ok3, _ := dstRepo3.GetAccount(ctx, "alpha", "a1")
+	if !ok3 || acc3.GroupID != srcGroup.ID || acc3.LastRefreshedAt != 9999999999999 {
+		t.Fatalf("expected group synced while keeping newer refresh, got %+v", acc3)
+	}
+
+	// 4. Encrypted export -> import on Machine C with pre-existing same-name group remaps account.GroupID.
+	exp, err := srcSvc.ExportData(ctx, spi.ExportRequest{Mode: "encrypted", Passphrase: "sync-pass-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dstRepo4, dstSvc4 := newEnv(t)
+	localGroupC, err := dstRepo4.UpsertGroup(ctx, "alpha", "", "A组")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev, err := dstSvc4.PreviewImportBytes(ctx, "bundle.json", []byte(exp.Content), "", "sync-pass-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dstSvc4.CommitImport(ctx, spi.ImportCommitInput{PreviewID: prev.PreviewID, ImportGroups: true}); err != nil {
+		t.Fatal(err)
+	}
+	acc4, ok4, _ := dstRepo4.GetAccount(ctx, "alpha", "a1")
+	if !ok4 || acc4.GroupID != localGroupC.ID {
+		t.Fatalf("expected imported account groupId remapped to %s, got %+v", localGroupC.ID, acc4)
+	}
+}

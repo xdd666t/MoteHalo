@@ -161,13 +161,6 @@ func mergeExistingStoredAccount(existing spi.StoredAccount, cmd spi.UpsertAccoun
 	return next
 }
 
-// KeepLocalSyncAccount is shared by the restore preview and the transactional write.
-func KeepLocalSyncAccount(local spi.StoredAccount, incoming spi.UpsertAccountCmd) bool {
-	localAt := max(local.CreatedAt, local.LastUsedAt, local.LastSwitchedAt, local.LastRefreshedAt, local.MetadataUpdatedAt)
-	incomingAt := max(incoming.CreatedAt, incoming.LastUsedAt, incoming.LastSwitchedAt, incoming.LastRefreshedAt, incoming.MetadataUpdatedAt)
-	return localAt > incomingAt && (incomingAt > 0 || local.MetadataUpdatedAt > 0)
-}
-
 func (r *Repository) MergeSyncedAccount(ctx context.Context, cmd spi.UpsertAccountCmd) error {
 	_, _, err := r.upsertAccount(ctx, cmd, true)
 	return err
@@ -207,6 +200,8 @@ func (r *Repository) upsertAccount(ctx context.Context, cmd spi.UpsertAccountCmd
 		var maxPrio int
 		_ = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(priority), -1) FROM ai_accounts WHERE platform = ?`, plat).Scan(&maxPrio)
 		next = buildNewStoredAccount(id, plat, maxPrio, cmd, now)
+	} else if preserveNewer {
+		next = mergeSyncedStoredAccount(existing, cmd, now)
 	} else {
 		next = mergeExistingStoredAccount(existing, cmd, now)
 	}
