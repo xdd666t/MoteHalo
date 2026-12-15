@@ -3,6 +3,8 @@ import { Activity, ChevronRight, Zap } from "lucide-react";
 import { MoteTooltip } from "@mote/core-design-system";
 import {
   cacheHitColor,
+  formatCredits,
+  formatCreditUnitRate,
   formatCycleShort,
   formatUsageMoney,
   formatUsagePresetShortLabel,
@@ -100,7 +102,9 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
   const predPrefix =
     summary?.predictionSource === "official"
       ? ""
-      : summary?.predictionSource === "calibrated" || summary?.predictionSource === "cross_window"
+      : summary?.predictionSource === "calibrated" ||
+          summary?.predictionSource === "cross_window" ||
+          summary?.predictionSource === "credit_rate"
         ? "≈"
         : "~";
   const sourceDesc =
@@ -212,6 +216,23 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
             }
             value={`${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`}
             sub={`余 ${formatUsageMoney(remainingBudget, currency, fxRate, true)}`}
+          />
+        )}
+
+        {summary?.creditsTotal != null && summary.creditsTotal > 0 && (
+          <TooltipMetricRow
+            label="积分折算"
+            value={
+              summary.usdPer100Credits != null && summary.usdPer100Credits > 0
+                ? `100 积分 ≈ ${formatCreditUnitRate(summary.usdPer100Credits, currency, fxRate)}`
+                : "待实测校准"
+            }
+            valueColor={
+              summary.usdPer100Credits != null && summary.usdPer100Credits > 0
+                ? "var(--mote-accent)"
+                : "var(--mote-text-tertiary)"
+            }
+            sub={`已耗 ${formatCredits(summary.creditsUsed ?? 0)} / ${formatCredits(summary.creditsTotal)}`}
           />
         )}
 

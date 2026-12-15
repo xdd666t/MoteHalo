@@ -5,6 +5,7 @@ import {
   PlatformUsageStrip,
   PlatformUsageView,
   PlatformUsageWindowApp,
+  UsageOverviewTab,
   UsageQuotaPricingTab,
   UsageWeeklyHistoryTab,
   buildPlatformUsageWindowURL,
@@ -721,5 +722,230 @@ describe("@mote/ai-usage", () => {
         expect.objectContaining({ platform: "alpha", accountKey: "alice@example.com", activeTab: "weekly_history" }),
       );
     });
+  });
+
+  it("renders credit burn & per-100-credits conversion in overview, quota ledger, and weekly history while keeping non-credit platforms untouched", () => {
+    const baseDashboard = {
+      platform: "alpha",
+      capabilities: {
+        platform: "alpha",
+        mode: "token_full",
+        sourceKind: "local",
+        sourceLabel: "Local JSONL",
+        hasCacheMetrics: true,
+        hasLatencyMetrics: true,
+        hasErrorEvents: true,
+        hasBucketPrediction: true,
+        hasPricingTable: true,
+        hasSmartRefresh: false,
+        canManualSync: true,
+        dataSourceHint: "",
+      },
+      updatedAtMs: 1796518500000,
+      preset: "weeklyQuota",
+      rangeStartMs: 1796000000000,
+      rangeEndMs: 1796518500000,
+      rangeStatus: "active",
+      selectedAccount: "alice",
+      availableAccounts: ["alice"],
+      hasUnattributed: false,
+      totalRequests: 524,
+      successCount: 524,
+      errorCount: 0,
+      recordedCount: 0,
+      retryErrorCount: 0,
+      totalTokens: 122_000_000,
+      inputTokens: 1_000_000,
+      cacheReadTokens: 120_000_000,
+      outputTokens: 1_000_000,
+      thinkingTokens: 0,
+      cacheHitPercent: 99.2,
+      costUsd: 4.06,
+      observedCostUsd: 4.06,
+      pricedCount: 524,
+      avgCostUsd: 0.0078,
+      cacheSavingsUsd: 27.15,
+      currency: "USD",
+      fxRate: 1,
+      pricingMode: "standard",
+      series: [],
+      heatmap: [],
+      models: [],
+    };
+
+    // 1. 无积分平台：不渲染任何积分行
+    const { rerender } = render(
+      <UsageOverviewTab
+        dashboard={baseDashboard}
+        loading={false}
+        preset="weeklyQuota"
+        accountEmail="alice"
+        modelFilter=""
+        privacyMode={false}
+        onChangePreset={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onToggleModelFilter={vi.fn()}
+        onDrillDown={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("usage-kpi-credits-line")).toBeNull();
+
+    // 2. 积分平台（本周期）：在参考费用卡内显示已耗/总积分与 100 积分折算价（支持币种切换）
+    rerender(
+      <UsageOverviewTab
+        dashboard={{
+          ...baseDashboard,
+          creditsUsed: 352.3,
+          creditsTotal: 3500,
+          usdPer100Credits: 1.1524,
+          creditRateSource: "calibrated",
+          currency: "CNY",
+          fxRate: 6.7,
+        }}
+        loading={false}
+        preset="weeklyQuota"
+        accountEmail="alice"
+        modelFilter=""
+        privacyMode={false}
+        onChangePreset={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onToggleModelFilter={vi.fn()}
+        onDrillDown={vi.fn()}
+      />,
+    );
+    const creditLine = screen.getByTestId("usage-kpi-credits-line").textContent ?? "";
+    expect(creditLine).toContain("已耗 352.3 / 3,500 积分");
+    expect(creditLine).toContain("100 积分 ≈ ¥7.72");
+
+    // 3. 积分平台（非周期筛选今日）：展示真实流水扣减量
+    rerender(
+      <UsageOverviewTab
+        dashboard={{
+          ...baseDashboard,
+          preset: "today",
+          creditsUsed: 352.3,
+          creditsTotal: 3500,
+          rangeCreditsUsed: 60,
+          usdPer100Credits: 1.1524,
+        }}
+        loading={false}
+        preset="today"
+        accountEmail="alice"
+        modelFilter=""
+        privacyMode={false}
+        onChangePreset={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onToggleModelFilter={vi.fn()}
+        onDrillDown={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("usage-kpi-credits-line").textContent).toContain("本期实扣 60 积分");
+
+    // 4. 额度与价格页：单桶右侧渲染积分消耗与扣减流水卡，且桶内展示积分进度与单价
+    cleanup();
+    render(
+      <UsageQuotaPricingTab
+        buckets={[
+          {
+            bucketKey: "alpha:cycle",
+            poolKey: "alpha",
+            period: "monthly",
+            label: "积分包折算",
+            remainingFraction: 0.899,
+            cycleStartMs: Date.now() - 3600_000,
+            resetTimeMs: Date.now() + 86400_000,
+            predictedTotalUsd: 40.3,
+            remainingUsd: 36.2,
+            observedCostUsd: 4.06,
+            observedTokens: 122_000_000,
+            observedRequests: 524,
+            cleanDeltaFraction: 0.101,
+            cleanDeltaCredits: 352.3,
+            cleanSegmentCount: 1,
+            cleanObservedCostUsd: 4.06,
+            cleanRequests: 524,
+            creditsUsed: 352.3,
+            creditsTotal: 3500,
+            usdPer100Credits: 1.15,
+            creditRateSource: "calibrated",
+            confidence: "medium",
+            source: "calibrated",
+          },
+        ]}
+        smartRefresh={null}
+        pricing={null}
+        refreshingPricing={false}
+        currency="USD"
+        fxRate={1}
+        pricingMode="standard"
+        privacyMode={false}
+        creditsUsed={352.3}
+        creditsTotal={3500}
+        usdPer100Credits={1.15}
+        dailyBurnCredits={60}
+        estDaysLeft={52}
+        creditsLedger={[
+          {
+            id: "l1",
+            accountId: "a1",
+            accountKey: "alice",
+            accountLabel: "Alice",
+            timestampMs: Date.now() - 60_000,
+            creditsUsed: 352.3,
+            deltaCredits: 45.5,
+            creditsTotal: 3500,
+            remainingPercent: 90,
+          },
+        ]}
+        onRefreshPricing={vi.fn()}
+        onChangePricingMode={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("usage-bucket-credits-bar").textContent).toContain("100 积分 ≈ $1.15");
+    expect(screen.getByTestId("usage-credits-ledger-card").textContent).toContain("-45.5 积分");
+    expect(screen.getByTestId("usage-credits-ledger-card").textContent).toContain("60/天");
+
+    // 5. 周额走势页：带积分单价历史时展示每 100 积分折算价与实耗积分列
+    cleanup();
+    render(
+      <UsageWeeklyHistoryTab
+        entries={[
+          {
+            id: "c1",
+            platform: "alpha",
+            accountKey: "alice",
+            bucketKey: "alpha:cycle",
+            label: "积分包折算",
+            tier: "FREE",
+            pricingMode: "standard",
+            cycleStartMs: Date.now() - 86400_000 * 14,
+            resetTimeMs: Date.now(),
+            impliedBudgetUsd: 40.3,
+            finalBudgetUsd: 40.3,
+            cleanCostUsd: 4.06,
+            cleanDeltaFraction: 0.101,
+            cleanDeltaCredits: 352.3,
+            creditsUsed: 352.3,
+            creditsTotal: 3500,
+            usdPer100Credits: 1.15,
+            cleanRequests: 524,
+            cleanSegments: 1,
+            observedLocalUsd: 4.06,
+            confidence: "medium",
+            updatedAt: Date.now(),
+          },
+        ]}
+        officialShifts={[]}
+        availableAccounts={["alice"]}
+        accountEmail="alice"
+        currency="USD"
+        fxRate={1}
+        privacyMode={false}
+        onChangeAccount={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("weekly-history-latest-budget").textContent).toContain("≈$1.15");
+    expect(screen.getByTestId("weekly-history-table").textContent).toContain("100 积分折算价");
+    expect(screen.getByTestId("weekly-history-table").textContent).toContain("352.3");
   });
 });

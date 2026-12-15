@@ -4,12 +4,14 @@ package usage
 type PortableCalibrationMemory struct {
 	Platform       string  `json:"platform"`
 	Key            string  `json:"key"`
-	Kind           string  `json:"kind"` // account | tier_pool | pair_ratio
-	BudgetUsd      float64 `json:"budgetUsd"`
-	Confidence     string  `json:"confidence"`
-	SampleWeight   float64 `json:"sampleWeight,omitempty"`
-	CleanCostUsd   float64 `json:"cleanCostUsd,omitempty"`
-	CleanDeltaFrac float64 `json:"cleanDeltaFraction,omitempty"`
+	Kind              string  `json:"kind"` // account | tier_pool | pair_ratio | credit_rate
+	BudgetUsd         float64 `json:"budgetUsd"`
+	UsdPer100Credits  float64 `json:"usdPer100Credits,omitempty"`
+	Confidence        string  `json:"confidence"`
+	SampleWeight      float64 `json:"sampleWeight,omitempty"`
+	CleanCostUsd      float64 `json:"cleanCostUsd,omitempty"`
+	CleanDeltaFrac    float64 `json:"cleanDeltaFraction,omitempty"`
+	CleanDeltaCredits float64 `json:"cleanDeltaCredits,omitempty"`
 	CleanRequests  int     `json:"cleanRequests,omitempty"`
 	CycleCount     int     `json:"cycleCount,omitempty"`
 	PairRatio      float64 `json:"pairRatio,omitempty"`
@@ -60,6 +62,10 @@ type WeeklyBudgetHistoryEntry struct {
 	SyncedOtherUsd    float64 `json:"syncedOtherUsd,omitempty"`
 	EstimatedGapUsd   float64 `json:"estimatedGapUsd,omitempty"`
 	HasRemoteGap      bool    `json:"hasRemoteGap,omitempty"`
+	CreditsUsed       float64 `json:"creditsUsed,omitempty"`
+	CreditsTotal      float64 `json:"creditsTotal,omitempty"`
+	CleanDeltaCredits float64 `json:"cleanDeltaCredits,omitempty"`
+	UsdPer100Credits  float64 `json:"usdPer100Credits,omitempty"`
 	Confidence        string  `json:"confidence"`
 	UpdatedAt         int64   `json:"updatedAt"`
 }
@@ -78,6 +84,7 @@ type OfficialQuotaShiftEvent struct {
 	ResetTimeMs       int64   `json:"resetTimeMs"`
 	DetectedAtMs      int64   `json:"detectedAtMs"`
 	Kind              string  `json:"kind"` // "shrink" | "expand"
+	UnitKind          string  `json:"unitKind,omitempty"` // "" | "per_100_credits"
 	BaselineBeforeUsd float64 `json:"baselineBeforeUsd"`
 	NewBudgetUsd      float64 `json:"newBudgetUsd"`
 	ShiftPct          float64 `json:"shiftPct"`

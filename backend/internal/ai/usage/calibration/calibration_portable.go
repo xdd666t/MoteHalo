@@ -90,6 +90,10 @@ func cycleLedgerToPublic(rec cycleLedgerRecord) spi.WeeklyBudgetHistoryEntry {
 		SyncedOtherUsd:    round2(rec.SyncedOtherUsd),
 		EstimatedGapUsd:   round2(rec.EstimatedGapUsd),
 		HasRemoteGap:      rec.HasRemoteGap,
+		CreditsUsed:       round2(rec.CreditsUsed),
+		CreditsTotal:      round2(rec.CreditsTotal),
+		CleanDeltaCredits: round2(rec.CleanDeltaCredits),
+		UsdPer100Credits:  round4(rec.UsdPer100Credits),
 		Confidence:        rec.Confidence,
 		UpdatedAt:         rec.UpdatedAt,
 	}
@@ -105,45 +109,7 @@ func (c *QuotaCalibrator) ExportPortableBundle(platform string) spi.PortableCali
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	for k, m := range c.memories {
-		if m.BudgetUsd <= 0 {
-			continue
-		}
-		out.Memories = append(out.Memories, spi.PortableCalibrationMemory{
-			Platform: plat, Key: k, Kind: "account",
-			BudgetUsd: round2(m.BudgetUsd), Confidence: m.Confidence,
-			SampleWeight: round4(m.SampleWeight), CleanCostUsd: round2(m.CleanCostUsd),
-			CleanDeltaFrac: round4(m.CleanDeltaFrac), CleanRequests: m.CleanRequests,
-			CycleCount: m.CycleCount, Tier: m.Tier, PricingMode: m.PricingMode, UpdatedAt: m.UpdatedAt,
-		})
-	}
-	for k, m := range c.tierMemories {
-		if m.BudgetUsd <= 0 {
-			continue
-		}
-		out.Memories = append(out.Memories, spi.PortableCalibrationMemory{
-			Platform: plat, Key: k, Kind: "tier_pool",
-			BudgetUsd: round2(m.BudgetUsd), Confidence: m.Confidence,
-			SampleWeight: round4(m.SampleWeight), CleanCostUsd: round2(m.CleanCostUsd),
-			CleanDeltaFrac: round4(m.CleanDeltaFrac), CleanRequests: m.CleanRequests,
-			CycleCount: m.CycleCount, Tier: m.Tier, PricingMode: m.PricingMode, UpdatedAt: m.UpdatedAt,
-		})
-	}
-	for k, r := range c.pairRatios {
-		if r.Ratio <= 0 {
-			continue
-		}
-		out.Memories = append(out.Memories, spi.PortableCalibrationMemory{
-			Platform: plat, Key: k, Kind: "pair_ratio",
-			PairRatio: round4(r.Ratio), SampleWeight: round4(r.SampleWeight), UpdatedAt: r.UpdatedAt,
-		})
-	}
-	sort.Slice(out.Memories, func(i, j int) bool {
-		if out.Memories[i].Kind != out.Memories[j].Kind {
-			return out.Memories[i].Kind < out.Memories[j].Kind
-		}
-		return out.Memories[i].Key < out.Memories[j].Key
-	})
+	out.Memories = c.exportPortableMemoriesLocked(plat)
 
 	for _, rec := range c.deviceLedgers {
 		if rec.DeviceID == "" || rec.ResetTimeMs <= 0 {
@@ -192,6 +158,62 @@ func (c *QuotaCalibrator) ExportPortableBundle(platform string) spi.PortableCali
 	return out
 }
 
+func (c *QuotaCalibrator) exportPortableMemoriesLocked(plat string) []spi.PortableCalibrationMemory {
+	var out []spi.PortableCalibrationMemory
+	for k, m := range c.memories {
+		if m.BudgetUsd <= 0 {
+			continue
+		}
+		out = append(out, spi.PortableCalibrationMemory{
+			Platform: plat, Key: k, Kind: "account",
+			BudgetUsd: round2(m.BudgetUsd), UsdPer100Credits: round4(m.UsdPer100Credits), Confidence: m.Confidence,
+			SampleWeight: round4(m.SampleWeight), CleanCostUsd: round2(m.CleanCostUsd),
+			CleanDeltaFrac: round4(m.CleanDeltaFrac), CleanDeltaCredits: round2(m.CleanDeltaCredits), CleanRequests: m.CleanRequests,
+			CycleCount: m.CycleCount, Tier: m.Tier, PricingMode: m.PricingMode, UpdatedAt: m.UpdatedAt,
+		})
+	}
+	for k, m := range c.tierMemories {
+		if m.BudgetUsd <= 0 {
+			continue
+		}
+		out = append(out, spi.PortableCalibrationMemory{
+			Platform: plat, Key: k, Kind: "tier_pool",
+			BudgetUsd: round2(m.BudgetUsd), Confidence: m.Confidence,
+			SampleWeight: round4(m.SampleWeight), CleanCostUsd: round2(m.CleanCostUsd),
+			CleanDeltaFrac: round4(m.CleanDeltaFrac), CleanRequests: m.CleanRequests,
+			CycleCount: m.CycleCount, Tier: m.Tier, PricingMode: m.PricingMode, UpdatedAt: m.UpdatedAt,
+		})
+	}
+	for k, r := range c.creditRates {
+		if r.UsdPer100Credits <= 0 {
+			continue
+		}
+		out = append(out, spi.PortableCalibrationMemory{
+			Platform: plat, Key: k, Kind: "credit_rate",
+			UsdPer100Credits: round4(r.UsdPer100Credits), Confidence: r.Confidence,
+			SampleWeight: round2(r.SampleWeight), CleanCostUsd: round2(r.CleanCostUsd),
+			CleanDeltaCredits: round2(r.CleanDeltaCredits), CleanRequests: r.CleanRequests,
+			PricingMode: r.PricingMode, UpdatedAt: r.UpdatedAt,
+		})
+	}
+	for k, r := range c.pairRatios {
+		if r.Ratio <= 0 {
+			continue
+		}
+		out = append(out, spi.PortableCalibrationMemory{
+			Platform: plat, Key: k, Kind: "pair_ratio",
+			PairRatio: round4(r.Ratio), SampleWeight: round4(r.SampleWeight), UpdatedAt: r.UpdatedAt,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Kind != out[j].Kind {
+			return out[i].Kind < out[j].Kind
+		}
+		return out[i].Key < out[j].Key
+	})
+	return out
+}
+
 // ImportPortableBundle 将备份或 WebDAV 云同步的校准数据包按统计学规则幂等合入本机（始终保留本机 LocalDeviceID）。
 func (c *QuotaCalibrator) ImportPortableBundle(bundle spi.PortableCalibrationBundle, mode string) int {
 	if c == nil {
@@ -226,6 +248,7 @@ func (c *QuotaCalibrator) ImportPortableBundle(bundle spi.PortableCalibrationBun
 func (c *QuotaCalibrator) resetPortableStateForReplaceLocked() {
 	c.memories = make(map[string]calibratedMemory)
 	c.tierMemories = make(map[string]calibratedMemory)
+	c.creditRates = make(map[string]calibratedCreditRate)
 	c.pairRatios = make(map[string]calibratedRatio)
 	c.cycleLedger = make(map[string][]cycleLedgerRecord)
 	c.officialShifts = nil
@@ -244,6 +267,9 @@ func (c *QuotaCalibrator) importPortableMemoryEntryLocked(it spi.PortableCalibra
 	if it.Kind == "pair_ratio" {
 		return c.importPortablePairRatioLocked(k, it, mode)
 	}
+	if it.Kind == "credit_rate" {
+		return c.importPortableCreditRateLocked(k, it, mode)
+	}
 	if it.BudgetUsd <= 0 {
 		return false
 	}
@@ -254,9 +280,10 @@ func (c *QuotaCalibrator) importPortableMemoryEntryLocked(it spi.PortableCalibra
 	cur, exists := dst[k]
 	if mode == "replace" || !exists || cur.BudgetUsd <= 0 {
 		dst[k] = calibratedMemory{
-			BudgetUsd: round2(it.BudgetUsd), UpdatedAt: it.UpdatedAt,
+			BudgetUsd: round2(it.BudgetUsd), UsdPer100Credits: round4(it.UsdPer100Credits), UpdatedAt: it.UpdatedAt,
 			Confidence: spi.NonEmptyOr(it.Confidence, "medium"), SampleWeight: round4(it.SampleWeight),
 			CleanCostUsd: round2(it.CleanCostUsd), CleanDeltaFrac: round4(it.CleanDeltaFrac),
+			CleanDeltaCredits: round2(it.CleanDeltaCredits),
 			CleanRequests: it.CleanRequests, CycleCount: it.CycleCount, Tier: it.Tier, PricingMode: it.PricingMode,
 		}
 		return true
@@ -358,7 +385,8 @@ func (c *QuotaCalibrator) importPortableWeeklyHistoryLocked(history []spi.Weekly
 			BaselineBeforeUsd: wh.BaselineBeforeUsd, ShiftKind: wh.ShiftKind, ShiftPct: wh.ShiftPct,
 			Confidence: spi.NonEmptyOr(wh.Confidence, "medium"), HasRemoteGap: wh.HasRemoteGap,
 			ObservedLocalUsd: wh.ObservedLocalUsd, SyncedOtherUsd: wh.SyncedOtherUsd,
-			EstimatedGapUsd: wh.EstimatedGapUsd, UpdatedAt: wh.UpdatedAt,
+			EstimatedGapUsd: wh.EstimatedGapUsd, CreditsUsed: wh.CreditsUsed, CreditsTotal: wh.CreditsTotal,
+			CleanDeltaCredits: wh.CleanDeltaCredits, UsdPer100Credits: wh.UsdPer100Credits, UpdatedAt: wh.UpdatedAt,
 		}
 		if c.mergeCycleLedgerRecordLocked(hid, rec) {
 			applied++

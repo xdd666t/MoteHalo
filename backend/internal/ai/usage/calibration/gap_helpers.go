@@ -90,14 +90,17 @@ func mergeTimelineCheckpoints(history []quotaCheckpoint, extra []QuotaCheckpoint
 }
 
 type histAggregate struct {
-	weightCost     float64
-	weightDelta    float64
-	baselineUsd    float64
-	cycleCount     int
-	totalReqs      int
-	latestPrev     *cycleLedgerRecord
-	olderBaseline  float64
-	prevShiftEvent bool
+	weightCost           float64
+	weightDelta          float64
+	baselineUsd          float64
+	weightCredits        float64
+	baselineUsdPer100    float64
+	olderBaselineUsd100  float64
+	cycleCount           int
+	totalReqs            int
+	latestPrev           *cycleLedgerRecord
+	olderBaseline        float64
+	prevShiftEvent       bool
 }
 
 func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, pricingMode string, currentResetMs int64) histAggregate {
@@ -116,7 +119,7 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 	sort.Slice(past, func(i, j int) bool { return past[i].ResetTimeMs > past[j].ResetTimeMs })
 
 	if len(past) >= 2 {
-		var oldC, oldD float64
+		var oldC, oldD, oldCrC, oldCr float64
 		for _, r := range past[1:] {
 			ageW := 1.0
 			if currentResetMs > r.ResetTimeMs && r.ResetTimeMs > 0 {
@@ -125,13 +128,21 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 			}
 			oldC += ageW * r.CleanCostUsd
 			oldD += ageW * r.CleanDeltaFrac
+			if r.CleanDeltaCredits > 0 && r.UsdPer100Credits > 0 {
+				oldCrC += ageW * r.CleanCostUsd
+				oldCr += ageW * r.CleanDeltaCredits
+			}
 		}
 		if oldD >= 0.10 {
 			agg.olderBaseline = oldC / oldD
 		}
+		if oldCr >= 20 {
+			agg.olderBaselineUsd100 = round4((oldCrC / oldCr) * 100.0)
+		}
 	}
 
 	shiftAtten := 1.0
+	var crCostSum float64
 	for i := range past {
 		r := past[i]
 		if i == 0 {
@@ -146,6 +157,10 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 		w := ageW * shiftAtten
 		agg.weightCost += w * r.CleanCostUsd
 		agg.weightDelta += w * r.CleanDeltaFrac
+		if r.CleanDeltaCredits > 0 && r.UsdPer100Credits > 0 {
+			crCostSum += w * r.CleanCostUsd
+			agg.weightCredits += w * r.CleanDeltaCredits
+		}
 		agg.totalReqs += r.CleanRequests
 		agg.cycleCount++
 		if r.ShiftKind == "shrink" || r.ShiftKind == "expand" {
@@ -154,8 +169,6 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 		}
 	}
 
-	// 仅在该隔离键完全没有周期账本（如 v3 升级迁移或仅导入了摘要记忆）时借用 memories 作为种子；
-	// 严禁在已有当前周期账本时把当前周期自己写入的 memories 当作历史周期重复计权！
 	if len(records) == 0 && agg.cycleCount == 0 {
 		if mem, ok := c.lookupAccountMemoryLocked(scopedID, legacyID, pricingMode); ok && mem.BudgetUsd > 0 {
 			seedDelta := mem.CleanDeltaFrac
@@ -166,6 +179,10 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 			agg.weightDelta = seedDelta
 			agg.weightCost = mem.BudgetUsd * seedDelta
 			agg.baselineUsd = mem.BudgetUsd
+			if mem.UsdPer100Credits > 0 {
+				agg.baselineUsdPer100 = mem.UsdPer100Credits
+				agg.weightCredits = math.Max(20, mem.CleanDeltaCredits)
+			}
 			agg.cycleCount = max(1, mem.CycleCount)
 			agg.totalReqs = mem.CleanRequests
 			return agg
@@ -174,20 +191,35 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 	if agg.weightDelta > 0 {
 		agg.baselineUsd = agg.weightCost / agg.weightDelta
 	}
+	if agg.weightCredits > 0 && crCostSum > 0 {
+		agg.baselineUsdPer100 = round4((crCostSum / agg.weightCredits) * 100.0)
+	}
 	return agg
 }
 
 func (c *QuotaCalibrator) resolveEmpiricalRefLocked(in QuotaBucketInput, scopedID string, hist histAggregate, prior float64) (ref float64, isEmpirical bool) {
-	lo, hi := prior*sanityMinFactor, prior*sanityMaxFactor
-	if hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
+	lo, hi := creditSanityBounds(in, prior, hist.weightDelta, hist.totalReqs)
+	if isCreditBucket(in) && hist.baselineUsdPer100 > 0 && hist.weightDelta >= 0.03 {
+		if scaled := creditScaledBudget(hist.baselineUsdPer100, in.CreditsTotal); scaled > 0 {
+			return math.Max(lo, math.Min(hi, scaled)), true
+		}
+	}
+	if !isCreditBucket(in) && hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
 		return math.Max(lo, math.Min(hi, hist.baselineUsd)), true
 	}
 	if in.CrossCheckBudgetUsd > 0 {
 		return math.Max(lo, math.Min(hi, in.CrossCheckBudgetUsd)), true
 	}
+	if rate, ok := c.lookupCreditRateLocked(in); ok {
+		if scaled := creditScaledBudget(rate.UsdPer100Credits, in.CreditsTotal); scaled > 0 {
+			return math.Max(lo, math.Min(hi, scaled)), true
+		}
+	}
 	scopedTier := scopedTierPoolKey(in)
-	if tmem, ok := c.lookupTierMemoryLocked(scopedTier, in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
-		return math.Max(lo, math.Min(hi, tmem.BudgetUsd)), true
+	if !isCreditBucket(in) {
+		if tmem, ok := c.lookupTierMemoryLocked(scopedTier, in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
+			return math.Max(lo, math.Min(hi, tmem.BudgetUsd)), true
+		}
 	}
 	return prior, false
 }
@@ -229,10 +261,15 @@ func FormatBucketCalibrationNote(b spi.BucketEstimate) string {
 		if b.CalibratedCycleCount > 1 && cov > 0 {
 			return fmt.Sprintf("累计 %d 周期 · %.0f%% 纯净样本", b.CalibratedCycleCount, cov*100.0)
 		}
+		if b.CleanSegmentCount > 0 && b.CleanDeltaCredits > 0 && b.CleanObservedCostUsd > 0 {
+			return fmt.Sprintf("%d 段实测 · Δ$%.2f / Δ%.1f 积分", b.CleanSegmentCount, b.CleanObservedCostUsd, b.CleanDeltaCredits)
+		}
 		if b.CleanSegmentCount > 0 && b.CleanDeltaFraction > 0 && b.CleanObservedCostUsd > 0 {
 			return fmt.Sprintf("%d 段实测 · Δ$%.2f / Δ%.1f%%", b.CleanSegmentCount, b.CleanObservedCostUsd, b.CleanDeltaFraction*100.0)
 		}
 		return "本周期实测反推"
+	case "credit_rate":
+		return "同平台实测积分单价推算"
 	case "ewma":
 		if b.CalibratedCycleCount > 0 && b.TotalCleanDeltaFrac > 0 {
 			return fmt.Sprintf("历史 %d 周期记忆 · %.0f%% 样本", b.CalibratedCycleCount, b.TotalCleanDeltaFrac*100.0)

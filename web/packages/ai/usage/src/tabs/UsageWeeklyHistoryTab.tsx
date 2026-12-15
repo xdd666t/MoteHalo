@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { MoteBadge, MoteSelect } from "@mote/core-design-system";
 import {
+  formatCreditUnitRate,
   formatUsageMoney,
   maskIdentity,
   type OfficialQuotaShiftEvent,
@@ -41,30 +42,49 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
     [entries],
   );
 
+  const hasCreditUnit = useMemo(
+    () => chronological.some((e) => (e.usdPer100Credits ?? 0) > 0),
+    [chronological],
+  );
+
   const stats = useMemo(() => {
     if (chronological.length === 0) return { latest: 0, min: 0, max: 0, avg: 0, totalCoveragePct: 0 };
     let minV = Number.POSITIVE_INFINITY;
     let maxV = 0;
     let sumV = 0;
+    let countV = 0;
     let sumCov = 0;
     for (const e of chronological) {
-      const v = e.impliedBudgetUsd > 0 ? e.impliedBudgetUsd : e.finalBudgetUsd;
+      const v = hasCreditUnit
+        ? (e.usdPer100Credits ?? 0)
+        : e.impliedBudgetUsd > 0
+          ? e.impliedBudgetUsd
+          : e.finalBudgetUsd;
       if (v > 0) {
         minV = Math.min(minV, v);
         maxV = Math.max(maxV, v);
         sumV += v;
+        countV++;
       }
       sumCov += e.cleanDeltaFraction * 100;
     }
     const last = chronological[chronological.length - 1];
+    const latest = hasCreditUnit
+      ? (last?.usdPer100Credits ?? 0)
+      : last
+        ? (last.finalBudgetUsd || last.impliedBudgetUsd)
+        : 0;
     return {
-      latest: last ? (last.finalBudgetUsd || last.impliedBudgetUsd) : 0,
+      latest,
       min: Number.isFinite(minV) ? minV : 0,
       max: maxV,
-      avg: chronological.length > 0 ? sumV / chronological.length : 0,
+      avg: countV > 0 ? sumV / countV : 0,
       totalCoveragePct: sumCov,
     };
-  }, [chronological]);
+  }, [chronological, hasCreditUnit]);
+
+  const formatMetricVal = (v: number) =>
+    hasCreditUnit ? formatCreditUnitRate(v, currency, fxRate) : formatUsageMoney(v, currency, fxRate, true);
 
   const cardStyle: React.CSSProperties = {
     backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
@@ -109,15 +129,19 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>最新稳态周额</span>
+          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            {hasCreditUnit ? "最新每 100 积分折算价" : "最新稳态周额"}
+          </span>
           <span data-testid="weekly-history-latest-budget" className="text-[20px] font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
-            {stats.latest > 0 ? `≈${formatUsageMoney(stats.latest, currency, fxRate, true)}` : "--"}
+            {stats.latest > 0 ? `≈${formatMetricVal(stats.latest)}` : "--"}
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>历史实测区间</span>
+          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            {hasCreditUnit ? "每 100 积分历史区间" : "历史实测区间"}
+          </span>
           <span className="text-[16px] font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
-            {stats.max > 0 ? `${formatUsageMoney(stats.min, currency, fxRate, true)} ~ ${formatUsageMoney(stats.max, currency, fxRate, true)}` : "--"}
+            {stats.max > 0 ? `${formatMetricVal(stats.min)} ~ ${formatMetricVal(stats.max)}` : "--"}
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
@@ -150,6 +174,7 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
 
       <WeeklyHistoryTrendChart
         chronological={chronological}
+        hasCreditUnit={hasCreditUnit}
         maxBudget={stats.max}
         avgBudget={stats.avg}
         currency={currency}
@@ -159,6 +184,7 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
 
       <WeeklyHistoryArchiveTable
         entries={entries}
+        hasCreditUnit={hasCreditUnit}
         accountEmail={accountEmail}
         currency={currency}
         fxRate={fxRate}

@@ -3,6 +3,8 @@ import { Layers, ReceiptText, Repeat, X } from "lucide-react";
 import { MoteSelect } from "@mote/core-design-system";
 import {
   cacheHitColor,
+  formatCredits,
+  formatCreditUnitRate,
   formatCycleShort,
   formatUsageDateTime,
   formatUsageMoney,
@@ -52,6 +54,41 @@ const PresetOptions: readonly { readonly id: UsageDatePreset; readonly label: st
   { id: "30d", label: "近 30 天" },
   { id: "all", label: "全部记录" },
 ];
+
+const OverviewCostCreditsLine: React.FC<{
+  readonly dashboard: UsageDashboardResult;
+  readonly preset: UsageDatePreset;
+  readonly currency: string;
+  readonly fxRate: number;
+}> = ({ dashboard, preset, currency, fxRate }) => {
+  if (dashboard.creditsTotal == null || dashboard.creditsTotal <= 0) return null;
+  const used = dashboard.creditsUsed ?? 0;
+  const total = dashboard.creditsTotal;
+  const isCycle = preset === "weeklyQuota";
+  const hasRangeCr = !isCycle && dashboard.rangeCreditsUsed != null;
+  const hasRate = dashboard.usdPer100Credits != null && dashboard.usdPer100Credits > 0;
+  return (
+    <div
+      data-testid="usage-kpi-credits-line"
+      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 text-[11.5px] leading-[1.35] tabular-nums"
+      style={{ borderTop: "1px dashed var(--usage-card-border, var(--mote-border))" }}
+    >
+      <span style={{ color: "var(--mote-text-secondary)" }}>
+        {hasRangeCr
+          ? `本期实扣 ${formatCredits(dashboard.rangeCreditsUsed)} 积分`
+          : `已耗 ${formatCredits(used)} / ${formatCredits(total)} 积分`}
+      </span>
+      <span
+        className="font-mono text-[11px] font-medium"
+        style={{
+          color: hasRate ? "var(--usage-primary, var(--mote-accent))" : "var(--mote-text-tertiary)",
+        }}
+      >
+        {hasRate ? `100 积分 ≈ ${formatCreditUnitRate(dashboard.usdPer100Credits, currency, fxRate)}` : "100 积分待校准"}
+      </span>
+    </div>
+  );
+};
 
 export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   dashboard,
@@ -392,6 +429,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
               </span>
             )}
           </div>
+          <OverviewCostCreditsLine dashboard={dashboard} preset={preset} currency={currency} fxRate={fxRate} />
           <UsageSparkline values={dashboard.series.map((p) => p.costUsd)} idSuffix="cost" />
         </div>
       </div>

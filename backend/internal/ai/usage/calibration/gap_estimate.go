@@ -18,11 +18,12 @@ type cleanSummaryMetrics struct {
 }
 
 type regimeShiftResult struct {
-	shiftKind      string
-	shiftPct       float64
-	baselineBefore float64
-	effHistCost    float64
-	effHistDelta   float64
+	shiftKind        string
+	shiftPct         float64
+	baselineBefore   float64
+	effHistCost      float64
+	effHistDelta     float64
+	isCreditUnitShift bool
 }
 
 type predictedBudgetResult struct {
@@ -43,10 +44,12 @@ func (c *QuotaCalibrator) computeEstimateLocked(
 	cur quotaCheckpoint, history []quotaCheckpoint, remoteGapLocked bool,
 	syncedOtherUsd float64, syncedDevCount int, allowWrite bool,
 ) (spi.BucketEstimate, bool, []GapSegment) {
-	prior := in.PriorBudgetUsd
-	if prior <= 0 {
-		prior = 50.0
+	basePrior := in.PriorBudgetUsd
+	if basePrior <= 0 {
+		basePrior = 50.0
 	}
+	sharedRate, hasSharedRate := c.lookupCreditRateLocked(in)
+	prior := effectiveCreditPrior(in, basePrior, sharedRate, hasSharedRate)
 	hist := c.aggregateHistoryCyclesLocked(scopedID, in.HistoryID, in.PricingMode, in.ResetTimeMs)
 	refBudget, hasEmpRef := c.resolveEmpiricalRefLocked(in, scopedID, hist, prior)
 
@@ -76,13 +79,14 @@ func (c *QuotaCalibrator) computeEstimateLocked(
 	clean := summarizeCleanSegments(cleanSegs, cur, in, delta, minEmpDelta, refBudget, syncedOtherUsd, hasFullStart, startedRemotely, &hasRemoteGap)
 	clean.hasCurClean = isCurrentCleanUsable(clean, minEmpDelta, hist.weightDelta)
 
-	shift := detectRegimeShift(clean, hist)
-	budget := c.resolvePredictedBudgetLocked(in, clean, hist, shift, prior, refBudget, hasFullStart, finePrec)
+	shift := detectRegimeShift(in, clean, hist)
+	budget := c.resolvePredictedBudgetLocked(in, clean, hist, shift, prior, refBudget, sharedRate, hasSharedRate, hasFullStart, finePrec)
 
 	predictedRounded := round2(budget.predicted)
 	estGapUsd, gapFrac, estTotalUsd := computeObservedGap(cur.ObservedCost+syncedOtherUsd, delta, predictedRounded, budget.source, &hasRemoteGap)
 
-	if allowWrite && clean.hasCurClean && (budget.confidence == "high" || budget.confidence == "medium") {
+	shouldPersist := clean.hasCurClean && (budget.confidence == "high" || budget.confidence == "medium" || canPersistCreditInitialSample(in, clean, hasRemoteGap))
+	if allowWrite && shouldPersist {
 		c.persistCalibrationResultLocked(in, scopedID, cycleStartMs, nowMs, cur, syncedOtherUsd, estGapUsd, hasRemoteGap, clean, shift, budget, predictedRounded)
 	}
 
@@ -178,28 +182,45 @@ func isCurrentCleanUsable(clean cleanSummaryMetrics, minEmpDelta, histWeightDelt
 	return histWeightDelta >= 0.05 && clean.delta >= 0.01
 }
 
-func detectRegimeShift(clean cleanSummaryMetrics, hist histAggregate) regimeShiftResult {
-	res := regimeShiftResult{
-		baselineBefore: hist.baselineUsd,
-		effHistCost:    hist.weightCost,
-		effHistDelta:   hist.weightDelta,
+func detectRegimeShift(in QuotaBucketInput, clean cleanSummaryMetrics, hist histAggregate) regimeShiftResult {
+	useCreditUnit := isCreditBucket(in) && hist.baselineUsdPer100 > 0
+	baseVal := hist.baselineUsd
+	olderBase := hist.olderBaseline
+	if useCreditUnit {
+		baseVal = hist.baselineUsdPer100
+		olderBase = hist.olderBaselineUsd100
 	}
-	if !clean.hasCurClean || hist.baselineUsd <= 0 || hist.weightDelta < 0.15 {
+	res := regimeShiftResult{
+		baselineBefore:    baseVal,
+		effHistCost:       hist.weightCost,
+		effHistDelta:      hist.weightDelta,
+		isCreditUnitShift: useCreditUnit,
+	}
+	if !clean.hasCurClean || baseVal <= 0 || hist.weightDelta < 0.15 {
 		return res
 	}
-	curImplied := clean.cost / clean.delta
-	relDiff := (curImplied - hist.baselineUsd) / hist.baselineUsd
+	curMetric := clean.cost / clean.delta
+	if useCreditUnit {
+		curMetric = computeUsdPer100(curMetric, in.CreditsTotal)
+	}
+	relDiff := (curMetric - baseVal) / baseVal
 	singleShift := clean.delta >= singleCycleShiftDeltaMin && clean.reqs >= singleCycleShiftReqsMin && math.Abs(relDiff) > singleCycleShiftRatio
 	twoCycleShift := false
 	if !singleShift && clean.delta >= twoCycleShiftDeltaMin && clean.reqs >= twoCycleShiftReqsMin &&
-		hist.latestPrev != nil && hist.latestPrev.CleanDeltaFrac >= twoCycleShiftDeltaMin && hist.olderBaseline > 0 {
-		prevRel := (hist.latestPrev.ImpliedBudgetUsd - hist.olderBaseline) / hist.olderBaseline
-		curVsOld := (curImplied - hist.olderBaseline) / hist.olderBaseline
-		if math.Abs(prevRel) > twoCycleShiftRatio && math.Abs(curVsOld) > twoCycleShiftRatio &&
-			((prevRel > 0 && curVsOld > 0) || (prevRel < 0 && curVsOld < 0)) {
-			twoCycleShift = true
-			res.baselineBefore = hist.olderBaseline
-			relDiff = curVsOld
+		hist.latestPrev != nil && hist.latestPrev.CleanDeltaFrac >= twoCycleShiftDeltaMin && olderBase > 0 {
+		prevMetric := hist.latestPrev.ImpliedBudgetUsd
+		if useCreditUnit {
+			prevMetric = hist.latestPrev.UsdPer100Credits
+		}
+		if prevMetric > 0 {
+			prevRel := (prevMetric - olderBase) / olderBase
+			curVsOld := (curMetric - olderBase) / olderBase
+			if math.Abs(prevRel) > twoCycleShiftRatio && math.Abs(curVsOld) > twoCycleShiftRatio &&
+				((prevRel > 0 && curVsOld > 0) || (prevRel < 0 && curVsOld < 0)) {
+				twoCycleShift = true
+				res.baselineBefore = olderBase
+				relDiff = curVsOld
+			}
 		}
 	}
 	if singleShift || twoCycleShift {
@@ -221,6 +242,8 @@ func (c *QuotaCalibrator) resolvePredictedBudgetLocked(
 	hist histAggregate,
 	shift regimeShiftResult,
 	prior, refBudget float64,
+	sharedRate calibratedCreditRate,
+	hasSharedRate bool,
 	hasFullStart, finePrec bool,
 ) predictedBudgetResult {
 	res := predictedBudgetResult{
@@ -238,13 +261,15 @@ func (c *QuotaCalibrator) resolvePredictedBudgetLocked(
 		res.totalEmpReqs += clean.reqs
 		res.cycleCount++
 	}
-	loSanity, hiSanity := prior*sanityMinFactor, prior*sanityMaxFactor
-	if res.totalEmpDelta >= 0.25 && res.totalEmpReqs >= 15 {
-		loSanity, hiSanity = prior*strongSanityMinFactor, prior*strongSanityMaxFactor
-	}
+	loSanity, hiSanity := creditSanityBounds(in, prior, res.totalEmpDelta, res.totalEmpReqs)
 
 	if clean.hasCurClean {
 		rawEmp := res.totalEmpCost / res.totalEmpDelta
+		if isCreditBucket(in) && shift.effHistDelta >= 0.03 && hist.baselineUsdPer100 > 0 {
+			// 多周期积分账号按当前总积分将历史每百积分单价折算到本周期量纲后再与本周期实测混合
+			histScaled := creditScaledBudget(hist.baselineUsdPer100, in.CreditsTotal)
+			rawEmp = (clean.cost + histScaled*shift.effHistDelta) / (clean.delta + shift.effHistDelta)
+		}
 		estUsd := rawEmp
 		if shift.effHistDelta < 0.03 {
 			k0 := coarseShrinkageK
@@ -260,7 +285,16 @@ func (c *QuotaCalibrator) resolvePredictedBudgetLocked(
 		res.confidence = classifyCalibratedConfidence(clean.usedWholeFallback, hasFullStart, hist.cycleCount, res.totalEmpDelta, res.totalEmpReqs)
 		return res
 	}
-	if hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
+	if isCreditBucket(in) && hist.baselineUsdPer100 > 0 && hist.weightDelta >= 0.03 {
+		scaled := creditScaledBudget(hist.baselineUsdPer100, in.CreditsTotal)
+		if scaled > 0 {
+			res.predicted = math.Max(loSanity, math.Min(hiSanity, scaled))
+			res.source = "ewma"
+			res.confidence = classifyEWMAConfidence(hist.weightDelta)
+			return res
+		}
+	}
+	if !isCreditBucket(in) && hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
 		res.predicted = math.Max(loSanity, math.Min(hiSanity, hist.baselineUsd))
 		res.source = "ewma"
 		res.confidence = classifyEWMAConfidence(hist.weightDelta)
@@ -273,11 +307,21 @@ func (c *QuotaCalibrator) resolvePredictedBudgetLocked(
 		res.ratioHintSrc = spi.NonEmptyOr(in.CrossCheckSource, "pair_ratio")
 		return res
 	}
-	if tmem, ok := c.lookupTierMemoryLocked(scopedTierPoolKey(in), in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
-		res.predicted = math.Max(loSanity, math.Min(hiSanity, tmem.BudgetUsd))
-		res.source = "tier_pool"
-		res.confidence = "medium"
-		res.tierPoolSource = true
+	if isCreditBucket(in) && hasSharedRate && sharedRate.UsdPer100Credits > 0 {
+		if scaled := creditScaledBudget(sharedRate.UsdPer100Credits, in.CreditsTotal); scaled > 0 {
+			res.predicted = math.Max(loSanity, math.Min(hiSanity, scaled))
+			res.source = "credit_rate"
+			res.confidence = spi.NonEmptyOr(sharedRate.Confidence, "medium")
+			return res
+		}
+	}
+	if !isCreditBucket(in) {
+		if tmem, ok := c.lookupTierMemoryLocked(scopedTierPoolKey(in), in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
+			res.predicted = math.Max(loSanity, math.Min(hiSanity, tmem.BudgetUsd))
+			res.source = "tier_pool"
+			res.confidence = "medium"
+			res.tierPoolSource = true
+		}
 	}
 	return res
 }
@@ -335,10 +379,20 @@ func (c *QuotaCalibrator) persistCalibrationResultLocked(
 	predictedRounded float64,
 ) {
 	curImplied := round2(clean.cost / clean.delta)
+	var cleanDeltaCr, curUsdPer100, finalUsdPer100 float64
+	if isCreditBucket(in) {
+		cleanDeltaCr = round2(clean.delta * in.CreditsTotal)
+		curUsdPer100 = computeUsdPer100(curImplied, in.CreditsTotal)
+		finalUsdPer100 = computeUsdPer100(predictedRounded, in.CreditsTotal)
+	}
 	if in.ResetTimeMs > 0 {
 		recShiftPct := shift.shiftPct
 		if shift.shiftKind == "" && shift.baselineBefore > 0 {
-			recShiftPct = math.Round((curImplied-shift.baselineBefore)/shift.baselineBefore*1000) / 10
+			cmpVal := curImplied
+			if shift.isCreditUnitShift && curUsdPer100 > 0 {
+				cmpVal = curUsdPer100
+			}
+			recShiftPct = math.Round((cmpVal-shift.baselineBefore)/shift.baselineBefore*1000) / 10
 		}
 		c.upsertCycleLedgerDirectLocked(scopedID, cycleLedgerRecord{
 			HistoryID: scopedID, Platform: strings.ToLower(strings.TrimSpace(in.Platform)),
@@ -352,17 +406,20 @@ func (c *QuotaCalibrator) persistCalibrationResultLocked(
 			BaselineBeforeUsd: round2(shift.baselineBefore), ShiftKind: shift.shiftKind, ShiftPct: recShiftPct,
 			Confidence: budget.confidence, HasRemoteGap: hasRemoteGap,
 			ObservedLocalUsd: round2(cur.ObservedCost), SyncedOtherUsd: round2(syncedOtherUsd),
-			EstimatedGapUsd: estGapUsd, UpdatedAt: nowMs,
+			EstimatedGapUsd: estGapUsd, CreditsUsed: round2(in.CreditsUsed), CreditsTotal: round2(in.CreditsTotal),
+			CleanDeltaCredits: cleanDeltaCr, UsdPer100Credits: finalUsdPer100, UpdatedAt: nowMs,
 		})
 	}
 	c.memories[scopedID] = calibratedMemory{
-		BudgetUsd: predictedRounded, UpdatedAt: nowMs, Confidence: budget.confidence,
+		BudgetUsd: predictedRounded, UsdPer100Credits: finalUsdPer100, UpdatedAt: nowMs, Confidence: budget.confidence,
 		SampleWeight: round4(math.Min(6.0, budget.totalEmpDelta)), CleanCostUsd: round2(budget.totalEmpCost),
-		CleanDeltaFrac: round4(budget.totalEmpDelta), CleanRequests: budget.totalEmpReqs,
+		CleanDeltaFrac: round4(budget.totalEmpDelta), CleanDeltaCredits: cleanDeltaCr, CleanRequests: budget.totalEmpReqs,
 		CycleCount: max(1, budget.cycleCount), Tier: normalizeTierTag(in.Tier),
 		PricingMode: normalizePricingTag(in.PricingMode), AccountKey: strings.ToLower(strings.TrimSpace(in.AccountKey)),
 	}
-	if tk := scopedTierPoolKey(in); tk != "" && c.tierMemories != nil {
+	if isCreditBucket(in) && curUsdPer100 > 0 && cleanDeltaCr > 0 {
+		c.updateCreditRateMemoryLocked(in, curUsdPer100, cleanDeltaCr, clean.cost, clean.reqs, budget.confidence, nowMs)
+	} else if tk := scopedTierPoolKey(in); tk != "" && c.tierMemories != nil {
 		c.updateTierPoolMemoryLocked(tk, predictedRounded, clean.delta, clean.reqs, budget.confidence, normalizeTierTag(in.Tier), normalizePricingTag(in.PricingMode), nowMs)
 	}
 	if (shift.shiftKind == "shrink" || shift.shiftKind == "expand") && !strings.EqualFold(in.Period, "5h") && in.ResetTimeMs > 0 {
@@ -370,15 +427,21 @@ func (c *QuotaCalibrator) persistCalibrationResultLocked(
 		if shift.shiftKind == "expand" {
 			actionText = "扩容"
 		}
+		unitKind, baseBefore, newVal := "", round2(shift.baselineBefore), curImplied
+		evidence := fmt.Sprintf("同套餐实测疑似%s（纯净覆盖 %.1f%% · %d 次请求）", actionText, clean.delta*100.0, clean.reqs)
+		if shift.isCreditUnitShift && curUsdPer100 > 0 {
+			unitKind, baseBefore, newVal = "per_100_credits", round4(shift.baselineBefore), round4(curUsdPer100)
+			evidence = fmt.Sprintf("每 100 积分等效价值实测疑似%s（实耗 %.1f 积分 · %d 次请求）", actionText, cleanDeltaCr, clean.reqs)
+		}
 		c.upsertOfficialShiftLocked(spi.OfficialQuotaShiftEvent{
 			ID: fmt.Sprintf("shift|%s|%d", scopedID, in.ResetTimeMs),
 			Platform: strings.ToLower(strings.TrimSpace(in.Platform)), AccountKey: strings.ToLower(strings.TrimSpace(in.AccountKey)),
 			BucketKey: in.BucketKey, PoolKey: in.PoolKey, Label: in.Label,
 			Tier: normalizeTierTag(in.Tier), PricingMode: normalizePricingTag(in.PricingMode),
 			CycleStartMs: cycleStartMs, ResetTimeMs: in.ResetTimeMs, DetectedAtMs: nowMs,
-			Kind: shift.shiftKind, BaselineBeforeUsd: round2(shift.baselineBefore), NewBudgetUsd: curImplied,
+			Kind: shift.shiftKind, UnitKind: unitKind, BaselineBeforeUsd: baseBefore, NewBudgetUsd: newVal,
 			ShiftPct: shift.shiftPct, CleanDeltaFrac: round4(clean.delta), CleanRequests: clean.reqs,
-			Evidence: fmt.Sprintf("同套餐实测疑似%s（纯净覆盖 %.1f%% · %d 次请求）", actionText, clean.delta*100.0, clean.reqs),
+			Evidence: evidence,
 		})
 	}
 }
@@ -402,7 +465,7 @@ func buildBucketEstimateResult(
 		v := math.Round(remRatio*1000) / 10
 		expectedPace = &v
 	}
-	return spi.BucketEstimate{
+	out := spi.BucketEstimate{
 		BucketKey: in.BucketKey, PoolKey: in.PoolKey, Period: in.Period, Label: in.Label,
 		RemainingFraction: frac, CycleStartMs: cycleStartMs, ResetTimeMs: in.ResetTimeMs,
 		PredictedTotalUsd: predictedRounded, RemainingUsd: round2(predictedRounded * frac),
@@ -416,4 +479,18 @@ func buildBucketEstimateResult(
 		Source: budget.source, TierPoolSource: budget.tierPoolSource,
 		HasRemoteGap: hasRemoteGap, ExpectedPacePct: expectedPace,
 	}
+	if isCreditBucket(in) {
+		u, tot := round2(in.CreditsUsed), round2(in.CreditsTotal)
+		out.CreditsUsed, out.CreditsTotal = &u, &tot
+		if clean.delta > 0 {
+			out.CleanDeltaCredits = round2(clean.delta * in.CreditsTotal)
+		}
+		if budget.source != "prior" && predictedRounded > 0 {
+			if rate := computeUsdPer100(predictedRounded, in.CreditsTotal); rate > 0 {
+				out.UsdPer100Credits = &rate
+				out.CreditRateSource = budget.source
+			}
+		}
+	}
+	return out
 }

@@ -44,6 +44,8 @@ type QuotaBucketInput struct {
 	Period              string
 	Label               string
 	RemainingFraction   float64
+	CreditsUsed         float64
+	CreditsTotal        float64
 	ResetTimeMs         int64
 	WindowMs            int64
 	PriorBudgetUsd      float64
@@ -57,6 +59,8 @@ type QuotaBucketInput struct {
 type quotaCheckpoint struct {
 	AtMs             int64   `json:"atMs"`
 	Fraction         float64 `json:"fraction"`
+	CreditsUsed      float64 `json:"creditsUsed,omitempty"`
+	CreditsTotal     float64 `json:"creditsTotal,omitempty"`
 	ObservedCost     float64 `json:"observedCost"`
 	ObservedTokens   int64   `json:"observedTokens"`
 	ObservedRequests int     `json:"observedRequests"`
@@ -73,17 +77,19 @@ type quotaSample struct {
 }
 
 type calibratedMemory struct {
-	BudgetUsd      float64 `json:"budgetUsd"`
-	UpdatedAt      int64   `json:"updatedAt"`
-	Confidence     string  `json:"confidence"`
-	SampleWeight   float64 `json:"sampleWeight,omitempty"`
-	CleanCostUsd   float64 `json:"cleanCostUsd,omitempty"`
-	CleanDeltaFrac float64 `json:"cleanDeltaFraction,omitempty"`
-	CleanRequests  int     `json:"cleanRequests,omitempty"`
-	CycleCount     int     `json:"cycleCount,omitempty"`
-	Tier           string  `json:"tier,omitempty"`
-	PricingMode    string  `json:"pricingMode,omitempty"`
-	AccountKey     string  `json:"accountKey,omitempty"`
+	BudgetUsd         float64 `json:"budgetUsd"`
+	UsdPer100Credits  float64 `json:"usdPer100Credits,omitempty"`
+	UpdatedAt         int64   `json:"updatedAt"`
+	Confidence        string  `json:"confidence"`
+	SampleWeight      float64 `json:"sampleWeight,omitempty"`
+	CleanCostUsd      float64 `json:"cleanCostUsd,omitempty"`
+	CleanDeltaFrac    float64 `json:"cleanDeltaFraction,omitempty"`
+	CleanDeltaCredits float64 `json:"cleanDeltaCredits,omitempty"`
+	CleanRequests     int     `json:"cleanRequests,omitempty"`
+	CycleCount        int     `json:"cycleCount,omitempty"`
+	Tier              string  `json:"tier,omitempty"`
+	PricingMode       string  `json:"pricingMode,omitempty"`
+	AccountKey        string  `json:"accountKey,omitempty"`
 }
 
 type calibratedRatio struct {
@@ -118,6 +124,10 @@ type cycleLedgerRecord struct {
 	ObservedLocalUsd  float64 `json:"observedLocalUsd,omitempty"`
 	SyncedOtherUsd    float64 `json:"syncedOtherUsd,omitempty"`
 	EstimatedGapUsd   float64 `json:"estimatedGapUsd,omitempty"`
+	CreditsUsed       float64 `json:"creditsUsed,omitempty"`
+	CreditsTotal      float64 `json:"creditsTotal,omitempty"`
+	CleanDeltaCredits float64 `json:"cleanDeltaCredits,omitempty"`
+	UsdPer100Credits  float64 `json:"usdPer100Credits,omitempty"`
 	UpdatedAt         int64   `json:"updatedAt"`
 }
 
@@ -127,6 +137,7 @@ type calibratorDisk struct {
 	Samples        []quotaSample                             `json:"samples"`
 	Memories       map[string]calibratedMemory               `json:"memories"`
 	TierMemories   map[string]calibratedMemory               `json:"tierMemories,omitempty"`
+	CreditRates    map[string]calibratedCreditRate           `json:"creditRates,omitempty"`
 	PairRatios     map[string]calibratedRatio                `json:"pairRatios,omitempty"`
 	CycleLedger    map[string][]cycleLedgerRecord            `json:"cycleLedger,omitempty"`
 	DeviceLedgers  map[string]spi.PortableDeviceCycleSummary `json:"deviceLedgers,omitempty"`
@@ -142,6 +153,7 @@ type QuotaCalibrator struct {
 	samples         []quotaSample
 	memories        map[string]calibratedMemory
 	tierMemories    map[string]calibratedMemory
+	creditRates     map[string]calibratedCreditRate
 	pairRatios      map[string]calibratedRatio
 	cycleLedger     map[string][]cycleLedgerRecord
 	deviceLedgers   map[string]spi.PortableDeviceCycleSummary
@@ -165,6 +177,7 @@ func NewQuotaCalibrator(cacheDir string) *QuotaCalibrator {
 		localDeviceName: hostName,
 		memories:        make(map[string]calibratedMemory),
 		tierMemories:    make(map[string]calibratedMemory),
+		creditRates:     make(map[string]calibratedCreditRate),
 		pairRatios:      make(map[string]calibratedRatio),
 		cycleLedger:     make(map[string][]cycleLedgerRecord),
 		deviceLedgers:   make(map[string]spi.PortableDeviceCycleSummary),
@@ -218,6 +231,9 @@ func (c *QuotaCalibrator) load() {
 		}
 		if d.TierMemories != nil {
 			c.tierMemories = d.TierMemories
+		}
+		if d.CreditRates != nil {
+			c.creditRates = d.CreditRates
 		}
 		if d.PairRatios != nil {
 			c.pairRatios = d.PairRatios
@@ -276,6 +292,7 @@ func (c *QuotaCalibrator) saveLocked() {
 		Samples:        c.samples,
 		Memories:       c.memories,
 		TierMemories:   c.tierMemories,
+		CreditRates:    c.creditRates,
 		PairRatios:     c.pairRatios,
 		CycleLedger:    c.cycleLedger,
 		DeviceLedgers:  c.deviceLedgers,
@@ -317,6 +334,7 @@ func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCos
 	}
 	cp := quotaCheckpoint{
 		AtMs: nowMs, Fraction: clamp01(in.RemainingFraction),
+		CreditsUsed: round2(in.CreditsUsed), CreditsTotal: round2(in.CreditsTotal),
 		ObservedCost: obsCost, ObservedTokens: obsTokens,
 		ObservedRequests: obsReqs, UnpricedRequests: unpriced,
 	}
@@ -386,6 +404,7 @@ func (c *QuotaCalibrator) ReevaluateCycleCheckpoints(
 	curCost, curTok, curReqs, curUnp := measureFn(cycleStart, nowMs)
 	curCP := quotaCheckpoint{
 		AtMs: nowMs, Fraction: clamp01(in.RemainingFraction),
+		CreditsUsed: round2(in.CreditsUsed), CreditsTotal: round2(in.CreditsTotal),
 		ObservedCost: curCost, ObservedTokens: curTok,
 		ObservedRequests: curReqs, UnpricedRequests: curUnp,
 	}
@@ -504,6 +523,7 @@ func (c *QuotaCalibrator) EstimateOnly(in QuotaBucketInput, obsCost float64, obs
 	}
 	cp := quotaCheckpoint{
 		AtMs: nowMs, Fraction: clamp01(in.RemainingFraction),
+		CreditsUsed: round2(in.CreditsUsed), CreditsTotal: round2(in.CreditsTotal),
 		ObservedCost: obsCost, ObservedTokens: obsTokens,
 		ObservedRequests: obsReqs, UnpricedRequests: unpriced,
 	}

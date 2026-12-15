@@ -27,6 +27,7 @@ type Plugin struct {
 
 	scanner    *qoderUsageScanner
 	calibrator *usage.QuotaCalibrator
+	ledger     *usage.CreditsLedger
 }
 
 var (
@@ -58,6 +59,7 @@ func (p *Plugin) Init(svc spi.RuntimeServices) {
 	}
 	p.scanner = newQoderUsageScanner(cacheDir)
 	p.calibrator = usage.NewQuotaCalibrator(cacheDir)
+	p.ledger = usage.NewCreditsLedger(cacheDir)
 }
 
 func (p *Plugin) Contract() contract.FeatureContract {

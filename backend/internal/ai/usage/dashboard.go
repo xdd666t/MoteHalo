@@ -34,6 +34,7 @@ func (e *Engine) GetSummaries(ctx context.Context, platformID string, forceScan 
 		return buildAccountUsageSummary(ctx, uc, a, scan, rates, pricingMode, prefs, keyResolver, nowMs)
 	}
 	summaries := collectAccountSummaries(accs, buildOne)
+	repropagateSeededCreditSummaries(accs, summaries, buildOne)
 	return spi.UsageSummariesResponse{
 		Platform:     plat,
 		UpdatedAtMs:  nowMs,
@@ -154,6 +155,25 @@ func collectAccountSummaries(accs []spi.StoredAccount, buildOne func(spi.StoredA
 	return summaries
 }
 
+func repropagateSeededCreditSummaries(accs []spi.StoredAccount, summaries map[string]spi.AccountUsageSummary, buildOne func(spi.StoredAccount) spi.AccountUsageSummary) {
+	hasRate := false
+	for _, s := range summaries {
+		if s.UsdPer100Credits != nil && *s.UsdPer100Credits > 0 {
+			hasRate = true
+			break
+		}
+	}
+	if !hasRate {
+		return
+	}
+	for _, a := range accs {
+		s := summaries[a.ID]
+		if s.CreditsTotal != nil && *s.CreditsTotal > 0 && s.PredictionSource == "prior" {
+			summaries[a.ID] = buildOne(a)
+		}
+	}
+}
+
 // GetDashboard 构建单平台用量总览仪表盘（趋势、热力图、模型性能、缓存异常、配额桶与积分流水）。
 func (e *Engine) GetDashboard(ctx context.Context, q spi.UsageDashboardQuery) (spi.UsageDashboardResult, error) {
 	plat := strings.ToLower(strings.TrimSpace(q.Platform))
@@ -184,7 +204,7 @@ func (e *Engine) GetDashboard(ctx context.Context, q spi.UsageDashboardQuery) (s
 
 	metrics := ComputeDashboardMetricsWith(selected, win, rates, pricingMode, resolvePricingKeyFn(plug))
 	res := assembleDashboardResult(ctx, e.FX, uc, plat, gs, pricingMode, q, scan, win, activeKey, selectedAcc, availAccounts, len(selected), metrics, nowMs)
-	attachDashboardAccountContext(ctx, plug, uc, &res, selectedAcc, activeKey, presetNorm, accByKey, scan.events, rates, pricingMode, nowMs)
+	attachDashboardAccountContext(ctx, plug, uc, &res, selectedAcc, activeKey, presetNorm, accByKey, scan.events, selected, rates, pricingMode, nowMs)
 	return res, nil
 }
 
@@ -326,6 +346,7 @@ func attachDashboardAccountContext(
 	selectedAcc, activeKey, presetNorm string,
 	accByKey map[string]spi.StoredAccount,
 	events []spi.UsageEvent,
+	selectedEvents []spi.UsageEvent,
 	rates []spi.PricingRate,
 	pricingMode string,
 	nowMs int64,
@@ -339,6 +360,8 @@ func attachDashboardAccountContext(
 		res.BucketEstimates = sum.Buckets
 		res.CreditsUsed = sum.CreditsUsed
 		res.CreditsTotal = sum.CreditsTotal
+		res.UsdPer100Credits = sum.UsdPer100Credits
+		res.CreditRateSource = sum.CreditRateSource
 		res.DailyBurnCredits = sum.DailyBurnCredits
 		res.EstDaysLeft = sum.EstDaysLeft
 		if selectedAcc != "all" && (presetNorm == "" || presetNorm == "weeklyQuota") && (sum.EstimatedGapCostUsd > 0 || sum.SyncedOtherCostUsd > 0) {
@@ -354,9 +377,80 @@ func attachDashboardAccountContext(
 			res.EstimatedTotalCostUsd = &totVal
 		}
 	}
+	if selectedAcc == "all" && len(accByKey) > 1 {
+		aggregateAllAccountCredits(ctx, uc, res, accByKey, events, rates, pricingMode, nowMs)
+	}
+	attachDashboardRangeCredits(res, presetNorm, selectedEvents)
 	if cc := spi.ResolveCapabilities(plug).Usage.Calibration; cc != nil {
 		hist := cc.GetWeeklyBudgetHistory(selectedAcc)
 		res.WeeklyHistory = hist.Entries
 		res.OfficialShifts = hist.OfficialShifts
+	}
+}
+
+func aggregateAllAccountCredits(
+	ctx context.Context,
+	uc spi.UsageCapable,
+	res *spi.UsageDashboardResult,
+	accByKey map[string]spi.StoredAccount,
+	events []spi.UsageEvent,
+	rates []spi.PricingRate,
+	pricingMode string,
+	nowMs int64,
+) {
+	var usedSum, totSum float64
+	hasCredits := false
+	for _, acc := range accByKey {
+		s := uc.BuildAccountUsageSummary(ctx, acc, events, rates, pricingMode, nowMs)
+		if s.CreditsTotal != nil && *s.CreditsTotal > 0 {
+			hasCredits = true
+			totSum += *s.CreditsTotal
+			if s.CreditsUsed != nil {
+				usedSum += *s.CreditsUsed
+			}
+		}
+		if res.UsdPer100Credits == nil && s.UsdPer100Credits != nil && *s.UsdPer100Credits > 0 {
+			v := *s.UsdPer100Credits
+			res.UsdPer100Credits = &v
+			res.CreditRateSource = s.CreditRateSource
+		}
+	}
+	if hasCredits {
+		u, t := round2(usedSum), round2(totSum)
+		res.CreditsUsed, res.CreditsTotal = &u, &t
+	}
+}
+
+func attachDashboardRangeCredits(res *spi.UsageDashboardResult, presetNorm string, selectedEvents []spi.UsageEvent) {
+	if presetNorm == "" || presetNorm == "weeklyQuota" {
+		return
+	}
+	var evCr float64
+	hasEvCr := false
+	for _, ev := range selectedEvents {
+		if ev.Credits != nil && *ev.Credits > 0 {
+			evCr += *ev.Credits
+			hasEvCr = true
+		}
+	}
+	if hasEvCr {
+		v := round2(evCr)
+		res.RangeCreditsUsed = &v
+		return
+	}
+	var ledgerCr float64
+	inRange, hasDelta := 0, false
+	for _, e := range res.CreditsLedger {
+		if e.TimestampMs >= res.RangeStartMs && e.TimestampMs <= res.RangeEndMs {
+			inRange++
+			if e.DeltaCredits > 0 {
+				ledgerCr += e.DeltaCredits
+				hasDelta = true
+			}
+		}
+	}
+	if hasDelta || inRange >= 2 {
+		v := round2(ledgerCr)
+		res.RangeCreditsUsed = &v
 	}
 }

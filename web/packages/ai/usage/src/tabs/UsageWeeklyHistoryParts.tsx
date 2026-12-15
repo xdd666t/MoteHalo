@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { AlertTriangle, CalendarRange, TrendingDown, TrendingUp } from "lucide-react";
 import { MoteBadge } from "@mote/core-design-system";
 import {
+  formatCredits,
+  formatCreditUnitRate,
   formatCycleShort,
   formatUsageDateTime,
   formatUsageMoney,
@@ -78,8 +80,16 @@ export const WeeklyHistoryShiftsSection: React.FC<{
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-[12.5px] tabular-nums">
               <span style={{ color: "var(--mote-text-primary)" }}>
-                基线 {formatUsageMoney(sh.baselineBeforeUsd, currency, fxRate, true)} → 实测{" "}
-                <strong>{formatUsageMoney(sh.newBudgetUsd, currency, fxRate, true)}</strong>
+                基线{" "}
+                {sh.unitKind === "per_100_credits"
+                  ? formatCreditUnitRate(sh.baselineBeforeUsd, currency, fxRate)
+                  : formatUsageMoney(sh.baselineBeforeUsd, currency, fxRate, true)}{" "}
+                → 实测{" "}
+                <strong>
+                  {sh.unitKind === "per_100_credits"
+                    ? `${formatCreditUnitRate(sh.newBudgetUsd, currency, fxRate)} / 100 积分`
+                    : formatUsageMoney(sh.newBudgetUsd, currency, fxRate, true)}
+                </strong>
               </span>
               <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
                 {formatUsageDateTime(sh.detectedAtMs, false)}
@@ -98,12 +108,13 @@ export const WeeklyHistoryShiftsSection: React.FC<{
 
 export const WeeklyHistoryTrendChart: React.FC<{
   readonly chronological: readonly WeeklyBudgetHistoryEntry[];
+  readonly hasCreditUnit?: boolean;
   readonly maxBudget: number;
   readonly avgBudget: number;
   readonly currency: string;
   readonly fxRate: number;
   readonly cardStyle: React.CSSProperties;
-}> = ({ chronological, maxBudget, avgBudget, currency, fxRate, cardStyle }) => {
+}> = ({ chronological, hasCreditUnit = false, maxBudget, avgBudget, currency, fxRate, cardStyle }) => {
   // @ephemeral-state: 悬停高亮走势图节点的瞬态 UI 指针态
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const chartPoints = chronological.slice(-24);
@@ -115,12 +126,19 @@ export const WeeklyHistoryTrendChart: React.FC<{
   const padB = 30;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
-  const yMax = Math.max(10, maxBudget * 1.18);
+  const yMax = Math.max(hasCreditUnit ? 0.5 : 10, maxBudget * 1.18);
+
+  const fmtVal = (v: number) =>
+    hasCreditUnit ? formatCreditUnitRate(v, currency, fxRate) : formatUsageMoney(v, currency, fxRate, true);
 
   const coords = chartPoints.map((e, i) => {
-    const val = e.impliedBudgetUsd > 0 ? e.impliedBudgetUsd : e.finalBudgetUsd;
+    const val = hasCreditUnit
+      ? (e.usdPer100Credits ?? 0)
+      : e.impliedBudgetUsd > 0
+        ? e.impliedBudgetUsd
+        : e.finalBudgetUsd;
     const x = chartPoints.length === 1 ? padL + plotW / 2 : padL + (i / (chartPoints.length - 1)) * plotW;
-    const y = padT + plotH - (val / Math.max(1, yMax)) * plotH;
+    const y = padT + plotH - (val / Math.max(0.01, yMax)) * plotH;
     return { entry: e, val, x, y };
   });
 
@@ -129,7 +147,7 @@ export const WeeklyHistoryTrendChart: React.FC<{
     coords.length > 0
       ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`
       : "";
-  const baselineY = avgBudget > 0 ? padT + plotH - (avgBudget / Math.max(1, yMax)) * plotH : null;
+  const baselineY = avgBudget > 0 ? padT + plotH - (avgBudget / Math.max(0.01, yMax)) * plotH : null;
   const activeHover = hoveredIdx != null ? coords[hoveredIdx] ?? null : null;
 
   return (
@@ -138,19 +156,22 @@ export const WeeklyHistoryTrendChart: React.FC<{
         <div className="flex items-center gap-2">
           <CalendarRange size={14} style={{ color: "var(--usage-primary, var(--mote-accent))" }} />
           <span className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
-            各周期实测周总额走势
+            {hasCreditUnit ? "各周期每 100 积分等效价值走势" : "各周期实测周总额走势"}
           </span>
         </div>
         {activeHover ? (
           <span className="font-mono text-[12px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
             {formatShortMonthDay(activeHover.entry.cycleStartMs)}–{formatShortMonthDay(activeHover.entry.resetTimeMs)} ·{" "}
-            实测 <strong>{formatUsageMoney(activeHover.val, currency, fxRate, true)}</strong> · 覆盖{" "}
-            {(activeHover.entry.cleanDeltaFraction * 100).toFixed(1)}%
+            {hasCreditUnit ? "100 积分 ≈ " : "实测 "}
+            <strong>{fmtVal(activeHover.val)}</strong> ·{" "}
+            {hasCreditUnit && (activeHover.entry.cleanDeltaCredits ?? 0) > 0
+              ? `实耗 ${formatCredits(activeHover.entry.cleanDeltaCredits)} 积分`
+              : `覆盖 ${(activeHover.entry.cleanDeltaFraction * 100).toFixed(1)}%`}
             {activeHover.entry.shiftKind === "shrink" ? " · 疑似缩水" : activeHover.entry.shiftKind === "expand" ? " · 疑似扩容" : ""}
           </span>
         ) : (
           <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            虚线为历史均值参考；红/绿高亮点表示该周触发了官方疑似变动
+            虚线为历史均值参考；红/绿高亮点表示该周期触发了官方疑似变动
           </span>
         )}
       </div>
@@ -177,7 +198,7 @@ export const WeeklyHistoryTrendChart: React.FC<{
                 <g key={ratio}>
                   <line x1={padL} y1={y} x2={svgW - padR} y2={y} stroke="var(--usage-card-border, var(--mote-border))" strokeDasharray={ratio === 0 ? undefined : "3 3"} />
                   <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10.5" fill="var(--mote-text-tertiary)">
-                    {formatUsageMoney(yMax * ratio, currency, fxRate, true)}
+                    {ratio === 0 ? fmtVal(0) : fmtVal(yMax * ratio)}
                   </text>
                 </g>
               );
@@ -213,12 +234,13 @@ export const WeeklyHistoryTrendChart: React.FC<{
 
 export const WeeklyHistoryArchiveTable: React.FC<{
   readonly entries: readonly WeeklyBudgetHistoryEntry[];
+  readonly hasCreditUnit?: boolean;
   readonly accountEmail: string;
   readonly currency: string;
   readonly fxRate: number;
   readonly privacyMode: boolean;
   readonly cardStyle: React.CSSProperties;
-}> = ({ entries, accountEmail, currency, fxRate, privacyMode, cardStyle }) => (
+}> = ({ entries, hasCreditUnit = false, accountEmail, currency, fxRate, privacyMode, cardStyle }) => (
   <section className="overflow-hidden rounded-[14px]" style={cardStyle}>
     <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--usage-card-border, var(--mote-border))" }}>
       <h3 className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>周期实测归档明细</h3>
@@ -234,7 +256,9 @@ export const WeeklyHistoryArchiveTable: React.FC<{
               <th className="px-4 font-normal">周期窗口</th>
               {accountEmail === "all" && <th className="px-3 font-normal">账号</th>}
               <th className="px-3 font-normal">套餐 / 口径</th>
-              <th className="px-3 text-right font-normal">实测周总额</th>
+              {hasCreditUnit && <th className="px-3 text-right font-normal">100 积分折算价</th>}
+              {hasCreditUnit && <th className="px-3 text-right font-normal">实耗积分</th>}
+              <th className="px-3 text-right font-normal">{hasCreditUnit ? "周期总折算" : "实测周总额"}</th>
               <th className="px-3 text-right font-normal">纯净样本覆盖</th>
               <th className="px-3 text-right font-normal">本机 / 他机 / 断档</th>
               <th className="px-4 text-right font-normal">对比基线</th>
@@ -261,6 +285,22 @@ export const WeeklyHistoryArchiveTable: React.FC<{
                       {row.pricingMode === "promo" && <MoteBadge tone="accent">促销价</MoteBadge>}
                     </div>
                   </td>
+                  {hasCreditUnit && (
+                    <td className="px-3 text-right font-semibold" style={{ color: "var(--usage-primary, var(--mote-accent))" }}>
+                      {(row.usdPer100Credits ?? 0) > 0
+                        ? `≈${formatCreditUnitRate(row.usdPer100Credits, currency, fxRate)}`
+                        : "--"}
+                    </td>
+                  )}
+                  {hasCreditUnit && (
+                    <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                      {(row.cleanDeltaCredits ?? 0) > 0
+                        ? `${formatCredits(row.cleanDeltaCredits)}`
+                        : (row.creditsUsed ?? 0) > 0
+                          ? `${formatCredits(row.creditsUsed)}`
+                          : "--"}
+                    </td>
+                  )}
                   <td className="px-3 text-right font-semibold" style={{ color: "var(--mote-text-primary)" }}>
                     ≈{formatUsageMoney(row.impliedBudgetUsd || row.finalBudgetUsd, currency, fxRate, true)}
                   </td>

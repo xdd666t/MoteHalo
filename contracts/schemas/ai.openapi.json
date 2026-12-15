@@ -20064,6 +20064,9 @@
                           "calibratedCycleCount": {
                             "type": "integer"
                           },
+                          "cleanDeltaCredits": {
+                            "type": "number"
+                          },
                           "cleanDeltaFraction": {
                             "type": "number"
                           },
@@ -20078,6 +20081,15 @@
                           },
                           "confidence": {
                             "type": "string"
+                          },
+                          "creditRateSource": {
+                            "type": "string"
+                          },
+                          "creditsTotal": {
+                            "type": "number"
+                          },
+                          "creditsUsed": {
+                            "type": "number"
                           },
                           "cycleStartMs": {
                             "type": "integer"
@@ -20213,6 +20225,9 @@
                           },
                           "totalCleanDeltaFraction": {
                             "type": "number"
+                          },
+                          "usdPer100Credits": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -20305,11 +20320,17 @@
                     "costUsd": {
                       "type": "number"
                     },
+                    "creditRateSource": {
+                      "type": "string"
+                    },
                     "creditsLedger": {
                       "items": {
                         "additionalProperties": false,
                         "properties": {
                           "accountId": {
+                            "type": "string"
+                          },
+                          "accountKey": {
                             "type": "string"
                           },
                           "accountLabel": {
@@ -20590,6 +20611,9 @@
                           },
                           "tier": {
                             "type": "string"
+                          },
+                          "unitKind": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -20625,6 +20649,9 @@
                     },
                     "pricingMode": {
                       "type": "string"
+                    },
+                    "rangeCreditsUsed": {
+                      "type": "number"
                     },
                     "rangeEndMs": {
                       "type": "integer"
@@ -20788,6 +20815,9 @@
                     "updatedAtMs": {
                       "type": "integer"
                     },
+                    "usdPer100Credits": {
+                      "type": "number"
+                    },
                     "weeklyHistory": {
                       "items": {
                         "additionalProperties": false,
@@ -20804,6 +20834,9 @@
                           "cleanCostUsd": {
                             "type": "number"
                           },
+                          "cleanDeltaCredits": {
+                            "type": "number"
+                          },
                           "cleanDeltaFraction": {
                             "type": "number"
                           },
@@ -20815,6 +20848,12 @@
                           },
                           "confidence": {
                             "type": "string"
+                          },
+                          "creditsTotal": {
+                            "type": "number"
+                          },
+                          "creditsUsed": {
+                            "type": "number"
                           },
                           "cycleStartMs": {
                             "type": "integer"
@@ -20866,6 +20905,9 @@
                           },
                           "updatedAt": {
                             "type": "integer"
+                          },
+                          "usdPer100Credits": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -21090,6 +21132,9 @@
                             "type": "string"
                           },
                           "costUsd": {
+                            "type": "number"
+                          },
+                          "credits": {
                             "type": "number"
                           },
                           "durationMs": {
@@ -21698,6 +21743,9 @@
                                 "calibratedCycleCount": {
                                   "type": "integer"
                                 },
+                                "cleanDeltaCredits": {
+                                  "type": "number"
+                                },
                                 "cleanDeltaFraction": {
                                   "type": "number"
                                 },
@@ -21712,6 +21760,15 @@
                                 },
                                 "confidence": {
                                   "type": "string"
+                                },
+                                "creditRateSource": {
+                                  "type": "string"
+                                },
+                                "creditsTotal": {
+                                  "type": "number"
+                                },
+                                "creditsUsed": {
+                                  "type": "number"
                                 },
                                 "cycleStartMs": {
                                   "type": "integer"
@@ -21847,6 +21904,9 @@
                                 },
                                 "totalCleanDeltaFraction": {
                                   "type": "number"
+                                },
+                                "usdPer100Credits": {
+                                  "type": "number"
                                 }
                               },
                               "required": [
@@ -21888,6 +21948,9 @@
                           },
                           "costUsd": {
                             "type": "number"
+                          },
+                          "creditRateSource": {
+                            "type": "string"
                           },
                           "creditsTotal": {
                             "type": "number"
@@ -21984,6 +22047,9 @@
                           },
                           "unattributedCount": {
                             "type": "integer"
+                          },
+                          "usdPer100Credits": {
+                            "type": "number"
                           },
                           "windowEndMs": {
                             "type": "integer"
@@ -22088,6 +22154,9 @@
                           "cleanCostUsd": {
                             "type": "number"
                           },
+                          "cleanDeltaCredits": {
+                            "type": "number"
+                          },
                           "cleanDeltaFraction": {
                             "type": "number"
                           },
@@ -22099,6 +22168,12 @@
                           },
                           "confidence": {
                             "type": "string"
+                          },
+                          "creditsTotal": {
+                            "type": "number"
+                          },
+                          "creditsUsed": {
+                            "type": "number"
                           },
                           "cycleStartMs": {
                             "type": "integer"
@@ -22150,6 +22225,9 @@
                           },
                           "updatedAt": {
                             "type": "integer"
+                          },
+                          "usdPer100Credits": {
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -22229,6 +22307,9 @@
                             "type": "number"
                           },
                           "tier": {
+                            "type": "string"
+                          },
+                          "unitKind": {
                             "type": "string"
                           }
                         },

@@ -27,6 +27,7 @@ type Plugin struct {
 	WBKeyOverride    *wbOfficialKey
 	scanner          *wbUsageScanner
 	calibrator       *usage.QuotaCalibrator
+	ledger           *usage.CreditsLedger
 }
 
 var (
@@ -65,6 +66,7 @@ func (p *Plugin) Init(svc spi.RuntimeServices) {
 	}
 	p.scanner = newWBUsageScanner(cacheDir)
 	p.calibrator = usage.NewQuotaCalibrator(cacheDir)
+	p.ledger = usage.NewCreditsLedger(cacheDir)
 }
 
 func (p *Plugin) openCredentials(acc spi.StoredAccount) Credentials {

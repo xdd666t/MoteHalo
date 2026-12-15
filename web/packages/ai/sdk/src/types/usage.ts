@@ -69,6 +69,7 @@ export interface UsageEvent {
   readonly wholeTps?: number;
   readonly tpsMode?: string;
   readonly costUsd?: number;
+  readonly credits?: number;
   readonly status: "success" | "error" | "recorded";
   readonly error?: string;
   readonly retries?: number;
@@ -104,6 +105,11 @@ export interface BucketEstimate {
   readonly calibratedCycleCount?: number;
   readonly ratioHintSource?: string;
   readonly tierPoolSource?: boolean;
+  readonly creditsUsed?: number;
+  readonly creditsTotal?: number;
+  readonly cleanDeltaCredits?: number;
+  readonly usdPer100Credits?: number;
+  readonly creditRateSource?: string;
   readonly expectedPacePct?: number;
   readonly live?: LiveQuotaWindowMeta;
 }
@@ -136,6 +142,7 @@ export interface SmartRefreshStatus {
 export interface CreditsDeltaEntry {
   readonly id: string;
   readonly accountId: string;
+  readonly accountKey?: string;
   readonly accountLabel: string;
   readonly timestampMs: number;
   readonly creditsUsed: number;
@@ -191,6 +198,8 @@ export interface AccountUsageSummary {
   readonly officialLimitUsd?: number;
   readonly creditsUsed?: number;
   readonly creditsTotal?: number;
+  readonly usdPer100Credits?: number;
+  readonly creditRateSource?: string;
   readonly dailyBurnCredits?: number;
   readonly estDaysLeft?: number;
   readonly syncStatus?: string;
@@ -307,6 +316,9 @@ export interface UsageDashboardResult {
   readonly syncHint?: string;
   readonly creditsUsed?: number;
   readonly creditsTotal?: number;
+  readonly rangeCreditsUsed?: number;
+  readonly usdPer100Credits?: number;
+  readonly creditRateSource?: string;
   readonly dailyBurnCredits?: number;
   readonly estDaysLeft?: number;
   readonly creditsLedger?: readonly CreditsDeltaEntry[];
@@ -339,6 +351,10 @@ export interface WeeklyBudgetHistoryEntry {
   readonly syncedOtherUsd?: number;
   readonly estimatedGapUsd?: number;
   readonly hasRemoteGap?: boolean;
+  readonly creditsUsed?: number;
+  readonly creditsTotal?: number;
+  readonly cleanDeltaCredits?: number;
+  readonly usdPer100Credits?: number;
   readonly confidence: string;
   readonly updatedAt: number;
 }
@@ -356,6 +372,7 @@ export interface OfficialQuotaShiftEvent {
   readonly resetTimeMs: number;
   readonly detectedAtMs: number;
   readonly kind: "shrink" | "expand" | string;
+  readonly unitKind?: string;
   readonly baselineBeforeUsd: number;
   readonly newBudgetUsd: number;
   readonly shiftPct: number;

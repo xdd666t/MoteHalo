@@ -155,6 +155,7 @@ func (c *QuotaCalibrator) purgeAccountOfficialShiftsLocked(acc, plat string) int
 func (c *QuotaCalibrator) pruneOrphanedTierMemoriesLocked(touchedTiers map[string]bool) {
 	if len(c.memories) == 0 {
 		clear(c.tierMemories)
+		clear(c.creditRates)
 		return
 	}
 	if len(touchedTiers) == 0 {

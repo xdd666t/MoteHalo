@@ -208,6 +208,29 @@ export function formatUsageMoney(
   return `${sign}${meta.symbol}${abs.toFixed(2)}`;
 }
 
+export function formatCreditUnitRate(
+  usdPer100Credits: number | null | undefined,
+  currency = "USD",
+  fxRate = 1,
+): string {
+  if (usdPer100Credits == null || !Number.isFinite(usdPer100Credits) || usdPer100Credits <= 0) return "-";
+  const code = UsageCurrencyMeta[currency] ? currency : "USD";
+  const meta = UsageCurrencyMeta[code];
+  const rate = code === "USD" ? 1 : fxRate > 0 ? fxRate : 1;
+  const amount = usdPer100Credits * rate;
+  if (meta.decimals === 0) {
+    if (amount >= 1) return `${meta.symbol}${Math.round(amount).toLocaleString("en-US")}`;
+    return `${meta.symbol}${amount.toFixed(2)}`;
+  }
+  if (amount < 0.01) {
+    return `${meta.symbol}${amount.toFixed(4).replace(/0+$/, "")}`;
+  }
+  if (amount < 0.1) {
+    return `${meta.symbol}${amount.toFixed(3).replace(/0$/, "")}`;
+  }
+  return `${meta.symbol}${amount.toFixed(2)}`;
+}
+
 export function formatUsageDateTime(ms: number | null | undefined, withSeconds = true): string {
   if (!ms || !Number.isFinite(ms)) return "-";
   const d = new Date(ms);
@@ -249,6 +272,7 @@ export function predictionSourceLabel(source: string, confidence: string): strin
   }
   if (source === "ewma") return "历史周期记忆";
   if (source === "cross_window") return "双窗比例推导";
+  if (source === "credit_rate") return "共享积分单价";
   if (source === "tier_pool") return "同套餐实测基准";
   return "套餐先验参考";
 }
@@ -271,11 +295,21 @@ export function formatBucketCalibrationEvidence(
       (bucket.cleanObservedCostUsd ?? 0) > 0
     ) {
       const reqPart = (bucket.cleanRequests ?? 0) > 0 ? ` · ${bucket.cleanRequests} 次` : "";
-      return `${cyclePrefix}实测反推 · ${bucket.cleanSegmentCount} 段干净采样 · Δ${formatUsageMoney(bucket.cleanObservedCostUsd ?? 0, currency, fxRate)} / Δ${((bucket.cleanDeltaFraction ?? 0) * 100).toFixed(1)}%${reqPart}`;
+      const deltaPart =
+        (bucket.cleanDeltaCredits ?? 0) > 0
+          ? `Δ${formatCredits(bucket.cleanDeltaCredits)} 积分`
+          : `Δ${((bucket.cleanDeltaFraction ?? 0) * 100).toFixed(1)}%`;
+      return `${cyclePrefix}实测反推 · ${bucket.cleanSegmentCount} 段干净采样 · Δ${formatUsageMoney(bucket.cleanObservedCostUsd ?? 0, currency, fxRate)} / ${deltaPart}${reqPart}`;
     }
     return `${cyclePrefix}本周期实测反推校准`;
   }
   if (bucket.source === "cross_window") return "经 5h↔周额同步跌幅比例推导";
+  if (bucket.source === "credit_rate") {
+    if ((bucket.usdPer100Credits ?? 0) > 0) {
+      return `沿用本平台实测积分单价（100 积分 ≈ ${formatCreditUnitRate(bucket.usdPer100Credits, currency, fxRate)}），按本号总积分等比推算`;
+    }
+    return "参考本平台实测积分单价推算";
+  }
   if (bucket.source === "ewma") {
     if ((bucket.calibratedCycleCount ?? 0) > 0 && (bucket.totalCleanDeltaFraction ?? 0) > 0) {
       return `沿用历史 ${bucket.calibratedCycleCount} 周期实测记忆（累计 ${((bucket.totalCleanDeltaFraction ?? 0) * 100).toFixed(0)}% 纯净样本）`;

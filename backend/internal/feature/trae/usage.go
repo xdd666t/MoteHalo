@@ -330,23 +330,31 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 		return sum
 	}
 	remFrac := 1.0
+	var usedCr, totCr float64
 	if q != nil && q.HasUsage {
 		remFrac = math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0))
 		if q.CreditsLimit > 0 {
-			u, t := q.CreditsUsed, q.CreditsLimit
-			sum.CreditsUsed, sum.CreditsTotal = &u, &t
+			usedCr, totCr = q.CreditsUsed, q.CreditsLimit
+			p.attachTraeCreditStats(&sum, key, usedCr, totCr, resetAt, nowMs)
 		}
 	}
 	if p.calibrator != nil {
-		est := p.calibrator.EstimateOnly(usage.QuotaBucketInput{
+		in := usage.QuotaBucketInput{
 			HistoryID: "trae::" + key + "::cycle", Platform: PlatformID, AccountKey: key, Tier: tier, PricingMode: pricingMode,
 			TierPoolKey: traeTierPoolKey(tier),
 			BucketKey: "trae:cycle", PoolKey: "trae", Period: "monthly",
-			Label: "Trae · 周期配额折算", RemainingFraction: remFrac, ResetTimeMs: resetAt,
+			Label: "Trae · 周期配额折算", RemainingFraction: remFrac,
+			CreditsUsed: usedCr, CreditsTotal: totCr, ResetTimeMs: resetAt,
 			WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: traePriorBudgetUsd(tier),
-		}, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
+		}
+		if totCr > 0 && st.CostUsd > 0 && st.RequestCount >= 6 && st.UnpricedCount == 0 {
+			p.calibrator.EnsureCreditRateSeeded(in, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
+		}
+		est := p.calibrator.EstimateOnly(in, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
 		sum.PredictedWeeklyUsd, sum.RemainingWeeklyUsd = est.PredictedTotalUsd, est.RemainingUsd
 		sum.PredictionSource, sum.PredictionConfidence = est.Source, est.Confidence
+		sum.UsdPer100Credits, sum.CreditRateSource = est.UsdPer100Credits, est.CreditRateSource
+		sum.CalibrationNote = usage.FormatBucketCalibrationNote(est)
 		sum.Buckets = []spi.BucketEstimate{est}
 		if est.EstimatedGapCostUsd > 0 {
 			sum.EstimatedGapCostUsd = est.EstimatedGapCostUsd
@@ -364,9 +372,6 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 	if p.fetcher != nil && !p.svc.Host.IsolatedHost() {
 		_ = p.syncAccountUsage(ctx, acc, false)
 	}
-	if p.calibrator == nil {
-		return
-	}
 	q := decodeQuota(acc)
 	if q == nil || !q.HasUsage || (q.UsageModel == "usd" && q.TotalUSD > 0) {
 		return
@@ -380,8 +385,19 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 	if resetAt == 0 {
 		resetAt = pl.PlanResetAt
 	}
-	res, _ := p.ScanOrFetchEvents(ctx, spi.UsageScanReq{})
 	key := p.UsageAccountKey(acc)
+	if p.ledger != nil && q.CreditsLimit > 0 {
+		p.ledger.Observe(usage.CreditSnapshotInput{
+			Platform: PlatformID, AccountID: acc.ID, AccountKey: key,
+			AccountLabel: spi.NonEmptyOr(acc.Identity, pl.Nickname),
+			CreditsUsed: q.CreditsUsed, CreditsTotal: q.CreditsLimit, RemainingPercent: q.RemainingPercent,
+			ResetAtMs: resetAt,
+		}, nowMs)
+	}
+	if p.calibrator == nil {
+		return
+	}
+	res, _ := p.ScanOrFetchEvents(ctx, spi.UsageScanReq{})
 	win := usage.ResolveResetWindow(resetAt, usage.DefaultMonthSpanMs, nowMs, q.RemainingPercent >= 100, acc.LastRefreshedAt)
 	pricingMode := "standard"
 	if p.svc.Store != nil {
@@ -394,6 +410,7 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 		TierPoolKey: traeTierPoolKey(tier),
 		BucketKey: "trae:cycle", PoolKey: "trae", Period: "monthly",
 		Label: "Trae · 周期配额折算", RemainingFraction: math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0)),
+		CreditsUsed: q.CreditsUsed, CreditsTotal: q.CreditsLimit,
 		ResetTimeMs: resetAt, WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: traePriorBudgetUsd(tier),
 	}, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)
 }
@@ -426,5 +443,24 @@ func (p *Plugin) ResetAccountCalibration(accountKey string) int {
 	return p.calibrator.ResetAccountCalibration(PlatformID, accountKey)
 }
 
-func (p *Plugin) CreditsLedger(_ context.Context, _ string) []spi.CreditsDeltaEntry { return nil }
+func (p *Plugin) attachTraeCreditStats(sum *spi.AccountUsageSummary, key string, usedCr, totCr float64, resetAt, nowMs int64) {
+	u, t := math.Round(usedCr*100)/100, math.Round(totCr*100)/100
+	sum.CreditsUsed, sum.CreditsTotal = &u, &t
+	if p.ledger == nil {
+		return
+	}
+	if burn, days, ok := p.ledger.BurnStats(key, u, math.Max(0, t-u), resetAt, nowMs); ok {
+		sum.DailyBurnCredits = &burn
+		if days > 0 {
+			sum.EstDaysLeft = &days
+		}
+	}
+}
+
+func (p *Plugin) CreditsLedger(_ context.Context, accountKey string) []spi.CreditsDeltaEntry {
+	if p.ledger == nil {
+		return nil
+	}
+	return p.ledger.Query(accountKey, 0, 0)
+}
 func (p *Plugin) SmartRefreshTelemetry() *spi.SmartRefreshStatus                   { return nil }

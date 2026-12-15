@@ -72,6 +72,10 @@ func trimPostResetCheckpoints(pts []quotaCheckpoint) []quotaCheckpoint {
 	startIdx := 0
 	for i := 1; i < len(pts); i++ {
 		if pts[i].Fraction-pts[i-1].Fraction >= 0.05 {
+			// 若总积分增长（如签到/加量包）且已用积分未回落，不属于周期重置。
+			if pts[i].CreditsTotal > pts[i-1].CreditsTotal+0.5 && pts[i].CreditsUsed >= pts[i-1].CreditsUsed-0.5 {
+				continue
+			}
 			startIdx = i
 		}
 	}
@@ -95,6 +99,14 @@ func extractCleanCalibrationSegments(
 			continue
 		}
 		dFrac := anchor.Fraction - next.Fraction
+		if anchor.CreditsTotal > 0 && next.CreditsTotal > 0 && math.Abs(next.CreditsTotal-anchor.CreditsTotal) > 0.5 {
+			dCr := next.CreditsUsed - anchor.CreditsUsed
+			if dCr <= 0 {
+				anchor = next
+				continue
+			}
+			dFrac = dCr / next.CreditsTotal
+		}
 		if dFrac < minStepFrac {
 			continue
 		}

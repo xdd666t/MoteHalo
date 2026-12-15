@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Copy, Search, X } from "lucide-react";
 import { MoteButton, MoteSelect } from "@mote/core-design-system";
 import {
   cacheHitColor,
+  formatCredits,
   formatTtftShort,
   formatUsageDateTime,
   formatUsageMoney,
@@ -411,7 +412,12 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                             className="px-4 text-right font-medium tabular-nums"
                             style={{ color: highCost ? "var(--mote-warning)" : "var(--mote-text-primary)" }}
                           >
-                            {ev.costUsd != null ? formatUsageMoney(ev.costUsd, currency, fxRate) : "-"}
+                            <div>{ev.costUsd != null ? formatUsageMoney(ev.costUsd, currency, fxRate) : "-"}</div>
+                            {ev.credits != null && ev.credits > 0 && (
+                              <div className="text-[11px] font-normal" style={{ color: "var(--usage-primary, var(--mote-accent))" }}>
+                                {formatCredits(ev.credits)} Cr
+                              </div>
+                            )}
                           </td>
                         </>
                       )}

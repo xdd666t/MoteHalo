@@ -27,6 +27,7 @@ type Plugin struct {
 
 	fetcher    *traeUsageFetcher
 	calibrator *usage.QuotaCalibrator
+	ledger     *usage.CreditsLedger
 }
 
 var (
@@ -57,6 +58,7 @@ func (p *Plugin) Init(svc spi.RuntimeServices) {
 	}
 	p.fetcher = newTraeUsageFetcher(cacheDir)
 	p.calibrator = usage.NewQuotaCalibrator(cacheDir)
+	p.ledger = usage.NewCreditsLedger(cacheDir)
 }
 
 func (p *Plugin) Contract() contract.FeatureContract {

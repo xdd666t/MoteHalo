@@ -101,7 +101,7 @@ func ParseSessionUsageItem(item map[string]any, accID, variant string, isCN bool
 	sessID := hostenv.FirstString(item, "session_id", "id")
 	stableKey := spi.NonEmptyOr(sessID, fmt.Sprintf("ts_%d_%d_%d", tsMs, uncachedIn, cRead))
 	evID := fmt.Sprintf("trae:%s:%s:%d:%s:%d", accID, stableKey, tsMs, strings.ToLower(strings.TrimSpace(modelName)), outN)
-	var hitPct, costPtr *float64
+	var hitPct, costPtr, creditsPtr *float64
 	if tot := uncachedIn + cRead; tot > 0 {
 		v := math.Round((float64(cRead)/float64(tot)*100)*10) / 10
 		hitPct = &v
@@ -112,12 +112,14 @@ func ParseSessionUsageItem(item map[string]any, accID, variant string, isCN bool
 	}
 	role := spi.NonEmptyOr(hostenv.FirstString(item, "mode"), "session")
 	if creditsVal > 0 {
+		v := math.Round(creditsVal*100) / 100
+		creditsPtr = &v
 		role = fmt.Sprintf("%.2f Cr", creditsVal)
 	}
 	return spi.UsageEvent{
 		ID: evID, ConversationID: spi.NonEmptyOr(sessID, evID), StepIndex: idx + 1, TimestampMs: tsMs,
 		Model: modelName, Role: role, Kind: variant, AccountEmail: acctKey,
 		InputTokens: uncachedIn, CacheReadTokens: cRead, OutputTokens: outN, ThinkingTokens: thinkN,
-		CacheHitPercent: hitPct, CostUsd: costPtr, Status: "success",
+		CacheHitPercent: hitPct, CostUsd: costPtr, Credits: creditsPtr, Status: "success",
 	}, true
 }

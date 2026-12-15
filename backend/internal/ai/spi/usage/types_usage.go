@@ -90,6 +90,7 @@ type UsageEvent struct {
 	WholeTPS        *float64      `json:"wholeTps,omitempty"`
 	TPSMode         string        `json:"tpsMode,omitempty"`
 	CostUsd         *float64      `json:"costUsd,omitempty"`
+	Credits         *float64      `json:"credits,omitempty"`
 	Status          string        `json:"status"` // success | error | recorded
 	Error           string        `json:"error,omitempty"`
 	Retries         int           `json:"retries,omitempty"`
@@ -136,6 +137,11 @@ type BucketEstimate struct {
 	Source                string               `json:"source"`
 	TierPoolSource        bool                 `json:"tierPoolSource,omitempty"`
 	HasRemoteGap          bool                 `json:"hasRemoteGap,omitempty"`
+	CreditsUsed           *float64             `json:"creditsUsed,omitempty"`
+	CreditsTotal          *float64             `json:"creditsTotal,omitempty"`
+	CleanDeltaCredits     float64              `json:"cleanDeltaCredits,omitempty"`
+	UsdPer100Credits      *float64             `json:"usdPer100Credits,omitempty"`
+	CreditRateSource      string               `json:"creditRateSource,omitempty"`
 	ExpectedPacePct       *float64             `json:"expectedPacePct,omitempty"`
 	Live                  *LiveQuotaWindowMeta `json:"live,omitempty"`
 }
@@ -168,6 +174,7 @@ type SmartRefreshStatus struct {
 type CreditsDeltaEntry struct {
 	ID               string  `json:"id"`
 	AccountID        string  `json:"accountId"`
+	AccountKey       string  `json:"accountKey,omitempty"`
 	AccountLabel     string  `json:"accountLabel"`
 	TimestampMs      int64   `json:"timestampMs"`
 	CreditsUsed      float64 `json:"creditsUsed"`
@@ -223,6 +230,8 @@ type AccountUsageSummary struct {
 	OfficialLimitUsd      *float64         `json:"officialLimitUsd,omitempty"`
 	CreditsUsed           *float64         `json:"creditsUsed,omitempty"`
 	CreditsTotal          *float64         `json:"creditsTotal,omitempty"`
+	UsdPer100Credits      *float64         `json:"usdPer100Credits,omitempty"`
+	CreditRateSource      string           `json:"creditRateSource,omitempty"`
 	DailyBurnCredits      *float64         `json:"dailyBurnCredits,omitempty"`
 	EstDaysLeft           *float64         `json:"estDaysLeft,omitempty"`
 	SyncStatus            string           `json:"syncStatus,omitempty"`
@@ -339,6 +348,9 @@ type UsageDashboardResult struct {
 	SyncHint          string              `json:"syncHint,omitempty"`
 	CreditsUsed       *float64            `json:"creditsUsed,omitempty"`
 	CreditsTotal      *float64            `json:"creditsTotal,omitempty"`
+	RangeCreditsUsed  *float64            `json:"rangeCreditsUsed,omitempty"`
+	UsdPer100Credits  *float64            `json:"usdPer100Credits,omitempty"`
+	CreditRateSource  string              `json:"creditRateSource,omitempty"`
 	DailyBurnCredits  *float64            `json:"dailyBurnCredits,omitempty"`
 	EstDaysLeft       *float64            `json:"estDaysLeft,omitempty"`
 	CreditsLedger     []CreditsDeltaEntry       `json:"creditsLedger,omitempty"`

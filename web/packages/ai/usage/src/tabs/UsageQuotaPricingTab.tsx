@@ -12,10 +12,12 @@ import {
   quotaTone,
   smartSkipReasonLabel,
   type BucketEstimate,
+  type CreditsDeltaEntry,
   type PricingState,
   type SmartRefreshStatus,
 } from "@mote/ai-sdk";
 import { UsageModelPricingCard } from "../sections/UsageModelPricingCard";
+import { BucketCreditsInlineBar, UsageCreditsLedgerCard } from "../sections/UsageCreditsLedgerCard";
 
 export interface UsageQuotaPricingTabProps {
   readonly buckets: readonly BucketEstimate[];
@@ -26,6 +28,12 @@ export interface UsageQuotaPricingTabProps {
   readonly fxRate: number;
   readonly pricingMode: "standard" | "promo" | string;
   readonly privacyMode: boolean;
+  readonly creditsUsed?: number;
+  readonly creditsTotal?: number;
+  readonly usdPer100Credits?: number;
+  readonly dailyBurnCredits?: number;
+  readonly estDaysLeft?: number;
+  readonly creditsLedger?: readonly CreditsDeltaEntry[];
   readonly showPromoToggle?: boolean;
   readonly sectionTitle?: string;
   readonly smartRefreshNote?: string;
@@ -53,6 +61,12 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
   fxRate,
   pricingMode,
   privacyMode,
+  creditsUsed,
+  creditsTotal,
+  usdPer100Credits,
+  dailyBurnCredits,
+  estDaysLeft,
+  creditsLedger = [],
   showPromoToggle = true,
   sectionTitle = "当前配额周期与额度校准",
   smartRefreshNote = "本地增量观测与受控查额 · 无消费零请求",
@@ -182,7 +196,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                     <div>
                       <div style={{ color: "var(--mote-text-tertiary)" }}>预测总额</div>
                       <div className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-                        {b.source === "calibrated" || b.source === "cross_window" ? "≈" : "~"}
+                        {b.source === "calibrated" || b.source === "cross_window" || b.source === "credit_rate" ? "≈" : "~"}
                         {formatUsageMoney(b.predictedTotalUsd, currency, fxRate, true)}
                       </div>
                     </div>
@@ -211,6 +225,16 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {b.creditsTotal != null && b.creditsTotal > 0 && (
+                    <BucketCreditsInlineBar
+                      creditsUsed={b.creditsUsed ?? 0}
+                      creditsTotal={b.creditsTotal}
+                      usdPer100Credits={b.usdPer100Credits}
+                      currency={currency}
+                      fxRate={fxRate}
+                    />
+                  )}
 
                   {((b.estimatedGapCostUsd ?? 0) > 0 || (b.syncedOtherCostUsd ?? 0) > 0) && (
                     <div
@@ -272,6 +296,18 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                 </div>
               );
             })}
+            {creditsTotal != null && creditsTotal > 0 && (
+              <UsageCreditsLedgerCard
+                creditsUsed={creditsUsed ?? 0}
+                creditsTotal={creditsTotal}
+                usdPer100Credits={usdPer100Credits}
+                dailyBurnCredits={dailyBurnCredits}
+                estDaysLeft={estDaysLeft}
+                entries={creditsLedger}
+                currency={currency}
+                fxRate={fxRate}
+              />
+            )}
           </div>
         )}
       </div>
