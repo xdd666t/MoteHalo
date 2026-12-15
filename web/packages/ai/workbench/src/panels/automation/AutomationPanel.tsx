@@ -3,7 +3,7 @@ import { FlaskConical, History, Loader2, Repeat, SlidersHorizontal } from "lucid
 import { MoteBadge, MoteButton, MoteSwitch, showMoteToast } from "@mote/core-design-system";
 import { useTraceBool } from "@mote/app-desktop-ipc";
 import {
-  AITraceKeys,
+  automationAdvancedOpenTraceKey,
   useAIPlatformPlugin,
   useAIStore,
   type AutoSwitchDryRunResult,
@@ -77,8 +77,9 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   const plugin = useAIPlatformPlugin(platform);
   const updatePlatformSettings = useAIStore((s) => s.updatePlatformSettings);
   const dryRunAutoSwitch = useAIStore((s) => s.dryRunAutoSwitch);
+  const resetAutoSwitchGuard = useAIStore((s) => s.resetAutoSwitchGuard);
   const openDialog = useAIStore((s) => s.openDialog);
-  const [advancedOpen, setAdvancedOpen] = useTraceBool(AITraceKeys.aiAutomationAdvancedOpen);
+  const [advancedOpen, setAdvancedOpen] = useTraceBool(automationAdvancedOpenTraceKey(platform) as never);
 
   const initialSettings = (snapshot.platformSettings ?? {}) as Record<string, unknown>;
   // @ephemeral-state: 表单防抖草稿，每次修改自动落盘同步至后端
@@ -89,6 +90,8 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   const [dryRunResult, setDryRunResult] = useState<AutoSwitchDryRunResult | null>(null);
   // @ephemeral-state: 演练 RPC 执行中标记
   const [dryRunning, setDryRunning] = useState(false);
+  // @ephemeral-state: 解除熔断 RPC 执行中标记
+  const [resettingStorm, setResettingStorm] = useState(false);
   // @ephemeral-state: 自定义候选账号选择弹窗开关，关闭即释放
   const [candidatePickerOpen, setCandidatePickerOpen] = useState(false);
 
@@ -199,6 +202,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
       autoResumePrompt: raw.autoResumePrompt,
       autoResumeMaxRelays: raw.autoResumeMaxRelays,
       autoResumeIncludeGit: raw.autoResumeIncludeGit,
+      debugLogEnabled: Boolean(raw.debugLogEnabled),
     };
   }, [rawSection, selectionStrategy, execMode]);
 
@@ -210,13 +214,15 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
 
   const statusBadge = !enabled
     ? { tone: "neutral" as const, text: "未开启" }
-    : view?.state === "waiting_turn_end"
-      ? { tone: "warning" as const, text: `等待本轮结束 · ${view.pendingTurnWaitSec ?? 0}s` }
-      : view?.state === "cooldown"
-        ? { tone: "neutral" as const, text: `冷却中 · ${view.cooldownRemainingSec ?? 0}s` }
-        : candidateCount === 0
-          ? { tone: "warning" as const, text: "已开启 · 待补健康号" }
-          : { tone: "success" as const, text: isRealtimeWatcher ? "运行中 · 实时监听" : "运行中 · 自适应监测" };
+    : view?.state === "storm_cooldown" || view?.stormActive
+      ? { tone: "warning" as const, text: `熔断退避 · ${view?.cooldownRemainingSec ?? 0}s` }
+      : view?.state === "waiting_turn_end"
+        ? { tone: "warning" as const, text: `等待本轮结束 · ${view.pendingTurnWaitSec ?? 0}s` }
+        : view?.state === "cooldown"
+          ? { tone: "neutral" as const, text: `冷却中 · ${view.cooldownRemainingSec ?? 0}s` }
+          : candidateCount === 0
+            ? { tone: "warning" as const, text: "已开启 · 待补健康号" }
+            : { tone: "success" as const, text: isRealtimeWatcher ? "运行中 · 实时监听" : "运行中 · 自适应监测" };
 
   const handleDryRun = async () => {
     setDryRunning(true);
@@ -226,6 +232,18 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
       showMoteToast(err instanceof Error ? err.message : "演练检测失败");
     } finally {
       setDryRunning(false);
+    }
+  };
+
+  const handleResetStorm = async () => {
+    setResettingStorm(true);
+    try {
+      await resetAutoSwitchGuard(platform);
+      showMoteToast("已解除自动切号熔断并重置候选隔离");
+    } catch (err) {
+      showMoteToast(err instanceof Error ? err.message : "解除熔断失败");
+    } finally {
+      setResettingStorm(false);
     }
   };
 
@@ -331,6 +349,8 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
             isRealtimeWatcher={isRealtimeWatcher}
             autoCheckin={autoCheckin}
             advancedOpen={advancedOpen}
+            resettingStorm={resettingStorm}
+            onResetStorm={() => void handleResetStorm()}
             onClearDryRun={() => setDryRunResult(null)}
             onOpenCandidatePicker={() => setCandidatePickerOpen(true)}
             onSaveAll={async (merged) => {

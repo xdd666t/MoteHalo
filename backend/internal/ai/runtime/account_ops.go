@@ -246,6 +246,7 @@ func (r *Runtime) SwitchAccount(ctx context.Context, platformID, accountID strin
 			AccountID:     acc.ID,
 			AccountLabel:  label,
 			Trigger:       spi.NonEmptyOr(opts.Trigger, "manual"),
+			Reason:        strings.TrimSpace(opts.AutoReason),
 			WrittenTarget: res.WrittenTarget,
 			SnapshotID:    res.SnapshotID,
 			CreatedAt:     time.Now().UnixMilli(),

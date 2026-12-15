@@ -1,9 +1,15 @@
-import { parseAccountTabFilter, subTabTraceKey, tabFilterTraceKey } from "../filters";
+import {
+  currentFirstTraceKey,
+  parseAccountTabFilter,
+  subTabTraceKey,
+  tabFilterTraceKey,
+  viewModeTraceKey,
+} from "../filters";
 import { getAllAIPlatformPlugins } from "../pluginRegistry";
 import type { AIStoreApi, AIViewMode, PlatformSubTab } from "./aiStore";
 
-export const AI_VIEW_MODE_TRACE_KEY = "ai.view_mode";
-export const AI_CURRENT_FIRST_TRACE_KEY = "ai.current_first";
+export const AI_VIEW_MODE_TRACE_PREFIX = "ai.view_mode_";
+export const AI_CURRENT_FIRST_TRACE_PREFIX = "ai.current_first_";
 export const AI_TAB_FILTER_TRACE_PREFIX = "ai.tab_filter_";
 export const AI_SUB_TAB_TRACE_PREFIX = "ai.sub_tab_";
 
@@ -53,16 +59,28 @@ export function persistPlatformSubTab(
   traceManager.set(subTabTraceKey(clean) as never, tab);
 }
 
-export function persistAIViewMode(traceManager: AITraceLike, mode: AIViewMode): void {
-  traceManager.set(AI_VIEW_MODE_TRACE_KEY as never, mode);
+export function persistAIViewMode(
+  traceManager: AITraceLike,
+  platform: string,
+  mode: AIViewMode,
+): void {
+  const clean = platform.trim().toLowerCase();
+  if (!clean) return;
+  traceManager.set(viewModeTraceKey(clean) as never, mode);
 }
 
-export function persistAICurrentFirst(traceManager: AITraceLike, enabled: boolean): void {
-  traceManager.set(AI_CURRENT_FIRST_TRACE_KEY as never, enabled ? "true" : "false");
+export function persistAICurrentFirst(
+  traceManager: AITraceLike,
+  platform: string,
+  enabled: boolean,
+): void {
+  const clean = platform.trim().toLowerCase();
+  if (!clean) return;
+  traceManager.set(currentFirstTraceKey(clean) as never, enabled ? "true" : "false");
 }
 
 /**
- * 从 OperationTraceManager 批量水合视图模式、当前账号置顶与全部平台筛选状态。
+ * 从 OperationTraceManager 批量水合各平台独立的视图模式、当前账号置顶、筛选状态与子标签。
  */
 export function hydrateAITraceState(
   storeApi: AIStoreApi,
@@ -70,17 +88,6 @@ export function hydrateAITraceState(
   extraPlatformIds?: readonly string[],
 ): void {
   const st = storeApi.getState();
-  const rawView = traceManager.get(AI_VIEW_MODE_TRACE_KEY as never);
-  const nextView = parseAIViewMode(rawView);
-  if (st.viewMode !== nextView) {
-    st.setViewMode(nextView);
-  }
-  const rawCurrentFirst = traceManager.get(AI_CURRENT_FIRST_TRACE_KEY as never);
-  const nextCurrentFirst = parseAICurrentFirst(rawCurrentFirst);
-  if (st.currentFirst !== nextCurrentFirst) {
-    st.setCurrentFirst(nextCurrentFirst);
-  }
-
   const ids = new Set<string>();
   for (const plug of getAllAIPlatformPlugins()) {
     ids.add(plug.id.trim().toLowerCase());
@@ -94,6 +101,20 @@ export function hydrateAITraceState(
   }
 
   for (const pid of ids) {
+    const rawView = traceManager.get(viewModeTraceKey(pid) as never);
+    if (rawView) {
+      const nextView = parseAIViewMode(rawView);
+      if ((storeApi.getState().viewModes[pid] ?? "grid") !== nextView) {
+        storeApi.getState().setViewMode(pid, nextView);
+      }
+    }
+    const rawCurrentFirst = traceManager.get(currentFirstTraceKey(pid) as never);
+    if (rawCurrentFirst) {
+      const nextCF = parseAICurrentFirst(rawCurrentFirst);
+      if ((storeApi.getState().currentFirstByPlatform[pid] ?? true) !== nextCF) {
+        storeApi.getState().setCurrentFirst(pid, nextCF);
+      }
+    }
     const rawFilter = traceManager.get(tabFilterTraceKey(pid) as never);
     if (rawFilter) {
       const parsed = parseAccountTabFilter(rawFilter);
@@ -124,8 +145,12 @@ export function applyAITraceUpdates(
   const values: Record<string, string> = {};
   if (options?.replace) {
     const state = storeApi.getState();
-    values[AI_VIEW_MODE_TRACE_KEY] = "";
-    values[AI_CURRENT_FIRST_TRACE_KEY] = "";
+    for (const platform of Object.keys(state.viewModes)) {
+      values[viewModeTraceKey(platform)] = "";
+    }
+    for (const platform of Object.keys(state.currentFirstByPlatform)) {
+      values[currentFirstTraceKey(platform)] = "";
+    }
     for (const platform of Object.keys(state.tabFilters)) {
       values[tabFilterTraceKey(platform)] = "";
     }
@@ -135,15 +160,21 @@ export function applyAITraceUpdates(
   }
   for (const [key, val] of Object.entries(Object.assign(values, updates))) {
     if (typeof val !== "string") continue;
-    if (key === AI_VIEW_MODE_TRACE_KEY) {
-      const next = parseAIViewMode(val);
-      if (storeApi.getState().viewMode !== next) {
-        storeApi.getState().setViewMode(next);
+    if (key.startsWith(AI_VIEW_MODE_TRACE_PREFIX)) {
+      const pid = key.slice(AI_VIEW_MODE_TRACE_PREFIX.length).trim().toLowerCase();
+      if (pid) {
+        const next = parseAIViewMode(val);
+        if ((storeApi.getState().viewModes[pid] ?? "grid") !== next) {
+          storeApi.getState().setViewMode(pid, next);
+        }
       }
-    } else if (key === AI_CURRENT_FIRST_TRACE_KEY) {
-      const next = parseAICurrentFirst(val);
-      if (storeApi.getState().currentFirst !== next) {
-        storeApi.getState().setCurrentFirst(next);
+    } else if (key.startsWith(AI_CURRENT_FIRST_TRACE_PREFIX)) {
+      const pid = key.slice(AI_CURRENT_FIRST_TRACE_PREFIX.length).trim().toLowerCase();
+      if (pid) {
+        const next = parseAICurrentFirst(val);
+        if ((storeApi.getState().currentFirstByPlatform[pid] ?? true) !== next) {
+          storeApi.getState().setCurrentFirst(pid, next);
+        }
       }
     } else if (key.startsWith(AI_TAB_FILTER_TRACE_PREFIX)) {
       const pid = key.slice(AI_TAB_FILTER_TRACE_PREFIX.length).trim().toLowerCase();

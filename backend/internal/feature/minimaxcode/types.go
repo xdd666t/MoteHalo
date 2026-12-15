@@ -154,6 +154,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		SupportsCheckin:        true,
 		SupportsMulti:          true,
 		SupportsTokenKeepalive: true,
+		DefaultCurrency:        "CNY",
 		Partitions: []spi.PathKeySpec{
 			{Key: PartitionCN, Label: "国内区 (CN)"},
 			{Key: PartitionEN, Label: "国际区 (EN)"},

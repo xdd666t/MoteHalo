@@ -5,9 +5,9 @@ import { useScopedStore, useShallow, useStore } from "@mote/core-foundation";
 import { MoteButton, showMoteToast } from "@mote/core-design-system";
 import { OperationTraceKeys } from "@mote/core-persistence";
 import {
-  AI_CURRENT_FIRST_TRACE_KEY,
   AITraceKeys,
   createAIStore,
+  currentFirstTraceKey,
   derivePinnedAIPlatformsFromTrace,
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
@@ -95,13 +95,9 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
   const [rawPinnedRoutes, setRawPinnedRoutes] = useState<string>(() =>
     env.traceManager.get(OperationTraceKeys.shellPinnedRoutes),
   );
-  const [currentFirst, setCurrentFirst] = useState<boolean>(() =>
-    parseAICurrentFirst(env.traceManager.get(AI_CURRENT_FIRST_TRACE_KEY as never)),
-  );
 
   const syncStateFromTrace = (skipIfQuery = false) => {
     setRawPinnedRoutes(env.traceManager.get(OperationTraceKeys.shellPinnedRoutes));
-    setCurrentFirst(parseAICurrentFirst(env.traceManager.get(AI_CURRENT_FIRST_TRACE_KEY as never)));
     const savedPlat = readPersistedPlatform();
     if (savedPlat && (!skipIfQuery || !readQueryPlatform())) {
       setUserPickedPlatform(true);
@@ -131,9 +127,6 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
       if (typeof updates[OperationTraceKeys.shellPinnedRoutes] === "string") {
         setRawPinnedRoutes(updates[OperationTraceKeys.shellPinnedRoutes]);
         if (typeof env.traceManager.hydrateFromBackend === "function") void env.traceManager.hydrateFromBackend();
-      }
-      if (typeof updates[AI_CURRENT_FIRST_TRACE_KEY] === "string") {
-        setCurrentFirst(parseAICurrentFirst(updates[AI_CURRENT_FIRST_TRACE_KEY]));
       }
       if (typeof updates[AITraceKeys.aiTaskbarActivePlatform] === "string") {
         const nextPlat = updates[AITraceKeys.aiTaskbarActivePlatform].trim().toLowerCase();
@@ -220,6 +213,11 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
     if (!effectivePlatform) return undefined;
     const raw = env.traceManager.get(tabFilterTraceKey(effectivePlatform) as never);
     return raw ? parseAccountTabFilter(raw) : undefined;
+  }, [env.traceManager, effectivePlatform, traceTick]);
+
+  const currentFirst = useMemo(() => {
+    if (!effectivePlatform) return true;
+    return parseAICurrentFirst(env.traceManager.get(currentFirstTraceKey(effectivePlatform) as never));
   }, [env.traceManager, effectivePlatform, traceTick]);
 
   const quickView = useMemo(() => {
@@ -323,8 +321,8 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
                 accountId={activeUsageMeta.accountId}
                 tier={activeUsageMeta.tier}
                 summary={activeUsageSummary}
-                currency={platformUsage.currency}
-                fxRate={platformUsage.fxRate}
+                currency={platformUsage.currencyByPlatform[effectivePlatform] ?? platformUsage.currency}
+                fxRate={platformUsage.fxRateByPlatform[effectivePlatform] ?? platformUsage.fxRate}
                 testId={`popover-usage-strip-${effectivePlatform}-${activeUsageMeta.accountId}`}
                 onOpenUsage={() =>
                   void openPlatformUsageWindow(env, effectivePlatform, activeUsageSummary?.accountKey || activeUsageMeta.fallbackKey)

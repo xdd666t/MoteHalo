@@ -1188,6 +1188,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rpc/ai.resetAutoSwitchGuard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ai.resetAutoSwitchGuard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rpc/ai.resetInstanceProfile": {
         parameters: {
             query?: never;
@@ -1873,10 +1889,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -1891,6 +1916,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -1927,6 +1955,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -2016,6 +2045,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -2560,10 +2590,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -2578,6 +2617,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -2614,6 +2656,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -2703,6 +2746,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -3351,6 +3395,7 @@ export interface operations {
                                 brandColorLight: string;
                                 brandSoftBg?: string;
                                 defaultAutoRefreshDisabled?: boolean;
+                                defaultCurrency?: string;
                                 defaultPinned: boolean;
                                 defaultPollingOffInHybrid?: boolean;
                                 defaultStrategyMode?: string;
@@ -3426,6 +3471,7 @@ export interface operations {
                                             resetDueAutoVerify: boolean;
                                             tokenKeepaliveEnabled?: boolean;
                                         };
+                                        displayCurrency?: string;
                                         pluginSettings?: unknown;
                                         pricingMode: string;
                                         strategy: {
@@ -3709,6 +3755,7 @@ export interface operations {
                                     brandColorLight: string;
                                     brandSoftBg?: string;
                                     defaultAutoRefreshDisabled?: boolean;
+                                    defaultCurrency?: string;
                                     defaultPinned: boolean;
                                     defaultPollingOffInHybrid?: boolean;
                                     defaultStrategyMode?: string;
@@ -4082,10 +4129,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -4100,6 +4156,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -4136,6 +4195,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -4225,6 +4285,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -4793,10 +4854,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -4811,6 +4881,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -4847,6 +4920,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -4936,6 +5010,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -5504,10 +5579,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -5522,6 +5606,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -5558,6 +5645,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -5647,6 +5735,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -6420,6 +6509,7 @@ export interface operations {
                                     resetDueAutoVerify: boolean;
                                     tokenKeepaliveEnabled?: boolean;
                                 };
+                                displayCurrency?: string;
                                 pluginSettings?: unknown;
                                 pricingMode: string;
                                 strategy: {
@@ -6533,6 +6623,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -6608,6 +6699,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -6891,6 +6983,7 @@ export interface operations {
                                 brandColorLight: string;
                                 brandSoftBg?: string;
                                 defaultAutoRefreshDisabled?: boolean;
+                                defaultCurrency?: string;
                                 defaultPinned: boolean;
                                 defaultPollingOffInHybrid?: boolean;
                                 defaultStrategyMode?: string;
@@ -7244,10 +7337,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -7262,6 +7364,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -7298,6 +7403,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -7387,6 +7493,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -7791,11 +7898,15 @@ export interface operations {
                         bucketEstimates?: {
                             bucketKey: string;
                             calibratedCycleCount?: number;
+                            cleanDeltaCredits?: number;
                             cleanDeltaFraction?: number;
                             cleanObservedCostUsd?: number;
                             cleanRequests?: number;
                             cleanSegmentCount?: number;
                             confidence: string;
+                            creditRateSource?: string;
+                            creditsTotal?: number;
+                            creditsUsed?: number;
                             cycleStartMs: number;
                             estimatedGapCostUsd?: number;
                             estimatedTotalCostUsd?: number;
@@ -7837,6 +7948,7 @@ export interface operations {
                             syncedOtherCostUsd?: number;
                             tierPoolSource?: boolean;
                             totalCleanDeltaFraction?: number;
+                            usdPer100Credits?: number;
                         }[];
                         cacheHitPercent?: number;
                         cacheReadTokens: number;
@@ -7857,8 +7969,10 @@ export interface operations {
                             sourceLabel: string;
                         };
                         costUsd?: number;
+                        creditRateSource?: string;
                         creditsLedger?: {
                             accountId: string;
+                            accountKey?: string;
                             accountLabel: string;
                             bonusUsed?: number;
                             creditsTotal: number;
@@ -7936,12 +8050,14 @@ export interface operations {
                             resetTimeMs: number;
                             shiftPct: number;
                             tier?: string;
+                            unitKind?: string;
                         }[];
                         outputTokens: number;
                         platform: string;
                         preset: string;
                         pricedCount: number;
                         pricingMode: string;
+                        rangeCreditsUsed?: number;
                         rangeEndMs: number;
                         rangeResetMs?: number;
                         rangeStartMs: number;
@@ -7988,15 +8104,19 @@ export interface operations {
                         totalTokens: number;
                         unattributedCount?: number;
                         updatedAtMs: number;
+                        usdPer100Credits?: number;
                         weeklyHistory?: {
                             accountKey: string;
                             baselineBeforeUsd?: number;
                             bucketKey: string;
                             cleanCostUsd: number;
+                            cleanDeltaCredits?: number;
                             cleanDeltaFraction: number;
                             cleanRequests: number;
                             cleanSegments: number;
                             confidence: string;
+                            creditsTotal?: number;
+                            creditsUsed?: number;
                             cycleStartMs: number;
                             estimatedGapUsd?: number;
                             finalBudgetUsd: number;
@@ -8014,6 +8134,7 @@ export interface operations {
                             syncedOtherUsd?: number;
                             tier?: string;
                             updatedAt: number;
+                            usdPer100Credits?: number;
                         }[];
                     };
                 };
@@ -8077,6 +8198,7 @@ export interface operations {
                             cacheReadTokens: number;
                             conversationId: string;
                             costUsd?: number;
+                            credits?: number;
                             durationMs?: number;
                             error?: string;
                             id: string;
@@ -8286,11 +8408,15 @@ export interface operations {
                                 buckets?: {
                                     bucketKey: string;
                                     calibratedCycleCount?: number;
+                                    cleanDeltaCredits?: number;
                                     cleanDeltaFraction?: number;
                                     cleanObservedCostUsd?: number;
                                     cleanRequests?: number;
                                     cleanSegmentCount?: number;
                                     confidence: string;
+                                    creditRateSource?: string;
+                                    creditsTotal?: number;
+                                    creditsUsed?: number;
                                     cycleStartMs: number;
                                     estimatedGapCostUsd?: number;
                                     estimatedTotalCostUsd?: number;
@@ -8332,6 +8458,7 @@ export interface operations {
                                     syncedOtherCostUsd?: number;
                                     tierPoolSource?: boolean;
                                     totalCleanDeltaFraction?: number;
+                                    usdPer100Credits?: number;
                                 }[];
                                 budgetScopeLabel?: string;
                                 cacheHitPercent?: number;
@@ -8340,6 +8467,7 @@ export interface operations {
                                 calibratedCycleCount?: number;
                                 calibrationNote?: string;
                                 costUsd: number;
+                                creditRateSource?: string;
                                 creditsTotal?: number;
                                 creditsUsed?: number;
                                 dailyBurnCredits?: number;
@@ -8372,6 +8500,7 @@ export interface operations {
                                 totalCleanDeltaFraction?: number;
                                 totalTokens: number;
                                 unattributedCount?: number;
+                                usdPer100Credits?: number;
                                 windowEndMs?: number;
                                 windowResetMs?: number;
                                 windowStartMs: number;
@@ -8410,10 +8539,13 @@ export interface operations {
                             baselineBeforeUsd?: number;
                             bucketKey: string;
                             cleanCostUsd: number;
+                            cleanDeltaCredits?: number;
                             cleanDeltaFraction: number;
                             cleanRequests: number;
                             cleanSegments: number;
                             confidence: string;
+                            creditsTotal?: number;
+                            creditsUsed?: number;
                             cycleStartMs: number;
                             estimatedGapUsd?: number;
                             finalBudgetUsd: number;
@@ -8431,6 +8563,7 @@ export interface operations {
                             syncedOtherUsd?: number;
                             tier?: string;
                             updatedAt: number;
+                            usdPer100Credits?: number;
                         }[];
                         officialShifts: {
                             accountKey: string;
@@ -8451,6 +8584,7 @@ export interface operations {
                             resetTimeMs: number;
                             shiftPct: number;
                             tier?: string;
+                            unitKind?: string;
                         }[];
                         platform: string;
                     };
@@ -8624,10 +8758,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -8642,6 +8785,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -8678,6 +8824,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -8767,6 +8914,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -9178,6 +9326,7 @@ export interface operations {
                                 brandColorLight: string;
                                 brandSoftBg?: string;
                                 defaultAutoRefreshDisabled?: boolean;
+                                defaultCurrency?: string;
                                 defaultPinned: boolean;
                                 defaultPollingOffInHybrid?: boolean;
                                 defaultStrategyMode?: string;
@@ -9253,6 +9402,7 @@ export interface operations {
                                             resetDueAutoVerify: boolean;
                                             tokenKeepaliveEnabled?: boolean;
                                         };
+                                        displayCurrency?: string;
                                         pluginSettings?: unknown;
                                         pricingMode: string;
                                         strategy: {
@@ -9536,6 +9686,7 @@ export interface operations {
                                     brandColorLight: string;
                                     brandSoftBg?: string;
                                     defaultAutoRefreshDisabled?: boolean;
+                                    defaultCurrency?: string;
                                     defaultPinned: boolean;
                                     defaultPollingOffInHybrid?: boolean;
                                     defaultStrategyMode?: string;
@@ -9877,10 +10028,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -9895,6 +10055,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -9931,6 +10094,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -10020,6 +10184,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -10709,6 +10874,7 @@ export interface operations {
                         createdAt: number;
                         id: string;
                         platform: string;
+                        reason?: string;
                         snapshotId?: string;
                         trigger: string;
                         writtenTarget?: string;
@@ -11172,6 +11338,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -11247,6 +11414,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -11530,6 +11698,7 @@ export interface operations {
                                 brandColorLight: string;
                                 brandSoftBg?: string;
                                 defaultAutoRefreshDisabled?: boolean;
+                                defaultCurrency?: string;
                                 defaultPinned: boolean;
                                 defaultPollingOffInHybrid?: boolean;
                                 defaultStrategyMode?: string;
@@ -11859,10 +12028,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -11877,6 +12055,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -11913,6 +12094,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -12002,6 +12184,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -12522,10 +12705,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -12540,6 +12732,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -12576,6 +12771,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -12665,6 +12861,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -13284,10 +13481,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -13302,6 +13508,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -13338,6 +13547,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -13427,6 +13637,684 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
+                                    pluginSettings?: unknown;
+                                    pricingMode: string;
+                                    strategy: {
+                                        activeRefreshMinutes: number;
+                                        autoRefreshMinutes: number;
+                                        budgetSourceMode: string;
+                                        crossResetVirtualAnchor: boolean;
+                                        floorClampPct: number;
+                                        foregroundRefreshEnabled: boolean;
+                                        localCalcDebugLog: boolean;
+                                        localPollSeconds: number;
+                                        lowQuotaPreGuardVerify: boolean;
+                                        mode: string;
+                                        platformAutoRefresh?: {
+                                            [key: string]: boolean;
+                                        };
+                                        platformLiveProjection?: {
+                                            [key: string]: boolean;
+                                        };
+                                        quietHoursEnabled: boolean;
+                                        quietHoursEnd: string;
+                                        quietHoursStart: string;
+                                        remoteGapAntiPollution: boolean;
+                                        resetDueAutoVerify: boolean;
+                                        tokenKeepaliveEnabled?: boolean;
+                                    };
+                                };
+                            };
+                            platformStrategiesMigratedV1?: boolean;
+                            pricingMode: string;
+                            privacyMode: boolean;
+                            quotaRefreshCustomProfile?: {
+                                activeRefreshMinutes: number;
+                                autoRefreshMinutes: number;
+                                budgetSourceMode: string;
+                                crossResetVirtualAnchor: boolean;
+                                floorClampPct: number;
+                                foregroundRefreshEnabled: boolean;
+                                localCalcDebugLog: boolean;
+                                localPollSeconds: number;
+                                lowQuotaPreGuardVerify: boolean;
+                                mode: string;
+                                platformAutoRefresh?: {
+                                    [key: string]: boolean;
+                                };
+                                platformLiveProjection?: {
+                                    [key: string]: boolean;
+                                };
+                                quietHoursEnabled: boolean;
+                                quietHoursEnd: string;
+                                quietHoursStart: string;
+                                remoteGapAntiPollution: boolean;
+                                resetDueAutoVerify: boolean;
+                                tokenKeepaliveEnabled?: boolean;
+                            };
+                            refreshStrategy: {
+                                activeRefreshMinutes: number;
+                                autoRefreshMinutes: number;
+                                budgetSourceMode: string;
+                                crossResetVirtualAnchor: boolean;
+                                floorClampPct: number;
+                                foregroundRefreshEnabled: boolean;
+                                localCalcDebugLog: boolean;
+                                localPollSeconds: number;
+                                lowQuotaPreGuardVerify: boolean;
+                                mode: string;
+                                platformAutoRefresh?: {
+                                    [key: string]: boolean;
+                                };
+                                platformLiveProjection?: {
+                                    [key: string]: boolean;
+                                };
+                                quietHoursEnabled: boolean;
+                                quietHoursEnd: string;
+                                quietHoursStart: string;
+                                remoteGapAntiPollution: boolean;
+                                resetDueAutoVerify: boolean;
+                                tokenKeepaliveEnabled?: boolean;
+                            };
+                            scheduledPollingResetV1?: boolean;
+                            wakeupRiskAccepted: boolean;
+                        };
+                        groups: {
+                            createdAt: number;
+                            id: string;
+                            name: string;
+                            order: number;
+                            platform: string;
+                        }[];
+                        instances: {
+                            activeBridgeAddr?: string;
+                            bindAccountId?: string;
+                            createdAt: number;
+                            disableTelemetry?: boolean;
+                            effectiveProxyLabel?: string;
+                            extensionsMode?: string;
+                            extraArgs?: string;
+                            fingerprintId?: string;
+                            fingerprintLabel?: string;
+                            fingerprintMode?: string;
+                            fingerprintShort?: string;
+                            id: string;
+                            inlineFingerprint?: {
+                                cliMachineId: string;
+                                createdAt: number;
+                                devDeviceId: string;
+                                id: string;
+                                macMachineId: string;
+                                machineId: string;
+                                name: string;
+                                notes?: string;
+                                platformHint?: string;
+                                serviceMachineId: string;
+                                source: string;
+                                sqmId: string;
+                                updatedAt: number;
+                            };
+                            isDefault?: boolean;
+                            isolationWarnings?: string[];
+                            lastExitCountry?: string;
+                            lastExitIp?: string;
+                            lastLaunchedAt?: number;
+                            lastPid?: number;
+                            launchMode: string;
+                            localStateReady?: boolean;
+                            name: string;
+                            platform: string;
+                            profileDir: string;
+                            proxy?: {
+                                bypassList?: string;
+                                customAuthSealed?: string;
+                                customUrl?: string;
+                                customUrlRedacted?: string;
+                                expectedCountry?: string;
+                                failClosed?: boolean;
+                                mode?: string;
+                                profileId?: string;
+                                strictDnsGuard?: boolean;
+                                webrtcLeakGuard?: boolean;
+                            };
+                            running: boolean;
+                            syncEditorPrefs?: boolean;
+                            targetVariant?: string;
+                            workDir?: string;
+                        }[];
+                        lastTaskResume?: {
+                            attempted: boolean;
+                            error?: string;
+                            executedAtMs?: number;
+                            message?: string;
+                            mode: string;
+                            relayCount?: number;
+                            sessionId?: string;
+                            succeeded: boolean;
+                            workspaceDir?: string;
+                        };
+                        oauthSession?: {
+                            authUrl: string;
+                            builtinWindow?: boolean;
+                            callbackHint?: string;
+                            error?: string;
+                            expiresAt: number;
+                            loginId: string;
+                            mode: string;
+                            platform: string;
+                            reauthAccountId?: string;
+                            status: string;
+                            userCode?: string;
+                            validationUrl?: string;
+                            warning?: string;
+                        };
+                        platform: string;
+                        platformProxy?: {
+                            bypassList?: string;
+                            customAuthSealed?: string;
+                            customUrl?: string;
+                            customUrlRedacted?: string;
+                            expectedCountry?: string;
+                            failClosed?: boolean;
+                            mode?: string;
+                            profileId?: string;
+                            strictDnsGuard?: boolean;
+                            webrtcLeakGuard?: boolean;
+                        };
+                        platformSettings: unknown;
+                        proxyProfiles: {
+                            bypassList?: string;
+                            createdAt: number;
+                            displayEndpoint: string;
+                            expectedCountry?: string;
+                            hasPassword: boolean;
+                            host: string;
+                            id: string;
+                            lastProbe?: {
+                                checkedAt: number;
+                                city?: string;
+                                countryCode?: string;
+                                countryMatched: boolean;
+                                countryName?: string;
+                                error?: string;
+                                exitIp?: string;
+                                isp?: string;
+                                latencyMs: number;
+                                reachable: boolean;
+                                region?: string;
+                            };
+                            name: string;
+                            notes?: string;
+                            port: number;
+                            scheme: string;
+                            updatedAt: number;
+                            username?: string;
+                        }[];
+                        revision: number;
+                        summary: {
+                            abnormal: number;
+                            activeAccount?: {
+                                canCheckin: boolean;
+                                canRefresh: boolean;
+                                canSwitch: boolean;
+                                checkedInToday?: boolean;
+                                eligibleForAuto: boolean;
+                                expiresAtMs?: number;
+                                expiringSoon?: boolean;
+                                groupId?: string;
+                                health: string;
+                                id: string;
+                                lastUsedAt?: number;
+                                notes?: string;
+                                partitionKey?: string;
+                                partitionLabel?: string;
+                                planLabel: string;
+                                platform: string;
+                                primaryMetric: string;
+                                priority?: number;
+                                quotaChips?: {
+                                    key?: string;
+                                    label: string;
+                                    live?: {
+                                        anchorAtMs: number;
+                                        anchorFraction: number;
+                                        anchorFromReset?: boolean;
+                                        anchorPercentage: number;
+                                        budgetConfidence: string;
+                                        budgetSource: string;
+                                        budgetUsd: number;
+                                        deltaCostUsd: number;
+                                        deltaRequests: number;
+                                        estimatedDropPct: number;
+                                        estimatedResetAtMs?: number;
+                                        floorClamped?: boolean;
+                                        lastCorrectionDeltaPct?: number;
+                                        lastReconcileKind?: string;
+                                        lastReconciledAtMs?: number;
+                                        projected: boolean;
+                                        unpricedRequests?: number;
+                                    };
+                                    percentage: number;
+                                    resetAtMs?: number;
+                                    resetHint?: string;
+                                    tone?: string;
+                                    tooltip?: string;
+                                    valueText?: string;
+                                }[];
+                                recommendReason?: string;
+                                remainingPct?: number;
+                                resetAtMs?: number;
+                                resetHint?: string;
+                                score: number;
+                                searchHaystack: string;
+                                secondaryMetric?: string;
+                                secondaryScore?: number;
+                                statusWarning?: string;
+                                subtitle?: string;
+                                tags?: string[];
+                                tierKey: string;
+                                title: string;
+                                unlimited?: boolean;
+                            };
+                            checkedIn?: number;
+                            checkinCapable?: number;
+                            extraBadge?: string;
+                            extraBadgeHint?: string;
+                            extraBadgeTone?: string;
+                            healthy: number;
+                            platform: string;
+                            recommended?: {
+                                canCheckin: boolean;
+                                canRefresh: boolean;
+                                canSwitch: boolean;
+                                checkedInToday?: boolean;
+                                eligibleForAuto: boolean;
+                                expiresAtMs?: number;
+                                expiringSoon?: boolean;
+                                groupId?: string;
+                                health: string;
+                                id: string;
+                                lastUsedAt?: number;
+                                notes?: string;
+                                partitionKey?: string;
+                                partitionLabel?: string;
+                                planLabel: string;
+                                platform: string;
+                                primaryMetric: string;
+                                priority?: number;
+                                quotaChips?: {
+                                    key?: string;
+                                    label: string;
+                                    live?: {
+                                        anchorAtMs: number;
+                                        anchorFraction: number;
+                                        anchorFromReset?: boolean;
+                                        anchorPercentage: number;
+                                        budgetConfidence: string;
+                                        budgetSource: string;
+                                        budgetUsd: number;
+                                        deltaCostUsd: number;
+                                        deltaRequests: number;
+                                        estimatedDropPct: number;
+                                        estimatedResetAtMs?: number;
+                                        floorClamped?: boolean;
+                                        lastCorrectionDeltaPct?: number;
+                                        lastReconcileKind?: string;
+                                        lastReconciledAtMs?: number;
+                                        projected: boolean;
+                                        unpricedRequests?: number;
+                                    };
+                                    percentage: number;
+                                    resetAtMs?: number;
+                                    resetHint?: string;
+                                    tone?: string;
+                                    tooltip?: string;
+                                    valueText?: string;
+                                }[];
+                                recommendReason?: string;
+                                remainingPct?: number;
+                                resetAtMs?: number;
+                                resetHint?: string;
+                                score: number;
+                                searchHaystack: string;
+                                secondaryMetric?: string;
+                                secondaryScore?: number;
+                                statusWarning?: string;
+                                subtitle?: string;
+                                tags?: string[];
+                                tierKey: string;
+                                title: string;
+                                unlimited?: boolean;
+                            };
+                            total: number;
+                        };
+                        tags: {
+                            createdAt: number;
+                            id: string;
+                            name: string;
+                            order: number;
+                            platform: string;
+                        }[];
+                        updatedAtMs: number;
+                        wakeupTasks: {
+                            accountIds?: string[];
+                            createdAt: number;
+                            enabled: boolean;
+                            id: string;
+                            lastRunAt?: number;
+                            lastStatus?: string;
+                            lastSummary?: string;
+                            mode: string;
+                            model?: string;
+                            name: string;
+                            platform: string;
+                            times?: string[];
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    "ai.resetAutoSwitchGuard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description JSON-RPC success response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountFingerprints: {
+                            [key: string]: string;
+                        };
+                        accountProxies: {
+                            [key: string]: {
+                                bypassList?: string;
+                                customAuthSealed?: string;
+                                customUrl?: string;
+                                customUrlRedacted?: string;
+                                expectedCountry?: string;
+                                failClosed?: boolean;
+                                mode?: string;
+                                profileId?: string;
+                                strictDnsGuard?: boolean;
+                                webrtcLeakGuard?: boolean;
+                            };
+                        };
+                        accounts: {
+                            createdAt: number;
+                            displayName?: string;
+                            groupId?: string;
+                            hasCredentials: boolean;
+                            id: string;
+                            identity: string;
+                            lastRefreshedAt: number;
+                            lastSwitchedAt?: number;
+                            lastUsedAt: number;
+                            notes?: string;
+                            partitionKey?: string;
+                            payload?: unknown;
+                            platform: string;
+                            priority: number;
+                            projection: {
+                                canCheckin: boolean;
+                                canRefresh: boolean;
+                                canSwitch: boolean;
+                                checkedInToday?: boolean;
+                                eligibleForAuto: boolean;
+                                expiresAtMs?: number;
+                                expiringSoon?: boolean;
+                                groupId?: string;
+                                health: string;
+                                id: string;
+                                lastUsedAt?: number;
+                                notes?: string;
+                                partitionKey?: string;
+                                partitionLabel?: string;
+                                planLabel: string;
+                                platform: string;
+                                primaryMetric: string;
+                                priority?: number;
+                                quotaChips?: {
+                                    key?: string;
+                                    label: string;
+                                    live?: {
+                                        anchorAtMs: number;
+                                        anchorFraction: number;
+                                        anchorFromReset?: boolean;
+                                        anchorPercentage: number;
+                                        budgetConfidence: string;
+                                        budgetSource: string;
+                                        budgetUsd: number;
+                                        deltaCostUsd: number;
+                                        deltaRequests: number;
+                                        estimatedDropPct: number;
+                                        estimatedResetAtMs?: number;
+                                        floorClamped?: boolean;
+                                        lastCorrectionDeltaPct?: number;
+                                        lastReconcileKind?: string;
+                                        lastReconciledAtMs?: number;
+                                        projected: boolean;
+                                        unpricedRequests?: number;
+                                    };
+                                    percentage: number;
+                                    resetAtMs?: number;
+                                    resetHint?: string;
+                                    tone?: string;
+                                    tooltip?: string;
+                                    valueText?: string;
+                                }[];
+                                recommendReason?: string;
+                                remainingPct?: number;
+                                resetAtMs?: number;
+                                resetHint?: string;
+                                score: number;
+                                searchHaystack: string;
+                                secondaryMetric?: string;
+                                secondaryScore?: number;
+                                statusWarning?: string;
+                                subtitle?: string;
+                                tags?: string[];
+                                tierKey: string;
+                                title: string;
+                                unlimited?: boolean;
+                            };
+                            quota?: unknown;
+                            quotaError?: string;
+                            reauthReason?: string;
+                            requiresReauth: boolean;
+                            status?: string;
+                            tags?: string[];
+                        }[];
+                        activeAccountId?: string;
+                        autoSwitchView?: {
+                            abnormalCount?: number;
+                            activeAccountId?: string;
+                            activeHealth?: string;
+                            activeMetric?: string;
+                            activeTitle?: string;
+                            burnRatePctPerMin?: number;
+                            candidates?: {
+                                effectivePct?: number;
+                                id: string;
+                                planLabel?: string;
+                                prewarmed?: boolean;
+                                primaryMetric: string;
+                                reasonTag: string;
+                                subtitle?: string;
+                                title: string;
+                                warmedAtMs?: number;
+                            }[];
+                            cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
+                            detectionMode: string;
+                            enabled: boolean;
+                            etaSeconds?: number;
+                            executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
+                            lastSignalAgeMs?: number;
+                            lowQuotaCount?: number;
+                            outOfScopeCount?: number;
+                            pendingTargetTitle?: string;
+                            pendingTurnWaitSec?: number;
+                            quarantinedCount?: number;
+                            selectionStrategy: string;
+                            skipped?: {
+                                detail?: string;
+                                id: string;
+                                reason: string;
+                                title: string;
+                            }[];
+                            state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
+                            triggerHint?: string;
+                        };
+                        client: {
+                            activeAccountId?: string;
+                            activeLabel?: string;
+                            clientExeExists: boolean;
+                            clientExePath?: string;
+                            credentialPath?: string;
+                            detail?: string;
+                            detected: boolean;
+                            diskMatched: boolean;
+                            displayName: string;
+                            installKind?: string;
+                            installedVersion?: string;
+                            platform: string;
+                            running: boolean;
+                            storeAppId?: string;
+                            syncWarning?: string;
+                            targets?: {
+                                activeAccountId?: string;
+                                activeLabel?: string;
+                                detail?: string;
+                                detected: boolean;
+                                id: string;
+                                label: string;
+                                path?: string;
+                                running: boolean;
+                                synced: boolean;
+                            }[];
+                        };
+                        descriptor: {
+                            autoSwitchUnsupported?: boolean;
+                            brandColorDark: string;
+                            brandColorLight: string;
+                            brandSoftBg?: string;
+                            defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
+                            defaultPinned: boolean;
+                            defaultPollingOffInHybrid?: boolean;
+                            defaultStrategyMode?: string;
+                            displayName: string;
+                            glyphKind: string;
+                            glyphLayers?: {
+                                opacity: number;
+                                path: string;
+                            }[];
+                            glyphScale?: number;
+                            id: string;
+                            microCode: string;
+                            order: number;
+                            partitions?: {
+                                key: string;
+                                label: string;
+                            }[];
+                            pathKeys?: {
+                                key: string;
+                                label: string;
+                            }[];
+                            shortName: string;
+                            subtitle: string;
+                            supportsCheckin: boolean;
+                            supportsLive: boolean;
+                            supportsMulti: boolean;
+                            supportsOAuth: boolean;
+                            supportsTaskResume?: boolean;
+                            supportsTokenKeepalive?: boolean;
+                            supportsUsage: boolean;
+                            supportsWakeup: boolean;
+                        };
+                        fingerprintProfiles: {
+                            cliMachineId: string;
+                            createdAt: number;
+                            devDeviceId: string;
+                            id: string;
+                            macMachineId: string;
+                            machineId: string;
+                            name: string;
+                            notes?: string;
+                            platformHint?: string;
+                            serviceMachineId: string;
+                            source: string;
+                            sqmId: string;
+                            updatedAt: number;
+                        }[];
+                        globalSettings: {
+                            autoBackup: {
+                                enabled: boolean;
+                                format: string;
+                                intervalHours: number;
+                                lastBackupAt?: number;
+                                maxCount: number;
+                                retentionDays: number;
+                            };
+                            customClientPaths?: {
+                                [key: string]: string;
+                            };
+                            displayCurrency: string;
+                            localFirstZeroAutoMigratedV1?: boolean;
+                            platformDefaultModeMigratedV1?: boolean;
+                            platformStrategies?: {
+                                [key: string]: {
+                                    customPluginSettings?: unknown;
+                                    customProfile?: {
+                                        activeRefreshMinutes: number;
+                                        autoRefreshMinutes: number;
+                                        budgetSourceMode: string;
+                                        crossResetVirtualAnchor: boolean;
+                                        floorClampPct: number;
+                                        foregroundRefreshEnabled: boolean;
+                                        localCalcDebugLog: boolean;
+                                        localPollSeconds: number;
+                                        lowQuotaPreGuardVerify: boolean;
+                                        mode: string;
+                                        platformAutoRefresh?: {
+                                            [key: string]: boolean;
+                                        };
+                                        platformLiveProjection?: {
+                                            [key: string]: boolean;
+                                        };
+                                        quietHoursEnabled: boolean;
+                                        quietHoursEnd: string;
+                                        quietHoursStart: string;
+                                        remoteGapAntiPollution: boolean;
+                                        resetDueAutoVerify: boolean;
+                                        tokenKeepaliveEnabled?: boolean;
+                                    };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -13995,10 +14883,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -14013,6 +14910,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -14049,6 +14949,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -14138,6 +15039,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -14793,10 +15695,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -14811,6 +15722,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -14847,6 +15761,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -14936,6 +15851,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -15456,10 +16372,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -15474,6 +16399,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -15510,6 +16438,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -15599,6 +16528,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -16154,10 +17084,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -16172,6 +17111,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -16208,6 +17150,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -16297,6 +17240,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -16982,10 +17926,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -17000,6 +17953,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -17036,6 +17992,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -17125,6 +18082,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -17758,10 +18716,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -17776,6 +18743,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -17812,6 +18782,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -17901,6 +18872,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -18330,6 +19302,7 @@ export interface operations {
                                 resetDueAutoVerify: boolean;
                                 tokenKeepaliveEnabled?: boolean;
                             };
+                            displayCurrency?: string;
                             pluginSettings?: unknown;
                             pricingMode: string;
                             strategy: {
@@ -18463,6 +19436,7 @@ export interface operations {
                                     resetDueAutoVerify: boolean;
                                     tokenKeepaliveEnabled?: boolean;
                                 };
+                                displayCurrency?: string;
                                 pluginSettings?: unknown;
                                 pricingMode: string;
                                 strategy: {
@@ -18610,6 +19584,7 @@ export interface operations {
                                     resetDueAutoVerify: boolean;
                                     tokenKeepaliveEnabled?: boolean;
                                 };
+                                displayCurrency?: string;
                                 pluginSettings?: unknown;
                                 pricingMode: string;
                                 strategy: {
@@ -18838,10 +19813,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -18856,6 +19840,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -18892,6 +19879,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -18981,6 +19969,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -19539,10 +20528,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -19557,6 +20555,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -19593,6 +20594,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -19682,6 +20684,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {
@@ -20332,10 +21335,19 @@ export interface operations {
                                 warmedAtMs?: number;
                             }[];
                             cooldownRemainingSec?: number;
+                            debugLogEnabled?: boolean;
+                            debugLogPath?: string;
                             detectionMode: string;
                             enabled: boolean;
                             etaSeconds?: number;
                             executionMode: string;
+                            lastEvent?: {
+                                atMs: number;
+                                detail?: string;
+                                kind: string;
+                                reason: string;
+                                targetTitle?: string;
+                            };
                             lastSignalAgeMs?: number;
                             lowQuotaCount?: number;
                             outOfScopeCount?: number;
@@ -20350,6 +21362,9 @@ export interface operations {
                                 title: string;
                             }[];
                             state: string;
+                            stormActive?: boolean;
+                            stormLevel?: number;
+                            stormReason?: string;
                             triggerHint?: string;
                         };
                         client: {
@@ -20386,6 +21401,7 @@ export interface operations {
                             brandColorLight: string;
                             brandSoftBg?: string;
                             defaultAutoRefreshDisabled?: boolean;
+                            defaultCurrency?: string;
                             defaultPinned: boolean;
                             defaultPollingOffInHybrid?: boolean;
                             defaultStrategyMode?: string;
@@ -20475,6 +21491,7 @@ export interface operations {
                                         resetDueAutoVerify: boolean;
                                         tokenKeepaliveEnabled?: boolean;
                                     };
+                                    displayCurrency?: string;
                                     pluginSettings?: unknown;
                                     pricingMode: string;
                                     strategy: {

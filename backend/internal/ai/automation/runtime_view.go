@@ -95,14 +95,14 @@ func (c *Coordinator) populateRuntimeViewCandidates(
 
 	readyCands := make([]spi.AutoSwitchCandidateView, 0, len(insp.RankedCandidates))
 	for _, cand := range insp.RankedCandidates {
-		if remMin, quarantined := c.quarantineRemainingMinutes(plat, cand.ID, nowMs); quarantined {
+		if remMin, quarantined := c.guard.QuarantineRemainingMinutes(plat, cand.ID, nowMs); quarantined {
 			skipped = append(skipped, spi.AutoSwitchSkippedAccount{
 				ID: cand.ID, Title: cand.Title, Reason: "quarantined",
-				Detail: fmt.Sprintf("此前切换失败临时隔离中（剩约 %d 分钟）", remMin),
+				Detail: fmt.Sprintf("此前切换或验活失败临时隔离中（剩约 %d 分钟）", remMin),
 			})
 			continue
 		}
-		if remMin, departed := c.departedRemainingMinutes(plat, cand.ID, nowMs); departed {
+		if remMin, departed := c.guard.DepartedRemainingMinutes(plat, cand.ID, nowMs); departed {
 			skipped = append(skipped, spi.AutoSwitchSkippedAccount{
 				ID: cand.ID, Title: cand.Title, Reason: "quarantined",
 				Detail: fmt.Sprintf("刚从此账号切出，防乒乓冷却中（剩约 %d 分钟）", remMin),
@@ -134,11 +134,19 @@ func (c *Coordinator) populateRuntimeViewCandidates(
 
 func (c *Coordinator) populateRuntimeViewTimers(ctx context.Context, plat string, nowMs int64, view *spi.AutoSwitchRuntimeView) {
 	tunables := c.loadGuardTunables(ctx, plat)
+	view.DebugLogEnabled = tunables.DebugLogEnabled
+	view.DebugLogPath = c.AutoSwitchDebugLogPath()
 	cdMs := spi.EffectiveAutoSwitchCooldownMs(tunables.CooldownSeconds)
-	view.CooldownRemainingSec = c.cooldownRemainingSeconds(plat, nowMs, cdMs)
-	if guardRem, _ := c.restartGuardRemainingSeconds(plat, nowMs); guardRem > view.CooldownRemainingSec {
-		view.CooldownRemainingSec = guardRem
+	view.CooldownRemainingSec = c.guard.CooldownRemainingSeconds(plat, nowMs, cdMs)
+	if guardRem, stormActive, stormLevel, stormReason := c.guard.RestartGuardStatus(plat, nowMs); guardRem > 0 {
+		if guardRem > view.CooldownRemainingSec {
+			view.CooldownRemainingSec = guardRem
+		}
+		view.StormActive = stormActive
+		view.StormLevel = stormLevel
+		view.StormReason = stormReason
 	}
+	view.LastEvent = c.guard.LastEvent(plat)
 	if targetTitle, waitSec, waiting := c.getPendingTurnSwitch(plat); waiting {
 		view.PendingTargetTitle = targetTitle
 		view.PendingTurnWaitSec = waitSec
@@ -149,6 +157,8 @@ func deriveAutoSwitchRuntimeState(view *spi.AutoSwitchRuntimeView) string {
 	switch {
 	case !view.Enabled:
 		return "disabled"
+	case view.StormActive:
+		return "storm_cooldown"
 	case view.PendingTurnWaitSec > 0:
 		return "waiting_turn_end"
 	case len(view.Candidates) == 0:
@@ -209,7 +219,7 @@ func (c *Coordinator) DryRunAutoSwitch(ctx context.Context, platformID string) (
 		return res, nil
 	}
 
-	dec := resolveDryRunDecision(ctx, plug, accs, activeID, insp, nowMs)
+	dec := insp.Decision
 	if dec.ShouldSwitch {
 		res.WouldTriggerNow = true
 		res.TriggerReason = dec.Reason
@@ -220,38 +230,6 @@ func (c *Coordinator) DryRunAutoSwitch(ctx context.Context, platformID string) (
 	return res, nil
 }
 
-func resolveDryRunDecision(
-	ctx context.Context,
-	plug spi.PlatformPlugin,
-	accs []spi.StoredAccount,
-	activeID string,
-	insp spi.AutoGuardInspection,
-	nowMs int64,
-) spi.AutoSwitchDecision {
-	dec := insp.Decision
-	if dec.ShouldSwitch {
-		return dec
-	}
-	sigCap := spi.ResolveCapabilities(plug).LiveQuota.PreGuard
-	if sigCap == nil {
-		return dec
-	}
-	for i := range accs {
-		if accs[i].ID != activeID {
-			continue
-		}
-		pre := sigCap.InspectPreGuardState(ctx, accs[i], nowMs)
-		if pre.HighConfidenceDirect || pre.Needed {
-			dec.ShouldSwitch = true
-			dec.Reason = pre.Reason
-			dec.Urgent = pre.Urgent
-			dec.ExecutionMode = insp.ExecutionMode
-		}
-		break
-	}
-	return dec
-}
-
 func (c *Coordinator) resolveDryRunBlockedReason(
 	plat string,
 	dec spi.AutoSwitchDecision,
@@ -260,9 +238,9 @@ func (c *Coordinator) resolveDryRunBlockedReason(
 	nowMs int64,
 ) string {
 	if !(guiKnown && !guiRunning) {
-		if guardRem, stormActive := c.restartGuardRemainingSeconds(plat, nowMs); guardRem > 0 {
+		if guardRem, stormActive, stormLevel, stormReason := c.guard.RestartGuardStatus(plat, nowMs); guardRem > 0 {
 			if stormActive {
-				return fmt.Sprintf("短时高频重启熔断保护中（还剩 %ds，防止频繁强杀客户端）", guardRem)
+				return fmt.Sprintf("指数退避熔断中（第 %d 档，还剩 %ds · %s）", stormLevel, guardRem, stormReason)
 			}
 			return fmt.Sprintf("客户端刚重启过，防连切保护中（还剩 %ds）", guardRem)
 		}
@@ -278,64 +256,9 @@ func resolveDryRunPlannedAction(executionMode string, dec spi.AutoSwitchDecision
 	switch {
 	case guiKnown && !guiRunning:
 		return "sync_idle_credentials"
-	case execMode == spi.AutoSwitchExecTurnBoundary && !dec.Urgent && !dec.ActiveAbnormal:
+	case execMode == spi.AutoSwitchExecTurnBoundary && !dec.ActiveAbnormal:
 		return "turn_boundary_wait"
 	default:
 		return "immediate_restart"
 	}
-}
-
-func (c *Coordinator) quarantineRemainingMinutes(plat, accountID string, nowMs int64) (int, bool) {
-	key := plat + ":" + accountID
-	c.autoGuardMu.Lock()
-	until, ok := c.autoFailUntil[key]
-	if ok && nowMs >= until {
-		delete(c.autoFailUntil, key)
-		ok = false
-	}
-	c.autoGuardMu.Unlock()
-	if !ok {
-		return 0, false
-	}
-	mins := int((until - nowMs + 59_999) / 60_000)
-	if mins < 1 {
-		mins = 1
-	}
-	return mins, true
-}
-
-func (c *Coordinator) departedRemainingMinutes(plat, accountID string, nowMs int64) (int, bool) {
-	key := plat + ":" + accountID
-	c.autoGuardMu.Lock()
-	until, ok := c.autoDepartUntil[key]
-	if ok && nowMs >= until {
-		delete(c.autoDepartUntil, key)
-		ok = false
-	}
-	c.autoGuardMu.Unlock()
-	if !ok {
-		return 0, false
-	}
-	mins := int((until - nowMs + 59_999) / 60_000)
-	if mins < 1 {
-		mins = 1
-	}
-	return mins, true
-}
-
-func (c *Coordinator) cooldownRemainingSeconds(plat string, nowMs, cooldownMs int64) int {
-	if cooldownMs <= 0 {
-		cooldownMs = autoSwitchCooldownMs
-	}
-	c.autoGuardMu.Lock()
-	last := c.autoSwitchLast[plat]
-	c.autoGuardMu.Unlock()
-	if last <= 0 {
-		return 0
-	}
-	remMs := cooldownMs - (nowMs - last)
-	if remMs <= 0 {
-		return 0
-	}
-	return int((remMs + 999) / 1000)
 }

@@ -53,10 +53,11 @@ func (e *Engine) GetEvents(ctx context.Context, q spi.UsageEventsQuery) (spi.Usa
 	}
 	backfillPageEventCosts(pageItems, rates, pricingMode, resolvePricingKeyFn(plug))
 
+	currency := spi.ResolvePlatformDisplayCurrency(gs, plug.Descriptor())
 	return spi.UsageEventsPage{
 		Platform: plat, Capabilities: uc.UsageCapabilities(), UpdatedAtMs: time.Now().UnixMilli(),
 		Total: total, Offset: offset, Limit: limit, HasMore: offset+limit < total,
-		Currency: gs.DisplayCurrency, FxRate: e.FX.RateFor(gs.DisplayCurrency), PricingMode: pricingMode,
+		Currency: currency, FxRate: e.FX.RateFor(currency), PricingMode: pricingMode,
 		AvailableAccounts: scan.availAccounts, AvailableModels: scan.availModels,
 		HasUnattributed: scan.unattributedCount > 0, AnomalyCount: len(anomalies),
 		SyncStatus: scan.syncStatus, SyncHint: scan.syncHint, Items: pageItems,
@@ -211,7 +212,7 @@ func (e *Engine) GetPricing(ctx context.Context, platformID string) (spi.Pricing
 		CheckedAt:   checkedAt,
 		Source:      source,
 		Status:      status,
-		Currency:    gs.DisplayCurrency,
+		Currency:    spi.ResolvePlatformDisplayCurrency(gs, plug.Descriptor()),
 		PricingMode: spi.ResolvePlatformPricingMode(gs, plat),
 		FxRates:     fxRates,
 		FxUpdatedAt: fxUpd,

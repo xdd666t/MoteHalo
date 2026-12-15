@@ -135,6 +135,10 @@ func (r *Runtime) registerSettingsAndWakeupRPC(reg contract.RPCRegistrar) {
 	contract.Handle(reg, "ai.dryRunAutoSwitch", func(ctx context.Context, p platformParam) (spi.AutoSwitchDryRunResult, error) {
 		return r.Automation.DryRunAutoSwitch(ctx, p.Platform)
 	})
+	contract.Handle(reg, "ai.resetAutoSwitchGuard", func(ctx context.Context, p platformParam) (spi.PlatformSnapshot, error) {
+		r.Automation.ResetAutoSwitchGuard(ctx, p.Platform)
+		return r.NotifyAndReturnPlatformSnapshot(ctx, p.Platform)
+	})
 	contract.Handle(reg, "ai.upsertWakeupTask", func(ctx context.Context, in spi.WakeupTaskInput) (spi.WakeupTask, error) {
 		task, err := r.Automation.UpsertWakeupTask(ctx, in)
 		if err != nil {
@@ -161,9 +165,10 @@ func (r *Runtime) registerSettingsAndWakeupRPC(reg contract.RPCRegistrar) {
 }
 
 type updateQuotaStrategyReq struct {
-	Platform    string                          `json:"platform"`
-	Entry       *spi.PlatformQuotaStrategyEntry `json:"entry"`
-	PricingMode string                          `json:"pricingMode"`
+	Platform        string                          `json:"platform"`
+	Entry           *spi.PlatformQuotaStrategyEntry `json:"entry"`
+	PricingMode     string                          `json:"pricingMode"`
+	DisplayCurrency string                          `json:"displayCurrency"`
 }
 
 func (r *Runtime) handleUpdatePlatformQuotaStrategy(ctx context.Context, p updateQuotaStrategyReq) (spi.GlobalAISettings, error) {
@@ -172,8 +177,11 @@ func (r *Runtime) handleUpdatePlatformQuotaStrategy(ctx context.Context, p updat
 		return spi.GlobalAISettings{}, fmt.Errorf("未知平台 %q", p.Platform)
 	}
 	desc := plugin.Descriptor()
-	if p.Entry == nil && p.PricingMode != "standard" && p.PricingMode != "promo" {
-		return spi.GlobalAISettings{}, fmt.Errorf("缺少有效的平台策略或计价口径")
+	hasPricing := p.PricingMode == "standard" || p.PricingMode == "promo"
+	normCurrency := spi.NormalizeOptionalCurrency(p.DisplayCurrency)
+	hasCurrency := normCurrency != ""
+	if p.Entry == nil && !hasPricing && !hasCurrency {
+		return spi.GlobalAISettings{}, fmt.Errorf("缺少有效的平台策略、计价口径或显示币种")
 	}
 	gs, err := r.Repo.UpdateGlobalSettings(ctx, func(settings *spi.GlobalAISettings) {
 		if settings.PlatformStrategies == nil {
@@ -182,13 +190,25 @@ func (r *Runtime) handleUpdatePlatformQuotaStrategy(ctx context.Context, p updat
 		if p.Entry == nil {
 			entry, exists := settings.PlatformStrategies[desc.ID]
 			if !exists {
-				entry.Strategy, _ = spi.ResolvePlatformQuotaStrategy(*settings, desc)
+				entry.Strategy, entry.PricingMode = spi.ResolvePlatformQuotaStrategy(*settings, desc)
 			}
-			entry.PricingMode = p.PricingMode
-			settings.PlatformStrategies[desc.ID] = entry
+			if hasPricing {
+				entry.PricingMode = p.PricingMode
+			}
+			if hasCurrency {
+				entry.DisplayCurrency = normCurrency
+			}
+			settings.PlatformStrategies[desc.ID] = spi.NormalizePlatformQuotaStrategyEntry(desc.ID, entry)
 			return
 		}
+		prevCurrency := settings.PlatformStrategies[desc.ID].DisplayCurrency
 		entry := spi.NormalizePlatformQuotaStrategyEntry(desc.ID, *p.Entry)
+		if entry.DisplayCurrency == "" && prevCurrency != "" {
+			entry.DisplayCurrency = spi.NormalizeOptionalCurrency(prevCurrency)
+		}
+		if hasCurrency {
+			entry.DisplayCurrency = normCurrency
+		}
 		entry.PluginSettings = desc.SanitizeQuotaStrategySettings(entry.PluginSettings)
 		entry.CustomPluginSettings = desc.SanitizeQuotaStrategySettings(entry.CustomPluginSettings)
 		settings.PlatformStrategies[desc.ID] = entry

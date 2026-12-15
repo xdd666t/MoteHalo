@@ -2,14 +2,23 @@ import { useCallback, useEffect, useRef } from "react";
 import { useAppEnvironment } from "@mote/app-desktop-ipc";
 import { isPlatformAutoRefreshEnabled, resolvePlatformRefreshStrategy } from "./quickView";
 import { AIStoreContext, type PlatformSubTab } from "./store/aiStore";
-import { parsePlatformSubTab, persistAICurrentFirst, persistPlatformSubTab } from "./store/traceSync";
+import {
+  parseAICurrentFirst,
+  parseAIViewMode,
+  parsePlatformSubTab,
+  persistAICurrentFirst,
+  persistAIViewMode,
+  persistPlatformSubTab,
+} from "./store/traceSync";
 import type { OverviewSnapshot, PlatformSnapshot } from "./types";
 import {
   DefaultAccountTabFilterState,
+  currentFirstTraceKey,
   parseAccountTabFilter,
   serializeAccountTabFilter,
   subTabTraceKey,
   tabFilterTraceKey,
+  viewModeTraceKey,
   type AccountTabFilterState,
 } from "./filters";
 
@@ -88,12 +97,12 @@ export function usePlatformTabFilter(platform: string): {
 
   const selectPreset = useCallback(
     (presetId: string) => {
-      const prevCF = storeApi.getState().currentFirst;
+      const prevCF = storeApi.getState().currentFirstByPlatform[key] ?? true;
       const next = storeApi.getState().selectConfigPreset(key, presetId);
       env.traceManager.set(traceKey as never, serializeAccountTabFilter(next));
-      const nextCF = storeApi.getState().currentFirst;
+      const nextCF = storeApi.getState().currentFirstByPlatform[key] ?? true;
       if (nextCF !== prevCF) {
-        persistAICurrentFirst(env.traceManager, nextCF);
+        persistAICurrentFirst(env.traceManager, key, nextCF);
       }
     },
     [env.traceManager, key, storeApi, traceKey],
@@ -148,6 +157,58 @@ export function usePlatformSubTab(
   );
 
   return [subTab, setSubTab] as const;
+}
+
+export function usePlatformViewMode(platform: string) {
+  const key = platform.trim().toLowerCase();
+  const env = useAppEnvironment();
+  const storeApi = AIStoreContext.useStoreApi();
+  const viewMode = AIStoreContext.useSelector((s) => s.viewModes[key] ?? "grid");
+
+  useEffect(() => {
+    const raw = env.traceManager.get(viewModeTraceKey(key) as never);
+    if (raw) {
+      const parsed = parseAIViewMode(raw);
+      if ((storeApi.getState().viewModes[key] ?? "grid") !== parsed) {
+        storeApi.getState().setViewMode(key, parsed);
+      }
+    }
+  }, [env.traceManager, key, storeApi]);
+
+  const cycleViewMode = useCallback(() => {
+    const next = storeApi.getState().cycleViewMode(key);
+    persistAIViewMode(env.traceManager, key, next);
+    return next;
+  }, [env.traceManager, key, storeApi]);
+
+  return { viewMode, cycleViewMode } as const;
+}
+
+export function usePlatformCurrentFirst(platform: string) {
+  const key = platform.trim().toLowerCase();
+  const env = useAppEnvironment();
+  const storeApi = AIStoreContext.useStoreApi();
+  const currentFirst = AIStoreContext.useSelector((s) => s.currentFirstByPlatform[key] ?? true);
+
+  useEffect(() => {
+    const raw = env.traceManager.get(currentFirstTraceKey(key) as never);
+    if (raw) {
+      const parsed = parseAICurrentFirst(raw);
+      if ((storeApi.getState().currentFirstByPlatform[key] ?? true) !== parsed) {
+        storeApi.getState().setCurrentFirst(key, parsed);
+      }
+    }
+  }, [env.traceManager, key, storeApi]);
+
+  const setCurrentFirst = useCallback(
+    (enabled: boolean) => {
+      storeApi.getState().setCurrentFirst(key, enabled);
+      persistAICurrentFirst(env.traceManager, key, enabled);
+    },
+    [env.traceManager, key, storeApi],
+  );
+
+  return [currentFirst, setCurrentFirst] as const;
 }
 
 /** 切回前台时按当前平台策略请求刷新活跃账号。 */

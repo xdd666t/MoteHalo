@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	wbUsageCacheVersion = 2
-	wbUsageCacheFile    = "wb_usage_cache_v2.json"
+	wbUsageCacheVersion = 3
+	wbUsageCacheFile    = "wb_usage_cache_v3.json"
 	wbScanThrottleMs    = 15000
 )
 

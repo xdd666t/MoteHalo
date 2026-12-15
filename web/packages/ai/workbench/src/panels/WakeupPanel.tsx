@@ -10,7 +10,7 @@ import {
   showMoteToast,
 } from "@mote/core-design-system";
 import {
-  AITraceKeys,
+  automationShowHistoryTraceKey,
   formatShortDateTime,
   maskIdentity,
   useAIPlatformPlugin,
@@ -32,7 +32,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
   const loadPlatform = useAIStore((s) => s.loadPlatform);
 
-  const [showHistory, setShowHistory] = useTraceBool(AITraceKeys.aiAutomationShowHistory);
+  const [showHistory, setShowHistory] = useTraceBool(automationShowHistoryTraceKey(platform) as never);
   const [busyWakeupId, setBusyWakeupId] = useState<string | null>(null);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | undefined>(undefined);

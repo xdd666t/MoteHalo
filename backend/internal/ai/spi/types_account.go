@@ -41,6 +41,7 @@ type PlatformDescriptor struct {
 	DefaultAutoRefreshDisabled bool          `json:"defaultAutoRefreshDisabled,omitempty"`
 	DefaultPollingOffInHybrid  bool          `json:"defaultPollingOffInHybrid,omitempty"`
 	DefaultStrategyMode        string        `json:"defaultStrategyMode,omitempty"`
+	DefaultCurrency            string        `json:"defaultCurrency,omitempty"`
 	LegacyPollingOptInKey      string        `json:"-"`
 	QuotaStrategySettingKeys   []string      `json:"-"`
 	Partitions                 []PathKeySpec `json:"partitions,omitempty"`
@@ -367,6 +368,7 @@ type SwitchHistoryEntry struct {
 	AccountID     string `json:"accountId"`
 	AccountLabel  string `json:"accountLabel"`
 	Trigger       string `json:"trigger"`
+	Reason        string `json:"reason,omitempty"`
 	WrittenTarget string `json:"writtenTarget,omitempty"`
 	SnapshotID    string `json:"snapshotId,omitempty"`
 	CanRollback   bool   `json:"canRollback"`

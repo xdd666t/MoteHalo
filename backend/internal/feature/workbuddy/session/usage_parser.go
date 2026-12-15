@@ -29,13 +29,19 @@ var (
 	wbNeedleError      = []byte(`"error"`)
 	wbNeedleAPIError   = []byte(`"isApiErrorMessage"`)
 	wbNeedleFailed     = []byte(`"failed"`)
+	wbNeedleUser       = []byte(`"user"`)
+	wbNeedleFuncResult = []byte(`"function_call_result"`)
+	wbNeedleToolResult = []byte(`"tool_result"`)
 )
 
 type wbFileParseCtx struct {
-	convID    string
-	projName  string
-	projPath  string
-	lastModel string
+	convID        string
+	projName      string
+	projPath      string
+	lastModel     string
+	stepStartMs   int64
+	lastUsageTsMs int64
+	lastUsageKey  string
 }
 
 func ParseJSONL(path string) []spi.UsageEvent {
@@ -104,7 +110,10 @@ func isRelevantWBJSONLLine(trimmed []byte) bool {
 		bytes.Contains(trimmed, wbNeedleSessionID) ||
 		bytes.Contains(trimmed, wbNeedleError) ||
 		bytes.Contains(trimmed, wbNeedleAPIError) ||
-		bytes.Contains(trimmed, wbNeedleFailed)
+		bytes.Contains(trimmed, wbNeedleFailed) ||
+		bytes.Contains(trimmed, wbNeedleUser) ||
+		bytes.Contains(trimmed, wbNeedleFuncResult) ||
+		bytes.Contains(trimmed, wbNeedleToolResult)
 }
 
 func parseWBJSONLLine(raw []byte, fctx *wbFileParseCtx, lineNo int) (string, spi.UsageEvent, bool) {
@@ -144,6 +153,18 @@ func updateFileContext(fctx *wbFileParseCtx, doc map[string]any) {
 			fctx.lastModel = m
 		}
 	}
+	updateWBTimingAnchor(fctx, doc)
+}
+
+func updateWBTimingAnchor(fctx *wbFileParseCtx, doc map[string]any) {
+	docType := strings.ToLower(hostenv.FirstString(doc, "type"))
+	role := strings.ToLower(hostenv.FirstString(doc, "role"))
+	if docType != "user" && role != "user" && docType != "function_call_result" && docType != "tool_result" {
+		return
+	}
+	if ts := resolveWBExplicitTimestamp(doc); ts > 0 {
+		fctx.stepStartMs = ts
+	}
 }
 
 func extractFallbackUsage(doc, msg map[string]any) map[string]any {
@@ -170,7 +191,18 @@ func parseWBUsageLine(doc, pd, msg, rawUsage, msgUsage map[string]any, fctx *wbF
 	}
 
 	dedupKey := buildWBDedupKey(doc, pd, msg, lineNo)
-	tsMs := resolveWBEventTimestamp(doc)
+	explicitTs := resolveWBExplicitTimestamp(doc)
+	tsMs := explicitTs
+	if tsMs <= 0 {
+		tsMs = time.Now().UnixMilli()
+	}
+	if timing.durationMs == nil {
+		fillWBFallbackTiming(&timing, doc, rawUsage, tok.outTok, explicitTs, dedupKey, fctx)
+	}
+	if explicitTs > 0 {
+		fctx.lastUsageTsMs = explicitTs
+		fctx.lastUsageKey = dedupKey
+	}
 	modelName := resolveWBModelName(doc, pd, msg, rawUsage, timing.model, fctx.lastModel)
 	if modelName != "" && modelName != "auto" {
 		fctx.lastModel = modelName
@@ -364,11 +396,18 @@ func resolveWBModelName(doc, pd, msg, rawUsage map[string]any, callModel, fallba
 	return "auto"
 }
 
-func resolveWBEventTimestamp(doc map[string]any) int64 {
+func resolveWBExplicitTimestamp(doc map[string]any) int64 {
 	if ts := hostenv.ParseTimestampMs(doc["timestamp"]); ts > 0 {
 		return ts
 	}
 	if ts := hostenv.ParseTimestampMs(doc["createdAt"]); ts > 0 {
+		return ts
+	}
+	return 0
+}
+
+func resolveWBEventTimestamp(doc map[string]any) int64 {
+	if ts := resolveWBExplicitTimestamp(doc); ts > 0 {
 		return ts
 	}
 	return time.Now().UnixMilli()

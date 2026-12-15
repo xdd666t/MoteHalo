@@ -134,6 +134,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		SupportsCheckin:        true,
 		SupportsMulti:          true,
 		SupportsTokenKeepalive: true,
+		DefaultCurrency:        "CNY",
 		Partitions: []spi.PathKeySpec{
 			{Key: PartitionCN, Label: "CodeBuddy CN"},
 			{Key: PartitionGlobal, Label: "CodeBuddy Global"},

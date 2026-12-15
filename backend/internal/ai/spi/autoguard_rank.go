@@ -103,9 +103,9 @@ func ClampTaskResumeMaxRelays(v int) int {
 	return v
 }
 
-// EffectiveTaskResumeEnabled 返回切号后任务自动续跑是否开启（未显式关闭时默认开启）。
+// EffectiveTaskResumeEnabled 返回切号后任务自动续跑是否开启（默认关闭，仅显式开启生效）。
 func EffectiveTaskResumeEnabled(v *bool) bool {
-	return v == nil || *v
+	return v != nil && *v
 }
 
 // EffectiveTaskResumeIncludeGit 返回无损交接上下文是否附带工作区 Git 变更清单（默认 true）。

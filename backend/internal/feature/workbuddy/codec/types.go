@@ -150,6 +150,7 @@ type AlertConfig struct {
 	UrgentBypassCooldown  *bool    `json:"urgentBypassCooldown,omitempty"`
 	MinCandidateRemaining int      `json:"minCandidateRemaining,omitempty"`
 	FailQuarantineMinutes int      `json:"failQuarantineMinutes,omitempty"`
+	DebugLogEnabled       bool     `json:"debugLogEnabled,omitempty"`
 }
 
 type AutoCheckinConfig struct {

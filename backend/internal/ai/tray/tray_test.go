@@ -103,9 +103,9 @@ func TestTrayFilterMatchesFrontendAccountTabFilterSchema(t *testing.T) {
 	defer coreStore.Close()
 	if err := coreStore.RegisterTraceNamespace(contract.TraceNamespace{
 		Prefix: "ai",
-		Defaults: map[string]string{
-			TabFilterTracePfx + "nova": "",
-			CurrentFirstTraceKey:       "true",
+		DynamicPrefixes: []string{
+			TabFilterTracePfx,
+			CurrentFirstTracePfx,
 		},
 	}); err != nil {
 		t.Fatalf("register trace namespace: %v", err)
@@ -116,11 +116,11 @@ func TestTrayFilterMatchesFrontendAccountTabFilterSchema(t *testing.T) {
 	}
 	defer repo.Close()
 
-	// 写入与前端 AccountTabFilterState 完全一致的 JSON 字段 + ai.current_first=false
+	// 写入与前端 AccountTabFilterState 完全一致的 JSON 字段 + 按平台隔离的 ai.current_first_nova=false
 	filterJSON := `{"query":"team","groupFilters":["g1"],"tierFilters":["PRO"],"healthFilters":["healthy"],"tagFilters":["vip"],"checkinFilter":"unchecked","sortBy":"recent"}`
 	if _, err := coreStore.WriteTraceBatch(context.Background(), map[string]string{
-		TabFilterTracePfx + "nova": filterJSON,
-		CurrentFirstTraceKey:       "false",
+		TabFilterTracePfx + "nova":    filterJSON,
+		CurrentFirstTracePfx + "nova": "false",
 	}, 1700000000000); err != nil {
 		t.Fatalf("update traces: %v", err)
 	}

@@ -62,3 +62,27 @@ func TestQoderParseCLIJSONLStreamingDedupAndCwd(t *testing.T) {
 		t.Fatalf("unexpected deduped Qoder CLI event: %+v", evs[0])
 	}
 }
+
+func TestQoderParseCLIJSONLTimingExplicitAndWallClock(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "C-Users-demo-proj", "sess-timing.jsonl")
+	_ = os.MkdirAll(filepath.Dir(p), 0o700)
+	lines := []string{
+		`{"timestamp":1796392500000,"type":"message","role":"user","sessionId":"sess-t","cwd":"d:\\repo\\alpha"}`,
+		`{"timestamp":1796392504000,"sessionId":"sess-t","message":{"id":"m1","model":"qwen3-coder","usage":{"input_tokens":5000,"cache_read_input_tokens":4000,"output_tokens":200,"total_tokens":5200}}}`,
+		`{"timestamp":1796392510000,"sessionId":"sess-t","providerData":{"messageId":"m2","model":"qwen3-coder","rawUsage":{"prompt_tokens":6000,"completion_tokens":300,"duration_ms":5000,"time_to_first_token_ms":1000}}}`,
+	}
+	if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	evs, ok := parseCLIJSONL(p, "qoder_cn")
+	if !ok || len(evs) != 2 {
+		t.Fatalf("expected 2 events, ok=%v len=%d", ok, len(evs))
+	}
+	if evs[0].DurationMs == nil || *evs[0].DurationMs != 4000 || evs[0].TPSMode != "whole" || evs[0].TPS == nil || *evs[0].TPS != 50.0 {
+		t.Fatalf("m1 expected wall-clock 50.0 tok/s (4000ms), got %+v", evs[0])
+	}
+	if evs[1].TTFTMs == nil || *evs[1].TTFTMs != 1000 || evs[1].DurationMs == nil || *evs[1].DurationMs != 5000 || evs[1].TPSMode != "stream" || evs[1].TPS == nil || *evs[1].TPS != 75.0 {
+		t.Fatalf("m2 expected explicit stream 75.0 tok/s (ttft=1000, dur=5000), got %+v", evs[1])
+	}
+}

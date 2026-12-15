@@ -20,6 +20,7 @@ func (e *Engine) GetSummaries(ctx context.Context, platformID string, forceScan 
 	}
 	gs := e.repo.GetGlobalSettings(ctx)
 	pricingMode := spi.ResolvePlatformPricingMode(gs, plat)
+	currency := spi.ResolvePlatformDisplayCurrency(gs, plug.Descriptor())
 	rates := e.effectiveRates(uc)
 	scan, err := e.scanEvents(ctx, plat, uc, forceScan, false, pricingMode)
 	if err != nil {
@@ -38,8 +39,8 @@ func (e *Engine) GetSummaries(ctx context.Context, platformID string, forceScan 
 	return spi.UsageSummariesResponse{
 		Platform:     plat,
 		UpdatedAtMs:  nowMs,
-		Currency:     gs.DisplayCurrency,
-		FxRate:       e.FX.RateFor(gs.DisplayCurrency),
+		Currency:     currency,
+		FxRate:       e.FX.RateFor(currency),
 		PricingMode:  pricingMode,
 		Capabilities: uc.UsageCapabilities(),
 		Summaries:    summaries,
@@ -203,7 +204,8 @@ func (e *Engine) GetDashboard(ctx context.Context, q spi.UsageDashboardQuery) (s
 	selected := filterDashboardEvents(scan, selectedAcc, win, strings.ToLower(strings.TrimSpace(q.ModelFilter)))
 
 	metrics := ComputeDashboardMetricsWith(selected, win, rates, pricingMode, resolvePricingKeyFn(plug))
-	res := assembleDashboardResult(ctx, e.FX, uc, plat, gs, pricingMode, q, scan, win, activeKey, selectedAcc, availAccounts, len(selected), metrics, nowMs)
+	currency := spi.ResolvePlatformDisplayCurrency(gs, plug.Descriptor())
+	res := assembleDashboardResult(ctx, e.FX, uc, plat, currency, pricingMode, q, scan, win, activeKey, selectedAcc, availAccounts, len(selected), metrics, nowMs)
 	attachDashboardAccountContext(ctx, plug, uc, &res, selectedAcc, activeKey, presetNorm, accByKey, scan.events, selected, rates, pricingMode, nowMs)
 	return res, nil
 }
@@ -295,7 +297,7 @@ func assembleDashboardResult(
 	fx *FXStore,
 	uc spi.UsageCapable,
 	plat string,
-	gs spi.GlobalAISettings,
+	currency string,
 	pricingMode string,
 	q spi.UsageDashboardQuery,
 	scan *platformScanCache,
@@ -318,7 +320,7 @@ func assembleDashboardResult(
 		CacheReadTokens: metrics.CacheReadTokens, OutputTokens: metrics.OutputTokens,
 		ThinkingTokens: metrics.ThinkingTokens, PricedCount: metrics.PricedCount,
 		CacheSavingsUsd: math.Round(metrics.CacheSavingsUsd*10000) / 10000,
-		Currency: gs.DisplayCurrency, FxRate: fx.RateFor(gs.DisplayCurrency),
+		Currency: currency, FxRate: fx.RateFor(currency),
 		PricingMode: pricingMode, Series: metrics.Series, Heatmap: metrics.Heatmap,
 		Models: metrics.Models, SmartRefresh: uc.SmartRefreshTelemetry(),
 		SyncStatus: scan.syncStatus, SyncHint: scan.syncHint, CreditsLedger: uc.CreditsLedger(ctx, selectedAcc),

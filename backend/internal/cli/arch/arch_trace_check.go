@@ -37,6 +37,11 @@ func isMachineLocalPathTraceKey(key string) bool {
 		strings.HasSuffix(lower, "_workdir")
 }
 
+func isMachineLocalPathTracePrefix(prefix string) bool {
+	trimmed := strings.TrimRight(strings.ToLower(strings.TrimSpace(prefix)), "_")
+	return isMachineLocalPathTraceKey(trimmed)
+}
+
 // checkWebBrowserStorageGuard 阻断绕过 OperationTrace 直接访问 localStorage / sessionStorage 的行为。
 func checkWebBrowserStorageGuard(slashRel, stripped string) []string {
 	if browserStorageAllowlist[slashRel] {
@@ -108,6 +113,15 @@ func checkNonPortablePathTraceKeys() []string {
 		for k := range fc.Trace.Defaults {
 			if isMachineLocalPathTraceKey(k) && !nonPortable[k] {
 				errs = append(errs, fmt.Sprintf("模块 %s 的本机路径类 OperationTrace 键 %q 必须列入 NonPortableKeys（严禁跨机同步本机磁盘路径）", fc.ID, k))
+			}
+		}
+		nonPortablePfx := make(map[string]bool, len(fc.Trace.NonPortablePrefixes))
+		for _, pfx := range fc.Trace.NonPortablePrefixes {
+			nonPortablePfx[pfx] = true
+		}
+		for _, pfx := range fc.Trace.DynamicPrefixes {
+			if isMachineLocalPathTracePrefix(pfx) && !nonPortablePfx[pfx] {
+				errs = append(errs, fmt.Sprintf("模块 %s 的本机路径类动态 OperationTrace 前缀 %q 必须列入 NonPortablePrefixes（严禁跨机同步本机磁盘路径）", fc.ID, pfx))
 			}
 		}
 	}

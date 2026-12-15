@@ -12,9 +12,10 @@ import {
 import type { AppEnvironment } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteButton, MoteDialogFrame, MoteInput } from "@mote/core-design-system";
 import {
-  AITraceKeys,
   PlatformBrandIcon,
   getAIPlatformPlugin,
+  launchDialogModeTraceKey,
+  launchDialogWorkdirTraceKey,
   type ClientStatus,
   type GlobalAISettings,
   type SwitchOptions,
@@ -60,30 +61,32 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
   onSaveCustomPath,
   onCopyText,
 }) => {
+  const platform = (target?.platform ?? "").trim().toLowerCase();
+  const modeTraceKey = platform ? launchDialogModeTraceKey(platform) : "";
+  const workdirTraceKey = platform ? launchDialogWorkdirTraceKey(platform) : "";
   const [mode, setModeState] = useState<LaunchModeKey>(() =>
-    normalizeLaunchMode(traceManager?.get(AITraceKeys.aiLaunchDialogMode)),
+    normalizeLaunchMode(modeTraceKey ? traceManager?.get(modeTraceKey as never) : undefined),
   );
   const [workDir, setWorkDirState] = useState<string>(
-    () => traceManager?.get(AITraceKeys.aiLaunchDialogWorkdir) ?? "",
+    () => (workdirTraceKey ? traceManager?.get(workdirTraceKey as never) : undefined) ?? "",
   );
   const [savingPath, setSavingPath] = useState(false);
 
   const setMode = (next: LaunchModeKey) => {
     setModeState(next);
-    traceManager?.set(AITraceKeys.aiLaunchDialogMode, next);
+    if (modeTraceKey) traceManager?.set(modeTraceKey as never, next);
   };
   const setWorkDir = (next: string) => {
     setWorkDirState(next);
-    traceManager?.set(AITraceKeys.aiLaunchDialogWorkdir, next);
+    if (workdirTraceKey) traceManager?.set(workdirTraceKey as never, next);
   };
 
   useEffect(() => {
-    if (!target) return;
-    setModeState(normalizeLaunchMode(traceManager?.get(AITraceKeys.aiLaunchDialogMode)));
-    setWorkDirState(traceManager?.get(AITraceKeys.aiLaunchDialogWorkdir) ?? "");
-  }, [target, traceManager]);
+    if (!target || !platform) return;
+    setModeState(normalizeLaunchMode(traceManager?.get(launchDialogModeTraceKey(platform) as never)));
+    setWorkDirState(traceManager?.get(launchDialogWorkdirTraceKey(platform) as never) ?? "");
+  }, [platform, target, traceManager]);
 
-  const platform = target?.platform ?? "";
   const plugin = platform ? getAIPlatformPlugin(platform) : undefined;
   const label = plugin?.displayName ?? platform;
   const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";

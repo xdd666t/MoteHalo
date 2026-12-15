@@ -88,10 +88,19 @@ type AutoGuardInspection struct {
 	Skipped           []AutoSwitchSkippedAccount
 }
 
+// AutoSwitchEventSummary 描述最近一次自动切号决策、拦截、延后或熔断的可观测摘要。
+type AutoSwitchEventSummary struct {
+	Kind        string `json:"kind"` // switched | blocked | deferred | storm_tripped | verify_failed
+	Reason      string `json:"reason"`
+	Detail      string `json:"detail,omitempty"`
+	TargetTitle string `json:"targetTitle,omitempty"`
+	AtMs        int64  `json:"atMs"`
+}
+
 // AutoSwitchRuntimeView 是后端输出给前端的自动切号单一真相运行态视图（彻底替代前端模拟排序）。
 type AutoSwitchRuntimeView struct {
 	Enabled              bool                       `json:"enabled"`
-	State                string                     `json:"state"`         // disabled | monitoring | prewarming | waiting_turn_end | cooldown | no_candidate | unsupported
+	State                string                     `json:"state"`         // disabled | monitoring | prewarming | waiting_turn_end | storm_cooldown | cooldown | no_candidate | unsupported
 	DetectionMode        string                     `json:"detectionMode"` // realtime_watcher | adaptive_poll
 	ExecutionMode        string                     `json:"executionMode"` // turn_boundary | immediate_restart
 	SelectionStrategy    string                     `json:"selectionStrategy"`
@@ -103,6 +112,12 @@ type AutoSwitchRuntimeView struct {
 	BurnRatePctPerMin    float64                    `json:"burnRatePctPerMin,omitempty"`
 	EtaSeconds           int                        `json:"etaSeconds,omitempty"`
 	CooldownRemainingSec int                        `json:"cooldownRemainingSec,omitempty"`
+	StormActive          bool                       `json:"stormActive,omitempty"`
+	StormLevel           int                        `json:"stormLevel,omitempty"`
+	StormReason          string                     `json:"stormReason,omitempty"`
+	LastEvent            *AutoSwitchEventSummary    `json:"lastEvent,omitempty"`
+	DebugLogEnabled      bool                       `json:"debugLogEnabled,omitempty"`
+	DebugLogPath         string                     `json:"debugLogPath,omitempty"`
 	PendingTurnWaitSec   int                        `json:"pendingTurnWaitSec,omitempty"`
 	PendingTargetTitle   string                     `json:"pendingTargetTitle,omitempty"`
 	LastSignalAgeMs      int64                      `json:"lastSignalAgeMs,omitempty"`
@@ -235,14 +250,20 @@ func IsActiveAccountBroken(acc StoredAccount, proj AccountProjection) (bool, str
 	return false, ""
 }
 
-// ContainsRateLimitSignal 检查本机日志/错误串是否命中限流或额度耗尽信号（零分配小写扫描）。
+// ContainsRateLimitSignal 检查本机日志/错误串是否命中限流或额度耗尽信号（零分配小写扫描，避免裸数字误报）。
 func ContainsRateLimitSignal(msg string) bool {
 	s := strings.ToLower(strings.TrimSpace(msg))
 	if s == "" {
 		return false
 	}
 	for _, kw := range []string{
-		"429",
+		"http 429",
+		"status 429",
+		"status code 429",
+		"status_code\":429",
+		"status_code\": 429",
+		"error 429",
+		"code 429",
 		"rate_limit",
 		"rate limit",
 		"resource_exhausted",
@@ -260,14 +281,20 @@ func ContainsRateLimitSignal(msg string) bool {
 	return false
 }
 
-// ContainsAuthFailureSignal 检查本机错误串是否命中永久鉴权失效/封禁信号。
+// ContainsAuthFailureSignal 检查本机错误串是否命中永久鉴权失效/封禁信号（避免裸数字误报）。
 func ContainsAuthFailureSignal(msg string) bool {
 	s := strings.ToLower(strings.TrimSpace(msg))
 	if s == "" {
 		return false
 	}
 	for _, kw := range []string{
-		"401",
+		"http 401",
+		"status 401",
+		"status code 401",
+		"status_code\":401",
+		"status_code\": 401",
+		"error 401",
+		"code 401",
 		"unauthorized",
 		"invalid_grant",
 		"token_revoked",

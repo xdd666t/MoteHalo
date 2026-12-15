@@ -135,6 +135,16 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                     </span>
                   </div>
 
+                  {h.reason && (
+                    <div
+                      data-testid="switch-history-reason"
+                      className="text-[11px] leading-relaxed"
+                      style={{ color: "var(--mote-text-secondary)" }}
+                    >
+                      依据：{h.reason}
+                    </div>
+                  )}
+
                   {h.writtenTarget && (
                     <div className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
                       {h.writtenTarget}

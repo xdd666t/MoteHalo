@@ -21,11 +21,12 @@ import {
   type AutoCheckinBrief,
 } from "../PlatformAutoGuardSection";
 import { AutoSwitchRelayQueue, AutoSwitchTaskResumeCard } from "./AutoSwitchRelayPreview";
+import { AutoSwitchDebugLogRow, AutoSwitchLastEventStrip, AutoSwitchStormBanner } from "./AutoSwitchStatusBanners";
 
 function formatPlannedAction(action: string): string {
   if (action === "sync_idle_credentials") return "客户端未运行 · 静默同步凭据不弹窗";
-  if (action === "turn_boundary_wait") return "单步边界极速重启（≤8s，低额紧急抢切）";
-  if (action === "immediate_restart") return "立即极速重启客户端";
+  if (action === "turn_boundary_wait") return "等待本轮结束安全重启（绝不中途硬杀）";
+  if (action === "immediate_restart") return "验活后立即重启客户端";
   return "不执行切号";
 }
 
@@ -50,6 +51,8 @@ export interface AutomationConfigBodyProps {
   readonly isRealtimeWatcher: boolean;
   readonly autoCheckin?: AutoCheckinBrief;
   readonly advancedOpen: boolean;
+  readonly resettingStorm: boolean;
+  readonly onResetStorm: () => void;
   readonly onClearDryRun: () => void;
   readonly onOpenCandidatePicker: () => void;
   readonly onSaveAll: (next: Record<string, unknown>) => Promise<void>;
@@ -81,6 +84,8 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
   isRealtimeWatcher,
   autoCheckin,
   advancedOpen,
+  resettingStorm,
+  onResetStorm,
   onClearDryRun,
   onOpenCandidatePicker,
   onSaveAll,
@@ -91,6 +96,9 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
   onToggleAdvanced,
 }) => (
   <>
+    <AutoSwitchStormBanner view={snapshot.autoSwitchView} resetting={resettingStorm} onReset={onResetStorm} />
+    <AutoSwitchLastEventStrip view={snapshot.autoSwitchView} privacy={privacy} />
+
     {dryRunResult && (
       <div
         data-testid="guard-dryrun-result"
@@ -231,6 +239,12 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
               </button>
             </div>
           )}
+
+          <AutoSwitchDebugLogRow
+            enabled={Boolean(tunables.debugLogEnabled)}
+            logPath={snapshot.autoSwitchView?.debugLogPath}
+            onToggle={(debugLogEnabled) => onPatchImmediate({ debugLogEnabled })}
+          />
         </div>
       </AutoGuardSettingCard>
     </div>

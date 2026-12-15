@@ -164,16 +164,17 @@ type PercentAutoSwitchConfig struct {
 	UrgentBypassCooldown  *bool    `json:"urgentBypassCooldown,omitempty"`  // 默认 true：配额归零时旁路防抖冷却
 	MinCandidateRemaining int      `json:"minCandidateRemaining,omitempty"` // 0..95，0 表示仅要求 > 触发阈值
 	FailQuarantineMinutes int      `json:"failQuarantineMinutes,omitempty"` // 1..60, 默认 5
-	AutoResumeEnabled     *bool    `json:"autoResumeEnabled,omitempty"`     // 默认 true：切号后自动续跑中断任务
+	AutoResumeEnabled     *bool    `json:"autoResumeEnabled,omitempty"`     // 默认 false：切号后自动续跑中断任务
 	AutoResumeMode        string   `json:"autoResumeMode,omitempty"`        // auto | direct_only | handoff_only
 	AutoResumePrompt      string   `json:"autoResumePrompt,omitempty"`      // 自定义续跑提示词
 	AutoResumeMaxRelays   int      `json:"autoResumeMaxRelays,omitempty"`   // 1..100, 默认 3
 	AutoResumeIncludeGit  *bool    `json:"autoResumeIncludeGit,omitempty"`  // 默认 true：附带工作区 Git 变更清单
+	DebugLogEnabled       bool     `json:"debugLogEnabled,omitempty"`       // 默认 false：按需落盘自动切号排障 JSONL 日志
 }
 
 func DefaultPercentAutoSwitchConfig() PercentAutoSwitchConfig {
 	urgent := true
-	resumeEnabled := true
+	resumeEnabled := false
 	includeGit := true
 	return PercentAutoSwitchConfig{
 		Threshold:             15,
@@ -226,9 +227,10 @@ type QuotaRefreshStrategySettings struct {
 type PlatformQuotaStrategyEntry struct {
 	Strategy             QuotaRefreshStrategySettings  `json:"strategy"`
 	CustomProfile        *QuotaRefreshStrategySettings `json:"customProfile,omitempty"`
-	PricingMode           string                        `json:"pricingMode"`
-	PluginSettings        json.RawMessage               `json:"pluginSettings,omitempty"`
-	CustomPluginSettings  json.RawMessage               `json:"customPluginSettings,omitempty"`
+	PricingMode          string                        `json:"pricingMode"`
+	DisplayCurrency      string                        `json:"displayCurrency,omitempty"`
+	PluginSettings       json.RawMessage               `json:"pluginSettings,omitempty"`
+	CustomPluginSettings json.RawMessage               `json:"customPluginSettings,omitempty"`
 }
 
 // GlobalAISettings 仅保留真正跨平台的通用设置（零平台私货）。

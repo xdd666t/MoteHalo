@@ -423,9 +423,9 @@ func (r *Repository) AppendSwitchHistory(ctx context.Context, entry spi.SwitchHi
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO ai_switch_history(id, platform, account_id, account_label, trigger_kind, written_target, snapshot_id, snapshot_sealed, created_at)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, entry.ID, entry.Platform, entry.AccountID, entry.AccountLabel, entry.Trigger, entry.WrittenTarget, entry.SnapshotID, snapshotSealed, entry.CreatedAt)
+		INSERT INTO ai_switch_history(id, platform, account_id, account_label, trigger_kind, reason, written_target, snapshot_id, snapshot_sealed, created_at)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, entry.ID, entry.Platform, entry.AccountID, entry.AccountLabel, entry.Trigger, strings.TrimSpace(entry.Reason), entry.WrittenTarget, entry.SnapshotID, snapshotSealed, entry.CreatedAt)
 	if err == nil {
 		_, _ = r.db.ExecContext(ctx, `DELETE FROM ai_switch_history WHERE id NOT IN (SELECT id FROM ai_switch_history ORDER BY created_at DESC LIMIT ?)`, maxSwitchHistoryRows)
 		r.bumpRevisionLocked(entry.Platform)
@@ -442,9 +442,9 @@ func (r *Repository) ListSwitchHistory(ctx context.Context, platform string) ([]
 		err  error
 	)
 	if p == "" || p == "all" {
-		rows, err = r.db.QueryContext(ctx, `SELECT id, platform, account_id, account_label, trigger_kind, written_target, snapshot_id, snapshot_sealed, created_at FROM ai_switch_history ORDER BY created_at DESC LIMIT ?`, maxSwitchHistoryRows)
+		rows, err = r.db.QueryContext(ctx, `SELECT id, platform, account_id, account_label, trigger_kind, reason, written_target, snapshot_id, snapshot_sealed, created_at FROM ai_switch_history ORDER BY created_at DESC LIMIT ?`, maxSwitchHistoryRows)
 	} else {
-		rows, err = r.db.QueryContext(ctx, `SELECT id, platform, account_id, account_label, trigger_kind, written_target, snapshot_id, snapshot_sealed, created_at FROM ai_switch_history WHERE platform = ? ORDER BY created_at DESC LIMIT ?`, p, maxSwitchHistoryRows)
+		rows, err = r.db.QueryContext(ctx, `SELECT id, platform, account_id, account_label, trigger_kind, reason, written_target, snapshot_id, snapshot_sealed, created_at FROM ai_switch_history WHERE platform = ? ORDER BY created_at DESC LIMIT ?`, p, maxSwitchHistoryRows)
 	}
 	if err != nil {
 		return nil, err
@@ -456,7 +456,7 @@ func (r *Repository) ListSwitchHistory(ctx context.Context, platform string) ([]
 			e      spi.SwitchHistoryEntry
 			sealed string
 		)
-		if sErr := rows.Scan(&e.ID, &e.Platform, &e.AccountID, &e.AccountLabel, &e.Trigger, &e.WrittenTarget, &e.SnapshotID, &sealed, &e.CreatedAt); sErr != nil {
+		if sErr := rows.Scan(&e.ID, &e.Platform, &e.AccountID, &e.AccountLabel, &e.Trigger, &e.Reason, &e.WrittenTarget, &e.SnapshotID, &sealed, &e.CreatedAt); sErr != nil {
 			return nil, sErr
 		}
 		e.CanRollback = strings.TrimSpace(e.SnapshotID) != "" && strings.TrimSpace(sealed) != ""

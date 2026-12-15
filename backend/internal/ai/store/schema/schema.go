@@ -73,6 +73,7 @@ func infraTableDDL() []string {
 			account_id TEXT NOT NULL,
 			account_label TEXT NOT NULL,
 			trigger_kind TEXT NOT NULL,
+			reason TEXT NOT NULL DEFAULT '',
 			written_target TEXT NOT NULL DEFAULT '',
 			snapshot_id TEXT NOT NULL DEFAULT '',
 			snapshot_sealed TEXT NOT NULL DEFAULT '',
@@ -117,6 +118,15 @@ func InitSchema(db *sql.DB) error {
 	if metadataColumn == 0 {
 		if _, err := db.Exec(`ALTER TABLE ai_accounts ADD COLUMN metadata_updated_at INTEGER NOT NULL DEFAULT 0`); err != nil {
 			return fmt.Errorf("迁移账号数据表失败: %w", err)
+		}
+	}
+	var historyReasonCol int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('ai_switch_history') WHERE name = 'reason'`).Scan(&historyReasonCol); err != nil {
+		return fmt.Errorf("检查切号历史表失败: %w", err)
+	}
+	if historyReasonCol == 0 {
+		if _, err := db.Exec(`ALTER TABLE ai_switch_history ADD COLUMN reason TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("迁移切号历史表失败: %w", err)
 		}
 	}
 	return nil

@@ -58,7 +58,7 @@ func TestTraceWriteBatchRefreshesTrayOnAITabFilterUpdate(t *testing.T) {
 	}
 
 	// 非筛选轨迹键不触发托盘刷新
-	callTraceWrite(`{"requestId":"r1","method":"trace.writeBatch","params":{"updates":{"ai.view_mode":"list"}}}`)
+	callTraceWrite(`{"requestId":"r1","method":"trace.writeBatch","params":{"updates":{"ai.view_mode_codex":"list"}}}`)
 	if got := trayUpdateCount.Load(); got != 0 {
 		t.Fatalf("expected 0 tray updates for non-filter trace key, got %d", got)
 	}
@@ -67,6 +67,12 @@ func TestTraceWriteBatchRefreshesTrayOnAITabFilterUpdate(t *testing.T) {
 	callTraceWrite(`{"requestId":"r2","method":"trace.writeBatch","params":{"updates":{"ai.tab_filter_antigravity":"{\"tagFilters\":[\"付费\"]}"}}}`)
 	if got := trayUpdateCount.Load(); got != 1 {
 		t.Fatalf("expected 1 tray update after writing ai.tab_filter_antigravity, got %d", got)
+	}
+
+	// 写入平台置顶轨迹键应立刻触发托盘刷新
+	callTraceWrite(`{"requestId":"r3","method":"trace.writeBatch","params":{"updates":{"ai.current_first_antigravity":"false"}}}`)
+	if got := trayUpdateCount.Load(); got != 2 {
+		t.Fatalf("expected 2 tray updates after writing ai.current_first_antigravity, got %d", got)
 	}
 }
 
@@ -133,10 +139,10 @@ func TestTaskbarActivePlatformPersistenceColdRestartAndWebdavReplace(t *testing.
 		t.Fatalf("expected ai.taskbar_active_platform persisted as antigravity, got %q", got)
 	}
 	_, _ = g1.Store.WriteTraceBatch(context.Background(), map[string]string{
-		"shell.last_file_dir":         `D:\LocalOnly`,
-		"systools.unlocker_last_path": `C:\Locked.txt`,
-		"ai.launch_dialog_workdir":    `D:\WorkRepo`,
-		"systools.net_active_tab":     "ports",
+		"shell.last_file_dir":           `D:\LocalOnly`,
+		"systools.unlocker_last_path":   `C:\Locked.txt`,
+		"ai.launch_dialog_workdir_codex": `D:\WorkRepo`,
+		"systools.net_active_tab":       "ports",
 	}, time.Now().UnixMilli())
 
 	// 导出 WebDAV 便携数据：必须包含 ai.taskbar_active_platform 与便携轨迹，绝不含本机路径
@@ -147,7 +153,7 @@ func TestTaskbarActivePlatformPersistenceColdRestartAndWebdavReplace(t *testing.
 	if portable.Trace["ai.taskbar_active_platform"] != "antigravity" || portable.Trace["systools.net_active_tab"] != "ports" {
 		t.Fatalf("expected portable trace keys present, got %#v", portable.Trace)
 	}
-	for _, localOnly := range []string{"shell.last_file_dir", "systools.unlocker_last_path", "ai.launch_dialog_workdir"} {
+	for _, localOnly := range []string{"shell.last_file_dir", "systools.unlocker_last_path", "ai.launch_dialog_workdir_codex"} {
 		if _, leaked := portable.Trace[localOnly]; leaked {
 			t.Fatalf("machine-local path key %q leaked into WebDAV portable data", localOnly)
 		}

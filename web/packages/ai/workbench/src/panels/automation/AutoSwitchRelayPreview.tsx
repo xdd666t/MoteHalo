@@ -69,7 +69,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
   readonly onPatchImmediate: (patch: Partial<AutoSwitchGuardTunables>) => void;
   readonly onPatchDebounced: (patch: Partial<AutoSwitchGuardTunables>) => void;
 }> = ({ displayName, tunables, lastResume, onPatchImmediate, onPatchDebounced }) => {
-  const enabled = tunables.autoResumeEnabled !== false;
+  const enabled = tunables.autoResumeEnabled === true;
   const mode: TaskResumeMode =
     tunables.autoResumeMode === "direct_only" || tunables.autoResumeMode === "handoff_only"
       ? tunables.autoResumeMode

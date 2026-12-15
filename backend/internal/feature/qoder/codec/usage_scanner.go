@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	usageCacheVersion = 2
+	usageCacheVersion = 3
 	scanMinIntervalMs = 15 * 1000
 	archiveRetMs      = 90 * 24 * 60 * 60 * 1000
 	archiveMaxReqs    = 20000
@@ -75,7 +75,7 @@ func (s *UsageScanner) loadDiskLocked() {
 		return
 	}
 	s.loadedDisk = true
-	if raw, err := os.ReadFile(filepath.Join(s.cacheDir, "qoder_events_cache_v2.json")); err == nil {
+	if raw, err := os.ReadFile(filepath.Join(s.cacheDir, "qoder_events_cache_v3.json")); err == nil {
 		var disk struct {
 			Version int                        `json:"version"`
 			Files   map[string]fileEventsEntry `json:"files"`
@@ -103,7 +103,7 @@ func (s *UsageScanner) flushSnapshot(files map[string]fileEventsEntry, archive [
 		Version int                        `json:"version"`
 		Files   map[string]fileEventsEntry `json:"files"`
 	}{Version: usageCacheVersion, Files: files}); err == nil {
-		_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "qoder_events_cache_v2.json"), b, 0o600)
+		_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "qoder_events_cache_v3.json"), b, 0o600)
 	}
 	if b, err := json.Marshal(archive); err == nil {
 		_ = persistence.AtomicWriteFile(filepath.Join(s.cacheDir, "qoder_usage_archive_v2.json"), b, 0o600)
@@ -438,11 +438,15 @@ func scanLocalDBEventRow(rows *sql.Rows, channel string, sessProject map[string]
 		v := math.Round((float64(cacheTok)/float64(tot)*100)*10) / 10
 		hitPct = &v
 	}
+	ttftPtr, streamPtr, spd := extractQoderExplicitTiming(nil, tokObj, outTok)
 	return spi.UsageEvent{
 		ID: fmt.Sprintf("qoder:%s:%s", channel, spi.NonEmptyOr(idStr, fmt.Sprintf("%d:%d", tsMs, step))),
 		ConversationID: sessNull.String, StepIndex: step, ProjectName: sessProject[sessNull.String],
 		TimestampMs: tsMs, Model: spi.NonEmptyOr(parseModelInfo(modelNull.String, tokObj), "auto"),
 		Kind: channel, Role: "ide", InputTokens: inTok, CacheReadTokens: cacheTok,
-		OutputTokens: outTok, ThinkingTokens: thinkTok, CacheHitPercent: hitPct, Status: "success",
+		OutputTokens: outTok, ThinkingTokens: thinkTok, CacheHitPercent: hitPct,
+		TTFTMs: ttftPtr, StreamingMs: streamPtr, DurationMs: spd.DurationMs,
+		TPSDurationMs: spd.TPSDurationMs, TPS: spd.TPS, WholeTPS: spd.WholeTPS, TPSMode: spd.TPSMode,
+		Status: "success",
 	}, true
 }

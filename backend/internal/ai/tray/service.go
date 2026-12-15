@@ -16,7 +16,7 @@ const (
 	ActionSwitchPrefix   = "ai:switch:"
 	ActionRefreshPrefix  = "ai:refresh:"
 	TabFilterTracePfx    = "ai.tab_filter_"
-	CurrentFirstTraceKey = "ai.current_first"
+	CurrentFirstTracePfx = "ai.current_first_"
 )
 
 // ActionHandler 抽象系统托盘对微内核运行时快照、切号与刷新的回调端口（完全零平台硬编码）。
@@ -42,7 +42,7 @@ func NewService(repo *store.Repository, handler ActionHandler) *Service {
 }
 
 func (s *Service) TrayRefreshTracePrefixes() []string {
-	return []string{TabFilterTracePfx, CurrentFirstTraceKey}
+	return []string{TabFilterTracePfx, CurrentFirstTracePfx}
 }
 
 func (s *Service) TrayContribution() contract.TrayContribution {
@@ -58,18 +58,19 @@ func (s *Service) TrayContribution() contract.TrayContribution {
 		ov = s.handler.BuildOverview(context.Background())
 	}
 	filters := make(map[string]string, len(ov.Platforms))
-	currentFirst := true
+	currentFirstByPlatform := make(map[string]bool, len(ov.Platforms))
 	if s.repo != nil {
 		for _, card := range ov.Platforms {
-			if raw := s.repo.ReadTrace(TabFilterTracePfx + card.Descriptor.ID); raw != "" {
-				filters[card.Descriptor.ID] = raw
+			pid := card.Descriptor.ID
+			if raw := s.repo.ReadTrace(TabFilterTracePfx + pid); raw != "" {
+				filters[pid] = raw
+			}
+			if rawCF := strings.ToLower(strings.TrimSpace(s.repo.ReadTrace(CurrentFirstTracePfx + pid))); rawCF == "false" || rawCF == "0" {
+				currentFirstByPlatform[pid] = false
 			}
 		}
-		if rawCF := strings.ToLower(strings.TrimSpace(s.repo.ReadTrace(CurrentFirstTraceKey))); rawCF == "false" || rawCF == "0" {
-			currentFirst = false
-		}
 	}
-	return BuildTrayContributionWithOptions(ov, filters, currentFirst)
+	return BuildTrayContributionWithPlatformOptions(ov, filters, currentFirstByPlatform)
 }
 
 func (s *Service) HandleTrayAction(ctx context.Context, actionID string) (bool, error) {
@@ -231,8 +232,21 @@ func BuildTrayContribution(ov spi.OverviewSnapshot, tabFilters map[string]string
 	return BuildTrayContributionWithOptions(ov, tabFilters, true)
 }
 
-// BuildTrayContributionWithOptions 生成托盘菜单，支持同步前端 ai.current_first 置顶偏好。
+// BuildTrayContributionWithOptions 生成托盘菜单（为所有平台统一指定置顶偏好）。
 func BuildTrayContributionWithOptions(ov spi.OverviewSnapshot, tabFilters map[string]string, currentFirst bool) contract.TrayContribution {
+	byPlat := make(map[string]bool, len(ov.Platforms))
+	for _, card := range ov.Platforms {
+		byPlat[card.Descriptor.ID] = currentFirst
+	}
+	return BuildTrayContributionWithPlatformOptions(ov, tabFilters, byPlat)
+}
+
+// BuildTrayContributionWithPlatformOptions 生成托盘菜单，按平台独立应用 ai.current_first_<platform> 置顶偏好（缺省 true）。
+func BuildTrayContributionWithPlatformOptions(
+	ov spi.OverviewSnapshot,
+	tabFilters map[string]string,
+	currentFirstByPlatform map[string]bool,
+) contract.TrayContribution {
 	privacy := ov.GlobalSettings.PrivacyMode
 	var fragments []string
 	var items []contract.TrayMenuItemSpec
@@ -247,6 +261,10 @@ func BuildTrayContributionWithOptions(ov spi.OverviewSnapshot, tabFilters map[st
 			fragments = append(fragments, fmt.Sprintf("%s %s", short, act.PrimaryMetric))
 		}
 
+		currentFirst := true
+		if v, exists := currentFirstByPlatform[d.ID]; exists {
+			currentFirst = v
+		}
 		flt := parseTabFilter(tabFilters[d.ID])
 		visible := filterAndSortProjections(card.Accounts, flt, card.ActiveAccountID, currentFirst)
 		scoped := flt.active()

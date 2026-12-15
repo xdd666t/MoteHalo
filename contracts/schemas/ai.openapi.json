@@ -588,6 +588,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -599,6 +605,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -648,6 +680,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -782,6 +823,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -1115,6 +1159,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -2953,6 +3000,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -2964,6 +3017,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -3013,6 +3092,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -3147,6 +3235,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -3480,6 +3571,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -5357,6 +5451,9 @@
                               "defaultAutoRefreshDisabled": {
                                 "type": "boolean"
                               },
+                              "defaultCurrency": {
+                                "type": "string"
+                              },
                               "defaultPinned": {
                                 "type": "boolean"
                               },
@@ -5633,6 +5730,9 @@
                                       "localCalcDebugLog"
                                     ],
                                     "type": "object"
+                                  },
+                                  "displayCurrency": {
+                                    "type": "string"
                                   },
                                   "pluginSettings": {},
                                   "pricingMode": {
@@ -6639,6 +6739,9 @@
                                   },
                                   "defaultAutoRefreshDisabled": {
                                     "type": "boolean"
+                                  },
+                                  "defaultCurrency": {
+                                    "type": "string"
                                   },
                                   "defaultPinned": {
                                     "type": "boolean"
@@ -7910,6 +8013,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -7921,6 +8030,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -7970,6 +8105,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -8104,6 +8248,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -8437,6 +8584,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -10304,6 +10454,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -10315,6 +10471,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -10364,6 +10546,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -10498,6 +10689,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -10831,6 +11025,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -12698,6 +12895,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -12709,6 +12912,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -12758,6 +12987,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -12892,6 +13130,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -13225,6 +13466,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -15327,6 +15571,9 @@
                             ],
                             "type": "object"
                           },
+                          "displayCurrency": {
+                            "type": "string"
+                          },
                           "pluginSettings": {},
                           "pricingMode": {
                             "type": "string"
@@ -15666,6 +15913,9 @@
                           "defaultAutoRefreshDisabled": {
                             "type": "boolean"
                           },
+                          "defaultCurrency": {
+                            "type": "string"
+                          },
                           "defaultPinned": {
                             "type": "boolean"
                           },
@@ -15942,6 +16192,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -16948,6 +17201,9 @@
                               },
                               "defaultAutoRefreshDisabled": {
                                 "type": "boolean"
+                              },
+                              "defaultCurrency": {
+                                "type": "string"
                               },
                               "defaultPinned": {
                                 "type": "boolean"
@@ -18126,6 +18382,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -18137,6 +18399,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -18186,6 +18474,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -18320,6 +18617,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -18653,6 +18953,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -22822,6 +23125,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -22833,6 +23142,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -22882,6 +23217,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -23016,6 +23360,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -23349,6 +23696,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -24778,6 +25128,9 @@
                               "defaultAutoRefreshDisabled": {
                                 "type": "boolean"
                               },
+                              "defaultCurrency": {
+                                "type": "string"
+                              },
                               "defaultPinned": {
                                 "type": "boolean"
                               },
@@ -25054,6 +25407,9 @@
                                       "localCalcDebugLog"
                                     ],
                                     "type": "object"
+                                  },
+                                  "displayCurrency": {
+                                    "type": "string"
                                   },
                                   "pluginSettings": {},
                                   "pricingMode": {
@@ -26060,6 +26416,9 @@
                                   },
                                   "defaultAutoRefreshDisabled": {
                                     "type": "boolean"
+                                  },
+                                  "defaultCurrency": {
+                                    "type": "string"
                                   },
                                   "defaultPinned": {
                                     "type": "boolean"
@@ -27269,6 +27628,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -27280,6 +27645,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -27329,6 +27720,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -27463,6 +27863,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -27796,6 +28199,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -29852,6 +30258,9 @@
                       "platform": {
                         "type": "string"
                       },
+                      "reason": {
+                        "type": "string"
+                      },
                       "snapshotId": {
                         "type": "string"
                       },
@@ -30701,6 +31110,9 @@
                           "defaultAutoRefreshDisabled": {
                             "type": "boolean"
                           },
+                          "defaultCurrency": {
+                            "type": "string"
+                          },
                           "defaultPinned": {
                             "type": "boolean"
                           },
@@ -30977,6 +31389,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -31983,6 +32398,9 @@
                               },
                               "defaultAutoRefreshDisabled": {
                                 "type": "boolean"
+                              },
+                              "defaultCurrency": {
+                                "type": "string"
                               },
                               "defaultPinned": {
                                 "type": "boolean"
@@ -33132,6 +33550,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -33143,6 +33567,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -33192,6 +33642,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -33326,6 +33785,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -33659,6 +34121,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -35468,6 +35933,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -35479,6 +35950,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -35528,6 +36025,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -35662,6 +36168,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -35995,6 +36504,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -37990,6 +38502,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -38001,6 +38519,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -38050,6 +38594,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -38184,6 +38737,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -38517,6 +39073,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -39886,6 +40445,2389 @@
         "x-resp-ts": "PlatformSnapshot"
       }
     },
+    "/rpc/ai.resetAutoSwitchGuard": {
+      "post": {
+        "operationId": "ai.resetAutoSwitchGuard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accountFingerprints": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "accountProxies": {
+                      "additionalProperties": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "bypassList": {
+                            "type": "string"
+                          },
+                          "customAuthSealed": {
+                            "type": "string"
+                          },
+                          "customUrl": {
+                            "type": "string"
+                          },
+                          "customUrlRedacted": {
+                            "type": "string"
+                          },
+                          "expectedCountry": {
+                            "type": "string"
+                          },
+                          "failClosed": {
+                            "type": "boolean"
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "profileId": {
+                            "type": "string"
+                          },
+                          "strictDnsGuard": {
+                            "type": "boolean"
+                          },
+                          "webrtcLeakGuard": {
+                            "type": "boolean"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "object"
+                    },
+                    "accounts": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "displayName": {
+                            "type": "string"
+                          },
+                          "groupId": {
+                            "type": "string"
+                          },
+                          "hasCredentials": {
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "identity": {
+                            "type": "string"
+                          },
+                          "lastRefreshedAt": {
+                            "type": "integer"
+                          },
+                          "lastSwitchedAt": {
+                            "type": "integer"
+                          },
+                          "lastUsedAt": {
+                            "type": "integer"
+                          },
+                          "notes": {
+                            "type": "string"
+                          },
+                          "partitionKey": {
+                            "type": "string"
+                          },
+                          "payload": {},
+                          "platform": {
+                            "type": "string"
+                          },
+                          "priority": {
+                            "type": "integer"
+                          },
+                          "projection": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "canCheckin": {
+                                "type": "boolean"
+                              },
+                              "canRefresh": {
+                                "type": "boolean"
+                              },
+                              "canSwitch": {
+                                "type": "boolean"
+                              },
+                              "checkedInToday": {
+                                "type": "boolean"
+                              },
+                              "eligibleForAuto": {
+                                "type": "boolean"
+                              },
+                              "expiresAtMs": {
+                                "type": "integer"
+                              },
+                              "expiringSoon": {
+                                "type": "boolean"
+                              },
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "health": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "lastUsedAt": {
+                                "type": "integer"
+                              },
+                              "notes": {
+                                "type": "string"
+                              },
+                              "partitionKey": {
+                                "type": "string"
+                              },
+                              "partitionLabel": {
+                                "type": "string"
+                              },
+                              "planLabel": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "primaryMetric": {
+                                "type": "string"
+                              },
+                              "priority": {
+                                "type": "integer"
+                              },
+                              "quotaChips": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "live": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "anchorAtMs": {
+                                          "type": "integer"
+                                        },
+                                        "anchorFraction": {
+                                          "type": "number"
+                                        },
+                                        "anchorFromReset": {
+                                          "type": "boolean"
+                                        },
+                                        "anchorPercentage": {
+                                          "type": "integer"
+                                        },
+                                        "budgetConfidence": {
+                                          "type": "string"
+                                        },
+                                        "budgetSource": {
+                                          "type": "string"
+                                        },
+                                        "budgetUsd": {
+                                          "type": "number"
+                                        },
+                                        "deltaCostUsd": {
+                                          "type": "number"
+                                        },
+                                        "deltaRequests": {
+                                          "type": "integer"
+                                        },
+                                        "estimatedDropPct": {
+                                          "type": "number"
+                                        },
+                                        "estimatedResetAtMs": {
+                                          "type": "integer"
+                                        },
+                                        "floorClamped": {
+                                          "type": "boolean"
+                                        },
+                                        "lastCorrectionDeltaPct": {
+                                          "type": "number"
+                                        },
+                                        "lastReconcileKind": {
+                                          "type": "string"
+                                        },
+                                        "lastReconciledAtMs": {
+                                          "type": "integer"
+                                        },
+                                        "projected": {
+                                          "type": "boolean"
+                                        },
+                                        "unpricedRequests": {
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "projected",
+                                        "anchorPercentage",
+                                        "anchorFraction",
+                                        "anchorAtMs",
+                                        "estimatedDropPct",
+                                        "deltaCostUsd",
+                                        "deltaRequests",
+                                        "budgetUsd",
+                                        "budgetSource",
+                                        "budgetConfidence"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "percentage": {
+                                      "type": "integer"
+                                    },
+                                    "resetAtMs": {
+                                      "type": "integer"
+                                    },
+                                    "resetHint": {
+                                      "type": "string"
+                                    },
+                                    "tone": {
+                                      "type": "string"
+                                    },
+                                    "tooltip": {
+                                      "type": "string"
+                                    },
+                                    "valueText": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "label",
+                                    "percentage"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "recommendReason": {
+                                "type": "string"
+                              },
+                              "remainingPct": {
+                                "type": "integer"
+                              },
+                              "resetAtMs": {
+                                "type": "integer"
+                              },
+                              "resetHint": {
+                                "type": "string"
+                              },
+                              "score": {
+                                "type": "number"
+                              },
+                              "searchHaystack": {
+                                "type": "string"
+                              },
+                              "secondaryMetric": {
+                                "type": "string"
+                              },
+                              "secondaryScore": {
+                                "type": "number"
+                              },
+                              "statusWarning": {
+                                "type": "string"
+                              },
+                              "subtitle": {
+                                "type": "string"
+                              },
+                              "tags": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "tierKey": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "unlimited": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "platform",
+                              "title",
+                              "planLabel",
+                              "tierKey",
+                              "health",
+                              "score",
+                              "primaryMetric",
+                              "searchHaystack",
+                              "canRefresh",
+                              "canSwitch",
+                              "canCheckin",
+                              "eligibleForAuto"
+                            ],
+                            "type": "object"
+                          },
+                          "quota": {},
+                          "quotaError": {
+                            "type": "string"
+                          },
+                          "reauthReason": {
+                            "type": "string"
+                          },
+                          "requiresReauth": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "identity",
+                          "priority",
+                          "requiresReauth",
+                          "hasCredentials",
+                          "projection",
+                          "createdAt",
+                          "lastUsedAt",
+                          "lastRefreshedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "activeAccountId": {
+                      "type": "string"
+                    },
+                    "autoSwitchView": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "abnormalCount": {
+                          "type": "integer"
+                        },
+                        "activeAccountId": {
+                          "type": "string"
+                        },
+                        "activeHealth": {
+                          "type": "string"
+                        },
+                        "activeMetric": {
+                          "type": "string"
+                        },
+                        "activeTitle": {
+                          "type": "string"
+                        },
+                        "burnRatePctPerMin": {
+                          "type": "number"
+                        },
+                        "candidates": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "effectivePct": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "planLabel": {
+                                "type": "string"
+                              },
+                              "prewarmed": {
+                                "type": "boolean"
+                              },
+                              "primaryMetric": {
+                                "type": "string"
+                              },
+                              "reasonTag": {
+                                "type": "string"
+                              },
+                              "subtitle": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "warmedAtMs": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "primaryMetric",
+                              "reasonTag"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "cooldownRemainingSec": {
+                          "type": "integer"
+                        },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
+                        "detectionMode": {
+                          "type": "string"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "etaSeconds": {
+                          "type": "integer"
+                        },
+                        "executionMode": {
+                          "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
+                        },
+                        "lastSignalAgeMs": {
+                          "type": "integer"
+                        },
+                        "lowQuotaCount": {
+                          "type": "integer"
+                        },
+                        "outOfScopeCount": {
+                          "type": "integer"
+                        },
+                        "pendingTargetTitle": {
+                          "type": "string"
+                        },
+                        "pendingTurnWaitSec": {
+                          "type": "integer"
+                        },
+                        "quarantinedCount": {
+                          "type": "integer"
+                        },
+                        "selectionStrategy": {
+                          "type": "string"
+                        },
+                        "skipped": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "detail": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "reason"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
+                          "type": "string"
+                        },
+                        "triggerHint": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "state",
+                        "detectionMode",
+                        "executionMode",
+                        "selectionStrategy"
+                      ],
+                      "type": "object"
+                    },
+                    "client": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "activeAccountId": {
+                          "type": "string"
+                        },
+                        "activeLabel": {
+                          "type": "string"
+                        },
+                        "clientExeExists": {
+                          "type": "boolean"
+                        },
+                        "clientExePath": {
+                          "type": "string"
+                        },
+                        "credentialPath": {
+                          "type": "string"
+                        },
+                        "detail": {
+                          "type": "string"
+                        },
+                        "detected": {
+                          "type": "boolean"
+                        },
+                        "diskMatched": {
+                          "type": "boolean"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "installKind": {
+                          "type": "string"
+                        },
+                        "installedVersion": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "storeAppId": {
+                          "type": "string"
+                        },
+                        "syncWarning": {
+                          "type": "string"
+                        },
+                        "targets": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "activeAccountId": {
+                                "type": "string"
+                              },
+                              "activeLabel": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              },
+                              "detected": {
+                                "type": "boolean"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              },
+                              "running": {
+                                "type": "boolean"
+                              },
+                              "synced": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "detected",
+                              "running",
+                              "synced"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "platform",
+                        "displayName",
+                        "detected",
+                        "running",
+                        "clientExeExists",
+                        "diskMatched"
+                      ],
+                      "type": "object"
+                    },
+                    "descriptor": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "autoSwitchUnsupported": {
+                          "type": "boolean"
+                        },
+                        "brandColorDark": {
+                          "type": "string"
+                        },
+                        "brandColorLight": {
+                          "type": "string"
+                        },
+                        "brandSoftBg": {
+                          "type": "string"
+                        },
+                        "defaultAutoRefreshDisabled": {
+                          "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
+                        },
+                        "defaultPinned": {
+                          "type": "boolean"
+                        },
+                        "defaultPollingOffInHybrid": {
+                          "type": "boolean"
+                        },
+                        "defaultStrategyMode": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "glyphKind": {
+                          "type": "string"
+                        },
+                        "glyphLayers": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "opacity": {
+                                "type": "number"
+                              },
+                              "path": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "opacity"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "glyphScale": {
+                          "type": "number"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "microCode": {
+                          "type": "string"
+                        },
+                        "order": {
+                          "type": "integer"
+                        },
+                        "partitions": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "pathKeys": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "shortName": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "supportsCheckin": {
+                          "type": "boolean"
+                        },
+                        "supportsLive": {
+                          "type": "boolean"
+                        },
+                        "supportsMulti": {
+                          "type": "boolean"
+                        },
+                        "supportsOAuth": {
+                          "type": "boolean"
+                        },
+                        "supportsTaskResume": {
+                          "type": "boolean"
+                        },
+                        "supportsTokenKeepalive": {
+                          "type": "boolean"
+                        },
+                        "supportsUsage": {
+                          "type": "boolean"
+                        },
+                        "supportsWakeup": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "displayName",
+                        "shortName",
+                        "microCode",
+                        "brandColorLight",
+                        "brandColorDark",
+                        "glyphKind",
+                        "subtitle",
+                        "order",
+                        "defaultPinned",
+                        "supportsOAuth",
+                        "supportsCheckin",
+                        "supportsUsage",
+                        "supportsLive",
+                        "supportsMulti",
+                        "supportsWakeup"
+                      ],
+                      "type": "object"
+                    },
+                    "fingerprintProfiles": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "cliMachineId": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "devDeviceId": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "macMachineId": {
+                            "type": "string"
+                          },
+                          "machineId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "notes": {
+                            "type": "string"
+                          },
+                          "platformHint": {
+                            "type": "string"
+                          },
+                          "serviceMachineId": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "sqmId": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "source",
+                          "machineId",
+                          "macMachineId",
+                          "devDeviceId",
+                          "sqmId",
+                          "serviceMachineId",
+                          "cliMachineId",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "globalSettings": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "autoBackup": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "format": {
+                              "type": "string"
+                            },
+                            "intervalHours": {
+                              "type": "integer"
+                            },
+                            "lastBackupAt": {
+                              "type": "integer"
+                            },
+                            "maxCount": {
+                              "type": "integer"
+                            },
+                            "retentionDays": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "intervalHours",
+                            "retentionDays",
+                            "maxCount",
+                            "format"
+                          ],
+                          "type": "object"
+                        },
+                        "customClientPaths": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "type": "object"
+                        },
+                        "displayCurrency": {
+                          "type": "string"
+                        },
+                        "localFirstZeroAutoMigratedV1": {
+                          "type": "boolean"
+                        },
+                        "platformDefaultModeMigratedV1": {
+                          "type": "boolean"
+                        },
+                        "platformStrategies": {
+                          "additionalProperties": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "customPluginSettings": {},
+                              "customProfile": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "activeRefreshMinutes": {
+                                    "type": "integer"
+                                  },
+                                  "autoRefreshMinutes": {
+                                    "type": "integer"
+                                  },
+                                  "budgetSourceMode": {
+                                    "type": "string"
+                                  },
+                                  "crossResetVirtualAnchor": {
+                                    "type": "boolean"
+                                  },
+                                  "floorClampPct": {
+                                    "type": "integer"
+                                  },
+                                  "foregroundRefreshEnabled": {
+                                    "type": "boolean"
+                                  },
+                                  "localCalcDebugLog": {
+                                    "type": "boolean"
+                                  },
+                                  "localPollSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lowQuotaPreGuardVerify": {
+                                    "type": "boolean"
+                                  },
+                                  "mode": {
+                                    "type": "string"
+                                  },
+                                  "platformAutoRefresh": {
+                                    "additionalProperties": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "object"
+                                  },
+                                  "platformLiveProjection": {
+                                    "additionalProperties": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "object"
+                                  },
+                                  "quietHoursEnabled": {
+                                    "type": "boolean"
+                                  },
+                                  "quietHoursEnd": {
+                                    "type": "string"
+                                  },
+                                  "quietHoursStart": {
+                                    "type": "string"
+                                  },
+                                  "remoteGapAntiPollution": {
+                                    "type": "boolean"
+                                  },
+                                  "resetDueAutoVerify": {
+                                    "type": "boolean"
+                                  },
+                                  "tokenKeepaliveEnabled": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "mode",
+                                  "activeRefreshMinutes",
+                                  "autoRefreshMinutes",
+                                  "foregroundRefreshEnabled",
+                                  "quietHoursEnabled",
+                                  "quietHoursStart",
+                                  "quietHoursEnd",
+                                  "resetDueAutoVerify",
+                                  "localPollSeconds",
+                                  "budgetSourceMode",
+                                  "floorClampPct",
+                                  "crossResetVirtualAnchor",
+                                  "remoteGapAntiPollution",
+                                  "lowQuotaPreGuardVerify",
+                                  "localCalcDebugLog"
+                                ],
+                                "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
+                              },
+                              "pluginSettings": {},
+                              "pricingMode": {
+                                "type": "string"
+                              },
+                              "strategy": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "activeRefreshMinutes": {
+                                    "type": "integer"
+                                  },
+                                  "autoRefreshMinutes": {
+                                    "type": "integer"
+                                  },
+                                  "budgetSourceMode": {
+                                    "type": "string"
+                                  },
+                                  "crossResetVirtualAnchor": {
+                                    "type": "boolean"
+                                  },
+                                  "floorClampPct": {
+                                    "type": "integer"
+                                  },
+                                  "foregroundRefreshEnabled": {
+                                    "type": "boolean"
+                                  },
+                                  "localCalcDebugLog": {
+                                    "type": "boolean"
+                                  },
+                                  "localPollSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lowQuotaPreGuardVerify": {
+                                    "type": "boolean"
+                                  },
+                                  "mode": {
+                                    "type": "string"
+                                  },
+                                  "platformAutoRefresh": {
+                                    "additionalProperties": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "object"
+                                  },
+                                  "platformLiveProjection": {
+                                    "additionalProperties": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "object"
+                                  },
+                                  "quietHoursEnabled": {
+                                    "type": "boolean"
+                                  },
+                                  "quietHoursEnd": {
+                                    "type": "string"
+                                  },
+                                  "quietHoursStart": {
+                                    "type": "string"
+                                  },
+                                  "remoteGapAntiPollution": {
+                                    "type": "boolean"
+                                  },
+                                  "resetDueAutoVerify": {
+                                    "type": "boolean"
+                                  },
+                                  "tokenKeepaliveEnabled": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "mode",
+                                  "activeRefreshMinutes",
+                                  "autoRefreshMinutes",
+                                  "foregroundRefreshEnabled",
+                                  "quietHoursEnabled",
+                                  "quietHoursStart",
+                                  "quietHoursEnd",
+                                  "resetDueAutoVerify",
+                                  "localPollSeconds",
+                                  "budgetSourceMode",
+                                  "floorClampPct",
+                                  "crossResetVirtualAnchor",
+                                  "remoteGapAntiPollution",
+                                  "lowQuotaPreGuardVerify",
+                                  "localCalcDebugLog"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "strategy",
+                              "pricingMode"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "object"
+                        },
+                        "platformStrategiesMigratedV1": {
+                          "type": "boolean"
+                        },
+                        "pricingMode": {
+                          "type": "string"
+                        },
+                        "privacyMode": {
+                          "type": "boolean"
+                        },
+                        "quotaRefreshCustomProfile": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "activeRefreshMinutes": {
+                              "type": "integer"
+                            },
+                            "autoRefreshMinutes": {
+                              "type": "integer"
+                            },
+                            "budgetSourceMode": {
+                              "type": "string"
+                            },
+                            "crossResetVirtualAnchor": {
+                              "type": "boolean"
+                            },
+                            "floorClampPct": {
+                              "type": "integer"
+                            },
+                            "foregroundRefreshEnabled": {
+                              "type": "boolean"
+                            },
+                            "localCalcDebugLog": {
+                              "type": "boolean"
+                            },
+                            "localPollSeconds": {
+                              "type": "integer"
+                            },
+                            "lowQuotaPreGuardVerify": {
+                              "type": "boolean"
+                            },
+                            "mode": {
+                              "type": "string"
+                            },
+                            "platformAutoRefresh": {
+                              "additionalProperties": {
+                                "type": "boolean"
+                              },
+                              "type": "object"
+                            },
+                            "platformLiveProjection": {
+                              "additionalProperties": {
+                                "type": "boolean"
+                              },
+                              "type": "object"
+                            },
+                            "quietHoursEnabled": {
+                              "type": "boolean"
+                            },
+                            "quietHoursEnd": {
+                              "type": "string"
+                            },
+                            "quietHoursStart": {
+                              "type": "string"
+                            },
+                            "remoteGapAntiPollution": {
+                              "type": "boolean"
+                            },
+                            "resetDueAutoVerify": {
+                              "type": "boolean"
+                            },
+                            "tokenKeepaliveEnabled": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "mode",
+                            "activeRefreshMinutes",
+                            "autoRefreshMinutes",
+                            "foregroundRefreshEnabled",
+                            "quietHoursEnabled",
+                            "quietHoursStart",
+                            "quietHoursEnd",
+                            "resetDueAutoVerify",
+                            "localPollSeconds",
+                            "budgetSourceMode",
+                            "floorClampPct",
+                            "crossResetVirtualAnchor",
+                            "remoteGapAntiPollution",
+                            "lowQuotaPreGuardVerify",
+                            "localCalcDebugLog"
+                          ],
+                          "type": "object"
+                        },
+                        "refreshStrategy": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "activeRefreshMinutes": {
+                              "type": "integer"
+                            },
+                            "autoRefreshMinutes": {
+                              "type": "integer"
+                            },
+                            "budgetSourceMode": {
+                              "type": "string"
+                            },
+                            "crossResetVirtualAnchor": {
+                              "type": "boolean"
+                            },
+                            "floorClampPct": {
+                              "type": "integer"
+                            },
+                            "foregroundRefreshEnabled": {
+                              "type": "boolean"
+                            },
+                            "localCalcDebugLog": {
+                              "type": "boolean"
+                            },
+                            "localPollSeconds": {
+                              "type": "integer"
+                            },
+                            "lowQuotaPreGuardVerify": {
+                              "type": "boolean"
+                            },
+                            "mode": {
+                              "type": "string"
+                            },
+                            "platformAutoRefresh": {
+                              "additionalProperties": {
+                                "type": "boolean"
+                              },
+                              "type": "object"
+                            },
+                            "platformLiveProjection": {
+                              "additionalProperties": {
+                                "type": "boolean"
+                              },
+                              "type": "object"
+                            },
+                            "quietHoursEnabled": {
+                              "type": "boolean"
+                            },
+                            "quietHoursEnd": {
+                              "type": "string"
+                            },
+                            "quietHoursStart": {
+                              "type": "string"
+                            },
+                            "remoteGapAntiPollution": {
+                              "type": "boolean"
+                            },
+                            "resetDueAutoVerify": {
+                              "type": "boolean"
+                            },
+                            "tokenKeepaliveEnabled": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "mode",
+                            "activeRefreshMinutes",
+                            "autoRefreshMinutes",
+                            "foregroundRefreshEnabled",
+                            "quietHoursEnabled",
+                            "quietHoursStart",
+                            "quietHoursEnd",
+                            "resetDueAutoVerify",
+                            "localPollSeconds",
+                            "budgetSourceMode",
+                            "floorClampPct",
+                            "crossResetVirtualAnchor",
+                            "remoteGapAntiPollution",
+                            "lowQuotaPreGuardVerify",
+                            "localCalcDebugLog"
+                          ],
+                          "type": "object"
+                        },
+                        "scheduledPollingResetV1": {
+                          "type": "boolean"
+                        },
+                        "wakeupRiskAccepted": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "privacyMode",
+                        "displayCurrency",
+                        "pricingMode",
+                        "refreshStrategy",
+                        "autoBackup",
+                        "wakeupRiskAccepted"
+                      ],
+                      "type": "object"
+                    },
+                    "groups": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "order": {
+                            "type": "integer"
+                          },
+                          "platform": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "name",
+                          "order",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "instances": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "activeBridgeAddr": {
+                            "type": "string"
+                          },
+                          "bindAccountId": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "disableTelemetry": {
+                            "type": "boolean"
+                          },
+                          "effectiveProxyLabel": {
+                            "type": "string"
+                          },
+                          "extensionsMode": {
+                            "type": "string"
+                          },
+                          "extraArgs": {
+                            "type": "string"
+                          },
+                          "fingerprintId": {
+                            "type": "string"
+                          },
+                          "fingerprintLabel": {
+                            "type": "string"
+                          },
+                          "fingerprintMode": {
+                            "type": "string"
+                          },
+                          "fingerprintShort": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "inlineFingerprint": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "cliMachineId": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "devDeviceId": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "macMachineId": {
+                                "type": "string"
+                              },
+                              "machineId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "notes": {
+                                "type": "string"
+                              },
+                              "platformHint": {
+                                "type": "string"
+                              },
+                              "serviceMachineId": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "sqmId": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "source",
+                              "machineId",
+                              "macMachineId",
+                              "devDeviceId",
+                              "sqmId",
+                              "serviceMachineId",
+                              "cliMachineId",
+                              "createdAt",
+                              "updatedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "isDefault": {
+                            "type": "boolean"
+                          },
+                          "isolationWarnings": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "lastExitCountry": {
+                            "type": "string"
+                          },
+                          "lastExitIp": {
+                            "type": "string"
+                          },
+                          "lastLaunchedAt": {
+                            "type": "integer"
+                          },
+                          "lastPid": {
+                            "type": "integer"
+                          },
+                          "launchMode": {
+                            "type": "string"
+                          },
+                          "localStateReady": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "profileDir": {
+                            "type": "string"
+                          },
+                          "proxy": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "bypassList": {
+                                "type": "string"
+                              },
+                              "customAuthSealed": {
+                                "type": "string"
+                              },
+                              "customUrl": {
+                                "type": "string"
+                              },
+                              "customUrlRedacted": {
+                                "type": "string"
+                              },
+                              "expectedCountry": {
+                                "type": "string"
+                              },
+                              "failClosed": {
+                                "type": "boolean"
+                              },
+                              "mode": {
+                                "type": "string"
+                              },
+                              "profileId": {
+                                "type": "string"
+                              },
+                              "strictDnsGuard": {
+                                "type": "boolean"
+                              },
+                              "webrtcLeakGuard": {
+                                "type": "boolean"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "running": {
+                            "type": "boolean"
+                          },
+                          "syncEditorPrefs": {
+                            "type": "boolean"
+                          },
+                          "targetVariant": {
+                            "type": "string"
+                          },
+                          "workDir": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "name",
+                          "profileDir",
+                          "launchMode",
+                          "running",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "lastTaskResume": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "attempted": {
+                          "type": "boolean"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "executedAtMs": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "relayCount": {
+                          "type": "integer"
+                        },
+                        "sessionId": {
+                          "type": "string"
+                        },
+                        "succeeded": {
+                          "type": "boolean"
+                        },
+                        "workspaceDir": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "attempted",
+                        "succeeded",
+                        "mode"
+                      ],
+                      "type": "object"
+                    },
+                    "oauthSession": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "authUrl": {
+                          "type": "string"
+                        },
+                        "builtinWindow": {
+                          "type": "boolean"
+                        },
+                        "callbackHint": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "type": "integer"
+                        },
+                        "loginId": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "reauthAccountId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "userCode": {
+                          "type": "string"
+                        },
+                        "validationUrl": {
+                          "type": "string"
+                        },
+                        "warning": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "platform",
+                        "mode",
+                        "loginId",
+                        "authUrl",
+                        "status",
+                        "expiresAt"
+                      ],
+                      "type": "object"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "platformProxy": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "bypassList": {
+                          "type": "string"
+                        },
+                        "customAuthSealed": {
+                          "type": "string"
+                        },
+                        "customUrl": {
+                          "type": "string"
+                        },
+                        "customUrlRedacted": {
+                          "type": "string"
+                        },
+                        "expectedCountry": {
+                          "type": "string"
+                        },
+                        "failClosed": {
+                          "type": "boolean"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "profileId": {
+                          "type": "string"
+                        },
+                        "strictDnsGuard": {
+                          "type": "boolean"
+                        },
+                        "webrtcLeakGuard": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "platformSettings": {},
+                    "proxyProfiles": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "bypassList": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "displayEndpoint": {
+                            "type": "string"
+                          },
+                          "expectedCountry": {
+                            "type": "string"
+                          },
+                          "hasPassword": {
+                            "type": "boolean"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "lastProbe": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "checkedAt": {
+                                "type": "integer"
+                              },
+                              "city": {
+                                "type": "string"
+                              },
+                              "countryCode": {
+                                "type": "string"
+                              },
+                              "countryMatched": {
+                                "type": "boolean"
+                              },
+                              "countryName": {
+                                "type": "string"
+                              },
+                              "error": {
+                                "type": "string"
+                              },
+                              "exitIp": {
+                                "type": "string"
+                              },
+                              "isp": {
+                                "type": "string"
+                              },
+                              "latencyMs": {
+                                "type": "integer"
+                              },
+                              "reachable": {
+                                "type": "boolean"
+                              },
+                              "region": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reachable",
+                              "latencyMs",
+                              "countryMatched",
+                              "checkedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "notes": {
+                            "type": "string"
+                          },
+                          "port": {
+                            "type": "integer"
+                          },
+                          "scheme": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          },
+                          "username": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "scheme",
+                          "host",
+                          "port",
+                          "hasPassword",
+                          "displayEndpoint",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "summary": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "abnormal": {
+                          "type": "integer"
+                        },
+                        "activeAccount": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "canCheckin": {
+                              "type": "boolean"
+                            },
+                            "canRefresh": {
+                              "type": "boolean"
+                            },
+                            "canSwitch": {
+                              "type": "boolean"
+                            },
+                            "checkedInToday": {
+                              "type": "boolean"
+                            },
+                            "eligibleForAuto": {
+                              "type": "boolean"
+                            },
+                            "expiresAtMs": {
+                              "type": "integer"
+                            },
+                            "expiringSoon": {
+                              "type": "boolean"
+                            },
+                            "groupId": {
+                              "type": "string"
+                            },
+                            "health": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "lastUsedAt": {
+                              "type": "integer"
+                            },
+                            "notes": {
+                              "type": "string"
+                            },
+                            "partitionKey": {
+                              "type": "string"
+                            },
+                            "partitionLabel": {
+                              "type": "string"
+                            },
+                            "planLabel": {
+                              "type": "string"
+                            },
+                            "platform": {
+                              "type": "string"
+                            },
+                            "primaryMetric": {
+                              "type": "string"
+                            },
+                            "priority": {
+                              "type": "integer"
+                            },
+                            "quotaChips": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "live": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "anchorAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "anchorFraction": {
+                                        "type": "number"
+                                      },
+                                      "anchorFromReset": {
+                                        "type": "boolean"
+                                      },
+                                      "anchorPercentage": {
+                                        "type": "integer"
+                                      },
+                                      "budgetConfidence": {
+                                        "type": "string"
+                                      },
+                                      "budgetSource": {
+                                        "type": "string"
+                                      },
+                                      "budgetUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaCostUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaRequests": {
+                                        "type": "integer"
+                                      },
+                                      "estimatedDropPct": {
+                                        "type": "number"
+                                      },
+                                      "estimatedResetAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "floorClamped": {
+                                        "type": "boolean"
+                                      },
+                                      "lastCorrectionDeltaPct": {
+                                        "type": "number"
+                                      },
+                                      "lastReconcileKind": {
+                                        "type": "string"
+                                      },
+                                      "lastReconciledAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "unpricedRequests": {
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "projected",
+                                      "anchorPercentage",
+                                      "anchorFraction",
+                                      "anchorAtMs",
+                                      "estimatedDropPct",
+                                      "deltaCostUsd",
+                                      "deltaRequests",
+                                      "budgetUsd",
+                                      "budgetSource",
+                                      "budgetConfidence"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "percentage": {
+                                    "type": "integer"
+                                  },
+                                  "resetAtMs": {
+                                    "type": "integer"
+                                  },
+                                  "resetHint": {
+                                    "type": "string"
+                                  },
+                                  "tone": {
+                                    "type": "string"
+                                  },
+                                  "tooltip": {
+                                    "type": "string"
+                                  },
+                                  "valueText": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "percentage"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "recommendReason": {
+                              "type": "string"
+                            },
+                            "remainingPct": {
+                              "type": "integer"
+                            },
+                            "resetAtMs": {
+                              "type": "integer"
+                            },
+                            "resetHint": {
+                              "type": "string"
+                            },
+                            "score": {
+                              "type": "number"
+                            },
+                            "searchHaystack": {
+                              "type": "string"
+                            },
+                            "secondaryMetric": {
+                              "type": "string"
+                            },
+                            "secondaryScore": {
+                              "type": "number"
+                            },
+                            "statusWarning": {
+                              "type": "string"
+                            },
+                            "subtitle": {
+                              "type": "string"
+                            },
+                            "tags": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "tierKey": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "unlimited": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "platform",
+                            "title",
+                            "planLabel",
+                            "tierKey",
+                            "health",
+                            "score",
+                            "primaryMetric",
+                            "searchHaystack",
+                            "canRefresh",
+                            "canSwitch",
+                            "canCheckin",
+                            "eligibleForAuto"
+                          ],
+                          "type": "object"
+                        },
+                        "checkedIn": {
+                          "type": "integer"
+                        },
+                        "checkinCapable": {
+                          "type": "integer"
+                        },
+                        "extraBadge": {
+                          "type": "string"
+                        },
+                        "extraBadgeHint": {
+                          "type": "string"
+                        },
+                        "extraBadgeTone": {
+                          "type": "string"
+                        },
+                        "healthy": {
+                          "type": "integer"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "recommended": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "canCheckin": {
+                              "type": "boolean"
+                            },
+                            "canRefresh": {
+                              "type": "boolean"
+                            },
+                            "canSwitch": {
+                              "type": "boolean"
+                            },
+                            "checkedInToday": {
+                              "type": "boolean"
+                            },
+                            "eligibleForAuto": {
+                              "type": "boolean"
+                            },
+                            "expiresAtMs": {
+                              "type": "integer"
+                            },
+                            "expiringSoon": {
+                              "type": "boolean"
+                            },
+                            "groupId": {
+                              "type": "string"
+                            },
+                            "health": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "lastUsedAt": {
+                              "type": "integer"
+                            },
+                            "notes": {
+                              "type": "string"
+                            },
+                            "partitionKey": {
+                              "type": "string"
+                            },
+                            "partitionLabel": {
+                              "type": "string"
+                            },
+                            "planLabel": {
+                              "type": "string"
+                            },
+                            "platform": {
+                              "type": "string"
+                            },
+                            "primaryMetric": {
+                              "type": "string"
+                            },
+                            "priority": {
+                              "type": "integer"
+                            },
+                            "quotaChips": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "live": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "anchorAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "anchorFraction": {
+                                        "type": "number"
+                                      },
+                                      "anchorFromReset": {
+                                        "type": "boolean"
+                                      },
+                                      "anchorPercentage": {
+                                        "type": "integer"
+                                      },
+                                      "budgetConfidence": {
+                                        "type": "string"
+                                      },
+                                      "budgetSource": {
+                                        "type": "string"
+                                      },
+                                      "budgetUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaCostUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaRequests": {
+                                        "type": "integer"
+                                      },
+                                      "estimatedDropPct": {
+                                        "type": "number"
+                                      },
+                                      "estimatedResetAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "floorClamped": {
+                                        "type": "boolean"
+                                      },
+                                      "lastCorrectionDeltaPct": {
+                                        "type": "number"
+                                      },
+                                      "lastReconcileKind": {
+                                        "type": "string"
+                                      },
+                                      "lastReconciledAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "unpricedRequests": {
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "projected",
+                                      "anchorPercentage",
+                                      "anchorFraction",
+                                      "anchorAtMs",
+                                      "estimatedDropPct",
+                                      "deltaCostUsd",
+                                      "deltaRequests",
+                                      "budgetUsd",
+                                      "budgetSource",
+                                      "budgetConfidence"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "percentage": {
+                                    "type": "integer"
+                                  },
+                                  "resetAtMs": {
+                                    "type": "integer"
+                                  },
+                                  "resetHint": {
+                                    "type": "string"
+                                  },
+                                  "tone": {
+                                    "type": "string"
+                                  },
+                                  "tooltip": {
+                                    "type": "string"
+                                  },
+                                  "valueText": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "percentage"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "recommendReason": {
+                              "type": "string"
+                            },
+                            "remainingPct": {
+                              "type": "integer"
+                            },
+                            "resetAtMs": {
+                              "type": "integer"
+                            },
+                            "resetHint": {
+                              "type": "string"
+                            },
+                            "score": {
+                              "type": "number"
+                            },
+                            "searchHaystack": {
+                              "type": "string"
+                            },
+                            "secondaryMetric": {
+                              "type": "string"
+                            },
+                            "secondaryScore": {
+                              "type": "number"
+                            },
+                            "statusWarning": {
+                              "type": "string"
+                            },
+                            "subtitle": {
+                              "type": "string"
+                            },
+                            "tags": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "tierKey": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "unlimited": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "platform",
+                            "title",
+                            "planLabel",
+                            "tierKey",
+                            "health",
+                            "score",
+                            "primaryMetric",
+                            "searchHaystack",
+                            "canRefresh",
+                            "canSwitch",
+                            "canCheckin",
+                            "eligibleForAuto"
+                          ],
+                          "type": "object"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "platform",
+                        "total",
+                        "healthy",
+                        "abnormal"
+                      ],
+                      "type": "object"
+                    },
+                    "tags": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "order": {
+                            "type": "integer"
+                          },
+                          "platform": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "name",
+                          "order",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "updatedAtMs": {
+                      "type": "integer"
+                    },
+                    "wakeupTasks": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountIds": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "lastRunAt": {
+                            "type": "integer"
+                          },
+                          "lastStatus": {
+                            "type": "string"
+                          },
+                          "lastSummary": {
+                            "type": "string"
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "times": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "name",
+                          "enabled",
+                          "mode",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "revision",
+                    "descriptor",
+                    "accounts",
+                    "summary",
+                    "client",
+                    "groups",
+                    "tags",
+                    "instances",
+                    "wakeupTasks",
+                    "platformSettings",
+                    "globalSettings",
+                    "proxyProfiles",
+                    "fingerprintProfiles",
+                    "accountProxies",
+                    "accountFingerprints",
+                    "updatedAtMs"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ platform: string }",
+        "x-resp-ts": "PlatformSnapshot"
+      }
+    },
     "/rpc/ai.resetInstanceProfile": {
       "post": {
         "operationId": "ai.resetInstanceProfile",
@@ -40384,6 +43326,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -40395,6 +43343,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -40444,6 +43418,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -40578,6 +43561,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -40911,6 +43897,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -42999,6 +45988,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -43010,6 +46005,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -43059,6 +46080,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -43193,6 +46223,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -43526,6 +46559,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -45335,6 +48371,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -45346,6 +48388,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -45395,6 +48463,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -45529,6 +48606,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -45862,6 +48942,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -47740,6 +50823,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -47751,6 +50840,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -47800,6 +50915,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -47934,6 +51058,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -48267,6 +51394,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -50432,6 +53562,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -50443,6 +53579,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -50492,6 +53654,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -50626,6 +53797,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -50959,6 +54133,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -52945,6 +56122,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -52956,6 +56139,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -53005,6 +56214,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -53139,6 +56357,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -53472,6 +56693,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -54984,6 +58208,9 @@
                           ],
                           "type": "object"
                         },
+                        "displayCurrency": {
+                          "type": "string"
+                        },
                         "pluginSettings": {},
                         "pricingMode": {
                           "type": "string"
@@ -55416,6 +58643,9 @@
                               "localCalcDebugLog"
                             ],
                             "type": "object"
+                          },
+                          "displayCurrency": {
+                            "type": "string"
                           },
                           "pluginSettings": {},
                           "pricingMode": {
@@ -55868,6 +59098,9 @@
                             ],
                             "type": "object"
                           },
+                          "displayCurrency": {
+                            "type": "string"
+                          },
                           "pluginSettings": {},
                           "pricingMode": {
                             "type": "string"
@@ -56161,7 +59394,7 @@
             "description": "JSON-RPC success response"
           }
         },
-        "x-req-ts": "{ platform: string; entry?: PlatformQuotaStrategyEntry; pricingMode?: string }",
+        "x-req-ts": "{ platform: string; entry?: PlatformQuotaStrategyEntry; pricingMode?: string; displayCurrency?: string }",
         "x-resp-ts": "GlobalAISettings"
       }
     },
@@ -56605,6 +59838,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -56616,6 +59855,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -56665,6 +59930,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -56799,6 +60073,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -57132,6 +60409,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -59025,6 +62305,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -59036,6 +62322,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -59085,6 +62397,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -59219,6 +62540,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -59552,6 +62876,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -61707,6 +65034,12 @@
                         "cooldownRemainingSec": {
                           "type": "integer"
                         },
+                        "debugLogEnabled": {
+                          "type": "boolean"
+                        },
+                        "debugLogPath": {
+                          "type": "string"
+                        },
                         "detectionMode": {
                           "type": "string"
                         },
@@ -61718,6 +65051,32 @@
                         },
                         "executionMode": {
                           "type": "string"
+                        },
+                        "lastEvent": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "atMs": {
+                              "type": "integer"
+                            },
+                            "detail": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "targetTitle": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason",
+                            "atMs"
+                          ],
+                          "type": "object"
                         },
                         "lastSignalAgeMs": {
                           "type": "integer"
@@ -61767,6 +65126,15 @@
                           "type": "array"
                         },
                         "state": {
+                          "type": "string"
+                        },
+                        "stormActive": {
+                          "type": "boolean"
+                        },
+                        "stormLevel": {
+                          "type": "integer"
+                        },
+                        "stormReason": {
                           "type": "string"
                         },
                         "triggerHint": {
@@ -61901,6 +65269,9 @@
                         },
                         "defaultAutoRefreshDisabled": {
                           "type": "boolean"
+                        },
+                        "defaultCurrency": {
+                          "type": "string"
                         },
                         "defaultPinned": {
                           "type": "boolean"
@@ -62234,6 +65605,9 @@
                                   "localCalcDebugLog"
                                 ],
                                 "type": "object"
+                              },
+                              "displayCurrency": {
+                                "type": "string"
                               },
                               "pluginSettings": {},
                               "pricingMode": {
@@ -63766,6 +67140,9 @@
                 "defaultAutoRefreshDisabled": {
                   "type": "boolean"
                 },
+                "defaultCurrency": {
+                  "type": "string"
+                },
                 "defaultPinned": {
                   "type": "boolean"
                 },
@@ -64042,6 +67419,9 @@
                         "localCalcDebugLog"
                       ],
                       "type": "object"
+                    },
+                    "displayCurrency": {
+                      "type": "string"
                     },
                     "pluginSettings": {},
                     "pricingMode": {
@@ -65048,6 +68428,9 @@
                     },
                     "defaultAutoRefreshDisabled": {
                       "type": "boolean"
+                    },
+                    "defaultCurrency": {
+                      "type": "string"
                     },
                     "defaultPinned": {
                       "type": "boolean"
@@ -66174,6 +69557,12 @@
               "cooldownRemainingSec": {
                 "type": "integer"
               },
+              "debugLogEnabled": {
+                "type": "boolean"
+              },
+              "debugLogPath": {
+                "type": "string"
+              },
               "detectionMode": {
                 "type": "string"
               },
@@ -66185,6 +69574,32 @@
               },
               "executionMode": {
                 "type": "string"
+              },
+              "lastEvent": {
+                "additionalProperties": false,
+                "properties": {
+                  "atMs": {
+                    "type": "integer"
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "targetTitle": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason",
+                  "atMs"
+                ],
+                "type": "object"
               },
               "lastSignalAgeMs": {
                 "type": "integer"
@@ -66234,6 +69649,15 @@
                 "type": "array"
               },
               "state": {
+                "type": "string"
+              },
+              "stormActive": {
+                "type": "boolean"
+              },
+              "stormLevel": {
+                "type": "integer"
+              },
+              "stormReason": {
                 "type": "string"
               },
               "triggerHint": {
@@ -66368,6 +69792,9 @@
               },
               "defaultAutoRefreshDisabled": {
                 "type": "boolean"
+              },
+              "defaultCurrency": {
+                "type": "string"
               },
               "defaultPinned": {
                 "type": "boolean"
@@ -66701,6 +70128,9 @@
                         "localCalcDebugLog"
                       ],
                       "type": "object"
+                    },
+                    "displayCurrency": {
+                      "type": "string"
                     },
                     "pluginSettings": {},
                     "pricingMode": {

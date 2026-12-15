@@ -1,7 +1,6 @@
 import React from "react";
 import { showMoteToast } from "@mote/core-design-system";
 import {
-  persistAIViewMode,
   resolvePlatformRefreshStrategy,
   toggleExcludeTagFilter,
   toggleIncludeTagFilter,
@@ -177,7 +176,7 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
               openDialog({ kind: "group_tags", platform: cleanPlatform, initialTab: "tags" }),
           }}
           onSearchChange={(q) => patchFilter({ query: q })}
-          onToggleViewMode={() => persistAIViewMode(env.traceManager, cycleViewMode())}
+          onToggleViewMode={() => { cycleViewMode(); }}
           onTogglePrivacy={() => void togglePrivacyMode()}
           onRefreshAll={() => void refreshAll(cleanPlatform, visibleKeys)}
           onOpenImport={() => openDialog({ kind: "import", platform: cleanPlatform })}

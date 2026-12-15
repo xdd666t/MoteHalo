@@ -2,14 +2,17 @@ package automation
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
+	"mote/backend/internal/ai/automation/safety"
 	"mote/backend/internal/ai/spi"
 )
 
 const (
-	turnBoundaryMaxWaitDuration = 8 * time.Second
+	turnBoundaryMaxWaitDuration = 5 * time.Minute
+	turnBoundaryPollInterval    = 3 * time.Second
 	clientReadyPollMaxWait      = 4 * time.Second
 	clientReadyPollInterval     = 150 * time.Millisecond
 )
@@ -44,7 +47,6 @@ func (c *Coordinator) TriggerImmediateGuardCheck(platformID string) {
 		if !ok || plug.Descriptor().AutoSwitchUnsupported {
 			return
 		}
-		// 若为实时推算平台，先立即刷新一次本地推算与预检（含黄区预热 / 高置信直切），再做守卫评估。
 		if lq := spi.ResolveCapabilities(plug).LiveQuota.Projector; lq != nil {
 			c.processLiveQuotaForPlatform(ctx, plug, lq, time.Now().UnixMilli())
 		}
@@ -52,70 +54,7 @@ func (c *Coordinator) TriggerImmediateGuardCheck(platformID string) {
 	})
 }
 
-// TriggerSignalAutoSwitch 响应高置信实时推算直切或本地 429/401 信号，走与常规守卫一致的候选排序、隔离、冷却与回合边界执行器。
-func (c *Coordinator) TriggerSignalAutoSwitch(ctx context.Context, platformID, reason string, urgent, activeAbnormal bool) {
-	if c == nil || c.host == nil || c.repo == nil {
-		return
-	}
-	plat := strings.ToLower(strings.TrimSpace(platformID))
-	plug, ok := c.host.Plugin(plat)
-	if !ok || plug.Descriptor().AutoSwitchUnsupported {
-		return
-	}
-	accs, err := c.repo.ListAccounts(ctx, plat)
-	if err != nil || len(accs) < 2 {
-		return
-	}
-	activeID := c.repo.GetActiveAccountID(ctx, plat)
-	if activeID == "" {
-		return
-	}
-	nowMs := time.Now().UnixMilli()
-	insp := c.inspectPlatformAutoGuard(ctx, plug, accs, activeID, nowMs)
-	if !insp.Enabled || len(insp.RankedCandidates) == 0 {
-		return
-	}
-	dec := insp.Decision
-	if !dec.ShouldSwitch {
-		ids := make([]string, len(insp.RankedCandidates))
-		for i, cand := range insp.RankedCandidates {
-			ids[i] = cand.ID
-		}
-		tunables := c.loadGuardTunables(ctx, plat)
-		dec = spi.AutoSwitchDecision{
-			ShouldSwitch:         true,
-			CandidateID:          ids[0],
-			CandidateIDs:         ids,
-			Reason:               reason,
-			ExecutionMode:        insp.ExecutionMode,
-			Urgent:               urgent && (activeAbnormal || spi.EffectiveUrgentBypass(tunables.UrgentBypassCooldown)),
-			ActiveAbnormal:       activeAbnormal,
-			CooldownSec:          tunables.CooldownSeconds,
-			FailQuarantineMin:    tunables.FailQuarantineMinutes,
-			AutoResumeEnabled:    spi.EffectiveTaskResumeEnabled(tunables.AutoResumeEnabled),
-			AutoResumeMode:       spi.NormalizeTaskResumeMode(tunables.AutoResumeMode),
-			AutoResumePrompt:     tunables.AutoResumePrompt,
-			AutoResumeMaxRelays:  spi.ClampTaskResumeMaxRelays(tunables.AutoResumeMaxRelays),
-			AutoResumeIncludeGit: spi.EffectiveTaskResumeIncludeGit(tunables.AutoResumeIncludeGit),
-		}
-	} else {
-		if urgent {
-			tunables := c.loadGuardTunables(ctx, plat)
-			if activeAbnormal || spi.EffectiveUrgentBypass(tunables.UrgentBypassCooldown) {
-				dec.Urgent = true
-			}
-		}
-		if activeAbnormal {
-			dec.ActiveAbnormal = true
-		}
-		if reason != "" {
-			dec.Reason = reason
-		}
-	}
-	c.executeAutoSwitchDecision(ctx, plug, plat, activeID, dec, nowMs)
-}
-
-func (c *Coordinator) schedulePendingTurnSwitch(plat, targetID, targetTitle, reason string, nowMs int64) {
+func (c *Coordinator) schedulePendingTurnSwitch(ctx context.Context, plat, targetID, targetTitle, reason string, nowMs int64) {
 	c.turnMu.Lock()
 	if existing, ok := c.pendingTurns[plat]; ok && existing != nil {
 		existing.targetID = targetID
@@ -133,20 +72,70 @@ func (c *Coordinator) schedulePendingTurnSwitch(plat, targetID, targetTitle, rea
 		createdAtMs: nowMs,
 		deadlineMs:  deadlineMs,
 	}
-	pt.timer = time.AfterFunc(turnBoundaryMaxWaitDuration, func() {
-		runCtx := c.bgCtx
-		if runCtx == nil {
-			runCtx = context.Background()
-		}
-		c.releasePendingTurnSwitch(runCtx, plat, "等待回合边界超时，自动执行切换")
+	pt.timer = time.AfterFunc(turnBoundaryPollInterval, func() {
+		c.pollPendingTurnSwitch(plat)
 	})
 	c.pendingTurns[plat] = pt
 	c.turnMu.Unlock()
 
+	c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
+		Kind: "deferred", Reason: "检测到活跃回合进行中，等待本轮结束再安全重启", TargetTitle: targetTitle, AtMs: nowMs,
+	})
+	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
+		Event: "turn_defer", TargetID: targetID, TargetLabel: targetTitle, Reason: reason,
+		Detail: fmt.Sprintf("最长等待 %s，超时将暂缓不强杀", turnBoundaryMaxWaitDuration),
+	})
 	if c.env != nil && c.env.Log != nil {
-		c.env.Log.Info("ai.autoguard", "检测到活跃回合进行中，已挂起至本轮结束安全切号 platform=%s target=%s maxWait=%s", plat, targetTitle, turnBoundaryMaxWaitDuration)
+		c.env.Log.Info("ai.autoguard", "检测到活跃回合进行中，已挂起等待本轮结束再安全切号 platform=%s target=%s maxWait=%s", plat, targetTitle, turnBoundaryMaxWaitDuration)
 	}
 	c.host.NotifyPlatformChanged(plat)
+}
+
+func (c *Coordinator) pollPendingTurnSwitch(plat string) {
+	runCtx := c.bgCtx
+	if runCtx == nil {
+		runCtx = context.Background()
+	}
+	if runCtx.Err() != nil {
+		c.clearPendingTurnSwitch(plat)
+		return
+	}
+	nowMs := time.Now().UnixMilli()
+	c.turnMu.Lock()
+	pt, ok := c.pendingTurns[plat]
+	if !ok || pt == nil {
+		c.turnMu.Unlock()
+		return
+	}
+	if !c.isTurnInProgress(plat, nowMs) {
+		c.turnMu.Unlock()
+		c.releasePendingTurnSwitch(runCtx, plat, "会话已静默，放行安全切号")
+		return
+	}
+	if nowMs >= pt.deadlineMs {
+		delete(c.pendingTurns, plat)
+		if pt.timer != nil {
+			pt.timer.Stop()
+		}
+		targetTitle := pt.targetTitle
+		c.turnMu.Unlock()
+		msg := "等待本轮生成结束超过 5 分钟，已暂缓本次自动切号以免打断对话"
+		c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
+			Kind: "deferred", Reason: msg, TargetTitle: targetTitle, AtMs: nowMs,
+		})
+		c.emitAutoSwitchDebug(runCtx, plat, safety.AutoSwitchDebugRecord{
+			Event: "turn_timeout", TargetLabel: targetTitle, Reason: msg,
+		})
+		if c.env != nil && c.env.Log != nil {
+			c.env.Log.Info("ai.autoguard", "%s platform=%s target=%s", msg, plat, targetTitle)
+		}
+		c.host.NotifyPlatformChanged(plat)
+		return
+	}
+	pt.timer = time.AfterFunc(turnBoundaryPollInterval, func() {
+		c.pollPendingTurnSwitch(plat)
+	})
+	c.turnMu.Unlock()
 }
 
 func (c *Coordinator) clearPendingTurnSwitch(plat string) bool {
@@ -189,15 +178,13 @@ func (c *Coordinator) releasePendingTurnSwitch(ctx context.Context, plat, trigge
 	if !ok || pt == nil {
 		return
 	}
-	// 标记当前不再处于回合中，随后立即触发正式切号。
 	c.watchMu.Lock()
 	c.turnActiveUntil[plat] = 0
 	c.watchMu.Unlock()
-	reason := pt.reason
-	if triggerNote != "" {
-		reason = reason + "（" + triggerNote + "）"
-	}
-	c.TriggerSignalAutoSwitch(ctx, plat, reason, false, false)
+	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
+		Event: "turn_release", TargetID: pt.targetID, TargetLabel: pt.targetTitle, Reason: pt.reason, Detail: triggerNote,
+	})
+	c.EvaluateAutoGuard(ctx, plat)
 }
 
 type freshClientRunningChecker interface {
@@ -232,7 +219,6 @@ func (c *Coordinator) waitClientReadyAfterRestart(ctx context.Context, plat stri
 	deadline := time.Now().Add(clientReadyPollMaxWait)
 	for time.Now().Before(deadline) {
 		if running, _ := c.isPlatformGUIRunningFresh(ctx, plat); running {
-			// 给新拉起的进程 250ms 完成本地凭据/IPC 初始化
 			select {
 			case <-ctx.Done():
 			case <-time.After(250 * time.Millisecond):

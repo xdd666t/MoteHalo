@@ -17,14 +17,15 @@ import (
 // Store 封装纯 Go 嵌入式 SQLite (WAL 模式) 持久化与 OperationTrace 内存投影。
 // 写操作走单写连接池串行防 SQLITE_BUSY，只读查询走独立并发连接池充分释放多核读吞吐。
 type Store struct {
-	mu              sync.RWMutex
-	db              *sql.DB
-	readDB          *sql.DB
-	trace           map[string]string
-	allowed         map[string]string
-	dynamicPrefixes []string
-	rawTrace        map[string]string
-	nonPortable     map[string]struct{}
+	mu                  sync.RWMutex
+	db                  *sql.DB
+	readDB              *sql.DB
+	trace               map[string]string
+	allowed             map[string]string
+	dynamicPrefixes     []string
+	rawTrace            map[string]string
+	nonPortable         map[string]struct{}
+	nonPortablePrefixes []string
 }
 
 func openReadOnlyPool(dbPath string) *sql.DB {
@@ -230,6 +231,16 @@ func (s *Store) RegisterTraceNamespace(ns contract.TraceNamespace) error {
 			s.nonPortable[k] = struct{}{}
 		}
 	}
+	for _, pfx := range ns.NonPortablePrefixes {
+		clean := strings.TrimSpace(pfx)
+		if clean == "" {
+			continue
+		}
+		if !strings.HasPrefix(clean, wantPrefix) {
+			return fmt.Errorf("OperationTrace 非便携动态前缀 %q 不符合命名空间前缀 %q", clean, wantPrefix)
+		}
+		s.nonPortablePrefixes = append(s.nonPortablePrefixes, clean)
+	}
 	if ns.Migrate != nil && len(s.rawTrace) > 0 {
 		rawCopy := make(map[string]string, len(s.rawTrace))
 		for k, v := range s.rawTrace {
@@ -244,8 +255,7 @@ func (s *Store) RegisterTraceNamespace(ns contract.TraceNamespace) error {
 func (s *Store) IsNonPortableTraceKey(key string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	_, ok := s.nonPortable[key]
-	return ok
+	return s.isNonPortableTraceKeyLocked(key)
 }
 
 // AllowedTraceDefaults 返回已注册的全部平台与模块 OperationTrace 键默认值拷贝。
@@ -270,13 +280,13 @@ func (s *Store) TraceSnapshot() map[string]string {
 	return out
 }
 
-// PortableTraceSnapshot 返回过滤掉所有本机私有键（NonPortableKeys）后的可跨机同步轨迹快照。
+// PortableTraceSnapshot 返回过滤掉所有本机私有键（NonPortableKeys / NonPortablePrefixes）后的可跨机同步轨迹快照。
 func (s *Store) PortableTraceSnapshot() map[string]string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := make(map[string]string, len(s.trace))
 	for k, v := range s.trace {
-		if _, nonPortable := s.nonPortable[k]; nonPortable {
+		if s.isNonPortableTraceKeyLocked(k) {
 			continue
 		}
 		out[k] = v
@@ -352,27 +362,14 @@ func (s *Store) ReplacePortableTrace(ctx context.Context, incoming map[string]st
 	defer func() { _ = tx.Rollback() }()
 
 	preservedNonPortable := make(map[string]string, len(s.nonPortable))
-	for k := range s.nonPortable {
-		if v, ok := s.trace[k]; ok {
+	for k, v := range s.trace {
+		if s.isNonPortableTraceKeyLocked(k) {
 			preservedNonPortable[k] = v
 		}
 	}
 
-	if len(s.nonPortable) == 0 {
-		if _, err = tx.ExecContext(ctx, `DELETE FROM operation_trace`); err != nil {
-			return nil, err
-		}
-	} else {
-		placeholders := make([]string, 0, len(s.nonPortable))
-		args := make([]any, 0, len(s.nonPortable))
-		for k := range s.nonPortable {
-			placeholders = append(placeholders, "?")
-			args = append(args, k)
-		}
-		query := fmt.Sprintf(`DELETE FROM operation_trace WHERE key NOT IN (%s)`, strings.Join(placeholders, ","))
-		if _, err = tx.ExecContext(ctx, query, args...); err != nil {
-			return nil, err
-		}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM operation_trace`); err != nil {
+		return nil, err
 	}
 
 	stmt, err := tx.PrepareContext(ctx, `INSERT INTO operation_trace(key, value, updated_at) VALUES(?, ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`)
@@ -381,9 +378,15 @@ func (s *Store) ReplacePortableTrace(ctx context.Context, incoming map[string]st
 	}
 	defer stmt.Close()
 
+	for k, v := range preservedNonPortable {
+		if _, execErr := stmt.ExecContext(ctx, k, v, nowUnixMs); execErr != nil {
+			return nil, execErr
+		}
+	}
+
 	validIncoming := make(map[string]string, len(incoming))
 	for k, v := range incoming {
-		if _, nonPortable := s.nonPortable[k]; nonPortable {
+		if s.isNonPortableTraceKeyLocked(k) {
 			continue
 		}
 		if !s.isAllowedTraceKeyLocked(k) {

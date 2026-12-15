@@ -117,6 +117,7 @@ type AutoSwitchConfig struct {
 	AutoResumePrompt      string   `json:"autoResumePrompt,omitempty"`
 	AutoResumeMaxRelays   int      `json:"autoResumeMaxRelays,omitempty"`
 	AutoResumeIncludeGit  *bool    `json:"autoResumeIncludeGit,omitempty"`
+	DebugLogEnabled       bool     `json:"debugLogEnabled,omitempty"`
 }
 
 // CodexSmartRefreshSettings 配置 Codex 消费驱动主动刷新阈值与频率护栏。
@@ -185,7 +186,7 @@ type RefreshedToken struct {
 }
 
 func DefaultSettings() Settings {
-	resumeOn := true
+	resumeOn := false
 	return Settings{
 		AutoSwitch: AutoSwitchConfig{
 			PrimaryThreshold:   15,
@@ -221,8 +222,8 @@ func NormalizeSettings(in Settings) Settings {
 	in.AutoSwitch.SelectionStrategy = spi.NormalizeAutoSwitchSelectionStrategy(in.AutoSwitch.SelectionStrategy)
 	in.AutoSwitch.ExecutionMode = spi.NormalizeAutoSwitchExecutionMode(in.AutoSwitch.ExecutionMode)
 	if in.AutoSwitch.AutoResumeEnabled == nil {
-		on := true
-		in.AutoSwitch.AutoResumeEnabled = &on
+		off := false
+		in.AutoSwitch.AutoResumeEnabled = &off
 	}
 	in.AutoSwitch.AutoResumeMode = spi.NormalizeTaskResumeMode(in.AutoSwitch.AutoResumeMode)
 	in.AutoSwitch.AutoResumeMaxRelays = spi.ClampTaskResumeMaxRelays(in.AutoSwitch.AutoResumeMaxRelays)

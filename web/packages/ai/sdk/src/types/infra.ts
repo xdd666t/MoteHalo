@@ -21,6 +21,14 @@ export interface AutoSwitchSkippedAccount {
   readonly detail?: string;
 }
 
+export interface AutoSwitchEventSummary {
+  readonly kind: "switched" | "blocked" | "deferred" | "storm_tripped" | "verify_failed" | string;
+  readonly reason: string;
+  readonly detail?: string;
+  readonly targetTitle?: string;
+  readonly atMs: number;
+}
+
 export interface AutoSwitchRuntimeView {
   readonly enabled: boolean;
   readonly state:
@@ -28,6 +36,7 @@ export interface AutoSwitchRuntimeView {
     | "monitoring"
     | "prewarming"
     | "waiting_turn_end"
+    | "storm_cooldown"
     | "cooldown"
     | "no_candidate"
     | "unsupported"
@@ -43,6 +52,12 @@ export interface AutoSwitchRuntimeView {
   readonly burnRatePctPerMin?: number;
   readonly etaSeconds?: number;
   readonly cooldownRemainingSec?: number;
+  readonly stormActive?: boolean;
+  readonly stormLevel?: number;
+  readonly stormReason?: string;
+  readonly lastEvent?: AutoSwitchEventSummary;
+  readonly debugLogEnabled?: boolean;
+  readonly debugLogPath?: string;
   readonly pendingTurnWaitSec?: number;
   readonly pendingTargetTitle?: string;
   readonly lastSignalAgeMs?: number;
@@ -93,6 +108,7 @@ export interface AutoSwitchGuardTunables {
   readonly autoResumePrompt?: string;
   readonly autoResumeMaxRelays?: number;
   readonly autoResumeIncludeGit?: boolean;
+  readonly debugLogEnabled?: boolean;
 }
 
 export interface PercentAutoSwitchConfig extends AutoSwitchGuardTunables {
@@ -138,6 +154,7 @@ export interface PlatformQuotaStrategyEntry {
   readonly strategy: QuotaRefreshStrategySettings;
   readonly customProfile?: QuotaRefreshStrategySettings;
   readonly pricingMode: "standard" | "promo";
+  readonly displayCurrency?: string;
   readonly pluginSettings?: Readonly<Record<string, unknown>>;
   readonly customPluginSettings?: Readonly<Record<string, unknown>>;
 }

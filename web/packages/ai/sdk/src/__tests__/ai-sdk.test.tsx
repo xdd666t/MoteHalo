@@ -1,11 +1,11 @@
 import React from "react";
 import { describe, expect, it, beforeEach } from "vitest";
 import {
-  AI_CURRENT_FIRST_TRACE_KEY,
-  AI_VIEW_MODE_TRACE_KEY,
   applyAITraceUpdates,
   clearAIPlatformPlugins,
   createAIStore,
+  currentFirstTraceKey,
+  DefaultGlobalAISettings,
   filterAccountProjections,
   formatCompactTokens,
   formatCurrencyAmount,
@@ -17,7 +17,9 @@ import {
   persistAIViewMode,
   registerAIPlatformPlugin,
   resolveEffectiveWindow,
+  resolvePlatformDisplayCurrency,
   serializePinnedPlatforms,
+  viewModeTraceKey,
   DefaultAccountTabFilterState,
   parseAccountTabFilter,
   type AccountProjection,
@@ -252,7 +254,7 @@ describe("@mote/ai-sdk", () => {
     expect(parsedExclude.presets[0]?.excludeTagFilters).toEqual(["trial"]);
   });
 
-  it("hydrates, persists, and live-syncs viewMode and currentFirst via OperationTrace", () => {
+  it("hydrates, persists, and live-syncs per-platform viewModes and currentFirst via OperationTrace", () => {
     const store = createAIStore({
       call: async () => ({}),
       subscribe: () => () => {},
@@ -260,8 +262,9 @@ describe("@mote/ai-sdk", () => {
       getStatus: () => "connected",
     } as never);
     const bag: Record<string, string> = {
-      [AI_VIEW_MODE_TRACE_KEY]: "list",
-      [AI_CURRENT_FIRST_TRACE_KEY]: "false",
+      [viewModeTraceKey("demo")]: "list",
+      [currentFirstTraceKey("demo")]: "false",
+      [viewModeTraceKey("other")]: "compact",
       "ai.sub_tab_demo": "automation",
     };
     const tm = {
@@ -271,32 +274,56 @@ describe("@mote/ai-sdk", () => {
       },
     } as never;
 
-    hydrateAITraceState(store, tm, ["demo"]);
-    expect(store.getState().viewMode).toBe("list");
-    expect(store.getState().currentFirst).toBe(false);
+    hydrateAITraceState(store, tm, ["demo", "other"]);
+    expect(store.getState().viewModes.demo).toBe("list");
+    expect(store.getState().viewModes.other).toBe("compact");
+    expect(store.getState().currentFirstByPlatform.demo).toBe(false);
+    expect(store.getState().currentFirstByPlatform.other ?? true).toBe(true);
     expect(store.getState().platformSubTabs.demo).toBe("automation");
 
-    persistAIViewMode(tm, "compact");
-    persistAICurrentFirst(tm, true);
-    expect(bag[AI_VIEW_MODE_TRACE_KEY]).toBe("compact");
-    expect(bag[AI_CURRENT_FIRST_TRACE_KEY]).toBe("true");
+    persistAIViewMode(tm, "demo", "compact");
+    persistAICurrentFirst(tm, "demo", true);
+    expect(bag[viewModeTraceKey("demo")]).toBe("compact");
+    expect(bag[currentFirstTraceKey("demo")]).toBe("true");
+    expect(bag[viewModeTraceKey("other")]).toBe("compact");
 
     applyAITraceUpdates(store, {
-      [AI_VIEW_MODE_TRACE_KEY]: "compact",
-      [AI_CURRENT_FIRST_TRACE_KEY]: "true",
+      [viewModeTraceKey("demo")]: "compact",
+      [currentFirstTraceKey("demo")]: "true",
       "ai.sub_tab_demo": "instances",
     });
-    expect(store.getState().viewMode).toBe("compact");
-    expect(store.getState().currentFirst).toBe(true);
+    expect(store.getState().viewModes.demo).toBe("compact");
+    expect(store.getState().currentFirstByPlatform.demo).toBe(true);
     expect(store.getState().platformSubTabs.demo).toBe("instances");
 
     applyAITraceUpdates(store, { "ai.tab_filter_demo": '{"query":"alice"}' });
     expect(store.getState().tabFilters.demo?.query).toBe("alice");
 
     applyAITraceUpdates(store, {}, { replace: true });
-    expect(store.getState().viewMode).toBe("grid");
+    expect(store.getState().viewModes.demo).toBe("grid");
     expect(store.getState().platformSubTabs.demo).toBe("accounts");
     expect(store.getState().tabFilters.demo?.query).toBe("");
+  });
+
+  it("resolves per-platform display currency independently with domestic/overseas defaults", () => {
+    const overseas = { id: "overseas" };
+    const domestic = { id: "domestic", defaultCurrency: "CNY" };
+    const legacy = { ...DefaultGlobalAISettings, displayCurrency: "CNY" };
+    expect(resolvePlatformDisplayCurrency(legacy, overseas)).toBe("USD");
+    expect(resolvePlatformDisplayCurrency(legacy, domestic)).toBe("CNY");
+
+    const custom = {
+      ...legacy,
+      platformStrategies: {
+        overseas: {
+          strategy: DefaultGlobalAISettings.refreshStrategy,
+          pricingMode: "standard" as const,
+          displayCurrency: "CNY",
+        },
+      },
+    };
+    expect(resolvePlatformDisplayCurrency(custom, overseas)).toBe("CNY");
+    expect(resolvePlatformDisplayCurrency(custom, domestic)).toBe("CNY");
   });
 
   it("re-evaluates expired resetAtMs so expired low-quota accounts recover to healthy in filters and sorting", () => {

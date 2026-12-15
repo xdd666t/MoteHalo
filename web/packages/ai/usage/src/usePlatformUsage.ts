@@ -10,6 +10,9 @@ export interface PlatformUsageController {
   readonly summariesByPlatform: Readonly<Record<string, Readonly<Record<string, AccountUsageSummary>>>>;
   readonly capabilitiesByPlatform: Readonly<Record<string, UsageCapabilities>>;
   readonly smartRefreshByPlatform: Readonly<Record<string, SmartRefreshStatus>>;
+  readonly currencyByPlatform: Readonly<Record<string, string>>;
+  readonly fxRateByPlatform: Readonly<Record<string, number>>;
+  readonly pricingModeByPlatform: Readonly<Record<string, string>>;
   readonly currency: string;
   readonly fxRate: number;
   readonly pricingMode: string;
@@ -162,9 +165,13 @@ export function usePlatformUsage(
     const summariesByPlatform: Record<string, Readonly<Record<string, AccountUsageSummary>>> = {};
     const capabilitiesByPlatform: Record<string, UsageCapabilities> = {};
     const smartRefreshByPlatform: Record<string, SmartRefreshStatus> = {};
+    const currencyByPlatform: Record<string, string> = {};
+    const fxRateByPlatform: Record<string, number> = {};
+    const pricingModeByPlatform: Record<string, string> = {};
     let currency = "USD";
     let fxRate = 1;
     let pricingMode = "standard";
+    let primaryCaptured = false;
 
     for (let i = 0; i < targets.length; i++) {
       const platform = targets[i]!;
@@ -173,15 +180,24 @@ export function usePlatformUsage(
       summariesByPlatform[platform] = res.summaries ?? {};
       if (res.capabilities) capabilitiesByPlatform[platform] = res.capabilities;
       if (res.smartRefresh) smartRefreshByPlatform[platform] = res.smartRefresh;
-      if (res.currency) currency = res.currency;
-      if (res.fxRate) fxRate = res.fxRate;
-      if (res.pricingMode) pricingMode = res.pricingMode;
+      if (res.currency) currencyByPlatform[platform] = res.currency;
+      if (res.fxRate) fxRateByPlatform[platform] = res.fxRate;
+      if (res.pricingMode) pricingModeByPlatform[platform] = res.pricingMode;
+      if (!primaryCaptured) {
+        if (res.currency) currency = res.currency;
+        if (res.fxRate) fxRate = res.fxRate;
+        if (res.pricingMode) pricingMode = res.pricingMode;
+        primaryCaptured = true;
+      }
     }
 
     return {
       summariesByPlatform,
       capabilitiesByPlatform,
       smartRefreshByPlatform,
+      currencyByPlatform,
+      fxRateByPlatform,
+      pricingModeByPlatform,
       currency,
       fxRate,
       pricingMode,

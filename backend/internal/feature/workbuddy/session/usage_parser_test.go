@@ -188,6 +188,38 @@ func TestUsageScannerCacheV2AndBoundInstanceAttribution(t *testing.T) {
 		t.Fatalf("unexpected bound event: %+v", evs[0])
 	}
 	if _, err := os.Stat(filepath.Join(cacheDir, wbUsageCacheFile)); err != nil {
-		t.Fatalf("expected v2 cache file persisted: %v", err)
+		t.Fatalf("expected cache file persisted: %v", err)
+	}
+}
+
+func TestParseJSONLWallClockFallbackWithoutModelCalls(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "proj-real", "sess-real.jsonl")
+	_ = os.MkdirAll(filepath.Dir(p), 0o700)
+	// Mirrors real WorkBuddy JSONL where providerData.rawUsage has no model_calls field
+	lines := []string{
+		`{"timestamp":1796392585000,"type":"message","role":"user","sessionId":"sess-real","cwd":"d:\\work"}`,
+		`{"timestamp":1796392590000,"type":"function_call","sessionId":"sess-real","providerData":{"messageId":"m1","model":"deepseek-v4.1-flash","rawUsage":{"prompt_tokens":32662,"completion_tokens":150,"total_tokens":32812,"prompt_cache_hit_tokens":30000,"prompt_cache_miss_tokens":2662}}}`,
+		`{"timestamp":1796392591000,"type":"function_call_result","sessionId":"sess-real"}`,
+		`{"timestamp":1796392594000,"type":"message","role":"assistant","sessionId":"sess-real","providerData":{"messageId":"m2","model":"deepseek-v4.1-flash","rawUsage":{"prompt_tokens":34000,"completion_tokens":300,"total_tokens":34300,"prompt_cache_hit_tokens":33000,"prompt_cache_miss_tokens":1000}}}`,
+		// 15 minutes later without user anchor -> must NOT fabricate speed
+		`{"timestamp":1796393494000,"type":"message","role":"assistant","sessionId":"sess-real","providerData":{"messageId":"m3","model":"deepseek-v4.1-flash","rawUsage":{"prompt_tokens":35000,"completion_tokens":200,"total_tokens":35200}}}`,
+	}
+	if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	evs := ParseJSONL(p)
+	if len(evs) != 3 {
+		t.Fatalf("expected 3 events, got %d: %+v", len(evs), evs)
+	}
+	if evs[0].DurationMs == nil || *evs[0].DurationMs != 5000 || evs[0].TPSMode != "whole" || evs[0].TPS == nil || *evs[0].TPS != 30.0 {
+		t.Fatalf("step 1 expected whole 30.0 tok/s (5000ms), got %+v", evs[0])
+	}
+	if evs[1].DurationMs == nil || *evs[1].DurationMs != 3000 || evs[1].TPSMode != "whole" || evs[1].TPS == nil || *evs[1].TPS != 100.0 {
+		t.Fatalf("step 2 expected whole 100.0 tok/s (3000ms), got %+v", evs[1])
+	}
+	if evs[2].DurationMs != nil || evs[2].TPS != nil {
+		t.Fatalf("step 3 (>10m gap) must not fabricate speed, got dur=%v tps=%v", evs[2].DurationMs, evs[2].TPS)
 	}
 }

@@ -15,6 +15,7 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/usage"
 )
 
 const maxQoderJSONLLineBytes = 16 * 1024 * 1024
@@ -100,9 +101,12 @@ func parseModelInfo(raw string, tokObj map[string]any) string {
 }
 
 type qoderCLICtx struct {
-	convID   string
-	projName string
-	projPath string
+	convID        string
+	projName      string
+	projPath      string
+	stepStartMs   int64
+	lastUsageTsMs int64
+	lastUsageKey  string
 }
 
 func parseCLIJSONL(path, channel string) ([]spi.UsageEvent, bool) {
@@ -168,6 +172,12 @@ func parseCLIJSONLLine(line []byte, channel string, cctx *qoderCLICtx, lineNo in
 			cctx.projName = base
 		}
 	}
+	explicitTs := parseQoderExplicitTimestamp(doc)
+	docType := strings.ToLower(hostenv.FirstString(doc, "type"))
+	role := strings.ToLower(hostenv.FirstString(doc, "role"))
+	if explicitTs > 0 && (docType == "user" || role == "user" || docType == "function_call_result" || docType == "tool_result") {
+		cctx.stepStartMs = explicitTs
+	}
 	u := extractUsageMap(doc)
 	if u == nil {
 		return "", spi.UsageEvent{}, false
@@ -176,10 +186,7 @@ func parseCLIJSONLLine(line []byte, channel string, cctx *qoderCLICtx, lineNo in
 	if inTok == 0 && cacheTok == 0 && outTok == 0 {
 		return "", spi.UsageEvent{}, false
 	}
-	tsMs := hostenv.ParseTimestampMs(doc["timestamp"])
-	if tsMs <= 0 {
-		tsMs = hostenv.ParseTimestampMs(doc["gmt_create"])
-	}
+	tsMs := explicitTs
 	if tsMs <= 0 {
 		tsMs = time.Now().UnixMilli()
 	}
@@ -192,6 +199,11 @@ func parseCLIJSONLLine(line []byte, channel string, cctx *qoderCLICtx, lineNo in
 		[]string{"model_name"},
 	), "auto")
 	dedupKey := buildQoderCLIDedupKey(doc, lineNo)
+	ttftPtr, streamPtr, spd := resolveQoderCLITiming(doc, u, outTok, explicitTs, dedupKey, cctx)
+	if explicitTs > 0 {
+		cctx.lastUsageTsMs = explicitTs
+		cctx.lastUsageKey = dedupKey
+	}
 	var hitPct *float64
 	if tot := inTok + cacheTok; tot > 0 {
 		v := math.Round((float64(cacheTok)/float64(tot)*100)*10) / 10
@@ -201,8 +213,80 @@ func parseCLIJSONLLine(line []byte, channel string, cctx *qoderCLICtx, lineNo in
 		ID: fmt.Sprintf("qoder-cli:%s:%s:%s", channel, cctx.convID, dedupKey), ConversationID: cctx.convID,
 		StepIndex: lineNo, ProjectName: cctx.projName, ProjectPath: cctx.projPath, TimestampMs: tsMs, Model: modelName,
 		Kind: channel, Role: "cli", InputTokens: inTok, CacheReadTokens: cacheTok,
-		OutputTokens: outTok, ThinkingTokens: thinkTok, CacheHitPercent: hitPct, Status: "success",
+		OutputTokens: outTok, ThinkingTokens: thinkTok, CacheHitPercent: hitPct,
+		TTFTMs: ttftPtr, StreamingMs: streamPtr, DurationMs: spd.DurationMs,
+		TPSDurationMs: spd.TPSDurationMs, TPS: spd.TPS, WholeTPS: spd.WholeTPS, TPSMode: spd.TPSMode,
+		Status: "success",
 	}, true
+}
+
+func parseQoderExplicitTimestamp(doc map[string]any) int64 {
+	if ts := hostenv.ParseTimestampMs(doc["timestamp"]); ts > 0 {
+		return ts
+	}
+	return hostenv.ParseTimestampMs(doc["gmt_create"])
+}
+
+func resolveQoderCLITiming(doc, u map[string]any, outTok, explicitTs int64, dedupKey string, cctx *qoderCLICtx) (*float64, *float64, usage.ResolvedSpeed) {
+	if ttft, stream, spd := extractQoderExplicitTiming(doc, u, outTok); spd.DurationMs != nil || ttft != nil {
+		return ttft, stream, spd
+	}
+	if explicitTs <= 0 || cctx == nil {
+		return nil, nil, usage.ResolvedSpeed{}
+	}
+	anchorMs := cctx.stepStartMs
+	if cctx.lastUsageTsMs > anchorMs && dedupKey != cctx.lastUsageKey && explicitTs-cctx.lastUsageTsMs <= 120_000 {
+		anchorMs = cctx.lastUsageTsMs
+	}
+	return nil, nil, usage.ResolveWallClockSpeed(outTok, anchorMs, explicitTs, 50, 600_000)
+}
+
+func extractQoderExplicitTiming(doc, u map[string]any, outTok int64) (*float64, *float64, usage.ResolvedSpeed) {
+	cands := []map[string]any{u, doc}
+	if u != nil {
+		if calls, ok := u["model_calls"].([]any); ok {
+			for i := len(calls) - 1; i >= 0; i-- {
+				if m, okM := calls[i].(map[string]any); okM {
+					cands = append([]map[string]any{m}, cands...)
+					break
+				}
+			}
+		}
+	}
+	for _, m := range cands {
+		if m == nil {
+			continue
+		}
+		durMs := firstPosFloat(m, "duration_ms", "durationMs", "latency_ms", "latencyMs")
+		ttftMs := firstPosFloat(m, "time_to_first_token_ms", "ttft_ms", "ttftMs")
+		if durMs <= 0 && ttftMs <= 0 {
+			continue
+		}
+		var ttftPtr, streamPtr, durPtr *float64
+		if ttftMs > 0 {
+			v := math.Round(ttftMs)
+			ttftPtr = &v
+		}
+		if durMs > 0 {
+			v := math.Round(durMs)
+			durPtr = &v
+		}
+		if ttftPtr != nil && durPtr != nil && *durPtr-*ttftPtr >= 20 {
+			s := math.Round(*durPtr - *ttftPtr)
+			streamPtr = &s
+		}
+		return ttftPtr, streamPtr, usage.ResolveRequestSpeed(outTok, ttftPtr, streamPtr, durPtr)
+	}
+	return nil, nil, usage.ResolvedSpeed{}
+}
+
+func firstPosFloat(m map[string]any, keys ...string) float64 {
+	for _, k := range keys {
+		if v, ok := hostenv.AnyFloat(m[k]); ok && v > 0 {
+			return v
+		}
+	}
+	return 0
 }
 
 func buildQoderCLIDedupKey(doc map[string]any, lineNo int) string {

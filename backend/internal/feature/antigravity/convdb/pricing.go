@@ -327,44 +327,10 @@ func extractMarkdownPrices(standard, label string) []float64 {
 	return vals
 }
 
-type ResolvedSpeed struct {
-	DurationMs    *float64
-	TPSDurationMs *float64
-	TPS           *float64
-	WholeTPS      *float64
-	TPSMode       string
-}
+type ResolvedSpeed = usage.ResolvedSpeed
 
 func ResolveRequestSpeed(outTok int64, ttftMs, streamingMs, durationMs *float64) ResolvedSpeed {
-	resDur := durationMs
-	if resDur == nil && ttftMs != nil && streamingMs != nil {
-		v := *ttftMs + *streamingMs
-		resDur = &v
-	}
-	bufferedTail := resDur != nil && *resDur > 0 && streamingMs != nil && *streamingMs < 1500 && (*streamingMs / *resDur) < 0.06 && outTok >= 500
-	isStreamed := streamingMs != nil && *streamingMs >= 500 && outTok >= 20 && !bufferedTail
-	tpsDur := resDur
-	if isStreamed {
-		tpsDur = streamingMs
-	}
-	var tps, wholeTps *float64
-	if outTok > 0 && tpsDur != nil && *tpsDur > 0 {
-		v := math.Round((float64(outTok)*1000.0 / *tpsDur)*10) / 10
-		tps = &v
-	}
-	if outTok > 0 && resDur != nil && *resDur > 0 {
-		v := math.Round((float64(outTok)*1000.0 / *resDur)*10) / 10
-		wholeTps = &v
-	}
-	mode := ""
-	if tps != nil {
-		if isStreamed {
-			mode = "stream"
-		} else {
-			mode = "whole"
-		}
-	}
-	return ResolvedSpeed{DurationMs: resDur, TPSDurationMs: tpsDur, TPS: tps, WholeTPS: wholeTps, TPSMode: mode}
+	return usage.ResolveRequestSpeed(outTok, ttftMs, streamingMs, durationMs)
 }
 
 func PositiveElapsedMs(start, end *float64) *float64 {

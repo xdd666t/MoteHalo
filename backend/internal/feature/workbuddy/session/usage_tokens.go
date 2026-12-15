@@ -7,6 +7,7 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/feature/workbuddy/codec"
 )
 
@@ -214,38 +215,67 @@ func buildModelCallError(call map[string]any, res string) string {
 }
 
 func applyModelCallTiming(info *wbTimingInfo, call map[string]any, fallbackOutTok int64) {
-	durMs, _ := codec.ParseJSONFloat(call, "duration_ms", "durationMs")
+	durMs, _ := codec.ParseJSONFloat(call, "duration_ms", "durationMs", "latency_ms", "latencyMs")
 	ttftMs, _ := codec.ParseJSONFloat(call, "time_to_first_token_ms", "ttft_ms", "ttftMs")
 	outTok := firstPosInt64(call, "output_tokens", "completion_tokens")
 	if outTok <= 0 {
 		outTok = fallbackOutTok
 	}
+	var ttftPtr, durPtr *float64
 	if ttftMs > 0 {
 		v := math.Round(ttftMs)
-		info.ttftMs = &v
+		ttftPtr = &v
+		info.ttftMs = ttftPtr
 	}
 	if durMs <= 0 {
 		return
 	}
 	d := math.Round(durMs)
-	info.durationMs = &d
-	if outTok <= 0 {
+	durPtr = &d
+	applyResolvedSpeedToWBTiming(info, ttftPtr, usage.ResolveRequestSpeed(outTok, ttftPtr, nil, durPtr))
+}
+
+func fillWBFallbackTiming(info *wbTimingInfo, doc, rawUsage map[string]any, outTok int64, explicitTs int64, dedupKey string, fctx *wbFileParseCtx) {
+	for _, src := range []map[string]any{rawUsage, doc} {
+		if src == nil {
+			continue
+		}
+		durMs, _ := codec.ParseJSONFloat(src, "duration_ms", "durationMs", "latency_ms", "latencyMs")
+		ttftMs, _ := codec.ParseJSONFloat(src, "time_to_first_token_ms", "ttft_ms", "ttftMs")
+		if durMs > 0 || ttftMs > 0 {
+			applyModelCallTiming(info, src, outTok)
+			if info.durationMs != nil {
+				return
+			}
+		}
+	}
+	if explicitTs <= 0 || fctx == nil {
 		return
 	}
-	whole := round1(float64(outTok) * 1000.0 / durMs)
-	info.wholeTPS = &whole
-	if ttftMs > 0 && durMs-ttftMs >= 20 {
-		stream := math.Round(durMs - ttftMs)
-		stps := round1(float64(outTok) * 1000.0 / (durMs - ttftMs))
-		info.streamingMs = &stream
-		info.tpsDurMs = &stream
-		info.tps = &stps
-		info.tpsMode = "stream"
+	anchorMs := fctx.stepStartMs
+	if fctx.lastUsageTsMs > anchorMs && dedupKey != fctx.lastUsageKey && explicitTs-fctx.lastUsageTsMs <= 120_000 {
+		anchorMs = fctx.lastUsageTsMs
+	}
+	spd := usage.ResolveWallClockSpeed(outTok, anchorMs, explicitTs, 50, 600_000)
+	if spd.DurationMs == nil {
 		return
 	}
-	info.tpsDurMs = &d
-	info.tps = &whole
-	info.tpsMode = "whole"
+	applyResolvedSpeedToWBTiming(info, nil, spd)
+}
+
+func applyResolvedSpeedToWBTiming(info *wbTimingInfo, ttftPtr *float64, spd usage.ResolvedSpeed) {
+	if ttftPtr != nil {
+		info.ttftMs = ttftPtr
+	}
+	info.durationMs = spd.DurationMs
+	info.tpsDurMs = spd.TPSDurationMs
+	info.tps = spd.TPS
+	info.wholeTPS = spd.WholeTPS
+	info.tpsMode = spd.TPSMode
+	if ttftPtr != nil && spd.DurationMs != nil && *spd.DurationMs-*ttftPtr >= 20 {
+		s := math.Round(*spd.DurationMs - *ttftPtr)
+		info.streamingMs = &s
+	}
 }
 
 func firstPosInt64(m map[string]any, keys ...string) int64 {

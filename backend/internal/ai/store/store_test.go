@@ -3,10 +3,13 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/store/schema"
+	"mote/backend/internal/core/contract"
+	"mote/backend/internal/core/persistence"
 )
 
 func TestAccountMetadataMigrationKeepsExistingRows(t *testing.T) {
@@ -241,5 +244,61 @@ func TestRepositoryGlobalSettingsScheduledPollingOneTimeMigration(t *testing.T) 
 		reloaded.RefreshStrategy.ActiveRefreshMinutes != 15 ||
 		reloaded.RefreshStrategy.AutoRefreshMinutes != 60 {
 		t.Fatalf("expected explicit opt-in after migration to persist across reload, got %+v", reloaded.RefreshStrategy)
+	}
+}
+
+func TestMigrateLegacyGlobalTracesToPerPlatform(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "legacy-trace.db")
+	ps, err := persistence.OpenStore(dbPath)
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	// 模拟旧版 SQLite 中遗留的全局共享操作痕迹行
+	if _, err := ps.DB().Exec(`INSERT INTO operation_trace(key, value, updated_at) VALUES ('ai.view_mode', 'list', 1000), ('ai.current_first', 'false', 1000), ('ai.launch_dialog_workdir', 'D:\OldDir', 1000)`); err != nil {
+		t.Fatalf("seed legacy traces: %v", err)
+	}
+	_ = ps.Close()
+
+	reopened, err := persistence.OpenStore(dbPath)
+	if err != nil {
+		t.Fatalf("reopen store: %v", err)
+	}
+	defer reopened.Close()
+	if err := reopened.RegisterTraceNamespace(contract.TraceNamespace{
+		Prefix: "ai",
+		DynamicPrefixes: []string{
+			"ai.view_mode_",
+			"ai.current_first_",
+			"ai.launch_dialog_workdir_",
+		},
+		NonPortablePrefixes: []string{"ai.launch_dialog_workdir_"},
+	}); err != nil {
+		t.Fatalf("RegisterTraceNamespace: %v", err)
+	}
+
+	catalog := []spi.PlatformDescriptor{{ID: "alpha"}, {ID: "beta"}}
+	repo, err := NewRepository(reopened, nil, catalog...)
+	if err != nil {
+		t.Fatalf("NewRepository: %v", err)
+	}
+	defer repo.Close()
+
+	for _, pid := range []string{"alpha", "beta"} {
+		if got := reopened.ReadTrace("ai.view_mode_" + pid); got != "list" {
+			t.Fatalf("expected migrated view_mode for %s='list', got %q", pid, got)
+		}
+		if got := reopened.ReadTrace("ai.current_first_" + pid); got != "false" {
+			t.Fatalf("expected migrated current_first for %s='false', got %q", pid, got)
+		}
+		if got := reopened.ReadTrace("ai.launch_dialog_workdir_" + pid); got != `D:\OldDir` {
+			t.Fatalf("expected migrated workdir for %s, got %q", pid, got)
+		}
+	}
+	if got := reopened.ReadTrace("ai.view_mode"); got != "" {
+		t.Fatalf("expected legacy global ai.view_mode cleaned up, got %q", got)
+	}
+	portable := reopened.PortableTraceSnapshot()
+	if _, leaked := portable["ai.launch_dialog_workdir_alpha"]; leaked {
+		t.Fatal("migrated per-platform workdir leaked into portable snapshot")
 	}
 }

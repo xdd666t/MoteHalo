@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
 import {
   PlatformUsageStrip,
   PlatformUsageView,
   PlatformUsageWindowApp,
+  UsageEventsTab,
   UsageOverviewTab,
   UsageQuotaPricingTab,
   UsageWeeklyHistoryTab,
   buildPlatformUsageWindowURL,
+  usePlatformUsage,
 } from "../index";
 
 afterEach(() => {
@@ -490,6 +492,68 @@ describe("@mote/ai-usage", () => {
     expect(calledMethods.filter((m) => m === "ai.getUsageDashboard").length).toBe(1);
   });
 
+  it("toggles per-platform currency via ai.updatePlatformQuotaStrategy without touching global settings", async () => {
+    window.history.replaceState({}, "", "/?view=platform-usage&platform=alpha");
+    let currentCurrency = "USD";
+    const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "ai.getGlobalSettings") {
+        return { displayCurrency: "USD", pricingMode: "standard", privacyMode: false, platformStrategies: {} };
+      }
+      if (method === "ai.updatePlatformQuotaStrategy") {
+        currentCurrency = String(params?.displayCurrency || "USD");
+        return {
+          displayCurrency: "USD",
+          pricingMode: "standard",
+          privacyMode: false,
+          platformStrategies: {
+            alpha: { pricingMode: "standard", displayCurrency: currentCurrency },
+          },
+        };
+      }
+      if (method === "ai.getAccountUsagePref") {
+        return { platform: "alpha", accountKey: "all", preset: "weeklyQuota", activeTab: "overview", heatmapMetric: "tokens", updatedAt: 1 };
+      }
+      if (method === "ai.getUsageDashboard") {
+        return {
+          platform: "alpha",
+          capabilities: {
+            platform: "alpha", mode: "token_full", sourceKind: "local", sourceLabel: "DB",
+            hasCacheMetrics: true, hasLatencyMetrics: false, hasErrorEvents: true, hasBucketPrediction: true,
+            hasPricingTable: true, hasSmartRefresh: false, canManualSync: true, dataSourceHint: "",
+          },
+          updatedAtMs: 1, preset: "weeklyQuota", rangeStartMs: 1, rangeEndMs: 2, rangeStatus: "active",
+          selectedAccount: "all", availableAccounts: [], hasUnattributed: false,
+          totalRequests: 1, successCount: 1, errorCount: 0, recordedCount: 0, retryErrorCount: 0,
+          totalTokens: 100, inputTokens: 80, cacheReadTokens: 0, outputTokens: 20, thinkingTokens: 0,
+          pricedCount: 1, cacheSavingsUsd: 0, currency: currentCurrency, fxRate: currentCurrency === "CNY" ? 7.2 : 1,
+          pricingMode: "standard", series: [], heatmap: [], models: [],
+        };
+      }
+      return {};
+    });
+    const env = {
+      backend: { call, subscribe: vi.fn(() => () => {}), close: vi.fn() },
+    } as unknown as AppEnvironment;
+
+    render(
+      <AppEnvironmentProvider value={env}>
+        <PlatformUsageWindowApp />
+      </AppEnvironmentProvider>,
+    );
+
+    const toggleBtn = await screen.findByTestId("platform-usage-toggle-currency");
+    await waitFor(() => expect(toggleBtn.textContent).toBe("USD $"));
+    fireEvent.click(toggleBtn);
+    await waitFor(() => {
+      expect(call).toHaveBeenCalledWith("ai.updatePlatformQuotaStrategy", {
+        platform: "alpha",
+        displayCurrency: "CNY",
+      });
+      expect(toggleBtn.textContent).toBe("CNY ¥");
+    });
+    expect(call.mock.calls.map((c) => c[0])).not.toContain("ai.updateGlobalSettings");
+  });
+
   it("renders weekly history trend chart, official shift alerts, and per-cycle table", () => {
     const now = Date.now();
     const weekMs = 7 * 24 * 3600 * 1000;
@@ -947,5 +1011,248 @@ describe("@mote/ai-usage", () => {
     expect(screen.getByTestId("weekly-history-latest-budget").textContent).toContain("≈$1.15");
     expect(screen.getByTestId("weekly-history-table").textContent).toContain("100 积分折算价");
     expect(screen.getByTestId("weekly-history-table").textContent).toContain("352.3");
+  });
+
+  it("isolates currencyByPlatform in usePlatformUsage and immediately refreshes on ai.usageUpdated", async () => {
+    const listeners: Record<string, Array<(payload: unknown) => void>> = {};
+    const currencies: Record<string, { currency: string; fxRate: number }> = {
+      overseas: { currency: "USD", fxRate: 1 },
+      domestic: { currency: "CNY", fxRate: 6.7 },
+    };
+    const call = vi.fn(async (method: string, params?: { platform?: string }) => {
+      if (method === "ai.getUsageSummaries") {
+        const p = params?.platform ?? "";
+        const meta = currencies[p] ?? { currency: "USD", fxRate: 1 };
+        return {
+          platform: p,
+          updatedAtMs: Date.now(),
+          currency: meta.currency,
+          fxRate: meta.fxRate,
+          pricingMode: "standard",
+          summaries: {},
+        };
+      }
+      return {};
+    });
+    const env = {
+      backend: {
+        call,
+        subscribe: vi.fn((topic: string, fn: (payload: unknown) => void) => {
+          (listeners[topic] ??= []).push(fn);
+          return () => {
+            listeners[topic] = (listeners[topic] ?? []).filter((f) => f !== fn);
+          };
+        }),
+        close: vi.fn(),
+      },
+    } as unknown as AppEnvironment;
+
+    const Probe = () => {
+      const u = usePlatformUsage(env, ["overseas", "domestic"]);
+      return (
+        <div>
+          <span data-testid="probe-overseas">{`${u.currencyByPlatform.overseas ?? ""}:${u.fxRateByPlatform.overseas ?? ""}`}</span>
+          <span data-testid="probe-domestic">{`${u.currencyByPlatform.domestic ?? ""}:${u.fxRateByPlatform.domestic ?? ""}`}</span>
+        </div>
+      );
+    };
+
+    render(
+      <AppEnvironmentProvider value={env}>
+        <Probe />
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("probe-overseas").textContent).toBe("USD:1");
+      expect(screen.getByTestId("probe-domestic").textContent).toBe("CNY:6.7");
+    });
+
+    currencies.overseas = { currency: "CNY", fxRate: 7.2 };
+    act(() => {
+      for (const fn of listeners["ai.usageUpdated"] ?? []) {
+        fn({ platform: "overseas", updatedAtMs: Date.now() });
+      }
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("probe-overseas").textContent).toBe("CNY:7.2");
+      expect(screen.getByTestId("probe-domestic").textContent).toBe("CNY:6.7");
+    });
+  });
+
+  it("adapts speed and latency columns by capability and displays whole-step duration fallback cleanly", () => {
+    const baseEvent = {
+      id: "ev-1",
+      conversationId: "c1",
+      stepIndex: 1,
+      timestampMs: 1797328800000,
+      model: "model-x",
+      inputTokens: 1000,
+      cacheReadTokens: 9000,
+      outputTokens: 250,
+      thinkingTokens: 0,
+      responseTokens: 250,
+      cacheHitPercent: 90,
+      costUsd: 0.02,
+      status: "success" as const,
+    };
+
+    // 1. Platform without latency metrics and no event latency -> hides "速度 / 延迟" column
+    const { rerender } = render(
+      <UsageEventsTab
+        errorsOnly={false}
+        page={null}
+        items={[baseEvent]}
+        loading={false}
+        query=""
+        accountEmail="all"
+        model=""
+        modelGroup=""
+        status="all"
+        privacyMode={false}
+        hasLatencyMetrics={false}
+        onChangeQuery={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onChangeModel={vi.fn()}
+        onClearModelGroup={vi.fn()}
+        onChangeStatus={vi.fn()}
+        onLoadMore={vi.fn()}
+        onResetFilters={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("速度 / 延迟")).toBeNull();
+
+    // 2. Whole-step estimated event (durationMs without ttftMs) -> shows tok/s and "总 5.0s"
+    rerender(
+      <UsageEventsTab
+        errorsOnly={false}
+        page={null}
+        items={[{ ...baseEvent, durationMs: 5000, tps: 50.0, wholeTps: 50.0, tpsMode: "whole" }]}
+        loading={false}
+        query=""
+        accountEmail="all"
+        model=""
+        modelGroup=""
+        status="all"
+        privacyMode={false}
+        hasLatencyMetrics={true}
+        onChangeQuery={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onChangeModel={vi.fn()}
+        onClearModelGroup={vi.fn()}
+        onChangeStatus={vi.fn()}
+        onLoadMore={vi.fn()}
+        onResetFilters={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("速度 / 延迟")).toBeTruthy();
+    expect(screen.getByText("50.0 tok/s")).toBeTruthy();
+    expect(screen.getByText("总 5.0s")).toBeTruthy();
+
+    // 3. Overview model detail table: hides latency columns when unsupported, hides empty TTFT when only whole-step TPS exists
+    const makeDash = (hasLatency: boolean, models: Array<{ id: string; avgTtftMs?: number; avgTps?: number; peakTps?: number }>) => ({
+      platform: "alpha",
+      capabilities: {
+        platform: "alpha",
+        mode: "token_full",
+        sourceKind: "local",
+        sourceLabel: "Local",
+        hasCacheMetrics: true,
+        hasLatencyMetrics: hasLatency,
+        hasErrorEvents: true,
+        hasBucketPrediction: true,
+        hasPricingTable: true,
+        hasSmartRefresh: false,
+        canManualSync: true,
+        dataSourceHint: "",
+      },
+      updatedAtMs: 1797328800000,
+      preset: "weeklyQuota",
+      rangeStartMs: 1797000000000,
+      rangeEndMs: 1797328800000,
+      rangeStatus: "active",
+      selectedAccount: "all",
+      availableAccounts: [],
+      hasUnattributed: false,
+      totalRequests: 10,
+      successCount: 10,
+      errorCount: 0,
+      recordedCount: 0,
+      retryErrorCount: 0,
+      totalTokens: 10000,
+      inputTokens: 1000,
+      cacheReadTokens: 8000,
+      outputTokens: 1000,
+      thinkingTokens: 0,
+      cacheHitPercent: 88.9,
+      costUsd: 0.2,
+      pricedCount: 10,
+      cacheSavingsUsd: 0.1,
+      currency: "USD",
+      fxRate: 1,
+      pricingMode: "standard",
+      series: [],
+      heatmap: [],
+      models: models.map((m) => ({
+        id: m.id,
+        requests: 10,
+        success: 10,
+        errors: 0,
+        recorded: 0,
+        tokens: 10000,
+        inputTokens: 1000,
+        cacheReadTokens: 8000,
+        outputTokens: 1000,
+        cacheHitPercent: 88.9,
+        costUsd: 0.2,
+        priced: 10,
+        retryErrorCount: 0,
+        thinkingTokens: 0,
+        healthBuckets: [],
+        avgTtftMs: m.avgTtftMs,
+        avgTps: m.avgTps,
+        peakTps: m.peakTps,
+      })),
+    });
+
+    const ov = render(
+      <UsageOverviewTab
+        dashboard={makeDash(false, [{ id: "model-x" }])}
+        loading={false}
+        preset="weeklyQuota"
+        accountEmail="all"
+        modelFilter=""
+        privacyMode={false}
+        hasLatencyMetrics={false}
+        onChangePreset={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onToggleModelFilter={vi.fn()}
+        onDrillDown={vi.fn()}
+      />,
+    );
+    expect(ov.queryByText("平均首字")).toBeNull();
+    expect(ov.queryByText("平均速度")).toBeNull();
+    expect(ov.queryByText("峰值速度")).toBeNull();
+
+    ov.rerender(
+      <UsageOverviewTab
+        dashboard={makeDash(true, [{ id: "model-x", avgTps: 62.5, peakTps: 98.4 }])}
+        loading={false}
+        preset="weeklyQuota"
+        accountEmail="all"
+        modelFilter=""
+        privacyMode={false}
+        hasLatencyMetrics={true}
+        onChangePreset={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onToggleModelFilter={vi.fn()}
+        onDrillDown={vi.fn()}
+      />,
+    );
+    expect(ov.queryByText("平均首字")).toBeNull();
+    expect(ov.getByText("平均速度")).toBeTruthy();
+    expect(ov.getByText("62.5 tok/s")).toBeTruthy();
+    expect(ov.getByText("98.4 tok/s")).toBeTruthy();
   });
 });

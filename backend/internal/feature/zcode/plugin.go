@@ -121,6 +121,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		DefaultPinned:   false,
 		SupportsOAuth:   true,
 		SupportsMulti:   true,
+		DefaultCurrency: "CNY",
 		Partitions: []spi.PathKeySpec{
 			{Key: PartitionBigModel, Label: "BigModel（智谱国内）"},
 			{Key: PartitionZai, Label: "Z.ai（国际版）"},

@@ -47,6 +47,7 @@ export interface PlatformDescriptor {
   readonly defaultAutoRefreshDisabled?: boolean;
   readonly defaultPollingOffInHybrid?: boolean;
   readonly defaultStrategyMode?: "hybrid" | "local_first" | "remote_first" | "manual_only" | "custom";
+  readonly defaultCurrency?: string;
   readonly partitions?: readonly PathKeySpec[];
   readonly pathKeys?: readonly PathKeySpec[];
 }
@@ -307,6 +308,7 @@ export interface SwitchHistoryEntry {
   readonly accountId: string;
   readonly accountLabel: string;
   readonly trigger: string;
+  readonly reason?: string;
   readonly writtenTarget?: string;
   readonly snapshotId?: string;
   readonly canRollback: boolean;

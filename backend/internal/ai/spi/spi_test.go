@@ -410,3 +410,36 @@ func TestPerPlatformStrategyResolutionMigrationAndResetV1(t *testing.T) {
 		t.Fatalf("expected PlatformStrategies polling reset in V1 migration, got %+v", got)
 	}
 }
+
+func TestResolvePlatformDisplayCurrencyIsolation(t *testing.T) {
+	overseas := PlatformDescriptor{ID: "overseas", DisplayName: "Overseas"}
+	domestic := PlatformDescriptor{ID: "domestic", DisplayName: "Domestic", DefaultCurrency: "CNY"}
+
+	// 旧顶层全局 DisplayCurrency 不应污染新按平台默认规则：海外默认 USD，国内默认 CNY
+	legacyGlobal := DefaultGlobalAISettings()
+	legacyGlobal.DisplayCurrency = "CNY"
+	if got := ResolvePlatformDisplayCurrency(legacyGlobal, overseas); got != "USD" {
+		t.Fatalf("expected overseas default USD ignoring legacy global CNY, got %q", got)
+	}
+	if got := ResolvePlatformDisplayCurrency(legacyGlobal, domestic); got != "CNY" {
+		t.Fatalf("expected domestic default CNY, got %q", got)
+	}
+
+	// 单平台切换币种互不串味
+	legacyGlobal.PlatformStrategies = map[string]PlatformQuotaStrategyEntry{
+		"overseas": {DisplayCurrency: "CNY", PricingMode: "standard"},
+	}
+	if got := ResolvePlatformDisplayCurrency(legacyGlobal, overseas); got != "CNY" {
+		t.Fatalf("expected overseas override CNY, got %q", got)
+	}
+	if got := ResolvePlatformDisplayCurrency(legacyGlobal, domestic); got != "CNY" {
+		t.Fatalf("expected domestic default CNY intact, got %q", got)
+	}
+	legacyGlobal.PlatformStrategies["domestic"] = PlatformQuotaStrategyEntry{DisplayCurrency: "USD", PricingMode: "standard"}
+	if got := ResolvePlatformDisplayCurrency(legacyGlobal, domestic); got != "USD" {
+		t.Fatalf("expected domestic override USD, got %q", got)
+	}
+	if got := ResolvePlatformDisplayCurrency(legacyGlobal, overseas); got != "CNY" {
+		t.Fatalf("expected overseas override CNY intact, got %q", got)
+	}
+}

@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
 import type { OperationTraceManager } from "@mote/core-persistence";
 import {
-  AI_CURRENT_FIRST_TRACE_KEY,
   AITraceKeys,
+  currentFirstTraceKey,
   registerAIPlatformPlugin,
   tabFilterTraceKey,
   unregisterAIPlatformPlugin,
@@ -182,7 +182,7 @@ describe("TaskbarQuickSwitcherPopover", () => {
       getStatus: () => "connected",
     } as unknown as BackendClient;
     const traces: Record<string, string> = {
-      [AI_CURRENT_FIRST_TRACE_KEY]: "false",
+      [currentFirstTraceKey("beta")]: "false",
       [tabFilterTraceKey("beta")]: JSON.stringify({ sortBy: "quota_desc" }),
     };
     const traceManager = {

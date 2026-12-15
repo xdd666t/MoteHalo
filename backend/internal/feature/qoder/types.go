@@ -141,6 +141,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		Order:         50,
 		DefaultPinned: true,
 		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
+		DefaultCurrency: "CNY",
 		Partitions: []spi.PathKeySpec{
 			{Key: ChannelCN, Label: "Qoder CN"},
 			{Key: ChannelGlobal, Label: "Qoder Global"},

@@ -24,7 +24,8 @@ export const DefaultPercentAutoSwitchConfig: PercentAutoSwitchConfig = {
   urgentBypassCooldown: true,
   minCandidateRemaining: 0,
   failQuarantineMinutes: 5,
-  autoResumeEnabled: true,
+  autoResumeEnabled: false,
+  debugLogEnabled: false,
 };
 
 export interface AutoCheckinBrief {
@@ -338,14 +339,14 @@ const EXECUTION_MODE_OPTIONS: readonly {
 }[] = [
   {
     id: "turn_boundary",
-    label: "单步边界极速重启",
+    label: "回合结束安全重启",
     badge: "推荐",
-    desc: "等待当前单步完成即刻停启（上限 8s），低额紧急提前抢切；客户端未运行时静默同步凭据不弹窗",
+    desc: "经远端核验确认后，等待当前回合结束或静默再安全重启（绝不中途硬杀）；客户端未运行时静默同步凭据不弹窗",
   },
   {
     id: "immediate_restart",
     label: "立即极速重启",
-    desc: "触阈即刻完整停启客户端并无缝衔接任务，适合高频并发大步场景",
+    desc: "经远端核验与候选验活通过后立即停启客户端，适合无人值守场景",
   },
 ];
 

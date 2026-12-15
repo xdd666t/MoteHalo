@@ -219,7 +219,7 @@ func (e *Engine) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
 		Platform: proto.PlatformID, Mode: "token_full", SourceKind: "local",
 		SourceLabel: "本机 ~/.codex/sessions & WSL JSONL",
-		HasCacheMetrics: true, HasLatencyMetrics: false, HasErrorEvents: true,
+		HasCacheMetrics: true, HasLatencyMetrics: true, HasErrorEvents: true,
 		HasBucketPrediction: true, HasPricingTable: true, HasSmartRefresh: true, CanManualSync: true,
 		DataSourceHint: "自动解析本机及 WSL 的 Codex rollout-*.jsonl，并按切号时间线精确归因多账号。",
 	}

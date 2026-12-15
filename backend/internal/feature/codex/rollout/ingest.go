@@ -30,7 +30,7 @@ func (s *Scanner) IngestChangedPaths(changedPaths []string, nowMs int64) (newEve
 		}
 		seen[lk] = struct{}{}
 
-		delta, errs, inProg, done, changed := s.ingestSinglePath(path)
+		delta, errs, inProg, done, changed := s.ingestSinglePath(path, nowMs)
 		if !changed {
 			continue
 		}
@@ -47,12 +47,14 @@ func (s *Scanner) IngestChangedPaths(changedPaths []string, nowMs int64) (newEve
 	return newEvents, turnInProgress, turnCompleted, errMsgs
 }
 
-func (s *Scanner) ingestSinglePath(path string) (delta []spi.UsageEvent, errMsgs []string, inProg, done, changed bool) {
+const freshBaselineErrWindowMs = 60_000
+
+func (s *Scanner) ingestSinglePath(path string, nowMs int64) (delta []spi.UsageEvent, errMsgs []string, inProg, done, changed bool) {
 	st, err := os.Stat(path)
 	if err != nil || st.IsDir() {
 		return nil, nil, false, false, false
 	}
-	stamp := fmt.Sprintf("%d:%d", st.ModTime().UnixMilli(), st.Size())
+	stamp := fmt.Sprintf("%d:%d", st.Size(), st.ModTime().UnixNano())
 	key := strings.ToLower(filepath.ToSlash(path))
 
 	prev, prevEvCount, unchanged := s.lookupIncrementalPrev(key, stamp, st.Size())
@@ -61,15 +63,24 @@ func (s *Scanner) ingestSinglePath(path string) (delta []spi.UsageEvent, errMsgs
 	}
 
 	next := parseRolloutIncremental(path, stamp, st.Size(), prev)
+	isIncremental := prev != nil
 	if len(next.Events) > prevEvCount {
 		delta = next.Events[prevEvCount:]
 		for _, ev := range delta {
-			if strings.TrimSpace(ev.Error) != "" {
-				errMsgs = append(errMsgs, ev.Error)
+			if strings.TrimSpace(ev.Error) == "" {
+				continue
 			}
+			// 首次建立基线时仅接受 60s 内的新鲜错误，严禁重放历史旧日志中的 429/401。
+			if !isIncremental && (ev.TimestampMs <= 0 || nowMs-ev.TimestampMs > freshBaselineErrWindowMs) {
+				continue
+			}
+			errMsgs = append(errMsgs, ev.Error)
 		}
 	}
 	inProg, done = DetectRolloutTurnState(path)
+	if inProg && nowMs > 0 && nowMs-st.ModTime().UnixMilli() > freshBaselineErrWindowMs {
+		inProg = false
+	}
 
 	s.mu.Lock()
 	if s.files == nil {

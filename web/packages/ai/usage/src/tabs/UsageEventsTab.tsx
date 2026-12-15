@@ -25,6 +25,7 @@ export interface UsageEventsTabProps {
   readonly modelGroup: string;
   readonly status: string;
   readonly privacyMode: boolean;
+  readonly hasLatencyMetrics?: boolean;
   readonly onChangeQuery: (q: string) => void;
   readonly onChangeAccount: (email: string) => void;
   readonly onChangeModel: (model: string) => void;
@@ -48,6 +49,23 @@ function anomalyTooltip(anom: CacheAnomaly): string {
   return `短间隔${anom.kind === "cleared" ? "缓存清空" : "缓存骤降"}：距上次同模型请求 ${sec}s，命中率由 ${anom.prevHit.toFixed(1)}% 降至 ${anom.curHit.toFixed(1)}%`;
 }
 
+function formatSpeedSubline(ev: UsageEvent, isCompact: boolean): string {
+  if (ev.ttftMs != null) return formatTtftShort(ev.ttftMs);
+  if (ev.durationMs != null) return isCompact ? formatTtftShort(ev.durationMs) : `总 ${formatTtftShort(ev.durationMs)}`;
+  return "-";
+}
+
+function formatSpeedTooltip(ev: UsageEvent): string | undefined {
+  const parts: string[] = [];
+  if (ev.tps != null) {
+    parts.push(ev.tpsMode === "stream" ? `流式输出 ${ev.tps.toFixed(1)} tok/s` : `整步速率 ${ev.tps.toFixed(1)} tok/s（含首字等待）`);
+  }
+  if (ev.ttftMs != null) parts.push(`首字延迟 ${formatTtftShort(ev.ttftMs)}`);
+  if (ev.streamingMs != null) parts.push(`流式耗时 ${formatTtftShort(ev.streamingMs)}`);
+  if (ev.durationMs != null) parts.push(`总耗时 ${formatTtftShort(ev.durationMs)}`);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
 export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
   errorsOnly,
   page,
@@ -59,6 +77,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
   modelGroup,
   status,
   privacyMode,
+  hasLatencyMetrics = true,
   onChangeQuery,
   onChangeAccount,
   onChangeModel,
@@ -73,6 +92,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
   const accounts = page?.availableAccounts ?? [];
   const models = page?.availableModels ?? [];
   const showAccountSubline = !accountEmail || accountEmail === "all";
+  const showLatencyCol = !errorsOnly && (hasLatencyMetrics || items.some((ev) => ev.tps != null || ev.ttftMs != null || ev.durationMs != null));
 
   const copyError = async (ev: UsageEvent) => {
     try {
@@ -248,7 +268,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                   ) : (
                     <>
                       <th className="w-[72px] px-2.5 font-normal">结果</th>
-                      <th className="w-[108px] px-2.5 text-right font-normal">速度 / 延迟</th>
+                      {showLatencyCol && <th className="w-[108px] px-2.5 text-right font-normal">速度 / 延迟</th>}
                       <th className="w-[78px] px-2.5 text-right font-normal">输入</th>
                       <th className="w-[86px] px-2.5 text-right font-normal">缓存读取</th>
                       <th className="w-[92px] px-2.5 text-right font-normal">缓存命中率</th>
@@ -357,14 +377,16 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                             </span>
                           </td>
 
-                          <td className="px-2.5 text-right tabular-nums">
-                            <div style={{ color: "var(--mote-text-primary)" }}>
-                              {ev.tps != null ? `${ev.tps.toFixed(1)} tok/s` : "-"}
-                            </div>
-                            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-                              {formatTtftShort(ev.ttftMs ?? (isCompact ? ev.durationMs : null))}
-                            </div>
-                          </td>
+                          {showLatencyCol && (
+                            <td className="px-2.5 text-right tabular-nums" title={formatSpeedTooltip(ev)}>
+                              <div style={{ color: "var(--mote-text-primary)" }}>
+                                {ev.tps != null ? `${ev.tps.toFixed(1)} tok/s` : "-"}
+                              </div>
+                              <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                                {formatSpeedSubline(ev, isCompact)}
+                              </div>
+                            </td>
+                          )}
 
                           <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
                             {formatUsageTokens(ev.inputTokens)}

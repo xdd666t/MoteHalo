@@ -15,18 +15,14 @@ import (
 )
 
 const (
-	codexYellowBandMarginPct     = 10
-	codexDirectMaxAnchorAgeMs    = 30 * 60 * 1000
-	codexDirectMaxDriftPct       = 2.0
-	codexPrewarmTokenLeadSec     = 15 * 60
-	codexShortBurnWindowMs       = 3 * 60 * 1000
-	codexUrgentRawRemainingPct   = 5.0
-	codexUrgentEtaToZeroSeconds  = 90
-	codexFastBurnThresholdPctMin = 1.5
-	codexMaxDynamicCushionPct    = 10
+	codexYellowBandMarginPct    = 10
+	codexPrewarmTokenLeadSec    = 15 * 60
+	codexShortBurnWindowMs      = 3 * 60 * 1000
+	codexUrgentRawRemainingPct  = 5.0
+	codexUrgentEtaToZeroSeconds = 90
 )
 
-// WatchTargets 声明 Codex 本地 rollout 会话目录，供 OS 内核文件监听器零轮询监听。
+// WatchTargets 声明 Codex 主实例本地 rollout 会话目录（严格排除多开独立实例目录，避免旁路实例串扰主客户端切号）。
 func (e *Engine) WatchTargets(ctx context.Context) []spi.WatchDirSpec {
 	var out []spi.WatchDirSpec
 	seen := make(map[string]struct{})
@@ -49,9 +45,6 @@ func (e *Engine) WatchTargets(ctx context.Context) []spi.WatchDirSpec {
 	}
 	if cfg := e.deps.LoadSettings(ctx); cfg.SyncWSL && strings.TrimSpace(cfg.WSLConfigDir) != "" {
 		addDir(filepath.Join(cfg.WSLConfigDir, "sessions"))
-	}
-	for _, b := range e.BoundInstanceRoots(ctx) {
-		addDir(filepath.Join(b.Dir, "sessions"))
 	}
 	return out
 }
@@ -127,15 +120,13 @@ func (e *Engine) PrewarmCandidate(ctx context.Context, acc spi.StoredAccount, no
 }
 
 type preGuardEvalContext struct {
-	accID          string
-	cfg            proto.AutoSwitchConfig
 	pricingMode    string
 	nowMs          int64
 	acctDescEvents []spi.UsageEvent
 	rateMatcher    *usage.RateMatcher
 }
 
-// InspectPreGuardState 输出 Codex 黄区预警带、高置信红区 0-RTT 直切判定、归零紧急核验与速率 ETA。
+// InspectPreGuardState 输出 Codex 黄区预警带、归零紧急远端核验线索与速率 ETA（绝不跳过远端确认盲切）。
 func (e *Engine) InspectPreGuardState(ctx context.Context, acc spi.StoredAccount, nowMs int64) spi.PreGuardCheckResult {
 	var res spi.PreGuardCheckResult
 	pl := proto.DecodePayload(acc)
@@ -147,16 +138,16 @@ func (e *Engine) InspectPreGuardState(ctx context.Context, acc spi.StoredAccount
 	if !cfg.AutoSwitchEnabled && !cfg.AlertEnabled {
 		return res
 	}
-	ec := e.buildPreGuardEvalContext(ctx, acc, cfg, nowMs)
-	e.evalPreGuardWindow(&res, ec, q.HourlyPresent, "5h", "5h", q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive, cfg.PrimaryThreshold)
-	e.evalPreGuardWindow(&res, ec, q.WeeklyPresent, "7d", "7d", q.WeeklyPercentage, q.WeeklyRemotePercentage, q.WeeklyLive, cfg.SecondaryThreshold)
+	ec := e.buildPreGuardEvalContext(ctx, acc, nowMs)
+	evalPreGuardWindow(&res, ec, q.HourlyPresent, "5h", q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive, cfg.PrimaryThreshold)
+	evalPreGuardWindow(&res, ec, q.WeeklyPresent, "7d", q.WeeklyPercentage, q.WeeklyRemotePercentage, q.WeeklyLive, cfg.SecondaryThreshold)
 	return res
 }
 
-func (e *Engine) buildPreGuardEvalContext(ctx context.Context, acc spi.StoredAccount, cfg proto.AutoSwitchConfig, nowMs int64) preGuardEvalContext {
+func (e *Engine) buildPreGuardEvalContext(ctx context.Context, acc spi.StoredAccount, nowMs int64) preGuardEvalContext {
 	acctKey := e.UsageAccountKey(acc)
 	_, pricingMode := e.strategyAndPricing(ctx)
-	ec := preGuardEvalContext{accID: acc.ID, cfg: cfg, pricingMode: pricingMode, nowMs: nowMs}
+	ec := preGuardEvalContext{pricingMode: pricingMode, nowMs: nowMs}
 	if e.Scanner == nil {
 		return ec
 	}
@@ -169,11 +160,11 @@ func (e *Engine) buildPreGuardEvalContext(ctx context.Context, acc spi.StoredAcc
 	return ec
 }
 
-func (e *Engine) evalPreGuardWindow(
+func evalPreGuardWindow(
 	res *spi.PreGuardCheckResult,
 	ec preGuardEvalContext,
 	present bool,
-	label, periodKey string,
+	label string,
 	pct int,
 	remotePtr *int,
 	live *spi.LiveQuotaWindowMeta,
@@ -188,27 +179,23 @@ func (e *Engine) evalPreGuardWindow(
 	}
 	winRate := computeWindowBurnRate(ec, live, rawPct)
 	etaToZeroSec := updateBurnRateAndETA(res, winRate, rawPct, th)
-	dynCushion, effectiveTh := computeDynamicThreshold(winRate, th)
 
-	if rawPct <= float64(effectiveTh+codexYellowBandMarginPct) || (res.EtaSeconds > 0 && res.EtaSeconds <= 180) {
+	if rawPct <= float64(th+codexYellowBandMarginPct) || (res.EtaSeconds > 0 && res.EtaSeconds <= 180) {
 		res.InYellowBand = true
 	}
-	if live == nil || !live.Projected || rawPct > float64(effectiveTh) {
+	if live == nil || !live.Projected || rawPct > float64(th) {
 		return
 	}
 	rPct := proto.RemoteAnchorPct(pct, remotePtr, live)
-	if rPct <= th || rawPct > float64(effectiveTh) {
+	if rPct <= th || rawPct > float64(th) {
 		return
 	}
 	res.Needed = true
 	if res.Reason == "" {
-		res.Reason = formatPreGuardReason(label, pct, th, dynCushion, effectiveTh, winRate, rawPct)
+		res.Reason = fmt.Sprintf("Codex %s 实时推算余量 %d%% ≤ 阈值 %d%%，触发远端核验", label, pct, th)
 	}
 	if live.FloorClamped || rawPct <= codexUrgentRawRemainingPct || (etaToZeroSec > 0 && etaToZeroSec <= codexUrgentEtaToZeroSeconds) {
 		res.Urgent = true
-	}
-	if e.isHighConfidenceDirectSwitch(ec, periodKey, live) {
-		res.HighConfidenceDirect = true
 	}
 }
 
@@ -254,35 +241,4 @@ func updateBurnRateAndETA(res *spi.PreGuardCheckResult, winRate, rawPct float64,
 		return int(math.Round((rawPct / winRate) * 60.0))
 	}
 	return 0
-}
-
-func computeDynamicThreshold(winRate float64, th int) (int, int) {
-	dynCushion := 0
-	if winRate >= codexFastBurnThresholdPctMin {
-		dynCushion = min(codexMaxDynamicCushionPct, int(math.Ceil(winRate)))
-	}
-	effectiveTh := th + dynCushion
-	if effectiveTh > 50 && th <= 50 {
-		effectiveTh = 50
-	}
-	return dynCushion, effectiveTh
-}
-
-func formatPreGuardReason(label string, pct, th, dynCushion, effectiveTh int, winRate, rawPct float64) string {
-	if dynCushion > 0 && rawPct > float64(th) {
-		return fmt.Sprintf("Codex %s 高速消耗 %.1f%%/min，余量 %.0f%% 触及预测安全垫 %d%%（阈值 %d%%）",
-			label, winRate, rawPct, effectiveTh, th)
-	}
-	return fmt.Sprintf("Codex %s 实时推算余量 %d%% ≤ 阈值 %d%%", label, pct, th)
-}
-
-func (e *Engine) isHighConfidenceDirectSwitch(ec preGuardEvalContext, periodKey string, live *spi.LiveQuotaWindowMeta) bool {
-	if !ec.cfg.AutoSwitchEnabled || !strings.EqualFold(live.BudgetConfidence, "high") {
-		return false
-	}
-	if live.AnchorAtMs <= 0 || ec.nowMs-live.AnchorAtMs > codexDirectMaxAnchorAgeMs {
-		return false
-	}
-	rec := e.lastReconcile(ec.accID + "::" + periodKey)
-	return rec == nil || math.Abs(rec.CorrectionDeltaPct) <= codexDirectMaxDriftPct
 }

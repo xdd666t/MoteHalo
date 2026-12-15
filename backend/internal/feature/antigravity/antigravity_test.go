@@ -323,6 +323,9 @@ func TestRefreshAccountEnforcesAgyCLIOnlyWithoutHTTPFallback(t *testing.T) {
 	if _, ok := anyPlug.(spi.LivePreGuardSignalCapable); ok {
 		t.Fatalf("antigravity Plugin must not implement LivePreGuardSignalCapable")
 	}
+	if _, ok := anyPlug.(spi.LocalActivityWatchCapable); ok {
+		t.Fatalf("antigravity Plugin must not implement LocalActivityWatchCapable")
+	}
 	if _, ok := anyPlug.(spi.TaskResumeCapable); ok {
 		t.Fatalf("antigravity Plugin must not implement TaskResumeCapable")
 	}

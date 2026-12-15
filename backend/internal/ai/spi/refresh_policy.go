@@ -93,6 +93,36 @@ func ResolvePlatformPricingMode(gs GlobalAISettings, platform string) string {
 	return normalizeStrategyPricing(gs.PricingMode)
 }
 
+// NormalizeDefaultCurrency 校验平台默认币种，非法或为空时回退 USD。
+func NormalizeDefaultCurrency(raw string) string {
+	cur := strings.ToUpper(strings.TrimSpace(raw))
+	if _, ok := CurrencyCatalog[cur]; ok {
+		return cur
+	}
+	return "USD"
+}
+
+// NormalizeOptionalCurrency 校验可选的按平台自定义币种；空或非法返回空字符串（回落平台默认）。
+func NormalizeOptionalCurrency(raw string) string {
+	cur := strings.ToUpper(strings.TrimSpace(raw))
+	if _, ok := CurrencyCatalog[cur]; ok {
+		return cur
+	}
+	return ""
+}
+
+// ResolvePlatformDisplayCurrency 返回单个平台生效的费用显示币种：
+// 优先采用该平台显式保存的币种覆写，未配置时按平台描述符自声明的 DefaultCurrency 回落（海外默认 USD / 国产默认 CNY）。
+func ResolvePlatformDisplayCurrency(gs GlobalAISettings, desc PlatformDescriptor) string {
+	id := strings.ToLower(strings.TrimSpace(desc.ID))
+	if entry, ok := gs.PlatformStrategies[id]; ok {
+		if cur := NormalizeOptionalCurrency(entry.DisplayCurrency); cur != "" {
+			return cur
+		}
+	}
+	return NormalizeDefaultCurrency(desc.DefaultCurrency)
+}
+
 func normalizeStrategyPricing(mode string) string {
 	if mode == "promo" {
 		return mode
@@ -275,6 +305,7 @@ func NormalizePlatformQuotaStrategyEntry(platform string, entry PlatformQuotaStr
 		entry.CustomProfile = &custom
 	}
 	entry.PricingMode = normalizeStrategyPricing(entry.PricingMode)
+	entry.DisplayCurrency = NormalizeOptionalCurrency(entry.DisplayCurrency)
 	entry.PluginSettings = append(json.RawMessage(nil), entry.PluginSettings...)
 	entry.CustomPluginSettings = append(json.RawMessage(nil), entry.CustomPluginSettings...)
 	return entry

@@ -81,10 +81,11 @@ declare module "@mote/app-desktop-ipc" {
     "ai.rollbackSwitch": { req: { snapshotId: string }; resp: { ok: boolean; warnings?: readonly string[] } };
     "ai.getGlobalSettings": { req: Record<string, never>; resp: GlobalAISettings };
     "ai.updateGlobalSettings": { req: GlobalAISettings; resp: GlobalAISettings };
-    "ai.updatePlatformQuotaStrategy": { req: { platform: string; entry?: PlatformQuotaStrategyEntry; pricingMode?: string }; resp: GlobalAISettings };
+    "ai.updatePlatformQuotaStrategy": { req: { platform: string; entry?: PlatformQuotaStrategyEntry; pricingMode?: string; displayCurrency?: string }; resp: GlobalAISettings };
     "ai.getPlatformSettings": { req: { platform: string }; resp: Record<string, unknown> };
     "ai.updatePlatformSettings": { req: { platform: string; settings: Record<string, unknown> }; resp: PlatformSnapshot };
     "ai.dryRunAutoSwitch": { req: { platform: string }; resp: AutoSwitchDryRunResult };
+    "ai.resetAutoSwitchGuard": { req: { platform: string }; resp: PlatformSnapshot };
     "ai.upsertWakeupTask": { req: Partial<WakeupTask>; resp: WakeupTask };
     "ai.deleteWakeupTask": { req: { platform: string; id: string }; resp: { ok: boolean } };
     "ai.runWakeupTaskNow": { req: { id: string }; resp: WakeupHistoryEntry };

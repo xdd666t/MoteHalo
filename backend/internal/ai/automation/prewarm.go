@@ -99,7 +99,7 @@ func (c *Coordinator) runStandbyPrewarmSync(ctx context.Context, plat string, ca
 		if ctx.Err() != nil || tried >= prewarmMaxCandidatesTry {
 			return
 		}
-		if c.isAutoFailQuarantined(plat, cid, nowMs) {
+		if c.guard != nil && c.guard.IsFailQuarantined(plat, cid, nowMs) {
 			continue
 		}
 		status := c.checkPrewarmCacheStatus(plat, cid, nowMs)
@@ -149,7 +149,9 @@ func (c *Coordinator) prewarmSingleCandidate(
 		mut, changed, pErr := prewarmer.PrewarmCandidate(pCtx, acc, nowMs)
 		if pErr != nil {
 			c.markPrewarmResult(plat, acc.ID, false, nowMs)
-			c.markAutoFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
+			if c.guard != nil {
+				c.guard.MarkFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
+			}
 			if c.env != nil && c.env.Log != nil {
 				c.env.Log.Warn("ai.prewarm", "备用号预热令牌失败，已临时隔离并顺位预热下一候选 platform=%s candidate=%s err=%v", plat, acc.ID, pErr)
 			}
@@ -192,7 +194,9 @@ func (c *Coordinator) refreshStaleStandbyQuota(
 	c.markPrewarmResult(plat, acc.ID, false, nowMs)
 	if latest, f, _ := c.repo.GetAccount(ctx, plat, acc.ID); f {
 		if broken, _ := spi.IsActiveAccountBroken(latest, plug.ProjectAccount(latest, nowMs)); broken {
-			c.markAutoFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
+			if c.guard != nil {
+				c.guard.MarkFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
+			}
 			return false, true
 		}
 	}

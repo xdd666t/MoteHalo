@@ -14,6 +14,7 @@ type (
 	FXStore               = analytics.FXStore
 	TimelineEntry         = analytics.TimelineEntry
 	TimelineStore         = analytics.TimelineStore
+	ResolvedSpeed         = analytics.ResolvedSpeed
 	QuotaCheckpointInput  = calibration.QuotaCheckpointInput
 	QuotaBucketInput      = calibration.QuotaBucketInput
 	QuotaCalibrator       = calibration.QuotaCalibrator
@@ -39,6 +40,8 @@ var (
 	ComputeDashboardMetrics     = analytics.ComputeDashboardMetrics
 	ComputeDashboardMetricsWith = analytics.ComputeDashboardMetricsWith
 	NewTimelineStore            = analytics.NewTimelineStore
+	ResolveRequestSpeed         = analytics.ResolveRequestSpeed
+	ResolveWallClockSpeed       = analytics.ResolveWallClockSpeed
 
 	NewQuotaCalibrator          = calibration.NewQuotaCalibrator
 	ApplyPostAnchorSpend        = calibration.ApplyPostAnchorSpend

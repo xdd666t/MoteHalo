@@ -87,6 +87,30 @@ export function refreshStrategyTabTraceKey(platform: string): string {
   return `ai.refresh_strategy_tab_${platform.trim().toLowerCase()}`;
 }
 
+export function viewModeTraceKey(platform: string): string {
+  return `ai.view_mode_${platform.trim().toLowerCase()}`;
+}
+
+export function currentFirstTraceKey(platform: string): string {
+  return `ai.current_first_${platform.trim().toLowerCase()}`;
+}
+
+export function launchDialogModeTraceKey(platform: string): string {
+  return `ai.launch_dialog_mode_${platform.trim().toLowerCase()}`;
+}
+
+export function launchDialogWorkdirTraceKey(platform: string): string {
+  return `ai.launch_dialog_workdir_${platform.trim().toLowerCase()}`;
+}
+
+export function automationShowHistoryTraceKey(platform: string): string {
+  return `ai.automation_show_history_${platform.trim().toLowerCase()}`;
+}
+
+export function automationAdvancedOpenTraceKey(platform: string): string {
+  return `ai.automation_advanced_open_${platform.trim().toLowerCase()}`;
+}
+
 export function normalizeHealthFilters(raw: readonly unknown[]): AccountHealth[] {
   const out: AccountHealth[] = [];
   for (const v of raw) {

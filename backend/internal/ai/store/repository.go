@@ -80,7 +80,47 @@ func NewRepository(coreStore *persistence.Store, logger *logging.Logger, catalog
 	}
 	repo.Store = usageprefs.New(db, readDB, &repo.mu)
 	repo.readCache.init()
+	repo.migrateLegacyGlobalTraces()
 	return repo, nil
+}
+
+func (r *Repository) migrateLegacyGlobalTraces() {
+	if r == nil || r.coreStore == nil || len(r.strategyCatalog) == 0 {
+		return
+	}
+	legacyMap := []struct{ oldKey, newPrefix string }{
+		{"ai.view_mode", "ai.view_mode_"},
+		{"ai.current_first", "ai.current_first_"},
+		{"ai.launch_dialog_mode", "ai.launch_dialog_mode_"},
+		{"ai.launch_dialog_workdir", "ai.launch_dialog_workdir_"},
+		{"ai.automation_show_history", "ai.automation_show_history_"},
+		{"ai.automation_advanced_open", "ai.automation_advanced_open_"},
+	}
+	_ = r.coreStore.MigrateLegacyTraceKeys(context.Background(), func(raw map[string]string) (map[string]string, []string) {
+		writes := make(map[string]string)
+		var deletes []string
+		for _, item := range legacyMap {
+			val, exists := raw[item.oldKey]
+			if !exists {
+				continue
+			}
+			deletes = append(deletes, item.oldKey)
+			if strings.TrimSpace(val) == "" {
+				continue
+			}
+			for _, desc := range r.strategyCatalog {
+				pid := normPlatform(desc.ID)
+				if pid == "" {
+					continue
+				}
+				target := item.newPrefix + pid
+				if _, already := raw[target]; !already {
+					writes[target] = val
+				}
+			}
+		}
+		return writes, deletes
+	}, time.Now().UnixMilli())
 }
 
 func (r *Repository) reader() *sql.DB {

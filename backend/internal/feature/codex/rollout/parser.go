@@ -26,6 +26,10 @@ var (
 
 func isRelevantRolloutLine(trimmed []byte) bool {
 	if bytes.Contains(trimmed, codexNeedleTokenCount) ||
+		bytes.Contains(trimmed, codexNeedleTokenUsageRecord) ||
+		bytes.Contains(trimmed, codexNeedleItemCompleted) ||
+		bytes.Contains(trimmed, codexNeedleTaskStarted) ||
+		bytes.Contains(trimmed, codexNeedleTaskComplete) ||
 		bytes.Contains(trimmed, codexNeedleSessionMeta) ||
 		bytes.Contains(trimmed, codexNeedleTurnContext) ||
 		bytes.Contains(trimmed, codexNeedleTurnAborted) {
@@ -80,11 +84,18 @@ type rolloutFastLine struct {
 		Source     string          `json:"source"`
 		Originator string          `json:"originator"`
 		Model      string          `json:"model"`
-		Message    string          `json:"message"`
-		Error      string          `json:"error"`
-		Reason     string          `json:"reason"`
-		RateLimits json.RawMessage `json:"rate_limits"`
-		Info       *struct {
+		Message            string          `json:"message"`
+		Error              string          `json:"error"`
+		Reason             string          `json:"reason"`
+		RateLimits         json.RawMessage `json:"rate_limits"`
+		StartedAtMs        int64           `json:"started_at_ms"`
+		CompletedAtMs      int64           `json:"completed_at_ms"`
+		DurationMs         *float64        `json:"duration_ms"`
+		TimeToFirstTokenMs *float64        `json:"time_to_first_token_ms"`
+		Item               *struct {
+			Type string `json:"type"`
+		} `json:"item"`
+		Info *struct {
 			Model           string          `json:"model"`
 			LastTokenUsage  *rolloutTokJSON `json:"last_token_usage"`
 			TotalTokenUsage *rolloutTokJSON `json:"total_token_usage"`
@@ -128,6 +139,14 @@ func applyRolloutFastLine(st *CachedRolloutFile, line *rolloutFastLine) {
 		st.CurModel = spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.Model, line.Model), st.CurModel)
 	case "turn_context":
 		st.CurModel = spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.Model, line.Model), st.CurModel)
+		if tsMs > 0 && st.StepModelEndMs == 0 && st.StepFirstTokMs == 0 {
+			st.StepStartMs = tsMs
+		}
+	case "token_usage_record":
+		st.CurModel = spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.Model, line.Model), st.CurModel)
+		if tsMs > st.StepModelEndMs {
+			st.StepModelEndMs = tsMs
+		}
 	case "event_msg":
 		applyRolloutEventMsg(st, line, tsMs)
 	}
@@ -135,8 +154,18 @@ func applyRolloutFastLine(st *CachedRolloutFile, line *rolloutFastLine) {
 
 func applyRolloutEventMsg(st *CachedRolloutFile, line *rolloutFastLine, tsMs int64) {
 	pType := line.Payload.Type
-	if pType == "token_count" {
+	switch pType {
+	case "token_count":
 		applyTokenCountLine(st, line, tsMs)
+		return
+	case "task_started":
+		beginCodexTurn(st, tsMs)
+		return
+	case "item_completed":
+		applyCodexItemCompleted(st, line, tsMs)
+		return
+	case "task_complete":
+		applyCodexTaskComplete(st, line)
 		return
 	}
 	if pType != "error" && pType != "turn_aborted" {
@@ -171,14 +200,19 @@ func applyTokenCountLine(st *CachedRolloutFile, line *rolloutFastLine, tsMs int6
 		v := proto.Round1(float64(delta.Cached) / float64(totIn) * 100.0)
 		hit = &v
 	}
+	ttftPtr, streamPtr, spd := resolveCodexStepTiming(st, delta.Output, tsMs)
 	st.StepIdx++
 	evID := fmt.Sprintf("codex:%s:%d:%d", st.ConvID, tsMs, st.LineNo)
 	st.Events = append(st.Events, spi.UsageEvent{
 		ID: evID, ConversationID: st.ConvID, StepIndex: st.StepIdx,
 		ProjectName: st.ProjName, ProjectPath: st.ProjPath, TimestampMs: tsMs, Model: spi.NonEmptyOr(st.CurModel, "gpt-5-codex"),
 		Role: st.Src, Kind: st.Src, InputTokens: uncached, CacheReadTokens: delta.Cached, OutputTokens: delta.Output,
-		ThinkingTokens: delta.Reasoning, CacheHitPercent: hit, Status: "success",
+		ThinkingTokens: delta.Reasoning, CacheHitPercent: hit,
+		TTFTMs: ttftPtr, StreamingMs: streamPtr, DurationMs: spd.DurationMs,
+		TPSDurationMs: spd.TPSDurationMs, TPS: spd.TPS, WholeTPS: spd.WholeTPS, TPSMode: spd.TPSMode,
+		Status: "success",
 	})
+	advanceCodexStepAfterTokenCount(st, tsMs)
 	appendWeeklySample(st, line.Payload.RateLimits, evID)
 }
 
@@ -233,6 +267,7 @@ func parseRolloutIncremental(path, stamp string, size int64, prev *CachedRollout
 	defer f.Close()
 	state.WeeklyScanned = true
 	state.WeeklyStreamV2 = true
+	state.TimingV1 = true
 	offset := seekRolloutStart(f, &state, startOff)
 	r := bufio.NewReaderSize(f, 64*1024)
 	for {
@@ -276,6 +311,7 @@ func seekRolloutStart(f *os.File, state *CachedRolloutFile, startOff int64) int6
 		state.Weekly = nil
 		state.WeeklySamples = nil
 		state.PrevTotal, state.HasPrev, state.StepIdx, state.LineNo = TokTuple{}, false, 0, 0
+		state.StepStartMs, state.StepFirstTokMs, state.StepModelEndMs, state.NextStepStartMs, state.StepSawToolExec, state.TurnStartEventIdx = 0, 0, 0, 0, false, 0
 		return 0
 	}
 	return startOff
@@ -285,6 +321,12 @@ func processRolloutLine(state *CachedRolloutFile, line []byte, consumed int, has
 	state.LineNo++
 	trimmed := bytes.TrimSpace(line)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return offset
+	}
+	if tryApplyResponseItemTiming(state, trimmed) {
+		if !hasNewline {
+			offset += int64(consumed)
+		}
 		return offset
 	}
 	if !isRelevantRolloutLine(trimmed) {

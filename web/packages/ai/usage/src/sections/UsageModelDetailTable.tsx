@@ -14,6 +14,7 @@ export interface UsageModelDetailTableProps {
   readonly models: UsageDashboardResult["models"];
   readonly currency: string;
   readonly fxRate: number;
+  readonly hasLatencyMetrics?: boolean;
   readonly onDrillDown: (opts: { tab: "requests" | "errors"; modelGroup?: string }) => void;
 }
 
@@ -21,8 +22,15 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
   models,
   currency,
   fxRate,
+  hasLatencyMetrics = true,
   onDrillDown,
-}) => (
+}) => {
+  const hasAnyTtft = models.some((m) => m.avgTtftMs != null);
+  const hasAnySpeed = models.some((m) => m.avgTps != null || m.peakTps != null);
+  const showSpeedCols = hasAnySpeed || hasLatencyMetrics;
+  const showTtftCol = hasAnyTtft || (hasLatencyMetrics && !hasAnySpeed);
+
+  return (
   <section
     className="overflow-hidden rounded-[14px]"
     style={{
@@ -60,10 +68,14 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
               <th className="px-3 text-right font-normal">请求次数</th>
               <th className="px-3 text-right font-normal">Token</th>
               <th className="px-3 text-right font-normal">缓存命中</th>
-              <th className="px-3 text-right font-normal">费用</th>
-              <th className="px-3 text-right font-normal">平均首字</th>
-              <th className="px-3 text-right font-normal">平均速度</th>
-              <th className="px-4 text-right font-normal">峰值速度</th>
+              <th className={`${showSpeedCols || showTtftCol ? "px-3" : "px-4"} text-right font-normal`}>费用</th>
+              {showTtftCol && <th className="px-3 text-right font-normal">平均首字</th>}
+              {showSpeedCols && (
+                <>
+                  <th className="px-3 text-right font-normal">平均速度</th>
+                  <th className="px-4 text-right font-normal">峰值速度</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -103,18 +115,27 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
                 >
                   {m.cacheHitPercent != null ? `${m.cacheHitPercent.toFixed(1)}%` : "-"}
                 </td>
-                <td className="px-3 text-right font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                <td
+                  className={`${showSpeedCols || showTtftCol ? "px-3" : "px-4"} text-right font-medium`}
+                  style={{ color: "var(--mote-text-primary)" }}
+                >
                   {m.costUsd != null ? formatUsageMoney(m.costUsd, currency, fxRate) : "-"}
                 </td>
-                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
-                  {formatTtftShort(m.avgTtftMs)}
-                </td>
-                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
-                  {m.avgTps != null ? `${m.avgTps.toFixed(1)} tok/s` : "-"}
-                </td>
-                <td className="px-4 text-right" style={{ color: "var(--mote-text-tertiary)" }}>
-                  {m.peakTps != null ? `${m.peakTps.toFixed(1)} tok/s` : "-"}
-                </td>
+                {showTtftCol && (
+                  <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                    {formatTtftShort(m.avgTtftMs)}
+                  </td>
+                )}
+                {showSpeedCols && (
+                  <>
+                    <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                      {m.avgTps != null ? `${m.avgTps.toFixed(1)} tok/s` : "-"}
+                    </td>
+                    <td className="px-4 text-right" style={{ color: "var(--mote-text-tertiary)" }}>
+                      {m.peakTps != null ? `${m.peakTps.toFixed(1)} tok/s` : "-"}
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -122,4 +143,5 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
       </div>
     )}
   </section>
-);
+  );
+};

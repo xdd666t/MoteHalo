@@ -260,12 +260,16 @@ func TestCoordinatorAutoGuardCooldownAndRefreshStrategies(t *testing.T) {
 	_ = repo.SetActiveAccountID(ctx, "alpha", "a1")
 	_ = repo.SavePlatformSettings(ctx, "alpha", json.RawMessage(`{"autoSwitch":{"autoSwitchEnabled":true,"threshold":15,"restartOnAutoSwitch":true}}`))
 
-	// First EvaluateAutoGuard triggers switch to a2; second call within cooldown must NOT trigger again
+	// First EvaluateAutoGuard triggers pre-switch candidate verify + switch to a2; second call within cooldown must NOT trigger again
 	coord.EvaluateAutoGuard(ctx, "alpha")
 	coord.EvaluateAutoGuard(ctx, "alpha")
 	if len(host.switched) != 1 || host.switched[0].AccountID != "a2" || host.switched[0].Trigger != "auto" {
 		t.Fatalf("expected exactly 1 auto-switch to a2 (second blocked by cooldown), got %+v", host.switched)
 	}
+	if len(host.refreshed) != 1 || host.refreshed[0] != "alpha:a2" {
+		t.Fatalf("expected pre-switch candidate verification to refresh a2 once, got %v", host.refreshed)
+	}
+	host.refreshed = nil
 
 	// manual_only mode skips RefreshAllBackground
 	gs := spi.DefaultGlobalAISettings()
@@ -393,7 +397,7 @@ func TestEvaluatePercentGuardBoundariesResetRecoveryAndMultiCandidateFailover(t 
 	if len(host.switched) != 2 {
 		t.Fatalf("expected both b2 and b3 attempted, got %+v", host.switched)
 	}
-	if !coord2.canTriggerAutoSwitch("beta", time.Now().UnixMilli(), autoSwitchCooldownMs) {
+	if !coord2.guard.CanTriggerCooldown("beta", time.Now().UnixMilli(), safety.AutoSwitchDefaultCooldownMs) {
 		t.Fatalf("expected platform cooldown NOT set when all candidates failed")
 	}
 }

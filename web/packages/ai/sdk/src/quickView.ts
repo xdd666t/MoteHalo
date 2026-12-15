@@ -102,6 +102,20 @@ export function resolvePlatformPricingMode(settings: GlobalAISettings | undefine
     ?? (settings?.platformStrategiesMigratedV1 ? "standard" : settings?.pricingMode ?? "standard");
 }
 
+export function resolvePlatformDisplayCurrency(
+  settings: GlobalAISettings | undefined,
+  descriptor: Pick<PlatformDescriptor, "id" | "defaultCurrency"> | string,
+): string {
+  const id = (typeof descriptor === "string" ? descriptor : descriptor.id).trim().toLowerCase();
+  const saved = settings?.platformStrategies?.[id]?.displayCurrency?.trim().toUpperCase();
+  if (saved) return saved;
+  if (typeof descriptor !== "string") {
+    const fallback = descriptor.defaultCurrency?.trim().toUpperCase();
+    if (fallback) return fallback;
+  }
+  return "USD";
+}
+
 export function isPlatformAutoRefreshEnabled(
   strategy: QuotaRefreshStrategySettings,
   descriptor: Pick<PlatformDescriptor, "id" | "defaultAutoRefreshDisabled">,

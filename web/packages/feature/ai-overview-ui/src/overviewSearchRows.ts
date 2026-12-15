@@ -11,7 +11,7 @@ export function buildOverviewSearchRows(
   keyword: string,
   groupNameById: ReadonlyMap<string, string>,
   privacyMode: boolean,
-  currentFirst: boolean,
+  currentFirstByPlatform: Readonly<Record<string, boolean>> | boolean,
 ): UnifiedTableRow[] {
   const trimmed = keyword.trim();
   if (!trimmed) return [];
@@ -19,6 +19,10 @@ export function buildOverviewSearchRows(
   const rows: UnifiedTableRow[] = [];
   for (const card of overview.platforms) {
     const pid = card.descriptor.id;
+    const currentFirst =
+      typeof currentFirstByPlatform === "boolean"
+        ? currentFirstByPlatform
+        : (currentFirstByPlatform[pid] ?? true);
     const filtered = filterAccountProjections(
       card.accounts,
       { ...DefaultAccountTabFilterState, query: trimmed },

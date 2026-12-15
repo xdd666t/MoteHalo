@@ -8,13 +8,14 @@ import {
   filterAccountEnvelopes,
   hasActiveAccountFilter,
   normalizeSortBy,
-  persistAICurrentFirst,
   useAIPlatformPlugin,
   useAIStore,
   useForegroundActiveRefresh,
+  usePlatformCurrentFirst,
   usePlatformSnapshot,
   usePlatformSubTab,
   usePlatformTabFilter,
+  usePlatformViewMode,
   type PublicAccountEnvelope,
   type AccountHealth,
   type AccountTabFilterState,
@@ -37,10 +38,6 @@ function useWorkbenchStoreBindings(cleanPlatform: string) {
     overview: useAIStore((s) => s.overview),
     loading: useAIStore((s) => Boolean(s.loadingPlatforms[cleanPlatform])),
     loadPlatform: useAIStore((s) => s.loadPlatform),
-    viewMode: useAIStore((s) => s.viewMode),
-    cycleViewMode: useAIStore((s) => s.cycleViewMode),
-    currentFirst: useAIStore((s) => s.currentFirst),
-    setCurrentFirst: useAIStore((s) => s.setCurrentFirst),
     refreshingAll: useAIStore((s) => s.refreshingAll),
     reconciling: useAIStore((s) => s.reconciling),
     batchBusy: useAIStore((s) => s.batchBusy),
@@ -195,10 +192,11 @@ function buildWorkbenchActions(args: {
   readonly accounts: readonly PublicAccountEnvelope[];
   readonly activeAccountId: string;
   readonly currentFirst: boolean;
+  readonly setCurrentFirst: (enabled: boolean) => void;
   readonly platformUsage: PlatformUsageController;
   readonly store: ReturnType<typeof useWorkbenchStoreBindings>;
 }) {
-  const { env, cleanPlatform, snapshot, accounts, activeAccountId, currentFirst, platformUsage, store } = args;
+  const { env, cleanPlatform, snapshot, accounts, activeAccountId, currentFirst, setCurrentFirst, platformUsage, store } = args;
 
   const copyText = (text: string, label = "内容") => {
     void env.backend
@@ -212,8 +210,7 @@ function buildWorkbenchActions(args: {
     });
   };
   const handleToggleCurrentFirst = (next: boolean) => {
-    store.setCurrentFirst(next);
-    persistAICurrentFirst(env.traceManager, next);
+    setCurrentFirst(next);
   };
   const handleReauth = (accId: string) => {
     store.openDialog({ kind: "import", platform: cleanPlatform, initialTab: "oauth" });
@@ -304,6 +301,52 @@ function buildWorkbenchActions(args: {
   };
 }
 
+function useWorkbenchViewItems(args: {
+  readonly viewMode: string;
+  readonly cleanPlatform: string;
+  readonly visibleAccounts: readonly PublicAccountEnvelope[];
+  readonly activeAccountId: string;
+  readonly privacy: boolean;
+  readonly nowMs: number;
+  readonly groupNameMap: ReadonlyMap<string, string>;
+  readonly activeRefreshKey: string | null;
+  readonly plugin: ReturnType<
+    typeof useAIPlatformPlugin<Record<string, unknown>, Record<string, unknown>, Record<string, unknown>>
+  >;
+  readonly actions: ReturnType<typeof buildWorkbenchActions>;
+}) {
+  const {
+    viewMode, cleanPlatform, visibleAccounts, activeAccountId,
+    privacy, nowMs, groupNameMap, activeRefreshKey, plugin, actions,
+  } = args;
+  const buildRowCtx = (acc: PublicAccountEnvelope) => ({
+    isActive: activeAccountId === acc.id,
+    privacyMode: privacy,
+    nowMs,
+    groupName: acc.groupId ? groupNameMap.get(acc.groupId) : undefined,
+    refreshing: activeRefreshKey === `${cleanPlatform}:${acc.id}`,
+    onOpenExternal: actions.openExternal,
+    onCopyText: actions.copyText,
+    onReauth: actions.handleReauth,
+    onRefresh: (id: string) => void actions.handleRefreshOne(id),
+  });
+  const compactItems = useMemo<CompactAccountItem[]>(() => {
+    if (viewMode !== "compact") return [];
+    return visibleAccounts.map((acc) => {
+      const ctx = buildRowCtx(acc);
+      return plugin?.toCompactItem ? plugin.toCompactItem(acc, ctx) : defaultToCompactItem(acc, ctx);
+    });
+  }, [viewMode, visibleAccounts, activeAccountId, privacy, nowMs, groupNameMap, activeRefreshKey, cleanPlatform, plugin]);
+  const tableRows = useMemo<UnifiedTableRow[]>(() => {
+    if (viewMode !== "list") return [];
+    return visibleAccounts.map((acc) => {
+      const ctx = buildRowCtx(acc);
+      return plugin?.toTableRow ? plugin.toTableRow(acc, ctx) : defaultToTableRow(acc, ctx);
+    });
+  }, [viewMode, visibleAccounts, activeAccountId, privacy, nowMs, groupNameMap, activeRefreshKey, cleanPlatform, plugin]);
+  return { compactItems, tableRows };
+}
+
 export function useWorkbenchController(
   platform: string,
   initialSubTab?: PlatformSubTab,
@@ -314,6 +357,8 @@ export function useWorkbenchController(
   const plugin = useAIPlatformPlugin(cleanPlatform);
   const snapshot = usePlatformSnapshot(cleanPlatform);
   const store = useWorkbenchStoreBindings(cleanPlatform);
+  const { viewMode, cycleViewMode } = usePlatformViewMode(cleanPlatform);
+  const [currentFirst, setCurrentFirst] = usePlatformCurrentFirst(cleanPlatform);
   const filterState = usePlatformTabFilter(cleanPlatform);
 
   const [subTab, setSubTab] = usePlatformSubTab(cleanPlatform, initialSubTab);
@@ -361,7 +406,7 @@ export function useWorkbenchController(
     cleanPlatform,
     filter: filterState.filter,
     activeAccountId,
-    currentFirst: store.currentFirst,
+    currentFirst,
     selectedIds: store.selectedIds,
   });
 
@@ -371,38 +416,24 @@ export function useWorkbenchController(
     snapshot,
     accounts: catalog.accounts,
     activeAccountId,
-    currentFirst: store.currentFirst,
+    currentFirst,
+    setCurrentFirst,
     platformUsage,
     store,
   });
 
-  const buildRowCtx = (acc: PublicAccountEnvelope) => ({
-    isActive: activeAccountId === acc.id,
-    privacyMode: privacy,
+  const { compactItems, tableRows } = useWorkbenchViewItems({
+    viewMode,
+    cleanPlatform,
+    visibleAccounts: catalog.visibleAccounts,
+    activeAccountId,
+    privacy,
     nowMs,
-    groupName: acc.groupId ? catalog.groupNameMap.get(acc.groupId) : undefined,
-    refreshing: store.activeRefreshKey === `${cleanPlatform}:${acc.id}`,
-    onOpenExternal: actions.openExternal,
-    onCopyText: actions.copyText,
-    onReauth: actions.handleReauth,
-    onRefresh: (id: string) => void actions.handleRefreshOne(id),
+    groupNameMap: catalog.groupNameMap,
+    activeRefreshKey: store.activeRefreshKey,
+    plugin,
+    actions,
   });
-
-  const compactItems = useMemo<CompactAccountItem[]>(() => {
-    if (store.viewMode !== "compact") return [];
-    return catalog.visibleAccounts.map((acc) => {
-      const ctx = buildRowCtx(acc);
-      return plugin?.toCompactItem ? plugin.toCompactItem(acc, ctx) : defaultToCompactItem(acc, ctx);
-    });
-  }, [store.viewMode, catalog.visibleAccounts, activeAccountId, privacy, nowMs, catalog.groupNameMap, store.activeRefreshKey, cleanPlatform, plugin]);
-
-  const tableRows = useMemo<UnifiedTableRow[]>(() => {
-    if (store.viewMode !== "list") return [];
-    return catalog.visibleAccounts.map((acc) => {
-      const ctx = buildRowCtx(acc);
-      return plugin?.toTableRow ? plugin.toTableRow(acc, ctx) : defaultToTableRow(acc, ctx);
-    });
-  }, [store.viewMode, catalog.visibleAccounts, activeAccountId, privacy, nowMs, catalog.groupNameMap, store.activeRefreshKey, cleanPlatform, plugin]);
 
   const hasActiveFilter = hasActiveAccountFilter(filterState.filter);
   const canDragSort =
@@ -426,6 +457,10 @@ export function useWorkbenchController(
     plugin,
     snapshot,
     ...store,
+    viewMode,
+    cycleViewMode,
+    currentFirst,
+    setCurrentFirst,
     ...filterState,
     subTab,
     setSubTab,

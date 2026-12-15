@@ -1595,17 +1595,16 @@ describe("@mote/ai-workbench", () => {
     expect(dryBanner.textContent).toContain("静默同步凭据不弹窗");
     expect(dryBanner.textContent).not.toContain("secret-bob@demo.test");
 
-    // 展开高级护栏（OperationTrace 持久化）并设置 60s 冷却
+    // 展开高级护栏（OperationTrace 按平台持久化）并设置 60s 冷却
     fireEvent.click(screen.getByTestId("guard-advanced-toggle"));
-    expect(traceStore.get("ai.automation_advanced_open")).toBe("true");
+    expect(traceStore.get("ai.automation_advanced_open_demo")).toBe("true");
     fireEvent.click(await screen.findByTestId("guard-cooldown-60"));
 
-    // 「切号后任务自动续跑」默认开启且直接展开配置项；验证关闭 0px 收起后再重新开启并配置无损交接模式 + 5 次熔断上限
-    expect(screen.getByRole("switch", { name: "开启切号后任务自动续跑" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByTestId("autoswitch-task-resume-options")).toBeTruthy();
-    fireEvent.click(screen.getByRole("switch", { name: "开启切号后任务自动续跑" }));
+    // 「切号后任务自动续跑」默认关闭（0px 收起）；开启后展开配置项并配置无损交接模式 + 5 次熔断上限
+    expect(screen.getByRole("switch", { name: "开启切号后任务自动续跑" }).getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByTestId("autoswitch-task-resume-options")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "开启切号后任务自动续跑" }));
+    expect(await screen.findByTestId("autoswitch-task-resume-options")).toBeTruthy();
     fireEvent.click(await screen.findByTestId("resume-mode-handoff_only"));
     fireEvent.click(await screen.findByTestId("resume-max-relays-5"));
     await waitFor(() => {
@@ -1619,6 +1618,24 @@ describe("@mote/ai-workbench", () => {
               autoResumeEnabled: true,
               autoResumeMode: "handoff_only",
               autoResumeMaxRelays: 5,
+            }),
+          }),
+        }),
+      );
+    });
+
+    // 「排障日志收集」默认关闭，开启后持久化 debugLogEnabled=true 并展示日志路径条
+    const debugSwitch = screen.getByRole("switch", { name: "开启自动切号排障日志收集" });
+    expect(debugSwitch.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(debugSwitch);
+    await waitFor(() => {
+      expect(backend.call).toHaveBeenCalledWith(
+        "ai.updatePlatformSettings",
+        expect.objectContaining({
+          platform: "demo",
+          settings: expect.objectContaining({
+            autoSwitch: expect.objectContaining({
+              debugLogEnabled: true,
             }),
           }),
         }),
@@ -2257,7 +2274,7 @@ describe("@mote/ai-workbench", () => {
       accounts,
       summary: { ...MOCK_SNAP.summary, total: accounts.length, healthy: accounts.length },
     };
-    const traceBag: Record<string, string> = { "ai.view_mode": "list" };
+    const traceBag: Record<string, string> = { "ai.view_mode_demo": "list" };
     const traceMgr = {
       get: (k: string) => traceBag[k] ?? "",
       set: (k: string, v: string) => {
@@ -2562,7 +2579,7 @@ describe("@mote/ai-workbench", () => {
       projection: { ...MOCK_ACC.projection, id: "acc-2", title: "Bob", searchHaystack: "bob@demo.test" },
     };
     const traceManager = {
-      get: (key: string) => key === "ai.view_mode" ? "list" : "",
+      get: (key: string) => key === "ai.view_mode_demo" ? "list" : "",
       set: vi.fn(),
       subscribe: () => () => {},
     } as unknown as OperationTraceManager;
@@ -3190,5 +3207,86 @@ describe("@mote/ai-workbench", () => {
     });
     expect(backendCall.mock.calls.filter(([m]) => m === "ai.startOAuth")).toHaveLength(1);
     expect(backendCall).not.toHaveBeenCalledWith("host.openExternal", expect.anything());
+  });
+
+  it("renders storm backoff banner with reset button, last-event strip, and debug log pathbar", async () => {
+    const { AutomationPanel } = await import("../panels/automation/AutomationPanel");
+    const stormSnap: PlatformSnapshot = {
+      ...MOCK_SNAP,
+      platformSettings: {
+        autoSwitch: {
+          autoSwitchEnabled: true,
+          threshold: 15,
+          executionMode: "turn_boundary",
+          debugLogEnabled: true,
+        },
+      },
+      autoSwitchView: {
+        enabled: true,
+        state: "storm_cooldown",
+        detectionMode: "realtime_watcher",
+        executionMode: "turn_boundary",
+        selectionStrategy: "fefo",
+        cooldownRemainingSec: 600,
+        stormActive: true,
+        stormLevel: 1,
+        stormReason: "10 分钟内已连续自动重启 2 次，触发指数退避熔断",
+        debugLogEnabled: true,
+        debugLogPath: "C:\\Mote\\logs\\ai-autoswitch-debug.jsonl",
+        lastEvent: {
+          kind: "verify_failed",
+          reason: "切前候选验活未通过",
+          detail: "候选账号余量不足，已隔离并顺位下一候选",
+          targetTitle: "backup@demo.test",
+          atMs: Date.now(),
+        },
+        candidates: [],
+      },
+    };
+    const backendCall = vi.fn(async (method: string) => {
+      if (method === "ai.resetAutoSwitchGuard") {
+        return {
+          ...stormSnap,
+          autoSwitchView: { ...stormSnap.autoSwitchView!, state: "monitoring", stormActive: false, cooldownRemainingSec: 0 },
+        };
+      }
+      if (method === "host.openPath" || method === "host.writeClipboard") return { ok: true };
+      return stormSnap;
+    });
+    const backend = {
+      call: backendCall,
+      subscribe: vi.fn(() => () => {}),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: fakeTraceManager }}>
+        <AIRuntimeProvider>
+          <AutomationPanel platform="demo" snapshot={stormSnap} />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    expect(screen.getByTestId("guard-storm-banner").textContent).toContain("第 1 档");
+    expect(screen.getByTestId("guard-last-event-strip").textContent).toContain("验活跳过");
+    expect(screen.getByTestId("guard-debug-log-pathbar").textContent).toContain("ai-autoswitch-debug.jsonl");
+
+    fireEvent.click(screen.getByTestId("guard-open-debug-log-dir-btn"));
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith("host.openPath", { path: "C:\\Mote\\logs" });
+    });
+
+    fireEvent.click(screen.getByTestId("guard-copy-debug-log-btn"));
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith("host.writeClipboard", {
+        text: "C:\\Mote\\logs\\ai-autoswitch-debug.jsonl",
+      });
+    });
+
+    fireEvent.click(screen.getByTestId("guard-reset-storm-btn"));
+    await waitFor(() => {
+      expect(backendCall).toHaveBeenCalledWith("ai.resetAutoSwitchGuard", { platform: "demo" });
+    });
   });
 });

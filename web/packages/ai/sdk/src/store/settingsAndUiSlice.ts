@@ -14,6 +14,7 @@ type SettingsAndUiKeys =
   | "togglePrivacyMode"
   | "updatePlatformSettings"
   | "dryRunAutoSwitch"
+  | "resetAutoSwitchGuard"
   | "setAccountProxy"
   | "setAccountFingerprint"
   | "setViewMode"
@@ -72,6 +73,11 @@ function createPlatformSettingsActions(backend: BackendClient, set: AISetState, 
       return await backend.call("ai.dryRunAutoSwitch", { platform: platform.trim().toLowerCase() });
     }) satisfies AIStoreState["dryRunAutoSwitch"],
 
+    resetAutoSwitchGuard: (async (platform) => {
+      const res = await backend.call("ai.resetAutoSwitchGuard", { platform: platform.trim().toLowerCase() });
+      return applyPlatformSnapshot(set, res);
+    }) satisfies AIStoreState["resetAutoSwitchGuard"],
+
     setAccountProxy: (async (platform, accountId, binding) => {
       const res = await backend.call("ai.setAccountProxy", {
         platform: platform.trim().toLowerCase(),
@@ -94,19 +100,26 @@ function createPlatformSettingsActions(backend: BackendClient, set: AISetState, 
 
 function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
   return {
-    setViewMode: ((mode) => {
-      set({ viewMode: mode });
+    setViewMode: ((platform, mode) => {
+      const key = platform.trim().toLowerCase();
+      if (!key) return;
+      set((s) => ({ viewModes: { ...s.viewModes, [key]: mode } }));
     }) satisfies AIStoreState["setViewMode"],
 
-    cycleViewMode: (() => {
-      const cur = get().viewMode;
+    cycleViewMode: ((platform) => {
+      const key = platform.trim().toLowerCase();
+      const cur = get().viewModes[key] ?? "grid";
       const next: AIViewMode = cur === "grid" ? "compact" : cur === "compact" ? "list" : "grid";
-      set({ viewMode: next });
+      if (key) {
+        set((s) => ({ viewModes: { ...s.viewModes, [key]: next } }));
+      }
       return next;
     }) satisfies AIStoreState["cycleViewMode"],
 
-    setCurrentFirst: ((enabled) => {
-      set({ currentFirst: enabled });
+    setCurrentFirst: ((platform, enabled) => {
+      const key = platform.trim().toLowerCase();
+      if (!key) return;
+      set((s) => ({ currentFirstByPlatform: { ...s.currentFirstByPlatform, [key]: enabled } }));
     }) satisfies AIStoreState["setCurrentFirst"],
 
     setPlatformSubTab: ((platform, tab) => {
@@ -136,9 +149,10 @@ function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
       const key = platform.trim().toLowerCase();
       const st = get();
       const cur = st.tabFilters[key] ?? DefaultAccountTabFilterState;
-      const { nextFilter, nextCurrentFirst } = applyConfigPresetSelection(cur, presetId, st.currentFirst);
+      const curFirst = st.currentFirstByPlatform[key] ?? true;
+      const { nextFilter, nextCurrentFirst } = applyConfigPresetSelection(cur, presetId, curFirst);
       set((s) => ({
-        currentFirst: nextCurrentFirst,
+        currentFirstByPlatform: { ...s.currentFirstByPlatform, [key]: nextCurrentFirst },
         tabFilters: { ...s.tabFilters, [key]: nextFilter },
       }));
       return nextFilter;
@@ -148,7 +162,8 @@ function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
       const key = platform.trim().toLowerCase();
       const st = get();
       const cur = st.tabFilters[key] ?? DefaultAccountTabFilterState;
-      const next = buildSavedConfigPreset(cur, st.currentFirst, name, overwriteId);
+      const curFirst = st.currentFirstByPlatform[key] ?? true;
+      const next = buildSavedConfigPreset(cur, curFirst, name, overwriteId);
       set((s) => ({ tabFilters: { ...s.tabFilters, [key]: next } }));
       return next;
     }) satisfies AIStoreState["saveConfigPreset"],

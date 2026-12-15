@@ -7,15 +7,16 @@ import (
 	"strings"
 	"time"
 
+	"mote/backend/internal/ai/automation/safety"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/platform/fswatch"
 )
 
 const (
-	watchDebounceDuration   = 120 * time.Millisecond
-	watchResyncInterval     = 60 * time.Second
-	turnInProgressLeaseMs   = 15_000
-	signalBurstDedupMs      = 2_500
+	watchDebounceDuration  = 120 * time.Millisecond
+	watchResyncInterval    = 60 * time.Second
+	turnInProgressLeaseMs  = 15_000
+	signalVerifyCooldownMs = 15_000
 )
 
 // runLocalActivityWatcherLoop 启动 OS 内核级文件监听（Windows ReadDirectoryChangesW / Linux inotify / macOS kqueue），
@@ -70,6 +71,9 @@ func (c *Coordinator) syncWatchTargets(fw *fswatch.FileWatcher) {
 	activeByPlat := make(map[string]bool)
 
 	for _, plug := range c.host.AllPlugins() {
+		if plug.Descriptor().AutoSwitchUnsupported {
+			continue
+		}
 		watcherCap := spi.ResolveCapabilities(plug).LiveQuota.ActivityWatch
 		ok := watcherCap != nil
 		if !ok {
@@ -208,15 +212,20 @@ func (c *Coordinator) handleWatchedFilesChanged(paths []string) {
 	}
 }
 
-// HandleLocalActivitySignal 统一消化平台增量信号（供内核监听与单测直接复用）：
-// 1. 回合完成 -> 立即放行挂起的回合边界切号；
-// 2. 命中本地 429 / 401 -> 绕过冷却与等待直接抢占切号；
-// 3. 有新用量 -> 毫秒级重算实时配额并推进黄区预热 / 红区零 RTT 直切。
+// HandleLocalActivitySignal 统一消化平台增量信号（远端核验为唯一切号依据）：
+// 1. AutoSwitchUnsupported 平台（如高风控平台）严格忽略一切自动切号/远端核验信号；
+// 2. 回合完成 -> 放行挂起的回合边界切号并重新做远端权威评估；
+// 3. 命中本地 429 / 401 -> 绝不盲切，仅按 15s 防抖触发一次活跃号远端核验刷新，由远端结果决定是否切号；
+// 4. 有新用量 -> 纯本地增量推算，触阈时仅发起受风控保护的远端核验。
 func (c *Coordinator) HandleLocalActivitySignal(ctx context.Context, plug spi.PlatformPlugin, sig spi.LocalActivitySignal) {
 	if c == nil || plug == nil {
 		return
 	}
-	plat := plug.Descriptor().ID
+	desc := plug.Descriptor()
+	if desc.AutoSwitchUnsupported {
+		return
+	}
+	plat := desc.ID
 	nowMs := sig.ObservedAtMs
 	if nowMs <= 0 {
 		nowMs = time.Now().UnixMilli()
@@ -225,12 +234,12 @@ func (c *Coordinator) HandleLocalActivitySignal(ctx context.Context, plug spi.Pl
 
 	if sig.AuthErrorHit {
 		msg := spi.NonEmptyOr(strings.TrimSpace(sig.AuthErrorMsg), "鉴权失败")
-		c.TriggerSignalAutoSwitch(ctx, plat, "本机捕获鉴权失效信号: "+msg, true, true)
+		c.triggerSignalRemoteVerify(ctx, plat, "本机捕获鉴权失效线索: "+msg, nowMs)
 		return
 	}
 	if sig.RateLimitHit {
-		msg := spi.NonEmptyOr(strings.TrimSpace(sig.RateLimitMsg), "429 限流")
-		c.TriggerSignalAutoSwitch(ctx, plat, "本机捕获限流/配额耗尽信号: "+msg, true, false)
+		msg := spi.NonEmptyOr(strings.TrimSpace(sig.RateLimitMsg), "限流")
+		c.triggerSignalRemoteVerify(ctx, plat, "本机捕获限流线索: "+msg, nowMs)
 		return
 	}
 	if sig.TurnCompleted {
@@ -250,4 +259,34 @@ func (c *Coordinator) HandleLocalActivitySignal(ctx context.Context, plug spi.Pl
 			}
 		}
 	}
+}
+
+func (c *Coordinator) triggerSignalRemoteVerify(ctx context.Context, plat, reason string, nowMs int64) {
+	if c == nil || c.host == nil || c.repo == nil {
+		return
+	}
+	enabled, _ := extractAutoSwitchGuardSpec(c.repo.GetPlatformSettings(ctx, plat))
+	if !enabled {
+		return
+	}
+	c.signalVerifyMu.Lock()
+	if last := c.signalVerifyLast[plat]; last > 0 && nowMs-last < signalVerifyCooldownMs {
+		c.signalVerifyMu.Unlock()
+		return
+	}
+	c.signalVerifyLast[plat] = nowMs
+	c.signalVerifyMu.Unlock()
+
+	activeID := c.repo.GetActiveAccountID(ctx, plat)
+	if activeID == "" {
+		return
+	}
+	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
+		Event: "signal_verify", ActiveID: activeID, Reason: reason,
+		Detail: "本地线索触发远端实时核验（不跳过远端确认直接切号）",
+	})
+	vCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	_ = c.host.RefreshAccount(spi.WithAutoVerifyRefresh(spi.WithQuotaOnlyRefresh(vCtx)), plat, activeID, false)
+	c.EvaluateAutoGuard(ctx, plat)
 }

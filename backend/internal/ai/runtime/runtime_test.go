@@ -624,3 +624,69 @@ func TestCommitImportRefreshesOnlyImportedAccounts(t *testing.T) {
 		t.Fatalf("expected exactly [imp_only_1] refreshed, got %v", refreshedIDs)
 	}
 }
+
+func TestUpdatePlatformQuotaStrategyCurrencyBroadcastsAndIsolates(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(dir)
+	if err != nil {
+		t.Fatalf("OpenSecretVault: %v", err)
+	}
+	var mu sync.Mutex
+	var usageBroadcasts []string
+	onBroadcast := func(topic string, payload any) {
+		if topic != "ai.usageUpdated" {
+			return
+		}
+		if m, ok := payload.(map[string]any); ok {
+			if p, ok := m["platform"].(string); ok {
+				mu.Lock()
+				usageBroadcasts = append(usageBroadcasts, p)
+				mu.Unlock()
+			}
+		}
+	}
+	pAlpha := &fakePlugin{id: "alpha", order: 1}
+	pBeta := &fakePlugin{id: "beta", order: 2}
+	rt, err := NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir, BackupsDir: filepath.Join(dir, "backups")}, nil, vault, nil, onBroadcast, pAlpha, pBeta)
+	if err != nil {
+		t.Fatalf("NewRuntimeWithHome: %v", err)
+	}
+	defer rt.Close()
+
+	ctx := context.Background()
+	gs, err := rt.handleUpdatePlatformQuotaStrategy(ctx, updateQuotaStrategyReq{
+		Platform:        "alpha",
+		DisplayCurrency: "CNY",
+	})
+	if err != nil {
+		t.Fatalf("handleUpdatePlatformQuotaStrategy currency failed: %v", err)
+	}
+	if gs.PlatformStrategies["alpha"].DisplayCurrency != "CNY" {
+		t.Fatalf("expected alpha displayCurrency CNY, got %+v", gs.PlatformStrategies["alpha"])
+	}
+	if gs.PlatformStrategies["beta"].DisplayCurrency != "" {
+		t.Fatalf("expected beta displayCurrency unaffected, got %+v", gs.PlatformStrategies["beta"])
+	}
+
+	// 保存刷新策略 Entry 且未显式传 DisplayCurrency 时，必须保留既有币种覆写
+	gs2, err := rt.handleUpdatePlatformQuotaStrategy(ctx, updateQuotaStrategyReq{
+		Platform: "alpha",
+		Entry: &spi.PlatformQuotaStrategyEntry{
+			Strategy:    spi.QuotaRefreshStrategySettings{Mode: "manual_only"},
+			PricingMode: "promo",
+		},
+	})
+	if err != nil {
+		t.Fatalf("handleUpdatePlatformQuotaStrategy entry failed: %v", err)
+	}
+	if gs2.PlatformStrategies["alpha"].DisplayCurrency != "CNY" || gs2.PlatformStrategies["alpha"].PricingMode != "promo" {
+		t.Fatalf("expected alpha DisplayCurrency preserved as CNY with promo pricing, got %+v", gs2.PlatformStrategies["alpha"])
+	}
+
+	mu.Lock()
+	gotBroadcasts := append([]string(nil), usageBroadcasts...)
+	mu.Unlock()
+	if len(gotBroadcasts) < 2 || gotBroadcasts[0] != "alpha" {
+		t.Fatalf("expected ai.usageUpdated broadcast for alpha on currency switch, got %v", gotBroadcasts)
+	}
+}

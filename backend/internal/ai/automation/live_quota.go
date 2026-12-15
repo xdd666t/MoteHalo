@@ -98,27 +98,25 @@ func (c *Coordinator) processLiveQuotaForPlatformScoped(ctx context.Context, plu
 		return platChanged
 	}
 	activeProj := plug.ProjectAccount(*activeAcc, nowMs)
-	if broken, _ := spi.IsActiveAccountBroken(*activeAcc, activeProj); broken {
-		c.EvaluateAutoGuard(ctx, plat)
-		return platChanged
+	if !desc.AutoSwitchUnsupported {
+		if broken, _ := spi.IsActiveAccountBroken(*activeAcc, activeProj); broken {
+			c.EvaluateAutoGuard(ctx, plat)
+			return platChanged
+		}
 	}
 	if !activeProj.CanRefresh {
 		return platChanged
 	}
 
 	var dec liveVerifyDecision
-	if liveEnabled {
-		handled, preDec := c.handlePreGuardDirectSwitch(ctx, plug, desc, strat, plat, activeID, accs, *activeAcc, autoEnabled, nowTime, nowMs)
-		if handled {
-			return platChanged
-		}
-		dec = preDec
+	if liveEnabled && !desc.AutoSwitchUnsupported {
+		dec = c.handlePreGuardVerifyHint(ctx, plug, desc, strat, plat, activeID, accs, *activeAcc, nowTime, nowMs)
 	}
-	dec = c.fillFallbackLiveVerifyDecision(ctx, plug, lq, strat, plat, *activeAcc, liveEnabled, autoEnabled, nowMs, dec)
+	dec = c.fillFallbackLiveVerifyDecision(ctx, plug, lq, desc, strat, plat, *activeAcc, liveEnabled, autoEnabled, nowMs, dec)
 	if !dec.shouldRefresh {
 		return platChanged
 	}
-	c.executeLiveVerifyRefresh(ctx, strat, plat, *activeAcc, autoEnabled, nowTime, nowMs, dec)
+	c.executeLiveVerifyRefresh(ctx, desc, strat, plat, *activeAcc, autoEnabled, nowTime, nowMs, dec)
 	return platChanged
 }
 
@@ -187,7 +185,7 @@ func (c *Coordinator) projectOrClearAccountLiveQuota(
 	return a, true
 }
 
-func (c *Coordinator) handlePreGuardDirectSwitch(
+func (c *Coordinator) handlePreGuardVerifyHint(
 	ctx context.Context,
 	plug spi.PlatformPlugin,
 	desc spi.PlatformDescriptor,
@@ -195,38 +193,26 @@ func (c *Coordinator) handlePreGuardDirectSwitch(
 	plat, activeID string,
 	accs []spi.StoredAccount,
 	activeAcc spi.StoredAccount,
-	autoEnabled bool,
 	nowTime time.Time,
 	nowMs int64,
-) (bool, liveVerifyDecision) {
+) liveVerifyDecision {
 	sigCap := spi.ResolveCapabilities(plug).LiveQuota.PreGuard
 	if sigCap == nil {
-		return false, liveVerifyDecision{}
+		return liveVerifyDecision{}
 	}
 	pre := sigCap.InspectPreGuardState(ctx, activeAcc, nowMs)
 	if pre.InYellowBand && allowsAutomaticRefresh(strat, desc, nowTime) {
 		c.prewarmLiveCandidates(ctx, plug, plat, activeID, accs, nowMs)
 	}
-	if pre.HighConfidenceDirect {
-		c.executeHighConfidenceDirectSwitch(ctx, strat, plat, activeAcc, pre, autoEnabled, nowTime, nowMs)
-		return true, liveVerifyDecision{}
-	}
-	if pre.Urgent {
-		if _, _, waiting := c.getPendingTurnSwitch(plat); waiting {
-			c.clearPendingTurnSwitch(plat)
-			c.TriggerSignalAutoSwitch(ctx, plat, spi.NonEmptyOr(pre.Reason, "余量逼近耗尽")+"（紧急提前抢切）", true, false)
-			return true, liveVerifyDecision{}
-		}
-	}
 	if pre.Needed && strat.LowQuotaPreGuardVerify {
-		return false, liveVerifyDecision{
+		return liveVerifyDecision{
 			shouldRefresh:       true,
 			needsVerifyCooldown: true,
 			urgentVerify:        pre.Urgent,
 			triggerReason:       spi.NonEmptyOr(pre.Reason, "low_quota_preguard"),
 		}
 	}
-	return false, liveVerifyDecision{}
+	return liveVerifyDecision{}
 }
 
 func (c *Coordinator) prewarmLiveCandidates(ctx context.Context, plug spi.PlatformPlugin, plat, activeID string, accs []spi.StoredAccount, nowMs int64) {
@@ -241,32 +227,11 @@ func (c *Coordinator) prewarmLiveCandidates(ctx context.Context, plug spi.Platfo
 	c.TriggerStandbyPrewarm(plat, cids, c.loadGuardTunables(ctx, plat).FailQuarantineMinutes)
 }
 
-func (c *Coordinator) executeHighConfidenceDirectSwitch(
-	ctx context.Context,
-	strat spi.QuotaRefreshStrategySettings,
-	plat string,
-	activeAcc spi.StoredAccount,
-	pre spi.PreGuardCheckResult,
-	autoEnabled bool,
-	nowTime time.Time,
-	nowMs int64,
-) {
-	oldActiveID := activeAcc.ID
-	c.liveLog.LogDecision(strat.LocalCalcDebugLog, "direct_switch", plat, oldActiveID, spi.NonEmptyOr(activeAcc.Identity, activeAcc.DisplayName), pre.Reason, 0, 0, 0, nowMs)
-	c.TriggerSignalAutoSwitch(ctx, plat, pre.Reason+"（高置信实时直切）", pre.Urgent, false)
-	if c.repo.GetActiveAccountID(ctx, plat) != oldActiveID && autoEnabled && !spi.IsTimeInQuietHours(strat, nowTime) {
-		c.spawn(func() {
-			rCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			_ = c.host.RefreshAccount(spi.WithAutoVerifyRefresh(rCtx), plat, oldActiveID, false)
-		})
-	}
-}
-
 func (c *Coordinator) fillFallbackLiveVerifyDecision(
 	ctx context.Context,
 	plug spi.PlatformPlugin,
 	lq spi.LiveQuotaCapable,
+	desc spi.PlatformDescriptor,
 	strat spi.QuotaRefreshStrategySettings,
 	plat string,
 	activeAcc spi.StoredAccount,
@@ -302,7 +267,7 @@ func (c *Coordinator) fillFallbackLiveVerifyDecision(
 			}
 		}
 	}
-	if liveEnabled && strat.LowQuotaPreGuardVerify {
+	if liveEnabled && !desc.AutoSwitchUnsupported && strat.LowQuotaPreGuardVerify {
 		if reason, needed := vc.NeedsLowQuotaPreGuardVerify(ctx, activeAcc, nowMs); needed {
 			return liveVerifyDecision{
 				shouldRefresh:       true,
@@ -316,6 +281,7 @@ func (c *Coordinator) fillFallbackLiveVerifyDecision(
 
 func (c *Coordinator) executeLiveVerifyRefresh(
 	ctx context.Context,
+	desc spi.PlatformDescriptor,
 	strat spi.QuotaRefreshStrategySettings,
 	plat string,
 	activeAcc spi.StoredAccount,
@@ -356,7 +322,9 @@ func (c *Coordinator) executeLiveVerifyRefresh(
 	if refErr := c.host.RefreshAccount(refreshCtx, plat, activeAcc.ID, false); refErr == nil && dec.resetDueKey != "" {
 		c.markResetTriggered(dec.resetDueKey, dec.resetDueAt)
 	}
-	c.EvaluateAutoGuard(ctx, plat)
+	if !desc.AutoSwitchUnsupported {
+		c.EvaluateAutoGuard(ctx, plat)
+	}
 }
 
 // RecomputeLiveQuota 同步重算全平台本地实时配额推算（纯本地零网络；关闭推算时回退为远端权威锚点）。

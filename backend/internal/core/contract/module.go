@@ -31,11 +31,12 @@ type TraceMigrationFunc func(raw map[string]string, target map[string]string)
 
 // TraceNamespace 描述单个模块拥有的轻量现场记忆键表及其迁移器。
 type TraceNamespace struct {
-	Prefix          string
-	Defaults        map[string]string
-	DynamicPrefixes []string
-	NonPortableKeys []string
-	Migrate         TraceMigrationFunc
+	Prefix              string
+	Defaults            map[string]string
+	DynamicPrefixes     []string
+	NonPortableKeys     []string
+	NonPortablePrefixes []string
+	Migrate             TraceMigrationFunc
 }
 
 // RPCRegistrar 由 app/desktopipc.Server 实现，供各 feature 自治注册自身 RPC、二进制 HTTP 与 CORS 头，

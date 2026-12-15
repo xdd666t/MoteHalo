@@ -398,8 +398,17 @@ func RawMatchesAccount(raw []byte, acc spi.StoredAccount, pl Payload, creds Cred
 	}
 	ident := ExtractIdentity(af.Tokens.IDToken, af.Tokens.AccessToken)
 	localAccID := spi.NonEmptyOr(strings.TrimSpace(af.Tokens.AccountID), ident.AccountID)
-	if pl.AccountID != "" && localAccID != "" && strings.EqualFold(pl.AccountID, localAccID) {
+	if pl.AccountID != "" && localAccID != "" {
+		if !strings.EqualFold(pl.AccountID, localAccID) {
+			return false
+		}
+		if pl.OrganizationID != "" && ident.OrganizationID != "" && !strings.EqualFold(pl.OrganizationID, ident.OrganizationID) {
+			return false
+		}
 		return true
+	}
+	if pl.OrganizationID != "" && ident.OrganizationID != "" && !strings.EqualFold(pl.OrganizationID, ident.OrganizationID) {
+		return false
 	}
 	return acc.Identity != "" && ident.Email != "" && strings.EqualFold(acc.Identity, ident.Email)
 }

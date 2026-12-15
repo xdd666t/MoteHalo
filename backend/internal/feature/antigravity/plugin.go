@@ -51,7 +51,6 @@ var (
 	_ spi.RefreshPacingCapable      = (*Plugin)(nil)
 	_ spi.UsageCycleCapable         = (*Plugin)(nil)
 	_ spi.UsageModelGroupCapable    = (*Plugin)(nil)
-	_ spi.LocalActivityWatchCapable = (*Plugin)(nil)
 	_ spi.TransferCapable           = (*Plugin)(nil)
 	_ spi.SettingsCapable           = (*Plugin)(nil)
 	_ spi.CustomRPCCapable          = (*Plugin)(nil)

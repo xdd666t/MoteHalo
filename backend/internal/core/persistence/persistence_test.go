@@ -362,10 +362,11 @@ func TestStorePortableSnapshotAndReplacePortableTrace(t *testing.T) {
 	defer store.Close()
 
 	if err = store.RegisterTraceNamespace(contract.TraceNamespace{
-		Prefix:          "demo",
-		Defaults:        map[string]string{"demo.tab": "a", "demo.last_path": ""},
-		DynamicPrefixes: []string{"demo.filter_"},
-		NonPortableKeys: []string{"demo.last_path"},
+		Prefix:              "demo",
+		Defaults:            map[string]string{"demo.tab": "a", "demo.last_path": ""},
+		DynamicPrefixes:     []string{"demo.filter_", "demo.workdir_"},
+		NonPortableKeys:     []string{"demo.last_path"},
+		NonPortablePrefixes: []string{"demo.workdir_"},
 	}); err != nil {
 		t.Fatalf("RegisterTraceNamespace failed: %v", err)
 	}
@@ -373,6 +374,7 @@ func TestStorePortableSnapshotAndReplacePortableTrace(t *testing.T) {
 	_, err = store.WriteTraceBatch(context.Background(), map[string]string{
 		"shell.last_file_dir": `D:\LocalOnly`,
 		"demo.last_path":      `C:\LocalFile.txt`,
+		"demo.workdir_alpha":  `D:\AlphaRepo`,
 		"demo.tab":            "b",
 		"demo.filter_old":     "stale",
 	}, 1000)
@@ -387,20 +389,24 @@ func TestStorePortableSnapshotAndReplacePortableTrace(t *testing.T) {
 	if _, leaked := portable["demo.last_path"]; leaked {
 		t.Fatal("module non-portable path leaked into PortableTraceSnapshot")
 	}
+	if _, leaked := portable["demo.workdir_alpha"]; leaked {
+		t.Fatal("module non-portable prefix path leaked into PortableTraceSnapshot")
+	}
 	if portable["demo.tab"] != "b" || portable["demo.filter_old"] != "stale" {
 		t.Fatalf("expected portable keys preserved, got %#v", portable)
 	}
 
-	// ReplacePortableTrace 应保留本机非便携键、复位未包含的静态键、清除旧动态键并写入新便携键
+	// ReplacePortableTrace 应保留本机非便携键与非便携动态前缀、复位未包含的静态键、清除旧动态键并写入新便携键
 	replaced, err := store.ReplacePortableTrace(context.Background(), map[string]string{
 		"shell.last_file_dir": `Z:\Foreign`,
 		"demo.last_path":      `Z:\Foreign.txt`,
+		"demo.workdir_alpha":  `Z:\ForeignAlpha`,
 		"demo.filter_new":     "fresh",
 	}, 2000)
 	if err != nil {
 		t.Fatalf("ReplacePortableTrace failed: %v", err)
 	}
-	if replaced["shell.last_file_dir"] != `D:\LocalOnly` || replaced["demo.last_path"] != `C:\LocalFile.txt` {
+	if replaced["shell.last_file_dir"] != `D:\LocalOnly` || replaced["demo.last_path"] != `C:\LocalFile.txt` || replaced["demo.workdir_alpha"] != `D:\AlphaRepo` {
 		t.Fatalf("non-portable local paths must be preserved during replace, got %#v", replaced)
 	}
 	if replaced["demo.tab"] != "a" {

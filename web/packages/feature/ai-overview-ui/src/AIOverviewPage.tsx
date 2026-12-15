@@ -33,7 +33,7 @@ const AIOverviewPageContent: React.FC = () => {
   const refreshingAll = useAIStore((s) => s.refreshingAll);
   const reconciling = useAIStore((s) => s.reconciling);
   const batchBusy = useAIStore((s) => s.batchBusy);
-  const currentFirst = useAIStore((s) => s.currentFirst);
+  const currentFirstByPlatform = useAIStore((s) => s.currentFirstByPlatform);
   const tabFilters = useAIStore((s) => s.tabFilters);
   const busySwitchKey = useAIStore((s) => s.busySwitchKey);
   const busyCheckinId = useAIStore((s) => s.busyCheckinId);
@@ -98,8 +98,8 @@ const AIOverviewPageContent: React.FC = () => {
 
   const searchRows = useMemo(() => {
     if (!overview || !isSearching) return [];
-    return buildOverviewSearchRows(overview, searchQuery, groupNameById, privacy, currentFirst);
-  }, [overview, isSearching, searchQuery, groupNameById, privacy, currentFirst]);
+    return buildOverviewSearchRows(overview, searchQuery, groupNameById, privacy, currentFirstByPlatform);
+  }, [overview, isSearching, searchQuery, groupNameById, privacy, currentFirstByPlatform]);
 
   const navigateToPlatform = (platform: string) => {
     nav?.navigate(platform);
@@ -188,7 +188,7 @@ const AIOverviewPageContent: React.FC = () => {
             const views = overview.platforms.map((card) =>
               resolvePlatformQuickView(card, {
                 tabFilter: tabFilters[card.descriptor.id],
-                currentFirst,
+                currentFirst: currentFirstByPlatform[card.descriptor.id] ?? true,
                 privacyMode: privacy,
               }),
             );
@@ -236,7 +236,7 @@ const AIOverviewPageContent: React.FC = () => {
               const visibleKeys = card
                 ? resolvePlatformQuickView(card, {
                     tabFilter: tabFilters[p],
-                    currentFirst,
+                    currentFirst: currentFirstByPlatform[p] ?? true,
                     privacyMode: privacy,
                   }).visibleKeys
                 : undefined;

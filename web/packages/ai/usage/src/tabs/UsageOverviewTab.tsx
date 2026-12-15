@@ -35,6 +35,7 @@ export interface UsageOverviewTabProps {
   readonly platformLabel?: string;
   readonly periodPresetLabel?: string;
   readonly hasErrorEvents?: boolean;
+  readonly hasLatencyMetrics?: boolean;
   readonly recoveryScanning?: boolean;
   readonly onChangePreset: (preset: UsageDatePreset) => void;
   readonly onChangeAccount: (email: string) => void;
@@ -101,6 +102,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   platformLabel = "",
   periodPresetLabel = "当前配额周期用量",
   hasErrorEvents = true,
+  hasLatencyMetrics = true,
   recoveryScanning = false,
   onChangePreset,
   onChangeAccount,
@@ -466,6 +468,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
         models={activeModels}
         currency={currency}
         fxRate={fxRate}
+        hasLatencyMetrics={hasLatencyMetrics}
         onDrillDown={onDrillDown}
       />
     </div>

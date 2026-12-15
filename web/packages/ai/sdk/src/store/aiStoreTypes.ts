@@ -66,8 +66,8 @@ export interface AIStoreState {
   readonly progress: ProgressEvent | null;
   /** 签到独立通道：批量签到进度，与主通道互不覆盖，由浮层置于主通道上方 */
   readonly checkinProgress: ProgressEvent | null;
-  readonly viewMode: AIViewMode;
-  readonly currentFirst: boolean;
+  readonly viewModes: Readonly<Record<string, AIViewMode>>;
+  readonly currentFirstByPlatform: Readonly<Record<string, boolean>>;
   readonly platformSubTabs: Readonly<Record<string, PlatformSubTab>>;
   readonly tabFilters: Readonly<Record<string, AccountTabFilterState>>;
   readonly selectedIds: Readonly<Record<string, readonly string[]>>;
@@ -144,12 +144,15 @@ export interface AIStoreState {
   readonly deleteTag: (platform: string, id: string) => Promise<PlatformSnapshot>;
   readonly updatePlatformQuotaStrategy: (
     platform: string,
-    update: { readonly entry: import("../types").PlatformQuotaStrategyEntry } | { readonly pricingMode: "standard" | "promo" },
+    update:
+      | { readonly entry: import("../types").PlatformQuotaStrategyEntry; readonly displayCurrency?: string }
+      | { readonly pricingMode?: "standard" | "promo"; readonly displayCurrency?: string },
   ) => Promise<GlobalAISettings>;
   readonly updateGlobalSettings: (next: GlobalAISettings) => Promise<GlobalAISettings>;
   readonly togglePrivacyMode: () => Promise<boolean>;
   readonly updatePlatformSettings: (platform: string, settings: Record<string, unknown>) => Promise<PlatformSnapshot>;
   readonly dryRunAutoSwitch: (platform: string) => Promise<AutoSwitchDryRunResult>;
+  readonly resetAutoSwitchGuard: (platform: string) => Promise<PlatformSnapshot>;
   readonly setAccountProxy: (
     platform: string,
     accountId: string,
@@ -162,9 +165,9 @@ export interface AIStoreState {
   ) => Promise<PlatformSnapshot>;
 
   // Local UI state
-  readonly setViewMode: (mode: AIViewMode) => void;
-  readonly cycleViewMode: () => AIViewMode;
-  readonly setCurrentFirst: (enabled: boolean) => void;
+  readonly setViewMode: (platform: string, mode: AIViewMode) => void;
+  readonly cycleViewMode: (platform: string) => AIViewMode;
+  readonly setCurrentFirst: (platform: string, enabled: boolean) => void;
   readonly setPlatformSubTab: (platform: string, tab: PlatformSubTab) => void;
   readonly setTabFilter: (platform: string, filter: AccountTabFilterState) => void;
   readonly resetTabFilter: (platform: string) => void;

@@ -34,12 +34,11 @@ type HostPort interface {
 
 // guardEngineState 封装自动切号守卫、风暴冷却、预热缓存、Turn 边界延迟切号与中断任务续跑子域状态。
 type guardEngineState struct {
-	autoGuardMu      sync.Mutex
-	autoSwitchLast   map[string]int64
-	autoFailUntil    map[string]int64
-	autoDepartUntil  map[string]int64
-	autoRestartTimes map[string][]int64
-	autoStormUntil   map[string]int64
+	guard     *safety.GuardTracker
+	switchLog *safety.AutoSwitchDebugLogger
+
+	signalVerifyMu   sync.Mutex
+	signalVerifyLast map[string]int64
 
 	taskResumeMu     sync.Mutex
 	lastTaskResume   map[string]spi.TaskResumeResult
@@ -56,13 +55,11 @@ type guardEngineState struct {
 	pendingTurns map[string]*pendingTurnSwitch
 }
 
-func newGuardEngineState() guardEngineState {
+func newGuardEngineState(switchLog *safety.AutoSwitchDebugLogger) guardEngineState {
 	return guardEngineState{
-		autoSwitchLast:   make(map[string]int64),
-		autoFailUntil:    make(map[string]int64),
-		autoDepartUntil:  make(map[string]int64),
-		autoRestartTimes: make(map[string][]int64),
-		autoStormUntil:   make(map[string]int64),
+		guard:            safety.NewGuardTracker(),
+		switchLog:        switchLog,
+		signalVerifyLast: make(map[string]int64),
 		lastTaskResume:   make(map[string]spi.TaskResumeResult),
 		resumeRelayTrack: make(map[string]resumeRelayCounter),
 		guardRefreshLast: make(map[string]time.Time),
@@ -128,8 +125,10 @@ type Coordinator struct {
 
 func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgCtx context.Context, bgWG *sync.WaitGroup) *Coordinator {
 	var liveLog *usage.LiveQuotaDebugLogger
+	var switchLog *safety.AutoSwitchDebugLogger
 	if env != nil {
 		liveLog = usage.NewLiveQuotaDebugLogger(env.AppPaths, env.Log)
+		switchLog = safety.NewAutoSwitchDebugLogger(env.AppPaths)
 	}
 	c := &Coordinator{
 		repo:             repo,
@@ -139,7 +138,7 @@ func NewCoordinator(repo *store.Repository, env *hostenv.Env, host HostPort, bgC
 		liveLog:          liveLog,
 		bgCtx:            bgCtx,
 		bgWG:             bgWG,
-		guardEngineState: newGuardEngineState(),
+		guardEngineState: newGuardEngineState(switchLog),
 		liveWatchState:   newLiveWatchState(),
 		coordinatorSignals: coordinatorSignals{
 			schedWake:  make(chan struct{}, 1),

@@ -20,18 +20,19 @@ import (
 )
 
 type v2TestPlugin struct {
-	mu              sync.Mutex
-	id              string
-	prewarmErrByID  map[string]error
-	prewarmCalls    []string
-	preGuardState   spi.PreGuardCheckResult
-	liveChanged     bool
-	refreshErr      error
-	refreshCalls    []string
+	mu                    sync.Mutex
+	id                    string
+	autoSwitchUnsupported bool
+	prewarmErrByID        map[string]error
+	prewarmCalls          []string
+	preGuardState         spi.PreGuardCheckResult
+	liveChanged           bool
+	refreshErr            error
+	refreshCalls          []string
 }
 
 func (p *v2TestPlugin) Descriptor() spi.PlatformDescriptor {
-	return spi.PlatformDescriptor{ID: p.id, DisplayName: "DemoV2", SupportsLive: true}
+	return spi.PlatformDescriptor{ID: p.id, DisplayName: "DemoV2", SupportsLive: true, AutoSwitchUnsupported: p.autoSwitchUnsupported}
 }
 func (p *v2TestPlugin) Init(spi.RuntimeServices) {}
 func (p *v2TestPlugin) ProjectAccount(acc spi.StoredAccount, _ int64) spi.AccountProjection {
@@ -101,13 +102,15 @@ func (p *v2TestPlugin) PrewarmCandidate(_ context.Context, acc spi.StoredAccount
 }
 
 type v2TestHost struct {
-	mu            sync.Mutex
-	repo          *store.Repository
-	plug          *v2TestPlugin
-	guiRunning    bool
-	switchedTo    []string
-	switchedOpts  []spi.SwitchOptions
-	refreshCalls  []string
+	mu           sync.Mutex
+	repo         *store.Repository
+	plug         *v2TestPlugin
+	guiRunning   bool
+	switchedTo   []string
+	switchedOpts []spi.SwitchOptions
+	refreshCalls []string
+	refreshHook  func(ctx context.Context, plat, id string) error
+	switchDelay  time.Duration
 }
 
 func (h *v2TestHost) AllPlugins() []spi.PlatformPlugin { return []spi.PlatformPlugin{h.plug} }
@@ -120,7 +123,11 @@ func (h *v2TestHost) Plugin(id string) (spi.PlatformPlugin, bool) {
 func (h *v2TestHost) RefreshAccount(ctx context.Context, plat, id string, force bool) error {
 	h.mu.Lock()
 	h.refreshCalls = append(h.refreshCalls, id)
+	hook := h.refreshHook
 	h.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, plat, id)
+	}
 	acc, found, _ := h.repo.GetAccount(ctx, plat, id)
 	if !found {
 		return errors.New("not found")
@@ -129,6 +136,12 @@ func (h *v2TestHost) RefreshAccount(ctx context.Context, plat, id string, force 
 	return err
 }
 func (h *v2TestHost) SwitchAccount(ctx context.Context, plat, id string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
+	h.mu.Lock()
+	delay := h.switchDelay
+	h.mu.Unlock()
+	if delay > 0 {
+		time.Sleep(delay)
+	}
 	h.mu.Lock()
 	h.switchedTo = append(h.switchedTo, id)
 	h.switchedOpts = append(h.switchedOpts, opts)
@@ -316,7 +329,7 @@ func TestStandbyPrewarmQuarantinesBrokenFirstAndWarmsSecond(t *testing.T) {
 	coord.runStandbyPrewarmSync(ctx, "demov2", []string{"bad1", "good2"}, 5)
 
 	nowMs := time.Now().UnixMilli()
-	if !coord.isAutoFailQuarantined("demov2", "bad1", nowMs) {
+	if !coord.guard.IsFailQuarantined("demov2", "bad1", nowMs) {
 		t.Fatalf("expected bad1 to be quarantined after prewarm auth failure")
 	}
 	if ready, _ := coord.getPrewarmInfo("demov2", "good2", nowMs); !ready {
@@ -338,7 +351,7 @@ func TestStandbyPrewarmQuarantinesBrokenFirstAndWarmsSecond(t *testing.T) {
 	}
 }
 
-func TestHighConfidenceDirectSwitchAndUrgentBypass90sVerifyCooldown(t *testing.T) {
+func TestLocalPreGuardOnlyVerifiesRemotelyNeverBlindSwitches(t *testing.T) {
 	coord, repo, plug, host := newV2TestHarness(t)
 	ctx := context.Background()
 
@@ -350,33 +363,28 @@ func TestHighConfidenceDirectSwitchAndUrgentBypass90sVerifyCooldown(t *testing.T
 	}))
 	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
 		ID: "a1", Platform: "demov2", Identity: "a1@test",
-		Quota: json.RawMessage(`{"pct":30}`), SetActive: true,
+		Quota: json.RawMessage(`{"pct":30}`), LastRefreshedAt: time.Now().UnixMilli(), SetActive: true,
 	})
 	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
 		ID: "a2", Platform: "demov2", Identity: "a2@test",
-		Quota: json.RawMessage(`{"pct":95}`),
+		Quota: json.RawMessage(`{"pct":95}`), LastRefreshedAt: time.Now().UnixMilli(),
 	})
 
-	// 1. 先验证非高置信但归零 (Urgent=true) 时，即便刚触发过核验（处于 90s 冷却内）也必须绕过冷却立即核验（修复 B5）
+	// 1. 推算归零(Urgent=true)时绕过 90s 核验冷却发起远端核验；若远端仍显示 30% > 15%，绝不盲切！
 	nowMs := time.Now().UnixMilli()
 	coord.markLiveVerify("demov2:a1", nowMs-10_000)
-	plug.preGuardState = spi.PreGuardCheckResult{Needed: true, Urgent: true, Reason: "推算已归零"}
+	plug.preGuardState = spi.PreGuardCheckResult{Needed: true, Urgent: true, HighConfidenceDirect: true, Reason: "本地推算已归零"}
 	coord.processLiveQuotaForPlatform(ctx, plug, plug, nowMs)
 	host.mu.Lock()
 	refCount := len(host.refreshCalls)
+	swCount := len(host.switchedTo)
 	host.mu.Unlock()
 	if refCount != 1 {
-		t.Fatalf("expected urgent 0%% pre-guard verify to bypass 90s cooldown, got refreshCalls=%d", refCount)
+		t.Fatalf("expected urgent pre-guard verify to bypass 90s cooldown, got refreshCalls=%d", refCount)
 	}
-
-	// 2. 再验证 HighConfidenceDirect=true 时零 RTT 直接切换至 a2（不阻塞等待远端核验）
-	plug.preGuardState = spi.PreGuardCheckResult{Needed: true, HighConfidenceDirect: true, Reason: "5h 估算 14% <= 15%"}
-	coord.processLiveQuotaForPlatform(ctx, plug, plug, nowMs+1000)
-	host.mu.Lock()
-	if len(host.switchedTo) != 1 || host.switchedTo[0] != "a2" {
-		t.Fatalf("expected 0-RTT high-confidence direct switch to a2, got %v", host.switchedTo)
+	if swCount != 0 {
+		t.Fatalf("expected NO blind switch when authoritative remote quota is still 30%%, got switched=%d", swCount)
 	}
-	host.mu.Unlock()
 }
 
 func TestAutoSwitchAntiPingPongRestartFloorAndStormBreaker(t *testing.T) {
@@ -417,65 +425,157 @@ func TestAutoSwitchAntiPingPongRestartFloorAndStormBreaker(t *testing.T) {
 		t.Fatalf("expected 1st switch to a2, got %v", host.switchedTo)
 	}
 
-	// 2. 10 秒后 a2 立即报警（Urgent=true）-> 必须被 25s 客户端重启地板拦住！
+	// 2. 10 秒后 a2 立即耗尽（Urgent=true）-> 必须被 30s 客户端重启地板拦住！
+	_, _ = repo.ApplyAccountMutation(ctx, "demov2", "a2", spi.AccountMutation{Quota: json.RawMessage(`{"pct":0}`), TouchedRefreshed: true})
 	dec2 := spi.AutoSwitchDecision{
 		ShouldSwitch: true, CandidateID: "a1", CandidateIDs: []string{"a1", "a3", "a4"},
 		Reason: "a2=0%", ExecutionMode: spi.AutoSwitchExecImmediateRestart, Urgent: true, CooldownSec: 30,
 	}
 	coord.executeAutoSwitchDecision(ctx, plug, "demov2", "a2", dec2, baseNow+10_000)
 	if len(host.switchedTo) != 1 {
-		t.Fatalf("expected urgent switch within 25s restart floor to be blocked, got %v", host.switchedTo)
+		t.Fatalf("expected urgent switch within 30s restart floor to be blocked, got %v", host.switchedTo)
 	}
 
-	// 3. 30 秒后重试：虽然 a1 排在第 1 位，但 a1 处于防乒乓切出冷却中，必须跳过 a1 直接切往 a3！
-	coord.executeAutoSwitchDecision(ctx, plug, "demov2", "a2", dec2, baseNow+30_000)
+	// 3. 35 秒后重试：虽然 a1 排在第 1 位，但 a1 处于 10 分钟防乒乓切出冷却中，必须跳过 a1 直接切往 a3！
+	coord.executeAutoSwitchDecision(ctx, plug, "demov2", "a2", dec2, baseNow+35_000)
 	if len(host.switchedTo) != 2 || host.switchedTo[1] != "a3" {
 		t.Fatalf("expected bounce-back to departed a1 skipped and switched to a3, got %v", host.switchedTo)
 	}
 
-	// 4. 60 秒后 a3 再次尝试重启切往 a4 -> 3 分钟内已重启 2 次，必须触发风暴熔断阻断第 3 次重启！
+	// 4. 70 秒后 a3 再次耗尽尝试重启切往 a4 -> 10 分钟内已重启 2 次，必须触发第 1 档（10m）指数退避熔断阻断第 3 次重启！
+	_, _ = repo.ApplyAccountMutation(ctx, "demov2", "a3", spi.AccountMutation{Quota: json.RawMessage(`{"pct":0}`), TouchedRefreshed: true})
 	dec3 := spi.AutoSwitchDecision{
 		ShouldSwitch: true, CandidateID: "a4", CandidateIDs: []string{"a4"},
 		Reason: "a3=0%", ExecutionMode: spi.AutoSwitchExecImmediateRestart, Urgent: true, CooldownSec: 30,
 	}
-	coord.executeAutoSwitchDecision(ctx, plug, "demov2", "a3", dec3, baseNow+60_000)
+	coord.executeAutoSwitchDecision(ctx, plug, "demov2", "a3", dec3, baseNow+70_000)
 	if len(host.switchedTo) != 2 {
-		t.Fatalf("expected 3rd restart within 3m to trip storm circuit breaker, got %v", host.switchedTo)
+		t.Fatalf("expected 3rd restart within 10m to trip storm circuit breaker, got %v", host.switchedTo)
+	}
+	if remSec, active, lvl, _ := coord.guard.RestartGuardStatus("demov2", baseNow+71_000); !active || lvl != 1 || remSec < 500 {
+		t.Fatalf("expected level-1 10m storm backoff, got active=%v lvl=%d remSec=%d", active, lvl, remSec)
 	}
 
-	// 5. 用户手动切号后，熔断器与目标账号防乒乓隔离被干净重置
-	coord.OnManualSwitch("demov2", "a1")
-	coord.executeAutoSwitchDecision(ctx, plug, "demov2", "a3", dec3, baseNow+61_000)
+	// 5. 手动解除熔断后，熔断器与退避档位被干净重置
+	coord.ResetAutoSwitchGuard(ctx, "demov2")
+	coord.executeAutoSwitchDecision(ctx, plug, "demov2", "a3", dec3, baseNow+72_000)
 	if len(host.switchedTo) != 3 || host.switchedTo[2] != "a4" {
-		t.Fatalf("expected OnManualSwitch to reset storm breaker, got %v", host.switchedTo)
+		t.Fatalf("expected ResetAutoSwitchGuard to reset storm breaker, got %v", host.switchedTo)
 	}
 }
 
-func TestTriggerSignalAutoSwitchHonorsUrgentBypassDisabled(t *testing.T) {
-	coord, repo, _, host := newV2TestHarness(t)
+func TestLocal429SignalOnlyTriggersRemoteVerifyAndCandidatePreVerify(t *testing.T) {
+	coord, repo, plug, host := newV2TestHarness(t)
 	ctx := context.Background()
-	bypassOff := false
+	nowMs := time.Now().UnixMilli()
 	_ = repo.SavePlatformSettings(ctx, "demov2", hostenv.MustMarshalJSON(map[string]any{
 		"autoSwitch": spi.PercentAutoSwitchConfig{
 			AutoSwitchEnabled: true, Threshold: 15, ScopeMode: "all",
-			ExecutionMode: spi.AutoSwitchExecImmediateRestart, CooldownSeconds: 180,
-			UrgentBypassCooldown: &bypassOff,
+			ExecutionMode: spi.AutoSwitchExecImmediateRestart, DebugLogEnabled: true,
 		},
 	}))
 	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
 		ID: "u1", Platform: "demov2", Identity: "u1@test",
-		Quota: json.RawMessage(`{"pct":10}`), SetActive: true,
+		Quota: json.RawMessage(`{"pct":80}`), LastRefreshedAt: nowMs, SetActive: true,
 	})
 	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
-		ID: "u2", Platform: "demov2", Identity: "u2@test",
-		Quota: json.RawMessage(`{"pct":90}`),
+		ID: "stale_bad", Platform: "demov2", Identity: "bad@test",
+		Quota: json.RawMessage(`{"pct":95}`), LastRefreshedAt: nowMs - 10*60*1000,
+	})
+	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "verified_good", Platform: "demov2", Identity: "good@test",
+		Quota: json.RawMessage(`{"pct":88}`), LastRefreshedAt: nowMs,
 	})
 
-	// 平台处于冷却中且用户显式关闭了 urgentBypassCooldown：非异常 429 信号不得强行旁路冷却！
-	coord.markAutoSwitch("demov2", time.Now().UnixMilli()-5_000)
-	coord.TriggerSignalAutoSwitch(ctx, "demov2", "本机捕获限流信号: 429", true, false)
-	if len(host.switchedTo) != 0 {
-		t.Fatalf("expected TriggerSignalAutoSwitch to honor urgentBypassCooldown=false during cooldown, got %v", host.switchedTo)
+	// 1. 本地 429 线索到来但远端刷新后 u1 仍为 80% -> 仅核验绝不盲切！
+	coord.HandleLocalActivitySignal(ctx, plug, spi.LocalActivitySignal{
+		RateLimitHit: true, RateLimitMsg: "rate_limit_reached", ObservedAtMs: nowMs,
+	})
+	if len(host.switchedTo) != 0 || len(host.refreshCalls) != 1 || host.refreshCalls[0] != "u1" {
+		t.Fatalf("expected 429 signal to only refresh active u1 without switching, refresh=%v switched=%v", host.refreshCalls, host.switchedTo)
+	}
+
+	// 2. 15s 防抖窗口内再次收到 429 -> 不重复刷新
+	coord.HandleLocalActivitySignal(ctx, plug, spi.LocalActivitySignal{
+		RateLimitHit: true, RateLimitMsg: "rate_limit_reached", ObservedAtMs: nowMs + 2000,
+	})
+	if len(host.refreshCalls) != 1 {
+		t.Fatalf("expected 15s signal verify debounce, got refreshCalls=%v", host.refreshCalls)
+	}
+
+	// 3. 当远端核验确认 u1=5% 且 stale_bad 切前远端验活其实为 10%（不达标）时：
+	// stale_bad 必须在停启客户端前被隔离跳过，仅对 verified_good 执行 1 次切号与重启！
+	host.refreshHook = func(ctx context.Context, plat, id string) error {
+		switch id {
+		case "u1":
+			_, _ = repo.ApplyAccountMutation(ctx, plat, id, spi.AccountMutation{Quota: json.RawMessage(`{"pct":5}`), TouchedRefreshed: true})
+		case "stale_bad":
+			_, _ = repo.ApplyAccountMutation(ctx, plat, id, spi.AccountMutation{Quota: json.RawMessage(`{"pct":10}`), TouchedRefreshed: true})
+		}
+		return nil
+	}
+	coord.HandleLocalActivitySignal(ctx, plug, spi.LocalActivitySignal{
+		RateLimitHit: true, RateLimitMsg: "rate_limit_reached", ObservedAtMs: nowMs + 20_000,
+	})
+	if len(host.switchedTo) != 1 || host.switchedTo[0] != "verified_good" {
+		t.Fatalf("expected stale_bad rejected before switch and verified_good chosen cleanly, got %v", host.switchedTo)
+	}
+	if !coord.guard.IsFailQuarantined("demov2", "stale_bad", time.Now().UnixMilli()) {
+		t.Fatalf("expected stale_bad to be quarantined after failing pre-switch verify")
+	}
+	// 验证开启 DebugLogEnabled 时已写入排障 JSONL 日志文件
+	rawLog, err := os.ReadFile(coord.AutoSwitchDebugLogPath())
+	if err != nil || !strings.Contains(string(rawLog), `"candidate_verify_fail"`) || !strings.Contains(string(rawLog), `"switch_ok"`) {
+		t.Fatalf("expected autoswitch debug jsonl records, err=%v content=%s", err, string(rawLog))
+	}
+}
+
+func TestConcurrentEvaluateAutoGuardPreventsDoubleRestartAndUnsupportedIsolation(t *testing.T) {
+	coord, repo, plug, host := newV2TestHarness(t)
+	ctx := context.Background()
+	nowMs := time.Now().UnixMilli()
+	host.switchDelay = 40 * time.Millisecond
+
+	_ = repo.SavePlatformSettings(ctx, "demov2", hostenv.MustMarshalJSON(map[string]any{
+		"autoSwitch": spi.PercentAutoSwitchConfig{
+			AutoSwitchEnabled: true, Threshold: 15, ScopeMode: "all",
+			ExecutionMode: spi.AutoSwitchExecImmediateRestart, DebugLogEnabled: false,
+		},
+	}))
+	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "c1", Platform: "demov2", Identity: "c1@test",
+		Quota: json.RawMessage(`{"pct":5}`), LastRefreshedAt: nowMs, SetActive: true,
+	})
+	_, _, _ = repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "c2", Platform: "demov2", Identity: "c2@test",
+		Quota: json.RawMessage(`{"pct":90}`), LastRefreshedAt: nowMs,
+	})
+
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			coord.EvaluateAutoGuard(ctx, "demov2")
+		}()
+	}
+	wg.Wait()
+	if len(host.switchedTo) != 1 || host.switchedTo[0] != "c2" {
+		t.Fatalf("expected platform in-flight lock to allow strictly 1 switch, got %v", host.switchedTo)
+	}
+	// 默认关闭 debugLogEnabled 时绝不落盘排障日志文件
+	if _, err := os.Stat(coord.AutoSwitchDebugLogPath()); err == nil {
+		t.Fatalf("expected zero debug log file written when debugLogEnabled=false")
+	}
+
+	// AutoSwitchUnsupported=true 平台（如 Antigravity）收到任何本地 429/401 信号都必须 0 刷新 0 切号
+	plug.autoSwitchUnsupported = true
+	beforeRef := len(host.refreshCalls)
+	coord.HandleLocalActivitySignal(ctx, plug, spi.LocalActivitySignal{
+		RateLimitHit: true, AuthErrorHit: true, RateLimitMsg: "too many requests", ObservedAtMs: nowMs + 60_000,
+	})
+	if len(host.refreshCalls) != beforeRef || len(host.switchedTo) != 1 {
+		t.Fatalf("expected AutoSwitchUnsupported platform to completely ignore local activity signals")
 	}
 }
 

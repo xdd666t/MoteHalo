@@ -18,6 +18,7 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/proto"
 )
 
 func TestCodexTaskResumeWarningTriggersHandoffWithWorkspaceWriteSandbox(t *testing.T) {
@@ -147,5 +148,29 @@ func TestCodexLocalActivitySniffsTurnBoundaryAndRateLimit(t *testing.T) {
 	sig2 := plug.OnLocalActivity(context.Background(), []string{rollPath}, time.Now().UnixMilli()+5000)
 	if !sig2.TurnCompleted || !sig2.RateLimitHit {
 		t.Fatalf("expected TurnCompleted + RateLimitHit on turn_aborted rate_limit_reached, got %+v", sig2)
+	}
+
+	// 3. 冷启动首次见到历史旧 rollout 文件中的陈旧 429 错误，不得重放触发 RateLimitHit
+	oldPath := filepath.Join(sessDir, "rollout-old.jsonl")
+	_ = os.WriteFile(oldPath, []byte(
+		`{"timestamp":"2025-01-01T10:00:00Z","type":"event_msg","payload":{"type":"turn_aborted","reason":"rate_limit_reached"}}`+"\n",
+	), 0o600)
+	sigOld := plug.OnLocalActivity(context.Background(), []string{oldPath}, time.Now().UnixMilli())
+	if sigOld.RateLimitHit || sigOld.AuthErrorHit {
+		t.Fatalf("expected historical baseline rollout errors NOT to trigger live signal, got %+v", sigOld)
+	}
+
+	// 4. 默认配置下切后自动续跑默认关闭，且 RawMatchesAccount 严格区分同邮箱不同工作区 AccountID
+	defCfg := proto.DefaultSettings()
+	if defCfg.AutoSwitch.AutoResumeEnabled == nil || *defCfg.AutoSwitch.AutoResumeEnabled {
+		t.Fatalf("expected Codex AutoResumeEnabled default=false, got %v", defCfg.AutoSwitch.AutoResumeEnabled)
+	}
+	raw := []byte(`{"tokens":{"account_id":"acct_new","access_token":"tok"}}`)
+	oldAcc := spi.StoredAccount{ID: "old", Identity: "same@test"}
+	if proto.RawMatchesAccount(raw, oldAcc, proto.Payload{AccountID: "acct_old"}, proto.Credentials{}) {
+		t.Fatalf("expected RawMatchesAccount to reject mismatched AccountID even with same email")
+	}
+	if !proto.RawMatchesAccount(raw, oldAcc, proto.Payload{AccountID: "acct_new"}, proto.Credentials{}) {
+		t.Fatalf("expected RawMatchesAccount to match exact AccountID")
 	}
 }

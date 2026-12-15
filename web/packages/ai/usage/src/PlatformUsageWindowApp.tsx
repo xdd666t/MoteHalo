@@ -62,6 +62,7 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
   const env = useAppEnvironment();
   const store = useScopedStore(() => createAIStore(env.backend));
   const overview = useStore(store, (s) => s.overview);
+  const platforms = useStore(store, (s) => s.platforms);
   const [target, setTarget] = useState<UsageTarget>(readInitialTargetFromURL);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [localSettings, setLocalSettings] = useState<GlobalAISettings>(DefaultGlobalAISettings);
@@ -91,7 +92,11 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
   }, [overview, settingsOpen, store, target.platform]);
 
   const effectivePlatform = target.platform || overview?.catalog[0]?.id || "";
-  const settings = overview?.globalSettings ?? localSettings;
+  const settings = overview?.globalSettings ?? platforms[effectivePlatform]?.globalSettings ?? localSettings;
+  const savedPlatformCurrency =
+    settings.platformStrategies?.[effectivePlatform]?.displayCurrency?.trim().toUpperCase() || "";
+  const overviewDescriptor = overview?.catalog.find((c) => c.id === effectivePlatform);
+  const resolvedDisplayCurrency = savedPlatformCurrency || overviewDescriptor?.defaultCurrency || undefined;
 
   const closeWindow = useCallback(() => {
     void env.backend
@@ -143,7 +148,7 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
           initialAccountKey={target.accountKey}
           initialTab={target.tab}
           targetVersion={target.version}
-          displayCurrency={settings.displayCurrency}
+          displayCurrency={resolvedDisplayCurrency}
           pricingMode={resolvePlatformPricingMode(settings, effectivePlatform)}
           privacyMode={settings.privacyMode}
           standaloneWindow
@@ -151,16 +156,14 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
           onMinimize={() => void env.backend.call("ai.minimizeUsageWindow", {}).catch(() => {})}
           onMaximize={() => void env.backend.call("ai.maximizeUsageWindow", {}).catch(() => {})}
           onUpdateDisplayPrefs={async (patch) => {
-            if (patch.pricingMode && effectivePlatform) {
+            if (!effectivePlatform) return;
+            if (patch.pricingMode || patch.displayCurrency) {
               const saved = await store.getState().updatePlatformQuotaStrategy(effectivePlatform, {
-                pricingMode: patch.pricingMode,
+                ...(patch.pricingMode ? { pricingMode: patch.pricingMode } : {}),
+                ...(patch.displayCurrency ? { displayCurrency: patch.displayCurrency } : {}),
               });
               setLocalSettings(saved);
-              if (patch.displayCurrency === undefined) return;
             }
-            const nextSettings = { ...settings, ...patch };
-            setLocalSettings(nextSettings);
-            await store.getState().updateGlobalSettings(nextSettings);
           }}
           onOpenSettings={renderSettingsDialog ? () => setSettingsOpen(true) : undefined}
         />
