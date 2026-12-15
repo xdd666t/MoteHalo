@@ -67,26 +67,38 @@ export const AutoSwitchStormBanner: React.FC<{
         <ShieldAlert size={14} className="mt-0.5 shrink-0" style={{ color: "var(--mote-warning)" }} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-            <span>{paused ? "自动切号已暂停" : retry ? "操作未确认，冷却后至多重试一次" : view.state === "refresh_blocked" ? "暂缓自动切号" : "防重启风暴熔断退避中"}</span>
-            {(retry || view.stormActive) && !paused && <MoteBadge tone="warning">
-              {retry ? "复查" : `第 ${level} 档`} · 剩 {formatCompactDuration(view.cooldownRemainingSec)}
-            </MoteBadge>}
+            <span>
+              {paused
+                ? "自动切号已暂停"
+                : retry
+                  ? "操作未确认，冷却后至多重试一次"
+                  : view.state === "refresh_blocked"
+                    ? "暂缓自动切号"
+                    : "防重启风暴熔断退避中"}
+            </span>
+            {(retry || view.stormActive) && !paused && (
+              <MoteBadge tone="warning">
+                {retry ? "复查" : `第 ${level} 档`} · 剩 {formatCompactDuration(view.cooldownRemainingSec)}
+              </MoteBadge>
+            )}
           </div>
           <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
             {view.guardDetail || view.stormReason || "短时连续自动重启已达阈值，已自动拉长冷却以保护客户端；可排查后手动解除。"}
           </div>
         </div>
       </div>
-      {(paused || view.stormActive) && <MoteButton
-        size="sm"
-        variant="secondary"
-        disabled={resetting}
-        data-testid="guard-reset-storm-btn"
-        icon={resetting ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
-        onClick={onReset}
-      >
-        {paused ? "检查后重置保护" : "立即解除熔断"}
-      </MoteButton>}
+      {(paused || view.stormActive) && (
+        <MoteButton
+          size="sm"
+          variant="secondary"
+          disabled={resetting}
+          data-testid="guard-reset-storm-btn"
+          icon={resetting ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
+          onClick={onReset}
+        >
+          {paused ? "检查后重置保护" : "立即解除熔断"}
+        </MoteButton>
+      )}
     </div>
   );
 };
@@ -130,8 +142,9 @@ export const AutoSwitchLastEventStrip: React.FC<{
 export const AutoSwitchDebugLogRow: React.FC<{
   readonly enabled: boolean;
   readonly logPath?: string;
+  readonly leading?: React.ReactNode;
   readonly onToggle: (next: boolean) => void;
-}> = ({ enabled, logPath, onToggle }) => {
+}> = ({ enabled, logPath, leading, onToggle }) => {
   const env = useAppEnvironment();
   const logDir = logPath ? parentDirOf(logPath) : "";
 
@@ -158,48 +171,51 @@ export const AutoSwitchDebugLogRow: React.FC<{
   };
 
   return (
-    <div className="flex flex-col gap-1.5" data-testid="guard-debug-log-row">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <FileText
-            size={12}
-            className="shrink-0"
-            style={{ color: enabled ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+    <div className="flex flex-col gap-2.5" data-testid="guard-debug-log-row">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+        {leading && <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">{leading}</div>}
+        <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <FileText
+              size={12}
+              className="shrink-0"
+              style={{ color: enabled ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+            />
+            <span className="whitespace-nowrap" style={{ color: "var(--mote-text-secondary)" }}>
+              排障日志收集
+            </span>
+            <MoteBadge tone={enabled ? "accent" : "neutral"}>{enabled ? "记录中" : "默认关闭"}</MoteBadge>
+          </div>
+          <MoteSwitch
+            checked={enabled}
+            ariaLabel="开启自动切号排障日志收集"
+            onChange={onToggle}
           />
-          <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
-            排障日志收集
-          </span>
-          <MoteBadge tone={enabled ? "accent" : "neutral"}>{enabled ? "记录中" : "默认关闭"}</MoteBadge>
         </div>
-        <MoteSwitch
-          checked={enabled}
-          ariaLabel="开启自动切号排障日志收集"
-          onChange={onToggle}
-        />
       </div>
 
       {enabled && logPath && (
         <div
           data-testid="guard-debug-log-pathbar"
-          className="flex items-center justify-between gap-1.5 rounded-[8px] px-2.5 py-1.5"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] px-3 py-2"
           style={{
-            backgroundColor: "var(--mote-surface)",
+            backgroundColor: "var(--mote-surface-subtle)",
             border: "1px solid var(--mote-border)",
           }}
         >
           <span
-            className="min-w-0 flex-1 truncate font-mono text-[10px]"
+            className="min-w-0 flex-1 truncate font-mono text-[11px]"
             title={logPath}
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--mote-text-secondary)" }}
           >
             {logPath}
           </span>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             <MoteButton
               size="sm"
               variant="ghost"
               data-testid="guard-copy-debug-log-btn"
-              icon={<Copy size={10} />}
+              icon={<Copy size={11} />}
               onClick={() => void handleCopyPath()}
             >
               复制
@@ -208,7 +224,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
               size="sm"
               variant="secondary"
               data-testid="guard-open-debug-log-dir-btn"
-              icon={<FolderOpen size={10} />}
+              icon={<FolderOpen size={11} />}
               onClick={handleOpenDir}
             >
               打开目录

@@ -76,7 +76,7 @@ func collapseTimeline(entries []TimelineEntry) []TimelineEntry {
 		return nil
 	}
 	cp := append([]TimelineEntry(nil), entries...)
-	sort.Slice(cp, func(i, j int) bool { return cp[i].SinceMs < cp[j].SinceMs })
+	sort.SliceStable(cp, func(i, j int) bool { return cp[i].SinceMs < cp[j].SinceMs })
 	out := make([]TimelineEntry, 0, len(cp))
 	for _, e := range cp {
 		k := strings.ToLower(strings.TrimSpace(e.AccountKey))
@@ -221,6 +221,76 @@ func (t *TimelineStore) LookupFunc(scope string) func(tsMs int64) string {
 	return func(tsMs int64) string {
 		return lookupTimelineEntries(snap, tsMs)
 	}
+}
+
+// ScopeBootstrap 描述冷启动时单个平台分区作用域的回填与旧数据迁移输入。
+type ScopeBootstrap struct {
+	Partition   string
+	ActiveKey   string
+	AccountKeys map[string]bool
+	KnownCount  int
+	History     []TimelineEntry
+}
+
+// BootstrapPlatform 统一执行单平台所有分区作用域的旧时间线迁移与切号历史幂等回填。
+func (t *TimelineStore) BootstrapPlatform(plat string, platIsPartition bool, scopes map[string]*ScopeBootstrap) {
+	for sc, sb := range scopes {
+		if sb == nil {
+			continue
+		}
+		var legacy []string
+		if !platIsPartition && plat != "" && plat != sc {
+			legacy = append(legacy, plat)
+		}
+		if lp := strings.ToLower(strings.TrimSpace(sb.Partition)); lp != "" && lp != sc && lp != plat {
+			legacy = append(legacy, lp)
+		}
+		if len(legacy) > 0 {
+			t.MigrateLegacyScopes(sc, legacy, sb.AccountKeys)
+		}
+		t.BootstrapScope(sc, sb.History, sb.ActiveKey, sb.KnownCount)
+	}
+}
+
+// MigrateLegacyScopes 将旧版裸平台或裸分区时间线中属于当前作用域已知账号的历史锚点幂等合并到目标作用域。
+func (t *TimelineStore) MigrateLegacyScopes(targetScope string, legacyScopes []string, allowedAccountKeys map[string]bool) int {
+	normTarget := strings.ToLower(strings.TrimSpace(targetScope))
+	if normTarget == "" || len(legacyScopes) == 0 || len(allowedAccountKeys) == 0 {
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	prev := t.scopes[normTarget]
+	merged := append([]TimelineEntry(nil), prev...)
+	minKeepMs := int64(0)
+	if len(prev) >= maxTimelineEntries {
+		minKeepMs = prev[0].SinceMs
+	}
+	added := 0
+	for _, ls := range legacyScopes {
+		normLegacy := strings.ToLower(strings.TrimSpace(ls))
+		if normLegacy == "" || normLegacy == normTarget {
+			continue
+		}
+		for _, e := range t.scopes[normLegacy] {
+			k := strings.ToLower(strings.TrimSpace(e.AccountKey))
+			if k == "" || !allowedAccountKeys[k] || e.SinceMs < minKeepMs {
+				continue
+			}
+			merged = append(merged, TimelineEntry{AccountKey: k, SinceMs: e.SinceMs})
+			added++
+		}
+	}
+	if added == 0 {
+		return 0
+	}
+	next := collapseTimeline(merged)
+	if timelineEntriesEqual(next, prev) {
+		return 0
+	}
+	t.scopes[normTarget] = next
+	t.saveLocked()
+	return added
 }
 
 // MergeHints 将客户端认证日志、窗口起点指纹或凭据 mtime 推导出的历史时间线锚点幂等合入，

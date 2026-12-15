@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -8,6 +9,7 @@ import {
   PlayCircle,
   ShieldAlert,
   UserCheck,
+  Users,
 } from "lucide-react";
 import { MoteBadge, MoteInput, MoteSwitch } from "@mote/core-design-system";
 import {
@@ -62,6 +64,22 @@ function clampRelayCount(v: number): number {
   return Math.max(MIN_CUSTOM_RELAYS, Math.min(MAX_CUSTOM_RELAYS, Math.floor(v)));
 }
 
+function resolveResumeBadge(
+  enabled: boolean,
+  lastResume?: TaskResumeResult,
+): { readonly tone: "success" | "warning" | "danger" | "neutral"; readonly text: string } {
+  if (!lastResume) {
+    return enabled ? { tone: "success", text: "已就绪" } : { tone: "neutral", text: "未开启" };
+  }
+  if (lastResume.mode === "circuit_open") return { tone: "warning", text: "已触发熔断" };
+  const tone = lastResume.succeeded ? "success" : "danger";
+  if (lastResume.mode === "native_resumed") return { tone, text: "上次原生续跑已确认" };
+  if (lastResume.mode === "direct_resume") return { tone, text: "上次原会话续跑成功" };
+  if (lastResume.mode === "handoff_relay") return { tone, text: "上次跨号交接成功" };
+  if (lastResume.mode === "skipped") return { tone, text: "上次无中断任务" };
+  return { tone, text: "上次续跑失败" };
+}
+
 export const AutoSwitchTaskResumeCard: React.FC<{
   readonly displayName: string;
   readonly tunables: AutoSwitchGuardTunables;
@@ -91,50 +109,41 @@ export const AutoSwitchTaskResumeCard: React.FC<{
       setCustomRelayDraft(isPresetRelay ? "" : String(maxRelays));
     }
   }, [editingCustomRelay, isPresetRelay, maxRelays]);
-  const includeGit = tunables.autoResumeIncludeGit !== false;
 
-  const resumeBadgeTone = !lastResume
-    ? enabled
-      ? "success"
-      : "neutral"
-    : lastResume.mode === "circuit_open"
-      ? "warning"
-      : lastResume.succeeded
-        ? "success"
-        : "danger";
-  const resumeBadgeText = !lastResume
-    ? enabled
-      ? "已就绪"
-      : "未开启"
-    : lastResume.mode === "native_resumed"
-      ? "上次原生续跑已确认"
-      : lastResume.mode === "direct_resume"
-        ? "上次原会话续跑成功"
-      : lastResume.mode === "handoff_relay"
-        ? "上次跨号交接成功"
-        : lastResume.mode === "circuit_open"
-          ? "已触发熔断"
-          : lastResume.mode === "skipped"
-            ? "上次无中断任务"
-            : "上次续跑失败";
+  const includeGit = tunables.autoResumeIncludeGit !== false;
+  const resumeBadge = resolveResumeBadge(enabled, lastResume);
 
   return (
-    <div
+    <section
       data-testid="autoswitch-task-resume-card"
-      className="flex flex-col gap-2.5 pt-2.5"
-      style={{ borderTop: "1px solid var(--mote-border)" }}
+      className="flex min-w-0 flex-col gap-3 rounded-[14px] p-4"
+      style={{
+        backgroundColor: "var(--mote-surface)",
+        border: "1px solid var(--mote-border)",
+        boxShadow: "var(--mote-shadow-card)",
+      }}
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <PlayCircle size={13} style={{ color: "var(--mote-accent)" }} />
-            <span className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
-              切号后任务自动续跑
-            </span>
-            {enabled && <MoteBadge tone={resumeBadgeTone}>{resumeBadgeText}</MoteBadge>}
-          </div>
-          <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            如 {displayName} 在强切时打断当前任务，自动交接上下文给新号继续执行
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
+            style={{
+              backgroundColor: enabled ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
+              color: enabled ? "var(--mote-accent)" : "var(--mote-text-tertiary)",
+            }}
+          >
+            <PlayCircle size={14} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
+                切号后任务自动续跑
+              </span>
+              {enabled && <MoteBadge tone={resumeBadge.tone}>{resumeBadge.text}</MoteBadge>}
+            </div>
+            <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              如 {displayName} 在强切时打断当前任务，自动交接上下文给新号继续执行
+            </div>
           </div>
         </div>
         <MoteSwitch
@@ -147,9 +156,9 @@ export const AutoSwitchTaskResumeCard: React.FC<{
       {lastResume && (lastResume.message || lastResume.error) && (
         <div
           data-testid="autoswitch-last-resume-status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] px-3 py-2 text-[11px]"
           style={{
-            backgroundColor: "var(--mote-surface)",
+            backgroundColor: "var(--mote-surface-subtle)",
             border: "1px solid var(--mote-border)",
           }}
         >
@@ -175,13 +184,10 @@ export const AutoSwitchTaskResumeCard: React.FC<{
       {enabled && (
         <div
           data-testid="autoswitch-task-resume-options"
-          className="flex flex-col gap-2.5 rounded-[8px] p-2.5"
-          style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
-          }}
+          className="flex flex-col gap-3.5 pt-3.5"
+          style={{ borderTop: "1px solid var(--mote-border)" }}
         >
-          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="任务续跑模式">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="任务续跑模式">
             {RESUME_MODE_OPTIONS.map((opt) => {
               const active = mode === opt.id;
               return (
@@ -191,144 +197,185 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                   role="radio"
                   aria-checked={active}
                   data-testid={`resume-mode-${opt.id}`}
-                  title={opt.desc}
                   onClick={() => onPatchImmediate({ autoResumeMode: opt.id })}
-                  className="mote-focus-ring flex items-center justify-center gap-1 rounded-[8px] px-2 py-1.5 text-[11px] font-medium cursor-pointer transition-colors"
+                  className="mote-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
                   style={{
                     backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                    color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
                     border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
                   }}
                 >
-                  <span className="whitespace-nowrap">{opt.label}</span>
+                  <div className="flex w-full items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className="truncate text-xs font-semibold"
+                        style={{ color: active ? "var(--mote-accent)" : "var(--mote-text-primary)" }}
+                      >
+                        {opt.label}
+                      </span>
+                      {opt.badge && (
+                        <span
+                          className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-semibold leading-none"
+                          style={{
+                            backgroundColor: active ? "var(--mote-accent)" : "var(--mote-surface)",
+                            color: active ? "var(--mote-on-accent)" : "var(--mote-text-tertiary)",
+                            border: active ? "1px solid transparent" : "1px solid var(--mote-border)",
+                          }}
+                        >
+                          {opt.badge}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
+                      style={{
+                        backgroundColor: active ? "var(--mote-accent)" : "transparent",
+                        border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border-strong)",
+                        color: "var(--mote-on-accent)",
+                      }}
+                    >
+                      {active && <Check size={10} strokeWidth={2.5} />}
+                    </span>
+                  </div>
+                  <span className="text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+                    {opt.desc}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span style={{ color: "var(--mote-text-secondary)" }}>30 分钟连续接力熔断上限</span>
-              <span className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
-                防止死循环耗尽号池
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {MAX_RELAY_PRESETS.map((p) => {
-                const active = maxRelays === p.value;
-                return (
-                  <button
-                    key={p.value}
-                    type="button"
-                    data-testid={`resume-max-relays-${p.value}`}
-                    aria-pressed={active}
-                    onClick={() => {
-                      setEditingCustomRelay(false);
-                      setCustomRelayDraft("");
-                      onPatchImmediate({ autoResumeMaxRelays: p.value });
-                    }}
-                    className="mote-focus-ring inline-flex h-7 items-center whitespace-nowrap rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
-                    style={{
-                      backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                      color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                      border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
-                    }}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-              <label
-                data-testid="resume-max-relays-custom-box"
-                title="自定义 1-100 次"
-                className="inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-text transition-colors focus-within:ring-2 focus-within:ring-[var(--mote-accent)]/25"
-                style={{
-                  backgroundColor: !isPresetRelay ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                  color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                  border: !isPresetRelay ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
-                }}
-              >
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  data-testid="resume-max-relays-custom-input"
-                  aria-label="自定义连续接力熔断次数"
-                  placeholder="自定义"
-                  value={customRelayDraft}
-                  onFocus={() => setEditingCustomRelay(true)}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, "");
-                    if (!digits) {
-                      setCustomRelayDraft("");
-                      return;
-                    }
-                    const parsed = Number.parseInt(digits, 10);
-                    if (parsed <= 0) {
-                      setCustomRelayDraft(digits);
-                      return;
-                    }
-                    const clamped = clampRelayCount(parsed);
-                    setCustomRelayDraft(String(clamped));
-                    onPatchDebounced({ autoResumeMaxRelays: clamped });
-                  }}
-                  onBlur={() => {
-                    setEditingCustomRelay(false);
-                    if (!customRelayDraft) {
-                      setCustomRelayDraft(isPresetRelay ? "" : String(maxRelays));
-                      return;
-                    }
-                    const parsed = Number.parseInt(customRelayDraft, 10);
-                    const clamped = clampRelayCount(parsed);
-                    if (clamped !== maxRelays) {
-                      onPatchImmediate({ autoResumeMaxRelays: clamped });
-                    }
-                    setCustomRelayDraft(MAX_RELAY_PRESET_VALUES.has(clamped) ? "" : String(clamped));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      const parsed = Number.parseInt(customRelayDraft, 10);
-                      if (Number.isFinite(parsed)) {
-                        const clamped = clampRelayCount(parsed);
-                        onPatchImmediate({ autoResumeMaxRelays: clamped });
-                        setCustomRelayDraft(MAX_RELAY_PRESET_VALUES.has(clamped) ? "" : String(clamped));
-                      }
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  className="w-10 bg-transparent text-center font-mono text-[11px] font-medium tabular-nums outline-none placeholder:font-sans placeholder:text-[var(--mote-text-tertiary)]"
-                  style={{
-                    color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-primary)",
-                  }}
-                />
-                <span
-                  className="select-none text-[11px]"
-                  style={{ color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
-                >
-                  次
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex h-5 items-center justify-between gap-2 text-xs">
+                <span className="truncate font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                  30 分钟连续接力熔断上限
                 </span>
-              </label>
+                <span className="shrink-0 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                  防止死循环耗尽号池
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {MAX_RELAY_PRESETS.map((p) => {
+                  const active = maxRelays === p.value;
+                  return (
+                    <button
+                      key={p.value}
+                      type="button"
+                      data-testid={`resume-max-relays-${p.value}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setEditingCustomRelay(false);
+                        setCustomRelayDraft("");
+                        onPatchImmediate({ autoResumeMaxRelays: p.value });
+                      }}
+                      className="mote-focus-ring inline-flex h-8 items-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-medium cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+                      style={{
+                        backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
+                        color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                        border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+                <label
+                  data-testid="resume-max-relays-custom-box"
+                  title="自定义 1-100 次"
+                  className="inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-xs font-medium cursor-text transition-colors focus-within:ring-2 focus-within:ring-[var(--mote-accent)]/25"
+                  style={{
+                    backgroundColor: !isPresetRelay ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
+                    color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                    border: !isPresetRelay ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                  }}
+                >
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    data-testid="resume-max-relays-custom-input"
+                    aria-label="自定义连续接力熔断次数"
+                    placeholder="自定义"
+                    value={customRelayDraft}
+                    onFocus={() => setEditingCustomRelay(true)}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "");
+                      if (!digits) {
+                        setCustomRelayDraft("");
+                        return;
+                      }
+                      const parsed = Number.parseInt(digits, 10);
+                      if (parsed <= 0) {
+                        setCustomRelayDraft(digits);
+                        return;
+                      }
+                      const clamped = clampRelayCount(parsed);
+                      setCustomRelayDraft(String(clamped));
+                      onPatchDebounced({ autoResumeMaxRelays: clamped });
+                    }}
+                    onBlur={() => {
+                      setEditingCustomRelay(false);
+                      if (!customRelayDraft) {
+                        setCustomRelayDraft(isPresetRelay ? "" : String(maxRelays));
+                        return;
+                      }
+                      const parsed = Number.parseInt(customRelayDraft, 10);
+                      const clamped = clampRelayCount(parsed);
+                      if (clamped !== maxRelays) {
+                        onPatchImmediate({ autoResumeMaxRelays: clamped });
+                      }
+                      setCustomRelayDraft(MAX_RELAY_PRESET_VALUES.has(clamped) ? "" : String(clamped));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        const parsed = Number.parseInt(customRelayDraft, 10);
+                        if (Number.isFinite(parsed)) {
+                          const clamped = clampRelayCount(parsed);
+                          onPatchImmediate({ autoResumeMaxRelays: clamped });
+                          setCustomRelayDraft(MAX_RELAY_PRESET_VALUES.has(clamped) ? "" : String(clamped));
+                        }
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-10 bg-transparent text-center font-mono text-xs font-medium tabular-nums outline-none placeholder:font-sans placeholder:text-[var(--mote-text-tertiary)]"
+                    style={{
+                      color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-primary)",
+                    }}
+                  />
+                  <span
+                    className="select-none text-[11px]"
+                    style={{ color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+                  >
+                    次
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex h-5 items-center justify-between gap-2 text-xs">
+                <span className="truncate font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                  交接附带工作区 Git 变更摘要
+                </span>
+                <MoteSwitch
+                  checked={includeGit}
+                  ariaLabel="交接上下文附带 Git 变更文件清单"
+                  onChange={(autoResumeIncludeGit) => onPatchImmediate({ autoResumeIncludeGit })}
+                />
+              </div>
+              <MoteInput
+                data-testid="resume-prompt-input"
+                className="h-8 text-xs"
+                value={tunables.autoResumePrompt ?? ""}
+                placeholder="自定义续跑指令（留空使用内置标准交接词）"
+                onChange={(e) => onPatchDebounced({ autoResumePrompt: e.target.value })}
+              />
             </div>
           </div>
-
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span style={{ color: "var(--mote-text-secondary)" }}>交接附带工作区 Git 变更摘要</span>
-            <MoteSwitch
-              checked={includeGit}
-              ariaLabel="交接上下文附带 Git 变更文件清单"
-              onChange={(autoResumeIncludeGit) => onPatchImmediate({ autoResumeIncludeGit })}
-            />
-          </div>
-
-          <MoteInput
-            data-testid="resume-prompt-input"
-            value={tunables.autoResumePrompt ?? ""}
-            placeholder="自定义续跑指令（留空使用内置标准交接词）"
-            onChange={(e) => onPatchDebounced({ autoResumePrompt: e.target.value })}
-          />
         </div>
       )}
-    </div>
+    </section>
   );
 };
 
@@ -371,8 +418,9 @@ function buildFallbackRuntimeView(snapshot: PlatformSnapshot): AutoSwitchRuntime
 
 export const AutoSwitchRelayQueue: React.FC<{
   readonly snapshot: PlatformSnapshot;
+  readonly embedded?: boolean;
   readonly onOpenCandidatePicker?: () => void;
-}> = ({ snapshot, onOpenCandidatePicker }) => {
+}> = ({ snapshot, embedded = false, onOpenCandidatePicker }) => {
   const privacy = snapshot.globalSettings.privacyMode;
   const view = snapshot.autoSwitchView ?? buildFallbackRuntimeView(snapshot);
   const candidates = view.candidates ?? [];
@@ -384,21 +432,25 @@ export const AutoSwitchRelayQueue: React.FC<{
 
   const activeAccount = snapshot.accounts.find((a) => a.id === (view.activeAccountId || snapshot.activeAccountId));
 
-  return (
-    <div
-      data-testid="autoswitch-relay-queue"
-      className="flex flex-col gap-2.5 rounded-[12px] p-3"
-      style={{
-        backgroundColor: "var(--mote-surface-subtle)",
+  const wrapperClass = embedded
+    ? "flex flex-col gap-2.5 px-4 py-3.5"
+    : "flex flex-col gap-2.5 rounded-[14px] p-4";
+  const wrapperStyle: React.CSSProperties = embedded
+    ? { borderTop: "1px solid var(--mote-border)" }
+    : {
+        backgroundColor: "var(--mote-surface)",
         border: "1px solid var(--mote-border)",
-      }}
-    >
+        boxShadow: "var(--mote-shadow-card)",
+      };
+
+  return (
+    <div data-testid="autoswitch-relay-queue" className={wrapperClass} style={wrapperStyle}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-          <UserCheck size={13} style={{ color: "var(--mote-accent)" }} />
+        <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <UserCheck size={13} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
           <span>实时接力顺位</span>
           {view.triggerHint && (
-            <span className="text-[11px] font-normal" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="truncate text-[11px] font-normal" style={{ color: "var(--mote-text-tertiary)" }}>
               · {view.triggerHint}
             </span>
           )}
@@ -410,20 +462,20 @@ export const AutoSwitchRelayQueue: React.FC<{
               data-testid="relay-candidates-picker-btn"
               title="点击自定义自动切号候选账号池"
               onClick={onOpenCandidatePicker}
-              className="mote-focus-ring inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors"
+              className="mote-focus-ring inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors hover:brightness-95"
               style={{
                 backgroundColor:
                   candidates.length > 0
-                    ? "var(--mote-success-soft, rgba(16,185,129,0.12))"
-                    : "rgba(245,158,11,0.14)",
+                    ? "var(--mote-success-soft, rgba(22,163,74,0.11))"
+                    : "var(--mote-warning-soft, rgba(217,119,6,0.12))",
                 color:
                   candidates.length > 0
-                    ? "var(--mote-success, #10B981)"
+                    ? "var(--mote-success, #16A34A)"
                     : "var(--mote-warning, #D97706)",
                 border:
                   candidates.length > 0
-                    ? "1px solid rgba(16,185,129,0.28)"
-                    : "1px solid rgba(245,158,11,0.32)",
+                    ? "1px solid rgba(22,163,74,0.24)"
+                    : "1px solid rgba(217,119,6,0.28)",
               }}
             >
               <span>可用候补 {candidates.length}</span>
@@ -442,10 +494,10 @@ export const AutoSwitchRelayQueue: React.FC<{
               type="button"
               data-testid="relay-skipped-toggle"
               onClick={() => setShowSkippedDetail((prev) => !prev)}
-              className="mote-focus-ring inline-flex items-center gap-0.5 rounded-[8px] px-1.5 py-0.5 text-[11px] cursor-pointer transition-colors"
+              className="mote-focus-ring inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
               style={{
-                color: "var(--mote-text-tertiary)",
-                backgroundColor: "var(--mote-surface)",
+                color: "var(--mote-text-secondary)",
+                backgroundColor: "var(--mote-surface-subtle)",
                 border: "1px solid var(--mote-border)",
               }}
             >
@@ -456,17 +508,21 @@ export const AutoSwitchRelayQueue: React.FC<{
         </div>
       </div>
 
-      <div className="flex flex-wrap items-stretch gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
         {/* 当前活跃号 */}
         <div
-          className="flex min-w-[168px] flex-1 flex-col justify-between gap-1 rounded-[8px] px-2.5 py-2"
+          className="flex min-w-0 flex-col justify-between gap-1.5 rounded-[10px] px-3 py-2.5 sm:w-[224px] sm:shrink-0"
           style={{
-            backgroundColor: "var(--mote-surface)",
+            backgroundColor: "var(--mote-surface-subtle)",
             border: "1px solid var(--mote-border)",
           }}
         >
           <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-semibold" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: view.activeTitle || activeAccount ? "var(--mote-success)" : "var(--mote-border-strong)" }}
+              />
               当前值守
             </span>
             {activeAccount?.projection.planLabel && (
@@ -482,12 +538,12 @@ export const AutoSwitchRelayQueue: React.FC<{
                 )}
               </div>
               <div
-                className="flex items-center justify-between gap-1 text-[10px] font-mono tabular-nums"
+                className="flex items-center justify-between gap-1.5 font-mono text-[11px] tabular-nums"
                 style={{ color: "var(--mote-text-secondary)" }}
               >
                 <span>余量 {view.activeMetric || activeAccount?.projection.primaryMetric || "--"}</span>
                 {activeAccount?.projection.resetHint && (
-                  <span style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
                     {activeAccount.projection.resetHint}
                   </span>
                 )}
@@ -500,46 +556,62 @@ export const AutoSwitchRelayQueue: React.FC<{
           )}
         </div>
 
-        <div className="hidden items-center sm:flex" style={{ color: "var(--mote-text-tertiary)" }}>
-          <ArrowRight size={14} />
+        <div className="hidden shrink-0 items-center justify-center sm:flex">
+          <span
+            className="flex h-6 w-6 items-center justify-center rounded-full"
+            style={{
+              backgroundColor: "var(--mote-surface-subtle)",
+              border: "1px solid var(--mote-border)",
+              color: "var(--mote-text-tertiary)",
+            }}
+          >
+            <ArrowRight size={12} />
+          </span>
         </div>
 
         {/* Top-3 顺位候选（后端真值） */}
         {topThree.length === 0 ? (
           <div
-            className="flex min-w-[220px] flex-[2.4] items-center justify-center rounded-[8px] px-3 py-2 text-center text-[11px]"
+            className="flex min-h-[72px] min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[10px] px-4 py-3 text-left"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              border: "1px dashed var(--mote-border)",
-              color: "var(--mote-text-tertiary)",
+              backgroundColor: "var(--mote-surface-subtle)",
+              border: "1px dashed var(--mote-border-strong)",
             }}
           >
-            当前规则下暂无可用健康候补（可导入更多账号，或在「高级护栏」放宽最低起跳余量）
+            <Users size={15} className="shrink-0" style={{ color: "var(--mote-text-tertiary)" }} />
+            <div className="min-w-0">
+              <div className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                当前规则下暂无可用健康候补
+              </div>
+              <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                可导入更多账号，或在「高级护栏」放宽最低起跳余量
+              </div>
+            </div>
           </div>
         ) : (
-          <div className="grid min-w-[240px] flex-[2.6] gap-2 sm:grid-cols-3">
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
             {topThree.map((item, idx) => (
               <div
                 key={item.id}
                 data-testid={`relay-candidate-${idx + 1}`}
-                className="flex flex-col justify-between gap-1 rounded-[8px] px-2.5 py-2"
+                className="flex min-w-0 flex-col justify-between gap-1.5 rounded-[10px] px-3 py-2.5"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
+                  backgroundColor: idx === 0 ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
                   border: idx === 0 ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
                 }}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold"
+                    className="inline-flex min-w-0 items-center gap-1 text-[10px] font-semibold"
                     style={{ color: idx === 0 ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
                   >
-                    <span>{idx === 0 ? "下一棒 #1" : `顺位 #${idx + 1}`}</span>
+                    <span className="shrink-0">{idx === 0 ? "下一棒 #1" : `顺位 #${idx + 1}`}</span>
                     {item.prewarmed && (
                       <span
                         data-testid={`relay-prewarmed-${idx + 1}`}
                         title="OAuth 令牌与余额已提前预热，触阈 0 RTT 接管"
-                        className="inline-flex items-center gap-0.5 rounded px-1 text-[9px]"
-                        style={{ backgroundColor: "var(--mote-success-soft, rgba(16,185,129,0.12))", color: "var(--mote-success)" }}
+                        className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[9px] leading-none"
+                        style={{ backgroundColor: "var(--mote-success-soft, rgba(22,163,74,0.12))", color: "var(--mote-success)" }}
                       >
                         <Flame size={9} />
                         已预热
@@ -547,13 +619,13 @@ export const AutoSwitchRelayQueue: React.FC<{
                     )}
                   </span>
                   <span
-                    className="font-mono text-[10px] font-semibold tabular-nums"
-                    style={{ color: "var(--mote-text-secondary)" }}
+                    className="shrink-0 font-mono text-[11px] font-semibold tabular-nums"
+                    style={{ color: "var(--mote-text-primary)" }}
                   >
                     {item.primaryMetric}
                   </span>
                 </div>
-                <div className="truncate text-[11px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                <div className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
                   {maskIdentity(item.title, privacy)}
                 </div>
                 <div className="truncate text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
@@ -566,7 +638,7 @@ export const AutoSwitchRelayQueue: React.FC<{
       </div>
 
       {restCount > 0 && (
-        <div className="flex items-center justify-end gap-2 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="flex items-center justify-end gap-2 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
           <span>另有 {restCount} 个健康备用号在池待命（失败时按序自动降级）</span>
           {onOpenCandidatePicker && (
             <button
@@ -584,7 +656,7 @@ export const AutoSwitchRelayQueue: React.FC<{
       {showSkippedDetail && skipped.length > 0 && (
         <div
           data-testid="relay-skipped-list"
-          className="flex flex-wrap gap-1.5 pt-2 text-[11px]"
+          className="flex flex-wrap gap-1.5 pt-2.5 text-[11px]"
           style={{ borderTop: "1px solid var(--mote-border)" }}
         >
           {skipped.map((sk) => (
@@ -592,7 +664,7 @@ export const AutoSwitchRelayQueue: React.FC<{
               key={sk.id}
               className="inline-flex items-center gap-1 rounded-[8px] px-2 py-0.5"
               style={{
-                backgroundColor: "var(--mote-surface)",
+                backgroundColor: "var(--mote-surface-subtle)",
                 border: "1px solid var(--mote-border)",
                 color: "var(--mote-text-secondary)",
               }}

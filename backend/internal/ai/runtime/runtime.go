@@ -259,46 +259,57 @@ func (r *Runtime) bootstrapUsageTimelineForPlugin(p spi.PlatformPlugin) {
 		return
 	}
 	accByID := make(map[string]spi.StoredAccount, len(accs))
-	scopeCounts := make(map[string]int)
-	scopeActive := make(map[string]string)
+	scopes := make(map[string]*usage.ScopeBootstrap)
+	getScope := func(sc, part string) *usage.ScopeBootstrap {
+		if sb := scopes[sc]; sb != nil {
+			return sb
+		}
+		sb := &usage.ScopeBootstrap{Partition: part, AccountKeys: make(map[string]bool)}
+		scopes[sc] = sb
+		return sb
+	}
 	activeID := r.Repo.GetActiveAccountID(ctx, plat)
 	for _, a := range accs {
 		accByID[a.ID] = a
-		sc := plat
-		if a.PartitionKey != "" {
-			sc = a.PartitionKey
+		part := resolveAccountTimelinePartition(p, a)
+		sc := spi.UsageTimelineScope(plat, part)
+		sb := getScope(sc, part)
+		sb.KnownCount++
+		key := strings.ToLower(strings.TrimSpace(uc.UsageAccountKey(a)))
+		if key != "" {
+			sb.AccountKeys[key] = true
 		}
-		scopeCounts[sc]++
 		if a.ID == activeID {
-			scopeActive[sc] = uc.UsageAccountKey(a)
+			sb.ActiveKey = key
 		}
 	}
 	history, _ := r.Repo.ListSwitchHistory(ctx, plat)
-	byScope := make(map[string][]usage.TimelineEntry)
 	for _, h := range history {
 		if h.CreatedAt <= 0 {
 			continue
 		}
-		sc := plat
-		key := ""
+		sc, part, key := plat, "", strings.ToLower(strings.TrimSpace(h.AccountLabel))
 		if a, exists := accByID[h.AccountID]; exists {
-			if a.PartitionKey != "" {
-				sc = a.PartitionKey
-			}
+			part = resolveAccountTimelinePartition(p, a)
+			sc = spi.UsageTimelineScope(plat, part)
 			key = uc.UsageAccountKey(a)
-		} else {
-			key = strings.ToLower(strings.TrimSpace(h.AccountLabel))
 		}
 		if key != "" {
-			byScope[sc] = append(byScope[sc], usage.TimelineEntry{AccountKey: key, SinceMs: h.CreatedAt})
+			sb := getScope(sc, part)
+			sb.History = append(sb.History, usage.TimelineEntry{AccountKey: key, SinceMs: h.CreatedAt})
 		}
 	}
-	if len(scopeCounts) == 0 {
-		scopeCounts[plat] = 0
+	if len(scopes) == 0 {
+		getScope(plat, "")
 	}
-	for sc, cnt := range scopeCounts {
-		r.Usage.Timeline.BootstrapScope(sc, byScope[sc], scopeActive[sc], cnt)
+	platIsPart := false
+	for _, spec := range p.Descriptor().Partitions {
+		if strings.EqualFold(strings.TrimSpace(spec.Key), plat) {
+			platIsPart = true
+			break
+		}
 	}
+	r.Usage.Timeline.BootstrapPlatform(plat, platIsPart, scopes)
 }
 
 func (r *Runtime) StartBackground() {

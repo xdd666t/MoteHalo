@@ -1587,7 +1587,8 @@ describe("@mote/ai-workbench", () => {
     });
 
     // 隐私模式校验：处于「仅限指定账号池」时绝不裸露明文邮箱
-    fireEvent.change(screen.getByTestId("guard-scope-select"), { target: { value: "selected" } });
+    expect(screen.getByTestId("guard-scope-select").textContent).toContain("仅限指定账号池");
+    expect(screen.getByTestId("guard-selected-summary-btn")).toBeTruthy();
     expect(panel.textContent).not.toContain("secret-bob@demo.test");
 
     // 点击演练按钮 -> 调用 ai.dryRunAutoSwitch 并展示内联结果横幅

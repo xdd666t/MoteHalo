@@ -233,6 +233,7 @@ func (r *Runtime) SwitchAccountLocked(ctx context.Context, plat, accountID strin
 		}
 		accs, _ := r.Repo.ListAccounts(context.WithoutCancel(ctx), plat)
 		r.recordReconcileUsageTimeline(plug, plat, accs, accountID)
+		r.InvalidateUsageCache(plat)
 	}
 	return res, err
 }

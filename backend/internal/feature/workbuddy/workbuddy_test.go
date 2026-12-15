@@ -3,6 +3,7 @@ package workbuddy
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -204,5 +205,137 @@ func TestWorkBuddyInternationalPartitionIsolationAndSwitch(t *testing.T) {
 	}, "workbuddy_ai")
 	if err != nil || !ok || claimed.PartitionKey != PartitionGlobal {
 		t.Fatalf("ClaimImportItem workbuddy_ai failed: ok=%v err=%v claimed=%+v", ok, err, claimed)
+	}
+}
+
+func TestWorkBuddySwitchAndLegacyTimelineMigrationAttribution(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatalf("vault: %v", err)
+	}
+	usageDir := filepath.Join(dir, "ai_usage")
+	if err := os.MkdirAll(usageDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Reproduce legacy split timelines: stale "workbuddy" ends at 小扑街 while "cn" has newer 路人.
+	nowMs := time.Now().UnixMilli()
+	tOld := nowMs - 600_000
+	tMid := nowMs - 300_000
+	tSwitch := nowMs - 60_000
+	legacyJSON := fmt.Sprintf(`{
+  "version": 1,
+  "scopes": {
+    "workbuddy": [
+      {"accountKey": "路人", "sinceMs": %d},
+      {"accountKey": "小扑街", "sinceMs": %d}
+    ],
+    "cn": [
+      {"accountKey": "路人", "sinceMs": %d},
+      {"accountKey": "小扑街", "sinceMs": %d},
+      {"accountKey": "路人", "sinceMs": %d}
+    ]
+  }
+}`, tOld, tMid, tOld+10_000, tMid, tSwitch)
+	if err := os.WriteFile(filepath.Join(usageDir, "ai_usage_timelines_v1.json"), []byte(legacyJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	plug1 := New()
+	var keyBytes [32]byte
+	for i := range keyBytes {
+		keyBytes[i] = byte(0x50 + i)
+	}
+	plug1.WBKeyOverride = newWBOfficialKey(keyBytes)
+
+	ps, err := persistence.OpenStore(filepath.Join(dir, "mote.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	defer ps.Close()
+
+	// Step 1: seed accounts into SQLite first, then restart Runtime to trigger bootstrap migration.
+	rtSeed, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, ps, vault, nil, nil, plug1)
+	if err != nil {
+		t.Fatalf("seed runtime: %v", err)
+	}
+	cnA, _, err := rtSeed.Repo.UpsertAccount(ctx, plug1.buildUpsertCmd(wbUpsertInput{
+		Partition: PartitionCN, Email: "路人", UID: "uid_luren", Nickname: "路人", AccessToken: "tok_luren",
+	}))
+	if err != nil {
+		t.Fatalf("upsert 路人: %v", err)
+	}
+	cnB, _, err := rtSeed.Repo.UpsertAccount(ctx, plug1.buildUpsertCmd(wbUpsertInput{
+		Partition: PartitionCN, Email: "小扑街", UID: "uid_xpj", Nickname: "小扑街", AccessToken: "tok_xpj",
+	}))
+	if err != nil {
+		t.Fatalf("upsert 小扑街: %v", err)
+	}
+	_, _, err = rtSeed.Repo.UpsertAccount(ctx, plug1.buildUpsertCmd(wbUpsertInput{
+		Partition: PartitionGlobal, Email: "intl@workbuddy.ai", UID: "uid_intl", Nickname: "Intl", AccessToken: "tok_intl", Domain: wbAIDomain,
+	}))
+	if err != nil {
+		t.Fatalf("upsert Global: %v", err)
+	}
+	rtSeed.Close()
+
+	// Step 2: reopen Runtime so bootstrapUsageTimelineForPlugin migrates legacy scopes into workbuddy:cn.
+	plug := New()
+	plug.WBKeyOverride = newWBOfficialKey(keyBytes)
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, ps, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatalf("runtime: %v", err)
+	}
+	defer rt.Close()
+
+	// Write a CN event after tSwitch and a Global event at the same time.
+	cnProj := filepath.Join(dir, ".workbuddy", "projects", "demo-cn")
+	glProj := filepath.Join(dir, ".workbuddy-ai", "projects", "demo-gl")
+	_ = os.MkdirAll(cnProj, 0o700)
+	_ = os.MkdirAll(glProj, 0o700)
+	evAfterSwitchTs := tSwitch + 15_000
+	cnLine := fmt.Sprintf(`{"timestamp":%d,"type":"message","sessionId":"cn-s1","providerData":{"messageId":"m-cn-1","model":"deepseek-v4.1-flash"},"message":{"usage":{"input_tokens":500,"output_tokens":100,"total_tokens":600,"cache_read_input_tokens":200}}}`, evAfterSwitchTs)
+	glLine := fmt.Sprintf(`{"timestamp":%d,"type":"message","sessionId":"gl-s1","providerData":{"messageId":"m-gl-1","model":"deepseek-v4.1-flash"},"message":{"usage":{"input_tokens":400,"output_tokens":80,"total_tokens":480,"cache_read_input_tokens":100}}}`, evAfterSwitchTs)
+	_ = os.WriteFile(filepath.Join(cnProj, "cn-s1.jsonl"), []byte(cnLine+"\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(glProj, "gl-s1.jsonl"), []byte(glLine+"\n"), 0o600)
+
+	scanRes, err := plug.ScanOrFetchEvents(ctx, spi.UsageScanReq{BypassThrottle: true})
+	if err != nil || len(scanRes.Events) != 2 {
+		t.Fatalf("expected 2 events across CN+Global, err=%v events=%+v", err, scanRes.Events)
+	}
+	gotByConv := make(map[string]string, 2)
+	for _, ev := range scanRes.Events {
+		gotByConv[ev.ConversationID] = ev.AccountEmail
+	}
+	if gotByConv["cn-s1"] != "路人" {
+		t.Fatalf("expected CN event after switch attributed to 路人 (not stale 小扑街), got %q", gotByConv["cn-s1"])
+	}
+	if gotByConv["gl-s1"] != "intl@workbuddy.ai" {
+		t.Fatalf("expected Global single-account event attributed to intl@workbuddy.ai, got %q", gotByConv["gl-s1"])
+	}
+
+	// Step 3: switch CN account from 路人 -> 小扑街 and verify new CN event attributes to 小扑街 immediately.
+	if _, err := rt.SwitchAccount(ctx, PlatformID, cnB.ID, spi.SwitchOptions{AutoIdleWriteOnly: true}); err != nil {
+		t.Fatalf("switch to 小扑街: %v", err)
+	}
+	afterSwitchB := time.Now().UnixMilli() + 2000
+	cnLine2 := fmt.Sprintf(`{"timestamp":%d,"type":"message","sessionId":"cn-s2","providerData":{"messageId":"m-cn-2","model":"deepseek-v4.1-flash"},"message":{"usage":{"input_tokens":300,"output_tokens":50,"total_tokens":350}}}`, afterSwitchB)
+	_ = os.WriteFile(filepath.Join(cnProj, "cn-s2.jsonl"), []byte(cnLine2+"\n"), 0o600)
+
+	// Verify Usage.GetEvents reflects the newly switched account (cache invalidated on switch).
+	_ = cnA
+	page, err := rt.Usage.GetEvents(ctx, spi.UsageEventsQuery{Platform: PlatformID, ForceScan: true})
+	if err != nil {
+		t.Fatalf("Usage.GetEvents: %v", err)
+	}
+	gotAfterB := ""
+	for _, ev := range page.Items {
+		if ev.ConversationID == "cn-s2" {
+			gotAfterB = ev.AccountEmail
+		}
+	}
+	if gotAfterB != "小扑街" {
+		t.Fatalf("expected event after switching to 小扑街 attributed to 小扑街, got %q", gotAfterB)
 	}
 }

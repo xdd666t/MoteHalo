@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"math"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -27,20 +26,17 @@ func (p *Plugin) UsageAccountKey(acc spi.StoredAccount) string {
 	return strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(pl.Nickname, pl.UID))))
 }
 
-func (p *Plugin) wbSourceDirs() (jsonlDirs, logDirs []string) {
+func (p *Plugin) wbUsageRoots(ctx context.Context) []session.BoundUsageRoot {
 	if p.svc.Host == nil {
-		return nil, nil
-	}
-	return session.DefaultSourceDirs(p.svc.Host.HomeDir(), p.svc.Host.AppDataDir())
-}
-
-func (p *Plugin) wbBoundInstanceRoots(ctx context.Context) []session.BoundUsageRoot {
-	if p.svc.Store == nil {
 		return nil
+	}
+	roots := session.DefaultPartitionRoots(p.svc.Host.HomeDir(), p.svc.Host.AppDataDir())
+	if p.svc.Store == nil {
+		return roots
 	}
 	insts, err := p.svc.Store.ListInstances(ctx)
 	if err != nil || len(insts) == 0 {
-		return nil
+		return roots
 	}
 	accs, _ := p.svc.Store.ListAccounts(ctx)
 	accKeyByID := make(map[string]string, len(accs))
@@ -49,57 +45,41 @@ func (p *Plugin) wbBoundInstanceRoots(ctx context.Context) []session.BoundUsageR
 			accKeyByID[a.ID] = k
 		}
 	}
-	seen := make(map[string]bool)
-	var out []session.BoundUsageRoot
-	for _, inst := range insts {
-		prof := strings.TrimSpace(inst.ProfileDir)
-		if prof == "" {
-			continue
-		}
-		cl := filepath.Clean(prof)
-		if lk := strings.ToLower(cl); seen[lk] {
-			continue
-		} else {
-			seen[lk] = true
-		}
-		out = append(out, session.BoundUsageRoot{
-			JSONLDirs:  []string{filepath.Join(cl, ".workbuddy", "projects"), filepath.Join(cl, ".workbuddy-ai", "projects")},
-			LogDirs:    []string{filepath.Join(cl, ".workbuddy", "logs"), filepath.Join(cl, ".workbuddy-ai", "logs")},
-			AccountKey: accKeyByID[strings.TrimSpace(inst.BindAccountID)],
-		})
+	return append(roots, session.BuildBoundInstanceRoots(insts, accKeyByID)...)
+}
+
+func (p *Plugin) wbSingleAccountByPartition(ctx context.Context) map[string]string {
+	if p.svc.Store == nil {
+		return nil
 	}
-	return out
+	accs, err := p.svc.Store.ListAccounts(ctx)
+	if err != nil || len(accs) == 0 {
+		return nil
+	}
+	counts, single := make(map[string]int, 2), make(map[string]string, 2)
+	for _, a := range accs {
+		part := NormalizePartition(decodePayload(a).Partition)
+		counts[part]++
+		if counts[part] == 1 {
+			single[part] = p.UsageAccountKey(a)
+		} else {
+			delete(single, part)
+		}
+	}
+	return single
 }
 
 func (p *Plugin) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (spi.UsageScanResult, error) {
 	if p.scanner == nil || p.svc.Host == nil {
 		return spi.UsageScanResult{SyncStatus: "ok"}, nil
 	}
-	jsonlDirs, logDirs := p.wbSourceDirs()
-	events, found := p.scanner.ScanWithBoundRoots(jsonlDirs, logDirs, p.wbBoundInstanceRoots(ctx), req.ForceReparseAll || req.BypassThrottle)
-	singleFallback := ""
-	if p.svc.Store != nil {
-		if accs, err := p.svc.Store.ListAccounts(ctx); err == nil && len(accs) == 1 {
-			singleFallback = p.UsageAccountKey(accs[0])
-		}
-	}
+	scanned, found := p.scanner.ScanRoots(p.wbUsageRoots(ctx), req.ForceReparseAll || req.BypassThrottle)
 	var manualMap map[string]string
-	var lookupTimeline func(int64) string
+	var lookupBatch func(string) func(int64) string
 	if p.svc.Events != nil {
-		manualMap, lookupTimeline = p.svc.Events.ListManualAttributions(PlatformID), p.svc.Events.LookupUsageTimelineBatch(PlatformID)
+		manualMap, lookupBatch = p.svc.Events.ListManualAttributions(PlatformID), p.svc.Events.LookupUsageTimelineBatch
 	}
-	for i := range events {
-		if events[i].AccountEmail != "" {
-			continue
-		}
-		if manual := manualMap[events[i].ConversationID]; manual != "" {
-			events[i].AccountEmail = manual
-		} else if lookupTimeline != nil && lookupTimeline(events[i].TimestampMs) != "" {
-			events[i].AccountEmail = lookupTimeline(events[i].TimestampMs)
-		} else if singleFallback != "" {
-			events[i].AccountEmail = singleFallback
-		}
-	}
+	events := session.AttributeScannedEvents(scanned, manualMap, lookupBatch, p.wbSingleAccountByPartition(ctx))
 	return spi.UsageScanResult{Events: events, FoundLocal: found, SyncStatus: "ok"}, nil
 }
 
@@ -243,9 +223,9 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 }
 
 func (p *Plugin) ProbeLocalUsageSources(ctx context.Context) spi.UsageSourceProbe {
-	jsonlDirs, _ := p.wbSourceDirs()
-	for _, b := range p.wbBoundInstanceRoots(ctx) {
-		jsonlDirs = append(jsonlDirs, b.JSONLDirs...)
+	var jsonlDirs []string
+	for _, r := range p.wbUsageRoots(ctx) {
+		jsonlDirs = append(jsonlDirs, r.JSONLDirs...)
 	}
 	return session.ProbeLocalUsageDirs(ctx, jsonlDirs)
 }

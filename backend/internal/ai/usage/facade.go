@@ -13,6 +13,7 @@ type (
 	RateMatcher           = analytics.RateMatcher
 	FXStore               = analytics.FXStore
 	TimelineEntry         = analytics.TimelineEntry
+	ScopeBootstrap        = analytics.ScopeBootstrap
 	TimelineStore         = analytics.TimelineStore
 	ResolvedSpeed         = analytics.ResolvedSpeed
 	QuotaCheckpointInput  = calibration.QuotaCheckpointInput

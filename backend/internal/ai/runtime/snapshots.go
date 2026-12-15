@@ -122,9 +122,18 @@ func (r *Runtime) resolveClientReconcile(ctx context.Context, plug spi.PlatformP
 	r.fastOvCache.bumpReconcile()
 	if status.DiskMatched && matchedID != "" && matchedID != activeID {
 		_ = r.Repo.SetActiveAccountID(ctx, plat, matchedID)
+		r.InvalidateUsageCache(plat)
 	}
 	r.recordReconcileUsageTimeline(plug, plat, accs, matchedID)
 	return status, matchedID
+}
+
+func resolveAccountTimelinePartition(plug spi.PlatformPlugin, acc spi.StoredAccount) string {
+	part := strings.TrimSpace(acc.PartitionKey)
+	if part == "" && plug != nil && len(plug.Descriptor().Partitions) > 0 {
+		part = strings.TrimSpace(plug.ProjectAccount(acc, 0).PartitionKey)
+	}
+	return part
 }
 
 func (r *Runtime) recordReconcileUsageTimeline(plug spi.PlatformPlugin, plat string, accs []spi.StoredAccount, matchedID string) {
@@ -139,12 +148,13 @@ func (r *Runtime) recordReconcileUsageTimeline(plug spi.PlatformPlugin, plat str
 		if a.ID != matchedID {
 			continue
 		}
-		scope, scopeCount := plat, len(accs)
-		if a.PartitionKey != "" {
-			scope = a.PartitionKey
+		part := resolveAccountTimelinePartition(plug, a)
+		scope := spi.UsageTimelineScope(plat, part)
+		scopeCount := len(accs)
+		if part != "" {
 			scopeCount = 0
 			for _, other := range accs {
-				if other.PartitionKey == a.PartitionKey {
+				if strings.EqualFold(resolveAccountTimelinePartition(plug, other), part) {
 					scopeCount++
 				}
 			}

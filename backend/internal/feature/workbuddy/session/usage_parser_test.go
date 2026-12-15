@@ -177,14 +177,15 @@ func TestUsageScannerCacheV2AndBoundInstanceAttribution(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(instProj, "s1.jsonl"), []byte(`{"timestamp":1796392593639,"type":"message","sessionId":"s1","providerData":{"messageId":"m1","model":"glm-5"},"message":{"usage":{"input_tokens":1000,"output_tokens":200,"total_tokens":1200,"cache_read_input_tokens":800}}}`+"\n"), 0o600)
 
 	sc := NewUsageScanner(cacheDir)
-	evs, found := sc.ScanWithBoundRoots(nil, nil, []BoundUsageRoot{{
+	evs, found := sc.ScanRoots([]BoundUsageRoot{{
 		JSONLDirs:  []string{filepath.Join(dir, "inst1", ".workbuddy", "projects")},
 		AccountKey: "inst-user@tencent.com",
+		Partition:  "cn",
 	}}, true)
 	if !found || len(evs) != 1 {
 		t.Fatalf("expected 1 bound instance event, found=%v len=%d", found, len(evs))
 	}
-	if evs[0].AccountEmail != "inst-user@tencent.com" || evs[0].InputTokens != 200 || evs[0].CacheReadTokens != 800 {
+	if evs[0].Partition != "cn" || evs[0].Event.AccountEmail != "inst-user@tencent.com" || evs[0].Event.InputTokens != 200 || evs[0].Event.CacheReadTokens != 800 {
 		t.Fatalf("unexpected bound event: %+v", evs[0])
 	}
 	if _, err := os.Stat(filepath.Join(cacheDir, wbUsageCacheFile)); err != nil {

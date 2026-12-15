@@ -1,6 +1,10 @@
 package spi
 
-import spiusage "mote/backend/internal/ai/spi/usage"
+import (
+	"strings"
+
+	spiusage "mote/backend/internal/ai/spi/usage"
+)
 
 const DefaultCNYRate = spiusage.DefaultCNYRate
 
@@ -47,3 +51,19 @@ type (
 	PortableCalibrationBundle    = spiusage.PortableCalibrationBundle
 	WeeklyBudgetHistoryResult    = spiusage.WeeklyBudgetHistoryResult
 )
+
+// UsageTimelineScope 返回平台与分区的全局唯一时间线作用域键，避免不同平台的同名分区（如 cn）相互覆盖。
+func UsageTimelineScope(platformID, partitionKey string) string {
+	plat := strings.ToLower(strings.TrimSpace(platformID))
+	part := strings.ToLower(strings.TrimSpace(partitionKey))
+	if plat == "" {
+		return part
+	}
+	if part == "" || part == plat {
+		return plat
+	}
+	if strings.HasPrefix(part, plat+":") || strings.HasPrefix(part, plat+"_") || strings.HasPrefix(part, plat+"-") {
+		return part
+	}
+	return plat + ":" + part
+}

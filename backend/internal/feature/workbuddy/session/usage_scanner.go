@@ -34,11 +34,18 @@ type wbUsageCacheDisk struct {
 	Files   map[string]wbFileCacheEntry `json:"files"`
 }
 
-// BoundUsageRoot 描述绑定到特定账号的 WorkBuddy 隔离多开实例根目录。
+// BoundUsageRoot 描述绑定到特定分区/账号的 WorkBuddy 用量日志根目录（含隔离多开实例）。
 type BoundUsageRoot struct {
 	JSONLDirs  []string
 	LogDirs    []string
 	AccountKey string
+	Partition  string
+}
+
+// ScannedEvent 携带扫描出的原始事件及其所属 WorkBuddy 分区（cn / workbuddy_ai）。
+type ScannedEvent struct {
+	Event     spi.UsageEvent
+	Partition string
 }
 
 type wbScanCand struct {
@@ -47,6 +54,7 @@ type wbScanCand struct {
 	stamp      string
 	isLog      bool
 	accountKey string
+	partition  string
 }
 
 type UsageScanner struct {
@@ -56,7 +64,7 @@ type UsageScanner struct {
 	loaded   bool
 	files    map[string]wbFileCacheEntry
 	lastScan int64
-	cached   []spi.UsageEvent
+	cached   []ScannedEvent
 	found    bool
 }
 
@@ -70,22 +78,18 @@ func (s *UsageScanner) HasFoundLocal() bool {
 	return s.found
 }
 
-func (s *UsageScanner) Scan(jsonlDirs, logDirs []string, force bool) ([]spi.UsageEvent, bool) {
-	return s.ScanWithBoundRoots(jsonlDirs, logDirs, nil, force)
-}
-
-func (s *UsageScanner) ScanWithBoundRoots(jsonlDirs, logDirs []string, bound []BoundUsageRoot, force bool) ([]spi.UsageEvent, bool) {
+func (s *UsageScanner) ScanRoots(roots []BoundUsageRoot, force bool) ([]ScannedEvent, bool) {
 	s.mu.Lock()
 	s.loadDiskCacheLocked()
 	nowMs := time.Now().UnixMilli()
 	if !force && s.lastScan > 0 && nowMs-s.lastScan < wbScanThrottleMs && s.cached != nil {
-		cp, f := append([]spi.UsageEvent(nil), s.cached...), s.found
+		cp, f := append([]ScannedEvent(nil), s.cached...), s.found
 		s.mu.Unlock()
 		return cp, f
 	}
 	s.mu.Unlock()
 
-	cands, active, found := collectWBScanCandidates(jsonlDirs, logDirs, bound)
+	cands, active, found := collectWBScanCandidates(roots)
 	cachedHits, toParse := s.partitionCachedCands(cands, force)
 	parsed := parseWBCandsParallel(toParse)
 	all, snap := s.mergeWBScanResults(cands, active, cachedHits, toParse, parsed, found, nowMs)
@@ -93,7 +97,7 @@ func (s *UsageScanner) ScanWithBoundRoots(jsonlDirs, logDirs []string, bound []B
 	if snap != nil {
 		s.flushCacheSnap(snap)
 	}
-	return append([]spi.UsageEvent(nil), all...), found
+	return append([]ScannedEvent(nil), all...), found
 }
 
 func (s *UsageScanner) loadDiskCacheLocked() {
@@ -112,30 +116,29 @@ func (s *UsageScanner) loadDiskCacheLocked() {
 	}
 }
 
-func collectWBScanCandidates(jsonlDirs, logDirs []string, bound []BoundUsageRoot) ([]wbScanCand, map[string]bool, bool) {
+func collectWBScanCandidates(roots []BoundUsageRoot) ([]wbScanCand, map[string]bool, bool) {
 	cands := make([]wbScanCand, 0, 32)
 	active := map[string]bool{}
 	found := false
 
-	walkDirSet := func(dirs []string, isLog bool, accountKey string) {
+	walkDirSet := func(dirs []string, isLog bool, accountKey, partition string) {
 		for _, dir := range dirs {
 			if strings.TrimSpace(dir) == "" {
 				continue
 			}
-			cands, found = walkOneWBDir(dir, isLog, accountKey, cands, active, found)
+			cands, found = walkOneWBDir(dir, isLog, accountKey, partition, cands, active, found)
 		}
 	}
 
-	walkDirSet(jsonlDirs, false, "")
-	walkDirSet(logDirs, true, "")
-	for _, b := range bound {
-		walkDirSet(b.JSONLDirs, false, b.AccountKey)
-		walkDirSet(b.LogDirs, true, b.AccountKey)
+	for _, r := range roots {
+		part := codec.NormalizePartition(r.Partition)
+		walkDirSet(r.JSONLDirs, false, r.AccountKey, part)
+		walkDirSet(r.LogDirs, true, r.AccountKey, part)
 	}
 	return cands, active, found
 }
 
-func walkOneWBDir(dir string, isLog bool, accountKey string, cands []wbScanCand, active map[string]bool, found bool) ([]wbScanCand, bool) {
+func walkOneWBDir(dir string, isLog bool, accountKey, partition string, cands []wbScanCand, active map[string]bool, found bool) ([]wbScanCand, bool) {
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -169,6 +172,7 @@ func walkOneWBDir(dir string, isLog bool, accountKey string, cands []wbScanCand,
 				stamp:      fmt.Sprintf("%d:%d", st.ModTime().UnixNano(), st.Size()),
 				isLog:      isLog,
 				accountKey: accountKey,
+				partition:  partition,
 			})
 		}
 		return nil
@@ -248,7 +252,7 @@ func (s *UsageScanner) mergeWBScanResults(
 	parsed [][]spi.UsageEvent,
 	found bool,
 	nowMs int64,
-) ([]spi.UsageEvent, map[string]wbFileCacheEntry) {
+) ([]ScannedEvent, map[string]wbFileCacheEntry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changed := len(toParse) > 0
@@ -263,27 +267,27 @@ func (s *UsageScanner) mergeWBScanResults(
 		}
 	}
 
-	unique := make(map[string]spi.UsageEvent, len(cands)*4)
+	unique := make(map[string]ScannedEvent, len(cands)*4)
 	for _, c := range cands {
 		for _, ev := range cachedHits[c.key] {
 			if c.accountKey != "" && ev.AccountEmail == "" {
 				ev.AccountEmail = c.accountKey
 			}
-			if prev, exists := unique[ev.ID]; !exists || shouldReplaceWBEvent(prev, ev) {
-				unique[ev.ID] = ev
+			if prev, exists := unique[ev.ID]; !exists || shouldReplaceWBEvent(prev.Event, ev) {
+				unique[ev.ID] = ScannedEvent{Event: ev, Partition: c.partition}
 			}
 		}
 	}
 
-	all := make([]spi.UsageEvent, 0, len(unique))
-	for _, ev := range unique {
-		all = append(all, ev)
+	all := make([]ScannedEvent, 0, len(unique))
+	for _, item := range unique {
+		all = append(all, item)
 	}
 	sort.Slice(all, func(i, j int) bool {
-		if all[i].TimestampMs != all[j].TimestampMs {
-			return all[i].TimestampMs > all[j].TimestampMs
+		if all[i].Event.TimestampMs != all[j].Event.TimestampMs {
+			return all[i].Event.TimestampMs > all[j].Event.TimestampMs
 		}
-		return all[i].ID > all[j].ID
+		return all[i].Event.ID > all[j].Event.ID
 	})
 
 	var snap map[string]wbFileCacheEntry
@@ -316,16 +320,92 @@ func DefaultUsageCapabilities() spi.UsageCapabilities {
 	}
 }
 
-func DefaultSourceDirs(home, appData string) (jsonlDirs, logDirs []string) {
-	return []string{
-			filepath.Join(home, ".workbuddy", "projects"),
-			filepath.Join(home, ".workbuddy-ai", "projects"),
-		}, []string{
-			filepath.Join(home, ".workbuddy", "logs"),
-			filepath.Join(home, ".workbuddy-ai", "logs"),
-			filepath.Join(appData, "WorkBuddy", "logs"),
-			filepath.Join(appData, "WorkBuddy AI", "logs"),
+func DefaultPartitionRoots(home, appData string) []BoundUsageRoot {
+	return []BoundUsageRoot{
+		{
+			Partition: codec.PartitionCN,
+			JSONLDirs: []string{filepath.Join(home, ".workbuddy", "projects")},
+			LogDirs: []string{
+				filepath.Join(home, ".workbuddy", "logs"),
+				filepath.Join(appData, "WorkBuddy", "logs"),
+			},
+		},
+		{
+			Partition: codec.PartitionGlobal,
+			JSONLDirs: []string{filepath.Join(home, ".workbuddy-ai", "projects")},
+			LogDirs: []string{
+				filepath.Join(home, ".workbuddy-ai", "logs"),
+				filepath.Join(appData, "WorkBuddy AI", "logs"),
+			},
+		},
+	}
+}
+
+func BuildBoundInstanceRoots(insts []spi.ManagedInstance, accKeyByID map[string]string) []BoundUsageRoot {
+	seen := make(map[string]bool, len(insts))
+	var out []BoundUsageRoot
+	for _, inst := range insts {
+		prof := strings.TrimSpace(inst.ProfileDir)
+		if prof == "" {
+			continue
 		}
+		cl := filepath.Clean(prof)
+		if lk := strings.ToLower(cl); seen[lk] {
+			continue
+		} else {
+			seen[lk] = true
+		}
+		boundKey := accKeyByID[strings.TrimSpace(inst.BindAccountID)]
+		out = append(out,
+			BoundUsageRoot{
+				JSONLDirs:  []string{filepath.Join(cl, ".workbuddy", "projects")},
+				LogDirs:    []string{filepath.Join(cl, ".workbuddy", "logs")},
+				AccountKey: boundKey,
+				Partition:  codec.PartitionCN,
+			},
+			BoundUsageRoot{
+				JSONLDirs:  []string{filepath.Join(cl, ".workbuddy-ai", "projects")},
+				LogDirs:    []string{filepath.Join(cl, ".workbuddy-ai", "logs")},
+				AccountKey: boundKey,
+				Partition:  codec.PartitionGlobal,
+			},
+		)
+	}
+	return out
+}
+
+func AttributeScannedEvents(
+	scanned []ScannedEvent,
+	manualMap map[string]string,
+	lookupBatch func(scope string) func(int64) string,
+	partSingle map[string]string,
+) []spi.UsageEvent {
+	timelineLookups := make(map[string]func(int64) string, 2)
+	events := make([]spi.UsageEvent, len(scanned))
+	for i, item := range scanned {
+		ev := item.Event
+		if ev.AccountEmail == "" {
+			part := codec.NormalizePartition(item.Partition)
+			if manual := manualMap[ev.ConversationID]; manual != "" {
+				ev.AccountEmail = manual
+			} else if lookupBatch != nil {
+				scope := spi.UsageTimelineScope(codec.PlatformID, part)
+				fn, ok := timelineLookups[scope]
+				if !ok {
+					fn = lookupBatch(scope)
+					timelineLookups[scope] = fn
+				}
+				if fn != nil {
+					ev.AccountEmail = fn(ev.TimestampMs)
+				}
+			}
+			if ev.AccountEmail == "" {
+				ev.AccountEmail = partSingle[part]
+			}
+		}
+		events[i] = ev
+	}
+	return events
 }
 
 func DefaultPricingRates() []spi.PricingRate {
