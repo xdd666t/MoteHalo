@@ -164,7 +164,7 @@ func parseCLIJSONLLine(line []byte, channel string, cctx *qoderCLICtx, lineNo in
 	}
 	if cwd := hostenv.FirstString(doc, "cwd"); cwd != "" {
 		cctx.projPath = cwd
-		if base := filepath.Base(filepath.Clean(cwd)); base != "" && base != "." {
+		if base := hostenv.ProjectNameFromCwd(cwd); base != "" {
 			cctx.projName = base
 		}
 	}

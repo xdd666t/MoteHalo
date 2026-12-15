@@ -119,7 +119,10 @@ func applyRolloutFastLine(st *CachedRolloutFile, line *rolloutFastLine) {
 	case "session_meta":
 		st.ConvID = spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.ID, line.Payload.SessionID), spi.NonEmptyOr(spi.NonEmptyOr(line.ID, line.SessionID), st.ConvID))
 		if cwd := spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.Cwd, line.Payload.Workspace), spi.NonEmptyOr(line.Cwd, line.Workspace)); cwd != "" {
-			st.ProjPath, st.ProjName = cwd, filepath.Base(filepath.Clean(cwd))
+			st.ProjPath = cwd
+			if base := hostenv.ProjectNameFromCwd(cwd); base != "" {
+				st.ProjName = base
+			}
 		}
 		st.Src = spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.Source, line.Payload.Originator), spi.NonEmptyOr(spi.NonEmptyOr(line.Source, line.Originator), st.Src))
 		st.CurModel = spi.NonEmptyOr(spi.NonEmptyOr(line.Payload.Model, line.Model), st.CurModel)

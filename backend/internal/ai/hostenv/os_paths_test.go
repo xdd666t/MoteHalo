@@ -47,3 +47,23 @@ func TestResolveDarwinAppBundleBinaryAndUnixCLIDirs(t *testing.T) {
 		t.Fatalf("expected .local/bin and .npm-global/bin in %+v", dirs)
 	}
 }
+
+func TestProjectNameFromCwdCrossOS(t *testing.T) {
+	cases := []struct {
+		cwd  string
+		want string
+	}{
+		{cwd: `c:\Users\demo\WorkBuddy\my-project`, want: "my-project"},
+		{cwd: `d:\repo\alpha\`, want: "alpha"},
+		{cwd: `/Users/demo/workspace/beta/`, want: "beta"},
+		{cwd: `C:\`, want: ""},
+		{cwd: `/`, want: ""},
+		{cwd: `.`, want: ""},
+		{cwd: ``, want: ""},
+	}
+	for _, tc := range cases {
+		if got := ProjectNameFromCwd(tc.cwd); got != tc.want {
+			t.Fatalf("ProjectNameFromCwd(%q) = %q, want %q", tc.cwd, got, tc.want)
+		}
+	}
+}

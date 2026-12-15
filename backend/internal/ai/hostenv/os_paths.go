@@ -2,6 +2,7 @@ package hostenv
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -240,4 +241,19 @@ func OSCredentialStoreLabel() string {
 	default:
 		return "Windows 凭据管理器"
 	}
+}
+
+// ProjectNameFromCwd 从跨平台日志中的工作目录路径提取末级项目目录名，
+// 统一兼容 Windows 反斜杠与 POSIX 正斜杠（避免 Linux 运行时误将整段 Windows 路径当作项目名）。
+func ProjectNameFromCwd(cwd string) string {
+	norm := strings.ReplaceAll(strings.TrimSpace(cwd), "\\", "/")
+	norm = strings.TrimRight(norm, "/")
+	if norm == "" || (len(norm) == 2 && norm[1] == ':') {
+		return ""
+	}
+	base := path.Base(norm)
+	if base == "" || base == "." || base == "/" {
+		return ""
+	}
+	return base
 }

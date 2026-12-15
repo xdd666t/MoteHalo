@@ -135,7 +135,7 @@ func updateFileContext(fctx *wbFileParseCtx, doc map[string]any) {
 	}
 	if cwd := hostenv.FirstString(doc, "cwd"); cwd != "" {
 		fctx.projPath = cwd
-		if base := filepath.Base(filepath.Clean(cwd)); base != "" && base != "." && base != string(filepath.Separator) {
+		if base := hostenv.ProjectNameFromCwd(cwd); base != "" {
 			fctx.projName = base
 		}
 	}
