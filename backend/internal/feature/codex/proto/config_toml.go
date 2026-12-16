@@ -393,7 +393,7 @@ func (d *tomlDoc) removeAllProviderSections() bool {
 	return removed
 }
 
-func (d *tomlDoc) upsertCustomProviderSection(name, baseURL, bearerToken string) bool {
+func (d *tomlDoc) upsertCustomProviderSection(name, baseURL, bearerToken string, requireAccount bool) bool {
 	cleanName := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(name, "\r", " "), "\n", " "))
 	if cleanName == "" {
 		cleanName = MoteCustomProviderName
@@ -404,7 +404,7 @@ func (d *tomlDoc) upsertCustomProviderSection(name, baseURL, bearerToken string)
 		`wire_api = "responses"`,
 	}
 	if tok := strings.TrimSpace(bearerToken); tok != "" {
-		lines = append(lines, "requires_openai_auth = false", fmt.Sprintf("experimental_bearer_token = %q", tok))
+		lines = append(lines, fmt.Sprintf("requires_openai_auth = %t", requireAccount), fmt.Sprintf("experimental_bearer_token = %q", tok))
 	} else {
 		lines = append(lines, "requires_openai_auth = true")
 	}
@@ -534,7 +534,7 @@ func SyncConfigTOMLForSwitchWithBearer(path string, pl Payload, accountLabel, be
 		mutated = root.deleteKey("openai_base_url") || mutated
 		mutated = root.deleteKey("preferred_auth_method") || mutated
 		mutated = doc.cleanLegacyBrokenBaseURLs() || mutated
-		mutated = doc.upsertCustomProviderSection(accountLabel, baseURL, bearerToken) || mutated
+		mutated = doc.upsertCustomProviderSection(accountLabel, baseURL, bearerToken, pl.PlanType == "PROXY") || mutated
 	} else {
 		mutated = clearNonCustomProviderConfig(doc, root, isAPIKey, model) || mutated
 	}

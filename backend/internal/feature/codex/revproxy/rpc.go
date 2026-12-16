@@ -370,6 +370,7 @@ func MergeTraceDefaults(dst map[string]string) map[string]string {
 	dst["codex.revproxy_advanced"] = "false"
 	dst["codex.revproxy_columns"] = "default"
 	dst[TraceModalTabKey] = "overview"
+	dst[TraceRiskNoticeReadKey] = "false"
 	dst[TraceCardHiddenKey] = "false"
 	return dst
 }

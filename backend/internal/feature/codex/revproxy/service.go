@@ -234,6 +234,7 @@ func (m *Manager) pollUsage(ctx context.Context, port int, key string) {
 		}
 		keys := m.clientKeys(m.store.GetConfig(m.deps.Svc.Host))
 		keys["default"] = m.PlainAPIKey()
+		quotaChanged := false
 		records := make([]RequestLogRecord, 0, len(items))
 		for _, item := range items {
 			rec, ok := item.Record(m.deps.EstimateModelCost)
@@ -241,11 +242,19 @@ func (m *Manager) pollUsage(ctx context.Context, port int, key string) {
 				continue
 			}
 			m.attribute(&rec, item.AuthID, item.AuthIndex, item.Source)
+			if changed, err := meter.ApplyEngineQuota(ctx, m.deps.Svc, rec.AccountID, item); err != nil {
+				m.appendProcessLogLine("保存引擎额度失败: " + err.Error())
+			} else if changed {
+				quotaChanged = true
+			}
 			rec.ClientID = clientForKey(keys, item.ClientKey)
 			records = append(records, rec)
 		}
 		if len(records) > 0 {
 			m.commitUsage(records, true)
+		}
+		if quotaChanged {
+			m.notifyAllChanged()
 		}
 		if len(items) < 64 {
 			return

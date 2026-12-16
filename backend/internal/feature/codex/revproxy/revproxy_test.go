@@ -633,7 +633,9 @@ func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
 
 	boundPL := proto.Payload{AuthMode: "oauth", AccountID: "acct-bound-1", PlanType: "plus", TokenUpdatedAt: 1700000000}
 	boundCreds := proto.Credentials{AccessToken: "at-bound-1", RefreshToken: "rt-bound-1", IDToken: "id-bound-1"}
-	if err := WriteCodexProxyFiles(host, codexHome, "", "http://127.0.0.1:8317/v1", "sk-mote-codex-localkey123", &boundPL, &boundCreds, false); err != nil {
+	wslHome := t.TempDir()
+	req := ApplyProxyRequest{BaseURL: "http://127.0.0.1:8317/v1", APIKey: "sk-mote-codex-localkey123", BoundOAuthPayload: &boundPL, BoundOAuthCreds: &boundCreds, BoundOAuthLabel: "bound@example.com", SyncWSL: true}
+	if _, err := ApplyProxySwitchOrchestration(context.Background(), host, codexHome, wslHome, req, nil, nil, nil, nil); err != nil {
 		t.Fatalf("WriteCodexProxyFiles dual-track failed: %v", err)
 	}
 
@@ -656,10 +658,16 @@ func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read config.toml: %v", err)
 	}
+	for _, home := range []string{codexHome, wslHome} {
+		cfg, err := os.ReadFile(filepath.Join(home, "config.toml"))
+		if err != nil || !strings.Contains(string(cfg), `name = "bound@example.com"`) {
+			t.Fatalf("bound account name missing from %s/config.toml: %v", home, err)
+		}
+	}
 	cfgText := string(rawCfg)
 	if !strings.Contains(cfgText, `model_provider = "mote_custom"`) ||
 		!strings.Contains(cfgText, `base_url = "http://127.0.0.1:8317/v1"`) ||
-		!strings.Contains(cfgText, "requires_openai_auth = false") ||
+		!strings.Contains(cfgText, "requires_openai_auth = true") ||
 		!strings.Contains(cfgText, `experimental_bearer_token = "sk-mote-codex-localkey123"`) {
 		t.Fatalf("unexpected dual-track config.toml:\n%s", cfgText)
 	}

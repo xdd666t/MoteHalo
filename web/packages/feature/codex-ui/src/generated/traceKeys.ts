@@ -19,6 +19,7 @@ export const CODEXTraceDefaults = {
   "codex.revproxy_pool_group": "",
   "codex.revproxy_pool_search": "",
   "codex.revproxy_range": "1h",
+  "codex.revproxy_risk_notice_read": "false",
   "codex.wakeup_engine": "cli",
   "codex.wakeup_model": "gpt-5.6-luna",
   "codex.wakeup_prompt": "",
@@ -45,6 +46,7 @@ export const CODEXTraceKeys = {
   codexRevproxyPoolGroup: "codex.revproxy_pool_group",
   codexRevproxyPoolSearch: "codex.revproxy_pool_search",
   codexRevproxyRange: "codex.revproxy_range",
+  codexRevproxyRiskNoticeRead: "codex.revproxy_risk_notice_read",
   codexWakeupEngine: "codex.wakeup_engine",
   codexWakeupModel: "codex.wakeup_model",
   codexWakeupPrompt: "codex.wakeup_prompt",
@@ -70,6 +72,7 @@ declare module "@mote/core-persistence" {
     "codex.revproxy_pool_group": string;
     "codex.revproxy_pool_search": string;
     "codex.revproxy_range": string;
+    "codex.revproxy_risk_notice_read": string;
     "codex.wakeup_engine": string;
     "codex.wakeup_model": string;
     "codex.wakeup_prompt": string;

@@ -1,4 +1,5 @@
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { CODEXTraceKeys } from "../generated/traceKeys";
+import { useAppEnvironment, useTraceBool } from "@mote/app-desktop-ipc";
 import { AIStoreBoundary } from "@mote/ai-workbench";
 import { normalizeModalTab } from "./types";
 import React, { useEffect, useMemo, useState } from "react";
@@ -95,6 +96,14 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     [oauthCandidates, codexSnap?.client?.activeAccountId],
   );
 
+  const [noticeRead, setNoticeRead] = useTraceBool(CODEXTraceKeys.codexRevproxyRiskNoticeRead);
+  const start = (launch: boolean, only: boolean) =>
+    only ? controller.startService() : controller.switchAndStart(launch);
+  const requestAfterGuards = (launchCodex: boolean, only: boolean) => {
+    if (noticeRead) void start(launchCodex, only);
+    else setRiskPending({ launchCodex });
+  };
+
   const handleRequestStart = async (launchCodex: boolean, only = false) => {
     setServiceOnly(only);
     const snap = controller.snapshot ?? (await controller.refresh());
@@ -115,7 +124,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
       setOauthBindPending({ mode: "start_guard", launchCodex });
       return;
     }
-    setRiskPending({ launchCodex });
+    requestAfterGuards(launchCodex, only);
   };
 
   useEffect(() => {
@@ -151,7 +160,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
       setOauthBindPending({ mode: "start_guard", launchCodex: launch });
       return;
     }
-    setRiskPending({ launchCodex: launch });
+    requestAfterGuards(launch, serviceOnly);
   };
 
   const handleManualEngineConfig = () => {
@@ -166,7 +175,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     if (!next) return;
     setOauthBindPending(null);
     if (pending.mode === "start_guard") {
-      setRiskPending({ launchCodex: pending.launchCodex });
+      requestAfterGuards(pending.launchCodex, serviceOnly);
     }
   };
 
@@ -181,8 +190,8 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     if (!riskPending) return;
     const launch = riskPending.launchCodex;
     setRiskPending(null);
-    if (serviceOnly) await controller.startService();
-    else await controller.switchAndStart(launch);
+    setNoticeRead(true);
+    await start(launch, serviceOnly);
   };
 
   const isStartGuard = oauthBindPending?.mode === "start_guard";
@@ -310,6 +319,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
   const rev = useCodexRevProxy();
   const { backend } = useAppEnvironment();
   // @ephemeral-state: 浮窗内开启反代的风险二次确认弹窗
+  const [noticeRead, setNoticeRead] = useTraceBool(CODEXTraceKeys.codexRevproxyRiskNoticeRead);
   const [riskOpen, setRiskOpen] = useState(false);
 
   const snap = rev.snapshot;
@@ -320,7 +330,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
   const activeMode = Boolean(snap?.activeMode);
   const pq = snap?.poolQuota;
 
-  const handleConfirm = async () => {
+  const startFromPopover = async () => {
     const next = await rev.switchAndStart(true);
     if (next) {
       setRiskOpen(false);
@@ -387,7 +397,8 @@ export const CodexRevProxyPopoverEntry: React.FC<{
                 showMoteToast("请先在主窗口为反代池绑定 1 个健康 OAuth 账号");
                 return;
               }
-              setRiskOpen(true);
+              if (noticeRead) void startFromPopover();
+              else setRiskOpen(true);
             }}
           >
             切入
@@ -402,7 +413,11 @@ export const CodexRevProxyPopoverEntry: React.FC<{
         port={snap?.config.port ?? 8317}
         busy={rev.busyAction === "start"}
         onCancel={() => setRiskOpen(false)}
-        onConfirm={() => void handleConfirm()}
+        onConfirm={() => {
+          setNoticeRead(true);
+          setRiskOpen(false);
+          void startFromPopover();
+        }}
       />
     </>
   );

@@ -6,8 +6,6 @@ import React from "react";
 import {
   Activity,
   BarChart3,
-  Minus,
-  Maximize2,
   Copy,
   KeyRound,
   Layers,
@@ -19,7 +17,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteDialogFrame } from "@mote/core-design-system";
+import { MoteBadge, MoteButton, MoteDialogFrame, WindowControls } from "@mote/core-design-system";
 import type { CodexRevProxyController } from "./useCodexRevProxy";
 import { CodexRevProxyLogsTab } from "./tabs/CodexRevProxyLogsTab";
 import { CodexRevProxyOverviewTab } from "./tabs/CodexRevProxyOverviewTab";
@@ -89,6 +87,30 @@ const ConsoleHeaderEndpointPill: React.FC<{
   </div>
 );
 
+const ConsoleWindowControls: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { backend } = useAppEnvironment();
+  // @ephemeral-state: 镜像当前原生窗口状态，窗口尺寸由宿主保存。
+  const [maximized, setMaximized] = React.useState(false);
+  const syncMaximized = React.useCallback(async () => {
+    const current = await window.mygo?.call<boolean>("mygo:window.IsMaximized");
+    if (typeof current === "boolean") setMaximized(current);
+  }, []);
+  React.useEffect(() => {
+    void syncMaximized();
+    window.addEventListener("resize", syncMaximized);
+    return () => window.removeEventListener("resize", syncMaximized);
+  }, [syncMaximized]);
+
+  return (
+    <WindowControls
+      maximized={maximized}
+      onMinimize={() => void backend.call("host.serviceWindow", { action: "minimize" })}
+      onMaximize={() => void backend.call("host.serviceWindow", { action: "maximize" }).then(syncMaximized)}
+      onClose={onClose}
+    />
+  );
+};
+
 const ConsoleCustomHeader: React.FC<{
   readonly snapshot: CodexRevProxySnapshot | null;
   readonly busyAction: string | null;
@@ -100,8 +122,6 @@ const ConsoleCustomHeader: React.FC<{
   readonly onCopyEndpoint: () => void;
   readonly onCopyApiKey: () => void;
 }> = ({ snapshot, busyAction, onClose, onRequestStart, onStopProxy, standalone, onService, onCopyEndpoint, onCopyApiKey }) => {
-  const { backend } = useAppEnvironment();
-  const control = (action: string) => void backend.call("host.serviceWindow", { action });
   const running = Boolean(snapshot?.running);
   const activeMode = Boolean(snapshot?.activeMode);
 
@@ -117,8 +137,7 @@ const ConsoleCustomHeader: React.FC<{
     >
       <div
         className="flex min-w-0 flex-1 items-center gap-2"
-        style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
-        onDoubleClick={() => standalone && control("maximize")}
+        style={{ "--app-region": standalone ? "drag" : "no-drag" } as React.CSSProperties}
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--mote-accent-soft)] text-accent-ink max-[679px]:hidden">
           <Network size={15} />
@@ -171,25 +190,19 @@ const ConsoleCustomHeader: React.FC<{
             />
           </>
         )}
-        {standalone && (
-          <>
-            <button aria-label="最小化" className="grid h-8 w-8 place-items-center" onClick={() => control("minimize")}>
-              <Minus size={15} />
-            </button>
-            <button aria-label="最大化" className="grid h-8 w-8 place-items-center" onClick={() => control("maximize")}>
-              <Maximize2 size={14} />
-            </button>
-          </>
+        {standalone ? (
+          <ConsoleWindowControls onClose={onClose} />
+        ) : (
+          <button
+            type="button"
+            aria-label="关闭控制台"
+            onClick={onClose}
+            className="mote-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
+            style={{ color: "var(--mote-text-secondary)" }}
+          >
+            <X size={16} />
+          </button>
         )}
-        <button
-          type="button"
-          aria-label="关闭控制台"
-          onClick={onClose}
-          className="mote-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
-          style={{ color: "var(--mote-text-secondary)" }}
-        >
-          <X size={16} />
-        </button>
       </div>
     </div>
   );
@@ -211,7 +224,6 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
   const [, setGroup] = useTraceString(K.codexRevproxyPoolGroup);
   const [, setSearch] = useTraceString(K.codexRevproxyPoolSearch);
   const [, setFilters] = useTraceString(K.codexRevproxyFilters);
-  const [confirm, setConfirm] = React.useState(false);
   if (!open) return null;
   const header = (
     <ConsoleCustomHeader
@@ -261,11 +273,6 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
                 </button>
               ))}
             </nav>
-            {snapshot.running && (
-              <button className="rp-pill" onClick={() => setConfirm(true)}>
-                停止服务
-              </button>
-            )}
           </div>
           {(modalTab === "overview" || modalTab === "analysis") && (
             <CodexRevProxyOverviewTab
@@ -316,28 +323,6 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
               />
             </Access>
           )}
-          <MoteDialogFrame
-            open={confirm}
-            onClose={() => setConfirm(false)}
-            size="sm"
-            tier="confirm"
-            title="停止本地服务？"
-            footer={
-              <MoteButton
-                variant="danger"
-                disabled={!!busyAction}
-                onClick={() => {
-                  setConfirm(false);
-                  void controller.stopProxy(true, true);
-                }}
-              >
-                确认停止
-              </MoteButton>
-            }
-          >
-            {snapshot.activeMode ? "将先恢复 Codex 直连。" : ""}所有接入工具都会断开，当前有 {snapshot.active.length}{" "}
-            个请求或连接。
-          </MoteDialogFrame>
         </div>
       )}
     </div>

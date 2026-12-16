@@ -15,11 +15,12 @@ const (
 	ProviderName    = "Mote Codex Reverse Proxy"
 	DefaultPort     = 8317
 
-	StrategyFillFirst  = "fill-first"
-	StrategyRoundRobin = "round-robin"
-	DefaultReleaseRepo = "router-for-me/CLIProxyAPI"
-	TraceModalTabKey   = "codex.revproxy_modal_tab"
-	TraceCardHiddenKey = "codex.revproxy_card_hidden"
+	StrategyFillFirst      = "fill-first"
+	StrategyRoundRobin     = "round-robin"
+	DefaultReleaseRepo     = "router-for-me/CLIProxyAPI"
+	TraceModalTabKey       = "codex.revproxy_modal_tab"
+	TraceRiskNoticeReadKey = "codex.revproxy_risk_notice_read"
+	TraceCardHiddenKey     = "codex.revproxy_card_hidden"
 )
 
 // Config 是持久化在本地加密存储中的 Codex 反代网关配置。

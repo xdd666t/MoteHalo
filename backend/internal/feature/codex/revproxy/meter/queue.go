@@ -13,25 +13,26 @@ import (
 
 // 客户端标识仅在内存匹配。引擎返回的密钥、请求头、响应头和失败正文一律不进入流水。
 type Usage struct {
-	Timestamp     time.Time `json:"timestamp"`
-	TTFT          int64     `json:"ttft_ms"`
-	ResponseModel string    `json:"response_model"`
-	Alias         string    `json:"alias"`
-	Reasoning     string    `json:"reasoning_effort"`
-	Tier          string    `json:"effective_service_tier"`
-	ClientKey     string    `json:"api_key"`
-	Latency       int64     `json:"latency_ms"`
-	Model         string    `json:"model"`
-	Endpoint      string    `json:"endpoint"`
-	AuthID        string    `json:"auth_id"`
-	AuthIndex     string    `json:"auth_index"`
-	Source        string    `json:"source"`
-	Trace         string    `json:"trace_id"`
-	Request       string    `json:"request_id"`
-	Execution     string    `json:"execution_id"`
-	Stream        bool      `json:"stream"`
-	Failed        bool      `json:"failed"`
-	Fail          struct {
+	ResponseHeaders http.Header `json:"response_headers"`
+	Timestamp       time.Time   `json:"timestamp"`
+	TTFT            int64       `json:"ttft_ms"`
+	ResponseModel   string      `json:"response_model"`
+	Alias           string      `json:"alias"`
+	Reasoning       string      `json:"reasoning_effort"`
+	Tier            string      `json:"effective_service_tier"`
+	ClientKey       string      `json:"api_key"`
+	Latency         int64       `json:"latency_ms"`
+	Model           string      `json:"model"`
+	Endpoint        string      `json:"endpoint"`
+	AuthID          string      `json:"auth_id"`
+	AuthIndex       string      `json:"auth_index"`
+	Source          string      `json:"source"`
+	Trace           string      `json:"trace_id"`
+	Request         string      `json:"request_id"`
+	Execution       string      `json:"execution_id"`
+	Stream          bool        `json:"stream"`
+	Failed          bool        `json:"failed"`
+	Fail            struct {
 		Code      int  `json:"status_code"`
 		StateOnly bool `json:"state_only"`
 	} `json:"fail"`

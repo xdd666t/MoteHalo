@@ -17,6 +17,7 @@ afterEach(() => {
   while (createdTraceManagers.length > 0) {
     createdTraceManagers.pop()?.dispose();
   }
+  window.localStorage?.clear();
 });
 
 function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}): CodexRevProxySnapshot {
@@ -144,7 +145,7 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
 }
 
 function makeEnv(snap: CodexRevProxySnapshot) {
-  const callSpy = vi.fn(async (method: string) => {
+  const callSpy = vi.fn(async (method: string): Promise<unknown> => {
     if (method === "ai.getOverview" || method === "ai.overview") {
       return {
         revision: 1,
@@ -312,6 +313,31 @@ describe("CodexRevProxy UI", () => {
     expect(traceManager.get("codex.revproxy_card_hidden")).toBe("false");
   });
 
+  it("refreshes only whitelisted accounts and reads the new pool balance", async () => {
+    const snap = makeMockRevProxySnapshot();
+    const { env, callSpy } = makeEnv(snap);
+    const original = callSpy.getMockImplementation()!;
+    callSpy.mockImplementation(async (method) => {
+      if (method === "ai.refreshAccount") {
+        Object.assign(snap.poolQuota, { hourlyTotalPct: 0, hourlyAvailable: 0 });
+        return dummySnapshot;
+      }
+      return original(method);
+    });
+    const refreshPlatform = vi.fn();
+    render(
+      <AppEnvironmentProvider value={env}><AIStoreBoundary>
+        <CodexRevProxyCard ctx={{ variant: "grid", snapshot: dummySnapshot, nowMs: Date.now(), privacyMode: false, onRefreshPlatform: refreshPlatform }} />
+      </AIStoreBoundary></AppEnvironmentProvider>,
+    );
+    await screen.findByText("86%");
+    fireEvent.click(screen.getByRole("button", { name: "刷新号池额度" }));
+    await screen.findByText("0%");
+    expect(callSpy.mock.calls.filter(([name]) => name === "ai.refreshAccount")).toEqual([
+      ["ai.refreshAccount", { platform: "codex", id: "acc-1", force: true }],
+    ]);
+    expect(refreshPlatform).not.toHaveBeenCalled();
+  });
   it("shows live daily totals even at zero and keeps stop off the card footer", async () => {
     const snap = makeMockRevProxySnapshot({ running: true, activeMode: true });
     const { env, notifyProxy } = makeEnv(snap);
@@ -345,6 +371,31 @@ describe("CodexRevProxy UI", () => {
     expect(card.textContent).toContain("81%");
     fireEvent.click(screen.getByTestId("codex-revproxy-card-dropdown"));
     expect(await screen.findByText("停止并恢复官方直连")).toBeTruthy();
+  });
+
+  it("shows the native restore action when the standalone console is maximized", async () => {
+    let maximized = true;
+    vi.stubGlobal("mygo", { call: vi.fn(async () => maximized) });
+    try {
+      const { env, callSpy } = makeEnv(makeMockRevProxySnapshot({ running: true, activeMode: true }));
+      render(
+        <AppEnvironmentProvider value={env}>
+          <AIStoreBoundary><CodexRevProxyHost standalone /></AIStoreBoundary>
+        </AppEnvironmentProvider>,
+      );
+      await screen.findByRole("button", { name: "恢复直连" });
+      expect(screen.queryByRole("button", { name: "停止服务" })).toBeNull();
+      const restore = await screen.findByRole("button", { name: "还原窗口" });
+      maximized = false;
+      fireEvent.click(restore);
+      expect(callSpy).toHaveBeenCalledWith("host.serviceWindow", { action: "maximize" });
+      await screen.findByRole("button", { name: "最大化窗口" });
+      maximized = true;
+      fireEvent(window, new Event("resize"));
+      expect((await screen.findByRole("button", { name: "还原窗口" })).getAttribute("aria-pressed")).toBe("true");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("opens Cockpit-style console modal on card click and gates start behind risk acknowledgment", async () => {
@@ -387,13 +438,32 @@ describe("CodexRevProxy UI", () => {
     const confirmBtn = screen.getByTestId("codex-revproxy-risk-confirm") as HTMLButtonElement;
     expect(confirmBtn.disabled).toBe(true);
 
+    fireEvent.click(screen.getByRole("button", { name: "暂不开启" }));
+    expect(callSpy).not.toHaveBeenCalledWith("codex.revproxySwitchAndStart", expect.anything());
+    fireEvent.click(screen.getByTestId("codex-revproxy-console-start"));
+    await screen.findByTestId("codex-revproxy-risk-modal");
+
     // 勾选确认后可启动
     fireEvent.click(screen.getByTestId("codex-revproxy-risk-checkbox"));
-    expect(confirmBtn.disabled).toBe(false);
-    fireEvent.click(confirmBtn);
+    fireEvent.click(screen.getByTestId("codex-revproxy-risk-confirm"));
     await waitFor(() => {
       expect(callSpy).toHaveBeenCalledWith("codex.revproxySwitchAndStart", expect.objectContaining({ launchCodex: true }));
     });
+
+    cleanup();
+    const reopened = makeEnv(makeMockRevProxySnapshot());
+    render(
+      <AppEnvironmentProvider value={{ ...reopened.env, traceManager: env.traceManager }}>
+        <AIStoreBoundary>
+          <CodexRevProxyPopoverEntry ctx={{ platform: "codex", privacyMode: true, nowMs: Date.now(), onSwitched: async () => {} }} />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    const start = await screen.findByRole("button", { name: "切入" });
+    await waitFor(() => expect(start.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(start);
+    await waitFor(() => expect(reopened.callSpy).toHaveBeenCalledWith("codex.revproxySwitchAndStart", expect.objectContaining({ launchCodex: true })));
+    expect(screen.queryByTestId("codex-revproxy-risk-modal")).toBeNull();
   });
 
   it("shows top one-click install button and pops install confirm modal on start when engine is missing", async () => {
@@ -407,7 +477,7 @@ describe("CodexRevProxy UI", () => {
         downloadPercent: 0,
       },
     });
-    const callSpy = vi.fn(async (method: string) => {
+    const callSpy = vi.fn(async (method: string): Promise<unknown> => {
       if (method === "ai.getOverview" || method === "ai.overview") {
         return {
           revision: 1,
@@ -602,7 +672,7 @@ describe("CodexRevProxy UI", () => {
     await screen.findByTestId("codex-revproxy-leading-card");
     expect(screen.queryByLabelText("管理白名单号池")).toBeNull();
     expect(screen.getByLabelText("复制本地反代端点")).toBeTruthy();
-    expect(screen.getByLabelText("刷新反代状态")).toBeTruthy();
+    expect(screen.getByLabelText("刷新号池额度")).toBeTruthy();
 
     const consoleBtn = screen.getByTestId("codex-revproxy-card-console");
     expect(consoleBtn.getAttribute("title")).toBe("反代控制台");
@@ -615,7 +685,7 @@ describe("CodexRevProxy UI", () => {
   it("supports uninstalling installed engine with confirmation modal and hides button when missing", async () => {
     let installed = true;
     const baseSnap = makeMockRevProxySnapshot({ running: true, activeMode: true, uptimeSec: 4020, pid: 25964 });
-    const callSpy = vi.fn(async (method: string) => {
+    const callSpy = vi.fn(async (method: string): Promise<unknown> => {
       if (method === "ai.getOverview" || method === "ai.overview") {
         return {
           revision: 1,
@@ -920,7 +990,7 @@ describe("CodexRevProxy UI", () => {
       },
     };
 
-    const callSpy = vi.fn(async (method: string) => {
+    const callSpy = vi.fn(async (method: string): Promise<unknown> => {
       if (method === "ai.getOverview") {
         return {
           revision: 1,

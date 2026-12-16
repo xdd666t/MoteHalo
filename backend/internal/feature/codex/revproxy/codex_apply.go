@@ -17,25 +17,25 @@ import (
 // 当提供 boundPL 与 boundCreds 时采用双轨模式：auth.json 保留官方 OAuth 登录态，config.toml 内联本地反代 Bearer Token。
 func WriteCodexProxyFiles(
 	host spi.HostServices,
-	codexHome, wslDir, baseURL, apiKey string,
-	boundPL *proto.Payload,
-	boundCreds *proto.Credentials,
-	syncWSL bool,
+	codexHome, wslDir string,
+	req ApplyProxyRequest,
 ) error {
 	authPath := filepath.Join(codexHome, "auth.json")
 	cfgPath := filepath.Join(codexHome, "config.toml")
 	agePath := filepath.Join(codexHome, "secrets", "codex_auth.age")
-	proxyPL := proto.Payload{AuthMode: "apikey", PlanType: "PROXY", APIBaseURL: strings.TrimSpace(baseURL)}
+	proxyPL := proto.Payload{AuthMode: "apikey", PlanType: "PROXY", APIBaseURL: strings.TrimSpace(req.BaseURL)}
 	var (
 		nextPayload map[string]any
 		bearerToken string
 		err         error
 	)
-	if boundPL != nil && boundCreds != nil {
-		nextPayload, err = proto.BuildAuthPayload(*boundPL, *boundCreds)
-		bearerToken = strings.TrimSpace(apiKey)
+	providerName := ProviderName
+	if req.BoundOAuthPayload != nil && req.BoundOAuthCreds != nil {
+		providerName = spi.NonEmptyOr(req.BoundOAuthLabel, ProviderName)
+		nextPayload, err = proto.BuildAuthPayload(*req.BoundOAuthPayload, *req.BoundOAuthCreds)
+		bearerToken = strings.TrimSpace(req.APIKey)
 	} else {
-		nextPayload, err = proto.BuildAuthPayload(proxyPL, proto.Credentials{APIKey: apiKey})
+		nextPayload, err = proto.BuildAuthPayload(proxyPL, proto.Credentials{APIKey: req.APIKey})
 	}
 	if err != nil {
 		return err
@@ -49,10 +49,10 @@ func WriteCodexProxyFiles(
 	if _, err := proto.WriteCredStoreForSwitch(host, codexHome, authPath, agePath, merged); err != nil {
 		return err
 	}
-	if _, err := proto.SyncConfigTOMLForSwitchWithBearer(cfgPath, proxyPL, ProviderName, bearerToken); err != nil {
+	if _, err := proto.SyncConfigTOMLForSwitchWithBearer(cfgPath, proxyPL, providerName, bearerToken); err != nil {
 		return fmt.Errorf("写入 Codex config.toml 失败: %w", err)
 	}
-	if syncWSL && strings.TrimSpace(wslDir) != "" {
+	if req.SyncWSL && strings.TrimSpace(wslDir) != "" {
 		wslAuth := filepath.Join(wslDir, "auth.json")
 		wslCfg := filepath.Join(wslDir, "config.toml")
 		if enc, mErr := json.MarshalIndent(proto.MergeAuthJSON(wslAuth, nextPayload), "", "  "); mErr == nil {
@@ -60,7 +60,7 @@ func WriteCodexProxyFiles(
 				return err
 			}
 		}
-		if _, err = proto.SyncConfigTOMLForSwitchWithBearer(wslCfg, proxyPL, ProviderName, bearerToken); err != nil {
+		if _, err = proto.SyncConfigTOMLForSwitchWithBearer(wslCfg, proxyPL, providerName, bearerToken); err != nil {
 			return err
 		}
 	}
@@ -155,7 +155,7 @@ func ApplyProxySwitchOrchestration(
 			emitPhase("write_creds", "正在写入本地反代配置")
 		}
 	}
-	if err := WriteCodexProxyFiles(host, codexHome, wslDir, req.BaseURL, req.APIKey, req.BoundOAuthPayload, req.BoundOAuthCreds, req.SyncWSL); err != nil {
+	if err := WriteCodexProxyFiles(host, codexHome, wslDir, req); err != nil {
 		return res, err
 	}
 	actual, _ := proto.ParseConfigTOML(filepath.Join(codexHome, "config.toml"))

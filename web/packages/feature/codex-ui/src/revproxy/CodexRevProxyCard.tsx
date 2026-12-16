@@ -17,8 +17,8 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteIconButton, MotePopover, MoteProgressBar } from "@mote/core-design-system";
-import { quotaTone, type PlatformLeadingCardContext } from "@mote/ai-sdk";
+import { MoteBadge, MoteButton, MoteIconButton, MotePopover, MoteProgressBar, showMoteToast } from "@mote/core-design-system";
+import { formatShortDateTime, useAIStore, quotaTone, type PlatformLeadingCardContext } from "@mote/ai-sdk";
 import { CodexOAuthBindingRow } from "../components/CodexOAuthBindingPicker";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 import {
@@ -152,6 +152,43 @@ const ProxyMenuRow: React.FC<{
   </button>
 );
 
+const PoolQuotaRefresh: React.FC<{
+  ids: readonly string[];
+  accounts: PlatformLeadingCardContext<CodexPayload, CodexQuota, CodexSettings>["snapshot"]["accounts"];
+  refresh: CodexRevProxyController["refresh"];
+}> = ({ ids, accounts, refresh }) => {
+  const refreshAccount = useAIStore((s) => s.refreshAccount);
+  const [busy, setBusy] = useState(false);
+  const times = new Map(accounts.map((a) => [a.id, a.quota?.updatedAt ?? 0]));
+  const oldest = ids.reduce((at, id) => Math.min(at, times.get(id) ?? 0), Infinity);
+  const label = oldest > 0 ? `最早查额 ${formatShortDateTime(oldest)}` : "部分账号尚无查额记录";
+  const refreshPool = async () => {
+    setBusy(true);
+    let failures = 0;
+    try {
+      for (const id of new Set(ids)) {
+        try {
+          await refreshAccount("codex", id, true);
+        } catch {
+          failures++;
+        }
+      }
+      await refresh();
+      showMoteToast(failures ? `号池中有 ${failures} 个账号查额失败` : "号池额度已刷新");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="inline-flex items-center gap-1 text-[10.5px] text-ink-muted">
+      {ids.length > 0 && label}
+      <MoteIconButton size="sm" variant="ghost" title="刷新号池额度" aria-label="刷新号池额度"
+        disabled={busy || ids.length === 0} onClick={(e) => { e.stopPropagation(); void refreshPool(); }}>
+        <RefreshCw size={13} className={busy ? "animate-spin" : undefined} />
+      </MoteIconButton>
+    </span>
+  );
+};
 const ProxyCardFooter: React.FC<{
   readonly running: boolean;
   readonly activeMode: boolean;
@@ -283,17 +320,6 @@ const ProxyCardFooter: React.FC<{
         >
           <Copy size={13} />
         </MoteIconButton>
-        {!running && (
-          <MoteIconButton
-            size="sm"
-            variant="ghost"
-            title="刷新反代状态"
-            aria-label="刷新反代状态"
-            onClick={() => void rev.refresh()}
-          >
-            <RefreshCw size={13} />
-          </MoteIconButton>
-        )}
         <MoteIconButton
           size="sm"
           variant="ghost"
@@ -329,6 +355,7 @@ export const CodexRevProxyCard: React.FC<{
   const status = statusLabelForCard(snap);
   const pq = snap?.poolQuota;
   const stats = snap?.stats;
+  const quotaRefresh = <PoolQuotaRefresh ids={snap?.config.whitelistAccountIds ?? []} accounts={ctx.snapshot.accounts} refresh={rev.refresh} />;
   const poolBadgeText = pq ? `${pq.healthyCount}/${pq.totalCount} 号` : "0 号";
 
   const handleQuickInstall = (e: React.MouseEvent) => {
@@ -421,6 +448,7 @@ export const CodexRevProxyCard: React.FC<{
               </span>
             </div>
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              {quotaRefresh}
               <MoteButton size="sm" variant={running ? "secondary" : "primary"} onClick={handlePrimaryAction}>
                 {running && activeMode ? "已启动" : "启动"}
               </MoteButton>
@@ -461,7 +489,7 @@ export const CodexRevProxyCard: React.FC<{
         aria-current={activeMode || undefined}
         onClick={() => openConsole()}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
             openConsole();
           }
@@ -528,6 +556,7 @@ export const CodexRevProxyCard: React.FC<{
               {running && activeMode ? "已启动" : "启动"}
             </button>
           </div>
+          {quotaRefresh}
           <MoteIconButton size="sm" variant="ghost" title="反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
             <SlidersHorizontal size={12} />
           </MoteIconButton>
@@ -544,7 +573,7 @@ export const CodexRevProxyCard: React.FC<{
       aria-current={activeMode || undefined}
       onClick={() => openConsole()}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           openConsole();
         }
@@ -662,6 +691,7 @@ export const CodexRevProxyCard: React.FC<{
         <span className="shrink-0 text-[10.5px] font-medium text-accent-ink">详情 →</span>
       </div>
 
+      {quotaRefresh}
       <ProxyCardFooter
         running={running}
         activeMode={activeMode}
