@@ -531,14 +531,7 @@ func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int,
 }
 
 func (m *Manager) emitUpdated() {
-	if m.deps.Svc.Host != nil {
-		// 轻量防抖通知事件，前端收到后刷新反代快照
-		if ev, ok := m.deps.Svc.Events.(interface {
-			NotifyPlatformChanged(platformID string)
-		}); ok && ev != nil {
-			// 由调用方按需触发全局通知；常规更新经自定义 RPC 订阅广播
-		}
-	}
+	// 轻量防抖通知事件，前端收到后刷新反代快照；全局平台变更由调用方按需触发
 	type broadcaster interface {
 		Broadcast(topic string, payload any)
 	}

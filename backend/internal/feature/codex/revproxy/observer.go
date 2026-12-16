@@ -234,7 +234,6 @@ type extractedUsage struct {
 	outputTokens int64
 	cachedTokens int64
 	totalTokens  int64
-	accountHint  string
 }
 
 func (w *inspectResponseWriter) WriteHeader(code int) {
