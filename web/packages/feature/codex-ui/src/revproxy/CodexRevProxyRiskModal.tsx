@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
 import { MoteButton, MoteDialogFrame } from "@mote/core-design-system";
+import { maskIdentity } from "@mote/ai-sdk";
 
 export interface CodexRevProxyRiskModalProps {
   readonly open: boolean;
   readonly launchCodex: boolean;
   readonly poolHealthyCount: number;
   readonly port: number;
+  readonly boundOAuthEmail?: string;
+  readonly privacyMode?: boolean;
   readonly busy: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
@@ -17,6 +20,8 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
   launchCodex,
   poolHealthyCount,
   port,
+  boundOAuthEmail,
+  privacyMode = false,
   busy,
   onCancel,
   onConfirm,
@@ -101,9 +106,14 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             反代聚合属于非官方客户端直连行为，高频调度、多号切换或上游风控升级可能触发限流（429）、模型降智、授权撤销甚至封号。
           </li>
           <li>
-            <strong style={{ color: "var(--mote-text-primary)" }}>2. 本机配置自动改写：</strong>
-            开启后会自动创建加密快照，并将本机 Codex 的 <code>config.toml</code> 与{" "}
-            <code>auth.json</code> 指向本地反代端口；切回任意普通单号卡或停止反代时会自动恢复官方直连。
+            <strong style={{ color: "var(--mote-text-primary)" }}>2. 双轨配置与 OAuth 绑定：</strong>
+            开启后会自动留存加密快照，<code>auth.json</code> 保留绑定 OAuth 身份
+            {boundOAuthEmail ? (
+              <>
+                （<code>{maskIdentity(boundOAuthEmail, privacyMode)}</code>）
+              </>
+            ) : null}
+            ，<code>config.toml</code> 将推理路由指向本地反代端口；停止反代或切回普通单号时会自动恢复官方直连。
           </li>
           <li>
             <strong style={{ color: "var(--mote-text-primary)" }}>3. 责任归属：</strong>

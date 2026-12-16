@@ -55,4 +55,27 @@ func TestSwitchProgressTimelineTransitionsAndFailure(t *testing.T) {
 	if failedEv.Status != "failed" || failedEv.Steps[1].Status != "failed" || failedEv.Steps[1].Detail != "关闭超时" {
 		t.Fatalf("expected stop_client marked failed, got %+v", failedEv.Steps)
 	}
+
+	// 验证自定义切换流程（如反代切入）完整闭环与空 taskID 防孤立 1/6 泄漏
+	events = nil
+	ss.EmitStage("", 4, 4, "orphan", "正在重启客户端")
+	if len(events) != 0 {
+		t.Fatalf("empty taskID without active run must NOT broadcast orphan running event, got %+v", events)
+	}
+	ss.BeginCustomSwitchProgress("rev_1", "codex", "__codex_revproxy__", "Codex 反代池", "manual", []spi.SwitchProgressStep{
+		{Key: "prepare", Title: "校验号池与 OAuth 绑定", Status: "running", Detail: "正在校验"},
+		{Key: "start_proxy", Title: "启动本地反代网关", Status: "pending"},
+		{Key: "write_creds", Title: "写入反代配置", Status: "pending"},
+		{Key: "verify", Title: "核验状态就绪", Status: "pending"},
+	})
+	ss.EmitPhase("rev_1", "start_proxy", "Codex 反代池", "正在拉起网关")
+	ss.EmitPhase("rev_1", "write_creds", "Codex 反代池", "正在写入双轨配置")
+	ss.FinishCustomSwitchProgress("rev_1", "codex", "__codex_revproxy__", "Codex 反代池", "manual", "已切入反代池", "", nil)
+	if len(events) < 4 {
+		t.Fatalf("expected >=4 custom progress events, got %d", len(events))
+	}
+	finalCustom := events[len(events)-1]
+	if finalCustom.Status != "completed" || len(finalCustom.Steps) != 4 || finalCustom.Steps[1].Key != "start_proxy" {
+		t.Fatalf("unexpected custom switch final event: %+v", finalCustom)
+	}
 }

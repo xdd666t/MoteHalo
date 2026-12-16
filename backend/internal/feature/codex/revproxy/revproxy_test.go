@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +25,7 @@ import (
 	"mote/backend/internal/core/logging"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
 type fakeHost struct {
@@ -136,6 +138,73 @@ func sealTestCreds(c proto.Credentials) string {
 	return string(raw)
 }
 
+func TestUsageQueueJoinsHTTPAndSeparatesSocketTurns(t *testing.T) {
+	host := &fakeHost{dataDir: t.TempDir()}
+	acc := makeCodexAccount("a", "a@example.com", "oauth", "stub", "stub", 98, 97)
+	deps := Deps{Svc: spi.RuntimeServices{Host: host, Store: newFakePlatformStore(acc)}, OpenCredentials: openTestCreds,
+		EstimateModelCost: func(_ string, input, cached, output int64) float64 { return float64(input-cached+output) / 1000 }}
+	m := NewManager(deps)
+	m.syncedAuthRefs["a.json"] = syncedAuthRef{AccountID: "a", AccountLabel: acc.Identity}
+	_, err := m.store.MutateConfig(host, func(c *Config) error { c.WhitelistAccountIDs = []string{"a"}; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := m.writeCLIProxyConfigYAML(12345, "test", "test", "fill-first", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	if !bytes.Contains(raw, []byte("usage-statistics-enabled: true")) {
+		t.Fatal("engine metering disabled")
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/responses" {
+			w.Header().Set("X-Cpa-Trace-Id", "20261216215218-0b1d128522a6b244-http-1")
+			fmt.Fprint(w, `{"model":"gpt-5.4","usage":{"input_tokens":125,"output_tokens":20}}`)
+			return
+		}
+		if r.URL.Path != "/v0/management/usage-queue" || r.Header.Get("Authorization") != "Bearer test" {
+			t.Errorf("unexpected management request")
+			return
+		}
+		fmt.Fprintf(w, `[
+        {"timestamp":%q,"trace_id":"http-1","auth_id":"a.json","endpoint":"POST /v1/responses","model":"gpt-5.4","tokens":{"input_tokens":125,"cached_tokens":50,"output_tokens":20},"api_key":"never-store-this"},
+        {"timestamp":%q,"request_id":"ws","execution_id":"turn1","source":"a@example.com","endpoint":"GET /v1/responses","model":"gpt-5.4","tokens":{"input_tokens":25,"output_tokens":5}},
+        {"timestamp":%q,"request_id":"ws","execution_id":"turn2","source":"never-store-this","endpoint":"GET /v1/responses","model":"gpt-5.4","failed":true,"fail":{"status_code":429,"body":"never-store-this"}},
+        {"request_id":"ws","execution_id":"turn1","fail":{"state_only":true}}
+      ]`, time.Now().Format(time.RFC3339Nano), time.Now().Format(time.RFC3339Nano), time.Now().Format(time.RFC3339Nano))
+	}))
+	defer upstream.Close()
+	obs, err := meter.StartObserver(0, upstream.URL, "", deps.EstimateModelCost, m.handleObservedRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer obs.Close(context.Background())
+	res, err := http.Post(fmt.Sprintf("http://127.0.0.1:%d/v1/responses", obs.Port()), "application/json", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, res.Body)
+	_ = res.Body.Close()
+	port := upstream.Listener.Addr().(*net.TCPAddr).Port
+	for range 2 {
+		m.pollUsage(t.Context(), port, "test")
+	}
+	snap := m.StatusSnapshot(t.Context())
+	if snap.Stats.TotalRequests != 3 || snap.Stats.TotalTokens != 175 || snap.Stats.CachedTokens != 50 || snap.Stats.TodayCostUSD != 0.125 ||
+		snap.PoolAccounts[0].Requests != 2 || snap.ModelStats[0].Errors != 1 {
+		t.Fatalf("bad aggregate: %+v", snap.Stats)
+	}
+	page := NewManager(deps).QueryLogs("rate_limit", "", "", "", 0, 20)
+	if page.Total != 1 || page.Items[0].AccountID != "" {
+		t.Fatalf("bad log: %+v", page)
+	}
+	data, _ := os.ReadFile(filepath.Join(m.store.RootDir(), "request_logs.json"))
+	if bytes.Contains(data, []byte("never-store-this")) {
+		t.Fatal("untrusted engine metadata persisted")
+	}
+}
+
 func TestObserverCapturesJSONAndSSETelemetryAndErrors(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -161,7 +230,7 @@ func TestObserverCapturesJSONAndSSETelemetryAndErrors(t *testing.T) {
 	var mu sync.Mutex
 	var recorded []RequestLogRecord
 	recCh := make(chan struct{}, 4)
-	obs, err := startObserverServer(0, upstream.URL, "sk-local-test", func(_ string, inTok, cachedTok, outTok int64) float64 {
+	obs, err := meter.StartObserver(0, upstream.URL, "sk-local-test", func(_ string, inTok, cachedTok, outTok int64) float64 {
 		return float64(inTok-cachedTok+outTok) * 0.00001
 	}, func(rec RequestLogRecord) {
 		mu.Lock()
@@ -471,9 +540,9 @@ func TestUninstallEngineCleansManagedDirRestoresActiveAndKeepsCustomFile(t *test
 			Host:  &fakeHost{dataDir: tmp},
 			Store: newFakePlatformStore(),
 		},
-		RestoreCodexOfficial: func(_ context.Context, _ string, _, _ bool) error {
+		RestoreCodexOfficial: func(_ context.Context, _ RestoreOfficialRequest) (string, error) {
 			restoreCalled++
-			return nil
+			return "", nil
 		},
 	})
 
@@ -536,5 +605,148 @@ func TestUninstallEngineCleansManagedDirRestoresActiveAndKeepsCustomFile(t *test
 	}
 	if _, err := os.Stat(customPath); err != nil {
 		t.Fatalf("external custom binary must NOT be deleted, err=%v", err)
+	}
+}
+
+func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
+	tmp := t.TempDir()
+	codexHome := filepath.Join(tmp, ".codex")
+	if err := os.MkdirAll(codexHome, 0o700); err != nil {
+		t.Fatalf("mkdir codexHome: %v", err)
+	}
+	host := &fakeHost{dataDir: tmp}
+
+	boundPL := proto.Payload{AuthMode: "oauth", AccountID: "acct-bound-1", PlanType: "plus", TokenUpdatedAt: 1700000000}
+	boundCreds := proto.Credentials{AccessToken: "at-bound-1", RefreshToken: "rt-bound-1", IDToken: "id-bound-1"}
+	if err := WriteCodexProxyFiles(host, codexHome, "", "http://127.0.0.1:8317/v1", "sk-mote-codex-localkey123", &boundPL, &boundCreds, false); err != nil {
+		t.Fatalf("WriteCodexProxyFiles dual-track failed: %v", err)
+	}
+
+	rawAuth, err := os.ReadFile(filepath.Join(codexHome, "auth.json"))
+	if err != nil {
+		t.Fatalf("read auth.json: %v", err)
+	}
+	var af map[string]any
+	if err := json.Unmarshal(rawAuth, &af); err != nil {
+		t.Fatalf("unmarshal auth.json: %v", err)
+	}
+	if af["auth_mode"] != "chatgpt" || af["OPENAI_API_KEY"] != nil || af["tokens"] == nil {
+		t.Fatalf("dual-track auth.json must keep chatgpt OAuth tokens without OPENAI_API_KEY, got: %s", string(rawAuth))
+	}
+	if strings.Contains(string(rawAuth), "sk-mote-codex-") {
+		t.Fatalf("dual-track auth.json must NEVER contain local proxy api key, got: %s", string(rawAuth))
+	}
+
+	rawCfg, err := os.ReadFile(filepath.Join(codexHome, "config.toml"))
+	if err != nil {
+		t.Fatalf("read config.toml: %v", err)
+	}
+	cfgText := string(rawCfg)
+	if !strings.Contains(cfgText, `model_provider = "mote_custom"`) ||
+		!strings.Contains(cfgText, `base_url = "http://127.0.0.1:8317/v1"`) ||
+		!strings.Contains(cfgText, "requires_openai_auth = false") ||
+		!strings.Contains(cfgText, `experimental_bearer_token = "sk-mote-codex-localkey123"`) {
+		t.Fatalf("unexpected dual-track config.toml:\n%s", cfgText)
+	}
+
+	// 验证三级恢复顺序：1. 优先切回 LastNormalAccountID -> 2. 回退 BoundOAuthAccountID -> 3. 回滚快照并清理残留 sk-mote-codex-
+	accNormal := makeCodexAccount("acc-normal", "normal@example.com", "oauth", "at-n", "rt-n", 90, 90)
+	accBound := makeCodexAccount("acc-bound", "bound@example.com", "oauth", "at-b", "rt-b", 80, 80)
+	store := newFakePlatformStore(accNormal, accBound)
+
+	var switchedID string
+	switchFn := func(_ context.Context, acc spi.StoredAccount, _ bool) (string, error) {
+		switchedID = acc.ID
+		return "", nil
+	}
+	if _, err := RestoreOfficialOrchestration(context.Background(), host, store, codexHome, "", RestoreOfficialRequest{
+		LastNormalAccountID: "acc-normal",
+		BoundOAuthAccountID: "acc-bound",
+	}, switchFn, nil); err != nil {
+		t.Fatalf("tier-1 restore failed: %v", err)
+	}
+	if switchedID != "acc-normal" {
+		t.Fatalf("expected tier-1 to restore acc-normal, got %q", switchedID)
+	}
+
+	switchedID = ""
+	if _, err := RestoreOfficialOrchestration(context.Background(), host, store, codexHome, "", RestoreOfficialRequest{
+		LastNormalAccountID: "deleted-acc",
+		BoundOAuthAccountID: "acc-bound",
+	}, switchFn, nil); err != nil {
+		t.Fatalf("tier-2 restore failed: %v", err)
+	}
+	if switchedID != "acc-bound" {
+		t.Fatalf("expected tier-2 fallback to restore acc-bound, got %q", switchedID)
+	}
+
+	// Tier-3：模拟旧版纯 apikey 残留 sk-mote-codex-，确保兜底恢复清理 config.toml 且剥离残留 proxy key
+	_ = os.WriteFile(filepath.Join(codexHome, "auth.json"), []byte(`{"auth_mode":"apikey","OPENAI_API_KEY":"sk-mote-codex-stale999"}`), 0o600)
+	rollbackCalled := 0
+	if _, err := RestoreOfficialOrchestration(context.Background(), host, store, codexHome, "", RestoreOfficialRequest{
+		LastNormalAccountID: "deleted-1",
+		BoundOAuthAccountID: "deleted-2",
+		PreSwitchSnapshotID: "snap-1",
+	}, switchFn, func(_ context.Context, _ string) error {
+		rollbackCalled++
+		return nil
+	}); err != nil {
+		t.Fatalf("tier-3 restore failed: %v", err)
+	}
+	if rollbackCalled != 1 {
+		t.Fatalf("expected rollbackSnapshot called once, got %d", rollbackCalled)
+	}
+	afterAuth, _ := os.ReadFile(filepath.Join(codexHome, "auth.json"))
+	if strings.Contains(string(afterAuth), "sk-mote-codex-") {
+		t.Fatalf("tier-3 restore must strip stale sk-mote-codex- key, got: %s", string(afterAuth))
+	}
+	afterCfg, _ := os.ReadFile(filepath.Join(codexHome, "config.toml"))
+	if strings.Contains(string(afterCfg), "mote_custom") {
+		t.Fatalf("tier-3 restore must clear custom provider section, got:\n%s", string(afterCfg))
+	}
+}
+
+func TestRevProxyBindOAuthValidationAndSnapshotProjection(t *testing.T) {
+	tmp := t.TempDir()
+	acc1 := makeCodexAccount("acc-1", "alice@example.com", "oauth", "at-1", "rt-1", 80, 90)
+	store := newFakePlatformStore(acc1)
+	mgr := NewManager(Deps{
+		Svc: spi.RuntimeServices{
+			Host:  &fakeHost{dataDir: tmp},
+			Store: store,
+		},
+		OpenCredentials: openTestCreds,
+		ResolveBoundOAuth: func(_ context.Context, accountID string) (proto.Payload, proto.Credentials, string, error) {
+			if accountID != "acc-1" {
+				return proto.Payload{}, proto.Credentials{}, "", fmt.Errorf("not found")
+			}
+			return proto.DecodePayload(acc1), openTestCreds(acc1), acc1.Identity, nil
+		},
+	})
+	// 放一个占位二进制让引擎检测通过，再校验未绑定 OAuth 时启动被阻断
+	engDir := managedEngineDir(mgr.store.RootDir())
+	_ = os.MkdirAll(engDir, 0o700)
+	_ = os.WriteFile(filepath.Join(engDir, managedBinaryName(runtime.GOOS)), []byte("bin"), 0o755)
+	_, _ = mgr.UpdateWhitelist(context.Background(), []string{"acc-1"})
+
+	if _, err := mgr.SwitchAndStart(context.Background(), false); err == nil || !strings.Contains(err.Error(), "OAuth") {
+		t.Fatalf("expected SwitchAndStart to require bound OAuth account, got err=%v", err)
+	}
+
+	snap, err := mgr.BindOAuthAccount(context.Background(), "acc-1", "")
+	if err != nil {
+		t.Fatalf("BindOAuthAccount failed: %v", err)
+	}
+	if snap.BoundOAuth == nil || snap.BoundOAuth.Email != "alice@example.com" || !snap.BoundOAuth.InPool || snap.BoundOAuth.Status != "healthy" {
+		t.Fatalf("unexpected boundOAuth snapshot: %+v", snap.BoundOAuth)
+	}
+
+	// 激活态下禁止解绑
+	_, _ = mgr.store.MutateConfig(mgr.deps.Svc.Host, func(c *Config) error {
+		c.ActiveMode = true
+		return nil
+	})
+	if _, err := mgr.BindOAuthAccount(context.Background(), "", ""); err == nil {
+		t.Fatalf("expected unbinding while activeMode=true to be rejected")
 	}
 }

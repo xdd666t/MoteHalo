@@ -14,11 +14,22 @@ interface CodexRevProxyPublicConfig {
   readonly port: number;
   readonly routingStrategy: string;
   readonly whitelistAccountIds: readonly string[];
+  readonly boundOAuthAccountId?: string;
   readonly autoRestartCodex: boolean;
   readonly syncWsl: boolean;
   readonly customBinaryPath?: string;
   readonly apiKeyMasked: string;
   readonly baseUrl: string;
+}
+
+interface CodexRevProxyBoundOAuthInfo {
+  readonly accountId: string;
+  readonly email: string;
+  readonly workspaceName?: string;
+  readonly planType?: string;
+  readonly status: string;
+  readonly statusDetail?: string;
+  readonly inPool: boolean;
 }
 
 export interface CodexRevProxyEngineInfo {
@@ -115,6 +126,7 @@ export interface CodexRevProxySnapshot {
   readonly pid?: number;
   readonly lastError?: string;
   readonly config: CodexRevProxyPublicConfig;
+  readonly boundOAuth?: CodexRevProxyBoundOAuthInfo;
   readonly engine: CodexRevProxyEngineInfo;
   readonly poolQuota: CodexRevProxyPoolQuota;
   readonly stats: CodexRevProxyUsageStats;

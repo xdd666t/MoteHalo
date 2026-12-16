@@ -10,6 +10,7 @@ export interface RevProxyRiskRequestDetail {
 
 const OPEN_EVENT = "mote:codex-revproxy-open";
 const RISK_EVENT = "mote:codex-revproxy-risk-start";
+const OAUTH_BIND_EVENT = "mote:codex-revproxy-oauth-bind";
 
 export function dispatchOpenCodexRevProxyConsole(tab?: CodexRevProxyModalTab): void {
   if (typeof window === "undefined") return;
@@ -45,4 +46,16 @@ export function subscribeRequestCodexRevProxyStart(
   };
   window.addEventListener(RISK_EVENT, listener);
   return () => window.removeEventListener(RISK_EVENT, listener);
+}
+
+export function dispatchOpenCodexRevProxyOAuthBind(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(OAUTH_BIND_EVENT));
+}
+
+export function subscribeOpenCodexRevProxyOAuthBind(handler: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const listener = () => handler();
+  window.addEventListener(OAUTH_BIND_EVENT, listener);
+  return () => window.removeEventListener(OAUTH_BIND_EVENT, listener);
 }

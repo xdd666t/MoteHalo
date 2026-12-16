@@ -4,41 +4,39 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/feature/codex/proto"
 )
 
-// EstimateCostWithRates 使用 Codex 价目表估算单次反代请求等价美元费用。
-func EstimateCostWithRates(rates []spi.PricingRate, model string, inTok, cachedTok, outTok int64) float64 {
-	matcher := usage.NewRateMatcher(usage.MergePricingRates(rates, usage.DefaultStandardLLMRates()))
-	rate, ok := matcher.Resolve(spi.UsageEvent{Model: model, TimestampMs: time.Now().UnixMilli()}, "", "standard")
-	if !ok {
-		return 0
-	}
-	nonCached := inTok - cachedTok
-	if nonCached < 0 {
-		nonCached = 0
-	}
-	return (float64(nonCached)*rate.Input + float64(cachedTok)*rate.Cache + float64(outTok)*rate.Output) / 1_000_000.0
-}
-
 // WriteCodexProxyFiles 将本地反代端点与密钥原子写入 Codex auth.json、config.toml 及可选 WSL 目录。
+// 当提供 boundPL 与 boundCreds 时采用双轨模式：auth.json 保留官方 OAuth 登录态，config.toml 内联本地反代 Bearer Token。
 func WriteCodexProxyFiles(
 	host spi.HostServices,
 	codexHome, wslDir, baseURL, apiKey string,
+	boundPL *proto.Payload,
+	boundCreds *proto.Credentials,
 	syncWSL bool,
 ) error {
 	authPath := filepath.Join(codexHome, "auth.json")
 	cfgPath := filepath.Join(codexHome, "config.toml")
 	agePath := filepath.Join(codexHome, "secrets", "codex_auth.age")
-	pl := proto.Payload{AuthMode: "apikey", PlanType: "PROXY", APIBaseURL: strings.TrimSpace(baseURL)}
-	nextPayload, err := proto.BuildAuthPayload(pl, proto.Credentials{APIKey: apiKey})
+	proxyPL := proto.Payload{AuthMode: "apikey", PlanType: "PROXY", APIBaseURL: strings.TrimSpace(baseURL)}
+	var (
+		nextPayload map[string]any
+		bearerToken string
+		err         error
+	)
+	if boundPL != nil && boundCreds != nil {
+		nextPayload, err = proto.BuildAuthPayload(*boundPL, *boundCreds)
+		bearerToken = strings.TrimSpace(apiKey)
+	} else {
+		nextPayload, err = proto.BuildAuthPayload(proxyPL, proto.Credentials{APIKey: apiKey})
+	}
 	if err != nil {
 		return err
 	}
@@ -51,7 +49,7 @@ func WriteCodexProxyFiles(
 	if _, err := proto.WriteCredStoreForSwitch(host, codexHome, authPath, agePath, merged); err != nil {
 		return err
 	}
-	if _, err := proto.SyncConfigTOMLForSwitch(cfgPath, pl, ProviderName); err != nil {
+	if _, err := proto.SyncConfigTOMLForSwitchWithBearer(cfgPath, proxyPL, ProviderName, bearerToken); err != nil {
 		return fmt.Errorf("写入 Codex config.toml 失败: %w", err)
 	}
 	if syncWSL && strings.TrimSpace(wslDir) != "" {
@@ -60,9 +58,47 @@ func WriteCodexProxyFiles(
 		if enc, mErr := json.MarshalIndent(proto.MergeAuthJSON(wslAuth, nextPayload), "", "  "); mErr == nil {
 			_ = persistence.AtomicWriteFile(wslAuth, append(enc, '\n'), 0o600)
 		}
-		_, _ = proto.SyncConfigTOMLForSwitch(wslCfg, pl, ProviderName)
+		_, _ = proto.SyncConfigTOMLForSwitchWithBearer(wslCfg, proxyPL, ProviderName, bearerToken)
 	}
 	return nil
+}
+
+// SanitizeProxyAPIKeyFromAuth 清理 auth.json 中可能残留的本地反代 sk-mote-codex- 密钥，防止请求直连官方时报 401。
+func SanitizeProxyAPIKeyFromAuth(host spi.HostServices, codexHome, wslDir string, syncWSL bool) {
+	sanitizeOne := func(authPath string, writeCredStore bool) {
+		var raw []byte
+		var err error
+		if writeCredStore {
+			raw, err = proto.ReadPrimaryAuth(host, codexHome)
+		} else {
+			raw, err = os.ReadFile(authPath)
+		}
+		if err != nil || len(raw) == 0 {
+			return
+		}
+		var doc map[string]any
+		if json.Unmarshal(raw, &doc) != nil {
+			return
+		}
+		key, _ := doc["OPENAI_API_KEY"].(string)
+		if !strings.HasPrefix(strings.TrimSpace(key), "sk-mote-codex-") {
+			return
+		}
+		delete(doc, "OPENAI_API_KEY")
+		if mode, _ := doc["auth_mode"].(string); strings.EqualFold(strings.TrimSpace(mode), "apikey") {
+			delete(doc, "auth_mode")
+		}
+		if writeCredStore {
+			agePath := filepath.Join(codexHome, "secrets", "codex_auth.age")
+			_, _ = proto.WriteCredStoreForSwitch(host, codexHome, authPath, agePath, doc)
+		} else if enc, mErr := json.MarshalIndent(doc, "", "  "); mErr == nil {
+			_ = persistence.AtomicWriteFile(authPath, append(enc, '\n'), 0o600)
+		}
+	}
+	sanitizeOne(filepath.Join(codexHome, "auth.json"), true)
+	if syncWSL && strings.TrimSpace(wslDir) != "" {
+		sanitizeOne(filepath.Join(wslDir, "auth.json"), false)
+	}
 }
 
 // IsLocalConfigPointingToProxy 检查本机 Codex config.toml 是否当前指向本反代端点。
@@ -89,41 +125,65 @@ func ClearCodexProxyConfig(_ context.Context, codexHome, wslDir string, syncWSL 
 func ApplyProxySwitchOrchestration(
 	ctx context.Context,
 	host spi.HostServices,
-	codexHome, wslDir, baseURL, apiKey string,
-	autoRestart, syncWSL bool,
-	captureSnap func(syncWSL bool),
+	codexHome, wslDir string,
+	req ApplyProxyRequest,
+	captureSnap func(syncWSL bool) string,
+	emitPhase func(phase, detail string),
 	stopClient func(context.Context) error,
-	restartClient func(context.Context),
-) error {
+	restartClient func(context.Context) string,
+) (ApplyProxyResult, error) {
+	var res ApplyProxyResult
 	if captureSnap != nil {
-		captureSnap(syncWSL)
+		res.SnapshotID = captureSnap(req.SyncWSL)
 	}
-	if autoRestart && stopClient != nil {
+	if req.AutoRestart && stopClient != nil {
+		if emitPhase != nil {
+			emitPhase("stop_client", "正在优雅关闭 Codex 客户端进程树")
+		}
 		if err := stopClient(ctx); err != nil {
-			return fmt.Errorf("关闭 Codex 客户端失败: %w", err)
+			return res, fmt.Errorf("关闭 Codex 客户端失败: %w", err)
 		}
 	}
-	if err := WriteCodexProxyFiles(host, codexHome, wslDir, baseURL, apiKey, syncWSL); err != nil {
-		return err
+	if emitPhase != nil {
+		if req.BoundOAuthPayload != nil {
+			emitPhase("write_creds", "正在写入本地反代路由与绑定 OAuth 登录态")
+		} else {
+			emitPhase("write_creds", "正在写入本地反代配置")
+		}
 	}
-	if autoRestart && restartClient != nil {
-		restartClient(ctx)
+	if err := WriteCodexProxyFiles(host, codexHome, wslDir, req.BaseURL, req.APIKey, req.BoundOAuthPayload, req.BoundOAuthCreds, req.SyncWSL); err != nil {
+		return res, err
 	}
-	return nil
+	if req.AutoRestart && restartClient != nil {
+		res.RestartWarn = restartClient(ctx)
+	}
+	return res, nil
 }
 
-// RestoreOfficialOrchestration 优先切回上次正常单号，否则清理反代配置恢复官方直连。
+// RestoreOfficialOrchestration 按「切前原普通号 → 绑定 OAuth 号 → 清理反代段并回滚快照/防残留」三级兜底恢复官方直连。
 func RestoreOfficialOrchestration(
 	ctx context.Context,
+	host spi.HostServices,
 	store spi.PlatformStore,
-	codexHome, wslDir, lastNormalAccountID string,
-	autoRestart, syncWSL bool,
-	switchNormal func(context.Context, spi.StoredAccount, bool) error,
-) error {
-	if store != nil && strings.TrimSpace(lastNormalAccountID) != "" && switchNormal != nil {
-		if acc, found, err := store.GetAccount(ctx, lastNormalAccountID); err == nil && found {
-			return switchNormal(ctx, acc, autoRestart)
+	codexHome, wslDir string,
+	req RestoreOfficialRequest,
+	switchNormal func(context.Context, spi.StoredAccount, bool) (string, error),
+	rollbackSnapshot func(context.Context, string) error,
+) (string, error) {
+	if store != nil && switchNormal != nil {
+		for _, candidateID := range []string{strings.TrimSpace(req.LastNormalAccountID), strings.TrimSpace(req.BoundOAuthAccountID)} {
+			if candidateID == "" {
+				continue
+			}
+			if acc, found, err := store.GetAccount(ctx, candidateID); err == nil && found {
+				return switchNormal(ctx, acc, req.AutoRestart)
+			}
 		}
 	}
-	return ClearCodexProxyConfig(ctx, codexHome, wslDir, syncWSL)
+	if strings.TrimSpace(req.PreSwitchSnapshotID) != "" && rollbackSnapshot != nil {
+		_ = rollbackSnapshot(ctx, strings.TrimSpace(req.PreSwitchSnapshotID))
+	}
+	err := ClearCodexProxyConfig(ctx, codexHome, wslDir, req.SyncWSL)
+	SanitizeProxyAPIKeyFromAuth(host, codexHome, wslDir, req.SyncWSL)
+	return "", err
 }

@@ -10,10 +10,12 @@ import {
   Hourglass,
   Loader2,
   Minimize2,
+  Network,
   Power,
   RefreshCw,
   Rocket,
   ShieldCheck,
+  Square,
   KeyRound,
 } from "lucide-react";
 import { MoteButton, MoteDialogFrame } from "@mote/core-design-system";
@@ -31,6 +33,10 @@ function stepIcon(key: string): React.ReactNode {
   switch (key) {
     case "prepare":
       return <ShieldCheck size={13} strokeWidth={2} />;
+    case "start_proxy":
+      return <Network size={13} strokeWidth={2} />;
+    case "stop_proxy":
+      return <Square size={13} strokeWidth={2} />;
     case "stop_client":
       return <Power size={13} strokeWidth={2} />;
     case "write_creds":
@@ -189,9 +195,10 @@ function resolveHeaderMeta(session: SwitchSessionState): {
   icon: React.ReactNode;
   barColor: string;
 } {
+  const custom = session.customTitles;
   if (session.status === "failed") {
     return {
-      title: "切号未完成",
+      title: custom?.failed || "切号未完成",
       icon: <AlertCircle size={16} strokeWidth={2.1} />,
       barColor: "var(--mote-danger)",
     };
@@ -199,19 +206,19 @@ function resolveHeaderMeta(session: SwitchSessionState): {
   if (session.status === "completed") {
     if (session.warning) {
       return {
-        title: "切号已完成（有提示）",
+        title: custom?.completedWarning || (custom?.completed ? `${custom.completed}（有提示）` : "切号已完成（有提示）"),
         icon: <AlertTriangle size={16} strokeWidth={2.1} />,
         barColor: "var(--mote-warning)",
       };
     }
     return {
-      title: "切号已完成",
+      title: custom?.completed || "切号已完成",
       icon: <CheckCircle2 size={16} strokeWidth={2.1} />,
       barColor: "var(--mote-success)",
     };
   }
   return {
-    title: "正在安全切号",
+    title: custom?.running || "正在安全切号",
     icon: <RefreshCw size={15} strokeWidth={2.1} className="animate-spin" />,
     barColor: "var(--mote-accent)",
   };
@@ -282,14 +289,22 @@ export const SwitchProgressDialog: React.FC = () => {
   };
 
   const handleRetry = () => {
-    void switchAccount(session.retryOpts).catch(() => {});
+    if (session.customRetry) {
+      void Promise.resolve(session.customRetry()).catch(() => {});
+      return;
+    }
+    if (session.retryOpts) {
+      void switchAccount(session.retryOpts).catch(() => {});
+    }
   };
 
   const footer = (
     <div className="flex w-full items-center justify-between gap-2">
       <div className="min-w-0 flex-1 text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
         {isRunning ? (
-          <span className="truncate block">遵循正常退出与自然冷却流程，防止孤儿进程与风控异常</span>
+          <span className="truncate block">
+            {session.customTitles?.footerHint || "遵循正常退出与自然冷却流程，防止孤儿进程与风控异常"}
+          </span>
         ) : isCleanSuccess ? (
           <span className="inline-flex items-center gap-1 font-mono tabular-nums">
             <Clock size={11} />

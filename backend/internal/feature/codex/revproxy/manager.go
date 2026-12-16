@@ -2,22 +2,22 @@ package revproxy
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"maps"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/logging"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
 const (
@@ -32,13 +32,14 @@ type Manager struct {
 
 	mu             sync.Mutex
 	proc           *process.ManagedProcess
-	obs            *observerServer
+	obs            *meter.Observer
 	internalPort   int
 	startedAtMs    int64
 	lastError      string
 	engineState    EngineInfo
 	syncedAuthRefs map[string]syncedAuthRef
 	mgmtRuntime    map[string]mgmtAuthRuntime
+	usageIndexes   map[string]string
 	procLogs       []string
 
 	bgCancel context.CancelFunc
@@ -127,81 +128,6 @@ func (m *Manager) OnSwitchToNormalAccount(ctx context.Context, nextAccountID str
 	m.emitUpdated()
 }
 
-// SwitchAndStart 启动反代、同步白名单号池、将本机 Codex 指向本地反代并按需拉起 Codex。
-func (m *Manager) SwitchAndStart(ctx context.Context, launchCodex bool) (StatusSnapshot, error) {
-	cfg := m.store.GetConfig(m.deps.Svc.Host)
-	if len(cfg.WhitelistAccountIDs) == 0 {
-		return m.StatusSnapshot(ctx), errors.New("请先在「白名单号池」勾选至少 1 个健康的 Codex OAuth 账号")
-	}
-	m.mu.Lock()
-	eng := m.inspectEngineLocked(cfg)
-	m.mu.Unlock()
-	if !eng.Installed {
-		return m.StatusSnapshot(ctx), errors.New("尚未安装 CLIProxyAPI 引擎，请先在「网关与引擎」一键下载或指定本地路径")
-	}
-
-	prevNormal := ""
-	if m.deps.Svc.Store != nil {
-		prevNormal = strings.TrimSpace(m.deps.Svc.Store.GetActiveAccountID(ctx))
-		if prevNormal == VirtualActiveID {
-			prevNormal = ""
-		}
-	}
-
-	if err := m.startRuntimeLockedWrap(ctx); err != nil {
-		m.mu.Lock()
-		m.lastError = err.Error()
-		m.mu.Unlock()
-		m.emitUpdated()
-		return m.StatusSnapshot(ctx), err
-	}
-
-	baseURL := m.BaseURL()
-	apiKey := m.PlainAPIKey()
-	if m.deps.ApplyProxyConfigToCodex != nil {
-		autoRestart := launchCodex || cfg.AutoRestartCodex
-		if err := m.deps.ApplyProxyConfigToCodex(ctx, baseURL, apiKey, autoRestart, cfg.SyncWSL); err != nil {
-			_ = m.stopProcessesOnly()
-			m.mu.Lock()
-			m.lastError = err.Error()
-			m.mu.Unlock()
-			m.emitUpdated()
-			return m.StatusSnapshot(ctx), fmt.Errorf("写入本机 Codex 反代配置失败: %w", err)
-		}
-	}
-
-	_, _ = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
-		c.ActiveMode = true
-		if prevNormal != "" {
-			c.LastNormalAccountID = prevNormal
-		}
-		return nil
-	})
-	m.notifyAllChanged()
-	return m.StatusSnapshot(ctx), nil
-}
-
-// Stop 停止反代进程，并按需将本机 Codex 恢复回官方直连配置。
-func (m *Manager) Stop(ctx context.Context, restoreCodex bool) (StatusSnapshot, error) {
-	cfg := m.store.GetConfig(m.deps.Svc.Host)
-	m.syncBackRotatedTokens(ctx)
-	_ = m.stopProcessesOnly()
-
-	_, _ = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
-		c.ActiveMode = false
-		return nil
-	})
-	if restoreCodex && cfg.ActiveMode && m.deps.RestoreCodexOfficial != nil {
-		if err := m.deps.RestoreCodexOfficial(ctx, cfg.LastNormalAccountID, cfg.AutoRestartCodex, cfg.SyncWSL); err != nil {
-			m.mu.Lock()
-			m.lastError = "反代已停止，但恢复官方配置遇到警告: " + err.Error()
-			m.mu.Unlock()
-		}
-	}
-	m.notifyAllChanged()
-	return m.StatusSnapshot(ctx), nil
-}
-
 // OpenCodex 直接拉起本机 Codex 客户端。
 func (m *Manager) OpenCodex(ctx context.Context) error {
 	if m.deps.LaunchCodexClient == nil {
@@ -222,6 +148,9 @@ func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (Statu
 		}
 		if in.RoutingStrategy != nil {
 			c.RoutingStrategy = *in.RoutingStrategy
+		}
+		if in.BoundOAuthAccountID != nil {
+			c.BoundOAuthAccountID = strings.TrimSpace(*in.BoundOAuthAccountID)
 		}
 		if in.AutoRestartCodex != nil {
 			c.AutoRestartCodex = *in.AutoRestartCodex
@@ -254,7 +183,16 @@ func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (Statu
 			return m.StatusSnapshot(ctx), err
 		}
 		if next.ActiveMode && m.deps.ApplyProxyConfigToCodex != nil && (prev.Port != next.Port || in.RegenerateAPIKey) {
-			_ = m.deps.ApplyProxyConfigToCodex(ctx, m.BaseURL(), m.PlainAPIKey(), false, next.SyncWSL)
+			boundPL, boundCreds, boundLabel, _ := m.resolveBoundOAuthForApply(ctx, next.BoundOAuthAccountID)
+			_, _ = m.deps.ApplyProxyConfigToCodex(ctx, ApplyProxyRequest{
+				BaseURL:           m.BaseURL(),
+				APIKey:            m.PlainAPIKey(),
+				BoundOAuthPayload: boundPL,
+				BoundOAuthCreds:   boundCreds,
+				BoundOAuthLabel:   boundLabel,
+				AutoRestart:       false,
+				SyncWSL:           next.SyncWSL,
+			})
 		}
 	}
 	m.emitUpdated()
@@ -333,7 +271,7 @@ func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 	}
 
 	upstream := fmt.Sprintf("http://127.0.0.1:%d", internalPort)
-	obs, err := startObserverServer(cfg.Port, upstream, apiKey, m.deps.EstimateModelCost, m.handleObservedRequest)
+	obs, err := meter.StartObserver(cfg.Port, upstream, apiKey, m.deps.EstimateModelCost, m.handleObservedRequest)
 	if err != nil {
 		_ = mp.Stop(2 * time.Second)
 		return err
@@ -364,13 +302,16 @@ func (m *Manager) stopProcessesOnly() error {
 	m.proc = nil
 	m.startedAtMs = 0
 	m.internalPort = 0
-	m.mgmtRuntime = make(map[string]mgmtAuthRuntime)
 	m.mu.Unlock()
 
 	if cancel != nil {
 		cancel()
 	}
 	m.bgWG.Wait()
+	m.mu.Lock()
+	m.mgmtRuntime = make(map[string]mgmtAuthRuntime)
+	m.usageIndexes = nil
+	m.mu.Unlock()
 	if obs != nil {
 		shCtx, shCancel := context.WithTimeout(context.Background(), 3*time.Second)
 		_ = obs.Close(shCtx)
@@ -417,6 +358,9 @@ server:
   host: "127.0.0.1"
   port: %d
   commercial-mode: false
+observability:
+  usage:
+    usage-statistics-enabled: true
 management:
   allow-remote: false
   secret-key: %q
@@ -474,31 +418,107 @@ func (m *Manager) appendProcessLogLine(line string) {
 	m.mu.Unlock()
 }
 
+func (m *Manager) MergeUsage(events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
+	return m.store.log.MergeEvents(events, manual)
+}
+
 func (m *Manager) handleObservedRequest(rec RequestLogRecord) {
-	if rec.AccountLabel != "" {
-		m.mu.Lock()
-		for fname, ref := range m.syncedAuthRefs {
-			if strings.EqualFold(fname, rec.AccountLabel) || strings.EqualFold(ref.AccountLabel, rec.AccountLabel) {
-				rec.AccountID = ref.AccountID
-				rec.AccountLabel = ref.AccountLabel
-				break
-			}
-		}
-		m.mu.Unlock()
+	m.attribute(&rec, "", "", rec.AccountLabel)
+	m.commitUsage([]RequestLogRecord{rec}, false)
+}
+
+// 路由以引擎文件名或索引为准；仅当标签唯一时才用邮箱匹配。未知来源不落盘。
+func (m *Manager) attribute(rec *RequestLogRecord, file, index, source string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec.AccountLabel = ""
+	ref, found := m.syncedAuthRefs[file]
+	if !found && index != "" {
+		ref, found = m.syncedAuthRefs[m.usageIndexes[index]]
 	}
-	m.store.AppendLog(m.deps.Svc.Host, rec)
+	if !found && source != "" {
+		for name, candidate := range m.syncedAuthRefs {
+			if !strings.EqualFold(name, source) && !strings.EqualFold(candidate.AccountLabel, source) {
+				continue
+			}
+			if found {
+				return
+			}
+			ref, found = candidate, true
+		}
+	}
+	if found {
+		rec.AccountID, rec.AccountLabel = ref.AccountID, ref.AccountLabel
+	}
+}
+
+func (m *Manager) commitUsage(records []RequestLogRecord, engine bool) {
+	changed, err := m.store.log.Merge(records, engine)
+	if err != nil {
+		m.appendProcessLogLine("保存反代用量失败: " + err.Error())
+		return
+	}
+	if !changed {
+		return
+	}
+	m.usageChanged()
+}
+
+func (m *Manager) usageChanged() {
+	if m.deps.InvalidateUsage != nil {
+		m.deps.InvalidateUsage()
+	}
 	m.emitUpdated()
+	if m.deps.Svc.Events != nil {
+		m.deps.Svc.Events.BroadcastUsageUpdated(proto.PlatformID)
+	}
+}
+
+func (m *Manager) pollUsage(ctx context.Context, port int, key string) {
+	items, err := meter.PopUsage(ctx, port, key)
+	if err != nil {
+		if ctx.Err() == nil {
+			m.appendProcessLogLine("读取引擎用量失败: " + err.Error())
+		}
+		return
+	}
+	records := make([]RequestLogRecord, 0, len(items))
+	for _, item := range items {
+		rec, ok := item.Record(m.deps.EstimateModelCost)
+		if !ok {
+			continue
+		}
+		m.attribute(&rec, item.AuthID, item.AuthIndex, item.Source)
+		records = append(records, rec)
+	}
+	if len(records) > 0 {
+		m.commitUsage(records, true)
+	}
 }
 
 func (m *Manager) pollLoop(ctx context.Context, internalPort int, mgmtKey string) {
 	defer m.bgWG.Done()
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
+	usageTick := time.NewTicker(2 * time.Second)
+	defer usageTick.Stop()
+	day := time.Now().YearDay()
+	m.pollManagementAuthFiles(ctx, internalPort, mgmtKey)
 	for {
 		select {
 		case <-ctx.Done():
+			// 停机前消费最后一批已结束的长连接轮次。
+			drain, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+			m.pollUsage(drain, internalPort, mgmtKey)
+			cancel()
 			return
-		case <-ticker.C:
+		case <-usageTick.C:
+			m.pollUsage(ctx, internalPort, mgmtKey)
+		case now := <-ticker.C:
+			if now.YearDay() != day {
+				day = now.YearDay()
+				m.emitUpdated()
+			}
 			m.pollManagementAuthFiles(ctx, internalPort, mgmtKey)
 			m.syncBackRotatedTokens(ctx)
 		}
@@ -506,47 +526,31 @@ func (m *Manager) pollLoop(ctx context.Context, internalPort int, mgmtKey string
 }
 
 func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int, mgmtKey string) {
-	url := fmt.Sprintf("http://127.0.0.1:%d/v0/management/auth-files", internalPort)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	files, err := meter.FetchAuthFiles(ctx, internalPort, mgmtKey)
 	if err != nil {
 		return
 	}
-	req.Header.Set("Authorization", "Bearer "+mgmtKey)
-	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
-	if err != nil {
-		return
-	}
-	var payload struct {
-		Files []struct {
-			Name          string `json:"name"`
-			Status        string `json:"status"`
-			StatusMessage string `json:"status_message"`
-			Unavailable   bool   `json:"unavailable"`
-		} `json:"files"`
-	}
-	if json.Unmarshal(raw, &payload) != nil {
-		return
-	}
-	next := make(map[string]mgmtAuthRuntime, len(payload.Files))
+	indexes := make(map[string]string, len(files))
+	next := make(map[string]mgmtAuthRuntime, len(files))
 	m.mu.Lock()
-	for _, f := range payload.Files {
+	for _, f := range files {
 		if ref, ok := m.syncedAuthRefs[f.Name]; ok {
+			if f.Index != "" {
+				indexes[f.Index] = f.Name
+			}
 			next[ref.AccountID] = mgmtAuthRuntime{
 				StatusDetail: strings.TrimSpace(f.StatusMessage),
 				Unavailable:  f.Unavailable || strings.EqualFold(f.Status, "error"),
 			}
 		}
 	}
+	changed := !maps.Equal(m.mgmtRuntime, next)
 	m.mgmtRuntime = next
+	m.usageIndexes = indexes
 	m.mu.Unlock()
+	if changed {
+		m.emitUpdated()
+	}
 }
 
 func (m *Manager) emitUpdated() {

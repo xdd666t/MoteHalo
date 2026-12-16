@@ -364,6 +364,28 @@ export interface SwitchProgressStep {
   readonly elapsedMs?: number;
 }
 
+export interface SwitchSessionCustomTitles {
+  readonly running: string;
+  readonly completed: string;
+  readonly completedWarning?: string;
+  readonly failed: string;
+  readonly minimizedRunning?: string;
+  readonly minimizedCompleted?: string;
+  readonly minimizedFailed?: string;
+  readonly footerHint?: string;
+}
+
+export interface CustomSwitchSessionInit {
+  readonly taskId?: string;
+  readonly platform: string;
+  readonly platformLabel?: string;
+  readonly accountId: string;
+  readonly accountLabel: string;
+  readonly steps: readonly SwitchProgressStep[];
+  readonly customTitles?: SwitchSessionCustomTitles;
+  readonly customRetry?: () => Promise<void> | void;
+}
+
 export interface SwitchSessionState {
   readonly taskId?: string;
   readonly platform: string;
@@ -382,7 +404,9 @@ export interface SwitchSessionState {
   readonly startedAtMs: number;
   readonly finishedAtMs?: number;
   readonly steps: readonly SwitchProgressStep[];
-  readonly retryOpts: SwitchOptions;
+  readonly retryOpts?: SwitchOptions;
+  readonly customTitles?: SwitchSessionCustomTitles;
+  readonly customRetry?: () => Promise<void> | void;
 }
 
 export interface ProgressEvent {

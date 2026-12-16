@@ -23,6 +23,7 @@ import {
 } from "@mote/ai-sdk";
 import { AutoGuardNumberField } from "@mote/ai-workbench";
 import { codexPlanLabel, getCodexSubscriptionInfo, getEffectiveCodexQuota } from "./codexHelpers";
+import { CodexApiKeyFormOAuthField } from "./components/CodexApiKeyOAuthBinder";
 import type { CodexPayload, CodexQuota, CodexSettings } from "./types";
 
 const MiniQuotaCell: React.FC<{
@@ -452,6 +453,7 @@ export const CodexApiKeyImportForm: React.FC<{
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
+  const [boundOAuthAccountId, setBoundOAuthAccountId] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -465,6 +467,7 @@ export const CodexApiKeyImportForm: React.FC<{
         baseUrl: baseUrl.trim(),
         model: model.trim(),
         notes: notes.trim(),
+        boundOAuthAccountId: baseUrl.trim() ? boundOAuthAccountId.trim() : "",
       });
       await Promise.all([loadPlatform("codex"), loadOverview()]);
       showMoteToast("Codex API Key 已安全加密保存");
@@ -511,6 +514,12 @@ export const CodexApiKeyImportForm: React.FC<{
           placeholder="默认模型（如：gpt-5-codex）"
         />
       </div>
+      {baseUrl.trim() && (
+        <CodexApiKeyFormOAuthField
+          value={boundOAuthAccountId}
+          onChange={setBoundOAuthAccountId}
+        />
+      )}
       <MoteInput
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
@@ -544,12 +553,14 @@ export const CodexApiKeyMetaExtra: React.FC<{
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState(p.apiBaseUrl || "");
   const [model, setModel] = useState(p.apiModel || "");
+  const [boundOAuthAccountId, setBoundOAuthAccountId] = useState(p.boundOAuthAccountId || "");
 
   useEffect(() => {
     setName(account.displayName || account.identity || "");
     setApiKey("");
     setBaseUrl(p.apiBaseUrl || "");
     setModel(p.apiModel || "");
+    setBoundOAuthAccountId(p.boundOAuthAccountId || "");
   }, [account.id]);
 
   useEffect(() => {
@@ -566,6 +577,7 @@ export const CodexApiKeyMetaExtra: React.FC<{
           baseUrl: baseUrl.trim(),
           model: model.trim(),
           notes: notes.trim(),
+          boundOAuthAccountId: baseUrl.trim() ? boundOAuthAccountId.trim() : "",
         });
         await loadPlatform("codex");
         return true;
@@ -575,7 +587,7 @@ export const CodexApiKeyMetaExtra: React.FC<{
       }
     });
     return () => registerSubmit(null);
-  }, [isApiKey, account.id, name, apiKey, baseUrl, model, notes, env.backend, loadPlatform, registerSubmit]);
+  }, [isApiKey, account.id, name, apiKey, baseUrl, model, boundOAuthAccountId, notes, env.backend, loadPlatform, registerSubmit]);
 
   if (!isApiKey) return null;
 
@@ -632,6 +644,12 @@ export const CodexApiKeyMetaExtra: React.FC<{
           />
         </div>
       </div>
+      {baseUrl.trim() && (
+        <CodexApiKeyFormOAuthField
+          value={boundOAuthAccountId}
+          onChange={setBoundOAuthAccountId}
+        />
+      )}
     </>
   );
 };

@@ -7,6 +7,7 @@ import {
 } from "../filters";
 import type { AIStoreState, AIViewMode } from "./aiStoreTypes";
 import { applyGlobalSettingsToState, applyPlatformSnapshot, type AIGetState, type AISetState } from "./aiStoreHelpers";
+import { finalizeSwitchSessionFailure, finalizeSwitchSessionSuccess } from "./switchSessionHelpers";
 
 type SettingsAndUiKeys =
   | "updateGlobalSettings"
@@ -36,6 +37,9 @@ type SettingsAndUiKeys =
   | "minimizeSwitchSession"
   | "restoreSwitchSession"
   | "dismissSwitchSession"
+  | "beginCustomSwitchSession"
+  | "completeCustomSwitchSession"
+  | "failCustomSwitchSession"
   | "dismissExternalDrift";
 
 function createPlatformSettingsActions(backend: BackendClient, set: AISetState, get: AIGetState) {
@@ -239,6 +243,68 @@ function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
   };
 }
 
+function createCustomSwitchSessionActions(set: AISetState) {
+  return {
+    beginCustomSwitchSession: ((init) => {
+      const plat = init.platform.trim().toLowerCase();
+      const firstRunning = init.steps.find((s) => s.status === "running") ?? init.steps[0];
+      set((s) => {
+        const snap = s.platforms[plat];
+        const card = s.overview?.platforms.find((p) => p.descriptor.id.toLowerCase() === plat);
+        const platformLabel =
+          init.platformLabel || snap?.descriptor.displayName || card?.descriptor.displayName || init.platform;
+        return {
+          switchSession: {
+            taskId: init.taskId,
+            platform: plat,
+            platformLabel,
+            accountId: init.accountId,
+            accountLabel: init.accountLabel,
+            trigger: "manual",
+            minimized: false,
+            status: "running",
+            phase: firstRunning?.key ?? "prepare",
+            message: firstRunning?.detail ?? firstRunning?.title,
+            detail: firstRunning?.detail ?? firstRunning?.title,
+            startedAtMs: Date.now(),
+            steps: [...init.steps],
+            customTitles: init.customTitles,
+            customRetry: init.customRetry,
+          },
+        };
+      });
+    }) satisfies AIStoreState["beginCustomSwitchSession"],
+
+    completeCustomSwitchSession: ((message, warning) => {
+      set((s) => {
+        const cur = s.switchSession;
+        if (!cur) return {};
+        return {
+          switchSession: finalizeSwitchSessionSuccess(cur, {
+            platform: cur.platform,
+            accountId: cur.accountId,
+            accountLabel: cur.accountLabel,
+            operationId: cur.taskId,
+            restarted: false,
+            message,
+            restartWarn: warning,
+          }),
+        };
+      });
+    }) satisfies AIStoreState["completeCustomSwitchSession"],
+
+    failCustomSwitchSession: ((errMsg) => {
+      set((s) => {
+        const cur = s.switchSession;
+        if (!cur) return {};
+        return {
+          switchSession: finalizeSwitchSessionFailure(cur, errMsg),
+        };
+      });
+    }) satisfies AIStoreState["failCustomSwitchSession"],
+  };
+}
+
 export function createSettingsAndUiSlice(
   backend: BackendClient,
   set: AISetState,
@@ -247,5 +313,6 @@ export function createSettingsAndUiSlice(
   return {
     ...createPlatformSettingsActions(backend, set, get),
     ...createWorkbenchUiActions(set, get),
+    ...createCustomSwitchSessionActions(set),
   };
 }

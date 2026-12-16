@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 
@@ -200,6 +199,9 @@ func (p *Plugin) resumeDeps() rollout.ResumeDeps {
 
 func (p *Plugin) telemetryDeps() telemetry.Deps {
 	return telemetry.Deps{
+		MergeProxyUsage: func(events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
+			return p.RevProxy().MergeUsage(events, manual)
+		},
 		Svc:               p.svc,
 		CodexHomeDir:      p.codexHomeDir,
 		LoadSettings:      p.loadSettings,
@@ -226,20 +228,46 @@ func (p *Plugin) revproxyDeps() revproxy.Deps {
 		Svc: p.svc, CodexHomeDir: p.codexHomeDir,
 		OpenCredentials: p.openCredentials, SealCredentials: p.sealCredentials,
 		LaunchCodexClient: func(ctx context.Context) error { return p.LaunchClient(ctx, "") },
-		EstimateModelCost: func(model string, inTok, cachedTok, outTok int64) float64 {
-			return revproxy.EstimateCostWithRates(p.PricingRates(), model, inTok, cachedTok, outTok)
+		EstimateModelCost: p.Telemetry().ProxyCostEstimator(),
+		InvalidateUsage:   p.Telemetry().InvalidateUsageIndex,
+		ResolveBoundOAuth: func(ctx context.Context, accountID string) (proto.Payload, proto.Credentials, string, error) {
+			pl, creds, label, _, err := proto.ResolveBoundOAuthAccount(ctx, p.svc.Store, accountID, p.openCredentials, p.refreshExpiredBeforeSwitch)
+			return pl, creds, label, err
 		},
-		ApplyProxyConfigToCodex: func(ctx context.Context, baseURL, apiKey string, autoRestart, syncWSL bool) error {
-			cfg, home := p.loadSettings(ctx), p.codexHomeDir()
-			return revproxy.ApplyProxySwitchOrchestration(ctx, p.svc.Host, home, cfg.WSLConfigDir, baseURL, apiKey, autoRestart, syncWSL,
-				func(sw bool) { c := cfg; c.SyncWSL = sw; p.captureSwitchSnapshot(c, home, p.authJSONPath(), filepath.Join(home, "secrets", "codex_auth.age"), p.configTOMLPath()) },
-				func(c context.Context) error { _, err := p.stopClientBeforeSwitch(c, "", revproxy.ProviderName, spi.SwitchOptions{Trigger: "manual"}, cfg); return err },
-				func(c context.Context) { _, _ = p.restartClientAfterSwitch(c, "", revproxy.ProviderName, 0) })
+		ApplyProxyConfigToCodex: func(ctx context.Context, req revproxy.ApplyProxyRequest) (revproxy.ApplyProxyResult, error) {
+			cfg, home, label := p.loadSettings(ctx), p.codexHomeDir(), spi.NonEmptyOr(req.BoundOAuthLabel, revproxy.ProviderName)
+			return revproxy.ApplyProxySwitchOrchestration(ctx, p.svc.Host, home, cfg.WSLConfigDir, req,
+				func(sw bool) string {
+					c := cfg
+					c.SyncWSL = sw
+					id, _, _ := p.captureSwitchSnapshot(c, home, p.authJSONPath(), filepath.Join(home, "secrets", "codex_auth.age"), p.configTOMLPath())
+					return id
+				},
+				func(phase, detail string) {
+					if p.svc.SwitchSafety != nil && req.TaskID != "" {
+						p.svc.SwitchSafety.EmitPhase(req.TaskID, phase, label, detail)
+					}
+				},
+				func(c context.Context) error {
+					_, err := p.stopClientBeforeSwitch(c, req.TaskID, label, spi.SwitchOptions{Trigger: "manual"}, cfg)
+					return err
+				},
+				func(c context.Context) string {
+					_, w := p.restartClientAfterSwitch(c, req.TaskID, label, 0)
+					return strings.Join(w, "；")
+				})
 		},
-		RestoreCodexOfficial: func(ctx context.Context, lastID string, autoRestart, syncWSL bool) error {
-			return revproxy.RestoreOfficialOrchestration(ctx, p.svc.Store, p.codexHomeDir(), p.loadSettings(ctx).WSLConfigDir, lastID, autoRestart, syncWSL,
-				func(c context.Context, acc spi.StoredAccount, restart bool) error {
-					_, err := p.SwitchAccount(c, acc, spi.SwitchOptions{Platform: PlatformID, AccountID: acc.ID, Trigger: "manual", AutoIdleWriteOnly: !restart})
+		RestoreCodexOfficial: func(ctx context.Context, req revproxy.RestoreOfficialRequest) (string, error) {
+			return revproxy.RestoreOfficialOrchestration(ctx, p.svc.Host, p.svc.Store, p.codexHomeDir(), p.loadSettings(ctx).WSLConfigDir, req,
+				func(c context.Context, acc spi.StoredAccount, restart bool) (string, error) {
+					res, err := p.SwitchAccount(c, acc, spi.SwitchOptions{Platform: PlatformID, AccountID: acc.ID, OperationID: req.TaskID, Trigger: "manual", AutoIdleWriteOnly: !restart})
+					return res.RestartWarn, err
+				},
+				func(c context.Context, snapID string) error {
+					if p.svc.SwitchSafety == nil {
+						return nil
+					}
+					_, err := p.svc.SwitchSafety.RollbackSnapshot(c, snapID)
 					return err
 				})
 		},
@@ -252,7 +280,8 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		{Method: "codex.cachedResetTimes", ReqTS: "{ accountId: string }", RespTS: "{ availableCount: number; credits: Array<{ grantedAt?: number; expiresAt?: number }>; checkedAt: number; confirmation?: string } | null"},
 		{Method: "codex.getResetCreditTimes", ReqTS: "{ accountId: string }", RespTS: "{ availableCount: number; credits: Array<{ grantedAt?: number; expiresAt?: number }>; checkedAt: number; confirmation?: string }"},
 		{Method: "codex.consumeResetCredit", ReqTS: "{ accountId: string; confirmation: string }", RespTS: "{ reset: boolean }"},
-		{Method: "codex.upsertApiKey", ReqTS: "{ id?: string; name?: string; apiKey?: string; baseUrl?: string; model?: string; notes?: string }", RespTS: "{ accountId: string }"},
+		{Method: "codex.upsertApiKey", ReqTS: "{ id?: string; name?: string; apiKey?: string; baseUrl?: string; model?: string; notes?: string; boundOAuthAccountId?: string }", RespTS: "{ accountId: string }"},
+		{Method: "codex.bindApiKeyOAuth", ReqTS: "{ accountId: string; oauthAccountId: string; taskId?: string }", RespTS: "{ ok: boolean; hotApplied: boolean; warning?: string }"},
 		{Method: "codex.wakeupCliStatus", ReqTS: "Record<string, never>", RespTS: "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"},
 		{Method: "codex.installCli", ReqTS: "Record<string, never>", RespTS: "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"},
 		{Method: "codex.cancelCliInstall", ReqTS: "Record<string, never>", RespTS: "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"},
@@ -296,6 +325,21 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 		}
 		return map[string]any{"accountId": acc.ID}, nil
 	})
+	reg.Register("codex.bindApiKeyOAuth", func(ctx context.Context, raw json.RawMessage) (any, error) {
+		in, err := contract.DecodeParams[struct {
+			AccountID      string `json:"accountId"`
+			OAuthAccountID string `json:"oauthAccountId"`
+			TaskID         string `json:"taskId"`
+		}](raw)
+		if err != nil {
+			return nil, err
+		}
+		hot, warn, err := p.BindAPIKeyOAuth(ctx, in.AccountID, in.OAuthAccountID, in.TaskID)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": true, "hotApplied": hot, "warning": warn}, nil
+	})
 	reg.Register("codex.wakeupCliStatus", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		return p.GetCLIStatus(ctx), nil
 	})
@@ -320,104 +364,11 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 }
 
 func (p *Plugin) UpsertAPIKey(ctx context.Context, in APIKeyInput) (spi.StoredAccount, error) {
-	rawKey := strings.TrimSpace(in.APIKey)
-	if rawKey == "" && strings.TrimSpace(in.ID) == "" {
-		return spi.StoredAccount{}, errors.New("API Key 不能为空")
-	}
-	var existing *spi.StoredAccount
-	if strings.TrimSpace(in.ID) != "" {
-		if acc, found, _ := p.svc.Store.GetAccount(ctx, strings.TrimSpace(in.ID)); found {
-			existing = &acc
-		}
-	}
-	var pl Payload
-	var creds Credentials
-	if existing != nil {
-		pl = proto.DecodePayload(*existing)
-		if m := hostenv.UnsealJSONMap(p.svc.Host, existing.CredentialsSealed); m != nil {
-			creds.APIKey = hostenv.FirstString(m, "apiKey")
-		}
-	}
-	pl.AuthMode, pl.PlanType = "apikey", "API_KEY"
-	pl.APIBaseURL, pl.APIModel = strings.TrimSpace(in.BaseURL), strings.TrimSpace(in.Model)
-	if rawKey != "" {
-		creds.APIKey = rawKey
-		pl.APIKeyMasked = spi.MaskSecret(rawKey)
-	}
-	sealed := hostenv.SealJSONMap(p.svc.Host, map[string]any{"apiKey": creds.APIKey})
-	label := strings.TrimSpace(in.Name)
-	if label == "" {
-		if existing != nil && existing.DisplayName != "" {
-			label = existing.DisplayName
-		} else {
-			label = "API Key (" + pl.APIKeyMasked + ")"
-		}
-	}
-	id := spi.NonEmptyOr(strings.TrimSpace(in.ID), spi.StableID("codex_key", rawKey))
-	acc, _, err := p.svc.Store.UpsertAccount(ctx, spi.UpsertAccountCmd{
-		ID: id, Platform: PlatformID, Identity: label, DisplayName: label,
-		Notes: strings.TrimSpace(in.Notes), CredentialsSealed: sealed,
-		Payload: hostenv.MustMarshalJSON(pl), MarkUsed: true,
-	})
-	return acc, err
+	return proto.UpsertAPIKey(ctx, p.svc.Store, p.svc.Host, in)
 }
 
 func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.ExecutableTarget {
-	custom := ""
-	if customPaths != nil {
-		custom = strings.TrimSpace(customPaths[PlatformID])
-	}
-	launcher := p.svc.Host.Launcher()
-	storeInfo, hasStore := launcher.DetectStoreApp(
-		[]string{"OpenAI.Codex", "OpenAI.ChatGPT"},
-		[]string{"Codex"},
-		[]string{"ChatGPT.exe", "Codex.exe"},
-	)
-	if custom != "" && hostenv.AppTargetExists(custom) {
-		if process.IsWindowsAppsPath(custom) && hasStore && storeInfo.AppUserModelID != "" {
-			if strings.EqualFold(filepath.Base(custom), "Codex.exe") &&
-				strings.EqualFold(filepath.Dir(custom), filepath.Dir(storeInfo.MainExePath)) {
-				custom = storeInfo.MainExePath
-			}
-			return spi.ExecutableTarget{InstallKind: "msix", StoreAppID: storeInfo.AppUserModelID, ExePath: custom, Version: storeInfo.Version}
-		}
-		return spi.ExecutableTarget{InstallKind: "exe", ExePath: custom}
-	}
-	if hasStore && storeInfo.AppUserModelID != "" {
-		return spi.ExecutableTarget{InstallKind: "msix", StoreAppID: storeInfo.AppUserModelID, ExePath: storeInfo.MainExePath, Version: storeInfo.Version}
-	}
-	if p.svc.Host != nil {
-		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
-			WindowsExes:     []string{"Codex.exe", "ChatGPT.exe"},
-			WindowsFolders:  []string{"Codex", "OpenAI Codex"},
-			URLSchemes:      []string{"codex"},
-			CLIBinNames:     []string{"codex.cmd", "codex.exe"},
-			DisplayNames:    []string{"Codex"},
-			MacAppNames:     []string{"Codex.app", "ChatGPT.app"},
-			LinuxBins:       []string{"codex"},
-			LinuxExtraPaths: []string{"/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/usr/bin/codex"},
-		}); found != "" {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-	}
-	for _, cand := range p.candidateExePaths() {
-		if hostenv.AppTargetExists(cand) {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-		}
-	}
-	return spi.ExecutableTarget{InstallKind: "none"}
-}
-
-func (p *Plugin) candidateExePaths() []string {
-	if runtime.GOOS != "windows" {
-		return nil
-	}
-	local, appData := p.svc.Host.LocalAppDir(), p.svc.Host.AppDataDir()
-	return []string{
-		filepath.Join(local, "Programs", "Codex", "Codex.exe"),
-		filepath.Join(local, "Codex", "Codex.exe"),
-		filepath.Join(appData, "npm", "codex.cmd"),
-	}
+	return proto.ResolveExecutable(p.svc.Host, customPaths)
 }
 
 func (p *Plugin) StopClient(ctx context.Context, _ string) error {
@@ -461,6 +412,13 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		st.DiskMatched = true
 		return st, ""
 	}
+	if matched, ok := proto.MatchDualTrackAPIKeyAccount(p.configTOMLPath(), accs, p.openCredentials); ok {
+		matchedID = matched.ID
+		st.ActiveAccountID = matched.ID
+		st.ActiveLabel = spi.NonEmptyOr(matched.Identity, matched.DisplayName)
+		st.DiskMatched = true
+		return st, matchedID
+	}
 	if raw, err := p.readLocalAuthRaw(); err == nil && len(raw) > 0 {
 		if matched, ok := proto.MatchBestAccount(raw, accs, p.openCredentials); ok {
 			matchedID = matched.ID
@@ -479,6 +437,15 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		}
 	}
 	return st, matchedID
+}
+
+// BindAPIKeyOAuth 委托 proto.BindAPIKeyOAuth 完成中转站 API Key 的 OAuth 绑定与激活态热更新。
+func (p *Plugin) BindAPIKeyOAuth(ctx context.Context, accountID, oauthAccountID, taskID string) (bool, string, error) {
+	return proto.BindAPIKeyOAuth(ctx, proto.BindAPIKeyOAuthParams{
+		Svc: p.svc, ConfigTOMLPath: p.configTOMLPath(), RestartOnSwitch: p.loadSettings(ctx).RestartAppOnSwitch,
+		IsProxyActive: p.isLocalProxyConfigActive, ReadLocalAuth: p.readLocalAuthRaw,
+		OpenCreds: p.openCredentials, RefreshFn: p.refreshExpiredBeforeSwitch, SwitchFn: p.SwitchAccount,
+	}, accountID, oauthAccountID, taskID)
 }
 
 func (p *Plugin) ImportAliases() []string          { return []string{PlatformID, "openai"} }

@@ -1,4 +1,4 @@
-package revproxy
+package meter
 
 import (
 	"bufio"
@@ -27,7 +27,28 @@ const (
 	observerReadHeaderGrace = 30 * time.Second
 )
 
-type observerServer struct {
+// RequestLogRecord 描述单次反代请求的完整追踪记录。
+type RequestLogRecord struct {
+	ID               string  `json:"id"`
+	TimestampMs      int64   `json:"timestampMs"`
+	Method           string  `json:"method"`
+	Path             string  `json:"path"`
+	Model            string  `json:"model"`
+	AccountID        string  `json:"accountId,omitempty"`
+	AccountLabel     string  `json:"accountLabel,omitempty"`
+	StatusCode       int     `json:"statusCode"`
+	Outcome          string  `json:"outcome"` // ok | rate_limit | auth_error | canceled | error
+	LatencyMs        int64   `json:"latencyMs"`
+	InputTokens      int64   `json:"inputTokens"`
+	OutputTokens     int64   `json:"outputTokens"`
+	CachedTokens     int64   `json:"cachedTokens"`
+	TotalTokens      int64   `json:"totalTokens"`
+	EstimatedCostUSD float64 `json:"estimatedCostUsd"`
+	Stream           bool    `json:"stream"`
+	ErrorMessage     string  `json:"errorMessage,omitempty"`
+}
+
+type Observer struct {
 	mu       sync.Mutex
 	server   *http.Server
 	listener net.Listener
@@ -38,13 +59,13 @@ type observerServer struct {
 	estCost  func(model string, inTok, cachedTok, outTok int64) float64
 }
 
-func startObserverServer(
+func StartObserver(
 	port int,
 	upstreamURL string,
 	apiKey string,
 	estCost func(model string, inTok, cachedTok, outTok int64) float64,
 	onRecord func(rec RequestLogRecord),
-) (*observerServer, error) {
+) (*Observer, error) {
 	parsed, err := url.Parse(upstreamURL)
 	if err != nil {
 		return nil, err
@@ -54,7 +75,7 @@ func startObserverServer(
 	if err != nil {
 		return nil, fmt.Errorf("监听本地反代端口 %s 失败: %w", addr, err)
 	}
-	obs := &observerServer{
+	obs := &Observer{
 		listener: ln,
 		port:     ln.Addr().(*net.TCPAddr).Port,
 		target:   parsed,
@@ -93,19 +114,19 @@ func startObserverServer(
 	return obs, nil
 }
 
-func (o *observerServer) Port() int {
+func (o *Observer) Port() int {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.port
 }
 
-func (o *observerServer) SetAPIKey(key string) {
+func (o *Observer) SetAPIKey(key string) {
 	o.mu.Lock()
 	o.apiKey = key
 	o.mu.Unlock()
 }
 
-func (o *observerServer) Close(ctx context.Context) error {
+func (o *Observer) Close(ctx context.Context) error {
 	o.mu.Lock()
 	srv := o.server
 	o.server = nil
@@ -116,7 +137,7 @@ func (o *observerServer) Close(ctx context.Context) error {
 	return srv.Shutdown(ctx)
 }
 
-func (o *observerServer) authorize(r *http.Request) bool {
+func (o *Observer) authorize(r *http.Request) bool {
 	o.mu.Lock()
 	expected := o.apiKey
 	o.mu.Unlock()
@@ -138,7 +159,7 @@ func (o *observerServer) authorize(r *http.Request) bool {
 	return subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1
 }
 
-func (o *observerServer) handleRequest(rp *httputil.ReverseProxy, w http.ResponseWriter, r *http.Request) {
+func (o *Observer) handleRequest(rp *httputil.ReverseProxy, w http.ResponseWriter, r *http.Request) {
 	if !o.authorize(r) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
@@ -159,13 +180,13 @@ func (o *observerServer) handleRequest(rp *httputil.ReverseProxy, w http.Respons
 		statusCode:     http.StatusOK,
 		capture:        isTracked,
 	}
-	rp.ServeHTTP(rw, r)
-
-	if !isTracked || o.onRecord == nil {
-		return
+	// 升级连接由引擎按轮上报。普通流即使因断开而被 ReverseProxy 中止也保留记录。
+	if isTracked && o.onRecord != nil && !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		defer func() {
+			o.onRecord(buildRequestLogRecord(r, rw, reqModel, isStream, time.Since(start), o.estCost))
+		}()
 	}
-	rec := buildRequestLogRecord(r, rw, reqModel, isStream, time.Since(start), o.estCost)
-	o.onRecord(rec)
+	rp.ServeHTTP(rw, r)
 }
 
 func isTrackedAPIPath(p string) bool {
@@ -377,6 +398,15 @@ func jsonInt64(v any) int64 {
 	}
 }
 
+// CLIProxyAPI v8 响应头带时间和路由索引前缀，队列只返回末尾的 trace_id。
+func responseTraceID(header string) string {
+	parts := strings.SplitN(strings.TrimSpace(header), "-", 3)
+	if len(parts) == 3 && len(parts[0]) == 14 {
+		return parts[2]
+	}
+	return header
+}
+
 func buildRequestLogRecord(
 	r *http.Request,
 	rw *inspectResponseWriter,
@@ -416,6 +446,7 @@ func buildRequestLogRecord(
 		acctHint = strings.TrimSpace(rw.Header().Get("X-Upstream-Account"))
 	}
 	return RequestLogRecord{
+		ID:               traceKey(responseTraceID(rw.Header().Get("X-Cpa-Trace-Id"))),
 		TimestampMs:      time.Now().UnixMilli(),
 		Method:           r.Method,
 		Path:             r.URL.Path,

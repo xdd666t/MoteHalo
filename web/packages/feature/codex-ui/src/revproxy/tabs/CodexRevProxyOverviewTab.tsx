@@ -4,6 +4,7 @@ import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
 import { maskIdentity, quotaTone } from "@mote/ai-sdk";
 import {
   formatCompactTokens,
+  formatUptime,
   formatUsd,
   type CodexRevProxyModelStat,
   type CodexRevProxyPoolAccount,
@@ -182,7 +183,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
           icon={<Activity size={14} />}
           label="累计请求 / 成功率"
           value={`${stats.totalRequests}`}
-          sub={`成功率 ${stats.totalRequests > 0 ? stats.successRatePct.toFixed(1) : "100.0"}% · 今日 ${stats.todayRequests} 次`}
+          sub={`成功率 ${stats.totalRequests > stats.canceledRequests ? stats.successRatePct.toFixed(1) + "%" : "—"} · 今日 ${stats.todayRequests} 次`}
           accentColor="#10A37F"
         />
         <KpiTile
@@ -289,6 +290,19 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
           </div>
           <ModelRankList models={modelStats} />
         </div>
+      </div>
+
+      <div
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]"
+        style={{ color: "var(--mote-text-tertiary)" }}
+      >
+        <span>CLIProxyAPI（MIT）本地托管 · 白名单聚合与实时监控</span>
+        {snapshot.running && (
+          <span className="font-mono tabular-nums">
+            已运行 {formatUptime(snapshot.uptimeSec)}
+            {snapshot.pid ? ` · PID ${snapshot.pid}` : ""}
+          </span>
+        )}
       </div>
     </div>
   );

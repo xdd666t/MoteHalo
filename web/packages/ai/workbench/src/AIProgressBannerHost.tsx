@@ -14,6 +14,12 @@ const MinimizedSwitchPill: React.FC<{
   const color = failed ? "var(--mote-danger)" : running ? "var(--mote-accent)" : "var(--mote-success)";
   const bg = failed ? "var(--mote-danger-soft)" : running ? "var(--mote-accent-soft)" : "var(--mote-success-soft)";
   const label = maskIdentity(session.accountLabel, privacyMode);
+  const custom = session.customTitles;
+  const statusTitle = running
+    ? custom?.minimizedRunning || "正在切号"
+    : failed
+      ? custom?.minimizedFailed || "切号失败"
+      : custom?.minimizedCompleted || "切号完成";
 
   return (
     <div
@@ -46,7 +52,7 @@ const MinimizedSwitchPill: React.FC<{
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[12.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-            {running ? "正在切号" : failed ? "切号失败" : "切号完成"} · {label}
+            {statusTitle} · {label}
           </span>
           <span className="block truncate text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
             {session.detail || session.message || "点击查看详情"}

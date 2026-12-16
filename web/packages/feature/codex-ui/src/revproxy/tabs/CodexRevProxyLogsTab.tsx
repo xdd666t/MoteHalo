@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import { MoteBadge, MoteButton } from "@mote/core-design-system";
 import { maskIdentity } from "@mote/ai-sdk";
@@ -56,13 +56,15 @@ export const CodexRevProxyLogsTab: React.FC<CodexRevProxyLogsTabProps> = ({
   const [page, setPage] = useState<CodexRevProxyLogsPage>({ items: [], total: 0, hasMore: false });
   const [loading, setLoading] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const latestQuery = useRef(0);
+  const load = useCallback(async (manual = false) => {
+    const id = ++latestQuery.current;
+    if (manual) setLoading(true);
     try {
       const res = await onQueryLogs({ outcome, search, offset: 0, limit: 80 });
-      setPage(res);
+      if (id === latestQuery.current) setPage(res);
     } finally {
-      setLoading(false);
+      if (id === latestQuery.current) setLoading(false);
     }
   }, [onQueryLogs, outcome, search]);
 
@@ -114,7 +116,7 @@ export const CodexRevProxyLogsTab: React.FC<CodexRevProxyLogsTabProps> = ({
             variant="secondary"
             icon={loading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
             disabled={loading}
-            onClick={() => void load()}
+            onClick={() => void load(true)}
           >
             刷新
           </MoteButton>

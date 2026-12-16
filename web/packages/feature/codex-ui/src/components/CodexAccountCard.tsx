@@ -20,6 +20,7 @@ import {
 } from "../codexHelpers";
 import { CodexSubscriptionStrip } from "./CodexSubscriptionStrip";
 import { CodexResetDetails } from "./CodexResetDetails";
+import { CodexApiKeyCardOAuthBinder } from "./CodexApiKeyOAuthBinder";
 import type { CodexPayload, CodexQuota } from "../types";
 
 const CodexWindowTile: React.FC<{
@@ -205,6 +206,17 @@ export const CodexAccountCard: React.FC<{
               >
                 {p.apiModel}
               </span>
+            </div>
+          )}
+          {p.apiBaseUrl && (
+            <div className="pt-0.5">
+              <CodexApiKeyCardOAuthBinder
+                accountId={account.id}
+                accountLabel={primaryTitle}
+                boundOAuthAccountId={p.boundOAuthAccountId}
+                isActive={ctx.isActive}
+                privacyMode={ctx.privacyMode}
+              />
             </div>
           )}
         </div>

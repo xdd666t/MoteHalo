@@ -4,6 +4,7 @@ import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ip
 import { OperationTraceManager } from "@mote/core-persistence";
 import type { PlatformSnapshot } from "@mote/ai-sdk";
 import { AIStoreBoundary } from "@mote/ai-workbench";
+import { CodexAccountCard } from "../components/CodexAccountCard";
 import { CodexRevProxyCard } from "../revproxy/CodexRevProxyCard";
 import { CodexRevProxyHost, CodexRevProxyMoreMenuItem } from "../revproxy/CodexRevProxyHost";
 import type { CodexRevProxySnapshot } from "../revproxy/types";
@@ -29,10 +30,19 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
       port: 8317,
       routingStrategy: "fill-first",
       whitelistAccountIds: ["acc-1"],
+      boundOAuthAccountId: "acc-1",
       autoRestartCodex: true,
       syncWsl: false,
       apiKeyMasked: "sk-mote-••••9999",
       baseUrl: "http://127.0.0.1:8317/v1",
+    },
+    boundOAuth: {
+      accountId: "acc-1",
+      email: "alice@example.com",
+      workspaceName: "Alice Workspace",
+      planType: "PLUS",
+      status: "healthy",
+      inPool: true,
     },
     engine: {
       installed: true,
@@ -159,9 +169,13 @@ function makeEnv(snap: CodexRevProxySnapshot) {
     return { ok: true };
   });
 
+  const listeners = new Set<() => void>();
   const backend = {
     call: callSpy,
-    subscribe: vi.fn(() => () => {}),
+    subscribe: vi.fn((topic: string, callback: () => void) => {
+      if (topic === "codex.revproxy.updated") listeners.add(callback);
+      return () => listeners.delete(callback);
+    }),
   } as unknown as BackendClient;
 
   const traceManager = new OperationTraceManager({
@@ -171,6 +185,7 @@ function makeEnv(snap: CodexRevProxySnapshot) {
 
   return {
     callSpy,
+    notifyProxy: () => listeners.forEach((fn) => fn()),
     traceManager,
     env: {
       backend,
@@ -252,6 +267,34 @@ describe("CodexRevProxy UI", () => {
     expect(traceManager.get("codex.revproxy_card_hidden")).toBe("false");
   });
 
+  it("shows live daily totals even at zero and keeps stop off the card footer", async () => {
+    const snap = makeMockRevProxySnapshot({ running: true, activeMode: true });
+    const { env, notifyProxy } = makeEnv(snap);
+    const stats = snap.stats;
+    Object.assign(snap, { stats: { ...stats, totalRequests: 0, todayRequests: 0, todayTokens: 0, todayCostUsd: 0 } });
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard ctx={{
+            variant: "grid", snapshot: dummySnapshot, privacyMode: false, nowMs: Date.now(),
+            onRefreshPlatform: async () => {},
+          }} />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    const card = await screen.findByTestId("codex-revproxy-leading-card");
+    await waitFor(() => expect(card.textContent).toContain("今日 0 次"));
+    expect(screen.queryByTestId("codex-revproxy-card-stop")).toBeNull();
+    Object.assign(snap, { stats, poolQuota: { ...snap.poolQuota, hourlyAvgPct: 81 } });
+    notifyProxy();
+    await waitFor(() => expect(card.textContent).toContain("今日 12 次"));
+    expect(card.textContent).toContain("80.0K");
+    expect(card.textContent).toContain("$0.78");
+    expect(card.textContent).toContain("81%");
+    fireEvent.click(screen.getByTestId("codex-revproxy-card-dropdown"));
+    expect(await screen.findByText("停止并恢复官方直连")).toBeTruthy();
+  });
+
   it("opens Cockpit-style console modal on card click and gates start behind risk acknowledgment", async () => {
     const { env, callSpy } = makeEnv(makeMockRevProxySnapshot());
     render(
@@ -297,7 +340,10 @@ describe("CodexRevProxy UI", () => {
     expect(confirmBtn.disabled).toBe(false);
     fireEvent.click(confirmBtn);
     await waitFor(() => {
-      expect(callSpy).toHaveBeenCalledWith("codex.revproxySwitchAndStart", { launchCodex: true });
+      expect(callSpy).toHaveBeenCalledWith(
+        "codex.revproxySwitchAndStart",
+        expect.objectContaining({ launchCodex: true }),
+      );
     });
   });
 
@@ -518,7 +564,7 @@ describe("CodexRevProxy UI", () => {
 
   it("supports uninstalling installed engine with confirmation modal and hides button when missing", async () => {
     let installed = true;
-    const baseSnap = makeMockRevProxySnapshot({ running: true, activeMode: true });
+    const baseSnap = makeMockRevProxySnapshot({ running: true, activeMode: true, uptimeSec: 4020, pid: 25964 });
     const callSpy = vi.fn(async (method: string) => {
       if (method === "ai.getOverview" || method === "ai.overview") {
         return {
@@ -592,10 +638,15 @@ describe("CodexRevProxy UI", () => {
 
     const card = await screen.findByTestId("codex-revproxy-leading-card");
     fireEvent.click(card);
-    await screen.findByTestId("codex-revproxy-console-modal");
+    const modal = await screen.findByTestId("codex-revproxy-console-modal");
+    const overview = await screen.findByTestId("codex-revproxy-tab-overview");
+    expect(overview.textContent).toContain("已运行 1h 7m · PID 25964");
+    expect(overview.textContent).toContain("CLIProxyAPI（MIT）本地托管");
 
     fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
     await screen.findByTestId("codex-revproxy-tab-settings");
+    expect(modal.textContent).not.toContain("PID 25964");
+    expect(modal.textContent).not.toContain("白名单聚合与实时监控");
 
     const uninstallBtn = await screen.findByTestId("codex-revproxy-uninstall-engine");
     expect(uninstallBtn.textContent).toContain("卸载引擎");
@@ -610,6 +661,287 @@ describe("CodexRevProxy UI", () => {
     });
     await waitFor(() => {
       expect(screen.queryByTestId("codex-revproxy-uninstall-engine")).toBeNull();
+    });
+  });
+
+  it("guides OAuth binding before starting unbound revproxy and renders SwitchProgressDialog on start", async () => {
+    let boundId = "";
+    const oauthAccount = {
+      id: "acc-oauth-1",
+      platform: "codex",
+      identity: "shixna1993@gmail.com",
+      displayName: "shixna1993@gmail.com",
+      groupId: "",
+      tags: [],
+      notes: "",
+      createdAt: 1,
+      updatedAt: 1,
+      sortOrder: 0,
+      payload: { authMode: "oauth" as const, planType: "plus", accountName: "Personal" },
+      quota: { hourlyPercentage: 100, hourlyPresent: true, weeklyPercentage: 90, weeklyPresent: true, updatedAt: 1 },
+      projection: {
+        id: "acc-oauth-1",
+        platform: "codex",
+        title: "shixna1993@gmail.com",
+        planLabel: "PLUS",
+        tierKey: "PRO",
+        health: "healthy" as const,
+        primaryMetric: "5h 100%",
+        quotaChips: [],
+        canRefresh: true,
+        eligibleForAuto: true,
+      },
+    };
+    const buildSnap = () =>
+      makeMockRevProxySnapshot({
+        config: {
+          port: 8317,
+          routingStrategy: "fill-first",
+          whitelistAccountIds: ["acc-oauth-1"],
+          boundOAuthAccountId: boundId || undefined,
+          autoRestartCodex: true,
+          syncWsl: false,
+          apiKeyMasked: "sk-mote-••••9999",
+          baseUrl: "http://127.0.0.1:8317/v1",
+        },
+        boundOAuth: boundId
+          ? {
+              accountId: boundId,
+              email: "shixna1993@gmail.com",
+              planType: "PLUS",
+              status: "healthy",
+              inPool: true,
+            }
+          : undefined,
+      });
+
+    const callSpy = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "ai.getOverview") {
+        return {
+          revision: 1,
+          catalog: [],
+          globalSettings: { privacyMode: false },
+          platforms: [],
+          totalAccounts: 1,
+          healthyAccounts: 1,
+          abnormalAccounts: 0,
+          detectedClients: 1,
+          recycledCount: 0,
+          updatedAtMs: Date.now(),
+        };
+      }
+      if (method === "ai.getPlatformSnapshot") {
+        return {
+          ...dummySnapshot,
+          accounts: [oauthAccount],
+          client: { ...dummySnapshot.client, activeAccountId: "acc-oauth-1" },
+        };
+      }
+      if (method === "codex.revproxyStatus") return buildSnap();
+      if (method === "codex.revproxyBindOAuth") {
+        boundId = String(params?.accountId ?? "");
+        return buildSnap();
+      }
+      if (method === "codex.revproxySwitchAndStart") {
+        return { ...buildSnap(), running: true, activeMode: true };
+      }
+      return { ok: true };
+    });
+
+    const backend = { call: callSpy, subscribe: vi.fn(() => () => {}) } as unknown as BackendClient;
+    const traceManager = new OperationTraceManager({ backend: { call: vi.fn().mockResolvedValue({}) } });
+    createdTraceManagers.push(traceManager);
+
+    const env = { backend, traceManager, openExternal: vi.fn() };
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
+          <CodexRevProxyHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const oauthRow = await screen.findByTestId("codex-revproxy-oauth-row");
+    expect(oauthRow.textContent).toContain("OAuth 绑定");
+    expect(oauthRow.textContent).toContain("未绑定");
+
+    // 点击启动 -> 未绑定 OAuth 时先弹出 OAuth 绑定选择器，并自动预选健康号
+    fireEvent.click(screen.getByTestId("codex-revproxy-card-primary"));
+    const picker = await screen.findByTestId("codex-oauth-binding-picker-modal");
+    expect(picker.textContent).toContain("启动反代前先绑定 OAuth 身份");
+    expect(picker.textContent).toContain("在号池中");
+
+    // 确认绑定 -> 自动进入风险确认弹窗 -> 确认启动 -> 展示自定义 SwitchProgressDialog 弹窗
+    fireEvent.click(screen.getByTestId("codex-oauth-bind-confirm"));
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith(
+        "codex.revproxyBindOAuth",
+        expect.objectContaining({ accountId: "acc-oauth-1" }),
+      );
+    });
+
+    const riskModal = await screen.findByTestId("codex-revproxy-risk-modal");
+    expect(riskModal.textContent).toContain("shixna1993@gmail.com");
+    fireEvent.click(screen.getByTestId("codex-revproxy-risk-checkbox"));
+    fireEvent.click(screen.getByTestId("codex-revproxy-risk-confirm"));
+
+    const progressDialog = await screen.findByTestId("aihub-switch-progress-dialog");
+    expect(progressDialog.textContent).toContain("Codex 反代池");
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith(
+        "codex.revproxySwitchAndStart",
+        expect.objectContaining({ launchCodex: true }),
+      );
+    });
+  });
+
+  it("shows OAuth binding row on custom relay API Key card and calls codex.bindApiKeyOAuth", async () => {
+    const oauthAccount = {
+      id: "acc-oauth-2",
+      platform: "codex",
+      identity: "bound-relay@example.com",
+      displayName: "bound-relay@example.com",
+      groupId: "",
+      tags: [],
+      notes: "",
+      createdAt: 1,
+      updatedAt: 1,
+      sortOrder: 0,
+      payload: { authMode: "oauth" as const, planType: "team" },
+      quota: { hourlyPercentage: 88, hourlyPresent: true, weeklyPercentage: 95, weeklyPresent: true, updatedAt: 1 },
+      projection: {
+        id: "acc-oauth-2",
+        platform: "codex",
+        title: "bound-relay@example.com",
+        planLabel: "TEAM",
+        tierKey: "ENTERPRISE",
+        health: "healthy" as const,
+        primaryMetric: "5h 88%",
+        quotaChips: [],
+        canRefresh: true,
+        eligibleForAuto: true,
+      },
+    };
+    const relayAccount = {
+      id: "acc-relay-1",
+      platform: "codex",
+      identity: "中转站 A",
+      displayName: "中转站 A",
+      groupId: "",
+      tags: [],
+      notes: "",
+      createdAt: 1,
+      updatedAt: 1,
+      sortOrder: 1,
+      priority: 0,
+      requiresReauth: false,
+      hasCredentials: true,
+      lastUsedAt: 0,
+      lastRefreshedAt: 0,
+      payload: {
+        authMode: "apikey" as const,
+        planType: "API_KEY",
+        apiKeyMasked: "sk-rel••••9999",
+        apiBaseUrl: "https://relay.example.com/v1",
+      },
+      projection: {
+        id: "acc-relay-1",
+        platform: "codex",
+        title: "中转站 A",
+        planLabel: "API_KEY",
+        tierKey: "API_KEY",
+        health: "healthy" as const,
+        primaryMetric: "API Key",
+        quotaChips: [],
+        score: 0,
+        searchHaystack: "中转站 A",
+        canSwitch: true,
+        canRefresh: false,
+        canCheckin: false,
+        eligibleForAuto: false,
+      },
+    };
+
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "ai.getOverview") {
+        return {
+          revision: 1,
+          catalog: [],
+          globalSettings: { privacyMode: false },
+          platforms: [],
+          totalAccounts: 2,
+          healthyAccounts: 2,
+          abnormalAccounts: 0,
+          detectedClients: 1,
+          recycledCount: 0,
+          updatedAtMs: Date.now(),
+        };
+      }
+      if (method === "ai.getPlatformSnapshot") {
+        return { ...dummySnapshot, accounts: [oauthAccount, relayAccount] };
+      }
+      if (method === "codex.bindApiKeyOAuth") {
+        return { ok: true, hotApplied: false };
+      }
+      return { ok: true };
+    });
+
+    const backend = { call: callSpy, subscribe: vi.fn(() => () => {}) } as unknown as BackendClient;
+    const traceManager = new OperationTraceManager({ backend: { call: vi.fn().mockResolvedValue({}) } });
+    createdTraceManagers.push(traceManager);
+
+    const env = { backend, traceManager, openExternal: vi.fn() };
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexAccountCard
+            ctx={{
+              account: relayAccount,
+              isActive: false,
+              isSelected: false,
+              isRecommended: false,
+              isBusy: false,
+              privacyMode: false,
+              onToggleSelect: vi.fn(),
+              onSwitch: vi.fn(),
+              onRefresh: vi.fn(),
+              onOpenDetail: vi.fn(),
+              onOpenMeta: vi.fn(),
+              onOpenLaunch: vi.fn(),
+              onDelete: vi.fn(),
+            }}
+          />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const row = await screen.findByTestId("codex-apikey-oauth-row-acc-relay-1");
+    expect(row.textContent).toContain("OAuth 绑定");
+
+    fireEvent.click(screen.getByTestId("codex-apikey-oauth-bind-btn-acc-relay-1"));
+    await screen.findByTestId("codex-oauth-binding-picker-modal");
+
+    // 加载平台快照后即可选中并确认绑定
+    await waitFor(() => {
+      const confirmBtn = screen.getByTestId("codex-oauth-bind-confirm") as HTMLButtonElement;
+      expect(confirmBtn.disabled).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId("codex-oauth-bind-confirm"));
+
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith(
+        "codex.bindApiKeyOAuth",
+        expect.objectContaining({ accountId: "acc-relay-1", oauthAccountId: "acc-oauth-2" }),
+      );
     });
   });
 });

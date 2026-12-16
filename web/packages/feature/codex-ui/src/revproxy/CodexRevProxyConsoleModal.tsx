@@ -19,7 +19,7 @@ import { CodexRevProxyLogsTab } from "./tabs/CodexRevProxyLogsTab";
 import { CodexRevProxyOverviewTab } from "./tabs/CodexRevProxyOverviewTab";
 import { CodexRevProxyPoolTab } from "./tabs/CodexRevProxyPoolTab";
 import { CodexRevProxySettingsTab } from "./tabs/CodexRevProxySettingsTab";
-import { formatUptime, type CodexRevProxyModalTab, type CodexRevProxySnapshot } from "./types";
+import type { CodexRevProxyModalTab, CodexRevProxySnapshot } from "./types";
 
 export interface CodexRevProxyConsoleModalProps {
   readonly open: boolean;
@@ -27,6 +27,7 @@ export interface CodexRevProxyConsoleModalProps {
   readonly controller: CodexRevProxyController;
   readonly onClose: () => void;
   readonly onRequestStart: (launchCodex: boolean) => void;
+  readonly onOpenOAuthBind: () => void;
 }
 
 const MODAL_TABS: readonly {
@@ -56,11 +57,12 @@ const ConsoleHeaderEndpointPill: React.FC<{
     <button
       type="button"
       onClick={onCopyEndpoint}
-      title="点击复制反代端点"
+      title={`复制反代端点 ${baseUrl}`}
+      aria-label="复制反代端点"
       className="mote-focus-ring inline-flex h-full cursor-pointer items-center gap-1.5 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--mote-surface)]"
       style={{ color: "var(--mote-text-primary)" }}
     >
-      <span>{baseUrl}</span>
+      <span className="max-[849px]:hidden">{baseUrl}</span>
       <Copy size={11} style={{ color: "var(--mote-text-tertiary)" }} />
     </button>
     <span className="h-3.5 w-px shrink-0" style={{ backgroundColor: "var(--mote-border)" }} />
@@ -68,11 +70,12 @@ const ConsoleHeaderEndpointPill: React.FC<{
       type="button"
       onClick={onCopyApiKey}
       title="点击复制本机随机 API Key"
+      aria-label="复制本机 API Key"
       className="mote-focus-ring inline-flex h-full cursor-pointer items-center gap-1 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--mote-surface)]"
       style={{ color: "var(--mote-text-secondary)" }}
     >
       <KeyRound size={11} />
-      <span>{apiKeyMasked}</span>
+      <span className="max-[959px]:hidden">{apiKeyMasked}</span>
     </button>
   </div>
 );
@@ -101,48 +104,32 @@ const ConsoleCustomHeader: React.FC<{
 
   return (
     <div
-      className="flex shrink-0 items-center justify-between gap-3 px-5 py-3"
+      className="flex shrink-0 items-center justify-between gap-2 px-4 py-2"
       style={{
         borderBottom: "1px solid var(--mote-border)",
         background: running
-          ? "linear-gradient(135deg, color-mix(in srgb, #10A37F 7%, var(--mote-surface)) 0%, var(--mote-surface) 60%)"
+          ? "linear-gradient(135deg, color-mix(in srgb, var(--mote-accent) 7%, var(--mote-surface)) 0%, var(--mote-surface) 60%)"
           : undefined,
       }}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
-          style={{ backgroundColor: "rgba(16, 163, 127, 0.14)", color: "#10A37F" }}
-        >
-          <Network size={17} />
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--mote-accent-soft)] text-accent-ink max-[679px]:hidden">
+          <Network size={15} />
         </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              className="truncate text-[14.5px] font-semibold tracking-tight"
-              style={{ color: "var(--mote-text-primary)" }}
-            >
-              Codex 本地反代控制台
-            </h2>
-            <MoteBadge tone={running ? "success" : activeMode ? "warning" : "neutral"} dot>
-              {running ? (activeMode ? "运行中 · 已接管 Codex" : "运行中") : "待机"}
-            </MoteBadge>
-            {running && snapshot && (
-              <span className="font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
-                {formatUptime(snapshot.uptimeSec)}
-                {snapshot.pid ? ` · PID ${snapshot.pid}` : ""}
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            CLIProxyAPI（MIT）本地托管 · 白名单聚合与实时监控
-          </p>
-        </div>
+        <h2
+          className="truncate text-sm font-semibold tracking-tight"
+          style={{ color: "var(--mote-text-primary)" }}
+        >
+          Codex 本地反代控制台
+        </h2>
+        <MoteBadge tone={running ? "success" : activeMode ? "warning" : "neutral"} dot>
+          {running ? (activeMode ? "已接管" : "运行中") : "待机"}
+        </MoteBadge>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         {snapshot && (
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <>
             <ConsoleHeaderEndpointPill
               baseUrl={snapshot.baseUrl}
               apiKeyMasked={snapshot.config.apiKeyMasked}
@@ -156,18 +143,20 @@ const ConsoleCustomHeader: React.FC<{
                   variant="primary"
                   icon={busyAction === "open" ? <Loader2 size={12} className="animate-spin" /> : <ExternalLink size={12} />}
                   disabled={busyAction === "open"}
+                  title="打开 Codex"
                   onClick={onOpenCodex}
                 >
-                  打开 Codex
+                  <span className="max-[639px]:sr-only">打开 Codex</span>
                 </MoteButton>
                 <MoteButton
                   size="sm"
                   variant="danger"
                   icon={busyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
                   disabled={busyAction === "stop"}
+                  title="停止并恢复直连"
                   onClick={onStopProxy}
                 >
-                  停止并恢复直连
+                  <span className="max-[639px]:sr-only">停止并恢复直连</span>
                 </MoteButton>
               </>
             ) : (
@@ -177,12 +166,13 @@ const ConsoleCustomHeader: React.FC<{
                 data-testid="codex-revproxy-console-start"
                 icon={busyAction === "start" ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
                 disabled={busyAction === "start"}
+                title="切换反代并打开 Codex"
                 onClick={() => onRequestStart(true)}
               >
-                切换反代并打开 Codex
+                <span className="max-[639px]:sr-only">切换反代并打开 Codex</span>
               </MoteButton>
             )}
-          </div>
+          </>
         )}
         <button
           type="button"
@@ -204,6 +194,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
   controller,
   onClose,
   onRequestStart,
+  onOpenOAuthBind,
 }) => {
   const { snapshot, busyAction, modalTab, setModalTab } = controller;
 
@@ -214,6 +205,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
       size="lg"
       maxWidth="920px"
       fixedHeight="min(84vh, 720px)"
+      bodyClassName="!pt-2.5"
       scrollResetKey={modalTab}
       testId="codex-revproxy-console-modal"
       title="Codex 本地反代控制台"
@@ -235,7 +227,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
           正在读取反代网关状态...
         </div>
       ) : (
-        <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-2.5">
           {snapshot.lastError && (
             <div
               className="rounded-[10px] px-3 py-2 text-xs"
@@ -251,7 +243,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
 
           {/* 4 栏分段导航 */}
           <div
-            className="inline-flex w-fit items-center gap-1 rounded-[10px] p-1"
+            className="inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] p-0.5"
             style={{
               backgroundColor: "var(--mote-surface-subtle)",
               border: "1px solid var(--mote-border)",
@@ -265,10 +257,11 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
                   type="button"
                   data-testid={`codex-revproxy-nav-${t.id}`}
                   onClick={() => setModalTab(t.id)}
-                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[7px] px-3 text-xs font-medium transition-colors"
+                  aria-pressed={active}
+                  className="mote-focus-ring inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors"
                   style={{
                     backgroundColor: active ? "var(--mote-surface)" : "transparent",
-                    color: active ? "#10A37F" : "var(--mote-text-secondary)",
+                    color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
                     boxShadow: active ? "var(--mote-shadow-pill)" : "none",
                   }}
                 >
@@ -311,8 +304,10 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
           {modalTab === "settings" && (
             <CodexRevProxySettingsTab
               snapshot={snapshot}
+              privacyMode={privacyMode}
               busyAction={busyAction}
               onUpdateConfig={controller.updateConfig}
+              onOpenOAuthBind={onOpenOAuthBind}
               onCheckEngine={controller.checkEngine}
               onDownloadEngine={controller.downloadEngine}
               onUninstallEngine={controller.uninstallEngine}

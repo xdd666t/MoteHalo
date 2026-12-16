@@ -88,7 +88,10 @@ type ProxyServices interface {
 type SwitchSafetyServices interface {
 	CaptureSnapshot(platformID string, filePaths []string, credSpecs []platform.CredentialSpec) string
 	CaptureSnapshotEx(platformID string, filePaths []string, credSpecs []platform.CredentialSpec, sqliteSpecs []SQLiteKeyBackupSpec) string
+	RollbackSnapshot(ctx context.Context, snapshotID string) (string, error)
 	RecordHistory(ctx context.Context, entry SwitchHistoryEntry)
+	BeginCustomSwitchProgress(taskID, platformID, accountID, label, trigger string, steps []SwitchProgressStep)
+	FinishCustomSwitchProgress(taskID, platformID, accountID, label, trigger, message, warning string, err error)
 	EmitStage(taskID string, step, total int, label, message string)
 	EmitPhase(taskID, phase, label, detail string)
 	WaitSwitchCooldown(ctx context.Context, taskID, label string) error

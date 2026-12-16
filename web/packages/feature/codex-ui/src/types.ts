@@ -12,6 +12,7 @@ export interface CodexPayload {
   readonly apiBaseUrl?: string;
   readonly apiModel?: string;
   readonly apiKeyMasked?: string;
+  readonly boundOAuthAccountId?: string;
   readonly tokenGeneration?: number;
   readonly tokenRevoked?: boolean;
   readonly disabled?: boolean;

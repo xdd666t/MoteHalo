@@ -71,6 +71,7 @@ type Payload struct {
 	APIBaseURL              string `json:"apiBaseUrl,omitempty"`
 	APIModel                string `json:"apiModel,omitempty"`
 	APIKeyMasked            string `json:"apiKeyMasked,omitempty"`
+	BoundOAuthAccountID     string `json:"boundOAuthAccountId,omitempty"`
 	TokenGeneration         int64  `json:"tokenGeneration,omitempty"`
 	TokenUpdatedAt          int64  `json:"tokenUpdatedAt,omitempty"`
 	TokenRevoked            bool   `json:"tokenRevoked,omitempty"`
@@ -157,12 +158,13 @@ type Settings struct {
 
 // APIKeyInput 是新增/编辑 Codex API Key 账号的入参。
 type APIKeyInput struct {
-	ID      string `json:"id,omitempty"`
-	Name    string `json:"name,omitempty"`
-	APIKey  string `json:"apiKey,omitempty"`
-	BaseURL string `json:"baseUrl,omitempty"`
-	Model   string `json:"model,omitempty"`
-	Notes   string `json:"notes,omitempty"`
+	ID                  string  `json:"id,omitempty"`
+	Name                string  `json:"name,omitempty"`
+	APIKey              string  `json:"apiKey,omitempty"`
+	BaseURL             string  `json:"baseUrl,omitempty"`
+	Model               string  `json:"model,omitempty"`
+	Notes               string  `json:"notes,omitempty"`
+	BoundOAuthAccountID *string `json:"boundOAuthAccountId,omitempty"`
 }
 
 type Identity struct {

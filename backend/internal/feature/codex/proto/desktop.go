@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"path"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -11,6 +13,65 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/process"
 )
+
+// ResolveExecutable 按自定义路径、MSIX Store 应用与常规安装路径解析 Codex 桌面客户端目标。
+func ResolveExecutable(host spi.HostServices, customPaths map[string]string) spi.ExecutableTarget {
+	custom := ""
+	if customPaths != nil {
+		custom = strings.TrimSpace(customPaths[PlatformID])
+	}
+	launcher := host.Launcher()
+	storeInfo, hasStore := launcher.DetectStoreApp(
+		[]string{"OpenAI.Codex", "OpenAI.ChatGPT"},
+		[]string{"Codex"},
+		[]string{"ChatGPT.exe", "Codex.exe"},
+	)
+	if custom != "" && hostenv.AppTargetExists(custom) {
+		if process.IsWindowsAppsPath(custom) && hasStore && storeInfo.AppUserModelID != "" {
+			if strings.EqualFold(filepath.Base(custom), "Codex.exe") &&
+				strings.EqualFold(filepath.Dir(custom), filepath.Dir(storeInfo.MainExePath)) {
+				custom = storeInfo.MainExePath
+			}
+			return spi.ExecutableTarget{InstallKind: "msix", StoreAppID: storeInfo.AppUserModelID, ExePath: custom, Version: storeInfo.Version}
+		}
+		return spi.ExecutableTarget{InstallKind: "exe", ExePath: custom}
+	}
+	if hasStore && storeInfo.AppUserModelID != "" {
+		return spi.ExecutableTarget{InstallKind: "msix", StoreAppID: storeInfo.AppUserModelID, ExePath: storeInfo.MainExePath, Version: storeInfo.Version}
+	}
+	if host != nil {
+		if found := hostenv.DiscoverDesktopApp(host, hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Codex.exe", "ChatGPT.exe"},
+			WindowsFolders:  []string{"Codex", "OpenAI Codex"},
+			URLSchemes:      []string{"codex"},
+			CLIBinNames:     []string{"codex.cmd", "codex.exe"},
+			DisplayNames:    []string{"Codex"},
+			MacAppNames:     []string{"Codex.app", "ChatGPT.app"},
+			LinuxBins:       []string{"codex"},
+			LinuxExtraPaths: []string{"/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/usr/bin/codex"},
+		}); found != "" {
+			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
+		}
+	}
+	for _, cand := range candidateExePaths(host) {
+		if hostenv.AppTargetExists(cand) {
+			return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
+		}
+	}
+	return spi.ExecutableTarget{InstallKind: "none"}
+}
+
+func candidateExePaths(host spi.HostServices) []string {
+	if runtime.GOOS != "windows" || host == nil {
+		return nil
+	}
+	local, appData := host.LocalAppDir(), host.AppDataDir()
+	return []string{
+		filepath.Join(local, "Programs", "Codex", "Codex.exe"),
+		filepath.Join(local, "Codex", "Codex.exe"),
+		filepath.Join(appData, "npm", "codex.cmd"),
+	}
+}
 
 func DesktopTarget(exe spi.ExecutableTarget, spec string) spi.ExecutableTarget {
 	if spec = strings.TrimSpace(spec); spec != "" && !process.IsWindowsAppsPath(spec) {

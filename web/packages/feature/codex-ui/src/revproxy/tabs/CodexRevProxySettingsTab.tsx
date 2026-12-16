@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Copy, Download, KeyRound, Loader2, RefreshCw, RotateCcw, Server, Terminal, Trash2 } from "lucide-react";
 import { MoteBadge, MoteButton, MoteDialogFrame, MoteInput, MoteProgressBar, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { CodexOAuthBindingRow } from "../../components/CodexOAuthBindingPicker";
 import type { RevProxyConfigPatch } from "../useCodexRevProxy";
 import type { CodexRevProxyEngineInfo, CodexRevProxySnapshot } from "../types";
 
 export interface CodexRevProxySettingsTabProps {
   readonly snapshot: CodexRevProxySnapshot;
+  readonly privacyMode?: boolean;
   readonly busyAction: string | null;
   readonly onUpdateConfig: (patch: RevProxyConfigPatch) => Promise<void>;
+  readonly onOpenOAuthBind: () => void;
   readonly onCheckEngine: () => Promise<unknown>;
   readonly onDownloadEngine: () => Promise<unknown>;
   readonly onUninstallEngine: () => Promise<unknown>;
@@ -91,8 +94,10 @@ const UninstallEngineConfirmModal: React.FC<{
 
 export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> = ({
   snapshot,
+  privacyMode = false,
   busyAction,
   onUpdateConfig,
+  onOpenOAuthBind,
   onCheckEngine,
   onDownloadEngine,
   onUninstallEngine,
@@ -203,6 +208,31 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               );
             })}
           </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            双轨 OAuth 登录身份（保持 Codex 客户端官方登录态，避免 401）
+          </span>
+          <CodexOAuthBindingRow
+            boundEmail={snapshot.boundOAuth?.email}
+            status={
+              !snapshot.boundOAuth
+                ? "unbound"
+                : snapshot.boundOAuth.status === "missing"
+                  ? "missing"
+                  : snapshot.boundOAuth.status === "warning"
+                    ? "warning"
+                    : "healthy"
+            }
+            statusDetail={snapshot.boundOAuth?.statusDetail}
+            inPool={snapshot.boundOAuth?.inPool}
+            privacyMode={privacyMode}
+            busy={busyAction === "bindOAuth"}
+            testId="codex-revproxy-settings-oauth-row"
+            buttonTestId="codex-revproxy-settings-oauth-bind-btn"
+            onBindClick={onOpenOAuthBind}
+          />
         </div>
 
         <div className="flex flex-col gap-2 rounded-[10px] p-2.5" style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}>

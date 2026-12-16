@@ -228,10 +228,11 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	agePath := filepath.Join(home, "secrets", "codex_auth.age")
 	snapID, wslAuthPath, wslCfgPath := p.captureSwitchSnapshot(cfg, home, authPath, agePath, cfgPath)
 
-	nextPayload, err := proto.BuildAuthPayload(pl, creds)
+	nextPayload, bearerToken, bindWarns, err := proto.BuildSwitchAuthAndBearer(ctx, p.svc.Store, pl, creds, p.openCredentials, p.refreshExpiredBeforeSwitch)
 	if err != nil {
 		return spi.SwitchResult{}, err
 	}
+	warns = append(warns, bindWarns...)
 	if proto.ParseCredStoreMode(home) == proto.CredModeEphemeral {
 		return spi.SwitchResult{}, errors.New("临时登录态无法切号")
 	}
@@ -253,16 +254,16 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		return failed, err
 	}
 	raw, checkErr := p.readLocalAuthRaw()
-	if checkErr != nil || proto.ScoreRawAccountMatch(raw, acc, pl, creds) < 2 {
+	if checkErr != nil || !proto.VerifyWrittenAuthReadback(raw, acc, pl, creds, bearerToken) {
 		return failed, errors.New("写入后目标凭据读回不一致")
 	}
-	if cfgChanged, cfgErr := proto.SyncConfigTOMLForSwitch(cfgPath, pl, label); cfgErr != nil {
+	if cfgChanged, cfgErr := proto.SyncConfigTOMLForSwitchWithBearer(cfgPath, pl, label, bearerToken); cfgErr != nil {
 		return failed, fmt.Errorf("同步 Codex config.toml 失败: %w", cfgErr)
 	} else if cfgChanged {
 		writtenTargets = append(writtenTargets, cfgPath)
 	}
 
-	extTargets, extWarns := p.syncExternalToolsOnSwitch(ctx, acc, pl, creds, cfg, label, nextPayload, wslAuthPath, wslCfgPath)
+	extTargets, extWarns := p.syncExternalToolsOnSwitch(ctx, acc, pl, creds, cfg, label, nextPayload, bearerToken, wslAuthPath, wslCfgPath)
 	writtenTargets = append(writtenTargets, extTargets...)
 	warns = append(warns, extWarns...)
 
@@ -375,6 +376,7 @@ func (p *Plugin) syncExternalToolsOnSwitch(
 	cfg Settings,
 	label string,
 	nextPayload map[string]any,
+	bearerToken string,
 	wslAuthPath, wslCfgPath string,
 ) (targets, warns []string) {
 	var wg sync.WaitGroup
@@ -386,7 +388,7 @@ func (p *Plugin) syncExternalToolsOnSwitch(
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			syncWSLFiles(wslAuthPath, wslCfgPath, pl, label, nextPayload, addTarget, addWarn)
+			syncWSLFiles(wslAuthPath, wslCfgPath, pl, label, nextPayload, bearerToken, addTarget, addWarn)
 		}()
 	}
 	if pl.AuthMode != "apikey" && p.svc.Host != nil {
@@ -397,7 +399,7 @@ func (p *Plugin) syncExternalToolsOnSwitch(
 	return targets, warns
 }
 
-func syncWSLFiles(wslAuthPath, wslCfgPath string, pl Payload, label string, nextPayload map[string]any, addTarget, addWarn func(string)) {
+func syncWSLFiles(wslAuthPath, wslCfgPath string, pl Payload, label string, nextPayload map[string]any, bearerToken string, addTarget, addWarn func(string)) {
 	wslMerged := proto.MergeAuthJSON(wslAuthPath, nextPayload)
 	enc, mErr := json.MarshalIndent(wslMerged, "", "  ")
 	if mErr != nil {
@@ -408,7 +410,7 @@ func syncWSLFiles(wslAuthPath, wslCfgPath string, pl Payload, label string, next
 		return
 	}
 	addTarget(wslAuthPath)
-	if wslCfgChanged, wslCfgErr := proto.SyncConfigTOMLForSwitch(wslCfgPath, pl, label); wslCfgErr != nil {
+	if wslCfgChanged, wslCfgErr := proto.SyncConfigTOMLForSwitchWithBearer(wslCfgPath, pl, label, bearerToken); wslCfgErr != nil {
 		addWarn("同步 WSL config.toml 失败: " + wslCfgErr.Error())
 	} else if wslCfgChanged {
 		addTarget(wslCfgPath)

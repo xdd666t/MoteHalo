@@ -73,6 +73,65 @@ func (s *SwitchSafety) beginSwitchProgress(taskID, plat, accountID, label, trigg
 	s.env.Broadcast("ai.progress", ev)
 }
 
+// BeginCustomSwitchProgress 为平台自定义切换流程（如本地网关接管/恢复）开启完整的分步进度会话。
+func (s *SwitchSafety) BeginCustomSwitchProgress(taskID, plat, accountID, label, trigger string, steps []spi.SwitchProgressStep) {
+	if s == nil || s.env == nil || strings.TrimSpace(taskID) == "" {
+		return
+	}
+	copied := make([]spi.SwitchProgressStep, len(steps))
+	copy(copied, steps)
+	if len(copied) == 0 {
+		copied = defaultSwitchSteps(true)
+	}
+	now := time.Now()
+	activePhase := ""
+	stepStarts := make(map[string]time.Time, len(copied))
+	initialMsg := ""
+	for i := range copied {
+		if copied[i].Status == "running" {
+			activePhase = copied[i].Key
+			stepStarts[copied[i].Key] = now
+			initialMsg = copied[i].Detail
+			break
+		}
+	}
+	if activePhase == "" {
+		for i := range copied {
+			if copied[i].Status != "skipped" {
+				copied[i].Status = "running"
+				activePhase = copied[i].Key
+				stepStarts[copied[i].Key] = now
+				initialMsg = copied[i].Detail
+				break
+			}
+		}
+	}
+	run := &switchProgressRun{
+		taskID:        taskID,
+		platform:      plat,
+		accountID:     accountID,
+		label:         label,
+		trigger:       trigger,
+		expectRestart: true,
+		steps:         copied,
+		stepStarts:    stepStarts,
+		activePhase:   activePhase,
+	}
+	s.runsMu.Lock()
+	if s.runs == nil {
+		s.runs = make(map[string]*switchProgressRun)
+	}
+	s.runs[taskID] = run
+	ev := run.buildEventLocked("running", initialMsg, 0)
+	s.runsMu.Unlock()
+	s.env.Broadcast("ai.progress", ev)
+}
+
+// FinishCustomSwitchProgress 结束平台自定义切换流程并广播终态（completed 或 failed），确保前端进度永不卡住。
+func (s *SwitchSafety) FinishCustomSwitchProgress(taskID, plat, accountID, label, trigger, message, warning string, err error) {
+	s.finishSwitchProgress(taskID, plat, accountID, label, trigger, message, warning, err)
+}
+
 func (s *SwitchSafety) EmitStage(taskID string, step, total int, label, message string) {
 	if s == nil || s.env == nil {
 		return
@@ -167,6 +226,9 @@ func (s *SwitchSafety) emitPhaseInternal(taskID, phase, label, detail string, co
 	run := s.runs[taskID]
 	if run == nil {
 		s.runsMu.Unlock()
+		if strings.TrimSpace(taskID) == "" {
+			return
+		}
 		curLabel := spi.NonEmptyOr(detail, label)
 		s.env.Broadcast("ai.progress", spi.ProgressEvent{
 			TaskID: taskID, Kind: "switch_account", Phase: phase, Detail: detail,

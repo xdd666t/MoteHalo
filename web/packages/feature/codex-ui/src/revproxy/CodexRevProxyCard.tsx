@@ -25,9 +25,11 @@ import {
   MoteProgressBar,
 } from "@mote/core-design-system";
 import { quotaTone, type PlatformLeadingCardContext } from "@mote/ai-sdk";
+import { CodexOAuthBindingRow } from "../components/CodexOAuthBindingPicker";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 import {
   dispatchOpenCodexRevProxyConsole,
+  dispatchOpenCodexRevProxyOAuthBind,
   dispatchRequestCodexRevProxyStart,
 } from "./revproxyEvents";
 import {
@@ -37,6 +39,24 @@ import {
   type CodexRevProxySnapshot,
 } from "./types";
 import { useCodexRevProxy, type CodexRevProxyController } from "./useCodexRevProxy";
+
+const proxyIconClass = "flex shrink-0 items-center justify-center bg-[var(--mote-accent-soft)] text-accent-ink";
+
+// 左上柔光与右上弧光在标题区淡出，最底层渐变只透过透明描边显示。
+const activeCardStyle: React.CSSProperties = {
+  border: "1px solid transparent",
+  background: `
+    radial-gradient(ellipse 78% 62% at 0% 0%, var(--mote-accent-soft-strong), transparent 100%) padding-box,
+    radial-gradient(ellipse 112% 112% at 26% -65%, transparent 65%, var(--mote-accent-soft) 86%, transparent 88%) padding-box,
+    linear-gradient(165deg, color-mix(in srgb, var(--mote-accent) 7%, var(--mote-surface)), var(--mote-surface) 52%) padding-box,
+    linear-gradient(145deg, var(--mote-accent), var(--mote-accent-ring) 42%, var(--mote-border) 76%, var(--mote-accent-ring)) border-box
+  `,
+};
+
+const idleCardStyle: React.CSSProperties = {
+  border: "1px solid var(--mote-border)",
+  background: "radial-gradient(ellipse 90% 65% at 0% 0%, var(--mote-accent-soft), transparent), var(--mote-surface)",
+};
 
 const ProxyWindowTile: React.FC<{
   readonly label: string;
@@ -156,9 +176,8 @@ const ProxyCardFooter: React.FC<{
   readonly activeMode: boolean;
   readonly rev: CodexRevProxyController;
   readonly onPrimary: (e: React.MouseEvent) => void;
-  readonly onStop: (e: React.MouseEvent) => void;
   readonly onOpenTab: (tab?: CodexRevProxyModalTab) => void;
-}> = ({ running, activeMode, rev, onPrimary, onStop, onOpenTab }) => {
+}> = ({ running, activeMode, rev, onPrimary, onOpenTab }) => {
   // @ephemeral-state: 卡片左下角快捷启动下拉菜单开关
   const [menuOpen, setMenuOpen] = useState(false);
   const isBusy = rev.busyAction === "start" || rev.busyAction === "open" || rev.busyAction === "stop";
@@ -289,18 +308,7 @@ const ProxyCardFooter: React.FC<{
         >
           <Copy size={13} />
         </MoteIconButton>
-        {running ? (
-          <MoteIconButton
-            size="sm"
-            variant="ghost"
-            title="停止反代并恢复官方直连"
-            aria-label="停止反代"
-            data-testid="codex-revproxy-card-stop"
-            onClick={onStop}
-          >
-            <Square size={12} />
-          </MoteIconButton>
-        ) : (
+        {!running && (
           <MoteIconButton
             size="sm"
             variant="ghost"
@@ -368,6 +376,20 @@ export const CodexRevProxyCard: React.FC<{
     rev.hideCard();
   };
 
+  const handleOpenOAuthBind = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    dispatchOpenCodexRevProxyOAuthBind();
+  };
+
+  const boundOAuth = snap?.boundOAuth;
+  const boundStatus: "healthy" | "warning" | "missing" | "unbound" = !boundOAuth
+    ? "unbound"
+    : boundOAuth.status === "missing"
+      ? "missing"
+      : boundOAuth.status === "warning"
+        ? "warning"
+        : "healthy";
+
   const openConsole = (tab?: CodexRevProxyModalTab) => dispatchOpenCodexRevProxyConsole(tab);
 
   if (ctx.variant === "list") {
@@ -378,7 +400,7 @@ export const CodexRevProxyCard: React.FC<{
         className="cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
         style={{
           backgroundColor: activeMode
-            ? "color-mix(in srgb, #10A37F 7%, var(--mote-surface))"
+            ? "color-mix(in srgb, var(--mote-accent) 7%, var(--mote-surface))"
             : "var(--mote-surface)",
           borderBottom: "1px solid var(--mote-border)",
         }}
@@ -386,10 +408,7 @@ export const CodexRevProxyCard: React.FC<{
         <td colSpan={99} className="px-3.5 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
-                style={{ backgroundColor: "rgba(16, 163, 127, 0.14)", color: "#10A37F" }}
-              >
+              <span className={`${proxyIconClass} h-7 w-7 rounded-[8px]`}>
                 <Network size={14} />
               </span>
               <span className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
@@ -408,6 +427,16 @@ export const CodexRevProxyCard: React.FC<{
                 </MoteBadge>
               )}
               <MoteBadge tone="neutral">{poolBadgeText}</MoteBadge>
+              <CodexOAuthBindingRow
+                compact
+                boundEmail={boundOAuth?.email}
+                status={boundStatus}
+                statusDetail={boundOAuth?.statusDetail}
+                inPool={boundOAuth?.inPool}
+                privacyMode={ctx.privacyMode}
+                busy={rev.busyAction === "bindOAuth"}
+                onBindClick={handleOpenOAuthBind}
+              />
               <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
                 5h {pq?.hasHourly ? `${pq.hourlyAvgPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyAvgPct}%` : "--"}
               </span>
@@ -451,23 +480,12 @@ export const CodexRevProxyCard: React.FC<{
             openConsole();
           }
         }}
-        className="relative flex cursor-pointer flex-col justify-between gap-2 rounded-[13px] p-3 transition-all hover:border-[var(--mote-border-strong)]"
-        style={{
-          background: activeMode
-            ? "linear-gradient(155deg, color-mix(in srgb, #10A37F 10%, var(--mote-surface)) 0%, var(--mote-surface) 100%)"
-            : "var(--mote-surface)",
-          border: activeMode
-            ? "1px solid color-mix(in srgb, #10A37F 55%, var(--mote-border))"
-            : "1px solid var(--mote-border)",
-          boxShadow: "var(--mote-shadow-card)",
-        }}
+        className="mote-card-interactive relative flex cursor-pointer flex-col justify-between gap-2 rounded-[13px] p-3"
+        style={activeMode ? activeCardStyle : idleCardStyle}
       >
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px]"
-              style={{ backgroundColor: "rgba(16, 163, 127, 0.14)", color: "#10A37F" }}
-            >
+            <span className={`${proxyIconClass} h-5 w-5 rounded-[6px]`}>
               <Network size={11} />
             </span>
             <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
@@ -537,38 +555,12 @@ export const CodexRevProxyCard: React.FC<{
           openConsole();
         }
       }}
-      className="group relative flex cursor-pointer flex-col justify-between gap-2.5 overflow-hidden rounded-[14px] p-3.5 transition-all hover:border-[var(--mote-border-strong)]"
-      style={{
-        background: activeMode
-          ? "linear-gradient(160deg, color-mix(in srgb, #10A37F 10%, var(--mote-surface)) 0%, var(--mote-surface) 60%)"
-          : "linear-gradient(160deg, color-mix(in srgb, #10A37F 4%, var(--mote-surface)) 0%, var(--mote-surface) 55%)",
-        border: activeMode
-          ? "1px solid color-mix(in srgb, #10A37F 58%, var(--mote-border))"
-          : "1px solid var(--mote-border)",
-        boxShadow: activeMode
-          ? "0 0 0 1px color-mix(in srgb, #10A37F 16%, transparent), var(--mote-shadow-card)"
-          : "var(--mote-shadow-card)",
-      }}
+      className="mote-card-interactive group relative flex cursor-pointer flex-col justify-between gap-2.5 overflow-hidden rounded-[14px] p-3.5"
+      style={activeMode ? activeCardStyle : idleCardStyle}
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
-        style={{
-          background: activeMode
-            ? "linear-gradient(90deg, #10A37F 0%, #34D399 60%, transparent 100%)"
-            : "linear-gradient(90deg, color-mix(in srgb, #10A37F 45%, transparent) 0%, transparent 75%)",
-        }}
-      />
-
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
-            style={{
-              backgroundColor: "rgba(16, 163, 127, 0.14)",
-              color: "#10A37F",
-              border: "1px solid rgba(16, 163, 127, 0.22)",
-            }}
-          >
+          <span className={`${proxyIconClass} h-8 w-8 rounded-[10px] border border-[var(--mote-accent-ring)]`}>
             <Network size={16} />
           </span>
           <div className="min-w-0">
@@ -589,7 +581,7 @@ export const CodexRevProxyCard: React.FC<{
                 </MoteBadge>
               )}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">
               {engineInstalling && snap?.engine.downloadStage
                 ? snap.engine.downloadStage
                 : `CLIProxyAPI · ${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}`}
@@ -609,6 +601,18 @@ export const CodexRevProxyCard: React.FC<{
           <X size={13} />
         </button>
       </div>
+
+      <CodexOAuthBindingRow
+        boundEmail={boundOAuth?.email}
+        status={boundStatus}
+        statusDetail={boundOAuth?.statusDetail}
+        inPool={boundOAuth?.inPool}
+        privacyMode={ctx.privacyMode}
+        busy={rev.busyAction === "bindOAuth"}
+        testId="codex-revproxy-oauth-row"
+        buttonTestId="codex-revproxy-oauth-bind-btn"
+        onBindClick={handleOpenOAuthBind}
+      />
 
       <div className="grid grid-cols-2 gap-2">
         <ProxyWindowTile
@@ -636,17 +640,15 @@ export const CodexRevProxyCard: React.FC<{
           border: "1px solid color-mix(in srgb, var(--mote-border) 55%, transparent)",
         }}
       >
-        <span className="inline-flex min-w-0 items-center gap-1.5 truncate" style={{ color: "var(--mote-text-secondary)" }}>
-          <Activity size={11} className="shrink-0" style={{ color: "#10A37F" }} />
-          <span className="truncate font-mono tabular-nums">
-            {stats && stats.totalRequests > 0
-              ? `今日 ${stats.todayRequests} 次 · ${formatCompactTokens(stats.todayTokens)} tok · ${formatUsd(stats.todayCostUsd)}`
-              : "点击卡片打开反代控制台与实时数据"}
-          </span>
+        <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums text-ink-muted">
+          <Activity size={12} className="shrink-0 text-accent-ink" />
+          <span>今日 <b className="font-mono text-ink">{stats?.todayRequests ?? "—"}</b> 次</span>
+          <span className="text-ink-subtle">·</span>
+          <span><b className="font-mono text-ink">{stats ? formatCompactTokens(stats.todayTokens) : "—"}</b> Token</span>
+          <span className="text-ink-subtle">·</span>
+          <b className="font-mono text-accent-ink" title="今日估算费用">{stats ? formatUsd(stats.todayCostUsd) : "—"}</b>
         </span>
-        <span className="shrink-0 text-[10.5px] font-medium" style={{ color: "#10A37F" }}>
-          详情 →
-        </span>
+        <span className="shrink-0 text-[10.5px] font-medium text-accent-ink">详情 →</span>
       </div>
 
       <ProxyCardFooter
@@ -654,7 +656,6 @@ export const CodexRevProxyCard: React.FC<{
         activeMode={activeMode}
         rev={rev}
         onPrimary={handlePrimaryAction}
-        onStop={handleStopAction}
         onOpenTab={openConsole}
       />
     </div>

@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -14,6 +13,7 @@ import (
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
 type revproxyStore struct {
@@ -21,7 +21,7 @@ type revproxyStore struct {
 	rootDir     string
 	initialized bool
 	cfg         Config
-	logs        []RequestLogRecord
+	log         *meter.Log
 }
 
 func newStore(dataDir string) *revproxyStore {
@@ -31,6 +31,7 @@ func newStore(dataDir string) *revproxyStore {
 	}
 	return &revproxyStore{
 		rootDir: root,
+		log:     meter.NewLog(root, MaxLogRecords),
 		cfg:     defaultConfig(),
 	}
 }
@@ -67,8 +68,10 @@ func normalizeConfig(c Config) Config {
 		cleanIDs = append(cleanIDs, t)
 	}
 	c.WhitelistAccountIDs = cleanIDs
+	c.BoundOAuthAccountID = strings.TrimSpace(c.BoundOAuthAccountID)
 	c.CustomBinaryPath = strings.TrimSpace(c.CustomBinaryPath)
 	c.LastNormalAccountID = strings.TrimSpace(c.LastNormalAccountID)
+	c.PreSwitchSnapshotID = strings.TrimSpace(c.PreSwitchSnapshotID)
 	return c
 }
 
@@ -94,7 +97,6 @@ func (s *revproxyStore) ensureInitLocked(host spi.HostServices) {
 	if s.rootDir != "" {
 		_ = os.MkdirAll(s.rootDir, 0o700)
 		s.loadConfigLocked()
-		s.loadLogsLocked()
 	}
 	s.cfg = normalizeConfig(s.cfg)
 	if s.ensureSecretsLocked(host) {
@@ -163,34 +165,6 @@ func (s *revproxyStore) saveConfigLocked() error {
 	return persistence.AtomicWriteFile(filepath.Join(s.rootDir, "config.json"), raw, 0o600)
 }
 
-func (s *revproxyStore) loadLogsLocked() {
-	raw, err := os.ReadFile(filepath.Join(s.rootDir, "request_logs.json"))
-	if err != nil || len(raw) == 0 {
-		return
-	}
-	var list []RequestLogRecord
-	if json.Unmarshal(raw, &list) == nil {
-		if len(list) > MaxLogRecords {
-			list = list[len(list)-MaxLogRecords:]
-		}
-		s.logs = list
-	}
-}
-
-func (s *revproxyStore) saveLogsLocked() error {
-	if s.rootDir == "" {
-		return nil
-	}
-	if err := os.MkdirAll(s.rootDir, 0o700); err != nil {
-		return err
-	}
-	raw, err := json.Marshal(s.logs)
-	if err != nil {
-		return err
-	}
-	return persistence.AtomicWriteFile(filepath.Join(s.rootDir, "request_logs.json"), raw, 0o600)
-}
-
 func cloneStringSlice(src []string) []string {
 	out := make([]string, len(src))
 	copy(out, src)
@@ -224,43 +198,6 @@ func (s *revproxyStore) MutateConfig(host spi.HostServices, fn func(*Config) err
 	out := s.cfg
 	out.WhitelistAccountIDs = cloneStringSlice(s.cfg.WhitelistAccountIDs)
 	return out, nil
-}
-
-func (s *revproxyStore) AppendLog(host spi.HostServices, rec RequestLogRecord) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.ensureInitLocked(host)
-	if rec.ID == "" {
-		rec.ID = generateRandomSecret("req_", 8)
-	}
-	if rec.TimestampMs <= 0 {
-		rec.TimestampMs = time.Now().UnixMilli()
-	}
-	s.logs = append(s.logs, rec)
-	if len(s.logs) > MaxLogRecords {
-		s.logs = append([]RequestLogRecord(nil), s.logs[len(s.logs)-MaxLogRecords:]...)
-	}
-	_ = s.saveLogsLocked()
-}
-
-func (s *revproxyStore) ListLogs(host spi.HostServices) []RequestLogRecord {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.ensureInitLocked(host)
-	out := make([]RequestLogRecord, len(s.logs))
-	copy(out, s.logs)
-	return out
-}
-
-func (s *revproxyStore) ClearLogs(host spi.HostServices) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.ensureInitLocked(host)
-	s.logs = []RequestLogRecord{}
-	if err := s.saveLogsLocked(); err != nil {
-		return errors.New("清空反代请求日志失败: " + err.Error())
-	}
-	return nil
 }
 
 type accountAgg struct {

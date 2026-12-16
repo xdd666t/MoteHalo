@@ -4,6 +4,7 @@ import type {
   AutoSwitchDryRunResult,
   CheckinLogRecord,
   CheckinState,
+  CustomSwitchSessionInit,
   ExternalDriftEvent,
   GlobalAISettings,
   ImportCommitResult,
@@ -196,6 +197,9 @@ export interface AIStoreState {
   readonly minimizeSwitchSession: () => void;
   readonly restoreSwitchSession: () => void;
   readonly dismissSwitchSession: () => void;
+  readonly beginCustomSwitchSession: (init: CustomSwitchSessionInit) => void;
+  readonly completeCustomSwitchSession: (message: string, warning?: string) => void;
+  readonly failCustomSwitchSession: (errMsg: string) => void;
   readonly dismissExternalDrift: (platform: string) => void;
 }
 

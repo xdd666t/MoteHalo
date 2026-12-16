@@ -344,3 +344,100 @@ func TestCodexSwitchSyncsWSLandInstanceConfigTOML(t *testing.T) {
 		t.Fatalf("expected apikey raw NOT to match oauthAcc even if stale tokens exist")
 	}
 }
+
+func TestCodexAPIKeyDualTrackOAuthBindingSwitchAndReconcile(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatalf("vault: %v", err)
+	}
+	plug := New()
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatalf("runtime: %v", err)
+	}
+	defer rt.Close()
+	ctx := context.Background()
+
+	codexDir := filepath.Join(dir, ".codex")
+	if err := os.MkdirAll(codexDir, 0o700); err != nil {
+		t.Fatalf("mkdir .codex: %v", err)
+	}
+	cfgPath := filepath.Join(codexDir, "config.toml")
+	authPath := filepath.Join(codexDir, "auth.json")
+
+	jwtA := makeTestJWT("oauth-a@example.com", "acc-oauth-a", "plus")
+	jwtB := makeTestJWT("oauth-b@example.com", "acc-oauth-b", "team")
+	oauthA, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform: PlatformID, Identity: "oauth-a@example.com",
+		Payload:           hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: "acc-oauth-a", PlanType: "plus", TokenUpdatedAt: time.Now().Unix()}),
+		CredentialsSealed: hostenv.SealJSONMap(plug.svc.Host, map[string]any{"accessToken": jwtA, "idToken": jwtA, "refreshToken": "rt-a"}),
+	})
+	if err != nil {
+		t.Fatalf("upsert oauthA: %v", err)
+	}
+	oauthB, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform: PlatformID, Identity: "oauth-b@example.com",
+		Payload:           hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: "acc-oauth-b", PlanType: "team", TokenUpdatedAt: time.Now().Unix()}),
+		CredentialsSealed: hostenv.SealJSONMap(plug.svc.Host, map[string]any{"accessToken": jwtB, "idToken": jwtB, "refreshToken": "rt-b"}),
+	})
+	if err != nil {
+		t.Fatalf("upsert oauthB: %v", err)
+	}
+
+	relayAcc, err := plug.UpsertAPIKey(ctx, APIKeyInput{
+		Name:                "中转站双轨",
+		APIKey:              "sk-relay-dual-123",
+		BaseURL:             "https://relay-dual.example.com/v1",
+		Model:               "gpt-5.3-codex",
+		BoundOAuthAccountID: &oauthA.ID,
+	})
+	if err != nil {
+		t.Fatalf("upsert relayAcc: %v", err)
+	}
+
+	// 1. 切到绑定了 OAuth 的中转站 -> auth.json 保留 oauthA 的 chatgpt tokens，config.toml 写 experimental_bearer_token
+	if _, err := plug.SwitchAccount(ctx, relayAcc, spi.SwitchOptions{Trigger: "manual", AutoIdleWriteOnly: true}); err != nil {
+		t.Fatalf("switch relayAcc: %v", err)
+	}
+	rawAuth, _ := os.ReadFile(authPath)
+	if !strings.Contains(string(rawAuth), `"auth_mode": "chatgpt"`) || !strings.Contains(string(rawAuth), jwtA) || strings.Contains(string(rawAuth), "sk-relay-dual-123") {
+		t.Fatalf("expected dual-track auth.json with oauthA and no relay api key, got:\n%s", string(rawAuth))
+	}
+	rawCfg, _ := os.ReadFile(cfgPath)
+	if !strings.Contains(string(rawCfg), "requires_openai_auth = false") || !strings.Contains(string(rawCfg), `experimental_bearer_token = "sk-relay-dual-123"`) {
+		t.Fatalf("expected dual-track config.toml with experimental_bearer_token, got:\n%s", string(rawCfg))
+	}
+
+	// 2. ReconcileClient 必须准确识别为 relayAcc，不能误判为 oauthA
+	accs, _ := rt.Repo.ListAccounts(ctx, PlatformID)
+	st, matchedID := plug.ReconcileClient(ctx, accs, "")
+	if matchedID != relayAcc.ID || st.ActiveAccountID != relayAcc.ID {
+		t.Fatalf("expected ReconcileClient to match relayAcc %q, got matchedID=%q activeID=%q", relayAcc.ID, matchedID, st.ActiveAccountID)
+	}
+
+	// 3. 激活态下热换绑至 oauthB -> 立即热写入 auth.json
+	_ = rt.Repo.SavePlatformSettings(ctx, PlatformID, hostenv.MustMarshalJSON(Settings{RestartAppOnSwitch: false}))
+	hotApplied, _, err := plug.BindAPIKeyOAuth(ctx, relayAcc.ID, oauthB.ID, "")
+	if err != nil || !hotApplied {
+		t.Fatalf("expected BindAPIKeyOAuth hotApplied=true, got hot=%v err=%v", hotApplied, err)
+	}
+	rawAuthAfter, _ := os.ReadFile(authPath)
+	if !strings.Contains(string(rawAuthAfter), jwtB) {
+		t.Fatalf("expected hot rebind to update auth.json to oauthB, got:\n%s", string(rawAuthAfter))
+	}
+
+	// 4. 多开实例启动也遵循双轨写入
+	instDir := filepath.Join(dir, "inst_dual")
+	_ = os.MkdirAll(instDir, 0o700)
+	latestRelay, _, _ := rt.Repo.GetAccount(ctx, PlatformID, relayAcc.ID)
+	inst := spi.ManagedInstance{ID: "i-dual", Platform: PlatformID, ProfileDir: instDir, LaunchMode: "cli"}
+	if _, err := plug.PrepareInstanceLaunch(ctx, spi.InstanceLaunchPrepReq{Instance: inst, BoundAccount: &latestRelay}); err != nil {
+		t.Fatalf("PrepareInstanceLaunch dual-track: %v", err)
+	}
+	instAuth, _ := os.ReadFile(filepath.Join(instDir, "auth.json"))
+	instCfg, _ := os.ReadFile(filepath.Join(instDir, "config.toml"))
+	if !strings.Contains(string(instAuth), jwtB) || !strings.Contains(string(instCfg), `experimental_bearer_token = "sk-relay-dual-123"`) {
+		t.Fatalf("expected instance dual-track files, auth=%s\ncfg=%s", string(instAuth), string(instCfg))
+	}
+}

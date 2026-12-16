@@ -1,26 +1,68 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Loader2, Network, Play, Square } from "lucide-react";
 import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
-import { useAIStore, type PlatformMoreMenuRenderContext, type PlatformPopoverLeadingContext } from "@mote/ai-sdk";
+import {
+  useAIStore,
+  type PlatformMoreMenuRenderContext,
+  type PlatformPopoverLeadingContext,
+} from "@mote/ai-sdk";
+import {
+  CodexOAuthBindingPicker,
+  buildCodexOAuthCandidates,
+  pickSuggestedOAuthAccountId,
+} from "../components/CodexOAuthBindingPicker";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 import { CodexRevProxyConsoleModal } from "./CodexRevProxyConsoleModal";
 import { CodexRevProxyInstallModal } from "./CodexRevProxyInstallModal";
 import { CodexRevProxyRiskModal } from "./CodexRevProxyRiskModal";
 import {
   dispatchOpenCodexRevProxyConsole,
+  dispatchOpenCodexRevProxyOAuthBind,
   subscribeOpenCodexRevProxyConsole,
+  subscribeOpenCodexRevProxyOAuthBind,
   subscribeRequestCodexRevProxyStart,
 } from "./revproxyEvents";
 import { useCodexRevProxy } from "./useCodexRevProxy";
 
 export const CodexRevProxyHost: React.FC = () => {
   const privacyMode = useAIStore((s) => s.overview?.globalSettings?.privacyMode ?? false);
-  // @ephemeral-state: 控制台弹窗、引擎安装确认弹窗与风险确认弹窗的当前开合状态
+  const codexSnap = useAIStore((s) => s.platforms["codex"]);
+  const loadPlatform = useAIStore((s) => s.loadPlatform);
+  // @ephemeral-state: 控制台弹窗、引擎安装确认弹窗、OAuth 绑定弹窗与风险确认弹窗的当前开合状态
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [installPending, setInstallPending] = useState<{ readonly launchCodex: boolean } | null>(null);
+  const [oauthBindPending, setOauthBindPending] = useState<
+    { readonly mode: "manage" } | { readonly mode: "start_guard"; readonly launchCodex: boolean } | null
+  >(null);
   const [riskPending, setRiskPending] = useState<{ readonly launchCodex: boolean } | null>(null);
 
   const controller = useCodexRevProxy({ pollActive: consoleOpen || Boolean(installPending) });
+
+  useEffect(() => {
+    if (oauthBindPending && !codexSnap) {
+      void loadPlatform("codex");
+    }
+  }, [oauthBindPending, codexSnap, loadPlatform]);
+
+  // 只在路由归属或用量变化后触发本地重算，避免每个卡片及轮询都扫描会话。
+  const recomputeLiveQuota = useAIStore((s) => s.recomputeLiveQuota);
+  const routedTokens = controller.snapshot?.poolAccounts.reduce((sum, acc) => sum + acc.totalTokens, 0);
+  const lastRequest = controller.snapshot?.poolAccounts.reduce((ts, acc) => Math.max(ts, acc.lastRequestAt ?? 0), 0);
+  useEffect(() => {
+    if (!routedTokens) return;
+    const timer = setTimeout(() => void recomputeLiveQuota("codex").catch(() => {}), 300);
+    return () => clearTimeout(timer);
+  }, [routedTokens, lastRequest, recomputeLiveQuota]);
+
+  const oauthCandidates = useMemo(
+    () => buildCodexOAuthCandidates(codexSnap?.accounts ?? [], controller.snapshot?.config.whitelistAccountIds),
+    [codexSnap?.accounts, controller.snapshot?.config.whitelistAccountIds],
+  );
+
+  const suggestedOAuthId = useMemo(
+    () => pickSuggestedOAuthAccountId(oauthCandidates, codexSnap?.client?.activeAccountId),
+    [oauthCandidates, codexSnap?.client?.activeAccountId],
+  );
 
   const handleRequestStart = async (launchCodex: boolean) => {
     const snap = controller.snapshot ?? (await controller.refresh());
@@ -38,6 +80,10 @@ export const CodexRevProxyHost: React.FC = () => {
       showMoteToast("请先在「白名单号池」勾选至少 1 个健康 Codex OAuth 账号");
       return;
     }
+    if (!snap.boundOAuth || snap.boundOAuth.status !== "healthy") {
+      setOauthBindPending({ mode: "start_guard", launchCodex });
+      return;
+    }
     setRiskPending({ launchCodex });
   };
 
@@ -52,9 +98,13 @@ export const CodexRevProxyHost: React.FC = () => {
     const unsubRisk = subscribeRequestCodexRevProxyStart((detail) => {
       void handleRequestStart(detail.launchCodex);
     });
+    const unsubBind = subscribeOpenCodexRevProxyOAuthBind(() => {
+      setOauthBindPending({ mode: "manage" });
+    });
     return () => {
       unsubOpen();
       unsubRisk();
+      unsubBind();
     };
   });
 
@@ -71,6 +121,10 @@ export const CodexRevProxyHost: React.FC = () => {
       showMoteToast("引擎已安装完成，请先在「白名单号池」勾选至少 1 个健康账号后再启动");
       return;
     }
+    if (nextSnap && (!nextSnap.boundOAuth || nextSnap.boundOAuth.status !== "healthy")) {
+      setOauthBindPending({ mode: "start_guard", launchCodex: launch });
+      return;
+    }
     setRiskPending({ launchCodex: launch });
   };
 
@@ -80,14 +134,33 @@ export const CodexRevProxyHost: React.FC = () => {
     setConsoleOpen(true);
   };
 
+  const handleConfirmOAuthBind = async (accountId: string) => {
+    if (!oauthBindPending) return;
+    const pending = oauthBindPending;
+    const next = await controller.bindOAuth(accountId);
+    if (!next) return;
+    setOauthBindPending(null);
+    if (pending.mode === "start_guard") {
+      setRiskPending({ launchCodex: pending.launchCodex });
+    }
+  };
+
+  const handleUnbindOAuth = async () => {
+    const next = await controller.bindOAuth("");
+    if (next) {
+      setOauthBindPending(null);
+    }
+  };
+
   const handleConfirmRisk = async () => {
     if (!riskPending) return;
     const launch = riskPending.launchCodex;
-    const next = await controller.switchAndStart(launch);
-    if (next) {
-      setRiskPending(null);
-    }
+    setRiskPending(null);
+    await controller.switchAndStart(launch);
   };
+
+  const isStartGuard = oauthBindPending?.mode === "start_guard";
+  const isActiveProxy = Boolean(controller.snapshot?.activeMode && controller.snapshot?.running);
 
   return (
     <>
@@ -97,6 +170,7 @@ export const CodexRevProxyHost: React.FC = () => {
         controller={controller}
         onClose={() => setConsoleOpen(false)}
         onRequestStart={(launch) => void handleRequestStart(launch)}
+        onOpenOAuthBind={() => setOauthBindPending({ mode: "manage" })}
       />
       <CodexRevProxyInstallModal
         open={Boolean(installPending)}
@@ -106,11 +180,33 @@ export const CodexRevProxyHost: React.FC = () => {
         onConfirm={() => void handleConfirmInstall()}
         onManualConfig={handleManualEngineConfig}
       />
+      <CodexOAuthBindingPicker
+        open={Boolean(oauthBindPending)}
+        title={isStartGuard ? "启动反代前先绑定 OAuth 身份" : "设置反代 OAuth 绑定账号"}
+        subtitle="双轨模式：Codex 客户端保留此 OAuth 官方登录态，推理流量走本地反代，避免 api.openai.com 报 401"
+        candidates={oauthCandidates}
+        currentBoundId={controller.snapshot?.config.boundOAuthAccountId}
+        initialSelectedId={controller.snapshot?.config.boundOAuthAccountId || suggestedOAuthId}
+        privacyMode={privacyMode}
+        busy={controller.busyAction === "bindOAuth"}
+        allowUnbind={!isStartGuard && !isActiveProxy}
+        confirmLabel={isStartGuard ? "绑定并继续启动" : "确认绑定"}
+        hotApplyNotice={
+          isActiveProxy
+            ? "当前反代正在接管本机 Codex，确认换绑后将立即热写入新的 OAuth 登录态并按设置重启客户端。"
+            : undefined
+        }
+        onCancel={() => setOauthBindPending(null)}
+        onConfirm={(id) => void handleConfirmOAuthBind(id)}
+        onUnbind={() => void handleUnbindOAuth()}
+      />
       <CodexRevProxyRiskModal
         open={Boolean(riskPending)}
         launchCodex={riskPending?.launchCodex ?? true}
         poolHealthyCount={controller.snapshot?.poolQuota.healthyCount ?? 0}
         port={controller.snapshot?.config.port ?? 8317}
+        boundOAuthEmail={controller.snapshot?.boundOAuth?.email}
+        privacyMode={privacyMode}
         busy={controller.busyAction === "start"}
         onCancel={() => setRiskPending(null)}
         onConfirm={() => void handleConfirmRisk()}
@@ -255,7 +351,14 @@ export const CodexRevProxyPopoverEntry: React.FC<{
             variant="primary"
             icon={<Play size={10} />}
             disabled={!snap?.engine.installed || (pq?.healthyCount ?? 0) === 0}
-            onClick={() => setRiskOpen(true)}
+            onClick={() => {
+              if (!snap?.boundOAuth || snap.boundOAuth.status !== "healthy") {
+                dispatchOpenCodexRevProxyOAuthBind();
+                showMoteToast("请先在主窗口为反代池绑定 1 个健康 OAuth 账号");
+                return;
+              }
+              setRiskOpen(true);
+            }}
           >
             切入
           </MoteButton>

@@ -49,6 +49,14 @@ func (e *Engine) WatchTargets(ctx context.Context) []spi.WatchDirSpec {
 	return out
 }
 
+// InvalidateUsageIndex 同一条会话事件补齐路由归属时，事件 ID 与时间不变，也需要重建账号索引。
+func (e *Engine) InvalidateUsageIndex() {
+	e.liveCache.mu.Lock()
+	e.liveCache.lastBuiltAt = time.Time{}
+	e.liveCache.mu.Unlock()
+	e.liveCache.epoch.Add(1)
+}
+
 // OnLocalActivity 响应 OS 内核事件：仅从变更的 rollout .jsonl 字节偏移处增量续读，嗅探 429 与回合边界。
 func (e *Engine) OnLocalActivity(_ context.Context, changedPaths []string, nowMs int64) spi.LocalActivitySignal {
 	sig := spi.LocalActivitySignal{ObservedAtMs: nowMs}
@@ -60,10 +68,7 @@ func (e *Engine) OnLocalActivity(_ context.Context, changedPaths []string, nowMs
 	sig.TurnInProgress = turnInProgress
 	sig.TurnCompleted = turnCompleted
 	if sig.UsageChanged {
-		e.liveCache.mu.Lock()
-		e.liveCache.lastBuiltAt = time.Time{}
-		e.liveCache.mu.Unlock()
-		e.liveCache.epoch.Add(1)
+		e.InvalidateUsageIndex()
 	}
 	for _, m := range errMsgs {
 		if !sig.RateLimitHit && spi.ContainsRateLimitSignal(m) {

@@ -22,6 +22,7 @@ import (
 )
 
 type Deps struct {
+	MergeProxyUsage   func([]spi.UsageEvent, map[string]string) []spi.UsageEvent
 	Svc               spi.RuntimeServices
 	CodexHomeDir      func() string
 	LoadSettings      func(ctx context.Context) proto.Settings
@@ -102,10 +103,10 @@ func (e *Engine) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc
 	return checks
 }
 
-func (e *Engine) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunchPrepReq) (spi.InstanceLaunchSpec, error) {
+func (e *Engine) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaunchPrepReq) (spi.InstanceLaunchSpec, error) {
 	e.syncSharedAssets(req.Instance.ProfileDir)
 	if req.BoundAccount != nil && !req.UnboundBootstrap {
-		if err := e.writeInstanceBoundAuth(req.Instance.ProfileDir, *req.BoundAccount); err != nil {
+		if err := e.writeInstanceBoundAuth(ctx, req.Instance.ProfileDir, *req.BoundAccount); err != nil {
 			return spi.InstanceLaunchSpec{}, err
 		}
 	}
@@ -138,10 +139,22 @@ func (e *Engine) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}, nil
 }
 
-func (e *Engine) writeInstanceBoundAuth(profileDir string, acc spi.StoredAccount) error {
+func (e *Engine) writeInstanceBoundAuth(ctx context.Context, profileDir string, acc spi.StoredAccount) error {
 	pl := proto.DecodePayload(acc)
 	creds := e.deps.OpenCredentials(acc)
-	payload, err := proto.BuildAuthPayload(pl, creds)
+	authPL, authCreds, bearerToken := pl, creds, ""
+	if strings.EqualFold(pl.AuthMode, "apikey") && strings.TrimSpace(pl.APIBaseURL) != "" && strings.TrimSpace(pl.BoundOAuthAccountID) != "" && e.deps.Svc.Store != nil {
+		boundAcc, found, err := e.deps.Svc.Store.GetAccount(ctx, strings.TrimSpace(pl.BoundOAuthAccountID))
+		if err != nil || !found {
+			return errors.New("该 API Key 绑定的 OAuth 账号不存在，请重新绑定后再启动实例")
+		}
+		boundPL := proto.DecodePayload(boundAcc)
+		if strings.EqualFold(boundPL.AuthMode, "apikey") {
+			return errors.New("绑定的账号不是 OAuth 账号，请重新选择")
+		}
+		authPL, authCreds, bearerToken = boundPL, e.deps.OpenCredentials(boundAcc), strings.TrimSpace(creds.APIKey)
+	}
+	payload, err := proto.BuildAuthPayload(authPL, authCreds)
 	if err != nil {
 		return err
 	}
@@ -152,7 +165,7 @@ func (e *Engine) writeInstanceBoundAuth(profileDir string, acc spi.StoredAccount
 		return err
 	}
 	instLabel := spi.NonEmptyOr(acc.DisplayName, acc.Identity)
-	if _, cfgErr := proto.SyncConfigTOMLForSwitch(filepath.Join(profileDir, "config.toml"), pl, instLabel); cfgErr != nil {
+	if _, cfgErr := proto.SyncConfigTOMLForSwitchWithBearer(filepath.Join(profileDir, "config.toml"), pl, instLabel, bearerToken); cfgErr != nil {
 		return fmt.Errorf("同步实例 config.toml 失败: %w", cfgErr)
 	}
 	return nil
@@ -276,6 +289,9 @@ func (e *Engine) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (s
 		manualMap = e.deps.Svc.Events.ListManualAttributions(proto.PlatformID)
 		lookupTimeline = e.deps.Svc.Events.LookupUsageTimelineBatch(proto.PlatformID)
 	}
+	if e.deps.MergeProxyUsage != nil {
+		events = e.deps.MergeProxyUsage(events, manualMap)
+	}
 	e.enrichScannedEvents(events, req.PricingMode, manualMap, lookupTimeline, singleFallback)
 	return spi.UsageScanResult{Events: events, FoundLocal: len(events) > 0, SyncStatus: "ok"}, nil
 }
@@ -300,19 +316,41 @@ func (e *Engine) enrichScannedEvents(
 	var matcher *usage.RateMatcher
 	for i := range events {
 		ev := &events[i]
-		if ev.CostUsd == nil && ev.InputTokens+ev.CacheReadTokens > 272_000 && strings.HasPrefix(usage.NormalizeModelID(ev.Model), "gpt-6") {
+		if ev.CostUsd == nil && isLongContext(*ev) {
 			if matcher == nil {
 				matcher = usage.NewRateMatcher(e.PricingRates())
 			}
-			if rate, ok := matcher.Resolve(*ev, "", pricingMode); ok {
-				cost := (2*(float64(ev.InputTokens)*rate.Input+float64(ev.CacheReadTokens)*rate.Cache) + 1.5*float64(ev.OutputTokens)*rate.Output) / 1e6
-				ev.CostUsd = &cost
-			}
+			applyLongContextCost(ev, matcher, pricingMode)
 		}
 		if ev.AccountEmail == "" {
 			ev.AccountEmail = resolveEventAccountEmail(ev, manualMap, lookupTimeline, singleFallback)
 		}
 	}
+}
+
+func applyLongContextCost(ev *spi.UsageEvent, matcher *usage.RateMatcher, pricingMode string) {
+	if rate, ok := matcher.Resolve(*ev, "", pricingMode); ok {
+		cost := (2*(float64(ev.InputTokens)*rate.Input+float64(ev.CacheReadTokens)*rate.Cache) + 1.5*float64(ev.OutputTokens)*rate.Output) / 1e6
+		ev.CostUsd = &cost
+	}
+}
+
+// ProxyCostEstimator 复用本机计价表与长上下文规则，缓存输入只计一次。
+func (e *Engine) ProxyCostEstimator() func(string, int64, int64, int64) float64 {
+	matcher := usage.NewRateMatcher(usage.MergePricingRates(e.PricingRates(), usage.DefaultStandardLLMRates()))
+	return func(model string, input, cached, output int64) float64 {
+		ev := spi.UsageEvent{Model: model, TimestampMs: time.Now().UnixMilli(),
+			InputTokens: max(0, input-cached), CacheReadTokens: cached, OutputTokens: output}
+		if isLongContext(ev) {
+			applyLongContextCost(&ev, matcher, "standard")
+		}
+		cost, _ := usage.EstimateEventCostWithMatcher(ev, "", matcher, "standard")
+		return cost
+	}
+}
+
+func isLongContext(ev spi.UsageEvent) bool {
+	return ev.InputTokens+ev.CacheReadTokens > 272_000 && strings.HasPrefix(usage.NormalizeModelID(ev.Model), "gpt-6")
 }
 
 func resolveEventAccountEmail(

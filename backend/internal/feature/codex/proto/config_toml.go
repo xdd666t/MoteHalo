@@ -393,20 +393,25 @@ func (d *tomlDoc) removeAllProviderSections() bool {
 	return removed
 }
 
-func (d *tomlDoc) upsertCustomProviderSection(name, baseURL string) bool {
+func (d *tomlDoc) upsertCustomProviderSection(name, baseURL, bearerToken string) bool {
 	cleanName := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(name, "\r", " "), "\n", " "))
 	if cleanName == "" {
 		cleanName = MoteCustomProviderName
 	}
+	lines := []string{
+		fmt.Sprintf("name = %q", cleanName),
+		fmt.Sprintf("base_url = %q", baseURL),
+		`wire_api = "responses"`,
+	}
+	if tok := strings.TrimSpace(bearerToken); tok != "" {
+		lines = append(lines, "requires_openai_auth = false", fmt.Sprintf("experimental_bearer_token = %q", tok))
+	} else {
+		lines = append(lines, "requires_openai_auth = true")
+	}
 	newSec := tomlSection{
 		header: fmt.Sprintf("[model_providers.%s]", MoteCustomProviderID),
 		path:   "model_providers." + MoteCustomProviderID,
-		lines: []string{
-			fmt.Sprintf("name = %q", cleanName),
-			fmt.Sprintf("base_url = %q", baseURL),
-			`wire_api = "responses"`,
-			"requires_openai_auth = true",
-		},
+		lines:  lines,
 	}
 	inserted, changed := false, false
 	kept := make([]tomlSection, 0, len(d.sections)+1)
@@ -446,9 +451,15 @@ func (d *tomlDoc) cleanLegacyBrokenBaseURLs() bool {
 
 // ParseConfigTOML 按 TOML 节区准确读取当前激活的自定义 Base URL 与顶层默认模型。
 func ParseConfigTOML(path string) (baseURL, model string) {
+	baseURL, model, _ = ParseConfigTOMLProvider(path)
+	return baseURL, model
+}
+
+// ParseConfigTOMLProvider 读取当前激活自定义 Provider 的 Base URL、默认模型及内联 Bearer Token。
+func ParseConfigTOMLProvider(path string) (baseURL, model, bearerToken string) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return "", ""
+		return "", "", ""
 	}
 	doc := parseTOMLDoc(string(raw))
 	root := &doc.sections[0]
@@ -456,41 +467,48 @@ func ParseConfigTOML(path string) (baseURL, model string) {
 		model = strings.TrimSpace(m)
 	}
 	provider, _ := root.getString("model_provider")
-	if u := resolveProviderBaseURL(doc, strings.TrimSpace(provider)); u != "" {
-		return u, model
+	if u, tok := resolveProviderEndpoint(doc, strings.TrimSpace(provider)); u != "" {
+		return u, model, tok
 	}
 	if u, ok := root.getString("openai_base_url"); ok && strings.TrimSpace(u) != "" {
-		return strings.TrimSpace(u), model
+		return strings.TrimSpace(u), model, ""
 	}
 	if u, ok := root.getString("base_url"); ok && strings.TrimSpace(u) != "" {
 		baseURL = strings.TrimSpace(u)
 	}
-	return baseURL, model
+	return baseURL, model, ""
 }
 
-func resolveProviderBaseURL(doc *tomlDoc, provider string) string {
+func resolveProviderEndpoint(doc *tomlDoc, provider string) (string, string) {
 	if provider != "" && !strings.EqualFold(provider, "openai") {
 		for i := 1; i < len(doc.sections); i++ {
 			if isExactProviderSection(doc.sections[i].path, provider) {
 				if u, ok := doc.sections[i].getString("base_url"); ok && strings.TrimSpace(u) != "" {
-					return strings.TrimSpace(u)
+					tok, _ := doc.sections[i].getString("experimental_bearer_token")
+					return strings.TrimSpace(u), strings.TrimSpace(tok)
 				}
 			}
 		}
-		return ""
+		return "", ""
 	}
 	for i := 1; i < len(doc.sections); i++ {
 		if isExactProviderSection(doc.sections[i].path, "openai") {
 			if u, ok := doc.sections[i].getString("base_url"); ok && !isOfficialOpenAIURL(u) {
-				return strings.TrimSpace(u)
+				tok, _ := doc.sections[i].getString("experimental_bearer_token")
+				return strings.TrimSpace(u), strings.TrimSpace(tok)
 			}
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // SyncConfigTOMLForSwitch 在切号时按目标账号类型自动增删自定义 API 配置。
 func SyncConfigTOMLForSwitch(path string, pl Payload, accountLabel string) (bool, error) {
+	return SyncConfigTOMLForSwitchWithBearer(path, pl, accountLabel, "")
+}
+
+// SyncConfigTOMLForSwitchWithBearer 支持双轨模式（OAuth 身份 + 自定义 Provider 内联 Bearer Token）。
+func SyncConfigTOMLForSwitchWithBearer(path string, pl Payload, accountLabel, bearerToken string) (bool, error) {
 	raw, readErr := os.ReadFile(path)
 	existed := readErr == nil
 	if readErr != nil && !os.IsNotExist(readErr) {
@@ -516,7 +534,7 @@ func SyncConfigTOMLForSwitch(path string, pl Payload, accountLabel string) (bool
 		mutated = root.deleteKey("openai_base_url") || mutated
 		mutated = root.deleteKey("preferred_auth_method") || mutated
 		mutated = doc.cleanLegacyBrokenBaseURLs() || mutated
-		mutated = doc.upsertCustomProviderSection(accountLabel, baseURL) || mutated
+		mutated = doc.upsertCustomProviderSection(accountLabel, baseURL, bearerToken) || mutated
 	} else {
 		mutated = clearNonCustomProviderConfig(doc, root, isAPIKey, model) || mutated
 	}

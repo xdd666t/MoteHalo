@@ -5,6 +5,7 @@ import (
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
 const (
@@ -25,6 +26,7 @@ type Config struct {
 	Port                int      `json:"port"`
 	RoutingStrategy     string   `json:"routingStrategy"`
 	WhitelistAccountIDs []string `json:"whitelistAccountIds"`
+	BoundOAuthAccountID string   `json:"boundOAuthAccountId,omitempty"`
 	AutoRestartCodex    bool     `json:"autoRestartCodex"`
 	SyncWSL             bool     `json:"syncWsl"`
 	CustomBinaryPath    string   `json:"customBinaryPath,omitempty"`
@@ -32,6 +34,7 @@ type Config struct {
 	APIKeySealed        string   `json:"apiKeySealed,omitempty"`
 	MgmtKeySealed       string   `json:"mgmtKeySealed,omitempty"`
 	LastNormalAccountID string   `json:"lastNormalAccountId,omitempty"`
+	PreSwitchSnapshotID string   `json:"preSwitchSnapshotId,omitempty"`
 }
 
 // PublicConfig 是下发给前端的脱敏配置视图（严禁包含明文密钥）。
@@ -39,11 +42,23 @@ type PublicConfig struct {
 	Port                int      `json:"port"`
 	RoutingStrategy     string   `json:"routingStrategy"`
 	WhitelistAccountIDs []string `json:"whitelistAccountIds"`
+	BoundOAuthAccountID string   `json:"boundOAuthAccountId,omitempty"`
 	AutoRestartCodex    bool     `json:"autoRestartCodex"`
 	SyncWSL             bool     `json:"syncWsl"`
 	CustomBinaryPath    string   `json:"customBinaryPath,omitempty"`
 	APIKeyMasked        string   `json:"apiKeyMasked"`
 	BaseURL             string   `json:"baseUrl"`
+}
+
+// BoundOAuthInfo 描述反代网关当前绑定的 Codex OAuth 官方登录身份。
+type BoundOAuthInfo struct {
+	AccountID     string `json:"accountId"`
+	Email         string `json:"email"`
+	WorkspaceName string `json:"workspaceName,omitempty"`
+	PlanType      string `json:"planType,omitempty"`
+	Status        string `json:"status"` // healthy | warning | missing
+	StatusDetail  string `json:"statusDetail,omitempty"`
+	InPool        bool   `json:"inPool"`
 }
 
 // EngineInfo 描述 CLIProxyAPI Sidecar 二进制安装与更新状态。
@@ -135,26 +150,7 @@ type UsageSummary struct {
 	TodayCostUSD     float64 `json:"todayCostUsd"`
 }
 
-// RequestLogRecord 描述单次反代请求的完整追踪记录。
-type RequestLogRecord struct {
-	ID               string  `json:"id"`
-	TimestampMs      int64   `json:"timestampMs"`
-	Method           string  `json:"method"`
-	Path             string  `json:"path"`
-	Model            string  `json:"model"`
-	AccountID        string  `json:"accountId,omitempty"`
-	AccountLabel     string  `json:"accountLabel,omitempty"`
-	StatusCode       int     `json:"statusCode"`
-	Outcome          string  `json:"outcome"` // ok | rate_limit | auth_error | canceled | error
-	LatencyMs        int64   `json:"latencyMs"`
-	InputTokens      int64   `json:"inputTokens"`
-	OutputTokens     int64   `json:"outputTokens"`
-	CachedTokens     int64   `json:"cachedTokens"`
-	TotalTokens      int64   `json:"totalTokens"`
-	EstimatedCostUSD float64 `json:"estimatedCostUsd"`
-	Stream           bool    `json:"stream"`
-	ErrorMessage     string  `json:"errorMessage,omitempty"`
-}
+type RequestLogRecord = meter.RequestLogRecord
 
 // StatusSnapshot 是反代控制台弹窗与首位卡片的完整强类型快照。
 type StatusSnapshot struct {
@@ -167,6 +163,7 @@ type StatusSnapshot struct {
 	PID               int               `json:"pid,omitempty"`
 	LastError         string            `json:"lastError,omitempty"`
 	Config            PublicConfig      `json:"config"`
+	BoundOAuth        *BoundOAuthInfo   `json:"boundOAuth,omitempty"`
 	Engine            EngineInfo        `json:"engine"`
 	PoolQuota         PoolQuotaSummary  `json:"poolQuota"`
 	Stats             UsageSummary      `json:"stats"`
@@ -185,12 +182,41 @@ type LogsPageResult struct {
 
 // UpdateConfigInput 描述前端提交的反代配置变更。
 type UpdateConfigInput struct {
-	Port             *int    `json:"port,omitempty"`
-	RoutingStrategy  *string `json:"routingStrategy,omitempty"`
-	AutoRestartCodex *bool   `json:"autoRestartCodex,omitempty"`
-	SyncWSL          *bool   `json:"syncWsl,omitempty"`
-	CustomBinaryPath *string `json:"customBinaryPath,omitempty"`
-	RegenerateAPIKey bool    `json:"regenerateApiKey,omitempty"`
+	Port                *int    `json:"port,omitempty"`
+	RoutingStrategy     *string `json:"routingStrategy,omitempty"`
+	BoundOAuthAccountID *string `json:"boundOAuthAccountId,omitempty"`
+	AutoRestartCodex    *bool   `json:"autoRestartCodex,omitempty"`
+	SyncWSL             *bool   `json:"syncWsl,omitempty"`
+	CustomBinaryPath    *string `json:"customBinaryPath,omitempty"`
+	RegenerateAPIKey    bool    `json:"regenerateApiKey,omitempty"`
+}
+
+// ApplyProxyRequest 描述将本机 Codex 切换至本地反代网关的完整参数。
+type ApplyProxyRequest struct {
+	TaskID            string
+	BaseURL           string
+	APIKey            string
+	BoundOAuthPayload *proto.Payload
+	BoundOAuthCreds   *proto.Credentials
+	BoundOAuthLabel   string
+	AutoRestart       bool
+	SyncWSL           bool
+}
+
+// ApplyProxyResult 描述写入反代配置后的快照与重启提示。
+type ApplyProxyResult struct {
+	SnapshotID  string
+	RestartWarn string
+}
+
+// RestoreOfficialRequest 描述停止反代后恢复官方直连的三级回退参数。
+type RestoreOfficialRequest struct {
+	TaskID              string
+	LastNormalAccountID string
+	BoundOAuthAccountID string
+	PreSwitchSnapshotID string
+	AutoRestart         bool
+	SyncWSL             bool
 }
 
 // Deps 注入 Codex 插件端口，保持 revproxy 子包零反向循环依赖。
@@ -199,9 +225,11 @@ type Deps struct {
 	CodexHomeDir            func() string
 	OpenCredentials         func(spi.StoredAccount) proto.Credentials
 	SealCredentials         func(proto.Credentials) string
-	ApplyProxyConfigToCodex func(ctx context.Context, baseURL, apiKey string, autoRestart, syncWSL bool) error
-	RestoreCodexOfficial    func(ctx context.Context, lastNormalAccountID string, autoRestart, syncWSL bool) error
+	ResolveBoundOAuth       func(ctx context.Context, accountID string) (proto.Payload, proto.Credentials, string, error)
+	ApplyProxyConfigToCodex func(ctx context.Context, req ApplyProxyRequest) (ApplyProxyResult, error)
+	RestoreCodexOfficial    func(ctx context.Context, req RestoreOfficialRequest) (string, error)
 	LaunchCodexClient       func(ctx context.Context) error
+	InvalidateUsage         func()
 	EstimateModelCost       func(model string, inTok, cachedTok, outTok int64) float64
 	ReleaseAPIBaseURL       string // 仅测试覆盖 GitHub API 基址
 }
