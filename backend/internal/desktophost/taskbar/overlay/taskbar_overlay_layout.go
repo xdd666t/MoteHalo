@@ -3,6 +3,7 @@ package overlay
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"mote/backend/internal/core/contract"
 )
@@ -207,7 +208,7 @@ func ComputeOverlayLayoutPlanWithPlatform(
 				}
 			}
 			left := cursor
-			cursor += dip(slotDip)
+			cursor += dip(slotDip + quotaExtraWidth(item))
 			plan.AISlots = append(plan.AISlots, OverlayAISlotLayout{
 				Quota: item,
 				DivX:  divX,
@@ -224,6 +225,19 @@ func ComputeOverlayLayoutPlanWithPlatform(
 	}
 	plan.Width = cursor
 	return plan
+}
+
+// 普通百分比已预留三位数字。汇总额度按上下两行中较长的一行扩宽，保留两行的右对齐。
+func quotaExtraWidth(item contract.TaskbarAIPlatformQuota) float64 {
+	extra := 0
+	for _, text := range []string{item.PrimaryText, item.SecondaryText} {
+		digits, ok := strings.CutSuffix(text, "%")
+		if !ok || len(digits) <= 3 || strings.Trim(digits, "0123456789") != "" {
+			continue
+		}
+		extra = max(extra, len(digits)-3)
+	}
+	return float64(extra) * 8
 }
 
 // OverlayLogicalSize 返回无 AI 快照下的默认逻辑宽高 (DIP)，兼容旧调用与测试。

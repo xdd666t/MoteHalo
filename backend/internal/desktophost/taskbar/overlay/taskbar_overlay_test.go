@@ -187,3 +187,31 @@ func TestTaskbarOverlayAISlotLayoutScaling(t *testing.T) {
 		}
 	}
 }
+
+func TestAggregatePercentageFitsBothRows(t *testing.T) {
+	for _, mode := range []string{"compact", "ring"} {
+		cfg := contract.DefaultTaskbarMonitorConfig()
+		cfg.AiQuotaMode = mode
+		for _, dpi := range []int{96, 120, 144, 168, 192} {
+			for _, value := range []string{"195%", "1295%", "10295%"} {
+				item := contract.TaskbarAIPlatformQuota{Platform: "test", PrimaryText: "100%", SecondaryText: value, PrimaryLabel: "5h", SecondaryLabel: "7d", SecondaryPct: 70}
+				plan := ComputeOverlayLayoutPlan(cfg, contract.TaskbarAIQuotaSnapshot{Platforms: []contract.TaskbarAIPlatformQuota{item}}, 0, dpi, 0)
+				slot := plan.AISlots[0]
+				offset := 23.5
+				if mode == "compact" {
+					offset = 17.5
+				}
+				rc := newOverlayRenderContext(plan.Width, plan.Height, dpi, cfg, true)
+				width := slot.Right - slot.Left - int(math.Round(rc.px(offset))) - int(math.Round(rc.px(15)))
+				if got := truncateTextToWidth(rc.pctFace, value, width+4); got != value {
+					t.Fatalf("%s at %d DPI: %s truncated to %s", mode, dpi, value, got)
+				}
+				item.PrimaryText, item.SecondaryText = item.SecondaryText, item.PrimaryText
+				mirrored := ComputeOverlayLayoutPlan(cfg, contract.TaskbarAIQuotaSnapshot{Platforms: []contract.TaskbarAIPlatformQuota{item}}, 0, dpi, 0)
+				if plan.Width != mirrored.Width {
+					t.Fatal("width changed on row swap")
+				}
+			}
+		}
+	}
+}
