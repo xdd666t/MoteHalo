@@ -13,6 +13,7 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/core/process"
 	"mote/backend/internal/feature/antigravity/agcli"
 	"mote/backend/internal/feature/antigravity/proto"
 	"mote/backend/internal/feature/antigravity/telemetry"
@@ -242,7 +243,7 @@ func (p *Plugin) StopClient(ctx context.Context, target string) error {
 			}
 		}
 	}
-	return p.svc.Host.Launcher().StopProcessTree(ctx, imgs, pathSubstrings, 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, imgs, pathSubstrings, process.DefaultGracefulStopTimeout)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
@@ -259,8 +260,7 @@ func (p *Plugin) launchClientWithArgs(ctx context.Context, target string, extraA
 	if exe.ExePath == "" {
 		return hostenv.MissingClientPathError("Antigravity 客户端")
 	}
-	args := p.resolveLaunchDebugArgs(t, extraArgs)
-	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, args, nil, "")
+	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, extraArgs, nil, "")
 	return err
 }
 

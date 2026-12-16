@@ -452,6 +452,10 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	var restarted bool
 	var restartWarn string
 	if shouldRestart {
+		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
+			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
+		}
+		p.svc.SwitchSafety.EmitPhase(taskID, "launch_client", label, "正在启动 ZCode")
 		if lErr := p.LaunchClient(ctx, ""); lErr != nil {
 			restartWarn = lErr.Error()
 		} else {

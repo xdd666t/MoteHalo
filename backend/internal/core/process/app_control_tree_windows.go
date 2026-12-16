@@ -12,7 +12,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"mote/backend/internal/core/process/wininspect"
@@ -40,7 +39,7 @@ func isAnyMatchingRunningPlatform(imageNames []string, pathSubstrings []string) 
 		return false
 	}
 	for _, e := range snapshotWindowsProcesses() {
-		if exe := queryWindowsProcessPath(e.pid); exe != "" {
+		if exe := queryWindowsProcessPath(e.PID); exe != "" {
 			lowExe := strings.ToLower(strings.ReplaceAll(exe, "/", `\`))
 			for _, sub := range pathFilters {
 				if strings.Contains(lowExe, sub) {
@@ -69,36 +68,6 @@ func matchesWindowsPathFilters(pid uint32, pathFilters []string) bool {
 	return false
 }
 
-func expandWindowsPIDSubtree(childrenByPPID map[uint32][]uint32, seeds []uint32, excluded map[uint32]struct{}) map[uint32]struct{} {
-	visited := make(map[uint32]struct{}, len(seeds)*2)
-	queue := make([]uint32, 0, len(seeds))
-	for _, pid := range seeds {
-		if _, isExcl := excluded[pid]; isExcl {
-			continue
-		}
-		if _, seen := visited[pid]; seen {
-			continue
-		}
-		visited[pid] = struct{}{}
-		queue = append(queue, pid)
-	}
-	for len(queue) > 0 {
-		cur := queue[0]
-		queue = queue[1:]
-		for _, ch := range childrenByPPID[cur] {
-			if _, isExcl := excluded[ch]; isExcl {
-				continue
-			}
-			if _, seen := visited[ch]; seen {
-				continue
-			}
-			visited[ch] = struct{}{}
-			queue = append(queue, ch)
-		}
-	}
-	return visited
-}
-
 // collectStopTreeTargetsWindows 精准收集待停启的主实例进程树：
 // 1. 自动排除所有由 Mote 多开托管的 `\ai_instances\` 隔离实例及其完整后代子树，绝不误杀多开窗口；
 // 2. 对匹配的非隔离主进程执行完整 PPID BFS 递归展开，将 `language_server.exe`、`codex-computer-use-swift.exe` 等伴生子进程全部纳入清零集。
@@ -109,9 +78,9 @@ func collectStopTreeTargetsWindows(entries []winProcEntry, want map[string]struc
 	childrenByPPID := make(map[uint32][]uint32, len(entries))
 	rawMatched := make(map[uint32]winProcEntry)
 	for _, e := range entries {
-		childrenByPPID[e.ppid] = append(childrenByPPID[e.ppid], e.pid)
-		if _, ok := want[e.name]; ok || matchesWindowsPathFilters(e.pid, pathFilters) {
-			rawMatched[e.pid] = e
+		childrenByPPID[e.PPID] = append(childrenByPPID[e.PPID], e.PID)
+		if _, ok := want[e.Name]; ok || matchesWindowsPathFilters(e.PID, pathFilters) {
+			rawMatched[e.PID] = e
 		}
 	}
 	if len(rawMatched) == 0 {
@@ -125,8 +94,8 @@ func collectStopTreeTargetsWindows(entries []winProcEntry, want map[string]struc
 			exclSeeds = append(exclSeeds, pid)
 		}
 	}
-	excluded := expandWindowsPIDSubtree(childrenByPPID, exclSeeds, nil)
-	treeSet := expandWindowsPIDSubtree(childrenByPPID, matchSeeds, excluded)
+	excluded := wininspect.ExpandPIDSubtree(childrenByPPID, exclSeeds, nil)
+	treeSet := wininspect.ExpandPIDSubtree(childrenByPPID, matchSeeds, excluded)
 	if len(treeSet) == 0 {
 		return nil, nil
 	}
@@ -139,7 +108,7 @@ func collectStopTreeTargetsWindows(entries []winProcEntry, want map[string]struc
 		if _, inTree := treeSet[pid]; !inTree {
 			continue
 		}
-		if _, parentInTree := treeSet[e.ppid]; !parentInTree {
+		if _, parentInTree := treeSet[e.PPID]; !parentInTree {
 			roots = append(roots, pid)
 		}
 	}
@@ -149,24 +118,127 @@ func collectStopTreeTargetsWindows(entries []winProcEntry, want map[string]struc
 	return roots, all
 }
 
-func orderChildrenBeforeRoots(all, roots []uint32) []uint32 {
-	if len(all) <= 1 || len(roots) == 0 {
-		return all
-	}
-	rootSet := make(map[uint32]struct{}, len(roots))
-	for _, r := range roots {
-		rootSet[r] = struct{}{}
-	}
-	children := make([]uint32, 0, len(all))
-	orderedRoots := make([]uint32, 0, len(roots))
-	for _, pid := range all {
-		if _, isRoot := rootSet[pid]; isRoot {
-			orderedRoots = append(orderedRoots, pid)
-		} else {
-			children = append(children, pid)
+func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubstrings []string, timeout time.Duration) error {
+	want := make(map[string]struct{}, len(imageNames))
+	for _, n := range imageNames {
+		if trimmed := strings.ToLower(strings.TrimSpace(n)); trimmed != "" {
+			want[trimmed] = struct{}{}
 		}
 	}
-	return append(children, orderedRoots...)
+	pathFilters := make([]string, 0, len(pathSubstrings))
+	for _, s := range pathSubstrings {
+		if trimmed := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), "/", `\`)); trimmed != "" {
+			pathFilters = append(pathFilters, trimmed)
+		}
+	}
+
+	tracked := make(map[uint32]int64)
+	collect := func() (entries []winProcEntry, roots []uint32, all []uint32) {
+		entries = snapshotWindowsProcessesFresh()
+		liveRoots, liveAll := collectStopTreeTargetsWindows(entries, want, pathFilters)
+		roots, all = wininspect.MergeTrackedTargets(entries, liveRoots, liveAll, tracked)
+		return entries, roots, all
+	}
+
+	startedAt := time.Now()
+	_, roots, all := collect()
+	if len(all) == 0 {
+		return nil
+	}
+	defer InvalidateProcessSnapshotCache()
+
+	// 1. 优雅退出阶段：先向整棵进程树全部可见顶层主窗投递 WM_CLOSE；若客户端已最小化至托盘，温和尝试隐藏主窗。
+	sentClose := postCloseToPIDsWindows(all, false)
+	if sentClose == 0 {
+		sentClose = postCloseToPIDsWindows(roots, true)
+	}
+	graceWindow := computeGracefulStopWindow(timeout)
+	if sentClose > 0 {
+		if err := waitGracefulDrainWindows(ctx, startedAt, graceWindow, collect); err != nil {
+			return err
+		}
+	}
+
+	entries, remRoots, remAll := collect()
+	if len(remAll) == 0 {
+		reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt)})
+		return nil
+	}
+
+	// 2. 宽限期满仍有残留：按严格自底向上拓扑深度顺序（最深叶子 MCP -> language_server -> 根进程）温和兜底清零。
+	reportStopProgress(ctx, StopProgress{
+		Phase: "force_fallback", RemainingTotal: len(remAll), RemainingRoots: len(remRoots),
+		RemainingChildren: max(0, len(remAll)-len(remRoots)), Elapsed: time.Since(startedAt), UsedForceFallback: true,
+	})
+	forceDeadline := time.Now().Add(max(timeout/3, 3*time.Second))
+	for time.Now().Before(forceDeadline) {
+		if len(remAll) == 0 {
+			time.Sleep(30 * time.Millisecond)
+			reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt), UsedForceFallback: true})
+			return nil
+		}
+		if err := terminateLayersBottomUpWindows(ctx, entries, remAll, remRoots, forceDeadline); err != nil {
+			return err
+		}
+		entries, remRoots, remAll = collect()
+	}
+	if _, _, rem := collect(); len(rem) > 0 {
+		return fmt.Errorf("部分进程未能退出 (PID: %v)", rem)
+	}
+	reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt), UsedForceFallback: true})
+	return nil
+}
+
+func waitGracefulDrainWindows(
+	ctx context.Context,
+	startedAt time.Time,
+	graceWindow time.Duration,
+	collect func() ([]winProcEntry, []uint32, []uint32),
+) error {
+	graceDeadline := time.Now().Add(graceWindow)
+	for time.Now().Before(graceDeadline) {
+		_, roots, all := collect()
+		if len(all) == 0 {
+			return nil
+		}
+		reportStopProgress(ctx, StopProgress{
+			Phase: "graceful_wait", RemainingTotal: len(all), RemainingRoots: len(roots),
+			RemainingChildren: max(0, len(all)-len(roots)), Elapsed: time.Since(startedAt),
+		})
+		stepDeadline := time.Now().Add(400 * time.Millisecond)
+		if stepDeadline.After(graceDeadline) {
+			stepDeadline = graceDeadline
+		}
+		if err := waitPIDsExitWindows(ctx, all, stepDeadline); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func terminateLayersBottomUpWindows(
+	ctx context.Context,
+	entries []winProcEntry,
+	remAll, remRoots []uint32,
+	deadline time.Time,
+) error {
+	layers := wininspect.OrderTreeLayersBottomUp(entries, remAll, remRoots)
+	for _, layer := range layers {
+		for _, pid := range layer {
+			if h, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, pid); err == nil {
+				_ = windows.TerminateProcess(h, 1)
+				_ = windows.CloseHandle(h)
+			}
+		}
+		layerWait := time.Now().Add(150 * time.Millisecond)
+		if layerWait.After(deadline) {
+			layerWait = deadline
+		}
+		if err := waitPIDsExitWindows(ctx, layer, layerWait); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func snapshotWindowsProcessesDetailed() []ProcessSnapshotEntry {
@@ -174,11 +246,11 @@ func snapshotWindowsProcessesDetailed() []ProcessSnapshotEntry {
 	out := make([]ProcessSnapshotEntry, 0, len(entries))
 	for _, e := range entries {
 		out = append(out, ProcessSnapshotEntry{
-			PID:     e.pid,
-			PPID:    e.ppid,
-			Name:    e.name,
-			Exe:     queryWindowsProcessPath(e.pid),
-			Cmdline: queryWindowsProcessCmdline(e.pid),
+			PID:     e.PID,
+			PPID:    e.PPID,
+			Name:    e.Name,
+			Exe:     queryWindowsProcessPath(e.PID),
+			Cmdline: queryWindowsProcessCmdline(e.PID),
 		})
 	}
 	return out
@@ -197,10 +269,10 @@ func findRunningExecutablePathsPlatform(imageNames []string) []string {
 	seen := make(map[string]struct{})
 	var out []string
 	for _, e := range snapshotWindowsProcesses() {
-		if _, ok := want[e.name]; !ok {
+		if _, ok := want[e.Name]; !ok {
 			continue
 		}
-		exe := strings.TrimSpace(queryWindowsProcessPath(e.pid))
+		exe := strings.TrimSpace(queryWindowsProcessPath(e.PID))
 		if exe == "" {
 			continue
 		}
@@ -215,29 +287,11 @@ func findRunningExecutablePathsPlatform(imageNames []string) []string {
 }
 
 func captureForegroundWindowPlatform() (uintptr, uint32) {
-	hwnd, _, _ := procGetForegroundWindow.Call()
-	if hwnd == 0 {
-		return 0, 0
-	}
-	var pid uint32
-	_, _, _ = procGetWindowThreadProcessID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-	return hwnd, pid
+	return wininspect.CaptureForegroundWindow()
 }
 
 func restoreForegroundWindowPlatform(hwnd uintptr) bool {
-	if hwnd == 0 {
-		return false
-	}
-	valid, _, _ := procIsWindow.Call(hwnd)
-	if valid == 0 {
-		return false
-	}
-	vis, _, _ := procIsWindowVisible.Call(hwnd)
-	if vis == 0 {
-		return false
-	}
-	r1, _, _ := procSetForegroundWindow.Call(hwnd)
-	return r1 != 0
+	return wininspect.RestoreForegroundWindow(hwnd)
 }
 
 func launchDetachedPlatform(opts LaunchDetachedOptions, exe string, args []string) (int, bool, error) {
@@ -263,22 +317,6 @@ func detectStoreAppPlatform(packageNames []string, appIDPrefixes []string, subEx
 	}, true
 }
 
-func resolveWindowsPowerShell() string {
-	sysRoot := strings.TrimSpace(os.Getenv("SystemRoot"))
-	if sysRoot == "" {
-		sysRoot = `C:\Windows`
-	}
-	cand := filepath.Join(sysRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	if st, err := os.Stat(cand); err == nil && !st.IsDir() {
-		return cand
-	}
-	return "powershell.exe"
-}
-
-func psSingleQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
-}
-
 func launchStoreAppPlatform(ctx context.Context, aumid string) error {
 	clean := strings.TrimSpace(aumid)
 	if clean == "" || strings.ContainsAny(clean, "\r\n\"'") {
@@ -286,12 +324,12 @@ func launchStoreAppPlatform(ctx context.Context, aumid string) error {
 	}
 	script := fmt.Sprintf(
 		"try { $target='shell:AppsFolder\\' + %s; Start-Process -FilePath $target -ErrorAction Stop | Out-Null } catch { Write-Output $_.Exception.Message; exit 1 }",
-		psSingleQuote(clean),
+		wininspect.PSSingleQuote(clean),
 	)
 	runCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	out, code, err := RunCaptureWithEnv(
-		runCtx, resolveWindowsPowerShell(),
+		runCtx, wininspect.ResolveWindowsPowerShell(),
 		[]string{"-WindowStyle", "Hidden", "-NonInteractive", "-NoProfile", "-Command", script},
 		nil, nil, 8*1024,
 	)
@@ -306,8 +344,9 @@ func launchStoreAppPlatform(ctx context.Context, aumid string) error {
 }
 
 func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []string, removeEnv []string) error {
+	psExe := wininspect.ResolveWindowsPowerShell()
 	if strings.HasPrefix(command, "$env:MOTE_INSTANCE=") {
-		cmd := exec.Command(resolveWindowsPowerShell(), "-NoProfile", "-Command", command)
+		cmd := exec.Command(psExe, "-NoProfile", "-Command", command)
 		cmd.Dir = workDir
 		cmd.Env = filterAndAppendEnv(os.Environ(), removeEnv, extraEnv)
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
@@ -317,41 +356,18 @@ func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []
 		defer cmd.Process.Release()
 		return waitTerminalChild(uint32(cmd.Process.Pid))
 	}
-	envLines := buildPowerShellTerminalEnvLines(workDir, command, extraEnv, removeEnv)
-	psPayload := strings.Join(envLines, "; ")
+	psPayload := strings.Join(wininspect.BuildPowerShellTerminalEnvLines(workDir, command, extraEnv, removeEnv), "; ")
 	if wtPath, err := exec.LookPath("wt.exe"); err == nil {
 		args := []string{}
 		if workDir != "" {
 			args = append(args, "-d", workDir)
 		}
-		args = append(args, resolveWindowsPowerShell(), "-NoExit", "-Command", psPayload)
+		args = append(args, psExe, "-NoExit", "-Command", psPayload)
 		_, lErr := LaunchDetached(wtPath, args)
 		return lErr
 	}
-	_, err := LaunchDetached(resolveWindowsPowerShell(), []string{"-NoExit", "-Command", psPayload})
+	_, err := LaunchDetached(psExe, []string{"-NoExit", "-Command", psPayload})
 	return err
-}
-
-func buildPowerShellTerminalEnvLines(workDir, command string, extraEnv, removeEnv []string) []string {
-	envLines := make([]string, 0, len(removeEnv)+len(extraEnv)+2)
-	for _, rk := range removeEnv {
-		cleanKey := strings.TrimSpace(rk)
-		if cleanKey == "" || strings.ContainsAny(cleanKey, " ;'\"`$\r\n") {
-			continue
-		}
-		envLines = append(envLines, fmt.Sprintf("Remove-Item Env:%s -ErrorAction SilentlyContinue", cleanKey))
-	}
-	for _, kv := range extraEnv {
-		k, v, ok := strings.Cut(kv, "=")
-		if !ok || strings.TrimSpace(k) == "" {
-			continue
-		}
-		envLines = append(envLines, fmt.Sprintf("$env:%s=%s", strings.TrimSpace(k), psSingleQuote(v)))
-	}
-	if workDir != "" {
-		envLines = append(envLines, fmt.Sprintf("Set-Location -LiteralPath %s", psSingleQuote(workDir)))
-	}
-	return append(envLines, command)
 }
 
 func waitTerminalChild(shell uint32) error {
@@ -361,7 +377,7 @@ func waitTerminalChild(shell uint32) error {
 			return errors.New("终端已退出，请检查 CLI 是否安装及启动参数")
 		}
 		for _, entry := range snapshotWindowsProcessesFresh() {
-			if entry.ppid == shell && entry.name != "conhost.exe" && entry.name != "openconsole.exe" && isPIDRunningPlatform(entry.pid) {
+			if entry.PPID == shell && entry.Name != "conhost.exe" && entry.Name != "openconsole.exe" && isPIDRunningPlatform(entry.PID) {
 				return nil
 			}
 		}

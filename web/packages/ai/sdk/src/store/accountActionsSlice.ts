@@ -2,6 +2,12 @@ import type { BackendClient } from "@mote/app-desktop-ipc";
 import type { OverviewSnapshot, PlatformSnapshot } from "../types";
 import type { AIStoreState } from "./aiStoreTypes";
 import { applyPlatformSnapshot, setAccountBusy, type AIGetState, type AISetState } from "./aiStoreHelpers";
+import {
+  createInitialSwitchSession,
+  finalizeSwitchSessionFailure,
+  finalizeSwitchSessionSuccess,
+  isManualSwitchModalTrigger,
+} from "./switchSessionHelpers";
 
 type AccountActionsKeys =
   | "loadOverview"
@@ -166,13 +172,26 @@ function createAccountLifecycleActions(backend: BackendClient, set: AISetState, 
   return {
     switchAccount: (async (opts) => {
       const key = `${opts.platform.trim().toLowerCase()}:${opts.id}`;
+      const showModal = isManualSwitchModalTrigger(opts.trigger);
       setAccountBusy(set, opts.id, true);
-      set({ busySwitchKey: key });
+      set((s) => ({
+        busySwitchKey: key,
+        switchSession: showModal ? createInitialSwitchSession(s, opts) : s.switchSession,
+      }));
       try {
         const res = await backend.call("ai.switchAccount", opts);
+        if (showModal) {
+          set((s) => ({ switchSession: finalizeSwitchSessionSuccess(s.switchSession, res) }));
+        }
         void get().loadPlatform(opts.platform);
         void get().loadOverview();
         return res;
+      } catch (err) {
+        if (showModal) {
+          const msg = err instanceof Error ? err.message : "切号失败";
+          set((s) => ({ switchSession: finalizeSwitchSessionFailure(s.switchSession, msg) }));
+        }
+        throw err;
       } finally {
         setAccountBusy(set, opts.id, false);
         set((s) => (s.busySwitchKey === key ? { busySwitchKey: null } : {}));

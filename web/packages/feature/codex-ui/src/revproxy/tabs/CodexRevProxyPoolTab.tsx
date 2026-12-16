@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { CheckSquare, Search, Square } from "lucide-react";
 import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
 import { maskIdentity, quotaTone } from "@mote/ai-sdk";
-import { formatCompactTokens, type CodexRevProxySnapshot } from "./types";
+import { formatCompactTokens, type CodexRevProxySnapshot } from "../types";
 
 export interface CodexRevProxyPoolTabProps {
   readonly snapshot: CodexRevProxySnapshot;

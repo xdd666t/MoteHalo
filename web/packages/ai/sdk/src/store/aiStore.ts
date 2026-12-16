@@ -3,6 +3,7 @@ import type { BackendClient } from "@mote/app-desktop-ipc";
 import type { AIStoreApi, AIStoreState } from "./aiStoreTypes";
 import { createAccountActionsSlice } from "./accountActionsSlice";
 import { createSettingsAndUiSlice } from "./settingsAndUiSlice";
+import { mergeSwitchProgressEvent } from "./switchSessionHelpers";
 
 export type {
   AIDialogRequest,
@@ -32,6 +33,7 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
     busyCheckinId: null,
     progress: null,
     checkinProgress: null,
+    switchSession: null,
     viewModes: {},
     currentFirstByPlatform: {},
     platformSubTabs: {},
@@ -75,6 +77,13 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
           }, 4000);
         }
         return;
+      }
+      if (ev.kind === "switch_account") {
+        const merged = mergeSwitchProgressEvent(store.getState().switchSession, ev);
+        if (merged) {
+          store.setState({ switchSession: merged });
+          return;
+        }
       }
       if (clearProgressTimer) {
         clearTimeout(clearProgressTimer);

@@ -230,6 +230,10 @@ func (r *SwitchSafety) Execute(ctx context.Context, plug spi.PlatformPlugin, acc
 			return spi.SwitchResult{OperationID: opts.OperationID}, r.saveSwitchOutcome(ctx, acc, opts, spi.SwitchResult{}, err)
 		}
 	}
+	acctLabel := spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(acc.DisplayName, acc.ID))
+	expectRestart := opts.ShouldRestartClient() && !plug.Descriptor().CredentialsOnly && !strings.EqualFold(strings.TrimSpace(opts.Target), "cli")
+	r.beginSwitchProgress(opts.OperationID, plat, acc.ID, acctLabel, opts.Trigger, expectRestart)
+
 	res, err := plug.SwitchAccount(ctx, acc, opts)
 	res.OperationID = opts.OperationID
 	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 18*time.Second)
@@ -241,7 +245,7 @@ func (r *SwitchSafety) Execute(ctx context.Context, plug spi.PlatformPlugin, acc
 		if opts.Trigger == "auto" {
 			confirming(plat)
 		}
-		r.EmitStage(opts.OperationID, 4, 5, res.AccountLabel, "正在核验目标凭据")
+		r.EmitPhase(opts.OperationID, "verify", spi.NonEmptyOr(res.AccountLabel, acctLabel), "正在核验目标凭据与客户端运行稳态")
 		err = r.confirmSwitch(commitCtx, plug, acc, opts, &res)
 	}
 	if err == nil {
@@ -250,15 +254,10 @@ func (r *SwitchSafety) Execute(ctx context.Context, plug spi.PlatformPlugin, acc
 		}
 	}
 	err = r.saveSwitchOutcome(commitCtx, acc, opts, res, err)
-	ev := spi.ProgressEvent{TaskID: opts.OperationID, Kind: "switch_account", Platform: plat, Label: res.AccountLabel, Done: 1, Completed: 1, Total: 1}
 	if err != nil {
 		res.Message = logging.RedactSecrets(err.Error())
-		ev.Status, ev.Failed = "failed", 1
-	} else {
-		ev.Status, ev.Succeeded = "completed", 1
 	}
-	ev.Message, ev.CurrentLabel = res.Message, res.Message
-	r.env.Broadcast("ai.progress", ev)
+	r.finishSwitchProgress(opts.OperationID, plat, acc.ID, spi.NonEmptyOr(res.AccountLabel, acctLabel), opts.Trigger, res.Message, res.RestartWarn, err)
 	return res, err
 }
 

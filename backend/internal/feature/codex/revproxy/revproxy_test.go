@@ -462,3 +462,79 @@ func TestProxyURLPropagatedToConfigYAMLAndPerAccountAuthFiles(t *testing.T) {
 		t.Fatalf("expected acc-direct proxy_url=direct, got %q", got)
 	}
 }
+
+func TestUninstallEngineCleansManagedDirRestoresActiveAndKeepsCustomFile(t *testing.T) {
+	tmp := t.TempDir()
+	restoreCalled := 0
+	mgr := NewManager(Deps{
+		Svc: spi.RuntimeServices{
+			Host:  &fakeHost{dataDir: tmp},
+			Store: newFakePlatformStore(),
+		},
+		RestoreCodexOfficial: func(_ context.Context, _ string, _, _ bool) error {
+			restoreCalled++
+			return nil
+		},
+	})
+
+	// 1. 安装托管引擎并写入配置与活性标记
+	engDir := managedEngineDir(mgr.store.RootDir())
+	if err := os.MkdirAll(engDir, 0o700); err != nil {
+		t.Fatalf("mkdir engine dir failed: %v", err)
+	}
+	binPath := filepath.Join(engDir, managedBinaryName(runtime.GOOS))
+	if err := os.WriteFile(binPath, []byte("managed-bin"), 0o755); err != nil {
+		t.Fatalf("write binary failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(engDir, "meta.json"), []byte(`{"version":"v8.1.28"}`), 0o600); err != nil {
+		t.Fatalf("write meta failed: %v", err)
+	}
+	_, err := mgr.store.MutateConfig(mgr.deps.Svc.Host, func(c *Config) error {
+		c.Port = 18317
+		c.ActiveMode = true
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("mutate config failed: %v", err)
+	}
+
+	info, err := mgr.UninstallEngine(context.Background())
+	if err != nil {
+		t.Fatalf("UninstallEngine failed: %v", err)
+	}
+	if info.Installed || info.Source != "missing" || info.Version != "" {
+		t.Fatalf("expected missing engine after uninstall, got %+v", info)
+	}
+	if _, statErr := os.Stat(engDir); !os.IsNotExist(statErr) {
+		t.Fatalf("expected managed engine dir removed, stat err=%v", statErr)
+	}
+	if restoreCalled != 1 {
+		t.Fatalf("expected RestoreCodexOfficial called once when active, got %d", restoreCalled)
+	}
+	cfgAfter := mgr.store.GetConfig(mgr.deps.Svc.Host)
+	if cfgAfter.ActiveMode || cfgAfter.Port != 18317 {
+		t.Fatalf("expected activeMode=false and port=18317 preserved, got %+v", cfgAfter)
+	}
+
+	// 2. 自定义二进制路径：卸载仅清空配置路径，绝不删除用户硬盘上的外部文件
+	customPath := filepath.Join(tmp, "external-cli-proxy.exe")
+	if err := os.WriteFile(customPath, []byte("user-owned-binary"), 0o755); err != nil {
+		t.Fatalf("write custom binary failed: %v", err)
+	}
+	if _, err := mgr.UpdateConfig(context.Background(), UpdateConfigInput{CustomBinaryPath: &customPath}); err != nil {
+		t.Fatalf("set custom binary failed: %v", err)
+	}
+	infoCustom, err := mgr.UninstallEngine(context.Background())
+	if err != nil {
+		t.Fatalf("UninstallEngine (custom) failed: %v", err)
+	}
+	if infoCustom.Installed || infoCustom.Source != "missing" {
+		t.Fatalf("expected missing after custom uninstall, got %+v", infoCustom)
+	}
+	if mgr.store.GetConfig(mgr.deps.Svc.Host).CustomBinaryPath != "" {
+		t.Fatalf("expected CustomBinaryPath cleared")
+	}
+	if _, err := os.Stat(customPath); err != nil {
+		t.Fatalf("external custom binary must NOT be deleted, err=%v", err)
+	}
+}

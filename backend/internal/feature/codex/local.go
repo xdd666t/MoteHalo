@@ -522,21 +522,17 @@ func (p *Plugin) launchHermesSync(wg *sync.WaitGroup, acc spi.StoredAccount, pl 
 }
 
 func (p *Plugin) restartClientAfterSwitch(ctx context.Context, taskID, label string, foreignFocusHWND uintptr) (bool, []string) {
+	if p.svc.SwitchSafety != nil {
+		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
+			return false, []string{err.Error()}
+		}
+	}
 	p.emitSwitchStage(taskID, 4, label, "正在重启 Codex 客户端")
-	restarted := false
-	var warns []string
 	if lErr := p.LaunchClient(ctx, ""); lErr != nil {
-		warns = append(warns, lErr.Error())
-	} else {
-		restarted = true
+		return false, []string{lErr.Error()}
 	}
-	if restarted && foreignFocusHWND != 0 {
-		go func(h uintptr) {
-			for _, delay := range []time.Duration{350 * time.Millisecond, 900 * time.Millisecond} {
-				time.Sleep(delay)
-				process.RestoreForegroundWindowIfAlive(h)
-			}
-		}(foreignFocusHWND)
+	if foreignFocusHWND != 0 {
+		go func(h uintptr) { time.Sleep(350 * time.Millisecond); process.RestoreForegroundWindowIfAlive(h); time.Sleep(550 * time.Millisecond); process.RestoreForegroundWindowIfAlive(h) }(foreignFocusHWND)
 	}
-	return restarted, warns
+	return true, nil
 }

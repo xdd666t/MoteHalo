@@ -65,10 +65,8 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
   const closeDialog = useAIStore((s) => s.closeDialog);
   const openDialog = useAIStore((s) => s.openDialog);
   const busySwitchKey = useAIStore((s) => s.busySwitchKey);
-  const busyRefreshKey = useAIStore((s) => s.busyRefreshKey);
   const loadPlatform = useAIStore((s) => s.loadPlatform);
   const switchAccount = useAIStore((s) => s.switchAccount);
-  const refreshAccount = useAIStore((s) => s.refreshAccount);
   const deleteAccounts = useAIStore((s) => s.deleteAccounts);
   const updateAccountMeta = useAIStore((s) => s.updateAccountMeta);
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
@@ -107,7 +105,6 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
       );
     case "detail": {
       const groupName = account?.groupId ? snapshot?.groups.find((g) => g.id === account.groupId)?.name : undefined;
-      const acctKey = account ? `${account.platform}:${account.id}` : "";
       return (
         <AccountDetailDialog
           open
@@ -121,25 +118,12 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
           fingerprintProfiles={snapshot?.fingerprintProfiles ?? fpProfiles}
           privacyMode={privacy}
           nowMs={nowMs}
-          busyRefresh={Boolean(acctKey && busyRefreshKey === acctKey)}
           onClose={closeDialog}
           onCopyText={copyText}
           onOpenExternal={openExternal}
           onOpenEdit={() => {
             if (account) openDialog({ kind: "meta", platform: account.platform, accountId: account.id });
           }}
-          onRefreshAccount={
-            account && account.projection.canRefresh
-              ? async () => {
-                  try {
-                    await refreshAccount(account.platform, account.id, true);
-                    showMoteToast("账号状态与配额已刷新");
-                  } catch (err) {
-                    showMoteToast(err instanceof Error ? err.message : "刷新失败");
-                  }
-                }
-              : undefined
-          }
         />
       );
     }
@@ -221,6 +205,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
           busy={busySwitchKey === `${activeDialog.platform}:${activeDialog.accountId}`}
           onClose={closeDialog}
           onExecuteSwitch={async (opts) => {
+            closeDialog();
             try {
               const res = await switchAccount(opts);
               const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
@@ -234,24 +219,9 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
                     onClick: () => openDialog({ kind: "settings", initialTab: "general" }),
                   },
                 });
-              } else {
-                showMoteToast(text);
               }
               return true;
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : "切号失败";
-              if (msg.includes("路径") && msg.includes("AI 中心设置")) {
-                showMoteToast(msg, {
-                  tone: "warning",
-                  duration: 8000,
-                  action: {
-                    label: "去指定路径",
-                    onClick: () => openDialog({ kind: "settings", initialTab: "general" }),
-                  },
-                });
-              } else {
-                showMoteToast(msg);
-              }
+            } catch {
               return false;
             }
           }}

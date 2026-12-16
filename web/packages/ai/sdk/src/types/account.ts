@@ -343,10 +343,44 @@ export interface ProgressTrack {
   readonly status: string;
 }
 
+export interface SwitchProgressStep {
+  readonly key: string;
+  readonly title: string;
+  readonly detail?: string;
+  readonly status: "pending" | "running" | "done" | "skipped" | "warning" | "failed";
+  readonly elapsedMs?: number;
+}
+
+export interface SwitchSessionState {
+  readonly taskId?: string;
+  readonly platform: string;
+  readonly platformLabel: string;
+  readonly accountId: string;
+  readonly accountLabel: string;
+  readonly trigger: string;
+  readonly minimized: boolean;
+  readonly status: "running" | "completed" | "failed";
+  readonly phase?: string;
+  readonly message?: string;
+  readonly detail?: string;
+  readonly warning?: string;
+  readonly error?: string;
+  readonly cooldownMs?: number;
+  readonly startedAtMs: number;
+  readonly finishedAtMs?: number;
+  readonly steps: readonly SwitchProgressStep[];
+  readonly retryOpts: SwitchOptions;
+}
+
 export interface ProgressEvent {
   readonly taskId: string;
   readonly kind: string;
   readonly platform?: string;
+  readonly accountId?: string;
+  readonly trigger?: string;
+  readonly phase?: string;
+  readonly detail?: string;
+  readonly cooldownMs?: number;
   readonly done?: number;
   readonly completed?: number;
   readonly total: number;
@@ -360,6 +394,7 @@ export interface ProgressEvent {
   readonly activeTrack?: string;
   readonly status: "running" | "completed" | "failed" | "cancelled";
   readonly tracks?: readonly ProgressTrack[];
+  readonly steps?: readonly SwitchProgressStep[];
 }
 
 export interface CompactQuotaChip {

@@ -284,6 +284,9 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	restarted := false
 	if wantRestart {
 		if p.svc.SwitchSafety != nil {
+			if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
+				return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
+			}
 			p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, "重启 T3 Code 客户端")
 		}
 		if err := p.LaunchClient(ctx, PlatformID); err != nil {

@@ -84,12 +84,14 @@ type ProxyServices interface {
 	ResolveEffectiveForAccount(platformID, accountID string) ResolvedProxySpec
 }
 
-// SwitchSafetyServices 提供切号前快照保护、历史审计与进度反馈端口。
+// SwitchSafetyServices 提供切号前快照保护、历史审计、阶段进度与类人工冷却端口。
 type SwitchSafetyServices interface {
 	CaptureSnapshot(platformID string, filePaths []string, credSpecs []platform.CredentialSpec) string
 	CaptureSnapshotEx(platformID string, filePaths []string, credSpecs []platform.CredentialSpec, sqliteSpecs []SQLiteKeyBackupSpec) string
 	RecordHistory(ctx context.Context, entry SwitchHistoryEntry)
 	EmitStage(taskID string, step, total int, label, message string)
+	EmitPhase(taskID, phase, label, detail string)
+	WaitSwitchCooldown(ctx context.Context, taskID, label string) error
 }
 
 // EventServices 提供数据刷新广播、时间线归因记录与后台协作端口。

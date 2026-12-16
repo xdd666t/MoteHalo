@@ -417,39 +417,7 @@ func normalizeRefreshStrategy(rs *QuotaRefreshStrategySettings) {
 	}
 }
 
-// ProgressTrack 与 ProgressEvent 描述长耗时批量刷新/切号/导入进度。
-type ProgressTrack struct {
-	Key          string `json:"key,omitempty"`
-	Platform     string `json:"platform,omitempty"`
-	Done         int    `json:"done"`
-	Completed    int    `json:"completed"`
-	Total        int    `json:"total"`
-	Succeeded    int    `json:"succeeded"`
-	Failed       int    `json:"failed"`
-	CurrentKey   string `json:"currentKey,omitempty"`
-	CurrentLabel string `json:"currentLabel,omitempty"`
-	Label        string `json:"label,omitempty"`
-	Status       string `json:"status"`
-}
-
-type ProgressEvent struct {
-	TaskID       string          `json:"taskId"`
-	Kind         string          `json:"kind"` // refresh_all | batch_refresh | switch_account | import | import_refresh | batch_checkin
-	Platform     string          `json:"platform,omitempty"`
-	Done         int             `json:"done"`
-	Completed    int             `json:"completed"`
-	Total        int             `json:"total"`
-	Succeeded    int             `json:"succeeded"`
-	Already      int             `json:"already,omitempty"` // 批量签到：今日已签且未重复请求的账号数（不计入 Succeeded / Failed）
-	Failed       int             `json:"failed"`
-	CurrentKey   string          `json:"currentKey,omitempty"`
-	CurrentLabel string          `json:"currentLabel,omitempty"`
-	ActiveTrack  string          `json:"activeTrack,omitempty"`
-	Label        string          `json:"label,omitempty"`
-	Message      string          `json:"message,omitempty"`
-	Status       string          `json:"status"` // running | completed | failed
-	Tracks       []ProgressTrack `json:"tracks,omitempty"`
-}
+// ProgressTrack、SwitchProgressStep 与 ProgressEvent 定义位于 types_progress.go。
 
 // WakeupTask 与 WakeupHistoryEntry 描述定时/重置后唤醒任务。
 type WakeupTask struct {

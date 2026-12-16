@@ -8,6 +8,7 @@ import {
   getAllAIPlatformPlugins,
   resolvePlatformQuickView,
   useAIStore,
+  useAIStoreApi,
   useForegroundActiveRefresh,
   useOverviewSnapshot,
 } from "@mote/ai-sdk";
@@ -27,6 +28,7 @@ const EMPTY_SELECTED_KEYS = new Set<string>();
 const AIOverviewPageContent: React.FC = () => {
   const env = useAppEnvironment();
   const nav = useOptionalMoteNavigation();
+  const aiStoreApi = useAIStoreApi();
   const overview = useOverviewSnapshot();
   const loadingOverview = useAIStore((s) => s.loadingOverview);
   const platformsMap = useAIStore((s) => s.platforms);
@@ -118,9 +120,13 @@ const AIOverviewPageContent: React.FC = () => {
         platform,
         id,
       });
-      showMoteToast(res.message || `已切换至 ${res.accountLabel}`);
+      if (aiStoreApi.getState().switchSession?.minimized) {
+        showMoteToast(res.message || `已切换至 ${res.accountLabel}`);
+      }
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "切号失败");
+      if (aiStoreApi.getState().switchSession?.minimized) {
+        showMoteToast(err instanceof Error ? err.message : "切号失败");
+      }
     }
   };
 

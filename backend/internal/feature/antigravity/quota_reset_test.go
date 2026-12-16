@@ -140,41 +140,57 @@ func TestAntigravityReconcileInstanceWriteback(t *testing.T) {
 
 type agRecordingLauncher struct {
 	hostenv.NoopClientLauncher
-	lastExe  string
-	lastArgs []string
+	runningImgs map[string]bool
+	stoppedImgs [][]string
+	launched    []string
+	lastExe     string
+	lastArgs    []string
+}
+
+func (l *agRecordingLauncher) IsAnyImageRunning(imgs []string) bool {
+	for _, img := range imgs {
+		if l.runningImgs[img] {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *agRecordingLauncher) StopProcessTree(_ context.Context, imgs []string, _ []string, _ time.Duration) error {
+	l.stoppedImgs = append(l.stoppedImgs, append([]string(nil), imgs...))
+	for _, img := range imgs {
+		delete(l.runningImgs, img)
+	}
+	return nil
 }
 
 func (l *agRecordingLauncher) LaunchDetachedWithEnv(exe string, args []string, _ []string, _ string) (int, error) {
 	l.lastExe = exe
+	l.launched = append(l.launched, exe)
 	l.lastArgs = append([]string(nil), args...)
 	return 4242, nil
 }
 
-func TestAntigravityLaunchInjectsPowertoolsDebugPortWhenActive(t *testing.T) {
+func TestAntigravityPureLaunchAndSymmetricSyncIDERestore(t *testing.T) {
 	p, rt, root := newTestAntigravityPlugin(t)
-	rec := &agRecordingLauncher{}
+	rec := &agRecordingLauncher{runningImgs: map[string]bool{}}
 	p.svc.Host.(*hostenv.Env).ProcLauncher = rec
 
-	fakeExe := filepath.Join(root, "Antigravity.exe")
-	if err := os.WriteFile(fakeExe, []byte("stub"), 0o600); err != nil {
-		t.Fatal(err)
+	fakeDesk := filepath.Join(root, "Antigravity.exe")
+	fakeIDE := filepath.Join(root, "Antigravity IDE.exe")
+	for _, fp := range []string{fakeDesk, fakeIDE} {
+		if err := os.WriteFile(fp, []byte("stub"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ctx := context.Background()
 	gs := rt.Repo.GetGlobalSettings(ctx)
-	gs.CustomClientPaths = map[string]string{PlatformID: fakeExe}
+	gs.CustomClientPaths = map[string]string{PlatformID: fakeDesk, "antigravity_ide": fakeIDE}
 	if err := rt.Repo.SaveGlobalSettings(ctx, gs); err != nil {
 		t.Fatal(err)
 	}
 
-	// 1. 未安装 agy-powertools 时不注入调试参数
-	if err := p.LaunchClient(ctx, "desktop"); err != nil {
-		t.Fatalf("LaunchClient without powertools: %v", err)
-	}
-	if len(rec.lastArgs) != 0 {
-		t.Fatalf("expected no debug args without powertools, got %v", rec.lastArgs)
-	}
-
-	// 2. 安装 agy-powertools 且默认启用时，冷启动/重启均自动补齐 --remote-debugging-port=0
+	// 1. 即使存在 agy-powertools 插件目录，也不自动注入 --remote-debugging-port=0，保持纯净启动
 	pluginDir := filepath.Join(root, ".gemini", "config", "plugins", "agy-powertools")
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -183,18 +199,25 @@ func TestAntigravityLaunchInjectsPowertoolsDebugPortWhenActive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := p.LaunchClient(ctx, "desktop"); err != nil {
-		t.Fatalf("LaunchClient with powertools: %v", err)
+		t.Fatalf("LaunchClient pure: %v", err)
 	}
-	if len(rec.lastArgs) != 1 || rec.lastArgs[0] != "--remote-debugging-port=0" {
-		t.Fatalf("expected [--remote-debugging-port=0], got %v", rec.lastArgs)
+	if len(rec.lastArgs) != 0 {
+		t.Fatalf("expected pure launch with zero args, got %v", rec.lastArgs)
 	}
 
-	// 2b. 通过 SwitchAccount 冷启动重启 Antigravity（且原进程未运行时），同样应自动注入 --remote-debugging-port=0
-	rec.lastArgs = nil
+	// 2. 显式捕获的回环调试端口参数仍应保留
+	if err := p.launchClientWithArgs(ctx, "desktop", []string{"--remote-debugging-port=9222"}); err != nil {
+		t.Fatalf("launchClientWithArgs preserved: %v", err)
+	}
+	if len(rec.lastArgs) != 1 || rec.lastArgs[0] != "--remote-debugging-port=9222" {
+		t.Fatalf("expected preserved port 9222, got %v", rec.lastArgs)
+	}
+
+	// 3. syncIde=true 对称恢复：若切前 Desktop 与 IDE 均在运行，则双端停启并双端恢复
 	swAcc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
 		ID:       "ag_pt_sw",
 		Platform: PlatformID,
-		Identity: "powertools@gmail.com",
+		Identity: "pure@gmail.com",
 		CredentialsSealed: p.sealCredentials(Credentials{
 			AccessToken:  "ya29.fresh",
 			RefreshToken: "1//rt_fresh",
@@ -204,54 +227,30 @@ func TestAntigravityLaunchInjectsPowertoolsDebugPortWhenActive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rec.launched = nil
+	rec.stoppedImgs = nil
+	rec.lastArgs = nil
+	rec.runningImgs = map[string]bool{"Antigravity.exe": true, "Antigravity IDE.exe": true}
+
 	swRes, err := p.SwitchAccount(ctx, swAcc, spi.SwitchOptions{Target: "desktop"})
 	if err != nil {
-		t.Fatalf("SwitchAccount with powertools: %v", err)
+		t.Fatalf("SwitchAccount symmetric both: %v", err)
 	}
-	if !swRes.Restarted || len(rec.lastArgs) != 1 || rec.lastArgs[0] != "--remote-debugging-port=0" {
-		t.Fatalf("expected SwitchAccount to restart with [--remote-debugging-port=0], got restarted=%v args=%v warn=%q", swRes.Restarted, rec.lastArgs, swRes.RestartWarn)
-	}
-
-	// 3. 若已捕获到合法调试端口，保持原参数不重复追加
-	if err := p.launchClientWithArgs(ctx, "desktop", []string{"--remote-debugging-port=9222"}); err != nil {
-		t.Fatalf("launchClientWithArgs preserved: %v", err)
-	}
-	if len(rec.lastArgs) != 1 || rec.lastArgs[0] != "--remote-debugging-port=9222" {
-		t.Fatalf("expected preserved port 9222 without duplicate, got %v", rec.lastArgs)
-	}
-
-	// 4. ide / cli 目标不受影响
-	if got := p.resolveLaunchDebugArgs("ide", nil); len(got) != 0 {
-		t.Fatalf("expected ide target not to inject powertools arg, got %v", got)
-	}
-
-	// 5. 在 plugin_data/agy-powertools/settings.json 禁用时不注入
-	settingsPath := filepath.Join(root, ".gemini", "antigravity", "plugin_data", "agy-powertools", "settings.json")
-	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(settingsPath, []byte(`{"enabled":false}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := p.LaunchClient(ctx, "desktop"); err != nil {
-		t.Fatalf("LaunchClient with disabled settings: %v", err)
+	if !swRes.Restarted || len(rec.launched) != 2 || rec.launched[0] != fakeDesk || rec.launched[1] != fakeIDE {
+		t.Fatalf("expected both desktop and IDE relaunched symmetrically, got restarted=%v launched=%v", swRes.Restarted, rec.launched)
 	}
 	if len(rec.lastArgs) != 0 {
-		t.Fatalf("expected no debug args when powertools settings disabled, got %v", rec.lastArgs)
+		t.Fatalf("expected zero extra args on pure SwitchAccount restart, got %v", rec.lastArgs)
 	}
 
-	// 6. 重新启用 settings.json 但在 config.json 中禁用插件时不注入
-	if err := os.WriteFile(settingsPath, []byte(`{"enabled":true}`), 0o600); err != nil {
-		t.Fatal(err)
+	// 4. syncIde=true 且仅 Desktop 运行时，仅停启 Desktop、不顺手拉起 IDE
+	rec.launched = nil
+	rec.stoppedImgs = nil
+	rec.runningImgs = map[string]bool{"Antigravity.exe": true}
+	if _, err = p.SwitchAccount(ctx, swAcc, spi.SwitchOptions{Target: "desktop"}); err != nil {
+		t.Fatalf("SwitchAccount desktop only: %v", err)
 	}
-	configPath := filepath.Join(root, ".gemini", "config", "config.json")
-	if err := os.WriteFile(configPath, []byte(`{"plugins":{"agy-powertools":{"enabled":false}}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := p.LaunchClient(ctx, "desktop"); err != nil {
-		t.Fatalf("LaunchClient with disabled config.json: %v", err)
-	}
-	if len(rec.lastArgs) != 0 {
-		t.Fatalf("expected no debug args when config.json disables powertools, got %v", rec.lastArgs)
+	if len(rec.launched) != 1 || rec.launched[0] != fakeDesk {
+		t.Fatalf("expected only desktop relaunched, got %v", rec.launched)
 	}
 }

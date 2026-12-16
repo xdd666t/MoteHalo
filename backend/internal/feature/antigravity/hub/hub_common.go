@@ -65,6 +65,29 @@ func SplitHubCmdlineArgs(cmdline string) []string {
 	return tokens[1:]
 }
 
+// IsMainAppDataLanguageServerArgs 判断命令行是否属于主客户端（非多开隔离）的 antigravity language_server。
+func IsMainAppDataLanguageServerArgs(cmdline string) bool {
+	norm := strings.ToLower(strings.ReplaceAll(cmdline, `\`, "/"))
+	if strings.Contains(norm, "/ai_instances/") {
+		return false
+	}
+	args := SplitHubCmdlineArgs(cmdline)
+	var dataDirs []string
+	for i := 0; i < len(args); i++ {
+		arg := strings.TrimSpace(args[i])
+		switch {
+		case arg == "--app_data_dir":
+			if i+1 < len(args) {
+				dataDirs = append(dataDirs, strings.TrimSpace(args[i+1]))
+				i++
+			}
+		case strings.HasPrefix(arg, "--app_data_dir="):
+			dataDirs = append(dataDirs, strings.TrimSpace(strings.TrimPrefix(arg, "--app_data_dir=")))
+		}
+	}
+	return len(dataDirs) == 1 && strings.EqualFold(dataDirs[0], "antigravity")
+}
+
 func AppBundleOwnerFromPath(rawPath string) string {
 	norm := strings.ToLower(filepath.ToSlash(strings.TrimSpace(rawPath)))
 	switch {

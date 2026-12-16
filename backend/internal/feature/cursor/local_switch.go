@@ -371,6 +371,9 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	restarted := false
 	if restart {
+		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
+			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
+		}
 		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 Cursor")
 		if err := p.LaunchClient(ctx, ""); err != nil {
 			warnParts = append(warnParts, err.Error())

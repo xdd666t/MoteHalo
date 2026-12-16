@@ -170,9 +170,9 @@ func workbuddyMacAppPathFilters(partition string) []string {
 
 func (p *Plugin) StopClient(ctx context.Context, target string) error {
 	if strings.TrimSpace(target) != "" {
-		return p.svc.Host.Launcher().StopProcessTree(ctx, specForPartition(target).ExeNames, workbuddyMacAppPathFilters(target), 6*time.Second)
+		return p.svc.Host.Launcher().StopProcessTree(ctx, specForPartition(target).ExeNames, workbuddyMacAppPathFilters(target), 14*time.Second)
 	}
-	return p.svc.Host.Launcher().StopProcessTree(ctx, []string{"WorkBuddy.exe", "WorkBuddy-app.exe", "WorkBuddyAI.exe", "WorkBuddyAI-app.exe"}, workbuddyMacAppPathFilters(""), 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, []string{"WorkBuddy.exe", "WorkBuddy-app.exe", "WorkBuddyAI.exe", "WorkBuddyAI-app.exe"}, workbuddyMacAppPathFilters(""), 14*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {

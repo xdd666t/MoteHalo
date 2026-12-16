@@ -88,6 +88,9 @@ type SwitchSafety struct {
 	pendingMu sync.Mutex
 	pending   map[string]chan struct{}
 	pendingWG sync.WaitGroup
+
+	runsMu sync.Mutex
+	runs   map[string]*switchProgressRun
 }
 
 var _ spi.SwitchSafetyServices = (*SwitchSafety)(nil)
@@ -97,6 +100,7 @@ func NewSwitchSafety(repo *store.Repository, env *hostenv.Env) *SwitchSafety {
 		repo:    repo,
 		env:     env,
 		pending: make(map[string]chan struct{}),
+		runs:    make(map[string]*switchProgressRun),
 	}
 }
 
@@ -554,13 +558,4 @@ func (s *SwitchSafety) restoreSnapshotSQLiteKeys(items []switchSnapshotSQLiteKey
 	return nil
 }
 
-func (s *SwitchSafety) EmitStage(taskID string, step, total int, label, message string) {
-	if s == nil || s.env == nil {
-		return
-	}
-	curLabel := spi.NonEmptyOr(message, label)
-	s.env.Broadcast("ai.progress", spi.ProgressEvent{
-		TaskID: taskID, Kind: "switch_account", Label: label, CurrentLabel: curLabel,
-		Done: step, Completed: step, Total: total, Message: message, Status: "running",
-	})
-}
+// EmitStage / EmitPhase / WaitSwitchCooldown 实现位于 switch_progress.go。

@@ -68,6 +68,9 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	restarted := false
 	if restart {
+		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
+			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
+		}
 		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 "+spec.DisplayName)
 		if rErr := p.launchSwitchTarget(ctx, spec, ch, opts.Target); rErr != nil {
 			warnParts = append(warnParts, rErr.Error())

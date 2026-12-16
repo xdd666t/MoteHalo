@@ -186,7 +186,7 @@ var (
 )
 
 func (p *Plugin) StopClient(ctx context.Context, _ string) error {
-	return p.svc.Host.Launcher().StopProcessTree(ctx, kiroProcessImages, kiroMacAppFilters, 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, kiroProcessImages, kiroMacAppFilters, 14*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {

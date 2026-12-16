@@ -188,6 +188,55 @@ func LaunchCommandInTerminalWithRemoveEnv(workDir string, command string, extraE
 	return launchCommandInTerminalPlatform(strings.TrimSpace(workDir), strings.TrimSpace(command), extraEnv, removeEnv)
 }
 
+// DefaultGracefulStopTimeout 为桌面客户端优雅退启的默认总预算（优雅宽限最长 11s + 自底向上兜底 3s）。
+const DefaultGracefulStopTimeout = 14 * time.Second
+
+// StopProgress 描述优雅停机过程中的实时状态，供上层进度弹窗与异常标记修复消费。
+type StopProgress struct {
+	Phase             string // graceful_wait | force_fallback | done
+	RemainingTotal    int
+	RemainingRoots    int
+	RemainingChildren int
+	Elapsed           time.Duration
+	UsedForceFallback bool
+}
+
+// StopProgressFunc 是停机阶段实时回调签名。
+type StopProgressFunc func(StopProgress)
+
+type stopProgressCtxKey struct{}
+
+// WithStopProgressCallback 向 ctx 附加停机过程进度回调。
+func WithStopProgressCallback(ctx context.Context, fn StopProgressFunc) context.Context {
+	if ctx == nil || fn == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, stopProgressCtxKey{}, fn)
+}
+
+func reportStopProgress(ctx context.Context, ev StopProgress) {
+	if ctx == nil {
+		return
+	}
+	if fn, ok := ctx.Value(stopProgressCtxKey{}).(StopProgressFunc); ok && fn != nil {
+		fn(ev)
+	}
+}
+
+func computeGracefulStopWindow(timeout time.Duration) time.Duration {
+	if timeout <= 0 {
+		return 11 * time.Second
+	}
+	grace := (timeout * 3) / 4
+	if grace > 11*time.Second {
+		grace = 11 * time.Second
+	}
+	if grace < 400*time.Millisecond {
+		grace = min(timeout, 400*time.Millisecond)
+	}
+	return grace
+}
+
 // GracefulStopByImageNames 按进程映像名优雅整树关闭桌面客户端并确认 0 残留。
 func GracefulStopByImageNames(ctx context.Context, imageNames []string, timeout time.Duration) error {
 	return StopProcessTreeByImageNames(ctx, imageNames, nil, timeout)
@@ -199,7 +248,7 @@ func StopProcessTreeByImageNames(ctx context.Context, imageNames []string, pathS
 		return nil
 	}
 	if timeout <= 0 {
-		timeout = 8 * time.Second
+		timeout = DefaultGracefulStopTimeout
 	}
 	return stopProcessTreePlatform(ctx, imageNames, pathSubstrings, timeout)
 }

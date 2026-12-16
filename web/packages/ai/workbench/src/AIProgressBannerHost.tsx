@@ -1,17 +1,107 @@
 import React from "react";
-import { useAIStore } from "@mote/ai-sdk";
+import { AlertCircle, CheckCircle2, Loader2, Maximize2, X } from "lucide-react";
+import { maskIdentity, useAIStore, type SwitchSessionState } from "@mote/ai-sdk";
 import { ProgressBanner } from "./components/ProgressBanner";
+
+const MinimizedSwitchPill: React.FC<{
+  readonly session: SwitchSessionState;
+  readonly privacyMode: boolean;
+  readonly onRestore: () => void;
+  readonly onDismiss: () => void;
+}> = ({ session, privacyMode, onRestore, onDismiss }) => {
+  const running = session.status === "running";
+  const failed = session.status === "failed";
+  const color = failed ? "var(--mote-danger)" : running ? "var(--mote-accent)" : "var(--mote-success)";
+  const bg = failed ? "var(--mote-danger-soft)" : running ? "var(--mote-accent-soft)" : "var(--mote-success-soft)";
+  const label = maskIdentity(session.accountLabel, privacyMode);
+
+  return (
+    <div
+      data-testid="aihub-switch-minimized-pill"
+      role="status"
+      aria-live="polite"
+      className="mote-animate-panel pointer-events-auto flex w-[332px] max-w-[calc(100vw-32px)] items-center justify-between gap-2 rounded-[14px] px-3 py-2.5 backdrop-blur-md"
+      style={{
+        backgroundColor: "var(--mote-surface)",
+        border: "1px solid var(--mote-border-strong)",
+        boxShadow: "var(--mote-shadow-float)",
+      }}
+    >
+      <button
+        type="button"
+        onClick={onRestore}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+      >
+        <span
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
+          style={{ backgroundColor: bg, color }}
+        >
+          {running ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : failed ? (
+            <AlertCircle size={14} />
+          ) : (
+            <CheckCircle2 size={14} />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            {running ? "正在切号" : failed ? "切号失败" : "切号完成"} · {label}
+          </span>
+          <span className="block truncate text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+            {session.detail || session.message || "点击查看详情"}
+          </span>
+        </span>
+      </button>
+
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          aria-label="展开切号进度弹窗"
+          title="展开详情"
+          onClick={onRestore}
+          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
+          style={{ color: "var(--mote-text-secondary)" }}
+        >
+          <Maximize2 size={12} />
+        </button>
+        {!running && (
+          <button
+            type="button"
+            aria-label="关闭切号提示"
+            onClick={onDismiss}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
+            style={{ color: "var(--mote-text-tertiary)" }}
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export const AIProgressBannerHost: React.FC = () => {
   const progress = useAIStore((s) => s.progress);
   const checkinProgress = useAIStore((s) => s.checkinProgress);
+  const switchSession = useAIStore((s) => s.switchSession);
   const clearCheckinProgress = useAIStore((s) => s.clearCheckinProgress);
+  const restoreSwitchSession = useAIStore((s) => s.restoreSwitchSession);
+  const dismissSwitchSession = useAIStore((s) => s.dismissSwitchSession);
   const privacyMode = useAIStore((s) => s.overview?.globalSettings.privacyMode ?? false);
   const clearProgress = useAIStore((s) => s.clearProgress);
   const cancelTask = useAIStore((s) => s.cancelTask);
 
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+      {switchSession && switchSession.minimized && (
+        <MinimizedSwitchPill
+          session={switchSession}
+          privacyMode={privacyMode}
+          onRestore={restoreSwitchSession}
+          onDismiss={dismissSwitchSession}
+        />
+      )}
       {/* 签到浮层固定在刷新浮层上方：两条通道独立，互不挤占 */}
       <ProgressBanner progress={checkinProgress} privacyMode={privacyMode} onDismiss={clearCheckinProgress} />
       <ProgressBanner

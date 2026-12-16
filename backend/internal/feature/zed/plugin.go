@@ -132,7 +132,7 @@ var (
 )
 
 func (p *Plugin) StopClient(ctx context.Context, _ string) error {
-	return p.svc.Host.Launcher().StopProcessTree(ctx, zedProcessImages, zedMacAppFilters, 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, zedProcessImages, zedMacAppFilters, 14*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {

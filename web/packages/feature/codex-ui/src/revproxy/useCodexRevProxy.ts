@@ -55,6 +55,7 @@ export interface CodexRevProxyController {
   readonly updateConfig: (patch: RevProxyConfigPatch) => Promise<void>;
   readonly checkEngine: () => Promise<CodexRevProxyEngineInfo | null>;
   readonly downloadEngine: () => Promise<CodexRevProxyEngineInfo | null>;
+  readonly uninstallEngine: () => Promise<CodexRevProxyEngineInfo | null>;
   readonly copyEndpoint: () => Promise<void>;
   readonly copyApiKey: () => Promise<void>;
   readonly queryLogs: (params: RevProxyLogQuery) => Promise<CodexRevProxyLogsPage>;
@@ -128,6 +129,13 @@ function buildRevProxyActions(
         const info = await backend.call("codex.revproxyDownloadEngine", {});
         await refresh();
         showMoteToast(`CLIProxyAPI ${info.version ?? ""} 已就绪`);
+        return info;
+      }),
+    uninstallEngine: () =>
+      runAction("uninstallEngine", async () => {
+        const info = await backend.call("codex.revproxyUninstallEngine", {});
+        await refresh();
+        showMoteToast("已卸载 CLIProxyAPI 反代引擎");
         return info;
       }),
     copyEndpoint: async () => {

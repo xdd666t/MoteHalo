@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Copy, Download, KeyRound, Loader2, RefreshCw, RotateCcw, Server, Terminal } from "lucide-react";
-import { MoteBadge, MoteButton, MoteInput, MoteProgressBar, MoteSwitch, showMoteToast } from "@mote/core-design-system";
-import type { RevProxyConfigPatch } from "./useCodexRevProxy";
-import type { CodexRevProxySnapshot } from "./types";
+import { Copy, Download, KeyRound, Loader2, RefreshCw, RotateCcw, Server, Terminal, Trash2 } from "lucide-react";
+import { MoteBadge, MoteButton, MoteDialogFrame, MoteInput, MoteProgressBar, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import type { RevProxyConfigPatch } from "../useCodexRevProxy";
+import type { CodexRevProxyEngineInfo, CodexRevProxySnapshot } from "../types";
 
 export interface CodexRevProxySettingsTabProps {
   readonly snapshot: CodexRevProxySnapshot;
@@ -10,9 +10,84 @@ export interface CodexRevProxySettingsTabProps {
   readonly onUpdateConfig: (patch: RevProxyConfigPatch) => Promise<void>;
   readonly onCheckEngine: () => Promise<unknown>;
   readonly onDownloadEngine: () => Promise<unknown>;
+  readonly onUninstallEngine: () => Promise<unknown>;
   readonly onCopyEndpoint: () => Promise<void>;
   readonly onCopyApiKey: () => Promise<void>;
 }
+
+const UninstallEngineConfirmModal: React.FC<{
+  readonly open: boolean;
+  readonly runningOrActive: boolean;
+  readonly engine: CodexRevProxyEngineInfo;
+  readonly busy: boolean;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}> = ({ open, runningOrActive, engine, busy, onCancel, onConfirm }) => {
+  const isCustom = engine.source === "custom";
+  return (
+    <MoteDialogFrame
+      open={open}
+      onClose={busy ? () => {} : onCancel}
+      tier="confirm"
+      size="sm"
+      maxWidth="440px"
+      testId="codex-revproxy-uninstall-modal"
+      title="确认卸载反代引擎"
+      subtitle={isCustom ? "解除自定义本地引擎路径绑定" : "移除本机托管的 CLIProxyAPI 二进制文件"}
+      icon={
+        <span
+          className="flex h-8 w-8 items-center justify-center rounded-[10px]"
+          style={{
+            backgroundColor: "color-mix(in srgb, var(--mote-danger) 14%, transparent)",
+            color: "var(--mote-danger)",
+          }}
+        >
+          <Trash2 size={17} />
+        </span>
+      }
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <MoteButton size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
+            取消
+          </MoteButton>
+          <MoteButton
+            size="sm"
+            variant="danger"
+            data-testid="codex-revproxy-uninstall-confirm"
+            disabled={busy}
+            icon={busy ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+            onClick={onConfirm}
+          >
+            {busy ? "卸载中..." : "确认卸载"}
+          </MoteButton>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-2.5 text-xs leading-relaxed" style={{ color: "var(--mote-text-secondary)" }}>
+        {runningOrActive && (
+          <div
+            className="rounded-[10px] px-3 py-2"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))",
+              border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
+              color: "var(--mote-danger)",
+            }}
+          >
+            当前反代正在运行或接管本机 Codex，卸载前将自动停止反代并恢复官方直连配置。
+          </div>
+        )}
+        <p>
+          {isCustom
+            ? "卸载将清空当前自定义的本地可执行文件路径（不会删除你硬盘上的外部文件），并同步清理托管引擎目录（如有）。"
+            : "卸载将删除本机托管的 CLIProxyAPI 引擎目录与版本元数据，之后可随时再次一键下载。"}
+        </p>
+        <p className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          你的监听端口、白名单号池与历史请求日志均会保留。
+        </p>
+      </div>
+    </MoteDialogFrame>
+  );
+};
 
 export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> = ({
   snapshot,
@@ -20,14 +95,16 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   onUpdateConfig,
   onCheckEngine,
   onDownloadEngine,
+  onUninstallEngine,
   onCopyEndpoint,
   onCopyApiKey,
 }) => {
   const { config, engine } = snapshot;
   const processLogs = Array.isArray(snapshot.recentProcessLogs) ? snapshot.recentProcessLogs : [];
-  // @ephemeral-state: 表单草稿输入，提交后即持久化至后端
+  // @ephemeral-state: 表单草稿输入与卸载二次确认弹窗开关，禁止持久化
   const [portText, setPortText] = useState(String(config.port));
   const [binaryDraft, setBinaryDraft] = useState(config.customBinaryPath ?? "");
+  const [confirmUninstallOpen, setConfirmUninstallOpen] = useState(false);
 
   useEffect(() => {
     setPortText(String(config.port));
@@ -47,6 +124,13 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
     const snippet = `OPENAI_BASE_URL=${snapshot.baseUrl}`;
     void navigator.clipboard?.writeText(snippet).catch(() => {});
     showMoteToast("已复制环境变量片段（API Key 请点右侧复制按钮）");
+  };
+
+  const handleConfirmUninstall = async () => {
+    const res = await onUninstallEngine();
+    if (res) {
+      setConfirmUninstallOpen(false);
+    }
   };
 
   return (
@@ -265,6 +349,24 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           >
             检查更新
           </MoteButton>
+          {engine.installed && (
+            <MoteButton
+              size="sm"
+              variant="danger"
+              data-testid="codex-revproxy-uninstall-engine"
+              icon={
+                busyAction === "uninstallEngine" ? (
+                  <Loader2 size={12} className="animate-spin" />
+                ) : (
+                  <Trash2 size={12} />
+                )
+              }
+              disabled={engine.downloading || busyAction !== null}
+              onClick={() => setConfirmUninstallOpen(true)}
+            >
+              卸载引擎
+            </MoteButton>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -307,6 +409,15 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           </div>
         </div>
       </div>
+
+      <UninstallEngineConfirmModal
+        open={confirmUninstallOpen}
+        runningOrActive={snapshot.running || snapshot.activeMode}
+        engine={engine}
+        busy={busyAction === "uninstallEngine"}
+        onCancel={() => setConfirmUninstallOpen(false)}
+        onConfirm={() => void handleConfirmUninstall()}
+      />
     </div>
   );
 };

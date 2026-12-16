@@ -51,6 +51,13 @@ func LaunchDetached(exe string, args []string, workDir string, customEnv []strin
 	if !hasUserDataDirArg(args) {
 		shortcutPath = findDesktopShortcutForExe(cleanExe)
 	}
+	// 常规单实例纯净启动且存在开始菜单/任务栏快捷方式时，委托 explorer.exe 执行 .lnk，
+	// 使新启动客户端的父进程自然归属 explorer.exe 并完整保留快捷方式图标分组与工作目录。
+	if shortcutPath != "" && len(args) == 0 && len(customEnv) == 0 && strings.TrimSpace(workDir) == "" {
+		if launchViaExplorerShortcut(shortcutPath) == nil {
+			return 0, true, nil
+		}
+	}
 
 	cmdLine := windows.ComposeCommandLine(append([]string{cleanExe}, args...))
 	appPtr, err := windows.UTF16PtrFromString(cleanExe)
@@ -101,6 +108,41 @@ func LaunchDetached(exe string, args []string, workDir string, customEnv []strin
 	_ = windows.CloseHandle(pi.Thread)
 	_ = windows.CloseHandle(pi.Process)
 	return int(pi.ProcessId), true, nil
+}
+
+func launchViaExplorerShortcut(shortcutPath string) error {
+	clean := strings.TrimSpace(shortcutPath)
+	if clean == "" {
+		return fmt.Errorf("快捷方式路径为空")
+	}
+	winDir := strings.TrimSpace(os.Getenv("SystemRoot"))
+	if winDir == "" {
+		winDir = `C:\Windows`
+	}
+	explorerExe := filepath.Join(winDir, "explorer.exe")
+	if st, err := os.Stat(explorerExe); err != nil || st.IsDir() {
+		return fmt.Errorf("未找到 explorer.exe")
+	}
+	appPtr, err := windows.UTF16PtrFromString(explorerExe)
+	if err != nil {
+		return err
+	}
+	cmdLine := windows.ComposeCommandLine([]string{explorerExe, clean})
+	cmdPtr, err := windows.UTF16PtrFromString(cmdLine)
+	if err != nil {
+		return err
+	}
+	var si windows.StartupInfo
+	si.Cb = uint32(unsafe.Sizeof(si))
+	si.Flags = windows.STARTF_USESHOWWINDOW
+	si.ShowWindow = windows.SW_SHOWNORMAL
+	var pi windows.ProcessInformation
+	if err = windows.CreateProcess(appPtr, cmdPtr, nil, nil, false, winCreateNewProcGroup, nil, nil, &si, &pi); err != nil {
+		return err
+	}
+	_ = windows.CloseHandle(pi.Thread)
+	_ = windows.CloseHandle(pi.Process)
+	return nil
 }
 
 func hasUserDataDirArg(args []string) bool {

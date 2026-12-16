@@ -94,7 +94,7 @@ func findDarwinBundlePIDs(appBundle string) []uint32 {
 	return out
 }
 
-func gracefulQuitUnixPlatform(ctx context.Context, want map[string]struct{}, filters []string, collectTargets func() []uint32) bool {
+func gracefulQuitUnixPlatform(ctx context.Context, want map[string]struct{}, filters []string, graceWindow time.Duration, startedAt time.Time, collectTargets func() ([]uint32, []uint32)) bool {
 	entries := snapshotUnixProcesses()
 	seenBundles := make(map[string]struct{})
 	for _, e := range entries {
@@ -123,18 +123,24 @@ func gracefulQuitUnixPlatform(ctx context.Context, want map[string]struct{}, fil
 	if len(seenBundles) == 0 {
 		return false
 	}
-	deadline := time.Now().Add(2500 * time.Millisecond)
+	deadline := time.Now().Add(graceWindow)
 	for time.Now().Before(deadline) {
-		if len(collectTargets()) == 0 {
+		roots, all := collectTargets()
+		if len(all) == 0 {
 			return true
 		}
+		reportStopProgress(ctx, StopProgress{
+			Phase: "graceful_wait", RemainingTotal: len(all), RemainingRoots: len(roots),
+			RemainingChildren: max(0, len(all)-len(roots)), Elapsed: time.Since(startedAt),
+		})
 		select {
 		case <-ctx.Done():
 			return false
-		case <-time.After(150 * time.Millisecond):
+		case <-time.After(220 * time.Millisecond):
 		}
 	}
-	return len(collectTargets()) == 0
+	_, rem := collectTargets()
+	return len(rem) == 0
 }
 
 func snapshotUnixProcesses() []unixparse.Entry {
@@ -175,14 +181,27 @@ func resolveDarwinBundleBinary(appBundle string) string {
 	return ""
 }
 
+func hasIsolatedDataDirArg(args []string) bool {
+	for _, a := range args {
+		low := strings.ToLower(strings.TrimSpace(a))
+		if low == "--user-data-dir" || strings.HasPrefix(low, "--user-data-dir=") || low == "--data-dir" || strings.HasPrefix(low, "--data-dir=") {
+			return true
+		}
+	}
+	return false
+}
+
 func resolveLaunchCommandPlatform(opts LaunchDetachedOptions) (string, []string) {
 	exe := strings.TrimSpace(opts.Executable)
 	if !strings.HasSuffix(strings.ToLower(exe), ".app") {
 		return exe, opts.Args
 	}
-	// 无自定义环境变量与工作目录时优先使用 macOS 原生 `open -n -a`，兼容 LaunchServices 与 Dock
+	// 无自定义环境变量与工作目录时优先使用 macOS 原生 `open`；常规单实例不带 `-n` 以完全模拟 Dock/Spotlight 启动。
 	if len(opts.ExtraEnv) == 0 && len(opts.RemoveEnvKeys) == 0 && strings.TrimSpace(opts.WorkDir) == "" {
-		openArgs := []string{"-n", "-a", exe}
+		openArgs := []string{"-a", exe}
+		if hasIsolatedDataDirArg(opts.Args) {
+			openArgs = []string{"-n", "-a", exe}
+		}
 		if len(opts.Args) > 0 {
 			openArgs = append(openArgs, "--args")
 			openArgs = append(openArgs, opts.Args...)
@@ -193,7 +212,10 @@ func resolveLaunchCommandPlatform(opts LaunchDetachedOptions) (string, []string)
 	if bin := resolveDarwinBundleBinary(exe); bin != "" {
 		return bin, opts.Args
 	}
-	openArgs := []string{"-n", "-a", exe}
+	openArgs := []string{"-a", exe}
+	if hasIsolatedDataDirArg(opts.Args) {
+		openArgs = []string{"-n", "-a", exe}
+	}
 	if len(opts.Args) > 0 {
 		openArgs = append(openArgs, "--args")
 		openArgs = append(openArgs, opts.Args...)

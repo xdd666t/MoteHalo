@@ -34,6 +34,7 @@ declare module "@mote/app-desktop-ipc" {
     "codex.revproxyOpenCodex": { req: Record<string, never>; resp: { ok: boolean } };
     "codex.revproxyCheckEngine": { req: Record<string, never>; resp: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number } };
     "codex.revproxyDownloadEngine": { req: Record<string, never>; resp: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number } };
+    "codex.revproxyUninstallEngine": { req: Record<string, never>; resp: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number } };
     "codex.revproxyRevealKey": { req: Record<string, never>; resp: { apiKey: string; baseUrl: string } };
   }
 }

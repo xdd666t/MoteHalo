@@ -196,10 +196,10 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 func (p *Plugin) StopClient(ctx context.Context, target string) error {
 	if strings.TrimSpace(target) != "" {
 		spec := specForPartition(target)
-		return p.svc.Host.Launcher().StopProcessTree(ctx, spec.WindowsExes, spec.MacAppFilters, 6*time.Second)
+		return p.svc.Host.Launcher().StopProcessTree(ctx, spec.WindowsExes, spec.MacAppFilters, 14*time.Second)
 	}
 	allFilters := append(append([]string(nil), specForPartition(PartitionCN).MacAppFilters...), specForPartition(PartitionGlobal).MacAppFilters...)
-	return p.svc.Host.Launcher().StopProcessTree(ctx, []string{"CodeBuddy CN.exe", "CodeBuddyCN.exe", "CodeBuddy.exe"}, allFilters, 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, []string{"CodeBuddy CN.exe", "CodeBuddyCN.exe", "CodeBuddy.exe"}, allFilters, 14*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {

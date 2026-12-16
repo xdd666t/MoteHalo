@@ -13,6 +13,7 @@ import type {
   ProxyBindingConfig,
   SwitchOptions,
   SwitchResult,
+  SwitchSessionState,
 } from "../types";
 import type { AccountTabFilterState } from "../filters";
 
@@ -73,6 +74,8 @@ export interface AIStoreState {
   readonly progress: ProgressEvent | null;
   /** 签到独立通道：批量签到进度，与主通道互不覆盖，由浮层置于主通道上方 */
   readonly checkinProgress: ProgressEvent | null;
+  /** 切号独立通道：主窗口手动切号的完整步骤弹窗会话（支持转入后台收起与重试） */
+  readonly switchSession: SwitchSessionState | null;
   readonly viewModes: Readonly<Record<string, AIViewMode>>;
   readonly currentFirstByPlatform: Readonly<Record<string, boolean>>;
   readonly platformSubTabs: Readonly<Record<string, PlatformSubTab>>;
@@ -188,6 +191,9 @@ export interface AIStoreState {
   readonly closeDialog: () => void;
   readonly clearProgress: () => void;
   readonly clearCheckinProgress: () => void;
+  readonly minimizeSwitchSession: () => void;
+  readonly restoreSwitchSession: () => void;
+  readonly dismissSwitchSession: () => void;
 }
 
 export type AIStoreApi = DisposableStoreApi<AIStoreState>;

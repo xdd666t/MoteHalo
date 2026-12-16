@@ -137,8 +137,14 @@ func MatchPIDsByImageAndCmdline(entries []Entry, want map[string]struct{}, lower
 	return append(roots, children...)
 }
 
-// collectUnixStopTreeTargets 收集 Unix 待停启主客户端进程树，自动排除 Mote 多开 `/ai_instances/` 隔离进程及其后代。
+// CollectStopTreeTargets 收集 Unix 待停启主客户端进程树，自动排除 Mote 多开 `/ai_instances/` 隔离进程及其后代。
 func CollectStopTreeTargets(entries []Entry, want map[string]struct{}, pathFilters []string) []uint32 {
+	_, all := CollectStopTreeRootsAndAll(entries, want, pathFilters)
+	return all
+}
+
+// CollectStopTreeRootsAndAll 同时返回根进程 PID 列表与按 BFS 展开的完整进程树 PID 列表（根在前、最深叶子在后）。
+func CollectStopTreeRootsAndAll(entries []Entry, want map[string]struct{}, pathFilters []string) (roots []uint32, all []uint32) {
 	var rawMatched []Entry
 	for _, e := range entries {
 		if MatchEntry(e, want, pathFilters) {
@@ -146,7 +152,7 @@ func CollectStopTreeTargets(entries []Entry, want map[string]struct{}, pathFilte
 		}
 	}
 	if len(rawMatched) == 0 {
-		return nil
+		return nil, nil
 	}
 	var isolatedRoots []uint32
 	for _, e := range rawMatched {
@@ -160,27 +166,42 @@ func CollectStopTreeTargets(entries []Entry, want map[string]struct{}, pathFilte
 			excluded[pid] = struct{}{}
 		}
 	}
-	var roots []uint32
+	matchedSet := make(map[uint32]Entry, len(rawMatched))
+	seedPIDs := make([]uint32, 0, len(rawMatched))
 	for _, e := range rawMatched {
 		if _, skip := excluded[e.PID]; skip {
 			continue
 		}
-		roots = append(roots, e.PID)
+		if _, dup := matchedSet[e.PID]; dup {
+			continue
+		}
+		matchedSet[e.PID] = e
+		seedPIDs = append(seedPIDs, e.PID)
 	}
-	if len(roots) == 0 {
-		return nil
+	if len(seedPIDs) == 0 {
+		return nil, nil
 	}
-	tree := CollectProcessTreePIDs(entries, roots)
-	if len(excluded) == 0 {
-		return tree
-	}
-	out := make([]uint32, 0, len(tree))
+	tree := CollectProcessTreePIDs(entries, seedPIDs)
+	treeSet := make(map[uint32]struct{}, len(tree))
 	for _, pid := range tree {
 		if _, skip := excluded[pid]; !skip {
-			out = append(out, pid)
+			treeSet[pid] = struct{}{}
+			all = append(all, pid)
 		}
 	}
-	return out
+	for _, pid := range seedPIDs {
+		e := matchedSet[pid]
+		if _, inTree := treeSet[pid]; !inTree {
+			continue
+		}
+		if _, parentInTree := treeSet[e.PPID]; !parentInTree {
+			roots = append(roots, pid)
+		}
+	}
+	if len(roots) == 0 {
+		roots = all
+	}
+	return roots, all
 }
 
 // parseLinuxProcStat 解析 /proc/<pid>/stat 的 comm（括号包裹，可含空格/括号）与 ppid。

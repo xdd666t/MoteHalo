@@ -15,6 +15,7 @@ import {
 import { AIProgressBannerHost } from "./AIProgressBannerHost";
 import { AIAccountDialogsBridge } from "./dialogs/AIAccountDialogsBridge";
 import { AIInfraDialogsBridge } from "./dialogs/AIInfraDialogsBridge";
+import { SwitchProgressDialog } from "./dialogs/account/SwitchProgressDialog";
 
 export const AIWorkbenchDialogsHost: React.FC = () => {
   const activeDialog = useAIStore((s) => s.activeDialog);
@@ -283,6 +284,7 @@ export const AIRuntimeProvider: React.FC<{ readonly children: React.ReactNode }>
     <AIStoreContext.Provider store={store}>
       {children}
       <AIProgressBannerHost />
+      <SwitchProgressDialog />
       <AIWorkbenchDialogsHost />
     </AIStoreContext.Provider>
   );

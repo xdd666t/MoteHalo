@@ -224,6 +224,69 @@ func (m *Manager) CheckEngine(ctx context.Context) (EngineInfo, error) {
 	return info, nil
 }
 
+// UninstallEngine 停止运行中的反代并恢复官方直连后，移除托管的 CLIProxyAPI 引擎或解除自定义路径绑定。
+func (m *Manager) UninstallEngine(ctx context.Context) (EngineInfo, error) {
+	m.mu.Lock()
+	if m.engineState.Downloading {
+		m.mu.Unlock()
+		return EngineInfo{}, errors.New("CLIProxyAPI 正在下载中，请稍候再卸载")
+	}
+	m.mu.Unlock()
+
+	cfg := m.store.GetConfig(m.deps.Svc.Host)
+	if m.IsRunning() || cfg.ActiveMode {
+		if _, err := m.Stop(ctx, true); err != nil {
+			return EngineInfo{}, err
+		}
+		cfg = m.store.GetConfig(m.deps.Svc.Host)
+	}
+
+	if dir := managedEngineDir(m.store.RootDir()); dir != "" {
+		if err := removeManagedEngineDir(dir); err != nil {
+			return EngineInfo{}, fmt.Errorf("移除托管 CLIProxyAPI 引擎目录失败: %w", err)
+		}
+	}
+
+	if strings.TrimSpace(cfg.CustomBinaryPath) != "" {
+		var err error
+		cfg, err = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+			c.CustomBinaryPath = ""
+			return nil
+		})
+		if err != nil {
+			return EngineInfo{}, fmt.Errorf("清除自定义二进制路径失败: %w", err)
+		}
+	}
+
+	m.mu.Lock()
+	m.engineState.Downloading = false
+	m.engineState.DownloadPercent = 0
+	m.engineState.DownloadStage = ""
+	m.engineState.DownloadError = ""
+	m.engineState.Version = ""
+	m.engineState.AssetName = ""
+	m.engineState.UpdateAvailable = false
+	info := m.inspectEngineLocked(cfg)
+	m.mu.Unlock()
+	m.emitUpdated()
+	return info, nil
+}
+
+func removeManagedEngineDir(dir string) error {
+	var lastErr error
+	for i := 0; i < 6; i++ {
+		lastErr = os.RemoveAll(dir)
+		if lastErr == nil {
+			return nil
+		}
+		if _, statErr := os.Stat(dir); os.IsNotExist(statErr) {
+			return nil
+		}
+		time.Sleep(time.Duration(i+1) * 40 * time.Millisecond)
+	}
+	return lastErr
+}
+
 // DownloadEngine 下载、SHA-256 验签并安全解压 CLIProxyAPI 官方预编译二进制。
 func (m *Manager) DownloadEngine(ctx context.Context) (EngineInfo, error) {
 	m.mu.Lock()

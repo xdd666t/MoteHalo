@@ -32,7 +32,10 @@ type SettingsAndUiKeys =
   | "openDialog"
   | "closeDialog"
   | "clearProgress"
-  | "clearCheckinProgress";
+  | "clearCheckinProgress"
+  | "minimizeSwitchSession"
+  | "restoreSwitchSession"
+  | "dismissSwitchSession";
 
 function createPlatformSettingsActions(backend: BackendClient, set: AISetState, get: AIGetState) {
   return {
@@ -210,6 +213,18 @@ function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
     clearCheckinProgress: (() => {
       set({ checkinProgress: null });
     }) satisfies AIStoreState["clearCheckinProgress"],
+
+    minimizeSwitchSession: (() => {
+      set((s) => (s.switchSession ? { switchSession: { ...s.switchSession, minimized: true } } : {}));
+    }) satisfies AIStoreState["minimizeSwitchSession"],
+
+    restoreSwitchSession: (() => {
+      set((s) => (s.switchSession ? { switchSession: { ...s.switchSession, minimized: false } } : {}));
+    }) satisfies AIStoreState["restoreSwitchSession"],
+
+    dismissSwitchSession: (() => {
+      set({ switchSession: null });
+    }) satisfies AIStoreState["dismissSwitchSession"],
   };
 }
 

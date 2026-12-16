@@ -120,66 +120,127 @@ func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubst
 	want := unixparse.NormalizeImageWantSet(imageNames)
 	filters := unixparse.NormalizePathFilters(pathSubstrings)
 
-	collectTargets := func() []uint32 {
+	tracked := make(map[uint32]string)
+	collectTargets := func() ([]uint32, []uint32) {
 		entries := snapshotUnixProcesses()
-		return unixparse.CollectStopTreeTargets(entries, want, filters)
+		liveRoots, liveAll := unixparse.CollectStopTreeRootsAndAll(entries, want, filters)
+		return mergeUnixTrackedTargets(entries, liveRoots, liveAll, tracked)
 	}
 
-	pids := collectTargets()
-	if len(pids) == 0 {
+	startedAt := time.Now()
+	roots, all := collectTargets()
+	if len(all) == 0 {
 		return nil
 	}
 
-	if gracefulQuitUnixPlatform(ctx, want, filters, collectTargets) {
+	graceWindow := computeGracefulStopWindow(timeout)
+	if gracefulQuitUnixPlatform(ctx, want, filters, graceWindow, startedAt, collectTargets) {
+		reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt)})
 		return nil
 	}
 
-	pids = collectTargets()
-	if len(pids) == 0 {
+	roots, all = collectTargets()
+	if len(all) == 0 {
+		reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt)})
 		return nil
 	}
 
-	for _, pid := range pids {
+	// 仅先向根进程发送 SIGTERM，允许主应用执行正常退出流程并自行关闭 language_server 与 MCP 子进程。
+	termTargets := roots
+	if len(termTargets) == 0 {
+		termTargets = all
+	}
+	for _, pid := range termTargets {
 		_ = syscall.Kill(int(pid), syscall.SIGTERM)
 	}
-
-	graceWindow := timeout / 2
-	if graceWindow > 2500*time.Millisecond {
-		graceWindow = 2500 * time.Millisecond
+	remGrace := graceWindow - time.Since(startedAt)
+	if remGrace < 800*time.Millisecond {
+		remGrace = min(timeout/2, 2500*time.Millisecond)
 	}
-	if graceWindow < 800*time.Millisecond {
-		graceWindow = 800 * time.Millisecond
-	}
-	graceEnd := time.Now().Add(graceWindow)
-	for time.Now().Before(graceEnd) {
-		if len(collectTargets()) == 0 {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(180 * time.Millisecond):
-		}
+	if err := waitUnixDrain(ctx, startedAt, remGrace, collectTargets); err != nil {
+		return err
 	}
 
-	rem := collectTargets()
-	for _, pid := range rem {
-		_ = syscall.Kill(int(pid), syscall.SIGKILL)
+	remRoots, remAll := collectTargets()
+	if len(remAll) == 0 {
+		reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt)})
+		return nil
 	}
-	forceEnd := time.Now().Add(timeout)
+
+	// 优雅宽限耗尽后，按反 BFS 顺序（最深叶子 -> 中间伴生 -> 根进程）兜底清理，防止孤儿残留。
+	reportStopProgress(ctx, StopProgress{
+		Phase: "force_fallback", RemainingTotal: len(remAll), RemainingRoots: len(remRoots),
+		RemainingChildren: max(0, len(remAll)-len(remRoots)), Elapsed: time.Since(startedAt), UsedForceFallback: true,
+	})
+	for i := len(remAll) - 1; i >= 0; i-- {
+		_ = syscall.Kill(int(remAll[i]), syscall.SIGKILL)
+	}
+	forceEnd := time.Now().Add(max(timeout/3, 3*time.Second))
 	for time.Now().Before(forceEnd) {
-		if len(collectTargets()) == 0 {
-			time.Sleep(120 * time.Millisecond)
+		if _, left := collectTargets(); len(left) == 0 {
+			time.Sleep(100 * time.Millisecond)
+			reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt), UsedForceFallback: true})
 			return nil
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(180 * time.Millisecond):
+		case <-time.After(160 * time.Millisecond):
 		}
 	}
-	if left := collectTargets(); len(left) > 0 {
+	if _, left := collectTargets(); len(left) > 0 {
 		return fmt.Errorf("部分进程未能退出 (PID: %v)", left)
+	}
+	reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt), UsedForceFallback: true})
+	return nil
+}
+
+func mergeUnixTrackedTargets(entries []unixparse.Entry, liveRoots, liveAll []uint32, tracked map[uint32]string) ([]uint32, []uint32) {
+	byPID := make(map[uint32]unixparse.Entry, len(entries))
+	for _, e := range entries {
+		byPID[e.PID] = e
+	}
+	seen := make(map[uint32]struct{}, len(liveAll)+len(tracked))
+	out := make([]uint32, 0, len(liveAll)+len(tracked))
+	for _, pid := range liveAll {
+		seen[pid] = struct{}{}
+		out = append(out, pid)
+		if e, ok := byPID[pid]; ok {
+			if _, existed := tracked[pid]; !existed {
+				tracked[pid] = e.Comm
+			}
+		}
+	}
+	for pid, comm := range tracked {
+		e, alive := byPID[pid]
+		if !alive || (comm != "" && e.Comm != "" && e.Comm != comm) {
+			delete(tracked, pid)
+			continue
+		}
+		if _, dup := seen[pid]; !dup {
+			seen[pid] = struct{}{}
+			out = append(out, pid)
+		}
+	}
+	return liveRoots, out
+}
+
+func waitUnixDrain(ctx context.Context, startedAt time.Time, waitDur time.Duration, collect func() ([]uint32, []uint32)) error {
+	deadline := time.Now().Add(waitDur)
+	for time.Now().Before(deadline) {
+		roots, all := collect()
+		if len(all) == 0 {
+			return nil
+		}
+		reportStopProgress(ctx, StopProgress{
+			Phase: "graceful_wait", RemainingTotal: len(all), RemainingRoots: len(roots),
+			RemainingChildren: max(0, len(all)-len(roots)), Elapsed: time.Since(startedAt),
+		})
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 	return nil
 }

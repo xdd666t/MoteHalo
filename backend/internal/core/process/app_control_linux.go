@@ -74,7 +74,7 @@ func resolveLaunchedPIDPlatform(_ LaunchDetachedOptions, _ string, rawPID int, _
 	return rawPID
 }
 
-func gracefulQuitUnixPlatform(_ context.Context, _ map[string]struct{}, _ []string, _ func() []uint32) bool {
+func gracefulQuitUnixPlatform(_ context.Context, _ map[string]struct{}, _ []string, _ time.Duration, _ time.Time, _ func() ([]uint32, []uint32)) bool {
 	return false
 }
 

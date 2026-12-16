@@ -319,16 +319,6 @@ func SplitCmdlineArgs(cmdline string) []string {
 	return out
 }
 
-func HasRemoteDebugPortArg(args []string) bool {
-	for _, raw := range args {
-		name := strings.ToLower(strings.TrimLeft(strings.TrimSpace(raw), "-/"))
-		if name == "remote-debugging-port" || strings.HasPrefix(name, "remote-debugging-port=") {
-			return true
-		}
-	}
-	return false
-}
-
 func ExtractJWTEmailClaim(idToken string) string {
 	parts := strings.Split(strings.TrimSpace(idToken), ".")
 	if len(parts) < 2 {

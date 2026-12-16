@@ -8,7 +8,7 @@ import {
   type CodexRevProxyModelStat,
   type CodexRevProxyPoolAccount,
   type CodexRevProxySnapshot,
-} from "./types";
+} from "../types";
 
 export interface CodexRevProxyOverviewTabProps {
   readonly snapshot: CodexRevProxySnapshot;

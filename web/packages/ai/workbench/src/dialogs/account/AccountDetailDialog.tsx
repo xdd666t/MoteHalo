@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Copy, Edit3, RefreshCw } from "lucide-react";
-import { MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
+import { MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
 import { useRpcMutation, useRpcQuery } from "@mote/app-desktop-ipc";
 import {
   type AccountDetailTab,
@@ -29,12 +28,10 @@ export interface AccountDetailDialogProps {
   readonly fingerprintProfiles?: readonly DeviceFingerprintProfile[];
   readonly privacyMode: boolean;
   readonly nowMs: number;
-  readonly busyRefresh?: boolean;
   readonly onClose: () => void;
   readonly onCopyText: (text: string, label?: string) => void;
   readonly onOpenExternal: (url: string) => void;
   readonly onOpenEdit: () => void;
-  readonly onRefreshAccount?: () => Promise<void>;
 }
 
 export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
@@ -49,18 +46,15 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
   fingerprintProfiles = [],
   privacyMode,
   nowMs,
-  busyRefresh = false,
   onClose,
   onCopyText,
   onOpenExternal,
   onOpenEdit,
-  onRefreshAccount,
 }) => {
   const isOpen = Boolean((open ?? Boolean(account)) && account);
   // @ephemeral-state: 弹窗打开时的分页由点击入口（普通详情或卡片风控区）决定，关闭后不持久化
   const [activeTab, setActiveTab] = useState<AccountDetailTab>(initialTab);
   const [detailOverride, setDetailOverride] = useState<AccountDetailView | null>(null);
-  const [localRefreshing, setLocalRefreshing] = useState(false);
 
   const accountKey = account ? `${account.platform}:${account.id}` : "";
   const refreshSig = account
@@ -96,7 +90,6 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
   const detail = detailOverride ?? detailQuery.data;
   const identity = account ? account.projection.title || account.identity || account.id : "";
   const mutating = addManualMut.isPending || updateNoteMut.isPending || deleteManualMut.isPending;
-  const refreshing = busyRefresh || localRefreshing;
 
   const handleAddManual = async (input: {
     readonly kind: AccountRiskEventKind;
@@ -156,17 +149,6 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
     }
   };
 
-  const handleRefreshNow = async () => {
-    if (!onRefreshAccount || refreshing) return;
-    setLocalRefreshing(true);
-    try {
-      await onRefreshAccount();
-      await detailQuery.refetch();
-    } finally {
-      setLocalRefreshing(false);
-    }
-  };
-
   return (
     <MoteDialogFrame
       open={isOpen}
@@ -192,31 +174,6 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
             onClose={onClose}
           />
         ) : undefined
-      }
-      footer={
-        <>
-          <MoteButton
-            variant="secondary"
-            icon={<Copy size={13} />}
-            onClick={() => onCopyText(identity, "账号标识")}
-          >
-            复制账号
-          </MoteButton>
-          {onRefreshAccount && (
-            <MoteButton
-              variant="secondary"
-              disabled={refreshing}
-              data-testid="account-detail-refresh"
-              icon={<RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />}
-              onClick={() => void handleRefreshNow()}
-            >
-              {refreshing ? "刷新中..." : "立即刷新"}
-            </MoteButton>
-          )}
-          <MoteButton variant="primary" icon={<Edit3 size={13} />} onClick={onOpenEdit}>
-            编辑资料
-          </MoteButton>
-        </>
       }
     >
       <div

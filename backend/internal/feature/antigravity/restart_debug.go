@@ -19,9 +19,162 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/antigravity/hub"
+	"mote/backend/internal/feature/antigravity/proto"
 )
 
-const agyPowertoolsDebugArg = "--remote-debugging-port=0"
+type agSwitchRestorePlan struct {
+	launchTargets    []string
+	debugArgsByTgt   map[string][]string
+	hubsToRestart    []hub.Snapshot
+	foreignFocusHWND uintptr
+}
+
+func (p *Plugin) resolveStopAndRestoreTargets(ctx context.Context, target string, cfg Settings) (stopTargets []string, launchTargets []string) {
+	gs := p.svc.Store.GetGlobalSettings(ctx)
+	deskRun := p.isTargetRunning("desktop", p.resolveTargetExecutable("desktop", gs.CustomClientPaths).ExePath)
+	ideRun := p.isTargetRunning("ide", p.resolveTargetExecutable("ide", gs.CustomClientPaths).ExePath)
+
+	if target == "ide" {
+		if ideRun {
+			stopTargets = append(stopTargets, "ide")
+		}
+		return stopTargets, []string{"ide"}
+	}
+	if cfg.SyncIDE {
+		if deskRun {
+			stopTargets = append(stopTargets, "desktop")
+		}
+		if ideRun {
+			stopTargets = append(stopTargets, "ide")
+		}
+		if len(stopTargets) > 0 {
+			return stopTargets, append([]string(nil), stopTargets...)
+		}
+		return nil, []string{spi.NonEmptyOr(target, "desktop")}
+	}
+	if deskRun {
+		stopTargets = append(stopTargets, "desktop")
+	}
+	return stopTargets, []string{spi.NonEmptyOr(target, "desktop")}
+}
+
+func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, target string, cfg Settings, opts spi.SwitchOptions, dbPaths []string, restartClient bool) (agSwitchRestorePlan, []string) {
+	plan := agSwitchRestorePlan{debugArgsByTgt: make(map[string][]string)}
+	var warns []string
+	if restartClient && runtime.GOOS == "darwin" && p.svc.Host != nil && !p.svc.Host.IsolatedHost() && target != "cli" {
+		hubTarget := spi.NonEmptyOr(target, "desktop")
+		if hubs := hub.SnapshotMacSharedHubs(p.svc.Host.HomeDir(), hubTarget, cfg.SyncIDE && restartClient); len(hubs) > 0 {
+			var hubWarns []string
+			plan.hubsToRestart, hubWarns = hub.StopMacSharedHubs(ctx, hubs)
+			warns = append(warns, hubWarns...)
+		}
+	}
+	if !restartClient || target == "cli" {
+		return plan, warns
+	}
+	if strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
+		plan.foreignFocusHWND = p.captureForeignForegroundWindow()
+	}
+	if p.Scanner != nil {
+		p.Scanner.CloseAllROConns()
+	}
+
+	stopTargets, launchTargets := p.resolveStopAndRestoreTargets(ctx, target, cfg)
+	plan.launchTargets = launchTargets
+	for _, lt := range launchTargets {
+		if args := p.captureRunningLoopbackDebugArgs(lt); len(args) > 0 {
+			plan.debugArgsByTgt[lt] = args
+		}
+	}
+
+	usedForceFallback := false
+	stopCtx := process.WithStopProgressCallback(ctx, func(ev process.StopProgress) {
+		if ev.UsedForceFallback {
+			usedForceFallback = true
+		}
+		switch ev.Phase {
+		case "graceful_wait":
+			p.emitSwitchPhase(taskID, "stop_client", identity, formatGracefulStopDetail(ev))
+		case "force_fallback":
+			p.emitSwitchPhase(taskID, "stop_client", identity, fmt.Sprintf("优雅退出超时，正在逐级清理残余 %d 个进程", ev.RemainingTotal))
+		}
+	})
+
+	if len(stopTargets) > 0 {
+		p.emitSwitchPhase(taskID, "stop_client", identity, "正在发送正常关闭信号并等待伴生进程退出")
+		stopTarget := stopTargets[0]
+		if len(stopTargets) > 1 {
+			stopTarget = ""
+		}
+		if stopErr := p.StopClient(stopCtx, stopTarget); stopErr != nil {
+			warns = append(warns, "关闭客户端未完全成功: "+stopErr.Error())
+		}
+	} else {
+		p.emitSwitchPhase(taskID, "stop_client", identity, "目标客户端未运行，跳过退出步骤")
+	}
+
+	// 清理任何历史残留的孤儿 language_server / agy --hub，彻底防止后台旧会话反写凭据导致账号回弹。
+	if p.svc.Host != nil && !p.svc.Host.IsolatedHost() {
+		if stopped, orphanWarns := hub.StopOrphanAntigravityServers(ctx); stopped > 0 {
+			p.emitSwitchPhase(taskID, "stop_client", identity, fmt.Sprintf("已清理 %d 个后台残留语言服务进程", stopped))
+		} else if len(orphanWarns) > 0 {
+			warns = append(warns, orphanWarns...)
+		}
+	}
+	if cfg.SyncIDE && len(dbPaths) > 0 {
+		for _, dbPath := range dbPaths {
+			_ = hostenv.WaitForSQLiteReady(ctx, dbPath, 2500*time.Millisecond)
+		}
+	}
+	if usedForceFallback {
+		for _, dir := range p.userDataDirs() {
+			_ = hostenv.RepairChromiumCleanExitFlag(dir)
+		}
+	}
+	return plan, warns
+}
+
+func formatGracefulStopDetail(ev process.StopProgress) string {
+	if ev.RemainingChildren > 0 {
+		return fmt.Sprintf("等待客户端与 %d 个伴生子进程优雅退出（%.1fs）", ev.RemainingChildren, ev.Elapsed.Seconds())
+	}
+	return fmt.Sprintf("等待客户端完成优雅退出与刷盘（%.1fs）", ev.Elapsed.Seconds())
+}
+
+func (p *Plugin) restartTargetsAfterSwitch(ctx context.Context, taskID, identity, target, workDir string, plan agSwitchRestorePlan, restartClient bool) (bool, []string) {
+	var warns []string
+	restarted := false
+	if restartClient {
+		p.emitSwitchPhase(taskID, "launch_client", identity, "正在通过系统桌面方式启动客户端")
+		if target == "cli" {
+			if lErr := p.launchCLI(workDir); lErr != nil {
+				warns = append(warns, lErr.Error())
+			} else {
+				restarted = true
+			}
+		} else {
+			targets := plan.launchTargets
+			if len(targets) == 0 {
+				targets = []string{spi.NonEmptyOr(target, "desktop")}
+			}
+			for _, lt := range targets {
+				if lErr := p.launchClientWithArgs(ctx, lt, plan.debugArgsByTgt[lt]); lErr != nil {
+					warns = append(warns, lErr.Error())
+				} else {
+					restarted = true
+				}
+			}
+			if restarted {
+				proto.ScheduleForeignFocusRestore(plan.foreignFocusHWND)
+			}
+		}
+	}
+	if len(plan.hubsToRestart) > 0 {
+		warns = append(warns, hub.RestartMacSharedHubs(ctx, plan.hubsToRestart)...)
+	}
+	return restarted, warns
+}
 
 func (p *Plugin) captureRunningLoopbackDebugArgs(target string) []string {
 	if p.svc.Host != nil && p.svc.Host.IsolatedHost() {
@@ -47,56 +200,6 @@ func (p *Plugin) captureRunningLoopbackDebugArgs(target string) []string {
 		}
 	}
 	return nil
-}
-
-// isAgyPowertoolsActive 检测本机用户目录下是否已安装且未禁用 agy-powertools 插件。
-func (p *Plugin) isAgyPowertoolsActive() bool {
-	if p.svc.Host == nil {
-		return false
-	}
-	home := strings.TrimSpace(p.svc.Host.HomeDir())
-	if home == "" {
-		return false
-	}
-	pluginDir := filepath.Join(home, ".gemini", "config", "plugins", "agy-powertools")
-	if !hostenv.FileExistsRegular(filepath.Join(pluginDir, "plugin.json")) &&
-		!hostenv.FileExistsRegular(filepath.Join(pluginDir, "package.json")) {
-		return false
-	}
-	configPath := filepath.Join(home, ".gemini", "config", "config.json")
-	if raw, err := os.ReadFile(configPath); err == nil {
-		var cfg struct {
-			Plugins map[string]struct {
-				Enabled *bool `json:"enabled"`
-			} `json:"plugins"`
-		}
-		if json.Unmarshal(raw, &cfg) == nil {
-			if ent, ok := cfg.Plugins["agy-powertools"]; ok && ent.Enabled != nil && !*ent.Enabled {
-				return false
-			}
-		}
-	}
-	settingsPath := filepath.Join(home, ".gemini", "antigravity", "plugin_data", "agy-powertools", "settings.json")
-	if raw, err := os.ReadFile(settingsPath); err == nil {
-		var st struct {
-			Enabled *bool `json:"enabled"`
-		}
-		if json.Unmarshal(raw, &st) == nil && st.Enabled != nil && !*st.Enabled {
-			return false
-		}
-	}
-	return true
-}
-
-// resolveLaunchDebugArgs 为桌面端启动补齐所需调试参数：保留已捕获参数；若缺失且 agy-powertools 已启用则补全 --remote-debugging-port=0。
-func (p *Plugin) resolveLaunchDebugArgs(target string, extraArgs []string) []string {
-	t := strings.ToLower(strings.TrimSpace(target))
-	if t == "ide" || t == "cli" || hasRemoteDebugPortArg(extraArgs) || !p.isAgyPowertoolsActive() {
-		return extraArgs
-	}
-	out := make([]string, len(extraArgs), len(extraArgs)+1)
-	copy(out, extraArgs)
-	return append(out, agyPowertoolsDebugArg)
 }
 
 // ReconcileInstanceWriteback 将隔离实例内自动续期产生的最新 OAuth 凭据安全写回账号库。

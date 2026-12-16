@@ -155,7 +155,7 @@ function renderWithEnv(
 }
 
 describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
-  it("locks width/height, renders all 4 tabs, supports manual risk event & refresh", async () => {
+  it("locks width/height, renders all 4 tabs without footer bar, and supports manual risk event", async () => {
     const baseDetail = buildMockDetail();
     const rpcCall = vi.fn(async (method: string, params?: unknown) => {
       if (method === "ai.getAccountDetail") return baseDetail;
@@ -180,7 +180,6 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
       }
       return baseDetail;
     });
-    const onRefresh = vi.fn(async () => {});
 
     renderWithEnv(
       <AccountDetailDialog
@@ -193,7 +192,6 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
         onCopyText={vi.fn()}
         onOpenExternal={vi.fn()}
         onOpenEdit={vi.fn()}
-        onRefreshAccount={onRefresh}
       />,
       rpcCall,
     );
@@ -235,11 +233,10 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("手动切换测试");
     expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("签到成功 +10");
 
-    // Footer refresh triggers onRefreshAccount
-    fireEvent.click(screen.getByTestId("account-detail-refresh"));
-    await waitFor(() => {
-      expect(onRefresh).toHaveBeenCalledTimes(1);
-    });
+    // Bottom footer bar has been removed
+    expect(screen.queryByTestId("account-detail-refresh")).toBeNull();
+    expect(screen.queryByText("复制账号")).toBeNull();
+    expect(screen.queryByText("立即刷新")).toBeNull();
   });
 
   it("opens directly on risk tab when initialTab='risk' and wires card triggers", async () => {

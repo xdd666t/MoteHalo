@@ -9,93 +9,30 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"mote/backend/internal/core/process/wininspect"
 )
 
 const (
 	winDetachedProcess    = 0x00000008
 	winCreateNewProcGroup = 0x00000200
 
-	procCmdlineInfoClass = 60
+	procCmdlineInfoClass  = 60
 	statusInfoLenMismatch = 0xC0000004
 	statusBufferTooSmall  = 0xC0000023
-
-	swShow    = 5
-	swRestore = 9
-	gwOwner   = 4
-	wmClose   = 0x0010
 )
 
 var (
 	ntdllDLL                      = windows.NewLazySystemDLL("ntdll.dll")
 	procNtQueryInformationProcess = ntdllDLL.NewProc("NtQueryInformationProcess")
-
-	user32DLL                    = windows.NewLazySystemDLL("user32.dll")
-	procEnumWindows              = user32DLL.NewProc("EnumWindows")
-	procGetWindowThreadProcessID = user32DLL.NewProc("GetWindowThreadProcessId")
-	procIsWindowVisible          = user32DLL.NewProc("IsWindowVisible")
-	procGetWindow                = user32DLL.NewProc("GetWindow")
-	procIsIconic                 = user32DLL.NewProc("IsIconic")
-	procShowWindow               = user32DLL.NewProc("ShowWindow")
-	procBringWindowToTop         = user32DLL.NewProc("BringWindowToTop")
-	procSetForegroundWindow      = user32DLL.NewProc("SetForegroundWindow")
-	procGetForegroundWindow      = user32DLL.NewProc("GetForegroundWindow")
-	procIsWindow                 = user32DLL.NewProc("IsWindow")
-	procPostMessageW             = user32DLL.NewProc("PostMessageW")
-
-	focusWindowMu           sync.Mutex
-	focusWindowPIDs         map[uint32]struct{}
-	focusWindowPrimaryHWND  uintptr
-	focusWindowFallbackHWND uintptr
-	focusEnumCallback       = syscall.NewCallback(focusEnumWindowsProc)
-
-	closeWindowMu       sync.Mutex
-	closeWindowPIDs     map[uint32]struct{}
-	closeWindowSent     int
-	closeEnumCallback   = syscall.NewCallback(closeEnumWindowsProc)
 )
 
-func closeEnumWindowsProc(hwnd uintptr, _ uintptr) uintptr {
-	var pid uint32
-	_, _, _ = procGetWindowThreadProcessID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-	if _, ok := closeWindowPIDs[pid]; !ok {
-		return 1
-	}
-	// 仅向可见顶层无主窗口投递 WM_CLOSE，避免向隐藏消息窗/托盘辅助窗误发导致无意义的超时等待。
-	vis, _, _ := procIsWindowVisible.Call(hwnd)
-	if vis == 0 {
-		return 1
-	}
-	owner, _, _ := procGetWindow.Call(hwnd, uintptr(gwOwner))
-	if owner != 0 {
-		return 1
-	}
-	_, _, _ = procPostMessageW.Call(hwnd, wmClose, 0, 0)
-	closeWindowSent++
-	return 1
-}
-
-func postCloseToPIDsWindows(pids []uint32) int {
-	if len(pids) == 0 {
-		return 0
-	}
-	set := make(map[uint32]struct{}, len(pids))
-	for _, p := range pids {
-		set[p] = struct{}{}
-	}
-	closeWindowMu.Lock()
-	closeWindowPIDs = set
-	closeWindowSent = 0
-	_, _, _ = procEnumWindows.Call(closeEnumCallback, 0)
-	sent := closeWindowSent
-	closeWindowPIDs = nil
-	closeWindowMu.Unlock()
-	return sent
+func postCloseToPIDsWindows(pids []uint32, includeHidden bool) int {
+	return wininspect.PostCloseToPIDs(pids, includeHidden)
 }
 
 func configureDetachedCommand(cmd *exec.Cmd) {
@@ -109,79 +46,6 @@ func configureDetachedCommand(cmd *exec.Cmd) {
 
 func resolveLaunchCommandPlatform(opts LaunchDetachedOptions) (string, []string) {
 	return strings.TrimSpace(opts.Executable), opts.Args
-}
-
-func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubstrings []string, timeout time.Duration) error {
-	want := make(map[string]struct{}, len(imageNames))
-	for _, n := range imageNames {
-		if trimmed := strings.ToLower(strings.TrimSpace(n)); trimmed != "" {
-			want[trimmed] = struct{}{}
-		}
-	}
-	pathFilters := make([]string, 0, len(pathSubstrings))
-	for _, s := range pathSubstrings {
-		if trimmed := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), "/", `\`)); trimmed != "" {
-			pathFilters = append(pathFilters, trimmed)
-		}
-	}
-
-	collectTargets := func() (roots []uint32, all []uint32) {
-		return collectStopTreeTargetsWindows(snapshotWindowsProcessesFresh(), want, pathFilters)
-	}
-
-	roots, all := collectTargets()
-	if len(all) == 0 {
-		return nil
-	}
-	defer InvalidateProcessSnapshotCache()
-
-	// 1. 仅向非隔离根进程的可见顶层主窗口投递 WM_CLOSE（零 taskkill 子进程），紧凑 900ms 宽限让 Electron 优雅刷盘；
-	// 若客户端已最小化至托盘无可见主窗（sentClose == 0），立刻跳入整树清零，节省整段空等时间。
-	sentClose := postCloseToPIDsWindows(roots)
-	if sentClose > 0 {
-		graceWindow := timeout / 3
-		if graceWindow > 900*time.Millisecond {
-			graceWindow = 900 * time.Millisecond
-		}
-		if graceWindow < 400*time.Millisecond {
-			graceWindow = 400 * time.Millisecond
-		}
-		graceDeadline := time.Now().Add(graceWindow)
-		for time.Now().Before(graceDeadline) {
-			_, rem := collectTargets()
-			if len(rem) == 0 {
-				return nil
-			}
-			if err := waitPIDsExitWindows(ctx, rem, graceDeadline); err != nil {
-				return err
-			}
-		}
-	}
-
-	// 2. 对仍存活的主进程与全部递归后代（含 language_server.exe 等伴生子进程）先子后父整树清零，确保 0 孤儿残留。
-	remRoots, remAll := collectTargets()
-	forceDeadline := time.Now().Add(timeout)
-	for time.Now().Before(forceDeadline) {
-		if len(remAll) == 0 {
-			time.Sleep(15 * time.Millisecond)
-			return nil
-		}
-		ordered := orderChildrenBeforeRoots(remAll, remRoots)
-		for _, pid := range ordered {
-			if h, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, pid); err == nil {
-				_ = windows.TerminateProcess(h, 1)
-				_ = windows.CloseHandle(h)
-			}
-		}
-		if err := waitPIDsExitWindows(ctx, remAll, forceDeadline); err != nil {
-			return err
-		}
-		remRoots, remAll = collectTargets()
-	}
-	if _, rem := collectTargets(); len(rem) > 0 {
-		return fmt.Errorf("部分进程未能退出 (PID: %v)", rem)
-	}
-	return nil
 }
 
 func stopProcessTreeByPIDsPlatform(ctx context.Context, pids []uint32, force bool, timeout time.Duration) error {
@@ -345,8 +209,8 @@ func findPIDsByImageNamesPlatform(imageNames []string) []uint32 {
 	entries := snapshotWindowsProcesses()
 	var out []uint32
 	for _, e := range entries {
-		if _, ok := want[e.name]; ok {
-			out = append(out, e.pid)
+		if _, ok := want[e.Name]; ok {
+			out = append(out, e.PID)
 		}
 	}
 	return out
@@ -366,11 +230,7 @@ func isPIDRunningPlatform(pid uint32) bool {
 	return code == stillActive
 }
 
-type winProcEntry struct {
-	pid  uint32
-	ppid uint32
-	name string
-}
+type winProcEntry = wininspect.ProcTreeNode
 
 func snapshotWindowsProcesses() []winProcEntry {
 	return toWinProcEntries(SnapshotProcessMetrics(defaultProcessCacheTTL))
@@ -384,9 +244,10 @@ func toWinProcEntries(metrics []ProcessMetricsEntry) []winProcEntry {
 	out := make([]winProcEntry, len(metrics))
 	for i, m := range metrics {
 		out[i] = winProcEntry{
-			pid:  m.PID,
-			ppid: m.PPID,
-			name: m.LowerName,
+			PID:        m.PID,
+			PPID:       m.PPID,
+			Name:       m.LowerName,
+			CreateTime: m.CreateTime100ns,
 		}
 	}
 	return out
@@ -466,17 +327,17 @@ func findPIDsByImageAndCmdlinePlatform(imageNames []string, cmdlineSubstr string
 	matched := make(map[uint32]winProcEntry)
 	for _, e := range entries {
 		if len(want) > 0 {
-			if _, ok := want[e.name]; !ok {
+			if _, ok := want[e.Name]; !ok {
 				continue
 			}
 		}
-		cmd := queryWindowsProcessCmdline(e.pid)
+		cmd := queryWindowsProcessCmdline(e.PID)
 		if cmd == "" {
 			continue
 		}
 		norm := strings.ToLower(strings.ReplaceAll(cmd, "/", `\`))
 		if strings.Contains(norm, needle) {
-			matched[e.pid] = e
+			matched[e.PID] = e
 		}
 	}
 	if len(matched) == 0 {
@@ -486,7 +347,7 @@ func findPIDsByImageAndCmdlinePlatform(imageNames []string, cmdlineSubstr string
 	roots := make([]uint32, 0, len(matched))
 	children := make([]uint32, 0, len(matched))
 	for pid, e := range matched {
-		if _, parentMatched := matched[e.ppid]; !parentMatched {
+		if _, parentMatched := matched[e.PPID]; !parentMatched {
 			roots = append(roots, pid)
 		} else {
 			children = append(children, pid)
@@ -501,7 +362,7 @@ func collectProcessTreePIDs(rootPID uint32) map[uint32]struct{} {
 	entries := snapshotWindowsProcesses()
 	childrenByPPID := make(map[uint32][]uint32, len(entries))
 	for _, e := range entries {
-		childrenByPPID[e.ppid] = append(childrenByPPID[e.ppid], e.pid)
+		childrenByPPID[e.PPID] = append(childrenByPPID[e.PPID], e.PID)
 	}
 	tree := map[uint32]struct{}{rootPID: {}}
 	queue := []uint32{rootPID}
@@ -518,61 +379,56 @@ func collectProcessTreePIDs(rootPID uint32) map[uint32]struct{} {
 	return tree
 }
 
-func focusEnumWindowsProc(hwnd uintptr, _ uintptr) uintptr {
-	var winPID uint32
-	_, _, _ = procGetWindowThreadProcessID.Call(hwnd, uintptr(unsafe.Pointer(&winPID)))
-	if _, ok := focusWindowPIDs[winPID]; !ok {
-		return 1
-	}
-	vis, _, _ := procIsWindowVisible.Call(hwnd)
-	if vis == 0 {
-		return 1
-	}
-	owner, _, _ := procGetWindow.Call(hwnd, uintptr(gwOwner))
-	if owner == 0 && focusWindowPrimaryHWND == 0 {
-		focusWindowPrimaryHWND = hwnd
-		return 0 // 找到顶层主窗立即终止枚举
-	}
-	if focusWindowFallbackHWND == 0 {
-		focusWindowFallbackHWND = hwnd
-	}
-	return 1
-}
-
 func focusWindowByPIDPlatform(pid uint32) bool {
-	tree := collectProcessTreePIDs(pid)
-	focusWindowMu.Lock()
-	focusWindowPIDs = tree
-	focusWindowPrimaryHWND = 0
-	focusWindowFallbackHWND = 0
-	_, _, _ = procEnumWindows.Call(focusEnumCallback, 0)
-	target := focusWindowPrimaryHWND
-	if target == 0 {
-		target = focusWindowFallbackHWND
-	}
-	focusWindowPIDs = nil
-	focusWindowMu.Unlock()
-
-	if target == 0 {
-		return false
-	}
-	iconic, _, _ := procIsIconic.Call(target)
-	if iconic != 0 {
-		_, _, _ = procShowWindow.Call(target, uintptr(swRestore))
-	} else {
-		_, _, _ = procShowWindow.Call(target, uintptr(swShow))
-	}
-	_, _, _ = procBringWindowToTop.Call(target)
-	_, _, _ = procSetForegroundWindow.Call(target)
-	return true
+	return wininspect.FocusWindowByPIDSet(collectProcessTreePIDs(pid))
 }
 
-func prepareLaunchPIDTrackPlatform(_ LaunchDetachedOptions, _ string) map[uint32]struct{} {
-	return nil
+func prepareLaunchPIDTrackPlatform(opts LaunchDetachedOptions, resolvedExe string) map[uint32]struct{} {
+	if len(opts.Args) > 0 || len(opts.ExtraEnv) > 0 || len(opts.RemoveEnvKeys) > 0 {
+		return nil
+	}
+	base := extractWindowsImageBase(resolvedExe)
+	if base == "" {
+		return nil
+	}
+	pids := findPIDsByImageNamesPlatform([]string{base})
+	set := make(map[uint32]struct{}, len(pids))
+	for _, p := range pids {
+		set[p] = struct{}{}
+	}
+	return set
 }
 
-func resolveLaunchedPIDPlatform(_ LaunchDetachedOptions, _ string, rawPID int, _ map[uint32]struct{}) int {
-	return rawPID
+func resolveLaunchedPIDPlatform(_ LaunchDetachedOptions, resolvedExe string, rawPID int, beforePIDs map[uint32]struct{}) int {
+	if rawPID > 0 || beforePIDs == nil {
+		return rawPID
+	}
+	base := extractWindowsImageBase(resolvedExe)
+	if base == "" {
+		return 0
+	}
+	deadline := time.Now().Add(2500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		InvalidateProcessSnapshotCache()
+		for _, pid := range findPIDsByImageNamesPlatform([]string{base}) {
+			if _, existed := beforePIDs[pid]; !existed && pid != 0 {
+				return int(pid)
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return 0
+}
+
+func extractWindowsImageBase(exePath string) string {
+	trimmed := strings.TrimSpace(exePath)
+	if trimmed == "" || !strings.EqualFold(trimmed[max(0, len(trimmed)-4):], ".exe") {
+		return ""
+	}
+	if idx := strings.LastIndexAny(trimmed, `/\`); idx >= 0 {
+		return trimmed[idx+1:]
+	}
+	return trimmed
 }
 
 func snapshotProcessesPlatform() []ProcessSnapshotEntry {

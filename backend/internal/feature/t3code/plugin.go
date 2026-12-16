@@ -194,7 +194,7 @@ func (p *Plugin) StopClient(ctx context.Context, _ string) error {
 	if p.svc.Host == nil || p.svc.Host.Launcher() == nil {
 		return nil
 	}
-	return p.svc.Host.Launcher().StopProcessTree(ctx, p.ProcessImageNames(""), []string{"T3 Code", "t3-code"}, 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, p.ProcessImageNames(""), []string{"T3 Code", "t3-code"}, 14*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {

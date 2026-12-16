@@ -212,7 +212,7 @@ func (p *Plugin) StopClient(ctx context.Context, target string) error {
 			filters = append(filters, spec.MacAppFilters...)
 		}
 	}
-	return p.svc.Host.Launcher().StopProcessTree(ctx, imgs, filters, 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, imgs, filters, 14*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {

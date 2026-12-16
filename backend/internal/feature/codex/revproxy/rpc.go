@@ -318,6 +318,7 @@ func RPCSchemas() []contract.RPCSchemaEntry {
 		{Method: "codex.revproxyOpenCodex", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean }"},
 		{Method: "codex.revproxyCheckEngine", ReqTS: "Record<string, never>", RespTS: engTS},
 		{Method: "codex.revproxyDownloadEngine", ReqTS: "Record<string, never>", RespTS: engTS},
+		{Method: "codex.revproxyUninstallEngine", ReqTS: "Record<string, never>", RespTS: engTS},
 		{Method: "codex.revproxyRevealKey", ReqTS: "Record<string, never>", RespTS: "{ apiKey: string; baseUrl: string }"},
 	}
 }
@@ -401,6 +402,9 @@ func (m *Manager) registerEngineAndLogRPC(reg contract.RPCRegistrar) {
 	})
 	reg.Register("codex.revproxyDownloadEngine", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		return m.DownloadEngine(ctx)
+	})
+	reg.Register("codex.revproxyUninstallEngine", func(ctx context.Context, _ json.RawMessage) (any, error) {
+		return m.UninstallEngine(ctx)
 	})
 	reg.Register("codex.revproxyRevealKey", func(_ context.Context, _ json.RawMessage) (any, error) {
 		return map[string]any{

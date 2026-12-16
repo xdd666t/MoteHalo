@@ -294,7 +294,7 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 }
 
 func (p *Plugin) StopClient(ctx context.Context, _ string) error {
-	return p.svc.Host.Launcher().StopProcessTree(ctx, zcodeProcessNames(), []string{"ZCode.app/"}, 6*time.Second)
+	return p.svc.Host.Launcher().StopProcessTree(ctx, zcodeProcessNames(), []string{"ZCode.app/"}, 14*time.Second)
 }
 
 func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {

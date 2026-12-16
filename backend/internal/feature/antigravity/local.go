@@ -21,7 +21,6 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/platform"
-	"mote/backend/internal/feature/antigravity/hub"
 	"mote/backend/internal/feature/antigravity/proto"
 )
 
@@ -179,12 +178,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	snapID := p.captureSwitchSnapshot(cfg, fbPath, cliPath, dbPaths)
 
 	target := strings.ToLower(strings.TrimSpace(opts.Target))
-	debugArgs, hubsToRestart, foreignFocusHWND, stopWarns := p.stopTargetsForSwitch(ctx, taskID, acc.Identity, target, cfg, opts, restartClient)
+	plan, stopWarns := p.stopTargetsForSwitch(ctx, taskID, acc.Identity, target, cfg, opts, dbPaths, restartClient)
 	if len(stopWarns) > 0 {
 		return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %s", strings.Join(stopWarns, "；"))
 	}
 
-	p.emitSwitchStage(taskID, 3, acc.Identity, "正在并发原子写入三端凭据")
+	p.emitSwitchPhase(taskID, "write_creds", acc.Identity, "正在原子同步系统凭据与本地会话")
 	credPayload, payloadBytes, err := marshalSwitchCredPayloads(access, refresh, idTok, expSec)
 	if err != nil {
 		return spi.SwitchResult{}, err
@@ -195,7 +194,13 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	warns = append(warns, writeWarns...)
 
-	restarted, restartWarns := p.restartTargetsAfterSwitch(ctx, taskID, acc.Identity, target, opts.WorkDir, debugArgs, hubsToRestart, foreignFocusHWND, restartClient)
+	if restartClient && target != "cli" && p.svc.SwitchSafety != nil {
+		if cdErr := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, acc.Identity); cdErr != nil {
+			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, cdErr
+		}
+	}
+
+	restarted, restartWarns := p.restartTargetsAfterSwitch(ctx, taskID, acc.Identity, target, opts.WorkDir, plan, restartClient)
 	warns = append(warns, restartWarns...)
 
 	warnText := strings.Join(warns, "；")
@@ -209,6 +214,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 func (p *Plugin) emitSwitchStage(taskID string, stage int, identity, msg string) {
 	if p.svc.SwitchSafety != nil {
 		p.svc.SwitchSafety.EmitStage(taskID, stage, 4, identity, msg)
+	}
+}
+
+func (p *Plugin) emitSwitchPhase(taskID, phase, identity, detail string) {
+	if p.svc.SwitchSafety != nil {
+		p.svc.SwitchSafety.EmitPhase(taskID, phase, identity, detail)
 	}
 }
 
@@ -257,36 +268,6 @@ func (p *Plugin) captureSwitchSnapshot(cfg Settings, fbPath, cliPath string, dbP
 	return p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, []platform.CredentialSpec{agCredSpec()}, sqliteSpecs)
 }
 
-func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, target string, cfg Settings, opts spi.SwitchOptions, restartClient bool) (debugArgs []string, hubsToRestart []hub.Snapshot, foreignFocusHWND uintptr, warns []string) {
-	if restartClient && runtime.GOOS == "darwin" && p.svc.Host != nil && !p.svc.Host.IsolatedHost() && target != "cli" {
-		hubTarget := spi.NonEmptyOr(target, "desktop")
-		if hubs := hub.SnapshotMacSharedHubs(p.svc.Host.HomeDir(), hubTarget, cfg.SyncIDE && restartClient); len(hubs) > 0 {
-			var hubWarns []string
-			hubsToRestart, hubWarns = hub.StopMacSharedHubs(ctx, hubs)
-			warns = append(warns, hubWarns...)
-		}
-	}
-	if !restartClient || target == "cli" {
-		return nil, hubsToRestart, 0, warns
-	}
-	if strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
-		foreignFocusHWND = p.captureForeignForegroundWindow()
-	}
-	if p.Scanner != nil {
-		p.Scanner.CloseAllROConns()
-	}
-	debugArgs = p.captureRunningLoopbackDebugArgs(target)
-	p.emitSwitchStage(taskID, 2, identity, "正在关闭 Antigravity 客户端进程树")
-	stopTarget := target
-	if (stopTarget == "" || stopTarget == "desktop") && cfg.SyncIDE {
-		stopTarget = ""
-	}
-	if stopErr := p.StopClient(ctx, stopTarget); stopErr != nil {
-		warns = append(warns, "关闭客户端未完全成功: "+stopErr.Error())
-	}
-	return debugArgs, hubsToRestart, foreignFocusHWND, warns
-}
-
 func marshalSwitchCredPayloads(access, refresh, idTok string, expSec int64) (credPayload, payloadBytes []byte, err error) {
 	var credPl systemCredentialPayload
 	credPl.Token.AccessToken = access
@@ -307,30 +288,6 @@ func marshalSwitchCredPayloads(access, refresh, idTok string, expSec int64) (cre
 		credPayload = []byte("go-keyring-base64:" + base64.StdEncoding.EncodeToString(payloadBytes))
 	}
 	return credPayload, payloadBytes, nil
-}
-
-func (p *Plugin) restartTargetsAfterSwitch(ctx context.Context, taskID, identity, target, workDir string, debugArgs []string, hubsToRestart []hub.Snapshot, foreignFocusHWND uintptr, restartClient bool) (bool, []string) {
-	var warns []string
-	restarted := false
-	if restartClient {
-		p.emitSwitchStage(taskID, 4, identity, "正在启动目标客户端")
-		var lErr error
-		if target == "cli" {
-			lErr = p.launchCLI(workDir)
-		} else {
-			lErr = p.launchClientWithArgs(ctx, target, debugArgs)
-		}
-		if lErr != nil {
-			warns = append(warns, lErr.Error())
-		} else {
-			restarted = true
-			proto.ScheduleForeignFocusRestore(foreignFocusHWND)
-		}
-	}
-	if len(hubsToRestart) > 0 {
-		warns = append(warns, hub.RestartMacSharedHubs(ctx, hubsToRestart)...)
-	}
-	return restarted, warns
 }
 
 func validateSwitchPreconditions(pl Payload, refreshToken string) error {

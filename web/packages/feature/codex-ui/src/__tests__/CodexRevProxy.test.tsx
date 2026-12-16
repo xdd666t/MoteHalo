@@ -9,8 +9,13 @@ import { CodexRevProxyHost, CodexRevProxyMoreMenuItem } from "../revproxy/CodexR
 import type { CodexRevProxySnapshot } from "../revproxy/types";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 
+const createdTraceManagers: OperationTraceManager[] = [];
+
 afterEach(() => {
   cleanup();
+  while (createdTraceManagers.length > 0) {
+    createdTraceManagers.pop()?.dispose();
+  }
 });
 
 function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}): CodexRevProxySnapshot {
@@ -162,6 +167,7 @@ function makeEnv(snap: CodexRevProxySnapshot) {
   const traceManager = new OperationTraceManager({
     backend: { call: vi.fn().mockResolvedValue({}) },
   });
+  createdTraceManagers.push(traceManager);
 
   return {
     callSpy,
@@ -359,6 +365,7 @@ describe("CodexRevProxy UI", () => {
     const traceManager = new OperationTraceManager({
       backend: { call: vi.fn().mockResolvedValue({}) },
     });
+    createdTraceManagers.push(traceManager);
 
     const env = { backend, traceManager, openExternal: vi.fn() };
     render(
@@ -507,5 +514,102 @@ describe("CodexRevProxy UI", () => {
 
     fireEvent.click(consoleBtn);
     expect(await screen.findByTestId("codex-revproxy-console-modal")).toBeTruthy();
+  });
+
+  it("supports uninstalling installed engine with confirmation modal and hides button when missing", async () => {
+    let installed = true;
+    const baseSnap = makeMockRevProxySnapshot({ running: true, activeMode: true });
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "ai.getOverview" || method === "ai.overview") {
+        return {
+          revision: 1,
+          catalog: [],
+          globalSettings: { privacyMode: false },
+          platforms: [],
+          totalAccounts: 0,
+          healthyAccounts: 0,
+          abnormalAccounts: 0,
+          detectedClients: 0,
+          recycledCount: 0,
+          updatedAtMs: Date.now(),
+        };
+      }
+      if (method === "codex.revproxyStatus") {
+        return installed
+          ? baseSnap
+          : {
+              ...baseSnap,
+              running: false,
+              activeMode: false,
+              engine: {
+                installed: false,
+                source: "missing",
+                updateAvailable: false,
+                downloading: false,
+                downloadPercent: 0,
+              },
+            };
+      }
+      if (method === "codex.revproxyUninstallEngine") {
+        installed = false;
+        return {
+          installed: false,
+          source: "missing",
+          updateAvailable: false,
+          downloading: false,
+          downloadPercent: 0,
+        };
+      }
+      return { ok: true };
+    });
+
+    const backend = {
+      call: callSpy,
+      subscribe: vi.fn(() => () => {}),
+    } as unknown as BackendClient;
+    const traceManager = new OperationTraceManager({
+      backend: { call: vi.fn().mockResolvedValue({}) },
+    });
+    createdTraceManagers.push(traceManager);
+
+    const env = { backend, traceManager, openExternal: vi.fn() };
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
+          <CodexRevProxyHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const card = await screen.findByTestId("codex-revproxy-leading-card");
+    fireEvent.click(card);
+    await screen.findByTestId("codex-revproxy-console-modal");
+
+    fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
+    await screen.findByTestId("codex-revproxy-tab-settings");
+
+    const uninstallBtn = await screen.findByTestId("codex-revproxy-uninstall-engine");
+    expect(uninstallBtn.textContent).toContain("卸载引擎");
+    fireEvent.click(uninstallBtn);
+
+    const confirmModal = await screen.findByTestId("codex-revproxy-uninstall-modal");
+    expect(confirmModal.textContent).toContain("自动停止反代并恢复官方直连配置");
+    fireEvent.click(screen.getByTestId("codex-revproxy-uninstall-confirm"));
+
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyUninstallEngine", {});
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("codex-revproxy-uninstall-engine")).toBeNull();
+    });
   });
 });

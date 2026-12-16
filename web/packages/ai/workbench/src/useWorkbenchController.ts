@@ -10,6 +10,7 @@ import {
   normalizeSortBy,
   useAIPlatformPlugin,
   useAIStore,
+  useAIStoreApi,
   useForegroundActiveRefresh,
   usePlatformCurrentFirst,
   usePlatformSnapshot,
@@ -34,7 +35,9 @@ import {
 const EMPTY_SELECTED_IDS: readonly string[] = [];
 
 function useWorkbenchStoreBindings(cleanPlatform: string) {
+  const storeApi = useAIStoreApi();
   return {
+    switchSessionMinimized: () => Boolean(storeApi.getState().switchSession?.minimized),
     overview: useAIStore((s) => s.overview),
     loading: useAIStore((s) => Boolean(s.loadingPlatforms[cleanPlatform])),
     loadPlatform: useAIStore((s) => s.loadPlatform),
@@ -227,33 +230,15 @@ function buildWorkbenchActions(args: {
   const handleSwitch = async (id: string) => {
     try {
       const res = await store.switchAccount({ platform: cleanPlatform, id });
-      const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
-      const text = res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg;
-      if (res.restartWarn && res.restartWarn.includes("路径")) {
-        showMoteToast(text, {
-          tone: "warning",
-          duration: 8000,
-          action: {
-            label: "去指定路径",
-            onClick: () => store.openDialog({ kind: "settings", initialTab: "general" }),
-          },
-        });
-      } else {
+      // 若切号弹窗已转入后台，则在完成时补一条轻量 Toast 回执；弹窗展开时由弹窗自身清晰呈现结果。
+      if (store.switchSessionMinimized()) {
+        const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
+        const text = res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg;
         showMoteToast(text);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "切号失败";
-      if (msg.includes("路径") && msg.includes("AI 中心设置")) {
-        showMoteToast(msg, {
-          tone: "warning",
-          duration: 8000,
-          action: {
-            label: "去指定路径",
-            onClick: () => store.openDialog({ kind: "settings", initialTab: "general" }),
-          },
-        });
-      } else {
-        showMoteToast(msg);
+      if (store.switchSessionMinimized()) {
+        showMoteToast(err instanceof Error ? err.message : "切号失败");
       }
     }
   };

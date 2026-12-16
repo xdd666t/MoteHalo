@@ -111,7 +111,7 @@ func DesktopRunning(host spi.HostServices, target spi.ExecutableTarget) (bool, e
 
 func StopDesktop(ctx context.Context, host spi.HostServices, target spi.ExecutableTarget, automatic bool) error {
 	if host.IsolatedHost() {
-		return host.Launcher().StopProcessTree(ctx, ProcessNames(), MacAppPathFilters(), 6*time.Second)
+		return host.Launcher().StopProcessTree(ctx, ProcessNames(), MacAppPathFilters(), 14*time.Second)
 	}
 	if !desktopPath(target.ExePath) || !hostenv.AppTargetExists(target.ExePath) {
 		return errors.New("无法确认桌面应用启动路径，" + hostenv.ClientPathSettingsHint)

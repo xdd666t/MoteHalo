@@ -62,7 +62,6 @@ var (
 	installRootsForOS                     = proto.InstallRootsForOS
 	extractSafeLoopbackDebugArgs          = proto.ExtractSafeLoopbackDebugArgs
 	splitCmdlineArgs                      = proto.SplitCmdlineArgs
-	hasRemoteDebugPortArg                 = proto.HasRemoteDebugPortArg
 	extractJWTEmailClaim                  = proto.ExtractJWTEmailClaim
 	isAntigravityPermanentAuthError       = proto.IsPermanentAuthError
 	parseAgyCLIUsageOutput                = agcli.ParseUsageOutput

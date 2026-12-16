@@ -74455,6 +74455,9 @@
       "schema": {
         "additionalProperties": false,
         "properties": {
+          "accountId": {
+            "type": "string"
+          },
           "activeTrack": {
             "type": "string"
           },
@@ -74464,10 +74467,16 @@
           "completed": {
             "type": "integer"
           },
+          "cooldownMs": {
+            "type": "integer"
+          },
           "currentKey": {
             "type": "string"
           },
           "currentLabel": {
+            "type": "string"
+          },
+          "detail": {
             "type": "string"
           },
           "done": {
@@ -74485,11 +74494,43 @@
           "message": {
             "type": "string"
           },
+          "phase": {
+            "type": "string"
+          },
           "platform": {
             "type": "string"
           },
           "status": {
             "type": "string"
+          },
+          "steps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "elapsedMs": {
+                  "type": "integer"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "title",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "succeeded": {
             "type": "integer"
@@ -74549,6 +74590,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "trigger": {
+            "type": "string"
           }
         },
         "required": [

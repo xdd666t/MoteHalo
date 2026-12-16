@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import { MoteBadge, MoteButton } from "@mote/core-design-system";
 import { maskIdentity } from "@mote/ai-sdk";
-import type { RevProxyLogQuery } from "./useCodexRevProxy";
+import type { RevProxyLogQuery } from "../useCodexRevProxy";
 import {
   formatCompactTokens,
   formatShortTime,
   formatUsd,
   type CodexRevProxyLogRecord,
   type CodexRevProxyLogsPage,
-} from "./types";
+} from "../types";
 
 export interface CodexRevProxyLogsTabProps {
   readonly privacyMode: boolean;
