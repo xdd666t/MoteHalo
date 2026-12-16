@@ -1,7 +1,7 @@
 import type { RpcMethodMap } from "@mote/app-desktop-ipc";
 export type Report = RpcMethodMap["codex.revproxyReport"]["resp"];
 export type Routing = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["options"];
-export type Client = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["clients"][number];
+type Client = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["clients"][number];
 export type CodexRevProxyModalTab = "analysis" | "overview" | "pool" | "logs" | "settings";
 
 declare module "@mote/app-desktop-ipc" {
@@ -90,7 +90,7 @@ interface CodexRevProxyUsageStats {
   readonly todayCostUsd: number;
 }
 
-export interface CodexRevProxyPoolAccount {
+interface CodexRevProxyPoolAccount {
   readonly accountId: string;
   readonly email: string;
   readonly workspaceName?: string;
@@ -118,7 +118,7 @@ export interface CodexRevProxyPoolAccount {
   readonly lastRequestAt?: number;
 }
 
-export interface CodexRevProxyModelStat {
+interface CodexRevProxyModelStat {
   readonly model: string;
   readonly requests: number;
   readonly errors: number;

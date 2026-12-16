@@ -6,7 +6,7 @@ import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system
 import { maskIdentity, quotaTone } from "@mote/ai-sdk";
 import { formatCompactTokens, formatUsd, type CodexRevProxySnapshot } from "../types";
 
-export function poolStatus(health: string, detail?: string, until?: number) {
+function poolStatus(health: string, detail?: string, until?: number) {
   if (health === "healthy") return "";
   if (health === "unknown") return "等待引擎确认";
   const quota = detail?.includes("usage_limit_reached") || detail === "额度用尽";
