@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -32,7 +33,8 @@ func resolveSharedStorageDBPath(homeDir, dataRoot string, isWindows bool) string
 		return ""
 	}
 	folder := ".vscode-shared"
-	if strings.EqualFold(filepath.Base(dataRoot), "Code - Insiders") {
+	base := path.Base(strings.TrimRight(strings.ReplaceAll(dataRoot, "\\", "/"), "/"))
+	if strings.EqualFold(base, "Code - Insiders") {
 		folder = ".vscode-shared-insiders"
 	}
 	return filepath.Join(homeDir, folder, "sharedStorage", "state.vscdb")
