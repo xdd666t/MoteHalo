@@ -54,7 +54,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3" data-testid="codex-revproxy-tab-pool">
+    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="codex-revproxy-tab-pool">
       <div
         className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] p-2.5"
         style={{
@@ -106,7 +106,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
         白名单默认为空，仅手动勾选的账号会同步入池并自动继承各账号/平台独立代理配置；建议专号专用，勿将主力工作号放入号池。
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className="mote-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain [&>*]:shrink-0">
         {filtered.length === 0 ? (
           <div className="py-10 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
             没有匹配的 Codex 账号

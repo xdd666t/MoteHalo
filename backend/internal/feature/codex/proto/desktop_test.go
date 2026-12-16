@@ -1,10 +1,53 @@
 package proto
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
+	"testing/synctest"
 
 	"mote/backend/internal/core/process"
 )
+
+func TestWaitDesktopExit(t *testing.T) {
+	const exe = "app/ChatGPT.exe"
+	main := process.ProcessSnapshotEntry{PID: 17, Exe: exe, Cmdline: exe}
+	closing := process.ProcessSnapshotEntry{PID: 18, PPID: 17, Exe: exe}
+	synctest.Test(t, func(t *testing.T) {
+		frames := [][]process.ProcessSnapshotEntry{{closing}, {main}, nil, {main}, nil, nil}
+		err := waitDesktopExit(t.Context(), exe, 17, func() []process.ProcessSnapshotEntry {
+			frame := frames[0]
+			frames = frames[1:]
+			return frame
+		})
+		if err != nil || len(frames) != 0 {
+			t.Fatalf("exit not confirmed: remaining=%d err=%v", len(frames), err)
+		}
+	})
+	for _, tc := range []struct {
+		entry process.ProcessSnapshotEntry
+		want  string
+	}{
+		{main, "17"},
+		{closing, "无法识别"},
+		{process.ProcessSnapshotEntry{PID: 42, Exe: exe, Cmdline: exe}, "重新启动"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			err := waitDesktopExit(t.Context(), exe, 17, func() []process.ProcessSnapshotEntry {
+				return []process.ProcessSnapshotEntry{tc.entry}
+			})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+		})
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := waitDesktopExit(ctx, exe, 17, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled stop: %v", err)
+	}
+}
 
 func TestDesktopRootsExcludeIsolatedAndHelpers(t *testing.T) {
 	const path = "app/ChatGPT.exe"

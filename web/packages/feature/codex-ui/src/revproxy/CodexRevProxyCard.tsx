@@ -40,19 +40,6 @@ import {
 } from "./types";
 import { useCodexRevProxy, type CodexRevProxyController } from "./useCodexRevProxy";
 
-const proxyIconClass = "flex shrink-0 items-center justify-center bg-[var(--mote-accent-soft)] text-accent-ink";
-
-// 左上柔光与右上弧光在标题区淡出，最底层渐变只透过透明描边显示。
-const activeCardStyle: React.CSSProperties = {
-  border: "1px solid transparent",
-  background: `
-    radial-gradient(ellipse 78% 62% at 0% 0%, var(--mote-accent-soft-strong), transparent 100%) padding-box,
-    radial-gradient(ellipse 112% 112% at 26% -65%, transparent 65%, var(--mote-accent-soft) 86%, transparent 88%) padding-box,
-    linear-gradient(165deg, color-mix(in srgb, var(--mote-accent) 7%, var(--mote-surface)), var(--mote-surface) 52%) padding-box,
-    linear-gradient(145deg, var(--mote-accent), var(--mote-accent-ring) 42%, var(--mote-border) 76%, var(--mote-accent-ring)) border-box
-  `,
-};
-
 const idleCardStyle: React.CSSProperties = {
   border: "1px solid var(--mote-border)",
   background: "radial-gradient(ellipse 90% 65% at 0% 0%, var(--mote-accent-soft), transparent), var(--mote-surface)",
@@ -345,6 +332,10 @@ export const CodexRevProxyCard: React.FC<{
   const snap = rev.snapshot;
   const running = Boolean(snap?.running);
   const activeMode = Boolean(snap?.activeMode);
+  const cardClass = activeMode ? "mote-account-card mote-account-card-active" : "mote-card-interactive";
+  const proxyIconClass = `relative flex shrink-0 items-center justify-center ${
+    activeMode ? "bg-[var(--mote-accent)] text-[var(--mote-on-accent)]" : "bg-[var(--mote-accent-soft)] text-accent-ink"
+  }`;
   const engineMissing = Boolean(snap && !snap.engine.installed);
   const engineInstalling = Boolean(snap?.engine.downloading) || rev.busyAction === "downloadEngine";
   const status = statusLabelForCard(snap);
@@ -473,6 +464,7 @@ export const CodexRevProxyCard: React.FC<{
         role="button"
         tabIndex={0}
         data-testid="codex-revproxy-leading-compact"
+        aria-current={activeMode || undefined}
         onClick={() => openConsole()}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -480,8 +472,8 @@ export const CodexRevProxyCard: React.FC<{
             openConsole();
           }
         }}
-        className="mote-card-interactive relative flex cursor-pointer flex-col justify-between gap-2 rounded-[13px] p-3"
-        style={activeMode ? activeCardStyle : idleCardStyle}
+        className={`${cardClass} relative flex cursor-pointer flex-col justify-between gap-2 rounded-[13px] p-3`}
+        style={activeMode ? undefined : idleCardStyle}
       >
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -548,6 +540,7 @@ export const CodexRevProxyCard: React.FC<{
       role="button"
       tabIndex={0}
       data-testid="codex-revproxy-leading-card"
+      aria-current={activeMode || undefined}
       onClick={() => openConsole()}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -555,13 +548,18 @@ export const CodexRevProxyCard: React.FC<{
           openConsole();
         }
       }}
-      className="mote-card-interactive group relative flex cursor-pointer flex-col justify-between gap-2.5 overflow-hidden rounded-[14px] p-3.5"
-      style={activeMode ? activeCardStyle : idleCardStyle}
+      className={`${cardClass} group relative flex cursor-pointer flex-col justify-between gap-2.5 overflow-hidden rounded-[14px] p-3.5`}
+      style={activeMode ? undefined : idleCardStyle}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className={`${proxyIconClass} h-8 w-8 rounded-[10px] border border-[var(--mote-accent-ring)]`}>
             <Network size={16} />
+            {activeMode && (
+              <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border-2 border-[var(--mote-surface)] bg-[var(--mote-accent)] text-[var(--mote-on-accent)]">
+                <Check size={10} strokeWidth={3} />
+              </span>
+            )}
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">

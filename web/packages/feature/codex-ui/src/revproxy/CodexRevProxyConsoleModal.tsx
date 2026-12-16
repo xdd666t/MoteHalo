@@ -2,7 +2,6 @@ import React from "react";
 import {
   Activity,
   Copy,
-  ExternalLink,
   KeyRound,
   Layers,
   Loader2,
@@ -85,7 +84,6 @@ const ConsoleCustomHeader: React.FC<{
   readonly busyAction: string | null;
   readonly onClose: () => void;
   readonly onRequestStart: (launchCodex: boolean) => void;
-  readonly onOpenCodex: () => void;
   readonly onStopProxy: () => void;
   readonly onCopyEndpoint: () => void;
   readonly onCopyApiKey: () => void;
@@ -94,7 +92,6 @@ const ConsoleCustomHeader: React.FC<{
   busyAction,
   onClose,
   onRequestStart,
-  onOpenCodex,
   onStopProxy,
   onCopyEndpoint,
   onCopyApiKey,
@@ -130,35 +127,17 @@ const ConsoleCustomHeader: React.FC<{
       <div className="flex shrink-0 items-center gap-1.5">
         {snapshot && (
           <>
-            <ConsoleHeaderEndpointPill
-              baseUrl={snapshot.baseUrl}
-              apiKeyMasked={snapshot.config.apiKeyMasked}
-              onCopyEndpoint={onCopyEndpoint}
-              onCopyApiKey={onCopyApiKey}
-            />
             {running ? (
-              <>
-                <MoteButton
-                  size="sm"
-                  variant="primary"
-                  icon={busyAction === "open" ? <Loader2 size={12} className="animate-spin" /> : <ExternalLink size={12} />}
-                  disabled={busyAction === "open"}
-                  title="打开 Codex"
-                  onClick={onOpenCodex}
-                >
-                  <span className="max-[639px]:sr-only">打开 Codex</span>
-                </MoteButton>
-                <MoteButton
-                  size="sm"
-                  variant="danger"
-                  icon={busyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
-                  disabled={busyAction === "stop"}
-                  title="停止并恢复直连"
-                  onClick={onStopProxy}
-                >
-                  <span className="max-[639px]:sr-only">停止并恢复直连</span>
-                </MoteButton>
-              </>
+              <MoteButton
+                size="sm"
+                variant="danger"
+                icon={busyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
+                disabled={busyAction === "stop"}
+                title="停止并恢复直连"
+                onClick={onStopProxy}
+              >
+                <span className="max-[639px]:sr-only">停止并恢复直连</span>
+              </MoteButton>
             ) : (
               <MoteButton
                 size="sm"
@@ -172,6 +151,12 @@ const ConsoleCustomHeader: React.FC<{
                 <span className="max-[639px]:sr-only">切换反代并打开 Codex</span>
               </MoteButton>
             )}
+            <ConsoleHeaderEndpointPill
+              baseUrl={snapshot.baseUrl}
+              apiKeyMasked={snapshot.config.apiKeyMasked}
+              onCopyEndpoint={onCopyEndpoint}
+              onCopyApiKey={onCopyApiKey}
+            />
           </>
         )}
         <button
@@ -198,6 +183,8 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
 }) => {
   const { snapshot, busyAction, modalTab, setModalTab } = controller;
 
+  const fixedList = modalTab === "pool" || modalTab === "logs";
+
   return (
     <MoteDialogFrame
       open={open}
@@ -205,7 +192,8 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
       size="lg"
       maxWidth="920px"
       fixedHeight="min(84vh, 720px)"
-      bodyClassName="!pt-2.5"
+      scrollable={!fixedList}
+      bodyClassName={fixedList ? "px-5 pb-4 pt-2.5" : "!pt-2.5"}
       scrollResetKey={modalTab}
       testId="codex-revproxy-console-modal"
       title="Codex 本地反代控制台"
@@ -215,7 +203,6 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
           busyAction={busyAction}
           onClose={onClose}
           onRequestStart={onRequestStart}
-          onOpenCodex={() => void controller.openCodex()}
           onStopProxy={() => void controller.stopProxy(true)}
           onCopyEndpoint={() => void controller.copyEndpoint()}
           onCopyApiKey={() => void controller.copyApiKey()}
@@ -227,10 +214,10 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
           正在读取反代网关状态...
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5">
           {snapshot.lastError && (
             <div
-              className="rounded-[10px] px-3 py-2 text-xs"
+              className="max-h-20 overflow-y-auto break-words rounded-[10px] px-3 py-2 text-xs"
               style={{
                 backgroundColor: "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))",
                 border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
@@ -243,7 +230,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
 
           {/* 4 栏分段导航 */}
           <div
-            className="inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] p-0.5"
+            className="inline-flex w-fit max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-[10px] p-0.5"
             style={{
               backgroundColor: "var(--mote-surface-subtle)",
               border: "1px solid var(--mote-border)",

@@ -3,6 +3,7 @@ package proto
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -190,8 +191,39 @@ func StopDesktop(ctx context.Context, host spi.HostServices, target spi.Executab
 	if err = host.Launcher().StopPIDs(ctx, pids, false, 6*time.Second); err != nil {
 		return err
 	}
-	if running, err := DesktopRunning(host, target); err != nil || running {
-		return errors.New("原客户端仍在运行，已取消写入")
+	return waitDesktopExit(ctx, target.ExePath, pids[0], process.SnapshotProcesses)
+}
+
+// 主进程退出时，子进程可能短暂失去父进程或读不到命令行。连续两次确认退出后再写入。
+func waitDesktopExit(ctx context.Context, exe string, original uint32, snapshot func() []process.ProcessSnapshotEntry) error {
+	deadline := time.Now().Add(3 * time.Second)
+	quiet := false
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		roots, err := desktopRoots(snapshot(), exe)
+		clearNow := err == nil && len(roots) == 0
+		if quiet && clearNow {
+			return ctx.Err()
+		}
+		quiet = clearNow
+		if time.Now().After(deadline) {
+			switch {
+			case err != nil:
+				return fmt.Errorf("无法确认退出，已取消写入：%w", err)
+			case len(roots) == 0:
+				return errors.New("客户端退出状态尚未稳定，请重试")
+			case roots[0] != original:
+				return fmt.Errorf("检测到客户端重新启动（PID %d），请退出后重试", roots[0])
+			default:
+				return fmt.Errorf("原客户端仍在运行（PID %d），请退出后重试", original)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(150 * time.Millisecond):
+		}
 	}
-	return ctx.Err()
 }

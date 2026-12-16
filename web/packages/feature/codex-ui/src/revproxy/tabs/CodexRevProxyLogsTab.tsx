@@ -73,7 +73,7 @@ export const CodexRevProxyLogsTab: React.FC<CodexRevProxyLogsTabProps> = ({
   }, [load, updatedAtMs]);
 
   return (
-    <div className="flex flex-col gap-3" data-testid="codex-revproxy-tab-logs">
+    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="codex-revproxy-tab-logs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1">
           {OUTCOME_FILTERS.map((f) => {
@@ -133,11 +133,11 @@ export const CodexRevProxyLogsTab: React.FC<CodexRevProxyLogsTabProps> = ({
       </div>
 
       <div
-        className="overflow-x-auto rounded-[12px]"
+        className="mote-scroll-stable min-h-0 flex-1 overflow-auto overscroll-contain rounded-[12px]"
         style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
       >
         <table className="w-full border-collapse text-left text-[11px]">
-          <thead>
+          <thead className="sticky top-0 z-10 whitespace-nowrap">
             <tr
               style={{
                 backgroundColor: "var(--mote-surface-subtle)",

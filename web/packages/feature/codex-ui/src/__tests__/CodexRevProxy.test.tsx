@@ -246,6 +246,7 @@ describe("CodexRevProxy UI", () => {
 
     const card = await screen.findByTestId("codex-revproxy-leading-card");
     expect(card.textContent).toContain("Codex 反代池");
+    expect(card.hasAttribute("aria-current")).toBe(false);
     await waitFor(() => {
       expect(card.textContent).toContain("86%");
     });
@@ -284,6 +285,8 @@ describe("CodexRevProxy UI", () => {
     );
     const card = await screen.findByTestId("codex-revproxy-leading-card");
     await waitFor(() => expect(card.textContent).toContain("今日 0 次"));
+    expect(card.getAttribute("aria-current")).toBe("true");
+    expect(card.classList.contains("mote-account-card-active")).toBe(true);
     expect(screen.queryByTestId("codex-revproxy-card-stop")).toBeNull();
     Object.assign(snap, { stats, poolQuota: { ...snap.poolQuota, hourlyAvgPct: 81 } });
     notifyProxy();
@@ -640,6 +643,9 @@ describe("CodexRevProxy UI", () => {
     fireEvent.click(card);
     const modal = await screen.findByTestId("codex-revproxy-console-modal");
     const overview = await screen.findByTestId("codex-revproxy-tab-overview");
+    expect(screen.queryByTitle("打开 Codex")).toBeNull();
+    const stop = screen.getByTitle("停止并恢复直连");
+    expect(stop.compareDocumentPosition(screen.getByLabelText("复制反代端点")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(overview.textContent).toContain("已运行 1h 7m · PID 25964");
     expect(overview.textContent).toContain("CLIProxyAPI（MIT）本地托管");
 
