@@ -3,7 +3,7 @@ package proto
 import (
 	"context"
 	"errors"
-	"path/filepath"
+	"path"
 	"strings"
 	"time"
 
@@ -19,15 +19,19 @@ func DesktopTarget(exe spi.ExecutableTarget, spec string) spi.ExecutableTarget {
 	return exe
 }
 
-func desktopPath(path string) bool {
-	path = strings.ToLower(filepath.ToSlash(path))
-	return path != "" && !strings.HasSuffix(path, ".cmd") && !strings.HasSuffix(path, ".bat") &&
-		!strings.HasSuffix(path, "/resources/codex.exe") && !strings.HasSuffix(path, "/bin/codex")
+func normalizeSlashPath(p string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(p), `\`, "/"))
+}
+
+func desktopPath(p string) bool {
+	p = normalizeSlashPath(p)
+	return p != "" && !strings.HasSuffix(p, ".cmd") && !strings.HasSuffix(p, ".bat") &&
+		!strings.HasSuffix(p, "/resources/codex.exe") && !strings.HasSuffix(p, "/bin/codex")
 }
 
 func sameDesktopPath(actual, want string) bool {
-	actual = strings.ToLower(filepath.ToSlash(actual))
-	want = strings.ToLower(filepath.ToSlash(want))
+	actual = normalizeSlashPath(actual)
+	want = normalizeSlashPath(want)
 	if !desktopPath(want) || !desktopPath(actual) {
 		return false
 	}
@@ -37,8 +41,8 @@ func sameDesktopPath(actual, want string) bool {
 	if actual == want {
 		return true
 	}
-	if isCodexDesktopExeName(filepath.Base(actual)) && isCodexDesktopExeName(filepath.Base(want)) {
-		if filepath.Dir(actual) == filepath.Dir(want) {
+	if isCodexDesktopExeName(path.Base(actual)) && isCodexDesktopExeName(path.Base(want)) {
+		if path.Dir(actual) == path.Dir(want) {
 			return true
 		}
 		if pkgA, okA := windowsAppsPackagePrefix(actual); okA {
@@ -82,7 +86,7 @@ func desktopRoots(entries []process.ProcessSnapshotEntry, path string) ([]uint32
 		if !related[e.PID] || related[e.PPID] {
 			continue
 		}
-		args := strings.ToLower(filepath.ToSlash(e.Cmdline))
+		args := normalizeSlashPath(e.Cmdline)
 		if strings.Contains(args, "--type=") || strings.Contains(args, "--user-data-dir") || strings.Contains(args, "/ai_instances/") {
 			continue
 		}

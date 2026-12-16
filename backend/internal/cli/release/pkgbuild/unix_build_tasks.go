@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 )
 
 var macOSDMGMutex sync.Mutex
@@ -376,7 +377,7 @@ func BuildMacOSDMG(repoRoot string, opts UnixBuildOptions) int {
 		dmgReadme := "Mote macOS 安装说明\n\n1. 将 Mote.app 拖入右侧 Applications 文件夹。\n2. 若本版本为社区未公证构建，首次打开提示“无法验证开发者”时，请在终端运行：\n   xattr -cr /Applications/Mote.app\n3. 伴生 CLI 位于：/Applications/Mote.app/Contents/MacOS/mote-cli\n"
 		_ = os.WriteFile(filepath.Join(stageDir, "README-安装说明.txt"), []byte(dmgReadme), 0o644)
 		macOSDMGMutex.Lock()
-		hdiErr := cliutil.RunStreaming(repoRoot, nil, "hdiutil", "create", "-volname", "Mote", "-srcfolder", stageDir, "-ov", "-format", "UDZO", dmgPath)
+		hdiErr := runMacOSHdiutilCreate(repoRoot, stageDir, dmgPath)
 		macOSDMGMutex.Unlock()
 		if hdiErr != nil {
 			fmt.Fprintf(os.Stderr, "[macos build-dmg] hdiutil 创建 DMG 失败: %v\n", hdiErr)
@@ -404,4 +405,20 @@ func BuildMacOSDMG(repoRoot string, opts UnixBuildOptions) int {
 	_, _ = WriteFileIfChanged(caskPath, []byte(RenderHomebrewCask(version, "", "")), 0o644)
 	macOSDMGMutex.Unlock()
 	return 0
+}
+
+func runMacOSHdiutilCreate(repoRoot, stageDir, dmgPath string) error {
+	var lastErr error
+	for attempt := 1; attempt <= 4; attempt++ {
+		_ = os.Remove(dmgPath)
+		lastErr = cliutil.RunStreaming(repoRoot, nil, "hdiutil", "create", "-volname", "Mote", "-srcfolder", stageDir, "-ov", "-format", "UDZO", dmgPath)
+		if lastErr == nil {
+			return nil
+		}
+		if attempt < 4 {
+			fmt.Fprintf(os.Stderr, "[macos build-dmg] hdiutil 第 %d 次失败 (%v)，2s 后重试...\n", attempt, lastErr)
+			time.Sleep(2 * time.Second)
+		}
+	}
+	return lastErr
 }
