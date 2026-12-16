@@ -110,7 +110,30 @@ func (p *Plugin) matchAccountByRefreshToken(accs []spi.StoredAccount, rt string)
 	return "", ""
 }
 
-func (p *Plugin) isTargetRunning(target string) bool {
+func darwinCustomBundlePrefix(exePath string) string {
+	norm := strings.ToLower(filepath.ToSlash(strings.TrimRight(strings.TrimSpace(exePath), "/")))
+	if strings.HasSuffix(norm, ".app") {
+		return norm + "/"
+	}
+	return ""
+}
+
+func matchesDarwinTargetProc(proc process.ProcessSnapshotEntry, target, customBundlePrefix string) bool {
+	normCmd := strings.ToLower(strings.ReplaceAll(proc.Cmdline, `\`, "/"))
+	if strings.Contains(normCmd, "/ai_instances/") {
+		return false
+	}
+	if hub.AppBundleOwnerFromPath(proc.Exe) == target || hub.AppBundleOwnerFromPath(proc.Cmdline) == target {
+		return true
+	}
+	if customBundlePrefix == "" {
+		return false
+	}
+	normExe := strings.ToLower(strings.ReplaceAll(proc.Exe, `\`, "/"))
+	return strings.Contains(normExe, customBundlePrefix) || strings.Contains(normCmd, customBundlePrefix)
+}
+
+func (p *Plugin) isTargetRunning(target, exePath string) bool {
 	img := "Antigravity.exe"
 	if target == "ide" {
 		img = "Antigravity IDE.exe"
@@ -119,11 +142,9 @@ func (p *Plugin) isTargetRunning(target string) bool {
 		return true
 	}
 	if runtime.GOOS == "darwin" && p.svc.Host != nil && !p.svc.Host.IsolatedHost() {
+		customPrefix := darwinCustomBundlePrefix(exePath)
 		for _, proc := range process.SnapshotProcesses() {
-			if owner := hub.AppBundleOwnerFromPath(proc.Exe); owner == target {
-				return true
-			}
-			if owner := hub.AppBundleOwnerFromPath(proc.Cmdline); owner == target {
+			if matchesDarwinTargetProc(proc, target, customPrefix) {
 				return true
 			}
 		}
@@ -138,8 +159,8 @@ func (p *Plugin) reconcileClientTargets(ctx context.Context, accs []spi.StoredAc
 	cliExe := p.resolveTargetExecutable("cli", gs.CustomClientPaths)
 	stateDBs := p.stateDBPaths()
 	hasCred, credPath := p.detectLocalCredential()
-	deskRun := p.isTargetRunning("desktop")
-	ideRun := p.isTargetRunning("ide")
+	deskRun := p.isTargetRunning("desktop", deskExe.ExePath)
+	ideRun := p.isTargetRunning("ide", ideExe.ExePath)
 
 	deskRT := p.readDesktopRefreshToken()
 	deskID, deskLabel := p.matchAccountByRefreshToken(accs, deskRT)

@@ -27,3 +27,16 @@ func TestDesktopRootsExcludeIsolatedAndHelpers(t *testing.T) {
 		t.Fatal("helper accepted as desktop")
 	}
 }
+
+func TestSameDesktopPathHandlesMSIXSiblingAndVersionUpdate(t *testing.T) {
+	want := `C:\Program Files\WindowsApps\OpenAI.Codex_26.1215.100.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe`
+	if !sameDesktopPath(`C:\Program Files\WindowsApps\OpenAI.Codex_26.1215.100.0_x64__2p2nqsd0c76g0\app\Codex.exe`, want) {
+		t.Fatal("expected sibling Codex.exe in same WindowsApps app dir to match")
+	}
+	if !sameDesktopPath(`C:\Program Files\WindowsApps\OpenAI.Codex_26.1212.4238.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe`, want) {
+		t.Fatal("expected previous MSIX package version ChatGPT.exe to match")
+	}
+	if sameDesktopPath(`C:\Program Files\WindowsApps\OpenAI.Codex_26.1215.100.0_x64__2p2nqsd0c76g0\app\resources\codex.exe`, want) {
+		t.Fatal("expected helper app/resources/codex.exe not to match desktop exe")
+	}
+}

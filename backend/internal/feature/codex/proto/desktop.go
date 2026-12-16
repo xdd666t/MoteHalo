@@ -28,13 +28,46 @@ func desktopPath(path string) bool {
 func sameDesktopPath(actual, want string) bool {
 	actual = strings.ToLower(filepath.ToSlash(actual))
 	want = strings.ToLower(filepath.ToSlash(want))
-	if !desktopPath(want) {
+	if !desktopPath(want) || !desktopPath(actual) {
 		return false
 	}
 	if strings.HasSuffix(want, ".app") {
 		return strings.HasPrefix(actual, want+"/contents/macos/")
 	}
-	return actual == want
+	if actual == want {
+		return true
+	}
+	if isCodexDesktopExeName(filepath.Base(actual)) && isCodexDesktopExeName(filepath.Base(want)) {
+		if filepath.Dir(actual) == filepath.Dir(want) {
+			return true
+		}
+		if pkgA, okA := windowsAppsPackagePrefix(actual); okA {
+			if pkgW, okW := windowsAppsPackagePrefix(want); okW && pkgA == pkgW {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isCodexDesktopExeName(base string) bool {
+	return base == "chatgpt.exe" || base == "codex.exe"
+}
+
+func windowsAppsPackagePrefix(slashLower string) (string, bool) {
+	const marker = "/windowsapps/"
+	idx := strings.Index(slashLower, marker)
+	if idx < 0 {
+		return "", false
+	}
+	rest := slashLower[idx+len(marker):]
+	if sep := strings.IndexByte(rest, '/'); sep > 0 {
+		rest = rest[:sep]
+	}
+	if under := strings.IndexByte(rest, '_'); under > 0 {
+		return rest[:under], true
+	}
+	return "", false
 }
 
 func desktopRoots(entries []process.ProcessSnapshotEntry, path string) ([]uint32, error) {

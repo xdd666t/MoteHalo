@@ -9,6 +9,10 @@
 - **发版联动**：`go -C backend run ./cmd/mote-cli release ship --bump`（或双击 `docs/installer/a_publish_cloud_release.bat`）会自动封版推进 `version.properties` / `mygo.config.ts` / `web/package.json`、推送分支与 `v*` 标签并触发 GitHub Actions 全平台构建发布，完整读取待发章节累积的全部条目作为 GitHub Release 与热更新弹窗说明；若走 GitHub Actions 手动发版（`workflow_dispatch`），提交前先执行 `go -C backend run ./cmd/mote-cli changelog bump` 完成封版。
 - **面向用户的写作规范**：更新日志直接展示给软件用户，必须用中文按功能点拆分为简洁短句（推荐 `新增：...` / `优化：...` / `修复：...`，每条 1 句话），严禁堆砌源码文件路径、内部符号名或长篇技术细节；禁止修改已有的历史版本标题。
 
+## v0.2.25 (2026-12-16)
+- 修复：客户端未运行时手动切号错误跳过启动客户端的问题，恢复切号后自动打开目标客户端及 CLI 终端
+- 修复：多端（Desktop/IDE/CLI）共享账号及 macOS 自定义应用路径下的客户端运行态识别异常，确保切号后准确重启并核验客户端
+
 ## v0.2.23 (2026-12-15)
 - 修复：WorkBuddy 等多分区平台切号后用量统计仍错误归因到旧账号的问题，按平台与分区隔离切号时间线并自动平滑迁移历史记录
 - 优化：重构自动切号页面排版与视觉层级，消除左右卡片高度失衡、留白与边界裁切，统一选号策略、重启时机与任务续跑卡片交互并接入深浅主题一致的下拉选择器
@@ -89,6 +93,3 @@
 - 新增：支持后台 OAuth 令牌自动保活（TokenKeeper），覆盖 Codex、Cursor、Grok、Copilot、Kiro、CodeBuddy、WorkBuddy、MiniMax Code、Qoder 与 Trae 共 10 个平台，可在刷新策略中按平台独立开关
 - 修复：Codex 令牌刷新成功后立即原子落盘并在客户端未运行时同步回写本机 auth.json，彻底消除后续请求失败丢弃新 refresh_token 及与官方客户端互抢导致授权失效的问题
 - 优化：Codex 刷新错误分级与 client_id 自动兜底，不再因 refresh_token_reused 或临时网络波动永久锁死账号，并严格隔离 Antigravity 等长效/高风控平台零后台保活请求
-
-## v0.2.13 (2026-12-13)
-- 优化：Antigravity 状态栏、快捷切号列表与推荐评分不再将 Claude 配额计入汇总，避免极小的 Claude 额度拉低主余量显示与误触发切号推荐

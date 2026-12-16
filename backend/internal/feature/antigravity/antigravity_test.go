@@ -1361,6 +1361,31 @@ func TestAntigravityRuntimeEndToEndPollingOffAndRefreshAllUsageOnly(t *testing.T
 	}
 }
 
+func TestMatchesDarwinTargetProcHandlesCustomBundleAndExcludesIsolatedInstances(t *testing.T) {
+	customPrefix := darwinCustomBundlePrefix("/Users/dev/Apps/Antigravity Beta.app")
+	if customPrefix != "/users/dev/apps/antigravity beta.app/" {
+		t.Fatalf("unexpected custom bundle prefix: %q", customPrefix)
+	}
+	if !matchesDarwinTargetProc(process.ProcessSnapshotEntry{
+		Exe:     "/Applications/Antigravity.app/Contents/MacOS/Electron",
+		Cmdline: "/Applications/Antigravity.app/Contents/MacOS/Electron --remote-debugging-port=0",
+	}, "desktop", "") {
+		t.Fatal("expected standard Antigravity.app process to match desktop target")
+	}
+	if !matchesDarwinTargetProc(process.ProcessSnapshotEntry{
+		Exe:     "/Users/dev/Apps/Antigravity Beta.app/Contents/MacOS/Electron",
+		Cmdline: "/Users/dev/Apps/Antigravity Beta.app/Contents/MacOS/Electron",
+	}, "desktop", customPrefix) {
+		t.Fatal("expected custom .app bundle process to match desktop target")
+	}
+	if matchesDarwinTargetProc(process.ProcessSnapshotEntry{
+		Exe:     "/Applications/Antigravity.app/Contents/MacOS/Electron",
+		Cmdline: "/Applications/Antigravity.app/Contents/MacOS/Electron --user-data-dir=/Users/dev/Library/Application Support/Mote/ai_instances/inst1",
+	}, "desktop", customPrefix) {
+		t.Fatal("expected isolated /ai_instances/ process not to match main desktop target")
+	}
+}
+
 type agContractAdapter struct {
 	inner *agTestRPCReg
 }

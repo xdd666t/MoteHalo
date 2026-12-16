@@ -52,7 +52,7 @@ func (p *controlledClient) ReconcileClient(context.Context, []spi.StoredAccount,
 }
 
 func TestIsolatedSwitchClient(t *testing.T) {
-	for _, mode := range []string{"stable", "bounce", "timeout", "idle", "launch_error"} {
+	for _, mode := range []string{"stable", "cold_start", "idle_write_only", "cli_target", "bounce", "timeout", "launch_error"} {
 		t.Run(mode, func(t *testing.T) {
 			dir := t.TempDir()
 			write := func(name, value string) {
@@ -61,7 +61,8 @@ func TestIsolatedSwitchClient(t *testing.T) {
 				}
 			}
 			write("account", "old")
-			if mode != "idle" {
+			initiallyRunning := mode == "stable" || mode == "bounce" || mode == "timeout" || mode == "launch_error"
+			if initiallyRunning {
 				write("ready", "running")
 			}
 			exe, err := os.Executable()
@@ -70,20 +71,22 @@ func TestIsolatedSwitchClient(t *testing.T) {
 			}
 			ctx := context.Background()
 			child := make(chan error, 1)
-			started := false
+			spawnedChild := false
 			p := &controlledClient{fakePlugin: &fakePlugin{id: "alpha"}, dir: dir}
 			p.switchHook = func(_ context.Context, a spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
-				if opts.ShouldRestartClient() != (mode != "idle") {
-					t.Fatal("wrong idle decision")
+				wantRestart := mode != "idle_write_only"
+				if opts.ShouldRestartClient() != wantRestart {
+					t.Fatalf("mode=%s: expected ShouldRestartClient=%v, got %v", mode, wantRestart, opts.ShouldRestartClient())
 				}
-				if opts.ShouldRestartClient() {
+				if opts.ShouldRestartClient() && initiallyRunning {
 					if err := os.Remove(filepath.Join(dir, "ready")); err != nil {
 						t.Fatal(err)
 					}
 				}
 				write("account", a.ID)
-				started = opts.ShouldRestartClient() && mode != "launch_error"
-				if started {
+				started := opts.ShouldRestartClient() && mode != "launch_error"
+				if started && mode != "cli_target" {
+					spawnedChild = true
 					go func() {
 						subctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 						defer cancel()
@@ -107,16 +110,30 @@ func TestIsolatedSwitchClient(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			res, err := rt.SwitchAccount(ctx, "alpha", "new", spi.SwitchOptions{})
-			if started {
+			switchOpts := spi.SwitchOptions{}
+			if mode == "idle_write_only" {
+				switchOpts.AutoIdleWriteOnly = true
+			}
+			if mode == "cli_target" {
+				switchOpts.Target = "cli"
+			}
+			res, err := rt.SwitchAccount(ctx, "alpha", "new", switchOpts)
+			if spawnedChild {
 				write("stop", "")
 				if e := <-child; e != nil {
 					t.Fatal(e)
 				}
 			}
-			ok := mode == "stable" || mode == "idle"
-			if (err == nil) != ok || res.ClientReady != (mode == "stable") || ok && !res.CredentialsVerified || mode == "bounce" && res.CredentialsVerified {
-				t.Fatalf("result=%+v err=%v", res, err)
+			ok := mode == "stable" || mode == "cold_start" || mode == "idle_write_only" || mode == "cli_target"
+			wantReady := mode == "stable" || mode == "cold_start" || mode == "cli_target"
+			if (err == nil) != ok || res.ClientReady != wantReady || ok && !res.CredentialsVerified || mode == "bounce" && res.CredentialsVerified {
+				t.Fatalf("mode=%s result=%+v err=%v", mode, res, err)
+			}
+			if mode == "cold_start" && res.Message != "已核对目标凭据，客户端已重新启动" {
+				t.Fatalf("expected cold_start launch message, got %q", res.Message)
+			}
+			if mode == "idle_write_only" && res.Message != "已核对目标凭据，未重启客户端" {
+				t.Fatalf("expected idle_write_only message, got %q", res.Message)
 			}
 			rt.ReconcilePlatform(ctx, "alpha")
 			if (rt.Repo.GetActiveAccountID(ctx, "alpha") == "new") != ok {

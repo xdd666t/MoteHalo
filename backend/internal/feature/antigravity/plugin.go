@@ -232,21 +232,33 @@ func (p *Plugin) resolveWindowsTargetExecutable(target string) spi.ExecutableTar
 
 func (p *Plugin) StopClient(ctx context.Context, target string) error {
 	var imgs, pathSubstrings []string
+	var customKeys []string
 	switch strings.ToLower(strings.TrimSpace(target)) {
 	case "ide":
 		imgs = []string{"Antigravity IDE.exe"}
 		if runtime.GOOS == "darwin" {
 			pathSubstrings = []string{"antigravity ide.app/"}
+			customKeys = []string{"antigravity_ide"}
 		}
 	case "desktop":
 		imgs = []string{"Antigravity.exe"}
 		if runtime.GOOS == "darwin" {
 			pathSubstrings = []string{"antigravity.app/"}
+			customKeys = []string{PlatformID}
 		}
 	default:
 		imgs = []string{"Antigravity.exe", "Antigravity IDE.exe"}
 		if runtime.GOOS == "darwin" {
 			pathSubstrings = []string{"antigravity.app/", "antigravity ide.app/"}
+			customKeys = []string{PlatformID, "antigravity_ide"}
+		}
+	}
+	if len(customKeys) > 0 && p.svc.Store != nil {
+		gs := p.svc.Store.GetGlobalSettings(ctx)
+		for _, key := range customKeys {
+			if prefix := darwinCustomBundlePrefix(gs.CustomClientPaths[key]); prefix != "" {
+				pathSubstrings = append(pathSubstrings, prefix)
+			}
 		}
 	}
 	return p.svc.Host.Launcher().StopProcessTree(ctx, imgs, pathSubstrings, 6*time.Second)

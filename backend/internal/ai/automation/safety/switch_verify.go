@@ -13,10 +13,32 @@ import (
 )
 
 func ClientRunning(st spi.ClientStatus, id string) bool {
-	for _, target := range st.Targets {
-		if id != "" && target.ActiveAccountID == id {
-			return target.Running
+	return clientRunningForTarget(st, "", id)
+}
+
+func clientRunningForTarget(st spi.ClientStatus, targetID, id string) bool {
+	wantTarget := strings.ToLower(strings.TrimSpace(targetID))
+	if wantTarget != "" && wantTarget != "cli" {
+		for _, target := range st.Targets {
+			if strings.EqualFold(strings.TrimSpace(target.ID), wantTarget) {
+				return target.Running
+			}
 		}
+	}
+	matchedGUI := false
+	for _, target := range st.Targets {
+		if strings.EqualFold(strings.TrimSpace(target.ID), "cli") {
+			continue
+		}
+		if id != "" && target.ActiveAccountID == id {
+			matchedGUI = true
+			if target.Running {
+				return true
+			}
+		}
+	}
+	if matchedGUI {
+		return false
 	}
 	return st.Running
 }
@@ -71,6 +93,19 @@ func (r *SwitchSafety) recoverFailedWrite(ctx context.Context, plug spi.Platform
 	return fmt.Errorf("写入失败，已恢复切前快照: %w", cause)
 }
 
+func finishNonGUISwitch(res *spi.SwitchResult, cliTarget, restart bool) {
+	if cliTarget && restart {
+		res.ClientReady = true
+		res.Message = "已核对 CLI 凭据，终端已启动"
+		return
+	}
+	if cliTarget {
+		res.Message = "已核对 CLI 凭据"
+		return
+	}
+	res.Message = "已核对目标凭据，未重启客户端"
+}
+
 func (r *SwitchSafety) confirmSwitch(ctx context.Context, plug spi.PlatformPlugin, a spi.StoredAccount, opts spi.SwitchOptions, res *spi.SwitchResult) error {
 	if res.AccountID != a.ID {
 		return errors.New("切换返回的账号与目标不一致")
@@ -79,14 +114,16 @@ func (r *SwitchSafety) confirmSwitch(ctx context.Context, plug spi.PlatformPlugi
 		res.Message = res.WrittenTarget
 		return nil
 	}
+	cliTarget := strings.EqualFold(strings.TrimSpace(opts.Target), "cli")
 	restart := opts.ShouldRestartClient() && !plug.Descriptor().CredentialsOnly
 	if restart && !res.Restarted {
 		return errors.New("凭据已写入，但客户端未能启动：" + spi.NonEmptyOr(res.RestartWarn, "请检查启动路径"))
 	}
-	if res.CredentialsVerified && strings.EqualFold(opts.Target, "cli") {
-		res.Message = "已核对 CLI 凭据"
+	if cliTarget && res.CredentialsVerified {
+		finishNonGUISwitch(res, true, restart)
 		return nil
 	}
+	needGUIRunning := restart && !cliTarget
 	deadline := time.Now().Add(9 * time.Second)
 	var stable time.Time
 	for {
@@ -98,15 +135,15 @@ func (r *SwitchSafety) confirmSwitch(ctx context.Context, plug spi.PlatformPlugi
 			res.CredentialsVerified = false
 			return errors.New("凭据回弹或实际账号与目标不符")
 		}
-		if id == "" || restart && !ClientRunning(st, a.ID) {
-			if !restart || time.Now().After(deadline) || !stable.IsZero() {
+		if id == "" || needGUIRunning && !clientRunningForTarget(st, opts.Target, a.ID) {
+			if !needGUIRunning || time.Now().After(deadline) || !stable.IsZero() {
 				res.CredentialsVerified = id == a.ID
 				return errors.New("未能确认目标凭据或客户端稳定运行")
 			}
 		} else {
 			res.CredentialsVerified = true
-			if !restart {
-				res.Message = "已核对目标凭据，未重启客户端"
+			if !needGUIRunning {
+				finishNonGUISwitch(res, cliTarget, restart)
 				return nil
 			}
 			if stable.IsZero() {
@@ -192,12 +229,6 @@ func (r *SwitchSafety) Execute(ctx context.Context, plug spi.PlatformPlugin, acc
 		if err := r.checkSwitchSource(ctx, plug, plat, opts); err != nil {
 			return spi.SwitchResult{OperationID: opts.OperationID}, r.saveSwitchOutcome(ctx, acc, opts, spi.SwitchResult{}, err)
 		}
-	} else if !opts.AutoIdleWriteOnly && !plug.Descriptor().CredentialsOnly {
-		st, _, probeErr := r.probeSwitch(ctx, plug, acc.ID)
-		if probeErr != nil {
-			return spi.SwitchResult{}, probeErr
-		}
-		opts.AutoIdleWriteOnly = !ClientRunning(st, acc.ID) || strings.EqualFold(opts.Target, "cli")
 	}
 	res, err := plug.SwitchAccount(ctx, acc, opts)
 	res.OperationID = opts.OperationID
