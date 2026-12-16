@@ -476,4 +476,36 @@ describe("CodexRevProxy UI", () => {
     fireEvent.click(screen.getByTestId("codex-revproxy-nav-overview"));
     expect(await screen.findByTestId("codex-revproxy-tab-overview")).toBeTruthy();
   });
+
+  it("renders three footer icon buttons with the rightmost opening the revproxy console", async () => {
+    const { env } = makeEnv(makeMockRevProxySnapshot());
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
+          <CodexRevProxyHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    await screen.findByTestId("codex-revproxy-leading-card");
+    expect(screen.queryByLabelText("管理白名单号池")).toBeNull();
+    expect(screen.getByLabelText("复制本地反代端点")).toBeTruthy();
+    expect(screen.getByLabelText("刷新反代状态")).toBeTruthy();
+
+    const consoleBtn = screen.getByTestId("codex-revproxy-card-console");
+    expect(consoleBtn.getAttribute("title")).toBe("反代控制台");
+    expect(consoleBtn.getAttribute("aria-label")).toBe("反代控制台");
+
+    fireEvent.click(consoleBtn);
+    expect(await screen.findByTestId("codex-revproxy-console-modal")).toBeTruthy();
+  });
 });

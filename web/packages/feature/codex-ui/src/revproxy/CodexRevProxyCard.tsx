@@ -289,15 +289,6 @@ const ProxyCardFooter: React.FC<{
         >
           <Copy size={13} />
         </MoteIconButton>
-        <MoteIconButton
-          size="sm"
-          variant="ghost"
-          title="管理白名单号池"
-          aria-label="管理白名单号池"
-          onClick={() => onOpenTab("pool")}
-        >
-          <Layers size={13} />
-        </MoteIconButton>
         {running ? (
           <MoteIconButton
             size="sm"
@@ -323,10 +314,10 @@ const ProxyCardFooter: React.FC<{
         <MoteIconButton
           size="sm"
           variant="ghost"
-          title="打开反代控制台"
+          title="反代控制台"
           aria-label="反代控制台"
           data-testid="codex-revproxy-card-console"
-          onClick={() => onOpenTab("overview")}
+          onClick={() => onOpenTab()}
         >
           <SlidersHorizontal size={13} />
         </MoteIconButton>
@@ -526,7 +517,7 @@ export const CodexRevProxyCard: React.FC<{
               {running && activeMode ? "已启动" : "启动"}
             </button>
           </div>
-          <MoteIconButton size="sm" variant="ghost" title="打开反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
+          <MoteIconButton size="sm" variant="ghost" title="反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
             <SlidersHorizontal size={12} />
           </MoteIconButton>
         </div>
