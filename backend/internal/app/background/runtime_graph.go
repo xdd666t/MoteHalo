@@ -45,6 +45,7 @@ type Config struct {
 	TaskbarMonitorHost    contract.TaskbarMonitorHost
 	TaskbarPopoverHost    contract.TaskbarPopoverHost
 	FileUnlockerHost      contract.FileUnlockerWindowHost
+	ServiceWindowHost     contract.PlatformUsageWindowHost
 	UsageWindowHost       contract.PlatformUsageWindowHost
 	OAuthWebViewHost      contract.OAuthWebViewHost
 	DesktopUpdateProvider contract.DesktopUpdateProvider
@@ -70,6 +71,7 @@ type RuntimeGraph struct {
 	TaskbarMonitorHost contract.TaskbarMonitorHost
 	TaskbarPopoverHost contract.TaskbarPopoverHost
 	FileUnlockerHost   contract.FileUnlockerWindowHost
+	ServiceWindowHost  contract.PlatformUsageWindowHost
 	UsageWindowHost    contract.PlatformUsageWindowHost
 	trayContributors   []contract.TrayContributor
 	onTrayUpdated      func(contract.TrayContribution)
@@ -108,6 +110,7 @@ func NewRuntimeGraph(cfg Config) (*RuntimeGraph, error) {
 		TaskbarMonitorHost: cfg.TaskbarMonitorHost,
 		TaskbarPopoverHost: cfg.TaskbarPopoverHost,
 		FileUnlockerHost:   cfg.FileUnlockerHost,
+		ServiceWindowHost:  cfg.ServiceWindowHost,
 		UsageWindowHost:    cfg.UsageWindowHost,
 		onTrayUpdated:      cfg.OnTrayUpdated,
 	}

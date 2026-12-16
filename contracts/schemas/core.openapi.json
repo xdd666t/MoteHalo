@@ -469,6 +469,35 @@
         "x-resp-ts": "{ savedPath: string | null }"
       }
     },
+    "/rpc/host.serviceWindow": {
+      "post": {
+        "operationId": "host.serviceWindow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ action: string; tab?: string }",
+        "x-resp-ts": "{ standalone: boolean }"
+      }
+    },
     "/rpc/host.showInFolder": {
       "post": {
         "operationId": "host.showInFolder",
@@ -1190,6 +1219,12 @@
         "type": "object"
       },
       "x-payload-ts": "{ visible: boolean }"
+    },
+    "host.serviceTarget": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ tab: string }"
     },
     "host.windowState": {
       "schema": {

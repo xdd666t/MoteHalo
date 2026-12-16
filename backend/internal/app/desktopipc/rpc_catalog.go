@@ -11,6 +11,7 @@ type EventTopicEntry = contract.EventTopicEntry
 var RPCSchemaCatalog = []RPCSchemaEntry{
 	// 1. 宿主窗口与原生文件系统动作
 	{Method: "host.windowStatus", ReqTS: "Record<string, never>", RespTS: "{ attached: boolean; maximized?: boolean; nativeReady: boolean; appVersion: string; platformKey: string; os?: string; arch?: string; vaultProtectionMode?: string; capabilities?: { fileUnlocker: boolean; contextMenu: boolean; registryEnvWrite: boolean; taskbarMonitor: boolean; nativeTrafficLights: boolean }; httpBaseUrl: string; sessionToken?: string }"},
+	{Method: "host.serviceWindow", ReqTS: "{ action: string; tab?: string }", RespTS: "{ standalone: boolean }"},
 	{Method: "host.minimizeWindow", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean }"},
 	{Method: "host.maximizeWindow", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean; maximized?: boolean }"},
 	{Method: "host.closeWindow", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean }"},
@@ -60,6 +61,7 @@ var RPCSchemaCatalog = []RPCSchemaEntry{
 
 // EventTopicCatalog 仅声明平台壳与核心底座广播事件主题。
 var EventTopicCatalog = []EventTopicEntry{
+	{Topic: "host.serviceTarget", PayloadTS: "{ tab: string }"},
 	{Topic: "host.windowState", PayloadTS: "Record<string, unknown>"},
 	{Topic: "host.appForeground", PayloadTS: "{ reason?: string }"},
 	{Topic: "host.popoverRoute", PayloadTS: "{ view: string; kind: string; platform?: string }"},

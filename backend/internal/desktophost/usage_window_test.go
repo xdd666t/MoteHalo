@@ -12,7 +12,7 @@ func TestBuildUsageWindowOptions(t *testing.T) {
 		Platform:   "Antigravity",
 		AccountKey: "hds666f@gmail.com",
 		Tab:        "requests",
-	}, false)
+	}, false, false)
 	if opts.AlwaysOnTop {
 		t.Fatalf("expected usage window not to be AlwaysOnTop")
 	}
@@ -31,7 +31,7 @@ func TestBuildUsageWindowOptions(t *testing.T) {
 		t.Fatalf("unexpected query params: %v", q)
 	}
 
-	embedded := buildUsageWindowOptions("http://127.0.0.1:18180", contract.PlatformUsageWindowTarget{}, true)
+	embedded := buildUsageWindowOptions("http://127.0.0.1:18180", contract.PlatformUsageWindowTarget{}, true, false)
 	embParsed, err := url.Parse(embedded.URL)
 	if err != nil {
 		t.Fatalf("failed to parse embedded URL %q: %v", embedded.URL, err)
@@ -72,4 +72,12 @@ func TestUsageWindowManagerHeadlessAndSafety(t *testing.T) {
 	mgr.CloseUsageWindow()
 	presentUsageWindow(nil)
 	applyUsageWindowCorners(0)
+}
+
+func TestServiceWindowIsolation(t *testing.T) {
+	opts := buildUsageWindowOptions("", contract.PlatformUsageWindowTarget{Tab: "pool"}, true, true)
+	u, err := url.Parse(opts.URL)
+	if err != nil || u.Query().Get("view") != "platform-service" || u.Query().Get("tab") != "pool" || opts.MinWidth != 560 || opts.StateKey == "mote_aihub_platform_usage" {
+		t.Fatalf("service options: %+v", opts)
+	}
 }

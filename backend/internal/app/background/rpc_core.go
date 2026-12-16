@@ -60,6 +60,27 @@ func (g *RuntimeGraph) rememberDialogDir(ctx context.Context, traceKey, pickedPa
 
 func (g *RuntimeGraph) registerCoreRPC() {
 	g.registerHostWindowAndFileRPC()
+	contract.Handle(g.RPCServer, "host.serviceWindow", func(_ context.Context, p struct {
+		Action string `json:"action"`
+		Tab    string `json:"tab"`
+	}) (map[string]bool, error) { host := g.ServiceWindowHost; if host == nil {
+		return map[string]bool{"standalone": false}, nil
+	}; switch p.Action {
+	case "open":
+		ok, err := host.OpenUsageWindow(g.RPCServer.BaseURL(), contract.PlatformUsageWindowTarget{Tab: p.Tab})
+		if ok && p.Tab != "" {
+			g.RPCServer.Broadcast("host.serviceTarget", map[string]string{"tab": p.Tab})
+		}
+		return map[string]bool{"standalone": ok}, err
+	case "minimize":
+		host.MinimizeUsageWindow()
+	case "maximize":
+		host.MaximizeUsageWindow()
+	case "close":
+		host.CloseUsageWindow()
+	default:
+		return nil, fmt.Errorf("未知窗口操作")
+	}; return map[string]bool{"standalone": true}, nil })
 	g.registerHostDialogRPC()
 	g.registerTraceAndDiagnosticsRPC()
 	g.registerSettingsAndBackupRPC()
@@ -92,28 +113,36 @@ func (g *RuntimeGraph) registerHostWindowAndFileRPC() {
 		return map[string]any{"ok": true}, nil
 	})
 	reg("host.openPath", func(_ context.Context, raw json.RawMessage) (any, error) {
-		p, err := contract.DecodeParams[struct{ Path string `json:"path"` }](raw)
+		p, err := contract.DecodeParams[struct {
+			Path string `json:"path"`
+		}](raw)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]any{"ok": true}, foundation.OpenPath(p.Path)
 	})
 	reg("host.showInFolder", func(_ context.Context, raw json.RawMessage) (any, error) {
-		p, err := contract.DecodeParams[struct{ Path string `json:"path"` }](raw)
+		p, err := contract.DecodeParams[struct {
+			Path string `json:"path"`
+		}](raw)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]any{"ok": true}, foundation.ShowItemInFolder(p.Path)
 	})
 	reg("host.openExternal", func(_ context.Context, raw json.RawMessage) (any, error) {
-		p, err := contract.DecodeParams[struct{ URL string `json:"url"` }](raw)
+		p, err := contract.DecodeParams[struct {
+			URL string `json:"url"`
+		}](raw)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]any{"ok": true}, foundation.OpenExternalURL(p.URL)
 	})
 	reg("host.writeClipboard", func(_ context.Context, raw json.RawMessage) (any, error) {
-		p, err := contract.DecodeParams[struct{ Text string `json:"text"` }](raw)
+		p, err := contract.DecodeParams[struct {
+			Text string `json:"text"`
+		}](raw)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +153,9 @@ func (g *RuntimeGraph) registerHostWindowAndFileRPC() {
 		return map[string]any{"text": foundation.ReadClipboardText()}, nil
 	})
 	reg("host.registerLocalFiles", func(_ context.Context, raw json.RawMessage) (any, error) {
-		p, err := contract.DecodeParams[struct{ Paths []string `json:"paths"` }](raw)
+		p, err := contract.DecodeParams[struct {
+			Paths []string `json:"paths"`
+		}](raw)
 		if err != nil {
 			return nil, err
 		}
@@ -344,7 +375,9 @@ func (g *RuntimeGraph) registerSettingsAndBackupRPC() {
 }
 
 func (g *RuntimeGraph) handleExportBackupRPC(ctx context.Context, raw json.RawMessage) (any, error) {
-	p, err := contract.DecodeParams[struct{ Passphrase string `json:"passphrase"` }](raw)
+	p, err := contract.DecodeParams[struct {
+		Passphrase string `json:"passphrase"`
+	}](raw)
 	if err != nil {
 		return nil, err
 	}

@@ -41,12 +41,13 @@ type desktopFlags struct {
 }
 
 type desktopHosts struct {
-	wv      *desktophost.WebViewManager
-	taskbar *taskbar.TaskbarOverlayManager
-	popover *desktophost.TaskbarPopoverManager
+	wv       *desktophost.WebViewManager
+	taskbar  *taskbar.TaskbarOverlayManager
+	popover  *desktophost.TaskbarPopoverManager
 	unlocker *desktophost.UnlockerWindowManager
-	usage   *desktophost.UsageWindowManager
-	oauth   *desktophost.OAuthWebViewManager
+	service  *desktophost.UsageWindowManager
+	usage    *desktophost.UsageWindowManager
+	oauth    *desktophost.OAuthWebViewManager
 }
 
 func parseDesktopFlags() desktopFlags {
@@ -93,6 +94,7 @@ func newDesktopHosts(runtimeDir string, headless bool) desktopHosts {
 		taskbar:  taskbar.NewTaskbarOverlayManager(headless),
 		popover:  desktophost.NewTaskbarPopoverManager(headless),
 		unlocker: desktophost.NewUnlockerWindowManager(headless),
+		service:  desktophost.NewServiceWindowManager(headless),
 		usage:    desktophost.NewUsageWindowManager(headless),
 		oauth:    desktophost.NewOAuthWebViewManager(headless),
 	}
@@ -122,6 +124,7 @@ func wireDesktopLifecycle(
 			_ = hosts.wv.UnloadWindowToBackground()
 			hosts.popover.ClosePopover()
 			hosts.unlocker.CloseUnlocker()
+			hosts.service.CloseUsageWindow()
 			hosts.usage.CloseUsageWindow()
 			hosts.oauth.CloseAll()
 		},
@@ -137,6 +140,7 @@ func wireDesktopLifecycle(
 	})
 	hosts.unlocker.SetUseEmbeddedFrontend(embeddedReady)
 	hosts.unlocker.SetTargetUpdatedCallback(graph.SysToolsRuntime.NotifyUnlockerTarget)
+	hosts.service.SetUseEmbeddedFrontend(embeddedReady)
 	hosts.usage.SetUseEmbeddedFrontend(embeddedReady)
 	hosts.usage.SetTargetUpdatedCallback(graph.AIRuntime.NotifyUsageWindowTarget)
 	hosts.wv.SetCloseHandler(func() error {
@@ -219,6 +223,7 @@ func buildRuntimeGraph(
 		TaskbarMonitorHost: hosts.taskbar,
 		TaskbarPopoverHost: hosts.popover,
 		FileUnlockerHost:   hosts.unlocker,
+		ServiceWindowHost:  hosts.service,
 		UsageWindowHost:    hosts.usage,
 		OAuthWebViewHost:   hosts.oauth,
 		OnTrayUpdated: func(contrib contract.TrayContribution) {

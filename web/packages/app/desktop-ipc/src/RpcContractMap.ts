@@ -2,6 +2,7 @@
 
 export interface CoreRpcMethodMap {
   "host.windowStatus": { req: Record<string, never>; resp: { attached: boolean; maximized?: boolean; nativeReady: boolean; appVersion: string; platformKey: string; os?: string; arch?: string; vaultProtectionMode?: string; capabilities?: { fileUnlocker: boolean; contextMenu: boolean; registryEnvWrite: boolean; taskbarMonitor: boolean; nativeTrafficLights: boolean }; httpBaseUrl: string; sessionToken?: string } };
+  "host.serviceWindow": { req: { action: string; tab?: string }; resp: { standalone: boolean } };
   "host.minimizeWindow": { req: Record<string, never>; resp: { ok: boolean } };
   "host.maximizeWindow": { req: Record<string, never>; resp: { ok: boolean; maximized?: boolean } };
   "host.closeWindow": { req: Record<string, never>; resp: { ok: boolean } };
@@ -44,6 +45,7 @@ export interface CoreRpcMethodMap {
 }
 
 export interface CoreBackendEventTopicMap {
+  "host.serviceTarget": { tab: string };
   "host.windowState": Record<string, unknown>;
   "host.appForeground": { reason?: string };
   "host.popoverRoute": { view: string; kind: string; platform?: string };

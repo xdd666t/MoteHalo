@@ -17,6 +17,7 @@ import (
 // 主窗口与任务栏快捷切号浮层均可直接拉起或复用该窗口；关窗时自动回收 WebView 内存。
 type UsageWindowManager struct {
 	mu                  sync.Mutex
+	service             bool
 	win                 *mygo.Window
 	headlessSim         bool
 	useEmbeddedFrontend bool
@@ -25,6 +26,11 @@ type UsageWindowManager struct {
 
 func NewUsageWindowManager(headlessSim bool) *UsageWindowManager {
 	return &UsageWindowManager{headlessSim: headlessSim}
+}
+
+// NewServiceWindowManager 使用独立窗口、尺寸和事件通道，避免干扰用量窗口。
+func NewServiceWindowManager(headless bool) *UsageWindowManager {
+	return &UsageWindowManager{headlessSim: headless, service: true}
 }
 
 func (m *UsageWindowManager) SetUseEmbeddedFrontend(enabled bool) {
@@ -73,7 +79,7 @@ func (m *UsageWindowManager) OpenUsageWindow(baseURL string, rawTarget contract.
 		return true, nil
 	}
 
-	opts := buildUsageWindowOptions(baseURL, target, m.useEmbeddedFrontend)
+	opts := buildUsageWindowOptions(baseURL, target, m.useEmbeddedFrontend, m.service)
 	iconPNG := usageWindowIconPNG()
 	win := mygo.NewWindow(opts)
 	registerActiveDesktopWindow(win)
@@ -137,7 +143,7 @@ func usageWindowIconPNG() []byte {
 	return append([]byte(nil), cachedIcon256...)
 }
 
-func buildUsageWindowOptions(baseURL string, target contract.PlatformUsageWindowTarget, useEmbeddedFrontend bool) mygo.WindowOptions {
+func buildUsageWindowOptions(baseURL string, target contract.PlatformUsageWindowTarget, useEmbeddedFrontend, service bool) mygo.WindowOptions {
 	clean := normalizeUsageWindowTarget(target)
 	params := url.Values{}
 	params.Set("view", "platform-usage")
@@ -148,23 +154,30 @@ func buildUsageWindowOptions(baseURL string, target contract.PlatformUsageWindow
 	if clean.Tab != "" {
 		params.Set("tab", clean.Tab)
 	}
+	title, key := "Mote AI 用量统计", "mote_aihub_platform_usage"
+	width, height, minWidth := 1080, 740, 820
+	if service {
+		params.Set("view", "platform-service")
+		title, key = "Mote 本地服务", "mote_platform_service"
+		width, height, minWidth = 1160, 780, 560
+	}
 	query := params.Encode()
 	loadURL := strings.TrimRight(baseURL, "/") + "/?" + query
 	if useEmbeddedFrontend {
 		loadURL = "/?" + query
 	}
 	return mygo.WindowOptions{
-		Title:           "Mote AI 用量统计",
+		Title:           title,
 		URL:             loadURL,
-		Width:           1080,
-		Height:          740,
-		MinWidth:        820,
+		Width:           width,
+		Height:          height,
+		MinWidth:        minWidth,
 		MinHeight:       560,
 		Frameless:       true,
 		Hidden:          true,
 		AlwaysOnTop:     false,
 		DisableMaximize: false,
-		StateKey:        "mote_aihub_platform_usage",
+		StateKey:        key,
 		BackgroundColor: "light-dark(#f7f8fc, #0e121b)",
 		Page: mygo.PageOptions{
 			TrustedOrigins: trustedLocalOrigins(baseURL),
