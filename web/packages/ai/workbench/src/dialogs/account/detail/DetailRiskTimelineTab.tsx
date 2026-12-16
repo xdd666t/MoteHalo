@@ -1,0 +1,300 @@
+import React, { useState } from "react";
+import { Plus, ShieldCheck } from "lucide-react";
+import { MoteButton } from "@mote/core-design-system";
+import type { AccountRiskEvent, AccountRiskEventKind, AccountRiskSummary } from "@mote/ai-sdk";
+import {
+  formatDurationZh,
+  formatFullDateTime,
+  formatRelativeAgo,
+  getRiskKindVisual,
+} from "./riskHelpers";
+import { RiskTimelineNode } from "./RiskTimelineNode";
+
+export interface DetailRiskTimelineTabProps {
+  readonly loading: boolean;
+  readonly summary?: AccountRiskSummary;
+  readonly events: readonly AccountRiskEvent[];
+  readonly nowMs: number;
+  readonly mutating: boolean;
+  readonly onCopyText: (text: string, label?: string) => void;
+  readonly onAddManualEvent: (input: {
+    readonly kind: AccountRiskEventKind;
+    readonly summary: string;
+    readonly note?: string;
+  }) => Promise<boolean>;
+  readonly onUpdateNote: (eventId: string, note: string) => Promise<boolean>;
+  readonly onDeleteManualEvent: (eventId: string) => Promise<boolean>;
+}
+
+const MANUAL_KIND_OPTIONS: ReadonlyArray<{ readonly value: AccountRiskEventKind; readonly label: string }> = [
+  { value: "risk_triggered", label: "风控受限" },
+  { value: "banned", label: "封禁 / 停用" },
+  { value: "reauth_required", label: "需重新授权" },
+  { value: "recovered", label: "已解除恢复" },
+  { value: "manual_note", label: "申诉 / 备注" },
+];
+
+export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
+  loading,
+  summary,
+  events,
+  nowMs,
+  mutating,
+  onCopyText,
+  onAddManualEvent,
+  onUpdateNote,
+  onDeleteManualEvent,
+}) => {
+  // @ephemeral-state: 弹窗内临时补录表单开关及输入草稿，不持久化
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [draftKind, setDraftKind] = useState<AccountRiskEventKind>("manual_note");
+  const [draftSummary, setDraftSummary] = useState("");
+  const [draftNote, setDraftNote] = useState("");
+  // @ephemeral-state: 单条诊断原文临时展开状态，随弹窗关闭重置
+  const [rawOpenIds, setRawOpenIds] = useState<Readonly<Record<string, boolean>>>({});
+  // @ephemeral-state: 单条风控事件备注行内编辑临时草稿
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingNote, setEditingNote] = useState("");
+
+  const handleSubmitManual = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanSummary = draftSummary.trim();
+    if (!cleanSummary) return;
+    const ok = await onAddManualEvent({
+      kind: draftKind,
+      summary: cleanSummary,
+      note: draftNote.trim() || undefined,
+    });
+    if (ok) {
+      setDraftSummary("");
+      setDraftNote("");
+      setComposerOpen(false);
+    }
+  };
+
+  const handleSaveNote = async (eventId: string) => {
+    const ok = await onUpdateNote(eventId, editingNote);
+    if (ok) {
+      setEditingId(null);
+      setEditingNote("");
+    }
+  };
+
+  const statusVisual = summary?.currentlyAtRisk
+    ? getRiskKindVisual(summary.currentKind || "risk_triggered")
+    : null;
+  const activeDur =
+    summary?.currentlyAtRisk && summary.currentSinceAt
+      ? formatDurationZh(Math.max(0, nowMs - summary.currentSinceAt))
+      : "";
+  const latestTs = Math.max(summary?.lastRiskAt ?? 0, summary?.lastRecoveredAt ?? 0);
+
+  return (
+    <div className="flex flex-col gap-3.5" data-testid="account-detail-panel-risk">
+      <div className="grid grid-cols-4 gap-2.5">
+        <SummaryKpiCard
+          label="当前状态"
+          value={statusVisual ? statusVisual.label : "运行正常"}
+          sub={activeDur ? `已持续 ${activeDur}` : "当前无风控拦截"}
+          tone={statusVisual ? statusVisual.tone : "success"}
+        />
+        <SummaryKpiCard
+          label="累计风控次数"
+          value={`${summary?.totalRiskCount ?? 0} 次`}
+          sub={summary?.lastRiskAt ? `最近 ${formatRelativeAgo(summary.lastRiskAt, nowMs)}` : "从未触发"}
+        />
+        <SummaryKpiCard
+          label="累计解除 / 恢复"
+          value={`${summary?.recoveredCount ?? 0} 次`}
+          sub={summary?.lastRecoveredAt ? `最近 ${formatRelativeAgo(summary.lastRecoveredAt, nowMs)}` : "--"}
+        />
+        <SummaryKpiCard
+          label="最近状态变动"
+          value={latestTs > 0 ? formatRelativeAgo(latestTs, nowMs) : "--"}
+          sub={latestTs > 0 ? formatFullDateTime(latestTs).slice(5, 16) : "静默守护中"}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          自动捕获真实状态跃迁（过滤纯网络超时噪音）· WebDAV 克制同步精简节点（单账号 ≤ 50 条）
+        </span>
+        <MoteButton
+          size="sm"
+          variant={composerOpen ? "ghost" : "secondary"}
+          icon={<Plus size={12} />}
+          data-testid="risk-add-manual-toggle"
+          onClick={() => setComposerOpen((v) => !v)}
+        >
+          {composerOpen ? "收起补录" : "手动补录"}
+        </MoteButton>
+      </div>
+
+      {composerOpen && (
+        <form
+          onSubmit={(e) => void handleSubmitManual(e)}
+          data-testid="risk-manual-form"
+          className="flex flex-col gap-2.5 rounded-[11px] p-3.5"
+          style={{
+            backgroundColor: "var(--mote-surface-subtle)",
+            border: "1px solid var(--mote-border)",
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {MANUAL_KIND_OPTIONS.map((opt) => {
+              const selected = draftKind === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDraftKind(opt.value)}
+                  className="mote-focus-ring rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface)",
+                    color: selected ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                    border: selected
+                      ? "1px solid var(--mote-accent)"
+                      : "1px solid var(--mote-border)",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="text"
+            value={draftSummary}
+            onChange={(e) => setDraftSummary(e.target.value)}
+            placeholder="事件说明（例如：网页端提交官方申诉 / 人工确认已解封）"
+            data-testid="risk-manual-summary-input"
+            className="mote-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
+            style={{
+              backgroundColor: "var(--mote-surface)",
+              color: "var(--mote-text-primary)",
+              border: "1px solid var(--mote-border)",
+            }}
+          />
+          <input
+            type="text"
+            value={draftNote}
+            onChange={(e) => setDraftNote(e.target.value)}
+            placeholder="可选备注（申诉单号、使用代理节点、操作经过等）"
+            data-testid="risk-manual-note-input"
+            className="mote-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
+            style={{
+              backgroundColor: "var(--mote-surface)",
+              color: "var(--mote-text-primary)",
+              border: "1px solid var(--mote-border)",
+            }}
+          />
+          <div className="flex items-center justify-end gap-2">
+            <MoteButton size="sm" variant="ghost" type="button" onClick={() => setComposerOpen(false)}>
+              取消
+            </MoteButton>
+            <MoteButton
+              size="sm"
+              variant="primary"
+              type="submit"
+              disabled={mutating || !draftSummary.trim()}
+              data-testid="risk-manual-submit"
+            >
+              保存节点
+            </MoteButton>
+          </div>
+        </form>
+      )}
+
+      {loading && events.length === 0 ? (
+        <div
+          className="flex flex-col gap-2.5 rounded-[11px] p-4"
+          style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        >
+          <div className="h-4 w-44 animate-pulse rounded" style={{ backgroundColor: "var(--mote-border)" }} />
+          <div className="h-12 w-full animate-pulse rounded" style={{ backgroundColor: "var(--mote-border)" }} />
+        </div>
+      ) : events.length === 0 ? (
+        <div
+          data-testid="risk-timeline-empty"
+          className="flex flex-col items-center justify-center gap-2 rounded-[12px] py-12 text-center"
+          style={{
+            backgroundColor: "var(--mote-surface-subtle)",
+            border: "1px dashed var(--mote-border)",
+          }}
+        >
+          <ShieldCheck size={24} style={{ color: "var(--mote-success)" }} />
+          <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            暂无风控或异常记录
+          </div>
+          <div className="max-w-[360px] text-[11px] leading-5" style={{ color: "var(--mote-text-tertiary)" }}>
+            该账号目前运行平稳。后续一旦触发风控、需验证、封禁或解除恢复，系统会自动按时间记录完整轨迹。
+          </div>
+        </div>
+      ) : (
+        <div className="relative flex flex-col gap-3 pl-5" data-testid="risk-timeline-list">
+          <span
+            aria-hidden
+            className="absolute top-2 bottom-2 left-[7px] w-[2px] rounded-full"
+            style={{ backgroundColor: "var(--mote-border)" }}
+          />
+          {events.map((ev) => (
+            <RiskTimelineNode
+              key={ev.id}
+              ev={ev}
+              nowMs={nowMs}
+              mutating={mutating}
+              rawExpanded={Boolean(rawOpenIds[ev.id])}
+              editing={editingId === ev.id}
+              editingNote={editingNote}
+              onToggleRaw={() => setRawOpenIds((prev) => ({ ...prev, [ev.id]: !prev[ev.id] }))}
+              onStartEditNote={() => {
+                setEditingId(ev.id);
+                setEditingNote(ev.note ?? "");
+              }}
+              onChangeEditingNote={setEditingNote}
+              onCancelEditNote={() => setEditingId(null)}
+              onSaveNote={() => void handleSaveNote(ev.id)}
+              onDeleteManual={() => void onDeleteManualEvent(ev.id)}
+              onCopyText={onCopyText}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const SummaryKpiCard: React.FC<{
+  readonly label: string;
+  readonly value: string;
+  readonly sub: string;
+  readonly tone?: "danger" | "warning" | "success" | "neutral";
+}> = ({ label, value, sub, tone = "neutral" }) => {
+  const color =
+    tone === "danger"
+      ? "var(--mote-danger)"
+      : tone === "warning"
+        ? "var(--mote-warning)"
+        : tone === "success"
+          ? "var(--mote-success)"
+          : "var(--mote-text-primary)";
+  return (
+    <div
+      className="flex flex-col gap-1 rounded-[11px] px-3 py-2.5"
+      style={{
+        backgroundColor: "var(--mote-surface-subtle)",
+        border: "1px solid var(--mote-border)",
+      }}
+    >
+      <span className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        {label}
+      </span>
+      <span className="truncate text-[13px] font-semibold tabular-nums" style={{ color }}>
+        {value}
+      </span>
+      <span className="truncate font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+        {sub}
+      </span>
+    </div>
+  );
+};

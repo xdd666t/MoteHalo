@@ -1,48 +1,14 @@
 package runtime
 
 import (
+	"mote/backend/internal/ai/runtime/accountdetail"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 )
 
 func coreTSImports() []string {
 	return []string{
-		`import type {`,
-		`  AccountUsagePref,`,
-		`  AutoBackupEntry,`,
-		`  AutoSwitchDryRunResult,`,
-		`  CheckinLogRecord,`,
-		`  CheckinState,`,
-		`  DeviceFingerprintProfile,`,
-		`  ExportRequest,`,
-		`  ExportResult,`,
-		`  GlobalAISettings,`,
-		`  ImportCommitResult,`,
-		`  ImportPreviewResult,`,
-		`  InstancePreflightReport,`,
-		`  ManagedInstance,`,
-		`  OAuthSessionView,`,
-		`  OverviewSnapshot,`,
-		`  PlatformQuotaStrategyEntry,`,
-		`  PlatformSnapshot,`,
-		`  PricingState,`,
-		`  ProgressEvent,`,
-		`  ProxyBindingConfig,`,
-		`  ProxyProbeResult,`,
-		`  ProxyProfileView,`,
-		`  RecycledAccountView,`,
-		`  SwitchHistoryEntry,`,
-		`  SwitchOptions,`,
-		`  SwitchResult,`,
-		`  UsageDashboardResult,`,
-		`  UsageEventsPage,`,
-		`  UsageRecoveryRunResult,`,
-		`  UsageRecoveryStatus,`,
-		`  UsageSummariesResponse,`,
-		`  WakeupHistoryEntry,`,
-		`  WakeupTask,`,
-		`  WeeklyBudgetHistoryResult,`,
-		`} from "../types";`,
+		`import type { AccountDetailView, AccountUsagePref, AutoBackupEntry, AutoSwitchDryRunResult, CheckinLogRecord, CheckinState, DeviceFingerprintProfile, ExportRequest, ExportResult, GlobalAISettings, ImportCommitResult, ImportPreviewResult, InstancePreflightReport, ManagedInstance, OAuthSessionView, OverviewSnapshot, PlatformQuotaStrategyEntry, PlatformSnapshot, PricingState, ProgressEvent, ProxyBindingConfig, ProxyProbeResult, ProxyProfileView, RecycledAccountView, SwitchHistoryEntry, SwitchOptions, SwitchResult, UsageDashboardResult, UsageEventsPage, UsageRecoveryRunResult, UsageRecoveryStatus, UsageSummariesResponse, WakeupHistoryEntry, WakeupTask, WeeklyBudgetHistoryResult } from "../types";`,
 	}
 }
 
@@ -218,8 +184,9 @@ func coreTraceNamespace() *contract.TraceNamespace {
 
 // CoreContract 返回 AI 微内核平台无关的核心 RPC 契约、事件主题与 Trace 命名空间。
 func CoreContract() contract.FeatureContract {
-	rpcs := make([]contract.RPCSchemaEntry, 0, 110)
+	rpcs := make([]contract.RPCSchemaEntry, 0, 114)
 	rpcs = append(rpcs, coreAccountAndClientRPCs()...)
+	rpcs = append(rpcs, accountdetail.RPCContracts()...)
 	rpcs = append(rpcs, coreInfraAndTransferRPCs()...)
 	rpcs = append(rpcs, coreUsageAndWindowRPCs()...)
 	return contract.FeatureContract{

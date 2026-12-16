@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/runtime"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
@@ -275,5 +276,76 @@ func TestKiroRefresh401RetryTransientNonReauthAndActiveStatus(t *testing.T) {
 	}
 	if mutOK.Status == nil || *mutOK.Status != "active" {
 		t.Fatalf("expected Status=active, got %v", mutOK.Status)
+	}
+}
+
+func TestKiroSwitchWritesProfileAndUsageWithoutProfileRaw(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plug := New()
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+
+	// 预建 state.vscdb 验证切号同步写入 kiro.kiroAgent usage 快照
+	if err := hostenv.WriteVSCodeItems(plug.stateDBPath(), map[string]string{"seed": "1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	cmd := plug.buildUpsertCmd(upsertInput{
+		Email: "oauth@kiro.dev", UserID: "u_oauth_9", LoginProvider: "BuilderId",
+		AuthMethod: "IdC", IDCRegion: "us-east-1", IssuerURL: "https://view.awsapps.com/start",
+		ClientID: "cid_9", ClientSecret: "csec_9", AccessToken: "at_9", RefreshToken: "rt_9",
+		TokenType: "Bearer", Scopes: "codewhisperer:completions",
+		ExpiresAt: time.Now().Add(time.Hour).UnixMilli(),
+		UsageRaw:  map[string]any{"userInfo": map[string]any{"email": "oauth@kiro.dev", "userId": "u_oauth_9"}},
+	}, "")
+	acc, _, err := rt.Repo.UpsertAccount(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := plug.SwitchAccount(ctx, acc, spi.SwitchOptions{}); err != nil {
+		t.Fatalf("SwitchAccount failed: %v", err)
+	}
+
+	// 1. 即使 ProfileRaw 为空也必须生成 profile.json
+	profRaw, err := os.ReadFile(plug.profilePath())
+	if err != nil {
+		t.Fatalf("expected profile.json written even without ProfileRaw: %v", err)
+	}
+	var prof map[string]any
+	if err := json.Unmarshal(profRaw, &prof); err != nil {
+		t.Fatal(err)
+	}
+	if prof["arn"] != "u_oauth_9" || prof["name"] != "BuilderId" || prof["email"] != "oauth@kiro.dev" || prof["userId"] != "u_oauth_9" || prof["loginProvider"] != "BuilderId" {
+		t.Fatalf("unexpected profile.json: %+v", prof)
+	}
+
+	// 2. kiro-auth-token.json 包含双命名兼容字段
+	tokRaw, err := os.ReadFile(plug.authTokenPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tokDoc map[string]any
+	if err := json.Unmarshal(tokRaw, &tokDoc); err != nil {
+		t.Fatal(err)
+	}
+	if tokDoc["loginProvider"] != "BuilderId" || tokDoc["idcRegion"] != "us-east-1" || tokDoc["idc_region"] != "us-east-1" ||
+		tokDoc["issuerUrl"] != "https://view.awsapps.com/start" || tokDoc["clientId"] != "cid_9" || tokDoc["tokenType"] != "Bearer" ||
+		tokDoc["email"] != "oauth@kiro.dev" || tokDoc["userId"] != "u_oauth_9" || tokDoc["user_id"] != "u_oauth_9" {
+		t.Fatalf("missing expected kiro-auth-token.json fields: %+v", tokDoc)
+	}
+
+	// 3. state.vscdb 写入 kiro.kiroAgent usage 快照
+	usageVal, ok, err := hostenv.ReadVSCodeItem(plug.stateDBPath(), kiroLocalUsageDBKey)
+	if err != nil || !ok || usageVal == "" {
+		t.Fatalf("expected kiro.kiroAgent usage snapshot written to state.vscdb: ok=%v err=%v", ok, err)
 	}
 }

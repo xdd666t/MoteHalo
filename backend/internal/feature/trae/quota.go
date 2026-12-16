@@ -10,6 +10,7 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/trae/codec"
 )
 
 const (
@@ -107,7 +108,7 @@ func resolveTraeRegionHint(pl Payload, authRaw, profileRaw, serverRaw map[string
 }
 
 func (p *Plugin) applyTraeTokenRefresh(ctx context.Context, sess *traeRefreshSession) bool {
-	newAT, newRT, newExp, refErr := p.tryRefreshToken(ctx, sess.spec, sess.origin, sess.accessTok, sess.refreshTok, sess.authRaw, sess.dkRaw)
+	newAT, newRT, newExp, resp, refErr := p.tryRefreshToken(ctx, sess.spec, sess.origin, sess.accessTok, sess.refreshTok, sess.authRaw, sess.dkRaw)
 	if refErr != nil || newAT == "" {
 		return false
 	}
@@ -118,6 +119,8 @@ func (p *Plugin) applyTraeTokenRefresh(ctx context.Context, sess *traeRefreshSes
 	if newExp > 0 {
 		sess.pl.ExpiresAt = newExp
 	}
+	sess.creds.AuthRaw = codec.MergeExchangeIntoAuthRaw(sess.creds.AuthRaw, resp, newAT, newRT, sess.pl.ExpiresAt)
+	sess.authRaw = parseJSONStr(sess.creds.AuthRaw)
 	return true
 }
 
@@ -265,7 +268,11 @@ func (p *Plugin) finalizeTraeRefreshMutation(
 
 func (p *Plugin) isAccountLiveInClient(acc spi.StoredAccount, pl Payload) bool {
 	spec := specForVariant(pl.Variant)
-	if !p.svc.Host.Launcher().IsAnyMatchingRunning(spec.WindowsExes, spec.MacAppFilters) {
+	var customPaths map[string]string
+	if p.svc.Store != nil {
+		customPaths = p.svc.Store.GetGlobalSettings(context.Background()).CustomClientPaths
+	}
+	if !p.svc.Host.Launcher().IsAnyMatchingRunning(p.variantProcessImages(pl.Variant, customPaths), spec.MacAppFilters) {
 		return false
 	}
 	local, err := readTraeLocalAuth(p.storagePathForVariant(pl.Variant), pl.Variant)
@@ -275,31 +282,31 @@ func (p *Plugin) isAccountLiveInClient(acc spi.StoredAccount, pl Payload) bool {
 	return (pl.UserID != "" && local.UserID == pl.UserID) || (acc.Identity != "" && acc.Identity != "unknown" && strings.EqualFold(acc.Identity, local.Email))
 }
 
-func (p *Plugin) tryRefreshToken(ctx context.Context, spec variantSpec, origin, accessTok, refreshTok string, authRaw, dkRaw map[string]any) (string, string, int64, error) {
-	if at, rt, exp, ok := p.tryDeviceProofTokenRefresh(ctx, spec, origin, accessTok, refreshTok, authRaw, dkRaw); ok {
-		return at, rt, exp, nil
+func (p *Plugin) tryRefreshToken(ctx context.Context, spec variantSpec, origin, accessTok, refreshTok string, authRaw, dkRaw map[string]any) (string, string, int64, map[string]any, error) {
+	if at, rt, exp, resp, ok := p.tryDeviceProofTokenRefresh(ctx, spec, origin, accessTok, refreshTok, authRaw, dkRaw); ok {
+		return at, rt, exp, resp, nil
 	}
 	resp, err := p.exchangeLegacyRefresh(ctx, spec, origin, refreshTok, accessTok)
 	if err != nil {
-		return "", "", 0, err
+		return "", "", 0, nil, err
 	}
 	at := hostenv.ExtractNestedString(resp, []string{"Result", "Token"}, []string{"Result", "AccessToken"}, []string{"Token"}, []string{"accessToken"})
 	rt := hostenv.ExtractNestedString(resp, []string{"Result", "RefreshToken"}, []string{"refreshToken"})
 	exp := hostenv.ExtractNestedTimestampMs(resp, []string{"Result", "TokenExpireAt"}, []string{"Result", "ExpiresAt"}, []string{"expiresAt"})
-	return at, rt, exp, nil
+	return at, rt, exp, resp, nil
 }
 
-func (p *Plugin) tryDeviceProofTokenRefresh(ctx context.Context, spec variantSpec, origin, accessTok, refreshTok string, authRaw, dkRaw map[string]any) (string, string, int64, bool) {
+func (p *Plugin) tryDeviceProofTokenRefresh(ctx context.Context, spec variantSpec, origin, accessTok, refreshTok string, authRaw, dkRaw map[string]any) (string, string, int64, map[string]any, bool) {
 	if dkRaw == nil {
-		return "", "", 0, false
+		return "", "", 0, nil, false
 	}
 	privPEM, pubPEM := hostenv.FirstString(dkRaw, "privateKeyPEM"), hostenv.FirstString(dkRaw, "publicKeyPEM")
 	if privPEM == "" || pubPEM == "" {
-		return "", "", 0, false
+		return "", "", 0, nil, false
 	}
 	proof, err := signDeviceProof(refreshTok, privPEM, spec.ClientID)
 	if err != nil {
-		return "", "", 0, false
+		return "", "", 0, nil, false
 	}
 	devInfo, _ := authRaw["deviceInfo"].(map[string]any)
 	if devInfo == nil {
@@ -315,13 +322,13 @@ func (p *Plugin) tryDeviceProofTokenRefresh(ctx context.Context, spec variantSpe
 	}
 	resp, e := p.postJSON(ctx, strings.TrimRight(origin, "/")+traeAuthCodeExchangePath, accessTok, "", body)
 	if e != nil {
-		return "", "", 0, false
+		return "", "", 0, nil, false
 	}
 	at := hostenv.ExtractNestedString(resp, []string{"Result", "Token"}, []string{"Result", "AccessToken"}, []string{"Token"}, []string{"accessToken"})
 	if at == "" {
-		return "", "", 0, false
+		return "", "", 0, nil, false
 	}
 	rt := hostenv.ExtractNestedString(resp, []string{"Result", "RefreshToken"}, []string{"refreshToken"})
 	exp := hostenv.ExtractNestedTimestampMs(resp, []string{"Result", "TokenExpireAt"}, []string{"Result", "ExpiresAt"}, []string{"expiresAt"})
-	return at, rt, exp, true
+	return at, rt, exp, resp, true
 }

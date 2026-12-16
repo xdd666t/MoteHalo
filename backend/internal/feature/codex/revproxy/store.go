@@ -191,12 +191,18 @@ func (s *revproxyStore) saveLogsLocked() error {
 	return persistence.AtomicWriteFile(filepath.Join(s.rootDir, "request_logs.json"), raw, 0o600)
 }
 
+func cloneStringSlice(src []string) []string {
+	out := make([]string, len(src))
+	copy(out, src)
+	return out
+}
+
 func (s *revproxyStore) GetConfig(host spi.HostServices) Config {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureInitLocked(host)
 	cp := s.cfg
-	cp.WhitelistAccountIDs = append([]string(nil), s.cfg.WhitelistAccountIDs...)
+	cp.WhitelistAccountIDs = cloneStringSlice(s.cfg.WhitelistAccountIDs)
 	return cp
 }
 
@@ -205,7 +211,7 @@ func (s *revproxyStore) MutateConfig(host spi.HostServices, fn func(*Config) err
 	defer s.mu.Unlock()
 	s.ensureInitLocked(host)
 	next := s.cfg
-	next.WhitelistAccountIDs = append([]string(nil), s.cfg.WhitelistAccountIDs...)
+	next.WhitelistAccountIDs = cloneStringSlice(s.cfg.WhitelistAccountIDs)
 	if err := fn(&next); err != nil {
 		return s.cfg, err
 	}
@@ -216,7 +222,7 @@ func (s *revproxyStore) MutateConfig(host spi.HostServices, fn func(*Config) err
 		return s.cfg, err
 	}
 	out := s.cfg
-	out.WhitelistAccountIDs = append([]string(nil), s.cfg.WhitelistAccountIDs...)
+	out.WhitelistAccountIDs = cloneStringSlice(s.cfg.WhitelistAccountIDs)
 	return out, nil
 }
 
@@ -250,7 +256,7 @@ func (s *revproxyStore) ClearLogs(host spi.HostServices) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureInitLocked(host)
-	s.logs = nil
+	s.logs = []RequestLogRecord{}
 	if err := s.saveLogsLocked(); err != nil {
 		return errors.New("清空反代请求日志失败: " + err.Error())
 	}

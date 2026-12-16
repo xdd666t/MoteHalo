@@ -194,7 +194,7 @@ func (s *Service) commitImportAccounts(
 			continue
 		}
 		touched = append(touched, plat)
-		pNew, pUpdated, pSkip, ids, samples := s.commitPlatformImportCommands(ctx, cmds, importGroups, memberGroupByPlat[plat], groupIDRemapByPlat[plat])
+		pNew, pUpdated, pSkip, ids, samples := s.commitPlatformImportCommands(ctx, cmds, pv.RiskEvents, importGroups, memberGroupByPlat[plat], groupIDRemapByPlat[plat])
 		imported += pNew
 		updated += pUpdated
 		skipped += pSkip
@@ -215,7 +215,7 @@ func (s *Service) commitImportAccounts(
 	return imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat
 }
 
-func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.UpsertAccountCmd, importGroups bool, mMap, groupIDRemap map[string]string) (pNew, pUpdated, pSkip int, ids, samples []string) {
+func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.UpsertAccountCmd, riskEvents map[string][]spi.PortableRiskEvent, importGroups bool, mMap, groupIDRemap map[string]string) (pNew, pUpdated, pSkip int, ids, samples []string) {
 	seenIDs := make(map[string]bool, len(cmds))
 	samples = make([]string, 0, 3)
 	for _, cmd := range cmds {
@@ -232,6 +232,9 @@ func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.U
 		if err != nil {
 			pSkip++
 			continue
+		}
+		if evs := riskEvents[saved.Platform+"\x00"+saved.ID]; len(evs) > 0 {
+			_ = s.repo.MergeSyncedAccountRiskEvents(ctx, saved.Platform, saved.ID, evs, false)
 		}
 		if saved.ID != "" && !seenIDs[saved.ID] {
 			seenIDs[saved.ID] = true
@@ -357,10 +360,14 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 				ID: pa.ID, Platform: pa.Platform, Identity: pa.Identity, DisplayName: pa.DisplayName,
 				PartitionKey: pa.PartitionKey, GroupID: pa.GroupID, Tags: pa.Tags, Notes: pa.Notes,
 				Status: pa.Status, RequiresReauth: pa.RequiresReauth,
+				ReauthReason: pa.ReauthReason, QuotaError: pa.QuotaError,
 				CredentialsSealed: sealed, Payload: pa.Payload, Quota: pa.Quota,
 				CreatedAt: pa.CreatedAt, LastUsedAt: pa.LastUsedAt,
 				LastSwitchedAt: pa.LastSwitchedAt, LastRefreshedAt: pa.LastRefreshedAt,
 				MetadataUpdatedAt: pa.MetadataUpdatedAt,
+			}
+			if len(pa.RiskEvents) > 0 {
+				pv.RiskEvents[strings.ToLower(strings.TrimSpace(pa.Platform))+"\x00"+strings.TrimSpace(pa.ID)] = pa.RiskEvents
 			}
 			pv.Commands[pa.Platform] = append(pv.Commands[pa.Platform], cmd)
 		}
@@ -469,9 +476,10 @@ func inferHintFromPath(entryName, fallback string) string {
 
 func newPendingPreview() *pendingPreview {
 	return &pendingPreview{
-		ID:        "imp_" + spi.RandomHex(8),
-		CreatedAt: time.Now(),
-		Commands:  make(map[string][]spi.UpsertAccountCmd),
+		ID:         "imp_" + spi.RandomHex(8),
+		CreatedAt:  time.Now(),
+		Commands:   make(map[string][]spi.UpsertAccountCmd),
+		RiskEvents: make(map[string][]spi.PortableRiskEvent),
 	}
 }
 

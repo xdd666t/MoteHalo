@@ -38,7 +38,8 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 	for k, v := range m.mgmtRuntime {
 		mgmtCopy[k] = v
 	}
-	procLogs := append([]string(nil), m.procLogs...)
+	procLogs := make([]string, len(m.procLogs))
+	copy(procLogs, m.procLogs)
 	m.mu.Unlock()
 
 	whitelist := make(map[string]bool, len(cfg.WhitelistAccountIDs))

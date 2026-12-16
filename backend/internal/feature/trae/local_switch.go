@@ -199,6 +199,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	label := spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(acc.Identity, pl.UserID)))
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
+	var warns []string
+	if refreshed, w := p.prepareAccountForSwitch(ctx, acc, storPath); w != "" {
+		warns = append(warns, w)
+	} else {
+		acc = refreshed
+	}
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Trae 快照")
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{storPath}, nil)
 	if restart {
@@ -213,7 +219,6 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	writtenTarget := storPath
-	var warns []string
 	if note, sWarn := p.maybeTransferSessionsOnSwitch(ctx, storPath, prevUID, pl); note != "" || sWarn != "" {
 		if note != "" {
 			writtenTarget += " | " + note
@@ -238,6 +243,40 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}, nil
 }
 
+func (p *Plugin) prepareAccountForSwitch(ctx context.Context, acc spi.StoredAccount, storagePath string) (spi.StoredAccount, string) {
+	pl := decodePayload(acc)
+	creds := p.openCredentials(acc)
+	accessTok, refreshTok := strings.TrimSpace(creds.AccessToken), strings.TrimSpace(creds.RefreshToken)
+	if accessTok == "" || refreshTok == "" || p.isAccountLiveInClient(acc, pl) {
+		return acc, ""
+	}
+	authRaw, serverRaw, profRaw := parseJSONStr(creds.AuthRaw), parseJSONStr(creds.ServerRaw), parseJSONStr(creds.ProfileRaw)
+	if !codec.ShouldRefreshTokenByOfficialWindow(accessTok, pl.ExpiresAt, authRaw, serverRaw, profRaw, 0) {
+		return acc, ""
+	}
+	spec := specForVariant(pl.Variant)
+	origin := p.apiOrigin(spec, hostenv.FirstString(authRaw, "host", "loginHost"), resolveTraeRegionHint(pl, authRaw, profRaw, serverRaw))
+	newAT, newRT, newExp, resp, err := p.tryRefreshToken(ctx, spec, origin, accessTok, refreshTok, authRaw, parseJSONStr(creds.DeviceKeyPair))
+	if err != nil || strings.TrimSpace(newAT) == "" {
+		return acc, ""
+	}
+	creds.AccessToken = strings.TrimSpace(newAT)
+	if strings.TrimSpace(newRT) != "" {
+		creds.RefreshToken = strings.TrimSpace(newRT)
+	}
+	if newExp > 0 {
+		pl.ExpiresAt = newExp
+	}
+	creds.AuthRaw = codec.MergeExchangeIntoAuthRaw(creds.AuthRaw, resp, creds.AccessToken, creds.RefreshToken, pl.ExpiresAt)
+	sealed := p.sealCredentials(creds)
+	plRaw := hostenv.MustMarshalJSON(pl)
+	acc.CredentialsSealed, acc.Payload = sealed, plRaw
+	if p.svc.Store != nil {
+		_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{CredentialsSealed: &sealed, Payload: plRaw})
+	}
+	return acc, ""
+}
+
 func (p *Plugin) injectToStoragePath(storagePath string, acc spi.StoredAccount) error {
 	creds := p.openCredentials(acc)
 	accessTok := strings.TrimSpace(creds.AccessToken)
@@ -253,10 +292,13 @@ func (p *Plugin) injectToStoragePath(storagePath string, acc spi.StoredAccount) 
 		_ = json.Unmarshal(raw, &root)
 	}
 	providerID := codec.DetectStorageProviderID(root)
+	existingAuth := codec.ParseStorageObject(root[traeAuthStoragePrefix+providerID])
 	spec := specForVariant(pl.Variant)
 	authRaw := codec.BuildInjectedAuth(codec.InjectAuthInput{
-		RawJSON: creds.AuthRaw, Identity: acc.Identity, UserID: pl.UserID, Nickname: pl.Nickname,
-		ExpiresAt: pl.ExpiresAt, Spec: spec, AccessToken: accessTok, RefreshToken: refreshTok,
+		RawJSON: creds.AuthRaw, ProfileJSON: creds.ProfileRaw, ServerJSON: creds.ServerRaw,
+		ExistingAuth: existingAuth, Identity: acc.Identity, UserID: pl.UserID, Nickname: pl.Nickname,
+		Region: pl.Region, TokenType: pl.TokenType, UserTagRaw: pl.UserTagRaw, ExpiresAt: pl.ExpiresAt,
+		Spec: spec, AccessToken: accessTok, RefreshToken: refreshTok, ProductClientID: p.detectProductClientID(pl.Variant),
 	})
 
 	encodedAuth, err := encodeTraeCipherJSON(authRaw)

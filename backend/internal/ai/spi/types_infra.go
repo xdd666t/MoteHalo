@@ -74,9 +74,12 @@ type PortableAccount struct {
 	Tags              []string        `json:"tags,omitempty"`
 	Notes             string          `json:"notes,omitempty"`
 	Priority          int             `json:"priority,omitempty"`
-	Status            string          `json:"status,omitempty"`
-	RequiresReauth    bool            `json:"requiresReauth,omitempty"`
-	Credentials       json.RawMessage `json:"credentials,omitempty"` // 导出解密态或 WebDAV 传输态，绝不进前端公开快照
+	Status            string              `json:"status,omitempty"`
+	RequiresReauth    bool                `json:"requiresReauth,omitempty"`
+	ReauthReason      string              `json:"reauthReason,omitempty"`
+	QuotaError        string              `json:"quotaError,omitempty"`
+	RiskEvents        []PortableRiskEvent `json:"riskEvents,omitempty"`
+	Credentials       json.RawMessage     `json:"credentials,omitempty"` // 导出解密态或 WebDAV 传输态，绝不进前端公开快照
 	Payload           json.RawMessage `json:"payload,omitempty"`
 	Quota             json.RawMessage `json:"quota,omitempty"`
 	CreatedAt         int64           `json:"createdAt,omitempty"`

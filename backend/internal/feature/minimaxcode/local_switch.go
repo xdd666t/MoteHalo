@@ -201,13 +201,70 @@ func writeAuthToDataDir(dataDir string, pl Payload, creds Credentials) (string, 
 	return authPath, nil
 }
 
+// syncAllDiskAuthBackToStore 在覆写磁盘 auth.json 前，将客户端运行期间轮换的新单次 refreshToken 写回账号库，防止切回旧号后失效登出。
+func (p *Plugin) syncAllDiskAuthBackToStore(ctx context.Context, dataDir string) {
+	if p.svc.Store == nil || strings.TrimSpace(dataDir) == "" {
+		return
+	}
+	files := findAuthFiles(dataDir)
+	if len(files) == 0 {
+		return
+	}
+	accs, err := p.svc.Store.ListAccounts(ctx)
+	if err != nil || len(accs) == 0 {
+		return
+	}
+	for _, f := range files {
+		rec, ok := readAuthFileRecord(f)
+		if !ok || rec.AccessToken == "" {
+			continue
+		}
+		p.adoptDiskAuthIntoStore(ctx, rec, accs)
+	}
+}
+
+func (p *Plugin) adoptDiskAuthIntoStore(ctx context.Context, rec *localAuthRecord, accs []spi.StoredAccount) {
+	for _, a := range accs {
+		pl := decodePayload(a)
+		if NormalizeRegion(pl.Region) != NormalizeRegion(rec.Region) {
+			continue
+		}
+		creds := p.openCredentials(a)
+		same := (creds.AccessToken != "" && rec.AccessToken == creds.AccessToken) ||
+			(creds.RefreshToken != "" && rec.RefreshToken == creds.RefreshToken) ||
+			(pl.AuthFile != "" && pl.AuthFile == rec.AuthFile && rec.ExpiresAtMs > pl.ExpiresAt)
+		if !same {
+			continue
+		}
+		if rec.AccessToken == creds.AccessToken && (rec.RefreshToken == "" || rec.RefreshToken == creds.RefreshToken) && rec.ExpiresAtMs <= pl.ExpiresAt {
+			return
+		}
+		creds.AccessToken = rec.AccessToken
+		if rec.RefreshToken != "" {
+			creds.RefreshToken = rec.RefreshToken
+		}
+		if rec.ExpiresAtMs > 0 {
+			pl.ExpiresAt = rec.ExpiresAtMs
+		}
+		if rec.BuildEnv != "" {
+			pl.BuildEnv = rec.BuildEnv
+		}
+		p.persistCredsNow(ctx, a.ID, pl, creds)
+		return
+	}
+}
+
 func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
+	unlock := p.lockAccount(acc.ID)
+	defer unlock()
+
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	label := spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(pl.Email, acc.Identity))
 	taskID := opts.OperationID
 	dataDir := p.defaultDataDir()
-	nsHome := namespaceHome(dataDir, authScope{BuildEnv: normalizeBuildEnv(pl.BuildEnv), Region: pl.Region})
+	normRegion := NormalizeRegion(pl.Region)
+	nsHome := namespaceHome(dataDir, authScope{BuildEnv: normalizeBuildEnv(pl.BuildEnv), Region: normRegion})
 	authPath := filepath.Join(nsHome, "auth.json")
 	statePath := filepath.Join(nsHome, "auth-state.json")
 
@@ -219,6 +276,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, "正在关闭运行中的 MiniMax Code")
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
 			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+		}
+	}
+	// 停机后先回收磁盘最新轮换令牌（涵盖切出账号与目标账号本身），再原子写入目标凭据。
+	p.syncAllDiskAuthBackToStore(ctx, dataDir)
+	if p.svc.Store != nil && acc.ID != "" {
+		if latest, found, gErr := p.svc.Store.GetAccount(ctx, acc.ID); gErr == nil && found {
+			pl = decodePayload(latest)
+			creds = p.openCredentials(latest)
 		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, "正在原子写入 auth.json 与 auth-state.json")
@@ -369,14 +434,24 @@ func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc
 	return nil
 }
 
-func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunchPrepReq) (spi.InstanceLaunchSpec, error) {
+func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaunchPrepReq) (spi.InstanceLaunchSpec, error) {
 	if err := os.MkdirAll(req.Instance.ProfileDir, 0o700); err != nil {
 		return spi.InstanceLaunchSpec{}, err
 	}
 	if req.BoundAccount != nil && !req.UnboundBootstrap {
-		pl := decodePayload(*req.BoundAccount)
-		creds := p.openCredentials(*req.BoundAccount)
-		if _, err := writeAuthToDataDir(req.Instance.ProfileDir, pl, creds); err != nil {
+		unlock := p.lockAccount(req.BoundAccount.ID)
+		p.syncAllDiskAuthBackToStore(ctx, req.Instance.ProfileDir)
+		acc := *req.BoundAccount
+		if p.svc.Store != nil && acc.ID != "" {
+			if latest, found, gErr := p.svc.Store.GetAccount(ctx, acc.ID); gErr == nil && found {
+				acc = latest
+			}
+		}
+		pl := decodePayload(acc)
+		creds := p.openCredentials(acc)
+		_, err := writeAuthToDataDir(req.Instance.ProfileDir, pl, creds)
+		unlock()
+		if err != nil {
 			return spi.InstanceLaunchSpec{}, err
 		}
 	}

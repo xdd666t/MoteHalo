@@ -99,8 +99,8 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
               )
         }
         onCopyIdentity={(id) => copyText(id, "账号标识")}
-        onOpenDetail={(p, id) =>
-          openDialog({ kind: "detail", platform: p, accountId: id, section: "all" })
+        onOpenDetail={(p, id, initialTab) =>
+          openDialog({ kind: "detail", platform: p, accountId: id, section: "all", initialTab })
         }
         onSwitch={(_p, id) => void handleSwitch(id)}
         onOpenLaunchOptions={(p, id, label) =>
@@ -151,8 +151,8 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
         onReorder={(_p, orderedIds) => handleReorder(orderedIds)}
         onToggleSelect={(p, id) => toggleSelect(p, id)}
         onCopyIdentity={(id) => copyText(id, "账号标识")}
-        onOpenDetail={(p, id) =>
-          openDialog({ kind: "detail", platform: p, accountId: id, section: "all" })
+        onOpenDetail={(p, id, initialTab) =>
+          openDialog({ kind: "detail", platform: p, accountId: id, section: "all", initialTab })
         }
         onSwitch={(_p, id) => void handleSwitch(id)}
         onOpenLaunchOptions={(p, id, label) =>
@@ -192,6 +192,15 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
       canDragSort={canDragSort}
       selectionMode={isSelectionMode}
       onToggleSelect={(id) => toggleSelect(cleanPlatform, id)}
+      onOpenRiskTimeline={(id) =>
+        openDialog({
+          kind: "detail",
+          platform: cleanPlatform,
+          accountId: id,
+          section: "all",
+          initialTab: "risk",
+        })
+      }
       onReorder={handleReorder}
       renderCard={(acc, sortable) => {
         const key = `${cleanPlatform}:${acc.id}`;
@@ -240,8 +249,8 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
               ids: [acc.id],
               label: label || acc.projection.title || acc.identity || acc.id,
             }),
-          onOpenDetail: (section: "all" | "models" = "all") =>
-            openDialog({ kind: "detail", platform: cleanPlatform, accountId: acc.id, section }),
+          onOpenDetail: (section: "all" | "models" = "all", initialTab?: "quota" | "risk" | "profile" | "local") =>
+            openDialog({ kind: "detail", platform: cleanPlatform, accountId: acc.id, section, initialTab }),
           onOpenMeta: () => openDialog({ kind: "meta", platform: cleanPlatform, accountId: acc.id }),
           onOpenLaunch: (label?: string) =>
             openDialog({

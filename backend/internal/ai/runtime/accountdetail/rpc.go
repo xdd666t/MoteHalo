@@ -1,0 +1,68 @@
+package accountdetail
+
+import (
+	"context"
+	"fmt"
+
+	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/store"
+	"mote/backend/internal/ai/usage"
+	"mote/backend/internal/core/contract"
+)
+
+// PluginLookup 抽象按平台 ID 查找已注册插件的只读端口。
+type PluginLookup func(platformID string) (spi.PlatformPlugin, bool)
+
+// RPCContracts 返回账号详情与风控时间线相关的全部核心 RPC 契约声明。
+func RPCContracts() []contract.RPCSchemaEntry {
+	return []contract.RPCSchemaEntry{
+		{Method: "ai.getAccountDetail", ReqTS: "{ platform: string; accountId: string }", RespTS: "AccountDetailView", RespType: spi.AccountDetailView{}},
+		{Method: "ai.addAccountRiskEvent", ReqTS: "{ platform: string; accountId: string; kind: string; reasonCode?: string; summary: string; note?: string; occurredAt?: number }", RespTS: "AccountDetailView", RespType: spi.AccountDetailView{}},
+		{Method: "ai.updateAccountRiskEventNote", ReqTS: "{ platform: string; accountId: string; eventId: string; note: string }", RespTS: "AccountDetailView", RespType: spi.AccountDetailView{}},
+		{Method: "ai.deleteAccountRiskEvent", ReqTS: "{ platform: string; accountId: string; eventId: string }", RespTS: "AccountDetailView", RespType: spi.AccountDetailView{}},
+	}
+}
+
+// RegisterRPC 向统一 JSON-RPC 服务器注册账号详情与风控时间线路由。
+func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine *usage.Engine, lookup PluginLookup) {
+	contract.Handle(reg, "ai.getAccountDetail", func(ctx context.Context, p struct {
+		Platform  string `json:"platform"`
+		AccountID string `json:"accountId"`
+	}) (spi.AccountDetailView, error) {
+		plug, ok := lookup(p.Platform)
+		if !ok {
+			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+		}
+		return GetDetail(ctx, repo, usageEngine, plug, p.AccountID)
+	})
+	contract.Handle(reg, "ai.addAccountRiskEvent", func(ctx context.Context, in spi.AddAccountRiskEventInput) (spi.AccountDetailView, error) {
+		plug, ok := lookup(in.Platform)
+		if !ok {
+			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", in.Platform)
+		}
+		return AddManualEvent(ctx, repo, usageEngine, plug, in)
+	})
+	contract.Handle(reg, "ai.updateAccountRiskEventNote", func(ctx context.Context, p struct {
+		Platform  string `json:"platform"`
+		AccountID string `json:"accountId"`
+		EventID   string `json:"eventId"`
+		Note      string `json:"note"`
+	}) (spi.AccountDetailView, error) {
+		plug, ok := lookup(p.Platform)
+		if !ok {
+			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+		}
+		return UpdateEventNote(ctx, repo, usageEngine, plug, p.AccountID, p.EventID, p.Note)
+	})
+	contract.Handle(reg, "ai.deleteAccountRiskEvent", func(ctx context.Context, p struct {
+		Platform  string `json:"platform"`
+		AccountID string `json:"accountId"`
+		EventID   string `json:"eventId"`
+	}) (spi.AccountDetailView, error) {
+		plug, ok := lookup(p.Platform)
+		if !ok {
+			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+		}
+		return DeleteManualEvent(ctx, repo, usageEngine, plug, p.AccountID, p.EventID)
+	})
+}

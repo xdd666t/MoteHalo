@@ -31,9 +31,10 @@ import {
   getAIPlatformPlugin,
   planBadgeTone,
   quotaTone,
+  type AccountDetailTab,
   type UnifiedTableRow,
 } from "@mote/ai-sdk";
-import { MoteBadge, MoteIconButton, MoteProgressBar } from "@mote/core-design-system";
+import { MoteBadge, MoteIconButton, MoteProgressBar, MoteTooltip } from "@mote/core-design-system";
 import { AccountOverflowMenu } from "../cards/AccountCardFooter";
 import { shouldIgnoreCardSelectClick } from "../cards/CardSelectionSupport";
 
@@ -51,7 +52,7 @@ export interface CompactAccountTableProps {
   readonly onToggleSelect: (platform: string, id: string) => void;
   readonly onToggleSelectAll: () => void;
   readonly onCopyIdentity: (identity: string) => void;
-  readonly onOpenDetail: (platform: string, id: string) => void;
+  readonly onOpenDetail: (platform: string, id: string, initialTab?: AccountDetailTab) => void;
   readonly onOpenPlatformTab?: (platform: string) => void;
   readonly onSwitch: (platform: string, id: string) => void;
   readonly onOpenLaunchOptions?: (platform: string, id: string, label: string) => void;
@@ -245,7 +246,38 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                   )}
                   {warnText && (
                     <div className="mt-0.5 flex max-w-[260px] items-center gap-1.5 text-[10px]" style={{ color: "var(--mote-danger)" }}>
-                      <span className="truncate" title={warnText}>{warnText}</span>
+                      <MoteTooltip
+                        variant="card"
+                        side="top"
+                        delayMs={140}
+                        maxWidth="min(340px, calc(100vw - 16px))"
+                        content={
+                          <div className="flex max-w-[320px] flex-col gap-1">
+                            <div className="text-[11px] font-semibold" style={{ color: "var(--mote-danger)" }}>
+                              风控 / 异常详情
+                            </div>
+                            <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--mote-text-primary)" }}>
+                              {warnText}
+                            </div>
+                            <div className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                              点击查看完整风控时间线
+                            </div>
+                          </div>
+                        }
+                      >
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenDetail(row.platform, row.id, "risk");
+                          }}
+                          className="truncate text-left cursor-pointer hover:underline"
+                          style={{ color: "var(--mote-danger)" }}
+                        >
+                          {warnText}
+                        </button>
+                      </MoteTooltip>
                       {row.alertAction}
                     </div>
                   )}

@@ -45,3 +45,27 @@ func TestVSCodeItemsAndSecretStorageRoundtrip(t *testing.T) {
 		t.Fatalf("ReadVSCodeSecretStorage mismatch: dec=%q ok=%v err=%v", dec, ok, err)
 	}
 }
+
+func TestDeleteVSCodeItemsByPrefix(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := VSCodeStateDBPath(dir)
+	if err := WriteVSCodeItems(dbPath, map[string]string{
+		"windsurf_auth-old@example.com":        "[]",
+		"windsurf_auth-old@example.com-usages": "[]",
+		"windsurfAuthStatus":                   "keep",
+	}); err != nil {
+		t.Fatalf("WriteVSCodeItems failed: %v", err)
+	}
+	if err := DeleteVSCodeItemsByPrefix(dbPath, "windsurf_auth-"); err != nil {
+		t.Fatalf("DeleteVSCodeItemsByPrefix failed: %v", err)
+	}
+	if _, ok, _ := ReadVSCodeItem(dbPath, "windsurf_auth-old@example.com"); ok {
+		t.Fatalf("expected windsurf_auth-old@example.com deleted")
+	}
+	if _, ok, _ := ReadVSCodeItem(dbPath, "windsurf_auth-old@example.com-usages"); ok {
+		t.Fatalf("expected windsurf_auth-old@example.com-usages deleted")
+	}
+	if got, ok, err := ReadVSCodeItem(dbPath, "windsurfAuthStatus"); err != nil || !ok || got != "keep" {
+		t.Fatalf("expected unrelated key preserved, got=%q ok=%v err=%v", got, ok, err)
+	}
+}

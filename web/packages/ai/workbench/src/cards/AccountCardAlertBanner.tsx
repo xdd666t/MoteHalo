@@ -1,0 +1,91 @@
+import React from "react";
+import { AlertTriangle, Ban } from "lucide-react";
+import { MoteTooltip } from "@mote/core-design-system";
+import { CardSelectionContext } from "./CardSelectionSupport";
+
+export interface AccountCardAlertBannerProps {
+  readonly message: string;
+  readonly variant?: "alert" | "banned";
+  readonly actions?: React.ReactNode;
+  readonly testId?: string;
+  readonly onOpenRiskTimeline?: () => void;
+}
+
+/**
+ * 账号卡片内联风控/异常报错条：悬停展示完整诊断原文，点击文案直达风控时间线，右侧保留独立恢复操作按钮。
+ */
+export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
+  message,
+  variant = "alert",
+  actions,
+  testId,
+  onOpenRiskTimeline,
+}) => {
+  const cardCtx = React.useContext(CardSelectionContext);
+  const handleOpen = onOpenRiskTimeline ?? cardCtx.onOpenRiskTimeline;
+  const Icon = variant === "banned" ? Ban : AlertTriangle;
+
+  const tooltipContent = (
+    <div className="flex max-w-[320px] flex-col gap-1">
+      <div
+        className="flex items-center gap-1.5 text-[11px] font-semibold leading-4"
+        style={{ color: "var(--mote-danger)" }}
+      >
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: "var(--mote-danger)" }}
+        />
+        <span>{variant === "banned" ? "封禁 / 停用详情" : "风控 / 异常详情"}</span>
+      </div>
+      <div
+        className="text-[11.5px] leading-[1.45] break-words whitespace-pre-wrap"
+        style={{ color: "var(--mote-text-primary)" }}
+      >
+        {message}
+      </div>
+      {handleOpen && (
+        <div className="pt-0.5 text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          点击查看完整风控时间线
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      data-testid={testId}
+      className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
+      style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
+    >
+      <MoteTooltip
+        variant="card"
+        side="top"
+        delayMs={140}
+        maxWidth="min(340px, calc(100vw - 16px))"
+        content={tooltipContent}
+      >
+        <button
+          type="button"
+          data-testid={testId ? `${testId}-trigger` : undefined}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={
+            handleOpen
+              ? (e) => {
+                  e.stopPropagation();
+                  handleOpen();
+                }
+              : undefined
+          }
+          className={`flex min-w-0 flex-1 items-center gap-1.5 truncate text-left ${
+            handleOpen ? "cursor-pointer hover:underline" : "cursor-help"
+          }`}
+          style={{ color: "var(--mote-danger)" }}
+        >
+          <Icon size={12} className="shrink-0" />
+          <span className="truncate">{message}</span>
+        </button>
+      </MoteTooltip>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+    </div>
+  );
+};

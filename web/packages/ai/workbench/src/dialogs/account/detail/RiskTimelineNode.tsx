@@ -1,0 +1,212 @@
+import React from "react";
+import { ChevronDown, ChevronUp, Copy, Edit3, Trash2 } from "lucide-react";
+import { MoteBadge, MoteButton } from "@mote/core-design-system";
+import type { AccountRiskEvent } from "@mote/ai-sdk";
+import {
+  formatDurationZh,
+  formatFullDateTime,
+  getRiskKindVisual,
+  getRiskSourceLabel,
+} from "./riskHelpers";
+
+export interface RiskTimelineNodeProps {
+  readonly ev: AccountRiskEvent;
+  readonly nowMs: number;
+  readonly mutating: boolean;
+  readonly rawExpanded: boolean;
+  readonly editing: boolean;
+  readonly editingNote: string;
+  readonly onToggleRaw: () => void;
+  readonly onStartEditNote: () => void;
+  readonly onChangeEditingNote: (next: string) => void;
+  readonly onCancelEditNote: () => void;
+  readonly onSaveNote: () => void;
+  readonly onDeleteManual: () => void;
+  readonly onCopyText: (text: string, label?: string) => void;
+}
+
+export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
+  ev,
+  nowMs,
+  mutating,
+  rawExpanded,
+  editing,
+  editingNote,
+  onToggleRaw,
+  onStartEditNote,
+  onChangeEditingNote,
+  onCancelEditNote,
+  onSaveNote,
+  onDeleteManual,
+  onCopyText,
+}) => {
+  const visual = getRiskKindVisual(ev.kind);
+  const isOngoing =
+    ev.source !== "manual" &&
+    (ev.kind === "risk_triggered" || ev.kind === "banned" || ev.kind === "reauth_required") &&
+    !ev.resolvedAt;
+  const durLabel = isOngoing
+    ? `进行中 · 已 ${formatDurationZh(Math.max(0, nowMs - ev.occurredAt))}`
+    : ev.durationMs && ev.durationMs > 0
+      ? ev.kind === "recovered"
+        ? `本次异常共历时 ${formatDurationZh(ev.durationMs)}`
+        : `持续 ${formatDurationZh(ev.durationMs)}`
+      : "";
+
+  return (
+    <div className="relative" data-testid={`risk-event-${ev.id}`}>
+      <span
+        aria-hidden
+        className="absolute top-3.5 -left-[18px] h-2.5 w-2.5 rounded-full"
+        style={{
+          backgroundColor: visual.dotColor,
+          boxShadow: "0 0 0 3px var(--mote-surface)",
+        }}
+      />
+      <div
+        className="flex flex-col gap-2 rounded-[11px] p-3"
+        style={{
+          backgroundColor: "var(--mote-surface-subtle)",
+          border: isOngoing
+            ? "1px solid color-mix(in srgb, var(--mote-danger) 35%, var(--mote-border))"
+            : "1px solid var(--mote-border)",
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <MoteBadge tone={visual.tone}>{visual.label}</MoteBadge>
+            {ev.reasonCode && (
+              <span
+                className="rounded px-1.5 py-0.5 font-mono text-[10px]"
+                style={{
+                  backgroundColor: "var(--mote-surface)",
+                  color: "var(--mote-text-secondary)",
+                  border: "1px solid var(--mote-border)",
+                }}
+              >
+                {ev.reasonCode}
+              </span>
+            )}
+            <span className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              {getRiskSourceLabel(ev.source)}
+            </span>
+          </div>
+          <div
+            className="flex items-center gap-2 font-mono text-[10.5px] tabular-nums"
+            style={{ color: "var(--mote-text-tertiary)" }}
+          >
+            {durLabel && (
+              <span style={{ color: isOngoing ? "var(--mote-danger)" : "var(--mote-text-secondary)" }}>
+                {durLabel}
+              </span>
+            )}
+            <span>{formatFullDateTime(ev.occurredAt)}</span>
+          </div>
+        </div>
+
+        <div className="select-text break-words text-xs leading-5" style={{ color: "var(--mote-text-primary)" }}>
+          {ev.summary}
+        </div>
+
+        {ev.note && !editing && (
+          <div
+            className="rounded-[8px] px-2.5 py-1.5 text-[11px] leading-4"
+            style={{
+              backgroundColor: "var(--mote-surface)",
+              color: "var(--mote-text-secondary)",
+              border: "1px solid var(--mote-border)",
+            }}
+          >
+            备注：{ev.note}
+          </div>
+        )}
+
+        {editing && (
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={editingNote}
+              onChange={(e) => onChangeEditingNote(e.target.value)}
+              placeholder="输入此条风控节点的备注..."
+              className="mote-focus-ring h-7 flex-1 rounded-[7px] px-2 text-[11px]"
+              style={{
+                backgroundColor: "var(--mote-surface)",
+                color: "var(--mote-text-primary)",
+                border: "1px solid var(--mote-border)",
+              }}
+            />
+            <MoteButton size="sm" variant="primary" disabled={mutating} onClick={onSaveNote}>
+              保存
+            </MoteButton>
+            <MoteButton size="sm" variant="ghost" onClick={onCancelEditNote}>
+              取消
+            </MoteButton>
+          </div>
+        )}
+
+        {rawExpanded && ev.rawDetail && (
+          <div
+            className="select-text whitespace-pre-wrap break-words rounded-[8px] p-2.5 font-mono text-[10.5px] leading-4"
+            style={{
+              backgroundColor: "var(--mote-surface)",
+              color: "var(--mote-text-secondary)",
+              border: "1px solid var(--mote-border)",
+            }}
+          >
+            {ev.rawDetail}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+          <div className="flex items-center gap-2.5">
+            {ev.rawDetail && (
+              <>
+                <button
+                  type="button"
+                  onClick={onToggleRaw}
+                  className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+                  style={{ color: "var(--mote-text-secondary)" }}
+                >
+                  {rawExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  <span>{rawExpanded ? "收起本机原始诊断" : "展开本机原始诊断"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCopyText(ev.rawDetail!, "原始诊断信息")}
+                  className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+                  style={{ color: "var(--mote-text-tertiary)" }}
+                >
+                  <Copy size={11} />
+                  <span>复制原文</span>
+                </button>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onStartEditNote}
+              className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+              style={{ color: "var(--mote-text-tertiary)" }}
+            >
+              <Edit3 size={11} />
+              <span>{ev.note ? "编辑备注" : "加备注"}</span>
+            </button>
+            {ev.source === "manual" && (
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={onDeleteManual}
+                className="inline-flex items-center gap-1 cursor-pointer hover:underline"
+                style={{ color: "var(--mote-danger)" }}
+              >
+                <Trash2 size={11} />
+                <span>删除</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

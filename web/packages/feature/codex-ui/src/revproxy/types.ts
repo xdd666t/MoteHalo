@@ -187,3 +187,18 @@ export function normalizeModalTab(raw: string): CodexRevProxyModalTab {
   if (raw === "pool" || raw === "logs" || raw === "settings") return raw;
   return "overview";
 }
+
+export function normalizeRevProxySnapshot(raw: CodexRevProxySnapshot): CodexRevProxySnapshot {
+  return {
+    ...raw,
+    config: {
+      ...raw.config,
+      whitelistAccountIds: Array.isArray(raw.config?.whitelistAccountIds)
+        ? raw.config.whitelistAccountIds
+        : [],
+    },
+    poolAccounts: Array.isArray(raw.poolAccounts) ? raw.poolAccounts : [],
+    modelStats: Array.isArray(raw.modelStats) ? raw.modelStats : [],
+    recentProcessLogs: Array.isArray(raw.recentProcessLogs) ? raw.recentProcessLogs : [],
+  };
+}

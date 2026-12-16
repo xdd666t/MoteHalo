@@ -27,6 +27,7 @@ type cliProxyCodexAuthFile struct {
 	Expired      string `json:"expired"`
 	LastRefresh  string `json:"last_refresh"`
 	PlanType     string `json:"plan_type,omitempty"`
+	ProxyURL     string `json:"proxy_url,omitempty"`
 }
 
 type syncedAuthRef struct {
@@ -142,6 +143,7 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 			Expired:      expStr,
 			LastRefresh:  lastRef,
 			PlanType:     strings.ToLower(strings.TrimSpace(pl.PlanType)),
+			ProxyURL:     m.resolveEffectiveProxyURL(acc.ID),
 		}
 		raw, mErr := json.MarshalIndent(payload, "", "  ")
 		if mErr != nil {

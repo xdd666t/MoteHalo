@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"strings"
-	"time"
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
@@ -263,64 +262,6 @@ func DetectVariantFromMaps(hint string, maps ...map[string]any) string {
 	return VariantCN
 }
 
-func DetectStorageProviderID(root map[string]any) string {
-	for k := range root {
-		if IsUserAuthKey(k) {
-			return strings.TrimPrefix(k, AuthStoragePrefix)
-		}
-	}
-	return DefaultProviderID
-}
-
-type InjectAuthInput struct {
-	RawJSON, Identity, UserID, Nickname string
-	ExpiresAt                           int64
-	Spec                                VariantSpec
-	AccessToken, RefreshToken           string
-}
-
-func BuildInjectedAuth(in InjectAuthInput) map[string]any {
-	authRaw := ParseJSONStr(in.RawJSON)
-	if authRaw == nil {
-		authRaw = map[string]any{}
-	}
-	authRaw["token"], authRaw["accessToken"] = in.AccessToken, in.AccessToken
-	if in.RefreshToken != "" {
-		authRaw["refreshToken"] = in.RefreshToken
-	}
-	if in.UserID != "" {
-		authRaw["userId"] = in.UserID
-	}
-	if in.ExpiresAt > 0 {
-		authRaw["expiredAt"] = time.UnixMilli(in.ExpiresAt).UTC().Format(time.RFC3339Nano)
-	}
-	authRaw["authClientId"], authRaw["platformId"] = in.Spec.ClientID, in.Spec.Variant
-	if _, ok := authRaw["host"]; !ok {
-		authRaw["host"] = in.Spec.DefaultAPI
-	}
-	if _, ok := authRaw["loginHost"]; !ok {
-		authRaw["loginHost"] = in.Spec.DefaultAPI
-	}
-	accObj, _ := authRaw["account"].(map[string]any)
-	if accObj == nil {
-		accObj = map[string]any{}
-	}
-	if in.UserID != "" {
-		accObj["uid"] = in.UserID
-	}
-	if in.Identity != "" && in.Identity != "unknown" {
-		accObj["email"] = in.Identity
-	}
-	if in.Nickname != "" {
-		accObj["username"] = in.Nickname
-	}
-	if strings.EqualFold(hostenv.FirstString(accObj, "scope"), "trae") {
-		accObj["scope"] = "marscode"
-	}
-	authRaw["account"] = accObj
-	return authRaw
-}
-
 type AuxStorageInput struct {
 	ProviderID, UserID, UserTagRaw           string
 	DeviceKeyPair, EntitlementRaw, ServerRaw string
@@ -328,8 +269,9 @@ type AuxStorageInput struct {
 }
 
 func AttachStorageAuxFields(root map[string]any, in AuxStorageInput, authRaw map[string]any) {
-	if dkRaw := ParseJSONStr(in.DeviceKeyPair); dkRaw != nil {
-		if devID := resolveDeviceID(authRaw, root); devID != "" {
+	dkRaw := resolveDeviceKeyPairForInject(in.DeviceKeyPair, authRaw)
+	if dkRaw != nil {
+		if devID := resolveDeviceID(authRaw, ParseJSONStr(in.ServerRaw), root); devID != "" {
 			if encDK, e := EncodeCipherJSON(dkRaw); e == nil {
 				root[DeviceKeyStoragePrefix+devID] = encDK
 			}
@@ -340,53 +282,88 @@ func AttachStorageAuxFields(root map[string]any, in AuxStorageInput, authRaw map
 			root[EntitlementStoragePrefix+in.ProviderID] = string(b)
 		}
 	}
-	if serverRaw := ParseJSONStr(in.ServerRaw); serverRaw != nil {
+	if serverRaw := ParseJSONStr(in.ServerRaw); ShouldWriteServerDataForInject(serverRaw) {
 		if b, e := json.Marshal(serverRaw); e == nil {
 			root[ServerStoragePrefix+in.ProviderID] = string(b)
 		}
 	}
-	if in.UserID != "" {
-		updateStorageUserTag(root, in.Spec, in.UserID, in.UserTagRaw)
-	}
+	updateStorageUserTag(root, in.Spec, in.UserID, in.UserTagRaw, authRaw, ParseJSONStr(in.ServerRaw))
 }
 
-func resolveDeviceID(authRaw, root map[string]any) string {
-	if devID := hostenv.FirstString(authRaw, "deviceId", "device_id"); devID != "" {
-		return devID
-	}
-	if devInfo, ok := authRaw["deviceInfo"].(map[string]any); ok {
-		if devID := hostenv.FirstString(devInfo, "DeviceID"); devID != "" {
-			return devID
+func resolveDeviceKeyPairForInject(explicit string, authRaw map[string]any) map[string]any {
+	rawField := func(m map[string]any, keys ...string) string {
+		for _, k := range keys {
+			if s, ok := m[k].(string); ok && strings.TrimSpace(s) != "" {
+				return s
+			}
 		}
+		return ""
+	}
+	normalize := func(m map[string]any) map[string]any {
+		if m == nil {
+			return nil
+		}
+		priv, pub := rawField(m, "privateKeyPEM", "private_key_pem"), rawField(m, "publicKeyPEM", "public_key_pem")
+		if priv == "" || pub == "" {
+			return nil
+		}
+		return map[string]any{"privateKeyPEM": priv, "publicKeyPEM": pub}
+	}
+	if m := normalize(ParseJSONStr(explicit)); m != nil {
+		return m
+	}
+	if sub, ok := authRaw["deviceKeyPair"].(map[string]any); ok {
+		if m := normalize(sub); m != nil {
+			return m
+		}
+	}
+	return normalize(authRaw)
+}
+
+func resolveDeviceID(authRaw, serverRaw, root map[string]any) string {
+	roots := []map[string]any{authRaw, serverRaw}
+	cand := pickMultiString(roots,
+		[]string{"deviceInfo", "DeviceID"}, []string{"deviceInfo", "deviceId"},
+		[]string{"DeviceID"}, []string{"deviceId"}, []string{"device_id"},
+		[]string{"callbackQuery", "device_id"}, []string{"callbackQuery", "x_device_id"},
+	)
+	if IsValidNumericDeviceID(cand) {
+		return cand
+	}
+	if existing := findDeviceIDInStorage(root); existing != "" {
+		return existing
+	}
+	if cand != "" && cand != "0" {
+		return cand
 	}
 	for k := range root {
 		if strings.HasPrefix(k, DeviceKeyStoragePrefix) {
-			return strings.TrimPrefix(k, DeviceKeyStoragePrefix)
+			if d := strings.TrimSpace(strings.TrimPrefix(k, DeviceKeyStoragePrefix)); d != "" && d != "0" {
+				return d
+			}
 		}
 	}
 	return ""
 }
 
-func updateStorageUserTag(root map[string]any, spec VariantSpec, userID, userTagRaw string) {
+func updateStorageUserTag(root map[string]any, spec VariantSpec, userID, userTagRaw string, authRaw, serverRaw map[string]any) {
 	tagMap := map[string]string{}
 	if rawUT, ok := root[UserTagStorageKey].(string); ok {
 		if dec := DecodeUserTagMap(rawUT); dec != nil {
 			tagMap = dec
 		}
 	}
-	tagVal := "row"
-	if spec.IsCN {
-		tagVal = "cn"
+	uid := strings.TrimSpace(userID)
+	if uid != "" {
+		tagMap[uid] = ResolveUserTagForInject(spec, uid, userTagRaw, authRaw, serverRaw)
 	}
-	if userTagRaw != "" {
-		if dec := DecodeUserTagMap(userTagRaw); dec != nil && dec[userID] != "" {
-			tagVal = dec[userID]
-		} else if !strings.Contains(userTagRaw, "{") && len(userTagRaw) < 32 {
-			tagVal = strings.ToLower(strings.TrimSpace(userTagRaw))
+	if len(tagMap) > 0 {
+		if encUT, e := EncodeCipherJSON(tagMap); e == nil {
+			root[UserTagStorageKey] = encUT
 		}
+		return
 	}
-	tagMap[userID] = tagVal
-	if encUT, e := EncodeCipherJSON(tagMap); e == nil {
-		root[UserTagStorageKey] = encUT
+	if raw := strings.TrimSpace(userTagRaw); raw != "" {
+		root[UserTagStorageKey] = raw
 	}
 }

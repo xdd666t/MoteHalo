@@ -10,6 +10,7 @@ import {
 } from "@mote/ai-sdk";
 import { PlatformUsageStrip } from "@mote/ai-usage";
 import {
+  AccountCardAlertBanner,
   AccountCardFooter,
   AccountCardHeader,
   SortableCardShell,
@@ -200,70 +201,68 @@ export const AntigravityAccountCard: React.FC<{
           </div>
         )}
 
-      {/* 403 验证 / CLI 缺失 / 失效告警条（仅含可点击恢复操作时展示；纯异常改在顶栏红感叹号悬停展示） */}
+      {/* 403 验证 / CLI 缺失 / 失效告警条（悬停展示完整原文，点击文案直达风控时间线，右侧保留恢复操作） */}
       {alertMessage && hasInlineAlertActions && (
-        <div
-          className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-        >
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            <AlertTriangle size={12} className="shrink-0" />
-            <span className="truncate">{alertMessage}</span>
-          </span>
-          <div className="flex shrink-0 items-center gap-2">
-            {validationUrl && (
-              <>
-                {ctx.onCopyText && (
-                  <button
-                    type="button"
-                    data-testid={`ag-copy-validation-${account.id}`}
-                    title="复制验证链接，可粘贴到其他浏览器打开"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() =>
-                      ctx.onCopyText?.(validationUrl, "验证链接（可粘贴到其他浏览器打开）")
-                    }
-                    className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
-                  >
-                    <Copy size={10} />
-                    复制链接
-                  </button>
-                )}
-                {ctx.onOpenExternal && (
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => ctx.onOpenExternal?.(validationUrl)}
-                    className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
-                  >
-                    去验证
-                    <ExternalLink size={10} />
-                  </button>
-                )}
-              </>
-            )}
-            {(alertAction?.kind === "install_cli" || alertAction?.kind === "refresh") && (
-              <AntigravityCliActionButton
-                action={alertAction}
-                testIdPrefix="ag"
-                accountId={account.id}
-                isRefreshing={isRefreshing}
-                onInstall={agyCli ? () => void agyCli.installOrReveal() : undefined}
-                onRefresh={ctx.onRefresh}
-              />
-            )}
-            {alertAction?.kind === "reauth" && ctx.onReauth && (
-              <button
-                type="button"
-                data-testid={`ag-reauth-${account.id}`}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={ctx.onReauth}
-                className="font-semibold underline cursor-pointer"
-              >
-                {alertAction.label}
-              </button>
-            )}
-          </div>
-        </div>
+        <AccountCardAlertBanner
+          message={alertMessage}
+          testId={`ag-alert-banner-${account.id}`}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          actions={
+            <>
+              {validationUrl && (
+                <>
+                  {ctx.onCopyText && (
+                    <button
+                      type="button"
+                      data-testid={`ag-copy-validation-${account.id}`}
+                      title="复制验证链接，可粘贴到其他浏览器打开"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() =>
+                        ctx.onCopyText?.(validationUrl, "验证链接（可粘贴到其他浏览器打开）")
+                      }
+                      className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
+                    >
+                      <Copy size={10} />
+                      复制链接
+                    </button>
+                  )}
+                  {ctx.onOpenExternal && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => ctx.onOpenExternal?.(validationUrl)}
+                      className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
+                    >
+                      去验证
+                      <ExternalLink size={10} />
+                    </button>
+                  )}
+                </>
+              )}
+              {(alertAction?.kind === "install_cli" || alertAction?.kind === "refresh") && (
+                <AntigravityCliActionButton
+                  action={alertAction}
+                  testIdPrefix="ag"
+                  accountId={account.id}
+                  isRefreshing={isRefreshing}
+                  onInstall={agyCli ? () => void agyCli.installOrReveal() : undefined}
+                  onRefresh={ctx.onRefresh}
+                />
+              )}
+              {alertAction?.kind === "reauth" && ctx.onReauth && (
+                <button
+                  type="button"
+                  data-testid={`ag-reauth-${account.id}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={ctx.onReauth}
+                  className="font-semibold underline cursor-pointer"
+                >
+                  {alertAction.label}
+                </button>
+              )}
+            </>
+          }
+        />
       )}
 
       {/* 本轮周用量与预测周额度摘要行（点击打开统计浮窗） */}

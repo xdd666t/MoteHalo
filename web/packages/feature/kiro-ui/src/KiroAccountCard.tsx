@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Ban, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
 import {
   formatCredits,
@@ -10,7 +10,7 @@ import {
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
 import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
 import type { KiroPayload, KiroQuota } from "./types";
 
 export const KiroAccountCard: React.FC<{
@@ -73,16 +73,12 @@ export const KiroAccountCard: React.FC<{
       />
 
       {isBanned && (
-        <div
-          data-testid={`kiro-banned-${account.id}`}
-          className="flex items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-[11px] font-medium"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-        >
-          <Ban size={12} className="shrink-0" />
-          <span className="truncate">
-            {p.statusReason || "账号已被上游暂停 (TemporarilySuspended)"}
-          </span>
-        </div>
+        <AccountCardAlertBanner
+          variant="banned"
+          testId={`kiro-banned-${account.id}`}
+          message={p.statusReason || "账号已被上游暂停 (TemporarilySuspended)"}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+        />
       )}
 
       <div
@@ -148,23 +144,20 @@ export const KiroAccountCard: React.FC<{
       </div>
 
       {alertMessage && hasReauthAction && (
-        <div
-          className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-        >
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            <AlertTriangle size={12} className="shrink-0" />
-            <span className="truncate">{alertMessage}</span>
-          </span>
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={ctx.onReauth}
-            className="shrink-0 font-semibold underline cursor-pointer"
-          >
-            重新授权
-          </button>
-        </div>
+        <AccountCardAlertBanner
+          message={alertMessage}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          actions={
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={ctx.onReauth}
+              className="shrink-0 font-semibold underline cursor-pointer"
+            >
+              重新授权
+            </button>
+          }
+        />
       )}
 
       <PlatformUsageStrip

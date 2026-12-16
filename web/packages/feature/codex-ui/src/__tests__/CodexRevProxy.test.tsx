@@ -294,4 +294,186 @@ describe("CodexRevProxy UI", () => {
       expect(callSpy).toHaveBeenCalledWith("codex.revproxySwitchAndStart", { launchCodex: true });
     });
   });
+
+  it("shows top one-click install button and pops install confirm modal on start when engine is missing", async () => {
+    let installed = false;
+    const baseSnap = makeMockRevProxySnapshot({
+      engine: {
+        installed: false,
+        source: "missing",
+        updateAvailable: false,
+        downloading: false,
+        downloadPercent: 0,
+      },
+    });
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "ai.getOverview" || method === "ai.overview") {
+        return {
+          revision: 1,
+          catalog: [],
+          globalSettings: { privacyMode: false },
+          platforms: [],
+          totalAccounts: 0,
+          healthyAccounts: 0,
+          abnormalAccounts: 0,
+          detectedClients: 0,
+          recycledCount: 0,
+          updatedAtMs: Date.now(),
+        };
+      }
+      if (method === "codex.revproxyStatus") {
+        return {
+          ...baseSnap,
+          engine: installed
+            ? {
+                installed: true,
+                binaryPath: "D:\\mote\\engine\\cli-proxy-api.exe",
+                source: "managed",
+                version: "v8.1.28",
+                updateAvailable: false,
+                downloading: false,
+                downloadPercent: 100,
+              }
+            : baseSnap.engine,
+        };
+      }
+      if (method === "codex.revproxyDownloadEngine") {
+        installed = true;
+        return {
+          installed: true,
+          binaryPath: "D:\\mote\\engine\\cli-proxy-api.exe",
+          source: "managed",
+          version: "v8.1.28",
+          updateAvailable: false,
+          downloading: false,
+          downloadPercent: 100,
+        };
+      }
+      return { ok: true };
+    });
+
+    const backend = {
+      call: callSpy,
+      subscribe: vi.fn(() => () => {}),
+    } as unknown as BackendClient;
+    const traceManager = new OperationTraceManager({
+      backend: { call: vi.fn().mockResolvedValue({}) },
+    });
+
+    const env = { backend, traceManager, openExternal: vi.fn() };
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
+          <CodexRevProxyHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    // 顶部展示一键安装引擎按钮
+    const quickInstallBtn = await screen.findByTestId("codex-revproxy-quick-install");
+    expect(quickInstallBtn.textContent).toContain("一键安装引擎");
+
+    // 点击启动时弹出确认安装引擎弹窗，不直接崩也不直接切控制台
+    fireEvent.click(screen.getByTestId("codex-revproxy-card-primary"));
+    const installModal = await screen.findByTestId("codex-revproxy-install-modal");
+    expect(installModal.textContent).toContain("确认安装反代引擎");
+
+    // 确认安装后调用下载引擎并自动衔接风险告知弹窗
+    fireEvent.click(screen.getByTestId("codex-revproxy-install-confirm"));
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyDownloadEngine", {});
+    });
+    const riskModal = await screen.findByTestId("codex-revproxy-risk-modal");
+    expect(riskModal.textContent).toContain("后果自负");
+  });
+
+  it("triggers engine download directly when clicking top quick-install button without opening console", async () => {
+    const missingSnap = makeMockRevProxySnapshot({
+      engine: {
+        installed: false,
+        source: "missing",
+        updateAvailable: false,
+        downloading: false,
+        downloadPercent: 0,
+      },
+    });
+    const { env, callSpy } = makeEnv(missingSnap);
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
+          <CodexRevProxyHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const quickInstallBtn = await screen.findByTestId("codex-revproxy-quick-install");
+    fireEvent.click(quickInstallBtn);
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyDownloadEngine", {});
+    });
+    expect(screen.queryByTestId("codex-revproxy-console-modal")).toBeNull();
+  });
+
+  it("handles null slice fields from Go JSON without crashing on settings/pool/overview tabs", async () => {
+    const nullSliceSnap = {
+      ...makeMockRevProxySnapshot(),
+      config: {
+        ...makeMockRevProxySnapshot().config,
+        whitelistAccountIds: null,
+      },
+      poolAccounts: null,
+      modelStats: null,
+      recentProcessLogs: null,
+    } as unknown as CodexRevProxySnapshot;
+    const { env } = makeEnv(nullSliceSnap);
+
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
+          <CodexRevProxyHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const card = await screen.findByTestId("codex-revproxy-leading-card");
+    fireEvent.click(card);
+    await screen.findByTestId("codex-revproxy-console-modal");
+
+    fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
+    const settingsTab = await screen.findByTestId("codex-revproxy-tab-settings");
+    expect(settingsTab.textContent).toContain("引擎尚未启动或暂无控制台输出");
+
+    fireEvent.click(screen.getByTestId("codex-revproxy-nav-pool"));
+    expect(await screen.findByTestId("codex-revproxy-tab-pool")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("codex-revproxy-nav-overview"));
+    expect(await screen.findByTestId("codex-revproxy-tab-overview")).toBeTruthy();
+  });
 });

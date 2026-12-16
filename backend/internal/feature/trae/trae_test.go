@@ -236,8 +236,11 @@ func TestTraeRegionNormalizeCookieRefreshAndScopeNormalize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("readTraeLocalAuth: %v", err)
 	}
-	if accMap, _ := local.AuthRaw["account"].(map[string]any); accMap["scope"] != "marscode" {
-		t.Fatalf("expected scope normalized from trae -> marscode, got %+v", accMap)
+	if accMap, _ := local.AuthRaw["account"].(map[string]any); accMap["scope"] != "marscode" || accMap["loginScope"] != "trae" || accMap["storeRegion"] != "CN" {
+		t.Fatalf("expected full official account fields after switch, got %+v", accMap)
+	}
+	if local.AuthRaw["refreshExpiredAt"] == nil || local.AuthRaw["tokenReleaseAt"] == nil || local.AuthRaw["userRegion"] == nil {
+		t.Fatalf("expected official timestamp/region fields injected, got %+v", local.AuthRaw)
 	}
 
 	// CheckLogin error code 20324 marks RequiresReauth=true
@@ -245,6 +248,62 @@ func TestTraeRegionNormalizeCookieRefreshAndScopeNormalize(t *testing.T) {
 	mutReauth, err := plug.RefreshAccount(ctx, acc, true)
 	if err == nil || mutReauth.RequiresReauth == nil || !*mutReauth.RequiresReauth {
 		t.Fatalf("expected RequiresReauth on code 20324, mut=%+v err=%v", mutReauth, err)
+	}
+}
+
+func TestTraeSwitchPreRefreshesExpiringTokenBeforeInject(t *testing.T) {
+	exchanged := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == traeLegacyExchangePath {
+			exchanged = true
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"Result": map[string]any{
+					"Token":           "at_rotated_fresh",
+					"RefreshToken":    "rt_rotated_fresh",
+					"TokenExpireAt":   time.Now().Add(72 * time.Hour).Unix(),
+					"RefreshExpireAt": time.Now().Add(14 * 24 * time.Hour).Unix(),
+				},
+			})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	vault, _ := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	plug := New()
+	plug.CNAPIBase = srv.URL
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+
+	ctx := context.Background()
+	cmd := plug.buildUpsertCmd(upsertInput{
+		Email: "exp@trae.cn", UserID: "u_exp", Nickname: "ExpCN", Variant: VariantCN,
+		AccessToken: "at_old_expiring", RefreshToken: "rt_old",
+		ExpiresAt: time.Now().Add(30 * time.Minute).UnixMilli(),
+	}, "")
+	acc, _, err := rt.Repo.UpsertAccount(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := rt.SwitchAccount(ctx, PlatformID, acc.ID, spi.SwitchOptions{AutoIdleWriteOnly: true})
+	if err != nil {
+		t.Fatalf("SwitchAccount failed: %v", err)
+	}
+	if !exchanged {
+		t.Fatal("expected pre-switch ExchangeToken refresh for expiring account")
+	}
+	local, err := readTraeLocalAuth(res.WrittenTarget, VariantCN)
+	if err != nil {
+		t.Fatalf("readTraeLocalAuth: %v", err)
+	}
+	if local.AccessToken != "at_rotated_fresh" || local.RefreshToken != "rt_rotated_fresh" {
+		t.Fatalf("expected rotated fresh tokens injected into storage.json, got at=%q rt=%q", local.AccessToken, local.RefreshToken)
 	}
 }
 

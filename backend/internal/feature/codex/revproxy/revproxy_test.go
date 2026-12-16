@@ -352,3 +352,113 @@ func TestEngineDownloadVerifySHA256AndZipSlipProtection(t *testing.T) {
 		t.Fatalf("unexpected binary payload: %q err=%v", string(installedBytes), err)
 	}
 }
+
+func TestStatusSnapshotSerializesEmptySlicesAsJSONArrays(t *testing.T) {
+	mgr := NewManager(Deps{
+		Svc: spi.RuntimeServices{
+			Host:  &fakeHost{dataDir: t.TempDir()},
+			Store: newFakePlatformStore(),
+		},
+	})
+	raw, err := json.Marshal(mgr.StatusSnapshot(context.Background()))
+	if err != nil {
+		t.Fatalf("marshal StatusSnapshot failed: %v", err)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		t.Fatalf("unmarshal StatusSnapshot failed: %v", err)
+	}
+	for _, key := range []string{"recentProcessLogs", "poolAccounts", "modelStats"} {
+		arr, ok := obj[key].([]any)
+		if !ok || arr == nil {
+			t.Fatalf("expected %s to serialize as JSON array [], got %#v", key, obj[key])
+		}
+	}
+	cfg, _ := obj["config"].(map[string]any)
+	wl, ok := cfg["whitelistAccountIds"].([]any)
+	if !ok || wl == nil {
+		t.Fatalf("expected config.whitelistAccountIds to serialize as JSON array [], got %#v", cfg["whitelistAccountIds"])
+	}
+}
+
+type fakeProxyServices struct {
+	specs map[string]spi.ResolvedProxySpec
+}
+
+func (f *fakeProxyServices) WithAccountProxy(ctx context.Context, _, _ string) context.Context {
+	return ctx
+}
+
+func (f *fakeProxyServices) ResolveEffectiveForAccount(_, accountID string) spi.ResolvedProxySpec {
+	if spec, ok := f.specs[accountID]; ok {
+		return spec
+	}
+	if spec, ok := f.specs[""]; ok {
+		return spec
+	}
+	return spi.ResolvedProxySpec{Mode: spi.ProxyModeInherit}
+}
+
+func TestProxyURLPropagatedToConfigYAMLAndPerAccountAuthFiles(t *testing.T) {
+	acc1 := makeCodexAccount("acc-us", "us@example.com", "oauth", "at-1", "rt-1", 90, 90)
+	acc2 := makeCodexAccount("acc-direct", "direct@example.com", "oauth", "at-2", "rt-2", 80, 80)
+	proxySvc := &fakeProxyServices{
+		specs: map[string]spi.ResolvedProxySpec{
+			"": {Mode: spi.ProxyModeCustom, Scheme: "http", Host: "127.0.0.1", Port: 7890},
+			"acc-us": {
+				Mode:   spi.ProxyModeCustom,
+				Scheme: "socks5",
+				Host:   "10.0.0.8",
+				Port:   1080,
+			},
+			"acc-direct": {Mode: spi.ProxyModeDirect},
+		},
+	}
+	mgr := NewManager(Deps{
+		Svc: spi.RuntimeServices{
+			Host:  &fakeHost{dataDir: t.TempDir()},
+			Store: newFakePlatformStore(acc1, acc2),
+			Proxy: proxySvc,
+		},
+		OpenCredentials: openTestCreds,
+		SealCredentials: sealTestCreds,
+	})
+
+	cfgPath, err := mgr.writeCLIProxyConfigYAML(18317, "sk-test", "mgmt-test", StrategyFillFirst, mgr.resolveEffectiveProxyURL(""))
+	if err != nil {
+		t.Fatalf("writeCLIProxyConfigYAML failed: %v", err)
+	}
+	rawYAML, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatalf("read yaml failed: %v", err)
+	}
+	if !strings.Contains(string(rawYAML), "requests:\n  proxy-url: \"http://127.0.0.1:7890\"") {
+		t.Fatalf("expected requests.proxy-url in yaml, got:\n%s", string(rawYAML))
+	}
+
+	cfg := defaultConfig()
+	cfg.WhitelistAccountIDs = []string{"acc-us", "acc-direct"}
+	refs, count, err := mgr.syncWhitelistAuthFiles(context.Background(), cfg)
+	if err != nil || count != 2 {
+		t.Fatalf("syncWhitelistAuthFiles failed: count=%d err=%v", count, err)
+	}
+	authDir := authDirForRoot(mgr.store.RootDir())
+	byAcc := map[string]cliProxyCodexAuthFile{}
+	for fileName, ref := range refs {
+		raw, rErr := os.ReadFile(filepath.Join(authDir, fileName))
+		if rErr != nil {
+			t.Fatalf("read auth file %s failed: %v", fileName, rErr)
+		}
+		var item cliProxyCodexAuthFile
+		if uErr := json.Unmarshal(raw, &item); uErr != nil {
+			t.Fatalf("unmarshal auth file %s failed: %v", fileName, uErr)
+		}
+		byAcc[ref.AccountID] = item
+	}
+	if got := byAcc["acc-us"].ProxyURL; got != "socks5://10.0.0.8:1080" {
+		t.Fatalf("expected acc-us proxy_url=socks5://10.0.0.8:1080, got %q", got)
+	}
+	if got := byAcc["acc-direct"].ProxyURL; got != "direct" {
+		t.Fatalf("expected acc-direct proxy_url=direct, got %q", got)
+	}
+}

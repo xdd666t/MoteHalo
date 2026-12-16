@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
   ExternalLink,
   KeyRound,
   Layers,
@@ -79,10 +80,56 @@ function statusLabelForCard(snap: CodexRevProxySnapshot | null): {
   if (!snap || !snap.engine || !snap.poolQuota) return { text: "读取中", tone: "neutral" };
   if (snap.running && snap.activeMode) return { text: "反代运行中", tone: "success" };
   if (snap.running) return { text: "后台待命", tone: "success" };
+  if (snap.engine.downloading) {
+    return {
+      text: snap.engine.downloadPercent > 0 ? `安装中 ${snap.engine.downloadPercent}%` : "安装中...",
+      tone: "warning",
+    };
+  }
   if (!snap.engine.installed) return { text: "需安装引擎", tone: "warning" };
   if (snap.poolQuota.healthyCount === 0) return { text: "待选白名单", tone: "neutral" };
   return { text: "待机就绪", tone: "neutral" };
 }
+
+const EngineQuickInstallPill: React.FC<{
+  readonly downloading: boolean;
+  readonly percent: number;
+  readonly stage?: string;
+  readonly compact?: boolean;
+  readonly onInstall: (e: React.MouseEvent) => void;
+}> = ({ downloading, percent, stage, compact = false, onInstall }) => (
+  <button
+    type="button"
+    data-testid="codex-revproxy-quick-install"
+    disabled={downloading}
+    title={
+      downloading
+        ? stage || "正在下载并安装 CLIProxyAPI 引擎..."
+        : "未安装 CLIProxyAPI 引擎，点击一键下载安装"
+    }
+    onClick={onInstall}
+    onPointerDown={(e) => e.stopPropagation()}
+    className="mote-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold transition-all hover:brightness-95 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
+    style={
+      downloading
+        ? {
+            backgroundColor: "var(--mote-accent-soft)",
+            color: "var(--mote-accent)",
+            border: "1px solid color-mix(in srgb, var(--mote-accent) 42%, transparent)",
+          }
+        : {
+            backgroundColor: "var(--mote-warning-soft)",
+            color: "var(--mote-warning)",
+            border: "1px solid color-mix(in srgb, var(--mote-warning) 45%, transparent)",
+          }
+    }
+  >
+    {downloading ? <Loader2 size={10} className="animate-spin" /> : <Download size={10} />}
+    <span className="whitespace-nowrap">
+      {downloading ? (percent > 0 ? `安装中 ${percent}%` : "安装中...") : compact ? "安装引擎" : "一键安装引擎"}
+    </span>
+  </button>
+);
 
 const ProxyMenuRow: React.FC<{
   readonly icon: React.ReactNode;
@@ -299,10 +346,17 @@ export const CodexRevProxyCard: React.FC<{
   const snap = rev.snapshot;
   const running = Boolean(snap?.running);
   const activeMode = Boolean(snap?.activeMode);
+  const engineMissing = Boolean(snap && !snap.engine.installed);
+  const engineInstalling = Boolean(snap?.engine.downloading) || rev.busyAction === "downloadEngine";
   const status = statusLabelForCard(snap);
   const pq = snap?.poolQuota;
   const stats = snap?.stats;
   const poolBadgeText = pq ? `${pq.healthyCount}/${pq.totalCount} 号` : "0 号";
+
+  const handleQuickInstall = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    void rev.downloadEngine();
+  };
 
   const handlePrimaryAction = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -350,9 +404,18 @@ export const CodexRevProxyCard: React.FC<{
               <span className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
                 Codex 本地反代池
               </span>
-              <MoteBadge tone={status.tone} dot>
-                {status.text}
-              </MoteBadge>
+              {engineMissing ? (
+                <EngineQuickInstallPill
+                  downloading={engineInstalling}
+                  percent={snap?.engine.downloadPercent ?? 0}
+                  stage={snap?.engine.downloadStage}
+                  onInstall={handleQuickInstall}
+                />
+              ) : (
+                <MoteBadge tone={status.tone} dot>
+                  {status.text}
+                </MoteBadge>
+              )}
               <MoteBadge tone="neutral">{poolBadgeText}</MoteBadge>
               <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
                 5h {pq?.hasHourly ? `${pq.hourlyAvgPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyAvgPct}%` : "--"}
@@ -421,9 +484,19 @@ export const CodexRevProxyCard: React.FC<{
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <MoteBadge tone={status.tone} dot>
-              {poolBadgeText}
-            </MoteBadge>
+            {engineMissing ? (
+              <EngineQuickInstallPill
+                downloading={engineInstalling}
+                percent={snap?.engine.downloadPercent ?? 0}
+                stage={snap?.engine.downloadStage}
+                compact
+                onInstall={handleQuickInstall}
+              />
+            ) : (
+              <MoteBadge tone={status.tone} dot>
+                {poolBadgeText}
+              </MoteBadge>
+            )}
             <button
               type="button"
               data-testid="codex-revproxy-hide-btn"
@@ -512,12 +585,23 @@ export const CodexRevProxyCard: React.FC<{
               <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
                 Codex 反代池
               </span>
-              <MoteBadge tone={status.tone} dot>
-                {status.text}
-              </MoteBadge>
+              {engineMissing ? (
+                <EngineQuickInstallPill
+                  downloading={engineInstalling}
+                  percent={snap?.engine.downloadPercent ?? 0}
+                  stage={snap?.engine.downloadStage}
+                  onInstall={handleQuickInstall}
+                />
+              ) : (
+                <MoteBadge tone={status.tone} dot>
+                  {status.text}
+                </MoteBadge>
+              )}
             </div>
             <div className="mt-0.5 truncate font-mono text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
-              CLIProxyAPI · {snap?.listenAddr ?? "127.0.0.1:8317"} · {poolBadgeText}
+              {engineInstalling && snap?.engine.downloadStage
+                ? snap.engine.downloadStage
+                : `CLIProxyAPI · ${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}`}
             </div>
           </div>
         </div>

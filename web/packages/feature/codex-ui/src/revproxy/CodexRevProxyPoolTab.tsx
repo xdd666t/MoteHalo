@@ -20,24 +20,28 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
   // @ephemeral-state: 弹窗内白名单临时检索关键词
   const [query, setQuery] = useState("");
 
+  const poolAccounts = useMemo(
+    () => (Array.isArray(snapshot.poolAccounts) ? snapshot.poolAccounts : []),
+    [snapshot.poolAccounts],
+  );
   const whitelistSet = useMemo(
-    () => new Set(snapshot.config.whitelistAccountIds),
+    () => new Set(Array.isArray(snapshot.config.whitelistAccountIds) ? snapshot.config.whitelistAccountIds : []),
     [snapshot.config.whitelistAccountIds],
   );
   const eligibleIds = useMemo(
-    () => snapshot.poolAccounts.filter((a) => a.eligible).map((a) => a.accountId),
-    [snapshot.poolAccounts],
+    () => poolAccounts.filter((a) => a.eligible).map((a) => a.accountId),
+    [poolAccounts],
   );
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return snapshot.poolAccounts;
-    return snapshot.poolAccounts.filter(
+    if (!q) return poolAccounts;
+    return poolAccounts.filter(
       (a) =>
         a.email.toLowerCase().includes(q) ||
         (a.workspaceName ?? "").toLowerCase().includes(q) ||
         (a.planType ?? "").toLowerCase().includes(q),
     );
-  }, [query, snapshot.poolAccounts]);
+  }, [query, poolAccounts]);
 
   const toggleOne = (id: string) => {
     const next = new Set(whitelistSet);
@@ -99,7 +103,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
       </div>
 
       <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-        白名单默认为空，仅手动勾选的 Codex OAuth 账号会同步到本机 CLIProxyAPI 号池（API Key 与失效账号自动屏蔽）。
+        白名单默认为空，仅手动勾选的账号会同步入池并自动继承各账号/平台独立代理配置；建议专号专用，勿将主力工作号放入号池。
       </div>
 
       <div className="flex flex-col gap-1.5">

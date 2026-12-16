@@ -9,6 +9,7 @@ import (
 
 	"mote/backend/internal/ai/automation"
 	"mote/backend/internal/ai/automation/tasks"
+	"mote/backend/internal/ai/runtime/accountdetail"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 )
@@ -23,23 +24,16 @@ type RPCDeps struct {
 	BaseURL                func() string
 }
 
-type platformParam struct {
-	Platform string `json:"platform"`
-}
-
+type platformParam struct{ Platform string `json:"platform"` }
 type platformTargetParam struct {
 	Platform string `json:"platform"`
 	Target   string `json:"target"`
 }
-
 type platformIDParam struct {
 	Platform string `json:"platform"`
 	ID       string `json:"id"`
 }
-
-type idParam struct {
-	ID string `json:"id"`
-}
+type idParam struct{ ID string `json:"id"` }
 
 // RegisterRPC 向统一 JSON-RPC 服务器注册全部平台无关的 ai.* 路由，并挂载所有自定义平台专属路由。
 func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCDeps) {
@@ -49,6 +43,7 @@ func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCDeps) {
 	reg.AllowCORSHeaders(CoreContract().CORSHeaders...)
 
 	r.registerSnapshotAndAccountRPC(reg)
+	accountdetail.RegisterRPC(reg, r.Repo, r.Usage, r.Plugin)
 	r.registerRefreshAndBatchRPC(reg)
 	r.registerClientAndOAuthRPC(reg)
 	r.registerCheckinAndTaxonomyRPC(reg)

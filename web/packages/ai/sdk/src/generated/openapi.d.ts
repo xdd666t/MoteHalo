@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/rpc/ai.addAccountRiskEvent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ai.addAccountRiskEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rpc/ai.assignUnattributedUsage": {
         parameters: {
             query?: never;
@@ -206,6 +222,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ai.createBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rpc/ai.deleteAccountRiskEvent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ai.deleteAccountRiskEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -462,6 +494,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ai.generateFingerprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rpc/ai.getAccountDetail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ai.getAccountDetail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1540,6 +1588,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rpc/ai.updateAccountRiskEventNote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ai.updateAccountRiskEventNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rpc/ai.updateGlobalSettings": {
         parameters: {
             query?: never;
@@ -1696,6 +1760,202 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "ai.addAccountRiskEvent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description JSON-RPC success response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountId: string;
+                        localActivity: {
+                            checkinLogs: {
+                                createdAt: number;
+                                id: string;
+                                message?: string;
+                                status: string;
+                                trigger?: string;
+                            }[];
+                            switchHistory: {
+                                accountId: string;
+                                accountLabel: string;
+                                canRollback: boolean;
+                                createdAt: number;
+                                id: string;
+                                outcome?: string;
+                                platform: string;
+                                reason?: string;
+                                snapshotId?: string;
+                                trigger: string;
+                                writtenTarget?: string;
+                            }[];
+                            usageSummary?: {
+                                accountId: string;
+                                accountKey: string;
+                                activePreset?: string;
+                                activeRangeLabel?: string;
+                                buckets?: {
+                                    bucketKey: string;
+                                    calibratedCycleCount?: number;
+                                    cleanDeltaCredits?: number;
+                                    cleanDeltaFraction?: number;
+                                    cleanObservedCostUsd?: number;
+                                    cleanRequests?: number;
+                                    cleanSegmentCount?: number;
+                                    confidence: string;
+                                    creditRateSource?: string;
+                                    creditsTotal?: number;
+                                    creditsUsed?: number;
+                                    cycleStartMs: number;
+                                    estimatedGapCostUsd?: number;
+                                    estimatedTotalCostUsd?: number;
+                                    expectedPacePct?: number;
+                                    gapFraction?: number;
+                                    hasRemoteGap?: boolean;
+                                    label: string;
+                                    live?: {
+                                        anchorAtMs: number;
+                                        anchorFraction: number;
+                                        anchorFromReset?: boolean;
+                                        anchorPercentage: number;
+                                        budgetConfidence: string;
+                                        budgetSource: string;
+                                        budgetUsd: number;
+                                        deltaCostUsd: number;
+                                        deltaRequests: number;
+                                        estimatedDropPct: number;
+                                        estimatedResetAtMs?: number;
+                                        floorClamped?: boolean;
+                                        lastCorrectionDeltaPct?: number;
+                                        lastReconcileKind?: string;
+                                        lastReconciledAtMs?: number;
+                                        projected: boolean;
+                                        unpricedRequests?: number;
+                                    };
+                                    observedCostUsd: number;
+                                    observedRequests: number;
+                                    observedTokens: number;
+                                    period: string;
+                                    poolKey: string;
+                                    predictedTotalUsd: number;
+                                    ratioHintSource?: string;
+                                    remainingFraction: number;
+                                    remainingUsd: number;
+                                    resetTimeMs?: number;
+                                    source: string;
+                                    syncedDeviceCount?: number;
+                                    syncedOtherCostUsd?: number;
+                                    tierPoolSource?: boolean;
+                                    totalCleanDeltaFraction?: number;
+                                    usdPer100Credits?: number;
+                                }[];
+                                budgetScopeLabel?: string;
+                                cacheHitPercent?: number;
+                                cacheReadTokens: number;
+                                cacheSavingsUsd: number;
+                                calibratedCycleCount?: number;
+                                calibrationNote?: string;
+                                costUsd: number;
+                                creditRateSource?: string;
+                                creditsTotal?: number;
+                                creditsUsed?: number;
+                                dailyBurnCredits?: number;
+                                email: string;
+                                errorCount: number;
+                                estDaysLeft?: number;
+                                estimatedGapCostUsd?: number;
+                                estimatedTotalCostUsd?: number;
+                                gapRatioPct?: number;
+                                hasRemoteGap?: boolean;
+                                inputTokens: number;
+                                metricMode: string;
+                                observedCostUsd?: number;
+                                officialCostUsd?: number;
+                                officialLimitUsd?: number;
+                                outputTokens: number;
+                                periodLabel?: string;
+                                predicted5hUsd: number;
+                                predictedWeeklyUsd: number;
+                                predictionConfidence: string;
+                                predictionSource: string;
+                                remainingWeeklyUsd: number;
+                                requestCount: number;
+                                successCount: number;
+                                syncHint?: string;
+                                syncStatus?: string;
+                                syncedDeviceCount?: number;
+                                syncedOtherCostUsd?: number;
+                                tier: string;
+                                totalCleanDeltaFraction?: number;
+                                totalTokens: number;
+                                unattributedCount?: number;
+                                usdPer100Credits?: number;
+                                windowEndMs?: number;
+                                windowResetMs?: number;
+                                windowStartMs: number;
+                                windowStatus: string;
+                            };
+                            wakeupHistory: {
+                                durationMs: number;
+                                executedAt: number;
+                                failed: number;
+                                id: string;
+                                platform: string;
+                                succeeded: number;
+                                summary: string;
+                                taskId: string;
+                                taskName: string;
+                                total: number;
+                                trigger: string;
+                            }[];
+                        };
+                        platform: string;
+                        riskSummary: {
+                            currentDurationMs?: number;
+                            currentKind?: string;
+                            currentReasonCode?: string;
+                            currentSinceAt?: number;
+                            currentSummary?: string;
+                            currentlyAtRisk: boolean;
+                            lastRecoveredAt?: number;
+                            lastRiskAt?: number;
+                            recoveredCount: number;
+                            totalRiskCount: number;
+                        };
+                        riskTimeline: {
+                            accountId: string;
+                            durationMs?: number;
+                            id: string;
+                            kind: string;
+                            lastObservedAt?: number;
+                            note?: string;
+                            occurredAt: number;
+                            platform: string;
+                            rawDetail?: string;
+                            reasonCode?: string;
+                            resolvedAt?: number;
+                            source: string;
+                            summary: string;
+                            updatedAt?: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     "ai.assignUnattributedUsage": {
         parameters: {
             query?: never;
@@ -3990,6 +4250,202 @@ export interface operations {
                         format: string;
                         sizeBytes: number;
                         trigger: string;
+                    };
+                };
+            };
+        };
+    };
+    "ai.deleteAccountRiskEvent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description JSON-RPC success response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountId: string;
+                        localActivity: {
+                            checkinLogs: {
+                                createdAt: number;
+                                id: string;
+                                message?: string;
+                                status: string;
+                                trigger?: string;
+                            }[];
+                            switchHistory: {
+                                accountId: string;
+                                accountLabel: string;
+                                canRollback: boolean;
+                                createdAt: number;
+                                id: string;
+                                outcome?: string;
+                                platform: string;
+                                reason?: string;
+                                snapshotId?: string;
+                                trigger: string;
+                                writtenTarget?: string;
+                            }[];
+                            usageSummary?: {
+                                accountId: string;
+                                accountKey: string;
+                                activePreset?: string;
+                                activeRangeLabel?: string;
+                                buckets?: {
+                                    bucketKey: string;
+                                    calibratedCycleCount?: number;
+                                    cleanDeltaCredits?: number;
+                                    cleanDeltaFraction?: number;
+                                    cleanObservedCostUsd?: number;
+                                    cleanRequests?: number;
+                                    cleanSegmentCount?: number;
+                                    confidence: string;
+                                    creditRateSource?: string;
+                                    creditsTotal?: number;
+                                    creditsUsed?: number;
+                                    cycleStartMs: number;
+                                    estimatedGapCostUsd?: number;
+                                    estimatedTotalCostUsd?: number;
+                                    expectedPacePct?: number;
+                                    gapFraction?: number;
+                                    hasRemoteGap?: boolean;
+                                    label: string;
+                                    live?: {
+                                        anchorAtMs: number;
+                                        anchorFraction: number;
+                                        anchorFromReset?: boolean;
+                                        anchorPercentage: number;
+                                        budgetConfidence: string;
+                                        budgetSource: string;
+                                        budgetUsd: number;
+                                        deltaCostUsd: number;
+                                        deltaRequests: number;
+                                        estimatedDropPct: number;
+                                        estimatedResetAtMs?: number;
+                                        floorClamped?: boolean;
+                                        lastCorrectionDeltaPct?: number;
+                                        lastReconcileKind?: string;
+                                        lastReconciledAtMs?: number;
+                                        projected: boolean;
+                                        unpricedRequests?: number;
+                                    };
+                                    observedCostUsd: number;
+                                    observedRequests: number;
+                                    observedTokens: number;
+                                    period: string;
+                                    poolKey: string;
+                                    predictedTotalUsd: number;
+                                    ratioHintSource?: string;
+                                    remainingFraction: number;
+                                    remainingUsd: number;
+                                    resetTimeMs?: number;
+                                    source: string;
+                                    syncedDeviceCount?: number;
+                                    syncedOtherCostUsd?: number;
+                                    tierPoolSource?: boolean;
+                                    totalCleanDeltaFraction?: number;
+                                    usdPer100Credits?: number;
+                                }[];
+                                budgetScopeLabel?: string;
+                                cacheHitPercent?: number;
+                                cacheReadTokens: number;
+                                cacheSavingsUsd: number;
+                                calibratedCycleCount?: number;
+                                calibrationNote?: string;
+                                costUsd: number;
+                                creditRateSource?: string;
+                                creditsTotal?: number;
+                                creditsUsed?: number;
+                                dailyBurnCredits?: number;
+                                email: string;
+                                errorCount: number;
+                                estDaysLeft?: number;
+                                estimatedGapCostUsd?: number;
+                                estimatedTotalCostUsd?: number;
+                                gapRatioPct?: number;
+                                hasRemoteGap?: boolean;
+                                inputTokens: number;
+                                metricMode: string;
+                                observedCostUsd?: number;
+                                officialCostUsd?: number;
+                                officialLimitUsd?: number;
+                                outputTokens: number;
+                                periodLabel?: string;
+                                predicted5hUsd: number;
+                                predictedWeeklyUsd: number;
+                                predictionConfidence: string;
+                                predictionSource: string;
+                                remainingWeeklyUsd: number;
+                                requestCount: number;
+                                successCount: number;
+                                syncHint?: string;
+                                syncStatus?: string;
+                                syncedDeviceCount?: number;
+                                syncedOtherCostUsd?: number;
+                                tier: string;
+                                totalCleanDeltaFraction?: number;
+                                totalTokens: number;
+                                unattributedCount?: number;
+                                usdPer100Credits?: number;
+                                windowEndMs?: number;
+                                windowResetMs?: number;
+                                windowStartMs: number;
+                                windowStatus: string;
+                            };
+                            wakeupHistory: {
+                                durationMs: number;
+                                executedAt: number;
+                                failed: number;
+                                id: string;
+                                platform: string;
+                                succeeded: number;
+                                summary: string;
+                                taskId: string;
+                                taskName: string;
+                                total: number;
+                                trigger: string;
+                            }[];
+                        };
+                        platform: string;
+                        riskSummary: {
+                            currentDurationMs?: number;
+                            currentKind?: string;
+                            currentReasonCode?: string;
+                            currentSinceAt?: number;
+                            currentSummary?: string;
+                            currentlyAtRisk: boolean;
+                            lastRecoveredAt?: number;
+                            lastRiskAt?: number;
+                            recoveredCount: number;
+                            totalRiskCount: number;
+                        };
+                        riskTimeline: {
+                            accountId: string;
+                            durationMs?: number;
+                            id: string;
+                            kind: string;
+                            lastObservedAt?: number;
+                            note?: string;
+                            occurredAt: number;
+                            platform: string;
+                            rawDetail?: string;
+                            reasonCode?: string;
+                            resolvedAt?: number;
+                            source: string;
+                            summary: string;
+                            updatedAt?: number;
+                        }[];
                     };
                 };
             };
@@ -6397,6 +6853,202 @@ export interface operations {
                         source: string;
                         sqmId: string;
                         updatedAt: number;
+                    };
+                };
+            };
+        };
+    };
+    "ai.getAccountDetail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description JSON-RPC success response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountId: string;
+                        localActivity: {
+                            checkinLogs: {
+                                createdAt: number;
+                                id: string;
+                                message?: string;
+                                status: string;
+                                trigger?: string;
+                            }[];
+                            switchHistory: {
+                                accountId: string;
+                                accountLabel: string;
+                                canRollback: boolean;
+                                createdAt: number;
+                                id: string;
+                                outcome?: string;
+                                platform: string;
+                                reason?: string;
+                                snapshotId?: string;
+                                trigger: string;
+                                writtenTarget?: string;
+                            }[];
+                            usageSummary?: {
+                                accountId: string;
+                                accountKey: string;
+                                activePreset?: string;
+                                activeRangeLabel?: string;
+                                buckets?: {
+                                    bucketKey: string;
+                                    calibratedCycleCount?: number;
+                                    cleanDeltaCredits?: number;
+                                    cleanDeltaFraction?: number;
+                                    cleanObservedCostUsd?: number;
+                                    cleanRequests?: number;
+                                    cleanSegmentCount?: number;
+                                    confidence: string;
+                                    creditRateSource?: string;
+                                    creditsTotal?: number;
+                                    creditsUsed?: number;
+                                    cycleStartMs: number;
+                                    estimatedGapCostUsd?: number;
+                                    estimatedTotalCostUsd?: number;
+                                    expectedPacePct?: number;
+                                    gapFraction?: number;
+                                    hasRemoteGap?: boolean;
+                                    label: string;
+                                    live?: {
+                                        anchorAtMs: number;
+                                        anchorFraction: number;
+                                        anchorFromReset?: boolean;
+                                        anchorPercentage: number;
+                                        budgetConfidence: string;
+                                        budgetSource: string;
+                                        budgetUsd: number;
+                                        deltaCostUsd: number;
+                                        deltaRequests: number;
+                                        estimatedDropPct: number;
+                                        estimatedResetAtMs?: number;
+                                        floorClamped?: boolean;
+                                        lastCorrectionDeltaPct?: number;
+                                        lastReconcileKind?: string;
+                                        lastReconciledAtMs?: number;
+                                        projected: boolean;
+                                        unpricedRequests?: number;
+                                    };
+                                    observedCostUsd: number;
+                                    observedRequests: number;
+                                    observedTokens: number;
+                                    period: string;
+                                    poolKey: string;
+                                    predictedTotalUsd: number;
+                                    ratioHintSource?: string;
+                                    remainingFraction: number;
+                                    remainingUsd: number;
+                                    resetTimeMs?: number;
+                                    source: string;
+                                    syncedDeviceCount?: number;
+                                    syncedOtherCostUsd?: number;
+                                    tierPoolSource?: boolean;
+                                    totalCleanDeltaFraction?: number;
+                                    usdPer100Credits?: number;
+                                }[];
+                                budgetScopeLabel?: string;
+                                cacheHitPercent?: number;
+                                cacheReadTokens: number;
+                                cacheSavingsUsd: number;
+                                calibratedCycleCount?: number;
+                                calibrationNote?: string;
+                                costUsd: number;
+                                creditRateSource?: string;
+                                creditsTotal?: number;
+                                creditsUsed?: number;
+                                dailyBurnCredits?: number;
+                                email: string;
+                                errorCount: number;
+                                estDaysLeft?: number;
+                                estimatedGapCostUsd?: number;
+                                estimatedTotalCostUsd?: number;
+                                gapRatioPct?: number;
+                                hasRemoteGap?: boolean;
+                                inputTokens: number;
+                                metricMode: string;
+                                observedCostUsd?: number;
+                                officialCostUsd?: number;
+                                officialLimitUsd?: number;
+                                outputTokens: number;
+                                periodLabel?: string;
+                                predicted5hUsd: number;
+                                predictedWeeklyUsd: number;
+                                predictionConfidence: string;
+                                predictionSource: string;
+                                remainingWeeklyUsd: number;
+                                requestCount: number;
+                                successCount: number;
+                                syncHint?: string;
+                                syncStatus?: string;
+                                syncedDeviceCount?: number;
+                                syncedOtherCostUsd?: number;
+                                tier: string;
+                                totalCleanDeltaFraction?: number;
+                                totalTokens: number;
+                                unattributedCount?: number;
+                                usdPer100Credits?: number;
+                                windowEndMs?: number;
+                                windowResetMs?: number;
+                                windowStartMs: number;
+                                windowStatus: string;
+                            };
+                            wakeupHistory: {
+                                durationMs: number;
+                                executedAt: number;
+                                failed: number;
+                                id: string;
+                                platform: string;
+                                succeeded: number;
+                                summary: string;
+                                taskId: string;
+                                taskName: string;
+                                total: number;
+                                trigger: string;
+                            }[];
+                        };
+                        platform: string;
+                        riskSummary: {
+                            currentDurationMs?: number;
+                            currentKind?: string;
+                            currentReasonCode?: string;
+                            currentSinceAt?: number;
+                            currentSummary?: string;
+                            currentlyAtRisk: boolean;
+                            lastRecoveredAt?: number;
+                            lastRiskAt?: number;
+                            recoveredCount: number;
+                            totalRiskCount: number;
+                        };
+                        riskTimeline: {
+                            accountId: string;
+                            durationMs?: number;
+                            id: string;
+                            kind: string;
+                            lastObservedAt?: number;
+                            note?: string;
+                            occurredAt: number;
+                            platform: string;
+                            rawDetail?: string;
+                            reasonCode?: string;
+                            resolvedAt?: number;
+                            source: string;
+                            summary: string;
+                            updatedAt?: number;
+                        }[];
                     };
                 };
             };
@@ -19321,6 +19973,202 @@ export interface operations {
                             name: string;
                             platform: string;
                             times?: string[];
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    "ai.updateAccountRiskEventNote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description JSON-RPC success response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountId: string;
+                        localActivity: {
+                            checkinLogs: {
+                                createdAt: number;
+                                id: string;
+                                message?: string;
+                                status: string;
+                                trigger?: string;
+                            }[];
+                            switchHistory: {
+                                accountId: string;
+                                accountLabel: string;
+                                canRollback: boolean;
+                                createdAt: number;
+                                id: string;
+                                outcome?: string;
+                                platform: string;
+                                reason?: string;
+                                snapshotId?: string;
+                                trigger: string;
+                                writtenTarget?: string;
+                            }[];
+                            usageSummary?: {
+                                accountId: string;
+                                accountKey: string;
+                                activePreset?: string;
+                                activeRangeLabel?: string;
+                                buckets?: {
+                                    bucketKey: string;
+                                    calibratedCycleCount?: number;
+                                    cleanDeltaCredits?: number;
+                                    cleanDeltaFraction?: number;
+                                    cleanObservedCostUsd?: number;
+                                    cleanRequests?: number;
+                                    cleanSegmentCount?: number;
+                                    confidence: string;
+                                    creditRateSource?: string;
+                                    creditsTotal?: number;
+                                    creditsUsed?: number;
+                                    cycleStartMs: number;
+                                    estimatedGapCostUsd?: number;
+                                    estimatedTotalCostUsd?: number;
+                                    expectedPacePct?: number;
+                                    gapFraction?: number;
+                                    hasRemoteGap?: boolean;
+                                    label: string;
+                                    live?: {
+                                        anchorAtMs: number;
+                                        anchorFraction: number;
+                                        anchorFromReset?: boolean;
+                                        anchorPercentage: number;
+                                        budgetConfidence: string;
+                                        budgetSource: string;
+                                        budgetUsd: number;
+                                        deltaCostUsd: number;
+                                        deltaRequests: number;
+                                        estimatedDropPct: number;
+                                        estimatedResetAtMs?: number;
+                                        floorClamped?: boolean;
+                                        lastCorrectionDeltaPct?: number;
+                                        lastReconcileKind?: string;
+                                        lastReconciledAtMs?: number;
+                                        projected: boolean;
+                                        unpricedRequests?: number;
+                                    };
+                                    observedCostUsd: number;
+                                    observedRequests: number;
+                                    observedTokens: number;
+                                    period: string;
+                                    poolKey: string;
+                                    predictedTotalUsd: number;
+                                    ratioHintSource?: string;
+                                    remainingFraction: number;
+                                    remainingUsd: number;
+                                    resetTimeMs?: number;
+                                    source: string;
+                                    syncedDeviceCount?: number;
+                                    syncedOtherCostUsd?: number;
+                                    tierPoolSource?: boolean;
+                                    totalCleanDeltaFraction?: number;
+                                    usdPer100Credits?: number;
+                                }[];
+                                budgetScopeLabel?: string;
+                                cacheHitPercent?: number;
+                                cacheReadTokens: number;
+                                cacheSavingsUsd: number;
+                                calibratedCycleCount?: number;
+                                calibrationNote?: string;
+                                costUsd: number;
+                                creditRateSource?: string;
+                                creditsTotal?: number;
+                                creditsUsed?: number;
+                                dailyBurnCredits?: number;
+                                email: string;
+                                errorCount: number;
+                                estDaysLeft?: number;
+                                estimatedGapCostUsd?: number;
+                                estimatedTotalCostUsd?: number;
+                                gapRatioPct?: number;
+                                hasRemoteGap?: boolean;
+                                inputTokens: number;
+                                metricMode: string;
+                                observedCostUsd?: number;
+                                officialCostUsd?: number;
+                                officialLimitUsd?: number;
+                                outputTokens: number;
+                                periodLabel?: string;
+                                predicted5hUsd: number;
+                                predictedWeeklyUsd: number;
+                                predictionConfidence: string;
+                                predictionSource: string;
+                                remainingWeeklyUsd: number;
+                                requestCount: number;
+                                successCount: number;
+                                syncHint?: string;
+                                syncStatus?: string;
+                                syncedDeviceCount?: number;
+                                syncedOtherCostUsd?: number;
+                                tier: string;
+                                totalCleanDeltaFraction?: number;
+                                totalTokens: number;
+                                unattributedCount?: number;
+                                usdPer100Credits?: number;
+                                windowEndMs?: number;
+                                windowResetMs?: number;
+                                windowStartMs: number;
+                                windowStatus: string;
+                            };
+                            wakeupHistory: {
+                                durationMs: number;
+                                executedAt: number;
+                                failed: number;
+                                id: string;
+                                platform: string;
+                                succeeded: number;
+                                summary: string;
+                                taskId: string;
+                                taskName: string;
+                                total: number;
+                                trigger: string;
+                            }[];
+                        };
+                        platform: string;
+                        riskSummary: {
+                            currentDurationMs?: number;
+                            currentKind?: string;
+                            currentReasonCode?: string;
+                            currentSinceAt?: number;
+                            currentSummary?: string;
+                            currentlyAtRisk: boolean;
+                            lastRecoveredAt?: number;
+                            lastRiskAt?: number;
+                            recoveredCount: number;
+                            totalRiskCount: number;
+                        };
+                        riskTimeline: {
+                            accountId: string;
+                            durationMs?: number;
+                            id: string;
+                            kind: string;
+                            lastObservedAt?: number;
+                            note?: string;
+                            occurredAt: number;
+                            platform: string;
+                            rawDetail?: string;
+                            reasonCode?: string;
+                            resolvedAt?: number;
+                            source: string;
+                            summary: string;
+                            updatedAt?: number;
                         }[];
                     };
                 };

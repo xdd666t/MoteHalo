@@ -12,6 +12,7 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/ai/spi/risk"
 	"mote/backend/internal/ai/store"
 	"mote/backend/internal/core/contract"
 	"mote/backend/internal/core/foundation"
@@ -47,6 +48,7 @@ type pendingPreview struct {
 	SourceLabel         string
 	ExportedAt     string
 	Commands       map[string][]spi.UpsertAccountCmd
+	RiskEvents     map[string][]spi.PortableRiskEvent
 	Groups              []pendingImportGroup
 	Tags                []spi.AccountTag
 	PlatformCfg         map[string]json.RawMessage
@@ -107,6 +109,7 @@ func (s *Service) BuildPortableBundle(ctx context.Context, platformFilter string
 	}
 
 	usedGroupIDs := make(map[string]struct{})
+	riskByAcct, _ := s.repo.ListPortableRiskEventsByAccount(ctx, plat, spi.MaxSyncRiskEventsPerAccount, stripPersonalMeta)
 	outAccounts := make([]spi.PortableAccount, 0, len(accounts))
 	for _, a := range accounts {
 		if len(idSet) > 0 {
@@ -126,6 +129,9 @@ func (s *Service) BuildPortableBundle(ctx context.Context, platformFilter string
 			Priority:          a.Priority,
 			Status:            a.Status,
 			RequiresReauth:    a.RequiresReauth,
+			ReauthReason:      risk.TruncateRunes(a.ReauthReason, spi.MaxSyncQuotaErrorRunes),
+			QuotaError:        risk.TruncateRunes(a.QuotaError, spi.MaxSyncQuotaErrorRunes),
+			RiskEvents:        riskByAcct[a.Platform+"\x00"+a.ID],
 			Payload:           a.Payload,
 			Quota:             a.Quota,
 			CreatedAt:         a.CreatedAt,
@@ -300,7 +306,9 @@ func syncedAccountCommand(pa spi.PortableAccount) spi.UpsertAccountCmd {
 		ID: strings.TrimSpace(pa.ID), Platform: strings.ToLower(strings.TrimSpace(pa.Platform)),
 		Identity: pa.Identity, DisplayName: pa.DisplayName, PartitionKey: pa.PartitionKey,
 		GroupID: pa.GroupID, Tags: pa.Tags, Notes: pa.Notes, Priority: &pa.Priority,
-		Status: pa.Status, RequiresReauth: pa.RequiresReauth, Payload: pa.Payload, Quota: pa.Quota,
+		Status: pa.Status, RequiresReauth: pa.RequiresReauth,
+		ReauthReason: pa.ReauthReason, QuotaError: pa.QuotaError,
+		Payload: pa.Payload, Quota: pa.Quota,
 		CreatedAt: pa.CreatedAt, LastUsedAt: pa.LastUsedAt, LastSwitchedAt: pa.LastSwitchedAt,
 		LastRefreshedAt: pa.LastRefreshedAt, MetadataUpdatedAt: pa.MetadataUpdatedAt,
 	}
@@ -552,7 +560,7 @@ func (s *Service) applySyncedAccounts(ctx context.Context, incomingAccounts []sp
 			}
 		}
 	}
-	for _, cmd := range commands {
+	for i, cmd := range commands {
 		var err error
 		if mode == "replace" {
 			_, _, err = s.repo.UpsertAccount(ctx, cmd)
@@ -561,6 +569,9 @@ func (s *Service) applySyncedAccounts(ctx context.Context, incomingAccounts []sp
 		}
 		if err != nil {
 			return fmt.Errorf("恢复账号失败: %w", err)
+		}
+		if i < len(incomingAccounts) {
+			_ = s.repo.MergeSyncedAccountRiskEvents(ctx, cmd.Platform, cmd.ID, incomingAccounts[i].RiskEvents, mode == "replace")
 		}
 		touched[cmd.Platform] = true
 	}

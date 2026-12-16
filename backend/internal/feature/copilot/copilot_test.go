@@ -247,3 +247,74 @@ func TestCopilotRefreshErrorPathsAndEmailFallback(t *testing.T) {
 		t.Fatalf("expected 429 non-reauth error, mut=%+v err=%v", mut429, err)
 	}
 }
+
+func TestCopilotSharedStorageAndScopeAwareSessionMerge(t *testing.T) {
+	if got := resolveSharedStorageDBPath(`C:\Users\demo`, `C:\Users\demo\AppData\Roaming\Code`, true); !strings.HasSuffix(filepath.ToSlash(got), "/.vscode-shared/sharedStorage/state.vscdb") {
+		t.Fatalf("unexpected Code shared storage path: %q", got)
+	}
+	if got := resolveSharedStorageDBPath(`C:\Users\demo`, `C:\Users\demo\AppData\Roaming\Code - Insiders`, true); !strings.HasSuffix(filepath.ToSlash(got), "/.vscode-shared-insiders/sharedStorage/state.vscdb") {
+		t.Fatalf("unexpected Insiders shared storage path: %q", got)
+	}
+
+	// 验证同账号其它 scope（如 gist）不被 Copilot 切号误删，仅替换 Copilot scope 会话。
+	var gistSess, oldCopilotSess, newCopilotSess vscodeGitHubSession
+	gistSess.ID = "gist-1"
+	gistSess.AccessToken = "gho_gist_keep"
+	gistSess.Account.Label = "devuser"
+	gistSess.Account.ID = "7"
+	gistSess.Scopes = []string{"gist"}
+
+	oldCopilotSess.ID = "cop-old"
+	oldCopilotSess.AccessToken = "gho_old_copilot"
+	oldCopilotSess.Account.Label = "devuser"
+	oldCopilotSess.Account.ID = "7"
+	oldCopilotSess.Scopes = []string{"workflow", "read:user", "user:email", "repo"}
+
+	newCopilotSess.ID = "cop-new"
+	newCopilotSess.AccessToken = "gho_new_copilot"
+	newCopilotSess.Account.Label = "devuser"
+	newCopilotSess.Account.ID = "7"
+	newCopilotSess.Scopes = []string{"read:user", "repo", "user:email", "workflow"}
+
+	merged := mergeCopilotSessions([]vscodeGitHubSession{gistSess, oldCopilotSess}, newCopilotSess, "devuser", "7")
+	if len(merged) != 2 || merged[0].AccessToken != "gho_new_copilot" || merged[1].AccessToken != "gho_gist_keep" {
+		t.Fatalf("expected gist session preserved and copilot session replaced, got %+v", merged)
+	}
+
+	if !platform.SupportsDPAPI() {
+		return
+	}
+	plug, rt := newTestRuntime(t, "http://127.0.0.1:1")
+	root := plug.dataRoot()
+	if err := os.MkdirAll(filepath.Join(root, "User", "globalStorage"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rawKey := []byte("0123456789abcdef0123456789abcdef")
+	dpapiBlob, err := platform.DPAPIProtect(rawKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lsRaw, _ := json.Marshal(map[string]any{
+		"os_crypt": map[string]any{"encrypted_key": base64.StdEncoding.EncodeToString(append([]byte("DPAPI"), dpapiBlob...))},
+	})
+	if err = os.WriteFile(filepath.Join(root, "Local State"), lsRaw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	acc, _, err := rt.Repo.UpsertAccount(context.Background(), spi.UpsertAccountCmd{
+		ID: "ghcp_shared_test", Platform: PlatformID, Identity: "dev@example.com", DisplayName: "devuser",
+		Payload:           hostenv.MustMarshalJSON(Payload{GitHubLogin: "devuser", GitHubID: 7, GitHubEmail: "dev@example.com"}),
+		CredentialsSealed: plug.sealCredentials(Credentials{GitHubAccessToken: "gho_shared_sync_tok"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = plug.SwitchAccount(context.Background(), acc, spi.SwitchOptions{}); err != nil {
+		t.Fatalf("SwitchAccount failed: %v", err)
+	}
+	sharedDB := resolveSharedStorageDBPath(plug.svc.Host.HomeDir(), root, true)
+	gotLogin, ok, err := hostenv.ReadVSCodeItem(sharedDB, vscodeCopilotCurrentKey)
+	if err != nil || !ok || gotLogin != "devuser" {
+		t.Fatalf("expected sharedStorage state.vscdb updated on Windows, got=%q ok=%v err=%v", gotLogin, ok, err)
+	}
+}

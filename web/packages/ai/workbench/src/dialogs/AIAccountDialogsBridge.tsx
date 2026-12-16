@@ -65,8 +65,10 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
   const closeDialog = useAIStore((s) => s.closeDialog);
   const openDialog = useAIStore((s) => s.openDialog);
   const busySwitchKey = useAIStore((s) => s.busySwitchKey);
+  const busyRefreshKey = useAIStore((s) => s.busyRefreshKey);
   const loadPlatform = useAIStore((s) => s.loadPlatform);
   const switchAccount = useAIStore((s) => s.switchAccount);
+  const refreshAccount = useAIStore((s) => s.refreshAccount);
   const deleteAccounts = useAIStore((s) => s.deleteAccounts);
   const updateAccountMeta = useAIStore((s) => s.updateAccountMeta);
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
@@ -105,20 +107,39 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
       );
     case "detail": {
       const groupName = account?.groupId ? snapshot?.groups.find((g) => g.id === account.groupId)?.name : undefined;
+      const acctKey = account ? `${account.platform}:${account.id}` : "";
       return (
         <AccountDetailDialog
           open
           account={account}
           section={activeDialog.section ?? "all"}
+          initialTab={activeDialog.initialTab ?? "quota"}
           groupName={groupName}
+          proxyBinding={account ? snapshot?.accountProxies?.[account.id] : undefined}
+          proxyProfiles={snapshot?.proxyProfiles ?? proxyProfiles}
+          fingerprintId={account ? snapshot?.accountFingerprints?.[account.id] : undefined}
+          fingerprintProfiles={snapshot?.fingerprintProfiles ?? fpProfiles}
           privacyMode={privacy}
           nowMs={nowMs}
+          busyRefresh={Boolean(acctKey && busyRefreshKey === acctKey)}
           onClose={closeDialog}
           onCopyText={copyText}
           onOpenExternal={openExternal}
           onOpenEdit={() => {
             if (account) openDialog({ kind: "meta", platform: account.platform, accountId: account.id });
           }}
+          onRefreshAccount={
+            account && account.projection.canRefresh
+              ? async () => {
+                  try {
+                    await refreshAccount(account.platform, account.id, true);
+                    showMoteToast("账号状态与配额已刷新");
+                  } catch (err) {
+                    showMoteToast(err instanceof Error ? err.message : "刷新失败");
+                  }
+                }
+              : undefined
+          }
         />
       );
     }

@@ -55,6 +55,16 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 	if err != nil {
 		return nil, err
 	}
+	// 保留原始 windsurfAuthStatus 快照字段，切号回写时完整保留非冲突元数据。
+	if sealed := hostenv.UnsealJSONMap(p.svc.Host, cmd.CredentialsSealed); sealed != nil {
+		sealed["authStatusRaw"] = statusObj
+		if protoB64 := hostenv.FirstString(statusObj, "userStatusProtoBinaryBase64"); protoB64 != "" {
+			if _, ok := sealed["devinUserStatusProtoB64"]; !ok {
+				sealed["devinUserStatusProtoB64"] = protoB64
+			}
+		}
+		cmd.CredentialsSealed = hostenv.SealJSONMap(p.svc.Host, sealed)
+	}
 	cmd.SetActive = true
 	return []spi.UpsertAccountCmd{cmd}, nil
 }
@@ -86,48 +96,7 @@ func (p *Plugin) injectIntoDataRoot(ctx context.Context, dataRoot string, acc sp
 	if apiKey == "" {
 		return errors.New("账号缺少有效 Windsurf 令牌，无法执行切号")
 	}
-
-	authObj := map[string]any{
-		"name":         spi.NonEmptyOr(pl.Name, spi.NonEmptyOr(pl.Email, acc.Identity)),
-		"email":        spi.NonEmptyOr(pl.Email, acc.Identity),
-		"apiKey":       apiKey,
-		"apiServerUrl": spi.NonEmptyOr(pl.APIServerURL, defaultLegacyAPIServer),
-	}
-	if creds.DevinUserStatusProto != "" {
-		authObj["userStatusProtoBinaryBase64"] = creds.DevinUserStatusProto
-	}
-	if pl.DevinAcctID != "" {
-		authObj["devinAccountId"] = pl.DevinAcctID
-	}
-	if pl.DevinOrgID != "" {
-		authObj["devinOrgId"] = pl.DevinOrgID
-	}
-	encoded, err := json.Marshal(authObj)
-	if err != nil {
-		return err
-	}
-	dbPath := hostenv.VSCodeStateDBPath(dataRoot)
-	items := map[string]string{
-		windsurfAuthStatusKey: string(encoded),
-		windsurfLoginHintKey:  spi.NonEmptyOr(pl.Email, acc.Identity),
-	}
-	if err = hostenv.WriteVSCodeItems(dbPath, items); err != nil {
-		return err
-	}
-	// 跨平台安全存储就绪时同步写入加密 SecretStorage 会话提升兼容性（Windows 需 Local State，macOS/Linux 走系统密钥环）。
-	if hostenv.IsElectronSafeStorageReady(dataRoot) {
-		sessRaw, _ := json.Marshal([]map[string]any{{
-			"id":          acc.ID,
-			"accessToken": apiKey,
-			"account": map[string]any{
-				"id":    spi.NonEmptyOr(pl.DevinAcctID, acc.ID),
-				"label": spi.NonEmptyOr(pl.Email, acc.Identity),
-			},
-			"scopes": []string{},
-		}})
-		_ = hostenv.WriteVSCodeSecretStorageForApp(dataRoot, windsurfSafeStorageApps, windsurfExtID, windsurfSecretKey, string(sessRaw))
-	}
-	return nil
+	return writeWindsurfStateDB(dataRoot, acc, pl, creds, apiKey)
 }
 
 func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
@@ -143,11 +112,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		{
 			DBPath: dbPath,
 			Table:  "ItemTable",
-			Keys: []string{
-				windsurfAuthStatusKey,
-				windsurfLoginHintKey,
-				hostenv.VSCodeSecretStorageKey(windsurfExtID, windsurfSecretKey),
-			},
+			Keys:   windsurfSnapshotKeys(),
 		},
 	})
 	if restart {
@@ -314,6 +279,9 @@ func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAcc
 		DevinAuth1Token:      auth1,
 		DevinSessionToken:    sessTok,
 		DevinUserStatusProto: hostenv.FirstString(raw, "devin_user_status_proto_b64"),
+	}
+	if rawStatus, ok := raw["windsurf_auth_status_raw"].(map[string]any); ok && len(rawStatus) > 0 {
+		creds.AuthStatusRaw = rawStatus
 	}
 	nowMs := time.Now().UnixMilli()
 	var q Quota

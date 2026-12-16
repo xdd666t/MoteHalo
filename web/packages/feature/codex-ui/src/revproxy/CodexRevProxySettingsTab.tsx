@@ -24,6 +24,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   onCopyApiKey,
 }) => {
   const { config, engine } = snapshot;
+  const processLogs = Array.isArray(snapshot.recentProcessLogs) ? snapshot.recentProcessLogs : [];
   // @ephemeral-state: 表单草稿输入，提交后即持久化至后端
   const [portText, setPortText] = useState(String(config.port));
   const [binaryDraft, setBinaryDraft] = useState(config.customBinaryPath ?? "");
@@ -90,8 +91,8 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           </span>
           <div className="grid grid-cols-2 gap-2">
             {[
-              { id: "fill-first", title: "优先打满单号", desc: "高 Prompt 缓存命中" },
-              { id: "round-robin", title: "均匀轮询分发", desc: "分摊并发与限流" },
+              { id: "fill-first", title: "优先打满单号（推荐）", desc: "高缓存命中，单会话不频繁切号" },
+              { id: "round-robin", title: "均匀轮询分发", desc: "分摊并发，频繁换号风控特征较明显" },
             ].map((opt) => {
               const active = config.routingStrategy === opt.id;
               return (
@@ -300,8 +301,8 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               color: "var(--mote-text-tertiary)",
             }}
           >
-            {snapshot.recentProcessLogs.length > 0
-              ? snapshot.recentProcessLogs.slice(-15).join("\n")
+            {processLogs.length > 0
+              ? processLogs.slice(-15).join("\n")
               : "引擎尚未启动或暂无控制台输出"}
           </div>
         </div>

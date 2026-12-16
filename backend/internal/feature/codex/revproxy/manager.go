@@ -17,6 +17,7 @@ import (
 	"mote/backend/internal/core/logging"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/proto"
 )
 
 const (
@@ -301,7 +302,8 @@ func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 	}
 	apiKey := openWithHost(m.deps.Svc.Host, cfg.APIKeySealed)
 	mgmtKey := openWithHost(m.deps.Svc.Host, cfg.MgmtKeySealed)
-	cfgPath, err := m.writeCLIProxyConfigYAML(internalPort, apiKey, mgmtKey, cfg.RoutingStrategy)
+	globalProxyURL := m.resolveEffectiveProxyURL("")
+	cfgPath, err := m.writeCLIProxyConfigYAML(internalPort, apiKey, mgmtKey, cfg.RoutingStrategy, globalProxyURL)
 	if err != nil {
 		return fmt.Errorf("生成 CLIProxyAPI 配置失败: %w", err)
 	}
@@ -389,7 +391,22 @@ func allocFreeLoopbackPort() (int, error) {
 	return ln.Addr().(*net.TCPAddr).Port, nil
 }
 
-func (m *Manager) writeCLIProxyConfigYAML(internalPort int, apiKey, mgmtKey, strategy string) (string, error) {
+func (m *Manager) resolveEffectiveProxyURL(accountID string) string {
+	if m.deps.Svc.Proxy == nil {
+		return ""
+	}
+	spec := m.deps.Svc.Proxy.ResolveEffectiveForAccount(proto.PlatformID, accountID)
+	switch spec.Mode {
+	case "direct":
+		return "direct"
+	case "custom":
+		return strings.TrimSpace(spec.RawURL())
+	default:
+		return ""
+	}
+}
+
+func (m *Manager) writeCLIProxyConfigYAML(internalPort int, apiKey, mgmtKey, strategy, globalProxyURL string) (string, error) {
 	root := m.store.RootDir()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", err
@@ -407,6 +424,8 @@ management:
 access:
   api-keys:
     - %q
+requests:
+  proxy-url: %q
 routing:
   strategy: %q
   retry:
@@ -414,7 +433,7 @@ routing:
     max-retry-interval: 20
 oauth:
   auth-dir: %q
-`, internalPort, mgmtKey, apiKey, strategy, authDir)
+`, internalPort, mgmtKey, apiKey, globalProxyURL, strategy, authDir)
 	cfgPath := filepath.Join(root, "cliproxy.config.yaml")
 	if err := persistence.AtomicWriteFile(cfgPath, []byte(yamlText), 0o600); err != nil {
 		return "", err

@@ -1,5 +1,6 @@
 import type { DisposableStoreApi } from "@mote/core-foundation";
 import type {
+  AccountDetailTab,
   AutoSwitchDryRunResult,
   CheckinLogRecord,
   CheckinState,
@@ -27,7 +28,13 @@ export type AIDialogRequest =
       readonly accountIds?: readonly string[];
       readonly singleAccountLabel?: string;
     }
-  | { readonly kind: "detail"; readonly platform: string; readonly accountId: string; readonly section?: "all" | "models" }
+  | {
+      readonly kind: "detail";
+      readonly platform: string;
+      readonly accountId: string;
+      readonly section?: "all" | "models";
+      readonly initialTab?: AccountDetailTab;
+    }
   | { readonly kind: "meta"; readonly platform: string; readonly accountId: string }
   | { readonly kind: "launch"; readonly platform: string; readonly accountId: string; readonly accountLabel?: string }
   | { readonly kind: "delete_confirm"; readonly platform: string; readonly ids: readonly string[]; readonly label: string }

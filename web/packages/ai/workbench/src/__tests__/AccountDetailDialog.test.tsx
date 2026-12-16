@@ -1,0 +1,272 @@
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
+import type { AccountDetailView, PublicAccountEnvelope } from "@mote/ai-sdk";
+import { AccountDetailDialog } from "../dialogs/account/AccountDetailDialog";
+import { AccountCardAlertBanner } from "../cards/AccountCardAlertBanner";
+import { AccountCardHeader } from "../cards/AccountCardHeader";
+
+afterEach(() => {
+  cleanup();
+});
+
+function buildMockDetail(overrides?: Partial<AccountDetailView>): AccountDetailView {
+  return {
+    platform: "demo",
+    accountId: "acc_1",
+    riskSummary: {
+      currentlyAtRisk: true,
+      currentKind: "risk_triggered",
+      currentReasonCode: "VALIDATION_REQUIRED",
+      currentSummary: "账号触发风控校验，需完成验证",
+      currentSinceAt: 1_700_000_000_000,
+      currentDurationMs: 3_600_000,
+      totalRiskCount: 2,
+      recoveredCount: 1,
+      lastRiskAt: 1_700_000_000_000,
+      lastRecoveredAt: 1_699_900_000_000,
+    },
+    riskTimeline: [
+      {
+        id: "rk_2",
+        platform: "demo",
+        accountId: "acc_1",
+        kind: "risk_triggered",
+        reasonCode: "VALIDATION_REQUIRED",
+        summary: "第二次触发账号资格校验",
+        rawDetail: "FULL_RAW_DIAGNOSTIC_LINE_1\nFULL_RAW_DIAGNOSTIC_LINE_2",
+        source: "auto",
+        occurredAt: 1_700_000_000_000,
+        lastObservedAt: 1_700_003_600_000,
+      },
+      {
+        id: "rk_1",
+        platform: "demo",
+        accountId: "acc_1",
+        kind: "recovered",
+        reasonCode: "VALIDATION_REQUIRED",
+        summary: "已解除风控并恢复正常",
+        source: "auto",
+        occurredAt: 1_699_900_000_000,
+        durationMs: 7_200_000,
+      },
+    ],
+    localActivity: {
+      switchHistory: [
+        {
+          id: "sw_1",
+          platform: "demo",
+          accountId: "acc_1",
+          accountLabel: "demo@example.com",
+          trigger: "manual",
+          reason: "手动切换测试",
+          canRollback: false,
+          createdAt: 1_700_001_000_000,
+        },
+      ],
+      checkinLogs: [
+        {
+          id: "ck_1",
+          trigger: "manual",
+          status: "ok",
+          message: "签到成功 +10",
+          createdAt: 1_700_002_000_000,
+        },
+      ],
+      wakeupHistory: [],
+      usageSummary: {
+        accountId: "acc_1",
+        accountKey: "demo@example.com",
+        email: "demo@example.com",
+        tier: "PRO",
+        windowStatus: "active",
+        windowStartMs: 1_699_000_000_000,
+        requestCount: 42,
+        successCount: 41,
+        errorCount: 1,
+        totalTokens: 250_000,
+        inputTokens: 200_000,
+        cacheReadTokens: 100_000,
+        outputTokens: 50_000,
+        costUsd: 3.45,
+        cacheSavingsUsd: 0.5,
+        predictedWeeklyUsd: 10,
+        remainingWeeklyUsd: 6.55,
+        predicted5hUsd: 2,
+        predictionSource: "local",
+        predictionConfidence: "high",
+        metricMode: "usd",
+      },
+    },
+    ...overrides,
+  };
+}
+
+function buildMockAccount(): PublicAccountEnvelope {
+  return {
+    id: "acc_1",
+    platform: "demo",
+    identity: "demo@example.com",
+    displayName: "Demo User",
+    groupId: "grp_1",
+    tags: ["主力", "暂不可用"],
+    notes: "主力测试号",
+    priority: 1,
+    status: "active",
+    requiresReauth: true,
+    reauthReason: "VALIDATION_REQUIRED",
+    quotaError: "Error: Eligibility check failed: Your current account requires verification",
+    hasCredentials: true,
+    createdAt: 1_699_000_000_000,
+    lastUsedAt: 1_700_000_000_000,
+    lastSwitchedAt: 1_700_001_000_000,
+    lastRefreshedAt: 1_700_003_600_000,
+    projection: {
+      id: "acc_1",
+      platform: "demo",
+      title: "demo@example.com",
+      planLabel: "PRO",
+      tierKey: "PRO",
+      health: "abnormal",
+      score: 0,
+      primaryMetric: "100%",
+      statusWarning: "需账号验证",
+      searchHaystack: "demo@example.com",
+      canRefresh: true,
+      canSwitch: true,
+      canCheckin: false,
+      eligibleForAuto: false,
+    },
+  };
+}
+
+function renderWithEnv(
+  ui: React.ReactElement,
+  rpcCall: (method: string, params?: unknown) => Promise<unknown>,
+) {
+  const env = {
+    backend: {
+      call: rpcCall,
+      subscribe: () => () => {},
+    },
+  } as unknown as AppEnvironment;
+  return render(<AppEnvironmentProvider value={env}>{ui}</AppEnvironmentProvider>);
+}
+
+describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
+  it("locks width/height, renders all 4 tabs, supports manual risk event & refresh", async () => {
+    const baseDetail = buildMockDetail();
+    const rpcCall = vi.fn(async (method: string, params?: unknown) => {
+      if (method === "ai.getAccountDetail") return baseDetail;
+      if (method === "ai.addAccountRiskEvent") {
+        const p = params as { summary: string; kind: string; note?: string };
+        return {
+          ...baseDetail,
+          riskTimeline: [
+            {
+              id: "rk_manual_1",
+              platform: "demo",
+              accountId: "acc_1",
+              kind: p.kind,
+              summary: p.summary,
+              note: p.note,
+              source: "manual",
+              occurredAt: 1_700_005_000_000,
+            },
+            ...baseDetail.riskTimeline,
+          ],
+        };
+      }
+      return baseDetail;
+    });
+    const onRefresh = vi.fn(async () => {});
+
+    renderWithEnv(
+      <AccountDetailDialog
+        open
+        account={buildMockAccount()}
+        groupName="核心组"
+        privacyMode={false}
+        nowMs={1_700_003_600_000}
+        onClose={vi.fn()}
+        onCopyText={vi.fn()}
+        onOpenExternal={vi.fn()}
+        onOpenEdit={vi.fn()}
+        onRefreshAccount={onRefresh}
+      />,
+      rpcCall,
+    );
+
+    const dialogSurface = await screen.findByTestId("account-detail-dialog");
+    expect(dialogSurface.style.maxWidth).toBe("min(800px, 94vw)");
+    expect(dialogSurface.style.height).toBe("min(620px, 88vh)");
+
+    // Tab 1 shows unwrapped current diagnostic banner
+    expect(screen.getByTestId("account-detail-current-diagnostic").textContent).toContain(
+      "Eligibility check failed",
+    );
+
+    // Switch to Tab 2: Risk Timeline
+    fireEvent.click(screen.getByTestId("account-detail-tab-risk"));
+    await waitFor(() => {
+      expect(screen.getByTestId("risk-timeline-list").textContent).toContain("第二次触发账号资格校验");
+    });
+    expect(screen.getByTestId("risk-timeline-list").textContent).toContain("已解除风控并恢复正常");
+
+    // Add manual risk event
+    fireEvent.click(screen.getByTestId("risk-add-manual-toggle"));
+    fireEvent.change(screen.getByTestId("risk-manual-summary-input"), {
+      target: { value: "网页端申诉已提交" },
+    });
+    fireEvent.click(screen.getByTestId("risk-manual-submit"));
+    await waitFor(() => {
+      expect(screen.getByTestId("risk-timeline-list").textContent).toContain("网页端申诉已提交");
+    });
+
+    // Tab 3: Profile & Isolation
+    fireEvent.click(screen.getByTestId("account-detail-tab-profile"));
+    expect(screen.getByTestId("account-detail-panel-profile").textContent).toContain("主力测试号");
+    expect(screen.getByTestId("account-detail-panel-profile").textContent).toContain("核心组");
+
+    // Tab 4: Local Activity
+    fireEvent.click(screen.getByTestId("account-detail-tab-local"));
+    expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("绝不参与 WebDAV 跨机同步");
+    expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("手动切换测试");
+    expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("签到成功 +10");
+
+    // Footer refresh triggers onRefreshAccount
+    fireEvent.click(screen.getByTestId("account-detail-refresh"));
+    await waitFor(() => {
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("opens directly on risk tab when initialTab='risk' and wires card triggers", async () => {
+    const onOpenRisk = vi.fn();
+    render(
+      <div>
+        <AccountCardHeader
+          platform="demo"
+          title="demo@example.com"
+          subtitle=""
+          copyLabel="复制"
+          errorReason="VALIDATION_REQUIRED: Eligibility failed"
+          errorTestId="test-err-icon"
+          onClickError={onOpenRisk}
+          badges={null}
+          onCopyIdentity={vi.fn()}
+        />
+        <AccountCardAlertBanner
+          message="Error: Eligibility check failed"
+          testId="test-alert-bar"
+          onOpenRiskTimeline={onOpenRisk}
+        />
+      </div>,
+    );
+
+    fireEvent.click(screen.getByTestId("test-err-icon"));
+    fireEvent.click(screen.getByTestId("test-alert-bar-trigger"));
+    expect(onOpenRisk).toHaveBeenCalledTimes(2);
+  });
+});

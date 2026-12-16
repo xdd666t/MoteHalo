@@ -9,6 +9,7 @@ import { showMoteToast } from "@mote/core-design-system";
 import { CODEXTraceKeys } from "../generated/traceKeys";
 import {
   normalizeModalTab,
+  normalizeRevProxySnapshot,
   type CodexRevProxyEngineInfo,
   type CodexRevProxyLogsPage,
   type CodexRevProxyModalTab,
@@ -70,14 +71,18 @@ function buildRevProxyActions(
   return {
     switchAndStart: (launchCodex: boolean) =>
       runAction("start", async () => {
-        const next = await backend.call("codex.revproxySwitchAndStart", { launchCodex });
+        const next = normalizeRevProxySnapshot(
+          await backend.call("codex.revproxySwitchAndStart", { launchCodex }),
+        );
         setSnapshot(next);
         showMoteToast(launchCodex ? "已切入 Codex 反代池并启动 Codex" : "已切入 Codex 反代池");
         return next;
       }),
     stopProxy: (restoreCodex = true) =>
       runAction("stop", async () => {
-        const next = await backend.call("codex.revproxyStop", { restoreCodex });
+        const next = normalizeRevProxySnapshot(
+          await backend.call("codex.revproxyStop", { restoreCodex }),
+        );
         setSnapshot(next);
         showMoteToast(restoreCodex ? "已停止反代并恢复本机 Codex 官方直连" : "已停止 Codex 反代");
         return next;
@@ -90,15 +95,19 @@ function buildRevProxyActions(
     },
     updateWhitelist: async (accountIds: readonly string[]) => {
       await runAction("whitelist", async () => {
-        const next = await backend.call("codex.revproxyUpdateWhitelist", {
-          accountIds: [...accountIds],
-        });
+        const next = normalizeRevProxySnapshot(
+          await backend.call("codex.revproxyUpdateWhitelist", {
+            accountIds: [...accountIds],
+          }),
+        );
         setSnapshot(next);
       });
     },
     updateConfig: async (patch: RevProxyConfigPatch) => {
       await runAction("config", async () => {
-        const next = await backend.call("codex.revproxyUpdateConfig", patch);
+        const next = normalizeRevProxySnapshot(
+          await backend.call("codex.revproxyUpdateConfig", patch),
+        );
         setSnapshot(next);
         showMoteToast("反代网关配置已保存");
       });
@@ -135,7 +144,14 @@ function buildRevProxyActions(
         showMoteToast(err instanceof Error ? err.message : "读取本地 Key 失败");
       }
     },
-    queryLogs: (params: RevProxyLogQuery) => backend.call("codex.revproxyLogs", params),
+    queryLogs: async (params: RevProxyLogQuery) => {
+      const res = await backend.call("codex.revproxyLogs", params);
+      return {
+        items: Array.isArray(res?.items) ? res.items : [],
+        total: typeof res?.total === "number" ? res.total : 0,
+        hasMore: Boolean(res?.hasMore),
+      };
+    },
     clearLogs: async () => {
       await runAction("clearLogs", async () => {
         await backend.call("codex.revproxyClearLogs", {});
@@ -162,8 +178,9 @@ export function useCodexRevProxy(opts: UseCodexRevProxyOptions = {}): CodexRevPr
     try {
       const next = await env.backend.call("codex.revproxyStatus", {});
       if (next && typeof next === "object" && "config" in next && "engine" in next && "poolQuota" in next) {
-        setSnapshot(next);
-        return next;
+        const normalized = normalizeRevProxySnapshot(next);
+        setSnapshot(normalized);
+        return normalized;
       }
       return null;
     } catch {

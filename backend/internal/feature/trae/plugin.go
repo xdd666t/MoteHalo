@@ -168,17 +168,47 @@ func (p *Plugin) resolveVariantExecutable(variant string, customPaths map[string
 	return spi.ExecutableTarget{InstallKind: "none"}
 }
 
+func (p *Plugin) detectProductClientID(variant string) string {
+	var customPaths map[string]string
+	if p.svc.Store != nil {
+		customPaths = p.svc.Store.GetGlobalSettings(context.Background()).CustomClientPaths
+	}
+	exe := p.resolveVariantExecutable(variant, customPaths)
+	return codec.DetectProductAuthClientID(exe.ExePath, specForVariant(variant))
+}
+
+func (p *Plugin) variantProcessImages(variant string, customPaths map[string]string) []string {
+	spec := specForVariant(variant)
+	imgs := append([]string(nil), spec.WindowsExes...)
+	if base := codec.ResolveExecutableBasename(p.resolveVariantExecutable(variant, customPaths).ExePath); base != "" {
+		seen := false
+		for _, img := range imgs {
+			if strings.EqualFold(img, base) {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			imgs = append(imgs, base)
+		}
+	}
+	return imgs
+}
+
 func (p *Plugin) StopClient(ctx context.Context, target string) error {
-	var imgs []string
-	var filters []string
+	var imgs, filters []string
+	var customPaths map[string]string
+	if p.svc.Store != nil {
+		customPaths = p.svc.Store.GetGlobalSettings(ctx).CustomClientPaths
+	}
 	if strings.TrimSpace(target) != "" {
 		spec := specForVariant(target)
-		imgs = spec.WindowsExes
+		imgs = p.variantProcessImages(target, customPaths)
 		filters = spec.MacAppFilters
 	} else {
 		for _, v := range allTraeVariants {
 			spec := specForVariant(v)
-			imgs = append(imgs, spec.WindowsExes...)
+			imgs = append(imgs, p.variantProcessImages(v, customPaths)...)
 			filters = append(filters, spec.MacAppFilters...)
 		}
 	}
@@ -212,7 +242,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 	for _, v := range allTraeVariants {
 		spec := specForVariant(v)
 		exe := p.resolveVariantExecutable(v, gs.CustomClientPaths)
-		running := p.svc.Host.Launcher().IsAnyMatchingRunning(spec.WindowsExes, spec.MacAppFilters)
+		running := p.svc.Host.Launcher().IsAnyMatchingRunning(p.variantProcessImages(v, gs.CustomClientPaths), spec.MacAppFilters)
 		storPath := p.storagePathForVariant(v)
 		localAuth, authErr := readTraeLocalAuth(storPath, v)
 		hasCred := authErr == nil && localAuth.AccessToken != ""

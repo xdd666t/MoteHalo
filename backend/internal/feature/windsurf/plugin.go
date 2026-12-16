@@ -158,13 +158,17 @@ func (p *Plugin) openCredentials(acc spi.StoredAccount) Credentials {
 	if m == nil {
 		return Credentials{}
 	}
-	return Credentials{
+	c := Credentials{
 		APIKey:               hostenv.FirstString(m, "apiKey", "windsurf_api_key"),
 		AuthToken:            hostenv.FirstString(m, "authToken", "windsurf_auth_token"),
 		DevinAuth1Token:      hostenv.FirstString(m, "devinAuth1Token", "devin_auth1_token"),
 		DevinSessionToken:    hostenv.FirstString(m, "devinSessionToken", "devin_session_token"),
 		DevinUserStatusProto: hostenv.FirstString(m, "devinUserStatusProtoB64", "devin_user_status_proto_b64"),
 	}
+	if raw, ok := m["authStatusRaw"].(map[string]any); ok && len(raw) > 0 {
+		c.AuthStatusRaw = raw
+	}
+	return c
 }
 
 func (p *Plugin) sealCredentials(c Credentials) string {
@@ -183,6 +187,9 @@ func (p *Plugin) sealCredentials(c Credentials) string {
 	}
 	if c.DevinUserStatusProto != "" {
 		m["devinUserStatusProtoB64"] = c.DevinUserStatusProto
+	}
+	if len(c.AuthStatusRaw) > 0 {
+		m["authStatusRaw"] = c.AuthStatusRaw
 	}
 	return hostenv.SealJSONMap(p.svc.Host, m)
 }

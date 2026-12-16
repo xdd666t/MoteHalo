@@ -2,18 +2,22 @@ import React from "react";
 import { Copy } from "lucide-react";
 import { MoteTooltip } from "@mote/core-design-system";
 import { PlatformBrandIcon, getAIPlatformPlugin } from "@mote/ai-sdk";
+import { CardSelectionContext } from "./CardSelectionSupport";
 
 export interface AccountCardErrorIconProps {
   readonly reason: string;
   readonly testId?: string;
+  readonly onClick?: () => void;
 }
 
 /**
- * 账号卡片顶栏圆形红色感叹号异常指示器：悬停展示完整异常原因。
+ * 账号卡片顶栏圆形红色感叹号异常指示器：悬停展示完整异常原因，点击直达风控时间线。
  */
-export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reason, testId }) => {
+export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reason, testId, onClick }) => {
+  const cardCtx = React.useContext(CardSelectionContext);
+  const handleClick = onClick ?? cardCtx.onOpenRiskTimeline;
   const tooltipContent = (
-    <div className="flex max-w-[260px] flex-col gap-1">
+    <div className="flex max-w-[300px] flex-col gap-1">
       <div
         className="flex items-center gap-1.5 text-[11px] font-semibold leading-4"
         style={{ color: "var(--mote-danger)" }}
@@ -22,14 +26,19 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
           className="h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ backgroundColor: "var(--mote-danger)" }}
         />
-        <span>异常原因</span>
+        <span>异常 / 风控原因</span>
       </div>
       <div
-        className="text-[11.5px] leading-[1.45] break-words"
+        className="text-[11.5px] leading-[1.45] break-words whitespace-pre-wrap"
         style={{ color: "var(--mote-text-primary)" }}
       >
         {reason}
       </div>
+      {handleClick && (
+        <div className="pt-0.5 text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          点击查看完整风控时间线
+        </div>
+      )}
     </div>
   );
 
@@ -38,7 +47,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
       variant="card"
       side="top"
       delayMs={120}
-      maxWidth="min(280px, calc(100vw - 16px))"
+      maxWidth="min(320px, calc(100vw - 16px))"
       testId={testId ? `${testId}-tooltip` : undefined}
       content={tooltipContent}
     >
@@ -47,7 +56,17 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
         data-testid={testId}
         aria-label={`异常原因：${reason}`}
         onPointerDown={(e) => e.stopPropagation()}
-        className="mote-focus-ring inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full cursor-help transition-transform duration-150 hover:scale-105"
+        onClick={
+          handleClick
+            ? (e) => {
+                e.stopPropagation();
+                handleClick();
+              }
+            : undefined
+        }
+        className={`mote-focus-ring inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 ${
+          handleClick ? "cursor-pointer" : "cursor-help"
+        }`}
         style={{
           backgroundColor: "var(--mote-danger-soft)",
           border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
@@ -71,6 +90,7 @@ export interface AccountCardHeaderProps {
   readonly copyLabel: string;
   readonly errorReason?: string;
   readonly errorTestId?: string;
+  readonly onClickError?: () => void;
   readonly badges: React.ReactNode;
   readonly subtitleRight?: React.ReactNode;
   readonly groupName?: string;
@@ -85,6 +105,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
   copyLabel,
   errorReason,
   errorTestId,
+  onClickError,
   badges,
   subtitleRight,
   groupName,
@@ -126,7 +147,9 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
             </button>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {errorReason && <AccountCardErrorIcon reason={errorReason} testId={errorTestId} />}
+            {errorReason && (
+              <AccountCardErrorIcon reason={errorReason} testId={errorTestId} onClick={onClickError} />
+            )}
             {badges}
           </div>
         </div>

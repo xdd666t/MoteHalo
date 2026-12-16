@@ -47,6 +47,23 @@ func coreTableDDL() []string {
 			deleted_at INTEGER NOT NULL
 		);`,
 		`CREATE INDEX IF NOT EXISTS idx_ai_recycle_platform ON ai_recycle_bin(platform, deleted_at DESC);`,
+		`CREATE TABLE IF NOT EXISTS ai_account_risk_events (
+			id TEXT PRIMARY KEY,
+			platform TEXT NOT NULL,
+			account_id TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			reason_code TEXT NOT NULL DEFAULT '',
+			summary TEXT NOT NULL DEFAULT '',
+			raw_detail TEXT NOT NULL DEFAULT '',
+			source TEXT NOT NULL DEFAULT 'auto',
+			note TEXT NOT NULL DEFAULT '',
+			occurred_at INTEGER NOT NULL,
+			last_observed_at INTEGER NOT NULL DEFAULT 0,
+			resolved_at INTEGER NOT NULL DEFAULT 0,
+			duration_ms INTEGER NOT NULL DEFAULT 0,
+			updated_at INTEGER NOT NULL DEFAULT 0
+		);`,
+		`CREATE INDEX IF NOT EXISTS idx_ai_risk_events_acct ON ai_account_risk_events(platform, account_id, occurred_at DESC);`,
 	}
 }
 

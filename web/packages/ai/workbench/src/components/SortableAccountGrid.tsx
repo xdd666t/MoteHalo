@@ -16,6 +16,7 @@ export interface SortableAccountGridProps<T extends { readonly id: string }> {
   readonly canDragSort: boolean;
   readonly selectionMode?: boolean;
   readonly onToggleSelect?: (id: string) => void;
+  readonly onOpenRiskTimeline?: (id: string) => void;
   readonly onReorder: (orderedIds: string[]) => void;
   readonly renderCard: (item: T, sortable: boolean) => React.ReactNode;
 }
@@ -26,6 +27,7 @@ export function SortableAccountGrid<T extends { readonly id: string }>({
   canDragSort,
   selectionMode = false,
   onToggleSelect,
+  onOpenRiskTimeline,
   onReorder,
   renderCard,
 }: SortableAccountGridProps<T>): React.ReactElement {
@@ -44,7 +46,7 @@ export function SortableAccountGrid<T extends { readonly id: string }>({
       {leadingSlot}
       {items.map((item) => {
         const card = renderCard(item, sortable);
-        if (!selectionMode && !onToggleSelect) {
+        if (!selectionMode && !onToggleSelect && !onOpenRiskTimeline) {
           return <React.Fragment key={item.id}>{card}</React.Fragment>;
         }
         return (
@@ -53,6 +55,7 @@ export function SortableAccountGrid<T extends { readonly id: string }>({
             value={{
               selectionMode,
               onToggleSelect: onToggleSelect ? () => onToggleSelect(item.id) : undefined,
+              onOpenRiskTimeline: onOpenRiskTimeline ? () => onOpenRiskTimeline(item.id) : undefined,
             }}
           >
             {card}

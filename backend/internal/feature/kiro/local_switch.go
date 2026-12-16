@@ -263,8 +263,107 @@ func (p *Plugin) upsertImportedKiroCmd(ctx context.Context, cmd spi.UpsertAccoun
 	_ = p.svc.Events.TriggerRefreshAccount(ctx, PlatformID, acc.ID, true)
 }
 
-// injectAccountToPaths 将 Kiro 凭据写入指定 SSO 缓存目录与 profile.json（IdC 自动剥离主文件 secret 并写 <hash>.json）。
-func (p *Plugin) injectAccountToPaths(ssoCacheDir, profilePath string, acc spi.StoredAccount) error {
+func buildKiroAuthTokenDoc(acc spi.StoredAccount, pl Payload, creds Credentials, hash string, isIdC bool) map[string]any {
+	authDoc := hostenv.DeepCloneJSONMap(creds.AuthRaw)
+	if authDoc == nil {
+		authDoc = map[string]any{}
+	}
+	authDoc["accessToken"] = strings.TrimSpace(creds.AccessToken)
+	if rt := strings.TrimSpace(creds.RefreshToken); rt != "" {
+		authDoc["refreshToken"] = rt
+	}
+	if tt := strings.TrimSpace(pl.TokenType); tt != "" {
+		authDoc["tokenType"] = tt
+	}
+	if pl.ExpiresAt > 0 {
+		authDoc["expiresAt"] = time.UnixMilli(pl.ExpiresAt).UTC().Format(time.RFC3339)
+	}
+	if profileArn := spi.NonEmptyOr(hostenv.FirstString(creds.ProfileRaw, "arn"), hostenv.FirstString(creds.AuthRaw, "profileArn")); profileArn != "" {
+		authDoc["profileArn"] = profileArn
+	}
+	if pl.LoginProvider != "" {
+		authDoc["provider"] = pl.LoginProvider
+		authDoc["loginProvider"] = pl.LoginProvider
+	}
+	if pl.AuthMethod != "" {
+		authDoc["authMethod"] = pl.AuthMethod
+	}
+	if pl.IDCRegion != "" {
+		authDoc["region"] = pl.IDCRegion
+		authDoc["idc_region"] = pl.IDCRegion
+		authDoc["idcRegion"] = pl.IDCRegion
+	}
+	if pl.IssuerURL != "" {
+		authDoc["startUrl"] = pl.IssuerURL
+		authDoc["issuer_url"] = pl.IssuerURL
+		authDoc["issuerUrl"] = pl.IssuerURL
+	}
+	if pl.ClientID != "" {
+		authDoc["client_id"] = pl.ClientID
+		authDoc["clientId"] = pl.ClientID
+	}
+	if pl.Scopes != "" {
+		authDoc["scopes"] = pl.Scopes
+		authDoc["scope"] = pl.Scopes
+	}
+	if pl.LoginHint != "" {
+		authDoc["login_hint"] = pl.LoginHint
+		authDoc["loginHint"] = pl.LoginHint
+	}
+	if email := strings.TrimSpace(acc.Identity); email != "" && !strings.EqualFold(email, "unknown@kiro.local") {
+		authDoc["email"] = email
+	}
+	if pl.UserID != "" {
+		authDoc["userId"] = pl.UserID
+		authDoc["user_id"] = pl.UserID
+	}
+	if isIdC && isValidClientIDHash(hash) {
+		authDoc["clientIdHash"] = hash
+		delete(authDoc, "clientSecret")
+		delete(authDoc, "client_secret")
+		delete(authDoc, "clientRegistration")
+		delete(authDoc, "client_registration")
+	}
+	return authDoc
+}
+
+func buildKiroProfileDoc(acc spi.StoredAccount, pl Payload, creds Credentials) map[string]any {
+	prof := hostenv.DeepCloneJSONMap(creds.ProfileRaw)
+	if prof == nil {
+		prof = map[string]any{}
+	}
+	email := strings.TrimSpace(acc.Identity)
+	if strings.EqualFold(email, "unknown@kiro.local") {
+		email = ""
+	}
+	arn := spi.NonEmptyOr(
+		hostenv.FirstString(prof, "arn"),
+		spi.NonEmptyOr(hostenv.FirstString(creds.AuthRaw, "profileArn"), spi.NonEmptyOr(pl.UserID, email)),
+	)
+	name := spi.NonEmptyOr(
+		hostenv.FirstString(prof, "name"),
+		spi.NonEmptyOr(pl.LoginProvider, email),
+	)
+	if arn != "" {
+		prof["arn"] = arn
+	}
+	if name != "" {
+		prof["name"] = name
+	}
+	if email != "" {
+		prof["email"] = email
+	}
+	if pl.UserID != "" {
+		prof["userId"] = pl.UserID
+	}
+	if pl.LoginProvider != "" {
+		prof["loginProvider"] = pl.LoginProvider
+	}
+	return prof
+}
+
+// injectAccountToPaths 将 Kiro 凭据写入指定 SSO 缓存目录、profile.json 与 state.vscdb（IdC 自动剥离主文件 secret 并写 <hash>.json）。
+func (p *Plugin) injectAccountToPaths(ssoCacheDir, profilePath, stateDBPath string, acc spi.StoredAccount) error {
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	accessTok := strings.TrimSpace(creds.AccessToken)
@@ -280,35 +379,10 @@ func (p *Plugin) injectAccountToPaths(ssoCacheDir, profilePath string, acc spi.S
 	if hash == "" && pl.IssuerURL != "" {
 		hash = computeClientIDHash(pl.IssuerURL)
 	}
+	isIdC := strings.EqualFold(pl.AuthMethod, "IdC")
+	authDoc := buildKiroAuthTokenDoc(acc, pl, creds, hash, isIdC)
 
-	authDoc := hostenv.DeepCloneJSONMap(creds.AuthRaw)
-	if authDoc == nil {
-		authDoc = map[string]any{}
-	}
-	authDoc["accessToken"] = accessTok
-	if refreshTok != "" {
-		authDoc["refreshToken"] = refreshTok
-	}
-	if pl.ExpiresAt > 0 {
-		authDoc["expiresAt"] = time.UnixMilli(pl.ExpiresAt).UTC().Format(time.RFC3339)
-	}
-	if pl.AuthMethod != "" {
-		authDoc["authMethod"] = pl.AuthMethod
-	}
-	if pl.LoginProvider != "" {
-		authDoc["provider"] = pl.LoginProvider
-	}
-	if pl.IDCRegion != "" {
-		authDoc["region"] = pl.IDCRegion
-	}
-	if pl.IssuerURL != "" {
-		authDoc["startUrl"] = pl.IssuerURL
-	}
-
-	if strings.EqualFold(pl.AuthMethod, "IdC") && isValidClientIDHash(hash) {
-		authDoc["clientIdHash"] = hash
-		delete(authDoc, "clientSecret")
-		delete(authDoc, "clientRegistration")
+	if isIdC && isValidClientIDHash(hash) {
 		reg := map[string]any{
 			"clientId":     pl.ClientID,
 			"clientSecret": clientSecret,
@@ -329,11 +403,17 @@ func (p *Plugin) injectAccountToPaths(ssoCacheDir, profilePath string, acc spi.S
 		return err
 	}
 
-	if len(creds.ProfileRaw) > 0 && strings.TrimSpace(profilePath) != "" {
+	if strings.TrimSpace(profilePath) != "" {
+		profDoc := buildKiroProfileDoc(acc, pl, creds)
 		if err := os.MkdirAll(filepath.Dir(profilePath), 0o700); err == nil {
-			if rawProf, err := json.MarshalIndent(creds.ProfileRaw, "", "  "); err == nil {
+			if rawProf, err := json.MarshalIndent(profDoc, "", "  "); err == nil {
 				_ = persistence.AtomicWriteFile(profilePath, rawProf, 0o600)
 			}
+		}
+	}
+	if len(creds.UsageRaw) > 0 && strings.TrimSpace(stateDBPath) != "" && hostenv.FileExistsRegular(stateDBPath) {
+		if rawUsage, err := json.Marshal(creds.UsageRaw); err == nil {
+			_ = hostenv.WriteVSCodeItems(stateDBPath, map[string]string{kiroLocalUsageDBKey: string(rawUsage)})
 		}
 	}
 	return nil
@@ -376,7 +456,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Kiro 快照")
-	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, backupPaths, nil)
+	stateDB := p.stateDBPath()
+	var sqlSpecs []spi.SQLiteKeyBackupSpec
+	if hostenv.FileExistsRegular(stateDB) {
+		sqlSpecs = append(sqlSpecs, spi.SQLiteKeyBackupSpec{
+			DBPath: stateDB, Table: "ItemTable", Keys: []string{kiroLocalUsageDBKey},
+		})
+	}
+	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, backupPaths, nil, sqlSpecs)
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Kiro")
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
@@ -384,7 +471,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在写入 Kiro SSO 凭据缓存")
-	if err := p.injectAccountToPaths(p.ssoCacheDir(), profPath, acc); err != nil {
+	if err := p.injectAccountToPaths(p.ssoCacheDir(), profPath, stateDB, acc); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	var warn string
@@ -436,7 +523,8 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	if req.BoundAccount != nil && !req.UnboundBootstrap {
 		ssoDir := filepath.Join(req.Instance.ProfileDir, ".aws", "sso", "cache")
 		profPath := filepath.Join(req.Instance.ProfileDir, "User", "globalStorage", "kiro.kiroagent", "profile.json")
-		if err := p.injectAccountToPaths(ssoDir, profPath, *req.BoundAccount); err != nil {
+		dbPath := hostenv.VSCodeStateDBPath(req.Instance.ProfileDir)
+		if err := p.injectAccountToPaths(ssoDir, profPath, dbPath, *req.BoundAccount); err != nil {
 			return spi.InstanceLaunchSpec{}, err
 		}
 	}

@@ -1,0 +1,195 @@
+import React from "react";
+import { ArrowLeftRight, BarChart3, BellRing, CalendarCheck2, HardDrive } from "lucide-react";
+import { MoteBadge } from "@mote/core-design-system";
+import type { AccountLocalActivity } from "@mote/ai-sdk";
+import { formatDurationZh, formatFullDateTime } from "./riskHelpers";
+
+export interface DetailLocalActivityTabProps {
+  readonly loading: boolean;
+  readonly activity?: AccountLocalActivity;
+}
+
+export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
+  loading,
+  activity,
+}) => {
+  const switches = activity?.switchHistory ?? [];
+  const checkins = activity?.checkinLogs ?? [];
+  const wakeups = activity?.wakeupHistory ?? [];
+  const usage = activity?.usageSummary;
+
+  return (
+    <div className="flex flex-col gap-3.5" data-testid="account-detail-panel-local">
+      <div
+        className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[11px]"
+        style={{
+          backgroundColor: "var(--mote-surface-subtle)",
+          color: "var(--mote-text-secondary)",
+          border: "1px solid var(--mote-border)",
+        }}
+      >
+        <HardDrive size={13} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
+        <span>本页数据仅存储在当前设备本地 SQLite，绝不参与 WebDAV 跨机同步或云端备份。</span>
+      </div>
+
+      {/* 本机用量统计摘要 */}
+      <section
+        className="flex flex-col gap-2 rounded-[12px] p-3.5"
+        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+      >
+        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <BarChart3 size={13} />
+          <span>本机用量统计摘要</span>
+        </div>
+        {usage ? (
+          <div className="grid grid-cols-3 gap-2.5">
+            <LocalMetricBox label="当前窗口估算消费" value={`$${usage.costUsd.toFixed(2)}`} />
+            <LocalMetricBox
+              label="本机请求 / 失败"
+              value={`${usage.requestCount} 次${usage.errorCount > 0 ? ` (${usage.errorCount} 错)` : ""}`}
+            />
+            <LocalMetricBox
+              label="累计 Tokens"
+              value={
+                usage.totalTokens >= 1_000_000
+                  ? `${(usage.totalTokens / 1_000_000).toFixed(2)}M`
+                  : usage.totalTokens >= 1_000
+                    ? `${(usage.totalTokens / 1_000).toFixed(1)}K`
+                    : String(usage.totalTokens)
+              }
+            />
+          </div>
+        ) : (
+          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            {loading ? "正在读取本机用量统计…" : "当前设备尚未记录该账号的本机用量。"}
+          </div>
+        )}
+      </section>
+
+      {/* 本机切号记录 */}
+      <section
+        className="flex flex-col gap-2 rounded-[12px] p-3.5"
+        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <ArrowLeftRight size={13} />
+            <span>本机切号记录 ({switches.length})</span>
+          </div>
+        </div>
+        {switches.length === 0 ? (
+          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            当前设备暂无该账号的切号历史。
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            {switches.slice(0, 12).map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]"
+                style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <MoteBadge tone={item.trigger === "auto" ? "accent" : "neutral"}>
+                    {item.trigger === "auto" ? "自动切号" : "手动切号"}
+                  </MoteBadge>
+                  <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
+                    {item.reason || item.writtenTarget || "切换至该账号"}
+                  </span>
+                </div>
+                <span className="shrink-0 font-mono text-[10.5px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                  {formatFullDateTime(item.createdAt).slice(5, 16)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 签到与唤醒记录 */}
+      <div className="grid grid-cols-2 gap-3">
+        <section
+          className="flex flex-col gap-2 rounded-[12px] p-3.5"
+          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        >
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <CalendarCheck2 size={13} />
+            <span>近期签到 ({checkins.length})</span>
+          </div>
+          {checkins.length === 0 ? (
+            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              暂无本机签到记录
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {checkins.slice(0, 6).map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 text-[11px]"
+                  style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+                >
+                  <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
+                    {c.message || c.status}
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                    {formatFullDateTime(c.createdAt).slice(5, 16)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section
+          className="flex flex-col gap-2 rounded-[12px] p-3.5"
+          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        >
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <BellRing size={13} />
+            <span>定时唤醒 ({wakeups.length})</span>
+          </div>
+          {wakeups.length === 0 ? (
+            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              暂无本机唤醒记录
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {wakeups.slice(0, 6).map((w) => (
+                <div
+                  key={w.id}
+                  className="flex items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 text-[11px]"
+                  style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+                >
+                  <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
+                    {w.taskName || w.summary}
+                    {w.durationMs > 0 ? ` (${formatDurationZh(w.durationMs)})` : ""}
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                    {formatFullDateTime(w.executedAt).slice(5, 16)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
+
+const LocalMetricBox: React.FC<{ readonly label: string; readonly value: string }> = ({
+  label,
+  value,
+}) => (
+  <div
+    className="flex flex-col gap-0.5 rounded-[9px] px-2.5 py-2"
+    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+  >
+    <span className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      {label}
+    </span>
+    <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+      {value}
+    </span>
+  </div>
+);

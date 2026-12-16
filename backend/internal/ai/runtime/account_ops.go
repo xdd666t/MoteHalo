@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"mote/backend/internal/ai/automation"
+	"mote/backend/internal/ai/runtime/accountdetail"
 	"mote/backend/internal/ai/spi"
 )
 
@@ -64,8 +65,11 @@ func (r *Runtime) refreshAccountInternal(ctx context.Context, platformID, accoun
 			if errMut.QuotaError == nil {
 				errMut.QuotaError = &msg
 			}
-			_, _ = r.Repo.ApplyAccountMutation(ctx, plat, acc.ID, errMut)
+			errUpdated, saveErr := r.Repo.ApplyAccountMutation(ctx, plat, acc.ID, errMut)
 			mu.Unlock()
+			if saveErr == nil {
+				accountdetail.ObserveAccount(ctx, r.Repo, plug, errUpdated, time.Now().UnixMilli())
+			}
 			if force || returnSnap {
 				r.BroadcastPlatform(plat)
 				r.spawnBg(func(_ context.Context) { r.BroadcastOverview() })
@@ -79,6 +83,7 @@ func (r *Runtime) refreshAccountInternal(ctx context.Context, platformID, accoun
 		if saveErr != nil {
 			return saveErr
 		}
+		accountdetail.ObserveAccount(ctx, r.Repo, plug, updated, time.Now().UnixMilli())
 		if force || returnSnap {
 			if snap, sErr := r.BuildPlatformSnapshot(ctx, plat); sErr == nil {
 				builtSnap = snap
@@ -253,6 +258,7 @@ func (r *Runtime) ImportLocal(ctx context.Context, platformID, target string) ([
 		cmd.Platform = plat
 		acc, _, uErr := r.Repo.UpsertAccount(ctx, cmd)
 		if uErr == nil {
+			accountdetail.ObserveAccount(ctx, r.Repo, plug, acc, time.Now().UnixMilli())
 			out = append(out, acc)
 		}
 	}

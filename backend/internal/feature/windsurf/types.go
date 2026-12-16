@@ -21,10 +21,13 @@ const (
 	defaultSelfServeBaseURL = "https://server.self-serve.windsurf.com"
 	defaultLegacyAPIServer  = "https://server.codeium.com"
 
-	windsurfAuthStatusKey = "windsurfAuthStatus"
-	windsurfLoginHintKey  = "codeium.windsurf-windsurf_auth"
-	windsurfExtID         = "codeium.windsurf"
-	windsurfSecretKey     = "windsurf_auth.sessions"
+	windsurfAuthStatusKey      = "windsurfAuthStatus"
+	windsurfLoginHintKey       = "codeium.windsurf-windsurf_auth"
+	windsurfExtID              = "codeium.windsurf"
+	windsurfSecretKey          = "windsurf_auth.sessions"
+	windsurfAPIServerSecretKey = "windsurf_auth.apiServerUrl"
+	devinAuthExtID             = "codeium.windsurf-auth"
+	windsurfOnboardingKey      = "windsurfOnboarding"
 
 	// 24x24 Windsurf wave/sail geometric mark.
 	windsurfBrandSVG = "M3 17.5C6.2 12.2 10.6 7.8 18.8 5.2L21 8.4C14.8 10.3 11.4 13.6 8.8 18.2L3 17.5ZM7.8 20C11.2 15.8 14.9 13 21.5 11.4L20.4 15.2C15.9 16.2 13.4 18 11.5 20.8L7.8 20Z"
@@ -41,11 +44,12 @@ type Payload struct {
 }
 
 type Credentials struct {
-	APIKey               string `json:"apiKey,omitempty"`
-	AuthToken            string `json:"authToken,omitempty"`
-	DevinAuth1Token      string `json:"devinAuth1Token,omitempty"`
-	DevinSessionToken    string `json:"devinSessionToken,omitempty"`
-	DevinUserStatusProto string `json:"devinUserStatusProtoB64,omitempty"`
+	APIKey               string         `json:"apiKey,omitempty"`
+	AuthToken            string         `json:"authToken,omitempty"`
+	DevinAuth1Token      string         `json:"devinAuth1Token,omitempty"`
+	DevinSessionToken    string         `json:"devinSessionToken,omitempty"`
+	DevinUserStatusProto string         `json:"devinUserStatusProtoB64,omitempty"`
+	AuthStatusRaw        map[string]any `json:"authStatusRaw,omitempty"`
 }
 
 type CreditBucket struct {

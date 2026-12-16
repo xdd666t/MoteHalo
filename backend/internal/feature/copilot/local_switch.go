@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -25,37 +27,81 @@ type vscodeGitHubSession struct {
 	Scopes []string `json:"scopes"`
 }
 
-func (p *Plugin) readDiskActiveLogin() string {
-	dbPath := hostenv.VSCodeStateDBPath(p.dataRoot())
-	val, ok, err := hostenv.ReadVSCodeItem(dbPath, vscodeCopilotCurrentKey)
-	if err != nil || !ok {
+func resolveSharedStorageDBPath(homeDir, dataRoot string, isWindows bool) string {
+	if !isWindows || strings.TrimSpace(homeDir) == "" || strings.TrimSpace(dataRoot) == "" {
 		return ""
 	}
-	return strings.Trim(strings.TrimSpace(val), `"`)
+	folder := ".vscode-shared"
+	if strings.EqualFold(filepath.Base(dataRoot), "Code - Insiders") {
+		folder = ".vscode-shared-insiders"
+	}
+	return filepath.Join(homeDir, folder, "sharedStorage", "state.vscdb")
 }
 
-func (p *Plugin) readSessionsFromDataRoot(dataRoot string) ([]vscodeGitHubSession, error) {
-	raw, ok, err := hostenv.ReadVSCodeSecretStorageForApp(dataRoot, copilotSafeStorageApps, vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey)
-	if err != nil {
-		return nil, err
+func (p *Plugin) stateDBWritePaths(dataRoot string, includeShared bool) []string {
+	primary := hostenv.VSCodeStateDBPath(dataRoot)
+	paths := []string{primary}
+	if includeShared && p.svc.Host != nil {
+		if shared := resolveSharedStorageDBPath(p.svc.Host.HomeDir(), dataRoot, runtime.GOOS == "windows"); shared != "" && !strings.EqualFold(shared, primary) {
+			paths = append(paths, shared)
+		}
 	}
-	if !ok || strings.TrimSpace(raw) == "" {
-		return nil, nil
+	return paths
+}
+
+func (p *Plugin) readDiskActiveLogin() string {
+	paths := p.stateDBWritePaths(p.dataRoot(), true)
+	for i := len(paths) - 1; i >= 0; i-- {
+		val, ok, err := hostenv.ReadVSCodeItem(paths[i], vscodeCopilotCurrentKey)
+		if err == nil && ok {
+			if cleaned := strings.Trim(strings.TrimSpace(val), `"`); cleaned != "" {
+				return cleaned
+			}
+		}
 	}
-	var sessions []vscodeGitHubSession
-	if err = json.Unmarshal([]byte(raw), &sessions); err != nil {
-		return nil, fmt.Errorf("解析 VS Code GitHub 会话失败: %w", err)
+	return ""
+}
+
+func (p *Plugin) readSessionsFromDataRoot(dataRoot string, includeShared bool) ([]vscodeGitHubSession, error) {
+	secretKey := hostenv.VSCodeSecretStorageKey(vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey)
+	paths := p.stateDBWritePaths(dataRoot, includeShared)
+	var lastErr error
+	// Windows 下优先读 .vscode-shared/sharedStorage/state.vscdb，与 VS Code / Cockpit 保持一致。
+	for i := len(paths) - 1; i >= 0; i-- {
+		raw, ok, err := hostenv.ReadVSCodeItem(paths[i], secretKey)
+		if err != nil || !ok || strings.TrimSpace(raw) == "" {
+			continue
+		}
+		plain, decOK, decErr := hostenv.DecodeVSCodeSecretStorageForApp(dataRoot, copilotSafeStorageApps, raw)
+		if decErr != nil {
+			lastErr = decErr
+			continue
+		}
+		if !decOK || strings.TrimSpace(plain) == "" {
+			continue
+		}
+		var sessions []vscodeGitHubSession
+		if err = json.Unmarshal([]byte(plain), &sessions); err != nil {
+			return nil, fmt.Errorf("解析 VS Code GitHub 会话失败: %w", err)
+		}
+		return sessions, nil
 	}
-	return sessions, nil
+	return nil, lastErr
 }
 
 func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccountCmd, error) {
 	root := p.dataRoot()
-	dbPath := hostenv.VSCodeStateDBPath(root)
-	if !hostenv.FileExistsRegular(dbPath) {
-		return nil, fmt.Errorf("未检测到本机 VS Code 数据库 (%s)", dbPath)
+	hasDB := false
+	for _, dbPath := range p.stateDBWritePaths(root, true) {
+		if hostenv.FileExistsRegular(dbPath) {
+			hasDB = true
+			break
+		}
 	}
-	sessions, err := p.readSessionsFromDataRoot(root)
+	if !hasDB {
+		return nil, fmt.Errorf("未检测到本机 VS Code 数据库 (%s)", hostenv.VSCodeStateDBPath(root))
+	}
+	sessions, err := p.readSessionsFromDataRoot(root, true)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +148,42 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 	return out, nil
 }
 
-func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount) error {
+func sameCopilotScopeSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	ca := append([]string(nil), a...)
+	cb := append([]string(nil), b...)
+	sort.Strings(ca)
+	sort.Strings(cb)
+	for i := range ca {
+		if ca[i] != cb[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func isSameGitHubAccountSession(s vscodeGitHubSession, login, uid string) bool {
+	if strings.EqualFold(strings.TrimSpace(s.Account.Label), strings.TrimSpace(login)) {
+		return true
+	}
+	return uid != "" && strings.EqualFold(strings.TrimSpace(s.Account.ID), strings.TrimSpace(uid))
+}
+
+func mergeCopilotSessions(existing []vscodeGitHubSession, newSess vscodeGitHubSession, login, uid string) []vscodeGitHubSession {
+	// 仅替换同一账号且同 scope 集合的会话，保留用户其它扩展（如 gist / Settings Sync）的 GitHub 会话。
+	var kept []vscodeGitHubSession
+	for _, s := range existing {
+		if isSameGitHubAccountSession(s, login, uid) && sameCopilotScopeSet(s.Scopes, newSess.Scopes) {
+			continue
+		}
+		kept = append(kept, s)
+	}
+	return append([]vscodeGitHubSession{newSess}, kept...)
+}
+
+func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount, includeShared bool) error {
 	creds := p.openCredentials(acc)
 	if strings.TrimSpace(creds.GitHubAccessToken) == "" {
 		return errors.New("账号缺少 GitHub Access Token，无法切号")
@@ -112,29 +193,19 @@ func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount) erro
 	if login == "" {
 		login = strings.SplitN(acc.Identity, "@", 2)[0]
 	}
-	uid := ""
+	uid := login
 	if pl.GitHubID > 0 {
 		uid = strconv.FormatInt(pl.GitHubID, 10)
-	} else {
-		uid = login
 	}
 
 	scopes := []string{"read:user", "repo", "user:email", "workflow"}
 	if strings.TrimSpace(pl.Scope) != "" {
-		parts := strings.Fields(strings.ReplaceAll(pl.Scope, ",", " "))
-		if len(parts) > 0 {
+		if parts := strings.Fields(strings.ReplaceAll(pl.Scope, ",", " ")); len(parts) > 0 {
 			scopes = parts
 		}
 	}
 
-	existing, _ := p.readSessionsFromDataRoot(dataRoot)
-	var kept []vscodeGitHubSession
-	for _, s := range existing {
-		if strings.EqualFold(s.Account.Label, login) {
-			continue
-		}
-		kept = append(kept, s)
-	}
+	existing, _ := p.readSessionsFromDataRoot(dataRoot, includeShared)
 	newSess := vscodeGitHubSession{
 		ID:          "mote-" + spi.RandomHex(8),
 		AccessToken: creds.GitHubAccessToken,
@@ -142,25 +213,32 @@ func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount) erro
 	}
 	newSess.Account.Label = login
 	newSess.Account.ID = uid
-	updated := append([]vscodeGitHubSession{newSess}, kept...)
+	updated := mergeCopilotSessions(existing, newSess, login, uid)
 
 	encoded, err := json.Marshal(updated)
 	if err != nil {
 		return err
 	}
-	if err = hostenv.WriteVSCodeSecretStorageForApp(dataRoot, copilotSafeStorageApps, vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey, string(encoded)); err != nil {
+	secretBuf, err := hostenv.EncodeVSCodeSecretStorageForApp(dataRoot, copilotSafeStorageApps, string(encoded))
+	if err != nil {
 		return fmt.Errorf("加密写入 VS Code GitHub 会话失败: %w", err)
 	}
-	return hostenv.WriteVSCodeItems(hostenv.VSCodeStateDBPath(dataRoot), map[string]string{
+	items := map[string]string{
+		hostenv.VSCodeSecretStorageKey(vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey): secretBuf,
 		vscodeCopilotCurrentKey: login,
-	})
+	}
+	for _, dbPath := range p.stateDBWritePaths(dataRoot, includeShared) {
+		if err = hostenv.WriteVSCodeItems(dbPath, items); err != nil {
+			return fmt.Errorf("写入 VS Code state.vscdb (%s) 失败: %w", dbPath, err)
+		}
+	}
+	return nil
 }
 
 func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	pl := decodePayload(acc)
 	label := spi.NonEmptyOr(pl.GitHubLogin, spi.NonEmptyOr(acc.DisplayName, acc.Identity))
 	root := p.dataRoot()
-	dbPath := hostenv.VSCodeStateDBPath(root)
 
 	restart := opts.ShouldRestartClient()
 	cfg := p.loadSettings(ctx)
@@ -172,16 +250,19 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	taskID := opts.OperationID
 	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 VS Code state.vscdb 键级快照")
-	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, nil, []spi.SQLiteKeyBackupSpec{
-		{
+	snapKeys := []string{
+		hostenv.VSCodeSecretStorageKey(vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey),
+		vscodeCopilotCurrentKey,
+	}
+	var sqlSpecs []spi.SQLiteKeyBackupSpec
+	for _, dbPath := range p.stateDBWritePaths(root, true) {
+		sqlSpecs = append(sqlSpecs, spi.SQLiteKeyBackupSpec{
 			DBPath: dbPath,
 			Table:  "ItemTable",
-			Keys: []string{
-				hostenv.VSCodeSecretStorageKey(vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey),
-				vscodeCopilotCurrentKey,
-			},
-		},
-	})
+			Keys:   snapKeys,
+		})
+	}
+	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, nil, sqlSpecs)
 	if restart {
 		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 VS Code")
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
@@ -189,7 +270,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		}
 	}
 	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在加密回写 VS Code GitHub Copilot 会话")
-	if err := p.injectIntoDataRoot(root, acc); err != nil {
+	if err := p.injectIntoDataRoot(root, acc, true); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	writtenTarget := "已加密写入 VS Code state.vscdb (github.auth)"
@@ -277,7 +358,7 @@ func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc
 
 func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunchPrepReq) (spi.InstanceLaunchSpec, error) {
 	if req.BoundAccount != nil && !req.UnboundBootstrap {
-		if err := p.injectIntoDataRoot(req.Instance.ProfileDir, *req.BoundAccount); err != nil {
+		if err := p.injectIntoDataRoot(req.Instance.ProfileDir, *req.BoundAccount, false); err != nil {
 			return spi.InstanceLaunchSpec{}, err
 		}
 	}
@@ -298,7 +379,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 }
 
 func (p *Plugin) ReconcileInstanceWriteback(ctx context.Context, profileDir string, acc spi.StoredAccount) bool {
-	sessions, err := p.readSessionsFromDataRoot(profileDir)
+	sessions, err := p.readSessionsFromDataRoot(profileDir, false)
 	if err != nil || len(sessions) == 0 {
 		return false
 	}

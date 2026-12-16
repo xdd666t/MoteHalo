@@ -8,6 +8,7 @@ import (
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/trae/codec"
 )
 
 const traeSessionExpiredBackoff = 60 * time.Minute
@@ -80,7 +81,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 		),
 	)
 	origin := p.apiOrigin(spec, hostenv.FirstString(authRaw, "host", "loginHost"), regionHint)
-	newAT, newRT, newExp, err := p.tryRefreshToken(ctx, spec, origin, accessTok, refreshTok, authRaw, dkRaw)
+	newAT, newRT, newExp, resp, err := p.tryRefreshToken(ctx, spec, origin, accessTok, refreshTok, authRaw, dkRaw)
 	if err != nil {
 		return spi.TokenKeepaliveResult{
 			Status:       spi.TokenKeepaliveUnchanged,
@@ -97,6 +98,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 	if newExp > 0 {
 		pl.ExpiresAt = newExp
 	}
+	creds.AuthRaw = codec.MergeExchangeIntoAuthRaw(creds.AuthRaw, resp, creds.AccessToken, creds.RefreshToken, pl.ExpiresAt)
 	sealed := p.sealCredentials(creds)
 	plRaw := hostenv.MustMarshalJSON(pl)
 	updatedAcc := acc

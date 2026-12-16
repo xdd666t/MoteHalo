@@ -113,6 +113,21 @@ func DeleteVSCodeItems(dbPath string, keys ...string) error {
 	return tx.Commit()
 }
 
+// DeleteVSCodeItemsByPrefix 在单事务内删除 state.vscdb ItemTable 中指定前缀的键（用于清理旧版动态账号键）。
+func DeleteVSCodeItemsByPrefix(dbPath, prefix string) error {
+	if prefix == "" || !FileExistsRegular(dbPath) {
+		return nil
+	}
+	db, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix)
+	_, err = db.Exec(`DELETE FROM ItemTable WHERE key LIKE ? ESCAPE '\'`, escaped+"%")
+	return err
+}
+
 type nodeBufferJSON struct {
 	Type string `json:"type"`
 	Data []byte `json:"data"`
@@ -152,16 +167,16 @@ func decodeVSCodeSecretValue(dataRoot string, appHints []string, raw string) (st
 	return trimmed, true, nil
 }
 
-// WriteVSCodeSecretStorage 加密明文并以 Electron Buffer JSON 格式原子写入 state.vscdb SecretStorage。
-func WriteVSCodeSecretStorage(dataRoot, extensionID, key, plain string) error {
-	return WriteVSCodeSecretStorageForApp(dataRoot, nil, extensionID, key, plain)
+// DecodeVSCodeSecretStorageForApp 解密从任意 state.vscdb 读取到的 Electron SafeStorage 值（兼容明文回退）。
+func DecodeVSCodeSecretStorageForApp(dataRoot string, appHints []string, raw string) (string, bool, error) {
+	return decodeVSCodeSecretValue(dataRoot, appHints, raw)
 }
 
-// WriteVSCodeSecretStorageForApp 加密明文并原子写入 state.vscdb SecretStorage，支持为多开目录显式传入宿主应用名提示。
-func WriteVSCodeSecretStorageForApp(dataRoot string, appHints []string, extensionID, key, plain string) error {
+// EncodeVSCodeSecretStorageForApp 使用指定目录对应的 Electron SafeStorage 密钥加密明文并返回 Node Buffer JSON 字符串。
+func EncodeVSCodeSecretStorageForApp(dataRoot string, appHints []string, plain string) (string, error) {
 	sealed, err := platform.EncryptElectronSafeStorageForApp(dataRoot, appHints, []byte(plain))
 	if err != nil {
-		return err
+		return "", err
 	}
 	// Node Buffer JSON 使用整数数组，避免 Go 将 []byte 编码为 Base64。
 	nums := make([]int, len(sealed))
@@ -176,9 +191,23 @@ func WriteVSCodeSecretStorageForApp(dataRoot string, appHints []string, extensio
 		Data: nums,
 	})
 	if err != nil {
+		return "", err
+	}
+	return string(encoded), nil
+}
+
+// WriteVSCodeSecretStorage 加密明文并以 Electron Buffer JSON 格式原子写入 state.vscdb SecretStorage。
+func WriteVSCodeSecretStorage(dataRoot, extensionID, key, plain string) error {
+	return WriteVSCodeSecretStorageForApp(dataRoot, nil, extensionID, key, plain)
+}
+
+// WriteVSCodeSecretStorageForApp 加密明文并原子写入 state.vscdb SecretStorage，支持为多开目录显式传入宿主应用名提示。
+func WriteVSCodeSecretStorageForApp(dataRoot string, appHints []string, extensionID, key, plain string) error {
+	encoded, err := EncodeVSCodeSecretStorageForApp(dataRoot, appHints, plain)
+	if err != nil {
 		return err
 	}
 	return WriteVSCodeItems(VSCodeStateDBPath(dataRoot), map[string]string{
-		VSCodeSecretStorageKey(extensionID, key): string(encoded),
+		VSCodeSecretStorageKey(extensionID, key): encoded,
 	})
 }

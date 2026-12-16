@@ -15,6 +15,7 @@ import (
 	"mote/backend/internal/ai/instances"
 	"mote/backend/internal/ai/oauth"
 	"mote/backend/internal/ai/proxy"
+	"mote/backend/internal/ai/runtime/accountdetail"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/store"
 	"mote/backend/internal/ai/transfer"
@@ -240,6 +241,7 @@ func (r *Runtime) RegisterPlugins(plugins ...spi.PlatformPlugin) {
 			Peers:        r,
 		})
 		r.bootstrapUsageTimelineForPlugin(p)
+		accountdetail.SeedPlatformBaselines(context.Background(), r.Repo, p)
 	}
 }
 

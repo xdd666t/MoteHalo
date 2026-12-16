@@ -1,5 +1,6 @@
 import React, { useSyncExternalStore } from "react";
 import type {
+  AccountDetailTab,
   AccountGroup,
   AccountUsageSummary,
   CompactAccountItem,
@@ -43,7 +44,7 @@ export interface PlatformCardRenderContext<
   readonly onRefresh: () => void;
   readonly onReauth?: () => void;
   readonly onDelete: (label?: string) => void;
-  readonly onOpenDetail: (section?: "all" | "models") => void;
+  readonly onOpenDetail: (section?: "all" | "models", initialTab?: AccountDetailTab) => void;
   readonly onOpenMeta: () => void;
   readonly onOpenLaunch: (label?: string) => void;
   readonly onExport?: (label: string) => void;

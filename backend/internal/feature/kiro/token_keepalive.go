@@ -71,7 +71,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 		!p.svc.Host.Launcher().IsAnyMatchingRunning(kiroProcessImages, kiroMacAppFilters) {
 		authPath := p.authTokenPath()
 		if hostenv.FileExistsRegular(authPath) {
-			_ = p.injectAccountToPaths(filepath.Dir(authPath), p.profilePath(), updatedAcc)
+			_ = p.injectAccountToPaths(filepath.Dir(authPath), p.profilePath(), p.stateDBPath(), updatedAcc)
 		}
 	}
 	return spi.TokenKeepaliveResult{

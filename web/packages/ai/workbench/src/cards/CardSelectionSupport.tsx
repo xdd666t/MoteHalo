@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 export interface CardSelectionContextValue {
   readonly selectionMode: boolean;
   readonly onToggleSelect?: () => void;
+  readonly onOpenRiskTimeline?: () => void;
 }
 
 export const CardSelectionContext = React.createContext<CardSelectionContextValue>({

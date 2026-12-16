@@ -5,6 +5,669 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/rpc/ai.addAccountRiskEvent": {
+      "post": {
+        "operationId": "ai.addAccountRiskEvent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accountId": {
+                      "type": "string"
+                    },
+                    "localActivity": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "checkinLogs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "switchHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "accountId": {
+                                "type": "string"
+                              },
+                              "accountLabel": {
+                                "type": "string"
+                              },
+                              "canRollback": {
+                                "type": "boolean"
+                              },
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "snapshotId": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              },
+                              "writtenTarget": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "platform",
+                              "accountId",
+                              "accountLabel",
+                              "trigger",
+                              "canRollback",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "usageSummary": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accountId": {
+                              "type": "string"
+                            },
+                            "accountKey": {
+                              "type": "string"
+                            },
+                            "activePreset": {
+                              "type": "string"
+                            },
+                            "activeRangeLabel": {
+                              "type": "string"
+                            },
+                            "buckets": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "bucketKey": {
+                                    "type": "string"
+                                  },
+                                  "calibratedCycleCount": {
+                                    "type": "integer"
+                                  },
+                                  "cleanDeltaCredits": {
+                                    "type": "number"
+                                  },
+                                  "cleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "cleanObservedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "cleanRequests": {
+                                    "type": "integer"
+                                  },
+                                  "cleanSegmentCount": {
+                                    "type": "integer"
+                                  },
+                                  "confidence": {
+                                    "type": "string"
+                                  },
+                                  "creditRateSource": {
+                                    "type": "string"
+                                  },
+                                  "creditsTotal": {
+                                    "type": "number"
+                                  },
+                                  "creditsUsed": {
+                                    "type": "number"
+                                  },
+                                  "cycleStartMs": {
+                                    "type": "integer"
+                                  },
+                                  "estimatedGapCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "estimatedTotalCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "expectedPacePct": {
+                                    "type": "number"
+                                  },
+                                  "gapFraction": {
+                                    "type": "number"
+                                  },
+                                  "hasRemoteGap": {
+                                    "type": "boolean"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "live": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "anchorAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "anchorFraction": {
+                                        "type": "number"
+                                      },
+                                      "anchorFromReset": {
+                                        "type": "boolean"
+                                      },
+                                      "anchorPercentage": {
+                                        "type": "integer"
+                                      },
+                                      "budgetConfidence": {
+                                        "type": "string"
+                                      },
+                                      "budgetSource": {
+                                        "type": "string"
+                                      },
+                                      "budgetUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaCostUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaRequests": {
+                                        "type": "integer"
+                                      },
+                                      "estimatedDropPct": {
+                                        "type": "number"
+                                      },
+                                      "estimatedResetAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "floorClamped": {
+                                        "type": "boolean"
+                                      },
+                                      "lastCorrectionDeltaPct": {
+                                        "type": "number"
+                                      },
+                                      "lastReconcileKind": {
+                                        "type": "string"
+                                      },
+                                      "lastReconciledAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "unpricedRequests": {
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "projected",
+                                      "anchorPercentage",
+                                      "anchorFraction",
+                                      "anchorAtMs",
+                                      "estimatedDropPct",
+                                      "deltaCostUsd",
+                                      "deltaRequests",
+                                      "budgetUsd",
+                                      "budgetSource",
+                                      "budgetConfidence"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "observedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "observedRequests": {
+                                    "type": "integer"
+                                  },
+                                  "observedTokens": {
+                                    "type": "integer"
+                                  },
+                                  "period": {
+                                    "type": "string"
+                                  },
+                                  "poolKey": {
+                                    "type": "string"
+                                  },
+                                  "predictedTotalUsd": {
+                                    "type": "number"
+                                  },
+                                  "ratioHintSource": {
+                                    "type": "string"
+                                  },
+                                  "remainingFraction": {
+                                    "type": "number"
+                                  },
+                                  "remainingUsd": {
+                                    "type": "number"
+                                  },
+                                  "resetTimeMs": {
+                                    "type": "integer"
+                                  },
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "syncedDeviceCount": {
+                                    "type": "integer"
+                                  },
+                                  "syncedOtherCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "tierPoolSource": {
+                                    "type": "boolean"
+                                  },
+                                  "totalCleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "usdPer100Credits": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "bucketKey",
+                                  "poolKey",
+                                  "period",
+                                  "label",
+                                  "remainingFraction",
+                                  "cycleStartMs",
+                                  "predictedTotalUsd",
+                                  "remainingUsd",
+                                  "observedCostUsd",
+                                  "observedTokens",
+                                  "observedRequests",
+                                  "confidence",
+                                  "source"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "budgetScopeLabel": {
+                              "type": "string"
+                            },
+                            "cacheHitPercent": {
+                              "type": "number"
+                            },
+                            "cacheReadTokens": {
+                              "type": "integer"
+                            },
+                            "cacheSavingsUsd": {
+                              "type": "number"
+                            },
+                            "calibratedCycleCount": {
+                              "type": "integer"
+                            },
+                            "calibrationNote": {
+                              "type": "string"
+                            },
+                            "costUsd": {
+                              "type": "number"
+                            },
+                            "creditRateSource": {
+                              "type": "string"
+                            },
+                            "creditsTotal": {
+                              "type": "number"
+                            },
+                            "creditsUsed": {
+                              "type": "number"
+                            },
+                            "dailyBurnCredits": {
+                              "type": "number"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "errorCount": {
+                              "type": "integer"
+                            },
+                            "estDaysLeft": {
+                              "type": "number"
+                            },
+                            "estimatedGapCostUsd": {
+                              "type": "number"
+                            },
+                            "estimatedTotalCostUsd": {
+                              "type": "number"
+                            },
+                            "gapRatioPct": {
+                              "type": "number"
+                            },
+                            "hasRemoteGap": {
+                              "type": "boolean"
+                            },
+                            "inputTokens": {
+                              "type": "integer"
+                            },
+                            "metricMode": {
+                              "type": "string"
+                            },
+                            "observedCostUsd": {
+                              "type": "number"
+                            },
+                            "officialCostUsd": {
+                              "type": "number"
+                            },
+                            "officialLimitUsd": {
+                              "type": "number"
+                            },
+                            "outputTokens": {
+                              "type": "integer"
+                            },
+                            "periodLabel": {
+                              "type": "string"
+                            },
+                            "predicted5hUsd": {
+                              "type": "number"
+                            },
+                            "predictedWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "predictionConfidence": {
+                              "type": "string"
+                            },
+                            "predictionSource": {
+                              "type": "string"
+                            },
+                            "remainingWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "requestCount": {
+                              "type": "integer"
+                            },
+                            "successCount": {
+                              "type": "integer"
+                            },
+                            "syncHint": {
+                              "type": "string"
+                            },
+                            "syncStatus": {
+                              "type": "string"
+                            },
+                            "syncedDeviceCount": {
+                              "type": "integer"
+                            },
+                            "syncedOtherCostUsd": {
+                              "type": "number"
+                            },
+                            "tier": {
+                              "type": "string"
+                            },
+                            "totalCleanDeltaFraction": {
+                              "type": "number"
+                            },
+                            "totalTokens": {
+                              "type": "integer"
+                            },
+                            "unattributedCount": {
+                              "type": "integer"
+                            },
+                            "usdPer100Credits": {
+                              "type": "number"
+                            },
+                            "windowEndMs": {
+                              "type": "integer"
+                            },
+                            "windowResetMs": {
+                              "type": "integer"
+                            },
+                            "windowStartMs": {
+                              "type": "integer"
+                            },
+                            "windowStatus": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "accountKey",
+                            "email",
+                            "tier",
+                            "windowStatus",
+                            "windowStartMs",
+                            "requestCount",
+                            "successCount",
+                            "errorCount",
+                            "totalTokens",
+                            "inputTokens",
+                            "cacheReadTokens",
+                            "outputTokens",
+                            "costUsd",
+                            "cacheSavingsUsd",
+                            "predictedWeeklyUsd",
+                            "remainingWeeklyUsd",
+                            "predicted5hUsd",
+                            "predictionSource",
+                            "predictionConfidence",
+                            "metricMode"
+                          ],
+                          "type": "object"
+                        },
+                        "wakeupHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "durationMs": {
+                                "type": "integer"
+                              },
+                              "executedAt": {
+                                "type": "integer"
+                              },
+                              "failed": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "succeeded": {
+                                "type": "integer"
+                              },
+                              "summary": {
+                                "type": "string"
+                              },
+                              "taskId": {
+                                "type": "string"
+                              },
+                              "taskName": {
+                                "type": "string"
+                              },
+                              "total": {
+                                "type": "integer"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "taskId",
+                              "taskName",
+                              "platform",
+                              "trigger",
+                              "total",
+                              "succeeded",
+                              "failed",
+                              "summary",
+                              "durationMs",
+                              "executedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "switchHistory",
+                        "wakeupHistory",
+                        "checkinLogs"
+                      ],
+                      "type": "object"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "riskSummary": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "currentDurationMs": {
+                          "type": "integer"
+                        },
+                        "currentKind": {
+                          "type": "string"
+                        },
+                        "currentReasonCode": {
+                          "type": "string"
+                        },
+                        "currentSinceAt": {
+                          "type": "integer"
+                        },
+                        "currentSummary": {
+                          "type": "string"
+                        },
+                        "currentlyAtRisk": {
+                          "type": "boolean"
+                        },
+                        "lastRecoveredAt": {
+                          "type": "integer"
+                        },
+                        "lastRiskAt": {
+                          "type": "integer"
+                        },
+                        "recoveredCount": {
+                          "type": "integer"
+                        },
+                        "totalRiskCount": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "currentlyAtRisk",
+                        "totalRiskCount",
+                        "recoveredCount"
+                      ],
+                      "type": "object"
+                    },
+                    "riskTimeline": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "durationMs": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "lastObservedAt": {
+                            "type": "integer"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "occurredAt": {
+                            "type": "integer"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "rawDetail": {
+                            "type": "string"
+                          },
+                          "reasonCode": {
+                            "type": "string"
+                          },
+                          "resolvedAt": {
+                            "type": "integer"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "accountId",
+                          "kind",
+                          "summary",
+                          "source",
+                          "occurredAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "accountId",
+                    "riskSummary",
+                    "riskTimeline",
+                    "localActivity"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ platform: string; accountId: string; kind: string; reasonCode?: string; summary: string; note?: string; occurredAt?: number }",
+        "x-resp-ts": "AccountDetailView"
+      }
+    },
     "/rpc/ai.assignUnattributedUsage": {
       "post": {
         "operationId": "ai.assignUnattributedUsage",
@@ -7597,6 +8260,669 @@
         },
         "x-req-ts": "{ format?: string; passphrase?: string }",
         "x-resp-ts": "AutoBackupEntry"
+      }
+    },
+    "/rpc/ai.deleteAccountRiskEvent": {
+      "post": {
+        "operationId": "ai.deleteAccountRiskEvent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accountId": {
+                      "type": "string"
+                    },
+                    "localActivity": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "checkinLogs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "switchHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "accountId": {
+                                "type": "string"
+                              },
+                              "accountLabel": {
+                                "type": "string"
+                              },
+                              "canRollback": {
+                                "type": "boolean"
+                              },
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "snapshotId": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              },
+                              "writtenTarget": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "platform",
+                              "accountId",
+                              "accountLabel",
+                              "trigger",
+                              "canRollback",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "usageSummary": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accountId": {
+                              "type": "string"
+                            },
+                            "accountKey": {
+                              "type": "string"
+                            },
+                            "activePreset": {
+                              "type": "string"
+                            },
+                            "activeRangeLabel": {
+                              "type": "string"
+                            },
+                            "buckets": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "bucketKey": {
+                                    "type": "string"
+                                  },
+                                  "calibratedCycleCount": {
+                                    "type": "integer"
+                                  },
+                                  "cleanDeltaCredits": {
+                                    "type": "number"
+                                  },
+                                  "cleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "cleanObservedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "cleanRequests": {
+                                    "type": "integer"
+                                  },
+                                  "cleanSegmentCount": {
+                                    "type": "integer"
+                                  },
+                                  "confidence": {
+                                    "type": "string"
+                                  },
+                                  "creditRateSource": {
+                                    "type": "string"
+                                  },
+                                  "creditsTotal": {
+                                    "type": "number"
+                                  },
+                                  "creditsUsed": {
+                                    "type": "number"
+                                  },
+                                  "cycleStartMs": {
+                                    "type": "integer"
+                                  },
+                                  "estimatedGapCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "estimatedTotalCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "expectedPacePct": {
+                                    "type": "number"
+                                  },
+                                  "gapFraction": {
+                                    "type": "number"
+                                  },
+                                  "hasRemoteGap": {
+                                    "type": "boolean"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "live": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "anchorAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "anchorFraction": {
+                                        "type": "number"
+                                      },
+                                      "anchorFromReset": {
+                                        "type": "boolean"
+                                      },
+                                      "anchorPercentage": {
+                                        "type": "integer"
+                                      },
+                                      "budgetConfidence": {
+                                        "type": "string"
+                                      },
+                                      "budgetSource": {
+                                        "type": "string"
+                                      },
+                                      "budgetUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaCostUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaRequests": {
+                                        "type": "integer"
+                                      },
+                                      "estimatedDropPct": {
+                                        "type": "number"
+                                      },
+                                      "estimatedResetAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "floorClamped": {
+                                        "type": "boolean"
+                                      },
+                                      "lastCorrectionDeltaPct": {
+                                        "type": "number"
+                                      },
+                                      "lastReconcileKind": {
+                                        "type": "string"
+                                      },
+                                      "lastReconciledAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "unpricedRequests": {
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "projected",
+                                      "anchorPercentage",
+                                      "anchorFraction",
+                                      "anchorAtMs",
+                                      "estimatedDropPct",
+                                      "deltaCostUsd",
+                                      "deltaRequests",
+                                      "budgetUsd",
+                                      "budgetSource",
+                                      "budgetConfidence"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "observedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "observedRequests": {
+                                    "type": "integer"
+                                  },
+                                  "observedTokens": {
+                                    "type": "integer"
+                                  },
+                                  "period": {
+                                    "type": "string"
+                                  },
+                                  "poolKey": {
+                                    "type": "string"
+                                  },
+                                  "predictedTotalUsd": {
+                                    "type": "number"
+                                  },
+                                  "ratioHintSource": {
+                                    "type": "string"
+                                  },
+                                  "remainingFraction": {
+                                    "type": "number"
+                                  },
+                                  "remainingUsd": {
+                                    "type": "number"
+                                  },
+                                  "resetTimeMs": {
+                                    "type": "integer"
+                                  },
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "syncedDeviceCount": {
+                                    "type": "integer"
+                                  },
+                                  "syncedOtherCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "tierPoolSource": {
+                                    "type": "boolean"
+                                  },
+                                  "totalCleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "usdPer100Credits": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "bucketKey",
+                                  "poolKey",
+                                  "period",
+                                  "label",
+                                  "remainingFraction",
+                                  "cycleStartMs",
+                                  "predictedTotalUsd",
+                                  "remainingUsd",
+                                  "observedCostUsd",
+                                  "observedTokens",
+                                  "observedRequests",
+                                  "confidence",
+                                  "source"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "budgetScopeLabel": {
+                              "type": "string"
+                            },
+                            "cacheHitPercent": {
+                              "type": "number"
+                            },
+                            "cacheReadTokens": {
+                              "type": "integer"
+                            },
+                            "cacheSavingsUsd": {
+                              "type": "number"
+                            },
+                            "calibratedCycleCount": {
+                              "type": "integer"
+                            },
+                            "calibrationNote": {
+                              "type": "string"
+                            },
+                            "costUsd": {
+                              "type": "number"
+                            },
+                            "creditRateSource": {
+                              "type": "string"
+                            },
+                            "creditsTotal": {
+                              "type": "number"
+                            },
+                            "creditsUsed": {
+                              "type": "number"
+                            },
+                            "dailyBurnCredits": {
+                              "type": "number"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "errorCount": {
+                              "type": "integer"
+                            },
+                            "estDaysLeft": {
+                              "type": "number"
+                            },
+                            "estimatedGapCostUsd": {
+                              "type": "number"
+                            },
+                            "estimatedTotalCostUsd": {
+                              "type": "number"
+                            },
+                            "gapRatioPct": {
+                              "type": "number"
+                            },
+                            "hasRemoteGap": {
+                              "type": "boolean"
+                            },
+                            "inputTokens": {
+                              "type": "integer"
+                            },
+                            "metricMode": {
+                              "type": "string"
+                            },
+                            "observedCostUsd": {
+                              "type": "number"
+                            },
+                            "officialCostUsd": {
+                              "type": "number"
+                            },
+                            "officialLimitUsd": {
+                              "type": "number"
+                            },
+                            "outputTokens": {
+                              "type": "integer"
+                            },
+                            "periodLabel": {
+                              "type": "string"
+                            },
+                            "predicted5hUsd": {
+                              "type": "number"
+                            },
+                            "predictedWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "predictionConfidence": {
+                              "type": "string"
+                            },
+                            "predictionSource": {
+                              "type": "string"
+                            },
+                            "remainingWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "requestCount": {
+                              "type": "integer"
+                            },
+                            "successCount": {
+                              "type": "integer"
+                            },
+                            "syncHint": {
+                              "type": "string"
+                            },
+                            "syncStatus": {
+                              "type": "string"
+                            },
+                            "syncedDeviceCount": {
+                              "type": "integer"
+                            },
+                            "syncedOtherCostUsd": {
+                              "type": "number"
+                            },
+                            "tier": {
+                              "type": "string"
+                            },
+                            "totalCleanDeltaFraction": {
+                              "type": "number"
+                            },
+                            "totalTokens": {
+                              "type": "integer"
+                            },
+                            "unattributedCount": {
+                              "type": "integer"
+                            },
+                            "usdPer100Credits": {
+                              "type": "number"
+                            },
+                            "windowEndMs": {
+                              "type": "integer"
+                            },
+                            "windowResetMs": {
+                              "type": "integer"
+                            },
+                            "windowStartMs": {
+                              "type": "integer"
+                            },
+                            "windowStatus": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "accountKey",
+                            "email",
+                            "tier",
+                            "windowStatus",
+                            "windowStartMs",
+                            "requestCount",
+                            "successCount",
+                            "errorCount",
+                            "totalTokens",
+                            "inputTokens",
+                            "cacheReadTokens",
+                            "outputTokens",
+                            "costUsd",
+                            "cacheSavingsUsd",
+                            "predictedWeeklyUsd",
+                            "remainingWeeklyUsd",
+                            "predicted5hUsd",
+                            "predictionSource",
+                            "predictionConfidence",
+                            "metricMode"
+                          ],
+                          "type": "object"
+                        },
+                        "wakeupHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "durationMs": {
+                                "type": "integer"
+                              },
+                              "executedAt": {
+                                "type": "integer"
+                              },
+                              "failed": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "succeeded": {
+                                "type": "integer"
+                              },
+                              "summary": {
+                                "type": "string"
+                              },
+                              "taskId": {
+                                "type": "string"
+                              },
+                              "taskName": {
+                                "type": "string"
+                              },
+                              "total": {
+                                "type": "integer"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "taskId",
+                              "taskName",
+                              "platform",
+                              "trigger",
+                              "total",
+                              "succeeded",
+                              "failed",
+                              "summary",
+                              "durationMs",
+                              "executedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "switchHistory",
+                        "wakeupHistory",
+                        "checkinLogs"
+                      ],
+                      "type": "object"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "riskSummary": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "currentDurationMs": {
+                          "type": "integer"
+                        },
+                        "currentKind": {
+                          "type": "string"
+                        },
+                        "currentReasonCode": {
+                          "type": "string"
+                        },
+                        "currentSinceAt": {
+                          "type": "integer"
+                        },
+                        "currentSummary": {
+                          "type": "string"
+                        },
+                        "currentlyAtRisk": {
+                          "type": "boolean"
+                        },
+                        "lastRecoveredAt": {
+                          "type": "integer"
+                        },
+                        "lastRiskAt": {
+                          "type": "integer"
+                        },
+                        "recoveredCount": {
+                          "type": "integer"
+                        },
+                        "totalRiskCount": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "currentlyAtRisk",
+                        "totalRiskCount",
+                        "recoveredCount"
+                      ],
+                      "type": "object"
+                    },
+                    "riskTimeline": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "durationMs": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "lastObservedAt": {
+                            "type": "integer"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "occurredAt": {
+                            "type": "integer"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "rawDetail": {
+                            "type": "string"
+                          },
+                          "reasonCode": {
+                            "type": "string"
+                          },
+                          "resolvedAt": {
+                            "type": "integer"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "accountId",
+                          "kind",
+                          "summary",
+                          "source",
+                          "occurredAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "accountId",
+                    "riskSummary",
+                    "riskTimeline",
+                    "localActivity"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ platform: string; accountId: string; eventId: string }",
+        "x-resp-ts": "AccountDetailView"
       }
     },
     "/rpc/ai.deleteAccounts": {
@@ -15359,6 +16685,669 @@
         },
         "x-req-ts": "{ name?: string; platformHint?: string }",
         "x-resp-ts": "DeviceFingerprintProfile"
+      }
+    },
+    "/rpc/ai.getAccountDetail": {
+      "post": {
+        "operationId": "ai.getAccountDetail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accountId": {
+                      "type": "string"
+                    },
+                    "localActivity": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "checkinLogs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "switchHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "accountId": {
+                                "type": "string"
+                              },
+                              "accountLabel": {
+                                "type": "string"
+                              },
+                              "canRollback": {
+                                "type": "boolean"
+                              },
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "snapshotId": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              },
+                              "writtenTarget": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "platform",
+                              "accountId",
+                              "accountLabel",
+                              "trigger",
+                              "canRollback",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "usageSummary": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accountId": {
+                              "type": "string"
+                            },
+                            "accountKey": {
+                              "type": "string"
+                            },
+                            "activePreset": {
+                              "type": "string"
+                            },
+                            "activeRangeLabel": {
+                              "type": "string"
+                            },
+                            "buckets": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "bucketKey": {
+                                    "type": "string"
+                                  },
+                                  "calibratedCycleCount": {
+                                    "type": "integer"
+                                  },
+                                  "cleanDeltaCredits": {
+                                    "type": "number"
+                                  },
+                                  "cleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "cleanObservedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "cleanRequests": {
+                                    "type": "integer"
+                                  },
+                                  "cleanSegmentCount": {
+                                    "type": "integer"
+                                  },
+                                  "confidence": {
+                                    "type": "string"
+                                  },
+                                  "creditRateSource": {
+                                    "type": "string"
+                                  },
+                                  "creditsTotal": {
+                                    "type": "number"
+                                  },
+                                  "creditsUsed": {
+                                    "type": "number"
+                                  },
+                                  "cycleStartMs": {
+                                    "type": "integer"
+                                  },
+                                  "estimatedGapCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "estimatedTotalCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "expectedPacePct": {
+                                    "type": "number"
+                                  },
+                                  "gapFraction": {
+                                    "type": "number"
+                                  },
+                                  "hasRemoteGap": {
+                                    "type": "boolean"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "live": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "anchorAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "anchorFraction": {
+                                        "type": "number"
+                                      },
+                                      "anchorFromReset": {
+                                        "type": "boolean"
+                                      },
+                                      "anchorPercentage": {
+                                        "type": "integer"
+                                      },
+                                      "budgetConfidence": {
+                                        "type": "string"
+                                      },
+                                      "budgetSource": {
+                                        "type": "string"
+                                      },
+                                      "budgetUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaCostUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaRequests": {
+                                        "type": "integer"
+                                      },
+                                      "estimatedDropPct": {
+                                        "type": "number"
+                                      },
+                                      "estimatedResetAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "floorClamped": {
+                                        "type": "boolean"
+                                      },
+                                      "lastCorrectionDeltaPct": {
+                                        "type": "number"
+                                      },
+                                      "lastReconcileKind": {
+                                        "type": "string"
+                                      },
+                                      "lastReconciledAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "unpricedRequests": {
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "projected",
+                                      "anchorPercentage",
+                                      "anchorFraction",
+                                      "anchorAtMs",
+                                      "estimatedDropPct",
+                                      "deltaCostUsd",
+                                      "deltaRequests",
+                                      "budgetUsd",
+                                      "budgetSource",
+                                      "budgetConfidence"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "observedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "observedRequests": {
+                                    "type": "integer"
+                                  },
+                                  "observedTokens": {
+                                    "type": "integer"
+                                  },
+                                  "period": {
+                                    "type": "string"
+                                  },
+                                  "poolKey": {
+                                    "type": "string"
+                                  },
+                                  "predictedTotalUsd": {
+                                    "type": "number"
+                                  },
+                                  "ratioHintSource": {
+                                    "type": "string"
+                                  },
+                                  "remainingFraction": {
+                                    "type": "number"
+                                  },
+                                  "remainingUsd": {
+                                    "type": "number"
+                                  },
+                                  "resetTimeMs": {
+                                    "type": "integer"
+                                  },
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "syncedDeviceCount": {
+                                    "type": "integer"
+                                  },
+                                  "syncedOtherCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "tierPoolSource": {
+                                    "type": "boolean"
+                                  },
+                                  "totalCleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "usdPer100Credits": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "bucketKey",
+                                  "poolKey",
+                                  "period",
+                                  "label",
+                                  "remainingFraction",
+                                  "cycleStartMs",
+                                  "predictedTotalUsd",
+                                  "remainingUsd",
+                                  "observedCostUsd",
+                                  "observedTokens",
+                                  "observedRequests",
+                                  "confidence",
+                                  "source"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "budgetScopeLabel": {
+                              "type": "string"
+                            },
+                            "cacheHitPercent": {
+                              "type": "number"
+                            },
+                            "cacheReadTokens": {
+                              "type": "integer"
+                            },
+                            "cacheSavingsUsd": {
+                              "type": "number"
+                            },
+                            "calibratedCycleCount": {
+                              "type": "integer"
+                            },
+                            "calibrationNote": {
+                              "type": "string"
+                            },
+                            "costUsd": {
+                              "type": "number"
+                            },
+                            "creditRateSource": {
+                              "type": "string"
+                            },
+                            "creditsTotal": {
+                              "type": "number"
+                            },
+                            "creditsUsed": {
+                              "type": "number"
+                            },
+                            "dailyBurnCredits": {
+                              "type": "number"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "errorCount": {
+                              "type": "integer"
+                            },
+                            "estDaysLeft": {
+                              "type": "number"
+                            },
+                            "estimatedGapCostUsd": {
+                              "type": "number"
+                            },
+                            "estimatedTotalCostUsd": {
+                              "type": "number"
+                            },
+                            "gapRatioPct": {
+                              "type": "number"
+                            },
+                            "hasRemoteGap": {
+                              "type": "boolean"
+                            },
+                            "inputTokens": {
+                              "type": "integer"
+                            },
+                            "metricMode": {
+                              "type": "string"
+                            },
+                            "observedCostUsd": {
+                              "type": "number"
+                            },
+                            "officialCostUsd": {
+                              "type": "number"
+                            },
+                            "officialLimitUsd": {
+                              "type": "number"
+                            },
+                            "outputTokens": {
+                              "type": "integer"
+                            },
+                            "periodLabel": {
+                              "type": "string"
+                            },
+                            "predicted5hUsd": {
+                              "type": "number"
+                            },
+                            "predictedWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "predictionConfidence": {
+                              "type": "string"
+                            },
+                            "predictionSource": {
+                              "type": "string"
+                            },
+                            "remainingWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "requestCount": {
+                              "type": "integer"
+                            },
+                            "successCount": {
+                              "type": "integer"
+                            },
+                            "syncHint": {
+                              "type": "string"
+                            },
+                            "syncStatus": {
+                              "type": "string"
+                            },
+                            "syncedDeviceCount": {
+                              "type": "integer"
+                            },
+                            "syncedOtherCostUsd": {
+                              "type": "number"
+                            },
+                            "tier": {
+                              "type": "string"
+                            },
+                            "totalCleanDeltaFraction": {
+                              "type": "number"
+                            },
+                            "totalTokens": {
+                              "type": "integer"
+                            },
+                            "unattributedCount": {
+                              "type": "integer"
+                            },
+                            "usdPer100Credits": {
+                              "type": "number"
+                            },
+                            "windowEndMs": {
+                              "type": "integer"
+                            },
+                            "windowResetMs": {
+                              "type": "integer"
+                            },
+                            "windowStartMs": {
+                              "type": "integer"
+                            },
+                            "windowStatus": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "accountKey",
+                            "email",
+                            "tier",
+                            "windowStatus",
+                            "windowStartMs",
+                            "requestCount",
+                            "successCount",
+                            "errorCount",
+                            "totalTokens",
+                            "inputTokens",
+                            "cacheReadTokens",
+                            "outputTokens",
+                            "costUsd",
+                            "cacheSavingsUsd",
+                            "predictedWeeklyUsd",
+                            "remainingWeeklyUsd",
+                            "predicted5hUsd",
+                            "predictionSource",
+                            "predictionConfidence",
+                            "metricMode"
+                          ],
+                          "type": "object"
+                        },
+                        "wakeupHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "durationMs": {
+                                "type": "integer"
+                              },
+                              "executedAt": {
+                                "type": "integer"
+                              },
+                              "failed": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "succeeded": {
+                                "type": "integer"
+                              },
+                              "summary": {
+                                "type": "string"
+                              },
+                              "taskId": {
+                                "type": "string"
+                              },
+                              "taskName": {
+                                "type": "string"
+                              },
+                              "total": {
+                                "type": "integer"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "taskId",
+                              "taskName",
+                              "platform",
+                              "trigger",
+                              "total",
+                              "succeeded",
+                              "failed",
+                              "summary",
+                              "durationMs",
+                              "executedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "switchHistory",
+                        "wakeupHistory",
+                        "checkinLogs"
+                      ],
+                      "type": "object"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "riskSummary": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "currentDurationMs": {
+                          "type": "integer"
+                        },
+                        "currentKind": {
+                          "type": "string"
+                        },
+                        "currentReasonCode": {
+                          "type": "string"
+                        },
+                        "currentSinceAt": {
+                          "type": "integer"
+                        },
+                        "currentSummary": {
+                          "type": "string"
+                        },
+                        "currentlyAtRisk": {
+                          "type": "boolean"
+                        },
+                        "lastRecoveredAt": {
+                          "type": "integer"
+                        },
+                        "lastRiskAt": {
+                          "type": "integer"
+                        },
+                        "recoveredCount": {
+                          "type": "integer"
+                        },
+                        "totalRiskCount": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "currentlyAtRisk",
+                        "totalRiskCount",
+                        "recoveredCount"
+                      ],
+                      "type": "object"
+                    },
+                    "riskTimeline": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "durationMs": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "lastObservedAt": {
+                            "type": "integer"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "occurredAt": {
+                            "type": "integer"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "rawDetail": {
+                            "type": "string"
+                          },
+                          "reasonCode": {
+                            "type": "string"
+                          },
+                          "resolvedAt": {
+                            "type": "integer"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "accountId",
+                          "kind",
+                          "summary",
+                          "source",
+                          "occurredAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "accountId",
+                    "riskSummary",
+                    "riskTimeline",
+                    "localActivity"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ platform: string; accountId: string }",
+        "x-resp-ts": "AccountDetailView"
       }
     },
     "/rpc/ai.getAccountUsagePref": {
@@ -58311,6 +60300,669 @@
         },
         "x-req-ts": "{ platform: string; id: string; groupId?: string; tags?: readonly string[]; notes?: string }",
         "x-resp-ts": "PlatformSnapshot"
+      }
+    },
+    "/rpc/ai.updateAccountRiskEventNote": {
+      "post": {
+        "operationId": "ai.updateAccountRiskEventNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "accountId": {
+                      "type": "string"
+                    },
+                    "localActivity": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "checkinLogs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "switchHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "accountId": {
+                                "type": "string"
+                              },
+                              "accountLabel": {
+                                "type": "string"
+                              },
+                              "canRollback": {
+                                "type": "boolean"
+                              },
+                              "createdAt": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "outcome": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "snapshotId": {
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              },
+                              "writtenTarget": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "platform",
+                              "accountId",
+                              "accountLabel",
+                              "trigger",
+                              "canRollback",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "usageSummary": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accountId": {
+                              "type": "string"
+                            },
+                            "accountKey": {
+                              "type": "string"
+                            },
+                            "activePreset": {
+                              "type": "string"
+                            },
+                            "activeRangeLabel": {
+                              "type": "string"
+                            },
+                            "buckets": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "bucketKey": {
+                                    "type": "string"
+                                  },
+                                  "calibratedCycleCount": {
+                                    "type": "integer"
+                                  },
+                                  "cleanDeltaCredits": {
+                                    "type": "number"
+                                  },
+                                  "cleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "cleanObservedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "cleanRequests": {
+                                    "type": "integer"
+                                  },
+                                  "cleanSegmentCount": {
+                                    "type": "integer"
+                                  },
+                                  "confidence": {
+                                    "type": "string"
+                                  },
+                                  "creditRateSource": {
+                                    "type": "string"
+                                  },
+                                  "creditsTotal": {
+                                    "type": "number"
+                                  },
+                                  "creditsUsed": {
+                                    "type": "number"
+                                  },
+                                  "cycleStartMs": {
+                                    "type": "integer"
+                                  },
+                                  "estimatedGapCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "estimatedTotalCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "expectedPacePct": {
+                                    "type": "number"
+                                  },
+                                  "gapFraction": {
+                                    "type": "number"
+                                  },
+                                  "hasRemoteGap": {
+                                    "type": "boolean"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "live": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "anchorAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "anchorFraction": {
+                                        "type": "number"
+                                      },
+                                      "anchorFromReset": {
+                                        "type": "boolean"
+                                      },
+                                      "anchorPercentage": {
+                                        "type": "integer"
+                                      },
+                                      "budgetConfidence": {
+                                        "type": "string"
+                                      },
+                                      "budgetSource": {
+                                        "type": "string"
+                                      },
+                                      "budgetUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaCostUsd": {
+                                        "type": "number"
+                                      },
+                                      "deltaRequests": {
+                                        "type": "integer"
+                                      },
+                                      "estimatedDropPct": {
+                                        "type": "number"
+                                      },
+                                      "estimatedResetAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "floorClamped": {
+                                        "type": "boolean"
+                                      },
+                                      "lastCorrectionDeltaPct": {
+                                        "type": "number"
+                                      },
+                                      "lastReconcileKind": {
+                                        "type": "string"
+                                      },
+                                      "lastReconciledAtMs": {
+                                        "type": "integer"
+                                      },
+                                      "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "unpricedRequests": {
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "projected",
+                                      "anchorPercentage",
+                                      "anchorFraction",
+                                      "anchorAtMs",
+                                      "estimatedDropPct",
+                                      "deltaCostUsd",
+                                      "deltaRequests",
+                                      "budgetUsd",
+                                      "budgetSource",
+                                      "budgetConfidence"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "observedCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "observedRequests": {
+                                    "type": "integer"
+                                  },
+                                  "observedTokens": {
+                                    "type": "integer"
+                                  },
+                                  "period": {
+                                    "type": "string"
+                                  },
+                                  "poolKey": {
+                                    "type": "string"
+                                  },
+                                  "predictedTotalUsd": {
+                                    "type": "number"
+                                  },
+                                  "ratioHintSource": {
+                                    "type": "string"
+                                  },
+                                  "remainingFraction": {
+                                    "type": "number"
+                                  },
+                                  "remainingUsd": {
+                                    "type": "number"
+                                  },
+                                  "resetTimeMs": {
+                                    "type": "integer"
+                                  },
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "syncedDeviceCount": {
+                                    "type": "integer"
+                                  },
+                                  "syncedOtherCostUsd": {
+                                    "type": "number"
+                                  },
+                                  "tierPoolSource": {
+                                    "type": "boolean"
+                                  },
+                                  "totalCleanDeltaFraction": {
+                                    "type": "number"
+                                  },
+                                  "usdPer100Credits": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "bucketKey",
+                                  "poolKey",
+                                  "period",
+                                  "label",
+                                  "remainingFraction",
+                                  "cycleStartMs",
+                                  "predictedTotalUsd",
+                                  "remainingUsd",
+                                  "observedCostUsd",
+                                  "observedTokens",
+                                  "observedRequests",
+                                  "confidence",
+                                  "source"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "budgetScopeLabel": {
+                              "type": "string"
+                            },
+                            "cacheHitPercent": {
+                              "type": "number"
+                            },
+                            "cacheReadTokens": {
+                              "type": "integer"
+                            },
+                            "cacheSavingsUsd": {
+                              "type": "number"
+                            },
+                            "calibratedCycleCount": {
+                              "type": "integer"
+                            },
+                            "calibrationNote": {
+                              "type": "string"
+                            },
+                            "costUsd": {
+                              "type": "number"
+                            },
+                            "creditRateSource": {
+                              "type": "string"
+                            },
+                            "creditsTotal": {
+                              "type": "number"
+                            },
+                            "creditsUsed": {
+                              "type": "number"
+                            },
+                            "dailyBurnCredits": {
+                              "type": "number"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "errorCount": {
+                              "type": "integer"
+                            },
+                            "estDaysLeft": {
+                              "type": "number"
+                            },
+                            "estimatedGapCostUsd": {
+                              "type": "number"
+                            },
+                            "estimatedTotalCostUsd": {
+                              "type": "number"
+                            },
+                            "gapRatioPct": {
+                              "type": "number"
+                            },
+                            "hasRemoteGap": {
+                              "type": "boolean"
+                            },
+                            "inputTokens": {
+                              "type": "integer"
+                            },
+                            "metricMode": {
+                              "type": "string"
+                            },
+                            "observedCostUsd": {
+                              "type": "number"
+                            },
+                            "officialCostUsd": {
+                              "type": "number"
+                            },
+                            "officialLimitUsd": {
+                              "type": "number"
+                            },
+                            "outputTokens": {
+                              "type": "integer"
+                            },
+                            "periodLabel": {
+                              "type": "string"
+                            },
+                            "predicted5hUsd": {
+                              "type": "number"
+                            },
+                            "predictedWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "predictionConfidence": {
+                              "type": "string"
+                            },
+                            "predictionSource": {
+                              "type": "string"
+                            },
+                            "remainingWeeklyUsd": {
+                              "type": "number"
+                            },
+                            "requestCount": {
+                              "type": "integer"
+                            },
+                            "successCount": {
+                              "type": "integer"
+                            },
+                            "syncHint": {
+                              "type": "string"
+                            },
+                            "syncStatus": {
+                              "type": "string"
+                            },
+                            "syncedDeviceCount": {
+                              "type": "integer"
+                            },
+                            "syncedOtherCostUsd": {
+                              "type": "number"
+                            },
+                            "tier": {
+                              "type": "string"
+                            },
+                            "totalCleanDeltaFraction": {
+                              "type": "number"
+                            },
+                            "totalTokens": {
+                              "type": "integer"
+                            },
+                            "unattributedCount": {
+                              "type": "integer"
+                            },
+                            "usdPer100Credits": {
+                              "type": "number"
+                            },
+                            "windowEndMs": {
+                              "type": "integer"
+                            },
+                            "windowResetMs": {
+                              "type": "integer"
+                            },
+                            "windowStartMs": {
+                              "type": "integer"
+                            },
+                            "windowStatus": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "accountKey",
+                            "email",
+                            "tier",
+                            "windowStatus",
+                            "windowStartMs",
+                            "requestCount",
+                            "successCount",
+                            "errorCount",
+                            "totalTokens",
+                            "inputTokens",
+                            "cacheReadTokens",
+                            "outputTokens",
+                            "costUsd",
+                            "cacheSavingsUsd",
+                            "predictedWeeklyUsd",
+                            "remainingWeeklyUsd",
+                            "predicted5hUsd",
+                            "predictionSource",
+                            "predictionConfidence",
+                            "metricMode"
+                          ],
+                          "type": "object"
+                        },
+                        "wakeupHistory": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "durationMs": {
+                                "type": "integer"
+                              },
+                              "executedAt": {
+                                "type": "integer"
+                              },
+                              "failed": {
+                                "type": "integer"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "platform": {
+                                "type": "string"
+                              },
+                              "succeeded": {
+                                "type": "integer"
+                              },
+                              "summary": {
+                                "type": "string"
+                              },
+                              "taskId": {
+                                "type": "string"
+                              },
+                              "taskName": {
+                                "type": "string"
+                              },
+                              "total": {
+                                "type": "integer"
+                              },
+                              "trigger": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "taskId",
+                              "taskName",
+                              "platform",
+                              "trigger",
+                              "total",
+                              "succeeded",
+                              "failed",
+                              "summary",
+                              "durationMs",
+                              "executedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "switchHistory",
+                        "wakeupHistory",
+                        "checkinLogs"
+                      ],
+                      "type": "object"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "riskSummary": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "currentDurationMs": {
+                          "type": "integer"
+                        },
+                        "currentKind": {
+                          "type": "string"
+                        },
+                        "currentReasonCode": {
+                          "type": "string"
+                        },
+                        "currentSinceAt": {
+                          "type": "integer"
+                        },
+                        "currentSummary": {
+                          "type": "string"
+                        },
+                        "currentlyAtRisk": {
+                          "type": "boolean"
+                        },
+                        "lastRecoveredAt": {
+                          "type": "integer"
+                        },
+                        "lastRiskAt": {
+                          "type": "integer"
+                        },
+                        "recoveredCount": {
+                          "type": "integer"
+                        },
+                        "totalRiskCount": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "currentlyAtRisk",
+                        "totalRiskCount",
+                        "recoveredCount"
+                      ],
+                      "type": "object"
+                    },
+                    "riskTimeline": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "durationMs": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "lastObservedAt": {
+                            "type": "integer"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "occurredAt": {
+                            "type": "integer"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "rawDetail": {
+                            "type": "string"
+                          },
+                          "reasonCode": {
+                            "type": "string"
+                          },
+                          "resolvedAt": {
+                            "type": "integer"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "platform",
+                          "accountId",
+                          "kind",
+                          "summary",
+                          "source",
+                          "occurredAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "accountId",
+                    "riskSummary",
+                    "riskTimeline",
+                    "localActivity"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ platform: string; accountId: string; eventId: string; note: string }",
+        "x-resp-ts": "AccountDetailView"
       }
     },
     "/rpc/ai.updateGlobalSettings": {

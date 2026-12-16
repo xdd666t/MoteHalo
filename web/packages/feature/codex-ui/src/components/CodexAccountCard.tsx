@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Clock, KeyRound } from "lucide-react";
+import { Clock, KeyRound } from "lucide-react";
 import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
 import {
   formatLiveQuotaTooltip,
@@ -10,7 +10,7 @@ import {
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
 import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
 import {
   codexPlanLabel,
   getCodexSubscriptionInfo,
@@ -254,25 +254,22 @@ export const CodexAccountCard: React.FC<{
         </div>
       )}
 
-      {/* 异常 / 失效 / 设备受限提示（仅含可点击恢复操作时展示；纯异常改在顶栏红感叹号悬停展示） */}
+      {/* 异常 / 失效 / 设备受限提示（悬停展示完整原文，点击文案直达风控时间线） */}
       {alertMessage && hasReauthAction && (
-        <div
-          className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-        >
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            <AlertTriangle size={12} className="shrink-0" />
-            <span className="truncate">{alertMessage}</span>
-          </span>
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={ctx.onReauth}
-            className="shrink-0 font-semibold underline cursor-pointer"
-          >
-            重新授权
-          </button>
-        </div>
+        <AccountCardAlertBanner
+          message={alertMessage}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          actions={
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={ctx.onReauth}
+              className="shrink-0 font-semibold underline cursor-pointer"
+            >
+              重新授权
+            </button>
+          }
+        />
       )}
 
       <div className="flex flex-col gap-1.5">

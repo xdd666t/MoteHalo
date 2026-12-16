@@ -10,6 +10,7 @@ export * from "./components/BatchActionBar";
 export * from "./components/SortableAccountGrid";
 export * from "./cards/SortableCardShell";
 export * from "./cards/AccountCardHeader";
+export * from "./cards/AccountCardAlertBanner";
 export * from "./cards/AccountCardFooter";
 export * from "./views/CompactAccountGrid";
 export * from "./views/CompactAccountTable";

@@ -170,6 +170,8 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
   onGoPool,
 }) => {
   const { stats, poolQuota } = snapshot;
+  const poolAccounts = Array.isArray(snapshot.poolAccounts) ? snapshot.poolAccounts : [];
+  const modelStats = Array.isArray(snapshot.modelStats) ? snapshot.modelStats : [];
   const hPct = poolQuota.hasHourly ? poolQuota.hourlyAvgPct : 0;
   const wPct = poolQuota.hasWeekly ? poolQuota.weeklyAvgPct : 0;
 
@@ -263,7 +265,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
             </span>
           </div>
           <AccountRankList
-            accounts={snapshot.poolAccounts}
+            accounts={poolAccounts}
             privacyMode={privacyMode}
             onGoPool={onGoPool}
           />
@@ -282,10 +284,10 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
               分模型调用分布
             </span>
             <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-              {snapshot.modelStats.length} 个模型
+              {modelStats.length} 个模型
             </span>
           </div>
-          <ModelRankList models={snapshot.modelStats} />
+          <ModelRankList models={modelStats} />
         </div>
       </div>
     </div>

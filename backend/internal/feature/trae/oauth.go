@@ -17,6 +17,7 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/oauth"
 	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/trae/codec"
 )
 
 const (
@@ -61,13 +62,16 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 	traceID := spi.RandomUUIDv4()
 	verifier := oauth.RandomBase64URL(48)
 	challenge := oauth.PKCEChallenge(verifier)
-	machineID, deviceID := spi.RandomUUIDv4(), "0"
+	machineID, deviceID := codec.ResolveOAuthDeviceIdentity(p.storagePathForVariant(normVariant), spec.IsCN)
+	if prodCID := p.detectProductClientID(normVariant); prodCID != "" {
+		spec.ClientID = prodCID
+	}
 
 	loginHost, gErr := p.requestLoginGuidance(ctx, normVariant, traceID)
 	if gErr != nil || strings.TrimSpace(loginHost) == "" {
 		loginHost = spec.DefaultHost
 	}
-	authURL, err := buildVerificationURI(spec, loginHost, traceID, callbackURL, machineID, deviceID, challenge)
+	authURL, err := codec.BuildOAuthVerificationURI(spec, loginHost, traeAuthorizationPath, traceID, callbackURL, machineID, deviceID, challenge)
 	if err != nil {
 		_ = ln.Close()
 		return spi.OAuthSessionView{}, err
@@ -161,51 +165,6 @@ func (p *Plugin) requestLoginGuidance(ctx context.Context, variant, traceID stri
 	return spec.DefaultHost, nil
 }
 
-func buildVerificationURI(spec variantSpec, loginHost, traceID, callbackURL, machineID, deviceID, codeChallenge string) (string, error) {
-	base := strings.TrimSpace(spi.NonEmptyOr(loginHost, spec.DefaultHost))
-	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
-		base = "https://" + strings.TrimLeft(base, "/")
-	}
-	u, err := url.Parse(base)
-	if err != nil {
-		return "", err
-	}
-	u.Path = traeAuthorizationPath
-	osType, brand := "windows", "PC"
-	if runtime.GOOS == "darwin" {
-		osType, brand = "mac", "Apple"
-	} else if runtime.GOOS == "linux" {
-		osType, brand = "linux", "Linux"
-	}
-	pairs := [][3]string{
-		{"login_version", "1", "0"}, {"auth_from", spec.AuthFrom, "0"}, {"login_channel", "native_ide", "0"},
-		{"plugin_version", "local", "1"}, {"auth_type", "local", "0"}, {"client_id", spec.ClientID, "0"},
-		{"redirect", "0", "0"}, {"login_trace_id", traceID, "1"}, {"auth_callback_url", callbackURL, "0"},
-		{"machine_id", machineID, "1"}, {"device_id", deviceID, "1"}, {"x_device_id", deviceID, "1"},
-		{"x_machine_id", machineID, "1"}, {"x_device_brand", brand, "1"}, {"x_device_type", osType, "1"},
-		{"x_os_version", runtime.GOOS, "1"}, {"x_env", "prod", "1"}, {"x_app_version", traeDefaultIDEVer, "1"},
-		{"x_app_type", "stable", "1"}, {"code_challenge", codeChallenge, "1"}, {"code_challenge_method", "S256", "0"},
-	}
-	if spec.IsSolo {
-		pairs = append(pairs, [3]string{"hide_saas_login", "true", "0"})
-	}
-	var q strings.Builder
-	for i, pr := range pairs {
-		if i > 0 {
-			q.WriteByte('&')
-		}
-		q.WriteString(pr[0])
-		q.WriteByte('=')
-		if pr[2] == "1" {
-			q.WriteString(url.QueryEscape(pr[1]))
-		} else {
-			q.WriteString(pr[1])
-		}
-	}
-	u.RawQuery = q.String()
-	return u.String(), nil
-}
-
 func (p *Plugin) completeCallback(ctx context.Context, pend *pendingOAuth, reqURL *url.URL) (string, error) {
 	q := reqURL.Query()
 	if strings.EqualFold(q.Get("isRedirect"), "false") {
@@ -213,85 +172,50 @@ func (p *Plugin) completeCallback(ctx context.Context, pend *pendingOAuth, reqUR
 		p.svc.OAuth.Finish(pend.LoginID, "failed", err.Error())
 		return "", err
 	}
-	refreshTok := firstQueryVal(q, "refreshToken", "refresh_token", "RefreshToken", "refresh-token")
-	authCode := extractCallbackAuthCode(q)
+	refreshTok := codec.FirstQueryVal(q, "refreshToken", "refresh_token", "RefreshToken", "refresh-token")
+	authCode := codec.ExtractCallbackAuthCode(q)
 	if refreshTok == "" && authCode == "" {
 		err := errors.New("Trae 回调缺少 AuthCode 或 refreshToken")
 		p.svc.OAuth.Finish(pend.LoginID, "failed", err.Error())
 		return "", err
 	}
-	loginHost := spi.NonEmptyOr(firstQueryVal(q, "loginHost", "login_host", "LoginHost", "host", "consoleHost"), pend.LoginHost)
-	loginRegion := firstQueryVal(q, "loginRegion", "login_region", "region", "userRegion", "storeRegion")
-	userTag := firstQueryVal(q, "userTag", "user_tag", "UserTag")
-	cloudTok := firstQueryVal(q, "cloudideToken", "cloudide_token", "token")
+	loginHost := spi.NonEmptyOr(codec.FirstQueryVal(q, "loginHost", "login_host", "LoginHost", "host", "consoleHost"), pend.LoginHost)
+	loginRegion := codec.FirstQueryVal(q, "loginRegion", "login_region", "region", "userRegion", "storeRegion")
+	userTag := codec.FirstQueryVal(q, "userTag", "user_tag", "UserTag")
+	cloudTok := codec.FirstQueryVal(q, "cloudideToken", "cloudide_token", "token")
 
 	spec := specForVariant(pend.Variant)
-	var accessTok, newRefreshTok, tokenType string
-	var expiresAt int64
-	var deviceKP *DeviceKeyPair
-	var deviceInfo, exchangeResp map[string]any
-
-	if authCode != "" {
-		kp, kErr := generateDeviceKeyPair()
-		if kErr != nil {
-			p.svc.OAuth.Finish(pend.LoginID, "failed", kErr.Error())
-			return "", kErr
-		}
-		deviceKP = &kp
-		deviceInfo = map[string]any{
-			"DeviceID": pend.DeviceID, "MachineID": pend.MachineID, "PlatformCode": spec.PlatformCode,
-			"DeviceType": "PC", "DeviceName": "PC", "DeviceModel": "PC", "ClientVersion": traeDefaultIDEVer,
-			"DevicePublicKey": kp.PublicKeyPEM, "DeviceBrand": "Microsoft", "DeviceCPU": "",
-			"OSInfo": runtime.GOOS, "OSVersion": runtime.GOOS,
-		}
-		exResp, exErr := p.exchangeAuthCode(ctx, spec, loginHost, authCode, pend.CodeVerifier, deviceInfo)
-		if exErr != nil {
-			p.svc.OAuth.Finish(pend.LoginID, "failed", exErr.Error())
-			return "", exErr
-		}
-		exchangeResp = exResp
-		accessTok = hostenv.ExtractNestedString(exResp, []string{"Result", "AccessToken"}, []string{"Result", "Token"}, []string{"result", "accessToken"}, []string{"data", "accessToken"}, []string{"Token"}, []string{"accessToken"})
-		newRefreshTok = hostenv.ExtractNestedString(exResp, []string{"Result", "RefreshToken"}, []string{"result", "refreshToken"}, []string{"data", "refreshToken"}, []string{"refreshToken"})
-		tokenType = hostenv.ExtractNestedString(exResp, []string{"Result", "TokenType"}, []string{"tokenType"})
-		expiresAt = hostenv.ExtractNestedTimestampMs(exResp, []string{"Result", "TokenExpireAt"}, []string{"Result", "ExpiresAt"}, []string{"data", "expiresAt"}, []string{"expiresAt"})
-	} else {
-		exResp, exErr := p.exchangeLegacyRefresh(ctx, spec, loginHost, refreshTok, cloudTok)
-		if exErr != nil {
-			p.svc.OAuth.Finish(pend.LoginID, "failed", exErr.Error())
-			return "", exErr
-		}
-		exchangeResp = exResp
-		accessTok = hostenv.ExtractNestedString(exResp, []string{"Result", "AccessToken"}, []string{"Result", "Token"}, []string{"Token"}, []string{"accessToken"})
-		newRefreshTok = spi.NonEmptyOr(hostenv.ExtractNestedString(exResp, []string{"Result", "RefreshToken"}, []string{"refreshToken"}), refreshTok)
-		tokenType = hostenv.ExtractNestedString(exResp, []string{"Result", "TokenType"}, []string{"tokenType"})
-		expiresAt = hostenv.ExtractNestedTimestampMs(exResp, []string{"Result", "TokenExpireAt"}, []string{"Result", "ExpiresAt"}, []string{"expiresAt"})
-	}
-	if accessTok == "" {
-		err := errors.New("Trae ExchangeToken 响应缺少 accessToken")
+	ex, err := p.exchangeOAuthCallbackTokens(ctx, pend, spec, loginHost, authCode, refreshTok, cloudTok)
+	if err != nil {
 		p.svc.OAuth.Finish(pend.LoginID, "failed", err.Error())
 		return "", err
 	}
-	profileRaw, _ := p.postJSON(ctx, strings.TrimRight(p.apiOrigin(spec, loginHost, ""), "/")+traeGetUserInfoPath, accessTok, "", map[string]any{})
+	profileRaw, _ := p.postJSON(ctx, strings.TrimRight(p.apiOrigin(spec, loginHost, ""), "/")+traeGetUserInfoPath, ex.accessTok, "", map[string]any{})
 	uid := hostenv.ExtractNestedString(profileRaw, []string{"Result", "UserID"}, []string{"Result", "userId"}, []string{"Result", "UID"}, []string{"data", "userId"})
 	email := spi.NonEmptyOr(hostenv.ExtractNestedString(profileRaw, []string{"Result", "Email"}, []string{"Result", "NonPlainTextEmail"}, []string{"data", "email"}), "unknown")
 	nick := hostenv.ExtractNestedString(profileRaw, []string{"Result", "ScreenName"}, []string{"Result", "Nickname"}, []string{"Result", "Name"})
 	region := spi.NonEmptyOr(hostenv.ExtractNestedString(profileRaw, []string{"Result", "StoreRegion"}, []string{"Result", "AIRegion"}), loginRegion)
 
+	origin := p.apiOrigin(spec, loginHost, region)
 	authRaw := map[string]any{
-		"token": accessTok, "accessToken": accessTok, "refreshToken": newRefreshTok, "userId": uid, "email": email,
-		"tokenType": tokenType, "host": p.apiOrigin(spec, loginHost, region), "loginHost": loginHost,
-		"authClientId": spec.ClientID, "platformId": spec.Variant, "exchangeResponse": exchangeResp,
+		"token": ex.accessTok, "accessToken": ex.accessTok, "refreshToken": ex.refreshTok, "userId": uid, "email": email,
+		"tokenType": ex.tokenType, "host": origin, "loginHost": loginHost, "apiHost": origin, "loginRegion": region,
+		"authClientId": spi.NonEmptyOr(pend.ClientID, spec.ClientID), "platformId": spec.Variant,
+		"platformName": spec.DisplayName, "callbackQuery": codec.FlattenQueryMap(q), "exchangeResponse": ex.exchangeResp,
 	}
-	if deviceInfo != nil {
-		authRaw["deviceInfo"] = deviceInfo
+	if ex.deviceInfo != nil {
+		authRaw["deviceInfo"] = ex.deviceInfo
+	}
+	if ex.deviceKP != nil {
+		authRaw["deviceKeyPair"] = map[string]any{"privateKeyPEM": ex.deviceKP.PrivateKeyPEM, "publicKeyPEM": ex.deviceKP.PublicKeyPEM}
 	}
 	if userTag != "" {
 		authRaw["userTag"] = userTag
 	}
 	cmd := p.buildUpsertCmd(upsertInput{
 		Email: strings.ToLower(strings.TrimSpace(email)), UserID: uid, Nickname: nick, Variant: pend.Variant,
-		Region: region, TokenType: tokenType, ExpiresAt: expiresAt, AccessToken: accessTok, RefreshToken: newRefreshTok,
-		AuthRaw: authRaw, ProfileRaw: profileRaw, UserTagRaw: userTag, DeviceKeyPair: deviceKP,
+		Region: region, TokenType: ex.tokenType, ExpiresAt: ex.expiresAt, AccessToken: ex.accessTok, RefreshToken: ex.refreshTok,
+		AuthRaw: authRaw, ProfileRaw: profileRaw, UserTagRaw: userTag, DeviceKeyPair: ex.deviceKP,
 	}, pend.ReauthAccountID)
 	cmd.SetActive = true
 	acc, _, err := p.svc.Store.UpsertAccount(ctx, cmd)
@@ -304,26 +228,51 @@ func (p *Plugin) completeCallback(ctx context.Context, pend *pendingOAuth, reqUR
 	return spi.NonEmptyOr(nick, spi.NonEmptyOr(email, uid)), nil
 }
 
-func extractCallbackAuthCode(q url.Values) string {
-	if code := firstQueryVal(q, "authCode", "auth_code", "AuthCode", "code"); code != "" {
-		return code
-	}
-	if info := firstQueryVal(q, "authCodeInfo", "auth_code_info"); info != "" {
-		var obj map[string]any
-		if json.Unmarshal([]byte(info), &obj) == nil && obj != nil {
-			return hostenv.FirstString(obj, "AuthCode", "authCode", "auth_code", "code")
-		}
-	}
-	return ""
+type oauthExchangeOutcome struct {
+	accessTok, refreshTok, tokenType string
+	expiresAt                        int64
+	deviceKP                         *DeviceKeyPair
+	deviceInfo, exchangeResp         map[string]any
 }
 
-func firstQueryVal(q url.Values, keys ...string) string {
-	for _, k := range keys {
-		if v := strings.TrimSpace(q.Get(k)); v != "" {
-			return v
+func (p *Plugin) exchangeOAuthCallbackTokens(ctx context.Context, pend *pendingOAuth, spec variantSpec, loginHost, authCode, refreshTok, cloudTok string) (oauthExchangeOutcome, error) {
+	var out oauthExchangeOutcome
+	if authCode != "" {
+		kp, kErr := generateDeviceKeyPair()
+		if kErr != nil {
+			return out, kErr
 		}
+		out.deviceKP = &kp
+		out.deviceInfo = map[string]any{
+			"DeviceID": pend.DeviceID, "MachineID": pend.MachineID, "PlatformCode": spec.PlatformCode,
+			"DeviceType": "PC", "DeviceName": "PC", "DeviceModel": "PC", "ClientVersion": traeDefaultIDEVer,
+			"DevicePublicKey": kp.PublicKeyPEM, "DeviceBrand": "Microsoft", "DeviceCPU": "",
+			"OSInfo": runtime.GOOS, "OSVersion": runtime.GOOS,
+		}
+		exResp, exErr := p.exchangeAuthCode(ctx, spec, loginHost, authCode, pend.CodeVerifier, out.deviceInfo)
+		if exErr != nil {
+			return out, exErr
+		}
+		out.exchangeResp = exResp
+		out.accessTok = hostenv.ExtractNestedString(exResp, []string{"Result", "AccessToken"}, []string{"Result", "Token"}, []string{"result", "accessToken"}, []string{"data", "accessToken"}, []string{"Token"}, []string{"accessToken"})
+		out.refreshTok = hostenv.ExtractNestedString(exResp, []string{"Result", "RefreshToken"}, []string{"result", "refreshToken"}, []string{"data", "refreshToken"}, []string{"refreshToken"})
+		out.tokenType = hostenv.ExtractNestedString(exResp, []string{"Result", "TokenType"}, []string{"tokenType"})
+		out.expiresAt = hostenv.ExtractNestedTimestampMs(exResp, []string{"Result", "TokenExpireAt"}, []string{"Result", "ExpiresAt"}, []string{"data", "expiresAt"}, []string{"expiresAt"})
+	} else {
+		exResp, exErr := p.exchangeLegacyRefresh(ctx, spec, loginHost, refreshTok, cloudTok)
+		if exErr != nil {
+			return out, exErr
+		}
+		out.exchangeResp = exResp
+		out.accessTok = hostenv.ExtractNestedString(exResp, []string{"Result", "AccessToken"}, []string{"Result", "Token"}, []string{"Token"}, []string{"accessToken"})
+		out.refreshTok = spi.NonEmptyOr(hostenv.ExtractNestedString(exResp, []string{"Result", "RefreshToken"}, []string{"refreshToken"}), refreshTok)
+		out.tokenType = hostenv.ExtractNestedString(exResp, []string{"Result", "TokenType"}, []string{"tokenType"})
+		out.expiresAt = hostenv.ExtractNestedTimestampMs(exResp, []string{"Result", "TokenExpireAt"}, []string{"Result", "ExpiresAt"}, []string{"expiresAt"})
 	}
-	return ""
+	if out.accessTok == "" {
+		return out, errors.New("Trae ExchangeToken 响应缺少 accessToken")
+	}
+	return out, nil
 }
 
 func (p *Plugin) exchangeAuthCode(ctx context.Context, spec variantSpec, loginHost, authCode, verifier string, deviceInfo map[string]any) (map[string]any, error) {
@@ -339,18 +288,7 @@ func (p *Plugin) exchangeLegacyRefresh(ctx context.Context, spec variantSpec, lo
 }
 
 func normalizeTraeRegion(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "cn", "china", "china-north", "cn-north":
-		return "cn"
-	case "sg", "singapore", "singapore-central", "ap-southeast-1":
-		return "sg"
-	case "us", "us-east", "us-east-1", "us-west", "us-west-2":
-		return "us"
-	case "usttp":
-		return "usttp"
-	default:
-		return strings.ToLower(strings.TrimSpace(raw))
-	}
+	return codec.NormalizeRegion(raw)
 }
 
 func (p *Plugin) apiOrigin(spec variantSpec, host, region string) string {

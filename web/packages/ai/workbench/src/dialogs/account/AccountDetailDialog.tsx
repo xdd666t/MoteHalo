@@ -1,152 +1,198 @@
-import React from "react";
-import { Copy, Edit3 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteDialogFrame } from "@mote/core-design-system";
+import React, { useEffect, useState } from "react";
+import { Copy, Edit3, RefreshCw } from "lucide-react";
+import { MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
+import { useRpcMutation, useRpcQuery } from "@mote/app-desktop-ipc";
 import {
-  formatShortDateTime,
-  getAIPlatformPlugin,
-  maskIdentity,
+  type AccountDetailTab,
+  type AccountDetailView,
+  type AccountRiskEventKind,
+  type DeviceFingerprintProfile,
+  type ProxyBindingConfig,
+  type ProxyProfileView,
   type PublicAccountEnvelope,
 } from "@mote/ai-sdk";
+import { DetailHeaderBar } from "./detail/DetailHeaderBar";
+import { DetailLocalActivityTab } from "./detail/DetailLocalActivityTab";
+import { DetailProfileEnvTab } from "./detail/DetailProfileEnvTab";
+import { DetailQuotaTab } from "./detail/DetailQuotaTab";
+import { DetailRiskTimelineTab } from "./detail/DetailRiskTimelineTab";
 
 export interface AccountDetailDialogProps {
   readonly open?: boolean;
   readonly account: PublicAccountEnvelope | null | undefined;
   readonly section?: "all" | "models";
+  readonly initialTab?: AccountDetailTab;
   readonly groupName?: string;
+  readonly proxyBinding?: ProxyBindingConfig;
+  readonly proxyProfiles?: readonly ProxyProfileView[];
+  readonly fingerprintId?: string;
+  readonly fingerprintProfiles?: readonly DeviceFingerprintProfile[];
   readonly privacyMode: boolean;
   readonly nowMs: number;
+  readonly busyRefresh?: boolean;
   readonly onClose: () => void;
   readonly onCopyText: (text: string, label?: string) => void;
   readonly onOpenExternal: (url: string) => void;
   readonly onOpenEdit: () => void;
-}
-
-function renderFallbackDetailBody(account: PublicAccountEnvelope, privacyMode: boolean): React.ReactNode {
-  const proj = account.projection;
-  return (
-    <div className="flex flex-col gap-3">
-      <div
-        className="flex flex-col gap-2 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-            {maskIdentity(proj.title || account.identity || account.id, privacyMode)}
-          </span>
-          {proj.planLabel && <MoteBadge tone="accent">{proj.planLabel}</MoteBadge>}
-        </div>
-        {proj.subtitle && (
-          <div className="text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
-            {maskIdentity(proj.subtitle, privacyMode)}
-          </div>
-        )}
-        {(proj.quotaChips?.length ?? 0) > 0 && (
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            {(proj.quotaChips ?? []).map((m, idx) => (
-              <div
-                key={m.key ?? `${m.label}-${idx}`}
-                className="flex flex-col gap-1 rounded-[10px] px-2.5 py-2"
-                style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
-              >
-                <div className="flex items-center justify-between text-[11px]">
-                  <span style={{ color: "var(--mote-text-secondary)" }}>{m.label}</span>
-                  <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
-                    {m.valueText || `${Math.round(m.percentage)}%`}
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: "var(--mote-border)" }}>
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, m.percentage))}%`,
-                      backgroundColor:
-                        m.tone === "danger"
-                          ? "var(--mote-danger)"
-                          : m.tone === "warning"
-                            ? "var(--mote-warning)"
-                            : "var(--mote-success)",
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {proj.statusWarning && (
-        <div
-          className="rounded-[10px] px-3 py-2 text-[11px]"
-          style={{
-            backgroundColor: "var(--mote-warning-soft)",
-            color: "var(--mote-warning)",
-            border: "1px solid var(--mote-warning)",
-          }}
-        >
-          {proj.statusWarning}
-        </div>
-      )}
-
-      {account.notes && (
-        <div
-          className="rounded-[10px] px-3 py-2 text-[11px]"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)" }}
-        >
-          备注：{account.notes}
-        </div>
-      )}
-
-      {(account.tags?.length ?? 0) > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {(account.tags ?? []).map((t) => (
-            <MoteBadge key={t} tone="neutral">
-              #{t}
-            </MoteBadge>
-          ))}
-        </div>
-      )}
-
-      <div className="text-[11px] font-mono" style={{ color: "var(--mote-text-tertiary)" }}>
-        更新于 {formatShortDateTime(account.lastRefreshedAt || account.lastUsedAt || account.createdAt)}
-      </div>
-    </div>
-  );
+  readonly onRefreshAccount?: () => Promise<void>;
 }
 
 export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
   open,
   account,
   section = "all",
+  initialTab = "quota",
   groupName,
+  proxyBinding,
+  proxyProfiles = [],
+  fingerprintId,
+  fingerprintProfiles = [],
   privacyMode,
   nowMs,
+  busyRefresh = false,
   onClose,
   onCopyText,
   onOpenExternal,
   onOpenEdit,
+  onRefreshAccount,
 }) => {
-  const isOpen = open ?? Boolean(account);
-  const plugin = account ? getAIPlatformPlugin(account.platform) : undefined;
-  const title = account
-    ? plugin?.getDetailTitle
-      ? plugin.getDetailTitle(section)
-      : `${plugin?.displayName ?? account.platform} 账号详情`
-    : "账号详情";
+  const isOpen = Boolean((open ?? Boolean(account)) && account);
+  // @ephemeral-state: 弹窗打开时的分页由点击入口（普通详情或卡片风控区）决定，关闭后不持久化
+  const [activeTab, setActiveTab] = useState<AccountDetailTab>(initialTab);
+  const [detailOverride, setDetailOverride] = useState<AccountDetailView | null>(null);
+  const [localRefreshing, setLocalRefreshing] = useState(false);
 
+  const accountKey = account ? `${account.platform}:${account.id}` : "";
+  const refreshSig = account
+    ? `${account.lastRefreshedAt}:${account.status ?? ""}:${account.requiresReauth ? 1 : 0}:${account.quotaError ?? ""}`
+    : "";
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveTab(initialTab);
+    setDetailOverride(null);
+  }, [isOpen, accountKey, initialTab]);
+
+  const detailQuery = useRpcQuery(
+    "ai.getAccountDetail",
+    account ? { platform: account.platform, accountId: account.id } : undefined,
+    {
+      enabled: isOpen && Boolean(account),
+      queryKey: ["ai.getAccountDetail", accountKey, refreshSig],
+      staleTime: 0,
+    },
+  );
+
+  useEffect(() => {
+    if (detailQuery.data) {
+      setDetailOverride(detailQuery.data);
+    }
+  }, [detailQuery.data]);
+
+  const addManualMut = useRpcMutation("ai.addAccountRiskEvent");
+  const updateNoteMut = useRpcMutation("ai.updateAccountRiskEventNote");
+  const deleteManualMut = useRpcMutation("ai.deleteAccountRiskEvent");
+
+  const detail = detailOverride ?? detailQuery.data;
   const identity = account ? account.projection.title || account.identity || account.id : "";
+  const mutating = addManualMut.isPending || updateNoteMut.isPending || deleteManualMut.isPending;
+  const refreshing = busyRefresh || localRefreshing;
+
+  const handleAddManual = async (input: {
+    readonly kind: AccountRiskEventKind;
+    readonly summary: string;
+    readonly note?: string;
+  }): Promise<boolean> => {
+    if (!account) return false;
+    try {
+      const next = await addManualMut.mutateAsync({
+        platform: account.platform,
+        accountId: account.id,
+        kind: input.kind,
+        summary: input.summary,
+        note: input.note,
+      });
+      setDetailOverride(next);
+      showMoteToast("风控时间线节点已添加");
+      return true;
+    } catch (err) {
+      showMoteToast(err instanceof Error ? err.message : "添加记录失败");
+      return false;
+    }
+  };
+
+  const handleUpdateNote = async (eventId: string, note: string): Promise<boolean> => {
+    if (!account) return false;
+    try {
+      const next = await updateNoteMut.mutateAsync({
+        platform: account.platform,
+        accountId: account.id,
+        eventId,
+        note,
+      });
+      setDetailOverride(next);
+      showMoteToast("备注已更新");
+      return true;
+    } catch (err) {
+      showMoteToast(err instanceof Error ? err.message : "更新备注失败");
+      return false;
+    }
+  };
+
+  const handleDeleteManual = async (eventId: string): Promise<boolean> => {
+    if (!account) return false;
+    try {
+      const next = await deleteManualMut.mutateAsync({
+        platform: account.platform,
+        accountId: account.id,
+        eventId,
+      });
+      setDetailOverride(next);
+      showMoteToast("已删除手动记录");
+      return true;
+    } catch (err) {
+      showMoteToast(err instanceof Error ? err.message : "删除记录失败");
+      return false;
+    }
+  };
+
+  const handleRefreshNow = async () => {
+    if (!onRefreshAccount || refreshing) return;
+    setLocalRefreshing(true);
+    try {
+      await onRefreshAccount();
+      await detailQuery.refetch();
+    } finally {
+      setLocalRefreshing(false);
+    }
+  };
 
   return (
     <MoteDialogFrame
-      open={Boolean(isOpen && account)}
+      open={isOpen}
       onClose={onClose}
-      title={title}
-      subtitle={
-        account
-          ? `${maskIdentity(identity, privacyMode)}${groupName ? ` · ${groupName}` : ""}`
-          : undefined
+      title={identity ? `${identity} 账号详情` : "账号详情"}
+      maxWidth="min(800px, 94vw)"
+      fixedHeight="min(620px, 88vh)"
+      surfaceStyle={{ width: "min(800px, 94vw)" }}
+      scrollable={false}
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+      testId="account-detail-dialog"
+      customHeader={
+        account ? (
+          <DetailHeaderBar
+            account={account}
+            groupName={groupName}
+            privacyMode={privacyMode}
+            nowMs={nowMs}
+            activeTab={activeTab}
+            riskSummary={detail?.riskSummary}
+            riskCount={detail?.riskTimeline.length ?? 0}
+            onChangeTab={setActiveTab}
+            onClose={onClose}
+          />
+        ) : undefined
       }
-      size="md"
-      fixedHeight="520px"
       footer={
         <>
           <MoteButton
@@ -156,26 +202,71 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
           >
             复制账号
           </MoteButton>
+          {onRefreshAccount && (
+            <MoteButton
+              variant="secondary"
+              disabled={refreshing}
+              data-testid="account-detail-refresh"
+              icon={<RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />}
+              onClick={() => void handleRefreshNow()}
+            >
+              {refreshing ? "刷新中..." : "立即刷新"}
+            </MoteButton>
+          )}
           <MoteButton variant="primary" icon={<Edit3 size={13} />} onClick={onOpenEdit}>
             编辑资料
           </MoteButton>
         </>
       }
     >
-      {account
-        ? plugin?.renderDetailBody
-          ? plugin.renderDetailBody({
-              account,
-              section,
-              privacyMode,
-              nowMs,
-              onCopyText,
-              onOpenExternal,
-            })
-          : plugin?.renderDetailSections
-            ? plugin.renderDetailSections(account)
-            : renderFallbackDetailBody(account, privacyMode)
-        : null}
+      <div
+        className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
+        style={{ scrollbarGutter: "stable" }}
+      >
+        {account && activeTab === "quota" && (
+          <DetailQuotaTab
+            account={account}
+            section={section}
+            privacyMode={privacyMode}
+            nowMs={nowMs}
+            onCopyText={onCopyText}
+            onOpenExternal={onOpenExternal}
+            onJumpToRiskTimeline={() => setActiveTab("risk")}
+          />
+        )}
+        {account && activeTab === "risk" && (
+          <DetailRiskTimelineTab
+            loading={detailQuery.isLoading}
+            summary={detail?.riskSummary}
+            events={detail?.riskTimeline ?? []}
+            nowMs={nowMs}
+            mutating={mutating}
+            onCopyText={onCopyText}
+            onAddManualEvent={handleAddManual}
+            onUpdateNote={handleUpdateNote}
+            onDeleteManualEvent={handleDeleteManual}
+          />
+        )}
+        {account && activeTab === "profile" && (
+          <DetailProfileEnvTab
+            account={account}
+            groupName={groupName}
+            privacyMode={privacyMode}
+            proxyBinding={proxyBinding}
+            proxyProfiles={proxyProfiles}
+            fingerprintId={fingerprintId}
+            fingerprintProfiles={fingerprintProfiles}
+            onCopyText={onCopyText}
+            onOpenEdit={onOpenEdit}
+          />
+        )}
+        {account && activeTab === "local" && (
+          <DetailLocalActivityTab
+            loading={detailQuery.isLoading}
+            activity={detail?.localActivity}
+          />
+        )}
+      </div>
     </MoteDialogFrame>
   );
 };

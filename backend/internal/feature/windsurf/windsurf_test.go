@@ -2,17 +2,21 @@ package windsurf
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"mote/backend/internal/ai/hostenv"
 	airuntime "mote/backend/internal/ai/runtime"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/core/platform"
 )
 
 func newTestRuntime(t *testing.T, srvURL string) (*Plugin, *airuntime.Runtime) {
@@ -237,5 +241,111 @@ func TestWindsurfAuthRetryErrorsAndQuotaMonthlyPrecedence(t *testing.T) {
 	}, time.Now().UnixMilli())
 	if !qExh.HasUsage || qExh.RemainingPercent != 0 || qExh.PromptCredits.Remaining != 0 {
 		t.Fatalf("expected exhausted 0%% quota, got %+v", qExh)
+	}
+}
+
+func TestWindsurfSwitchWritesFullCockpitAuthSchema(t *testing.T) {
+	plug, rt := newTestRuntime(t, "http://127.0.0.1:1")
+	root := plug.activeDataRoot()
+	dbPath := hostenv.VSCodeStateDBPath(root)
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 预置旧账号动态键和已有 installationId，验证切号时清理旧键并保留机器 installationId。
+	if err := hostenv.WriteVSCodeItems(dbPath, map[string]string{
+		"windsurf_auth-old@example.com":        "[]",
+		"windsurf_auth-old@example.com-usages": `[{"extensionName":"Old"}]`,
+		windsurfExtID:                          `{"codeium.installationId":"keep-install-id-123","customFlag":true}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if platform.SupportsDPAPI() {
+		rawKey := []byte("0123456789abcdef0123456789abcdef")
+		dpapiBlob, err := platform.DPAPIProtect(rawKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lsRaw, _ := json.Marshal(map[string]any{
+			"os_crypt": map[string]any{"encrypted_key": base64.StdEncoding.EncodeToString(append([]byte("DPAPI"), dpapiBlob...))},
+		})
+		if err = os.WriteFile(filepath.Join(root, "Local State"), lsRaw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	acc, _, err := rt.Repo.UpsertAccount(context.Background(), spi.UpsertAccountCmd{
+		ID: "ws_devin_1", Platform: PlatformID, Identity: "alice@windsurf.dev", DisplayName: "Alice",
+		Payload: hostenv.MustMarshalJSON(Payload{
+			Email: "alice@windsurf.dev", Name: "Alice", TokenType: "devin-session",
+			APIServerURL: "https://server.codeium.com", DevinAcctID: "acct-99", DevinOrgID: "org-88",
+		}),
+		CredentialsSealed: plug.sealCredentials(Credentials{
+			APIKey:               "devin-session-token$ide_abc",
+			DevinSessionToken:    "devin-session-token$ide_abc",
+			DevinUserStatusProto: "CgR0ZXN0",
+			AuthStatusRaw:        map[string]any{"planName": "Pro", "userId": "devin-uid-7"},
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = plug.SwitchAccount(context.Background(), acc, spi.SwitchOptions{}); err != nil {
+		t.Fatalf("SwitchAccount failed: %v", err)
+	}
+
+	rawAuth, ok, err := hostenv.ReadVSCodeItem(dbPath, windsurfAuthStatusKey)
+	if err != nil || !ok {
+		t.Fatalf("missing windsurfAuthStatus: ok=%v err=%v", ok, err)
+	}
+	var authObj map[string]any
+	if err := json.Unmarshal([]byte(rawAuth), &authObj); err != nil {
+		t.Fatal(err)
+	}
+	if authObj["status"] != "SignedIn" || authObj["authMethod"] != "auth1" || authObj["sessionToken"] != "devin-session-token$ide_abc" {
+		t.Fatalf("missing required SignedIn/auth1 fields: %+v", authObj)
+	}
+	if authObj["accountId"] != "acct-99" || authObj["primaryOrgId"] != "org-88" || authObj["planName"] != "Pro" {
+		t.Fatalf("unexpected accountId/primaryOrgId/preserved fields: %+v", authObj)
+	}
+	if _, leaked := authObj["devinAccountId"]; leaked {
+		t.Fatalf("stale devinAccountId key should not be written")
+	}
+	userObj, _ := authObj["user"].(map[string]any)
+	if userObj == nil || userObj["name"] != "Alice" || userObj["email"] != "alice@windsurf.dev" {
+		t.Fatalf("missing nested user object: %+v", authObj["user"])
+	}
+
+	rawExt, ok, _ := hostenv.ReadVSCodeItem(dbPath, windsurfExtID)
+	var extObj map[string]any
+	_ = json.Unmarshal([]byte(rawExt), &extObj)
+	if !ok || extObj["codeium.installationId"] != "keep-install-id-123" || extObj["windsurf.pendingApiKeyMigration"] != "devin-session-token$ide_abc" {
+		t.Fatalf("unexpected codeium.windsurf state: ok=%v %+v", ok, extObj)
+	}
+
+	rawOnb, ok, _ := hostenv.ReadVSCodeItem(dbPath, windsurfOnboardingKey)
+	var onbObj map[string]any
+	_ = json.Unmarshal([]byte(rawOnb), &onbObj)
+	if !ok || onbObj["completed"] != true {
+		t.Fatalf("missing windsurfOnboarding completed=true: ok=%v %+v", ok, onbObj)
+	}
+
+	if _, oldExists, _ := hostenv.ReadVSCodeItem(dbPath, "windsurf_auth-old@example.com"); oldExists {
+		t.Fatalf("expected stale windsurf_auth-old@example.com cleaned up")
+	}
+	if _, newExists, _ := hostenv.ReadVSCodeItem(dbPath, "windsurf_auth-alice@windsurf.dev-usages"); !newExists {
+		t.Fatalf("expected windsurf_auth-alice@windsurf.dev-usages written")
+	}
+
+	if platform.SupportsDPAPI() {
+		decDevinSess, ok, err := hostenv.ReadVSCodeSecretStorageForApp(root, windsurfSafeStorageApps, devinAuthExtID, windsurfSecretKey)
+		if err != nil || !ok || decDevinSess == "" {
+			t.Fatalf("expected Devin SecretStorage session written: ok=%v err=%v", ok, err)
+		}
+		decAPI, ok, err := hostenv.ReadVSCodeSecretStorageForApp(root, windsurfSafeStorageApps, windsurfExtID, windsurfAPIServerSecretKey)
+		if err != nil || !ok || decAPI != "https://server.codeium.com" {
+			t.Fatalf("expected apiServerUrl secret written: got=%q ok=%v err=%v", decAPI, ok, err)
+		}
 	}
 }

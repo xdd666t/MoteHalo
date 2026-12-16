@@ -4,6 +4,7 @@ import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
 import { useAIStore, type PlatformMoreMenuRenderContext, type PlatformPopoverLeadingContext } from "@mote/ai-sdk";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 import { CodexRevProxyConsoleModal } from "./CodexRevProxyConsoleModal";
+import { CodexRevProxyInstallModal } from "./CodexRevProxyInstallModal";
 import { CodexRevProxyRiskModal } from "./CodexRevProxyRiskModal";
 import {
   dispatchOpenCodexRevProxyConsole,
@@ -14,21 +15,24 @@ import { useCodexRevProxy } from "./useCodexRevProxy";
 
 export const CodexRevProxyHost: React.FC = () => {
   const privacyMode = useAIStore((s) => s.overview?.globalSettings?.privacyMode ?? false);
-  // @ephemeral-state: 控制台弹窗与风险确认弹窗的当前开合状态
+  // @ephemeral-state: 控制台弹窗、引擎安装确认弹窗与风险确认弹窗的当前开合状态
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [installPending, setInstallPending] = useState<{ readonly launchCodex: boolean } | null>(null);
   const [riskPending, setRiskPending] = useState<{ readonly launchCodex: boolean } | null>(null);
 
-  const controller = useCodexRevProxy({ pollActive: consoleOpen });
+  const controller = useCodexRevProxy({ pollActive: consoleOpen || Boolean(installPending) });
 
-  const handleRequestStart = (launchCodex: boolean) => {
-    const snap = controller.snapshot;
-    if (snap && !snap.engine.installed) {
-      controller.setModalTab("settings");
-      setConsoleOpen(true);
-      showMoteToast("请先下载或指定本机 CLIProxyAPI 引擎后再开启反代");
+  const handleRequestStart = async (launchCodex: boolean) => {
+    const snap = controller.snapshot ?? (await controller.refresh());
+    if (!snap) {
+      showMoteToast("正在读取反代状态，请稍后再试");
       return;
     }
-    if (snap && snap.poolQuota.healthyCount === 0) {
+    if (!snap.engine.installed) {
+      setInstallPending({ launchCodex });
+      return;
+    }
+    if (snap.poolQuota.healthyCount === 0) {
       controller.setModalTab("pool");
       setConsoleOpen(true);
       showMoteToast("请先在「白名单号池」勾选至少 1 个健康 Codex OAuth 账号");
@@ -46,13 +50,35 @@ export const CodexRevProxyHost: React.FC = () => {
       void controller.refresh();
     });
     const unsubRisk = subscribeRequestCodexRevProxyStart((detail) => {
-      handleRequestStart(detail.launchCodex);
+      void handleRequestStart(detail.launchCodex);
     });
     return () => {
       unsubOpen();
       unsubRisk();
     };
   });
+
+  const handleConfirmInstall = async () => {
+    if (!installPending) return;
+    const launch = installPending.launchCodex;
+    const info = await controller.downloadEngine();
+    if (!info?.installed) return;
+    const nextSnap = await controller.refresh();
+    setInstallPending(null);
+    if (nextSnap && nextSnap.poolQuota.healthyCount === 0) {
+      controller.setModalTab("pool");
+      setConsoleOpen(true);
+      showMoteToast("引擎已安装完成，请先在「白名单号池」勾选至少 1 个健康账号后再启动");
+      return;
+    }
+    setRiskPending({ launchCodex: launch });
+  };
+
+  const handleManualEngineConfig = () => {
+    setInstallPending(null);
+    controller.setModalTab("settings");
+    setConsoleOpen(true);
+  };
 
   const handleConfirmRisk = async () => {
     if (!riskPending) return;
@@ -70,7 +96,15 @@ export const CodexRevProxyHost: React.FC = () => {
         privacyMode={privacyMode}
         controller={controller}
         onClose={() => setConsoleOpen(false)}
-        onRequestStart={handleRequestStart}
+        onRequestStart={(launch) => void handleRequestStart(launch)}
+      />
+      <CodexRevProxyInstallModal
+        open={Boolean(installPending)}
+        engine={controller.snapshot?.engine ?? null}
+        busy={controller.busyAction === "downloadEngine"}
+        onCancel={() => setInstallPending(null)}
+        onConfirm={() => void handleConfirmInstall()}
+        onManualConfig={handleManualEngineConfig}
       />
       <CodexRevProxyRiskModal
         open={Boolean(riskPending)}

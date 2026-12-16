@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { LiveQuotaWindowMeta } from "./usage";
+import type { AccountUsageSummary, LiveQuotaWindowMeta } from "./usage";
 import type {
   AutoSwitchRuntimeView,
   DeviceFingerprintProfile,
@@ -8,6 +8,7 @@ import type {
   ProxyBindingConfig,
   ProxyProfileView,
   TaskResumeResult,
+  WakeupHistoryEntry,
   WakeupTask,
 } from "./infra";
 
@@ -417,4 +418,68 @@ export interface UnifiedTableRow {
   readonly canCheckin?: boolean;
   readonly checkedInToday?: boolean;
   readonly extraAction?: CompactAccountItem["extraAction"];
+}
+
+export type AccountDetailTab = "quota" | "risk" | "profile" | "local";
+
+export type AccountRiskEventKind =
+  | "risk_triggered"
+  | "banned"
+  | "reauth_required"
+  | "recovered"
+  | "manual_note";
+
+export type AccountRiskEventSource = "auto" | "manual" | "baseline";
+
+export interface AccountRiskEvent {
+  readonly id: string;
+  readonly platform: string;
+  readonly accountId: string;
+  readonly kind: AccountRiskEventKind | string;
+  readonly reasonCode?: string;
+  readonly summary: string;
+  readonly rawDetail?: string;
+  readonly source: AccountRiskEventSource | string;
+  readonly note?: string;
+  readonly occurredAt: number;
+  readonly lastObservedAt?: number;
+  readonly resolvedAt?: number;
+  readonly durationMs?: number;
+  readonly updatedAt?: number;
+}
+
+export interface AccountRiskSummary {
+  readonly currentlyAtRisk: boolean;
+  readonly currentKind?: string;
+  readonly currentReasonCode?: string;
+  readonly currentSummary?: string;
+  readonly currentSinceAt?: number;
+  readonly currentDurationMs?: number;
+  readonly totalRiskCount: number;
+  readonly recoveredCount: number;
+  readonly lastRiskAt?: number;
+  readonly lastRecoveredAt?: number;
+}
+
+export interface AccountCheckinItem {
+  readonly id: string;
+  readonly trigger?: string;
+  readonly status: "ok" | "already" | "skipped" | "failed" | string;
+  readonly message?: string;
+  readonly createdAt: number;
+}
+
+export interface AccountLocalActivity {
+  readonly switchHistory: readonly SwitchHistoryEntry[];
+  readonly wakeupHistory: readonly WakeupHistoryEntry[];
+  readonly checkinLogs: readonly AccountCheckinItem[];
+  readonly usageSummary?: AccountUsageSummary;
+}
+
+export interface AccountDetailView {
+  readonly platform: string;
+  readonly accountId: string;
+  readonly riskSummary: AccountRiskSummary;
+  readonly riskTimeline: readonly AccountRiskEvent[];
+  readonly localActivity: AccountLocalActivity;
 }

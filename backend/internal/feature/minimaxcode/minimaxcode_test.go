@@ -292,3 +292,59 @@ func TestMiniMaxCheckinRejectsInvalidStatusAndRefreshesExpiringToken(t *testing.
 		t.Fatalf("expected proactive token refresh before claim, refreshed=%v st=%+v err=%v", tokenRefreshed.Load(), st, err)
 	}
 }
+
+func TestMiniMaxCodeSwitchPreservesRotatedSingleUseRefreshToken(t *testing.T) {
+	rt, plug, _ := setupMinimaxTest(t)
+	ctx := context.Background()
+
+	accA, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "mm_acc_a", Platform: PlatformID, PartitionKey: PartitionCN, Identity: "a@minimax.test",
+		CredentialsSealed: plug.sealCredentials(Credentials{AccessToken: "mm-at-a1", RefreshToken: "mm-rt-a1"}),
+		Payload:           json.RawMessage(`{"region":"cn","buildEnv":"prod","expiresAt":1000}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	accB, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "mm_acc_b", Platform: PlatformID, PartitionKey: PartitionCN, Identity: "b@minimax.test",
+		CredentialsSealed: plug.sealCredentials(Credentials{AccessToken: "mm-at-b1", RefreshToken: "mm-rt-b1"}),
+		Payload:           json.RawMessage(`{"region":"cn","buildEnv":"prod","expiresAt":2000}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. 切到账号 A，落盘初始令牌
+	if _, err := plug.SwitchAccount(ctx, accA, spi.SwitchOptions{}); err != nil {
+		t.Fatalf("SwitchAccount A failed: %v", err)
+	}
+	// 2. 模拟运行中的 MiniMax Code 轮换了单次 refreshToken（保持 accessToken 或 AuthFile 关联）
+	authPath, err := writeAuthToDataDir(plug.defaultDataDir(), Payload{Region: PartitionCN, BuildEnv: "prod", ExpiresAt: 9000}, Credentials{
+		AccessToken: "mm-at-a1", RefreshToken: "mm-rt-a2-rotated",
+	})
+	if err != nil {
+		t.Fatalf("simulate rotation failed: %v", err)
+	}
+
+	// 3. 切到账号 B：覆写磁盘前必须把账号 A 轮换后的 mm-rt-a2-rotated 回收到账号库
+	if _, err := plug.SwitchAccount(ctx, accB, spi.SwitchOptions{}); err != nil {
+		t.Fatalf("SwitchAccount B failed: %v", err)
+	}
+	latestA, ok, err := rt.Repo.GetAccount(ctx, PlatformID, accA.ID)
+	if err != nil || !ok {
+		t.Fatalf("GetAccount A failed: ok=%v err=%v", ok, err)
+	}
+	credsA := plug.openCredentials(latestA)
+	if credsA.RefreshToken != "mm-rt-a2-rotated" {
+		t.Fatalf("expected rotated refreshToken preserved before switch to B, got %q", credsA.RefreshToken)
+	}
+
+	// 4. 切回账号 A（即便传入旧 accA 结构体，也应从库读取最新轮换令牌落盘）
+	if _, err := plug.SwitchAccount(ctx, accA, spi.SwitchOptions{}); err != nil {
+		t.Fatalf("SwitchAccount back to A failed: %v", err)
+	}
+	rec, ok := readAuthFileRecord(authPath)
+	if !ok || rec.RefreshToken != "mm-rt-a2-rotated" {
+		t.Fatalf("expected rotated refreshToken written on switch-back, got ok=%v rec=%+v", ok, rec)
+	}
+}
