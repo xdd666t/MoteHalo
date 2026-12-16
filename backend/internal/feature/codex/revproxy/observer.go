@@ -1,0 +1,452 @@
+package revproxy
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"mote/backend/internal/core/logging"
+)
+
+const (
+	maxInspectReqBodyBytes  = 64 * 1024
+	maxInspectRespBufBytes  = 256 * 1024
+	maxSSELineExtractBytes  = 128 * 1024
+	observerReadHeaderGrace = 30 * time.Second
+)
+
+type observerServer struct {
+	mu       sync.Mutex
+	server   *http.Server
+	listener net.Listener
+	port     int
+	target   *url.URL
+	apiKey   string
+	onRecord func(rec RequestLogRecord)
+	estCost  func(model string, inTok, cachedTok, outTok int64) float64
+}
+
+func startObserverServer(
+	port int,
+	upstreamURL string,
+	apiKey string,
+	estCost func(model string, inTok, cachedTok, outTok int64) float64,
+	onRecord func(rec RequestLogRecord),
+) (*observerServer, error) {
+	parsed, err := url.Parse(upstreamURL)
+	if err != nil {
+		return nil, err
+	}
+	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("监听本地反代端口 %s 失败: %w", addr, err)
+	}
+	obs := &observerServer{
+		listener: ln,
+		port:     ln.Addr().(*net.TCPAddr).Port,
+		target:   parsed,
+		apiKey:   apiKey,
+		onRecord: onRecord,
+		estCost:  estCost,
+	}
+	rp := &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.SetURL(parsed)
+			pr.Out.Host = parsed.Host
+		},
+		FlushInterval: -1,
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, pErr error) {
+			if errors.Is(pErr, context.Canceled) || r.Context().Err() != nil {
+				w.WriteHeader(499)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"error":{"message":"local CLIProxyAPI upstream unavailable","type":"proxy_error"}}`))
+		},
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		obs.handleRequest(rp, w, r)
+	})
+	srv := &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: observerReadHeaderGrace,
+	}
+	obs.server = srv
+	go func() {
+		_ = srv.Serve(ln)
+	}()
+	return obs, nil
+}
+
+func (o *observerServer) Port() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.port
+}
+
+func (o *observerServer) SetAPIKey(key string) {
+	o.mu.Lock()
+	o.apiKey = key
+	o.mu.Unlock()
+}
+
+func (o *observerServer) Close(ctx context.Context) error {
+	o.mu.Lock()
+	srv := o.server
+	o.server = nil
+	o.mu.Unlock()
+	if srv == nil {
+		return nil
+	}
+	return srv.Shutdown(ctx)
+}
+
+func (o *observerServer) authorize(r *http.Request) bool {
+	o.mu.Lock()
+	expected := o.apiKey
+	o.mu.Unlock()
+	if expected == "" {
+		return true
+	}
+	if r.URL.Path == "/health" || r.URL.Path == "/healthz" {
+		return true
+	}
+	token := strings.TrimSpace(r.Header.Get("Authorization"))
+	if strings.HasPrefix(strings.ToLower(token), "bearer ") {
+		token = strings.TrimSpace(token[7:])
+	} else if xk := strings.TrimSpace(r.Header.Get("X-API-Key")); xk != "" {
+		token = xk
+	}
+	if token == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1
+}
+
+func (o *observerServer) handleRequest(rp *httputil.ReverseProxy, w http.ResponseWriter, r *http.Request) {
+	if !o.authorize(r) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":{"message":"invalid local proxy api key","type":"authentication_error"}}`))
+		return
+	}
+	if r.URL.Path == "/health" || r.URL.Path == "/healthz" {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+		return
+	}
+
+	reqModel, isStream := peekRequestMeta(r)
+	isTracked := isTrackedAPIPath(r.URL.Path)
+	start := time.Now()
+	rw := &inspectResponseWriter{
+		ResponseWriter: w,
+		statusCode:     http.StatusOK,
+		capture:        isTracked,
+	}
+	rp.ServeHTTP(rw, r)
+
+	if !isTracked || o.onRecord == nil {
+		return
+	}
+	rec := buildRequestLogRecord(r, rw, reqModel, isStream, time.Since(start), o.estCost)
+	o.onRecord(rec)
+}
+
+func isTrackedAPIPath(p string) bool {
+	low := strings.ToLower(strings.TrimSpace(p))
+	return strings.HasPrefix(low, "/v1/responses") ||
+		strings.HasPrefix(low, "/v1/chat/completions") ||
+		strings.HasPrefix(low, "/v1/completions") ||
+		strings.HasPrefix(low, "/v1/messages") ||
+		strings.HasPrefix(low, "/responses")
+}
+
+func peekRequestMeta(r *http.Request) (model string, stream bool) {
+	if r.Body == nil || r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return "", false
+	}
+	prefix, err := io.ReadAll(io.LimitReader(r.Body, maxInspectReqBodyBytes))
+	if err != nil {
+		return "", false
+	}
+	origBody := r.Body
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{
+		Reader: io.MultiReader(bytes.NewReader(prefix), origBody),
+		Closer: origBody,
+	}
+	var meta struct {
+		Model  string `json:"model"`
+		Stream bool   `json:"stream"`
+	}
+	if json.Unmarshal(prefix, &meta) == nil {
+		return strings.TrimSpace(meta.Model), meta.Stream
+	}
+	// 大体量请求被截断在 64KB 时，降级提取开头的 "model" 字段
+	if idx := bytes.Index(prefix, []byte(`"model"`)); idx >= 0 {
+		sub := string(prefix[idx:])
+		if colon := strings.IndexByte(sub, ':'); colon >= 0 {
+			rest := strings.TrimSpace(sub[colon+1:])
+			if len(rest) > 1 && rest[0] == '"' {
+				if end := strings.IndexByte(rest[1:], '"'); end > 0 && end < 120 {
+					model = strings.TrimSpace(rest[1 : 1+end])
+				}
+			}
+		}
+	}
+	stream = bytes.Contains(prefix, []byte(`"stream":true`)) || bytes.Contains(prefix, []byte(`"stream": true`))
+	return model, stream
+}
+
+type inspectResponseWriter struct {
+	http.ResponseWriter
+	statusCode  int
+	wroteHeader bool
+	capture     bool
+	isSSE       bool
+	bodyBuf     bytes.Buffer
+	sseCarry    string
+	usage       extractedUsage
+	errText     string
+	respModel   string
+}
+
+type extractedUsage struct {
+	inputTokens  int64
+	outputTokens int64
+	cachedTokens int64
+	totalTokens  int64
+	accountHint  string
+}
+
+func (w *inspectResponseWriter) WriteHeader(code int) {
+	if !w.wroteHeader {
+		w.statusCode = code
+		w.wroteHeader = true
+		ct := strings.ToLower(w.Header().Get("Content-Type"))
+		w.isSSE = strings.Contains(ct, "text/event-stream")
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *inspectResponseWriter) Write(p []byte) (int, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	if w.capture && len(p) > 0 {
+		if w.isSSE {
+			w.sniffSSEChunk(p)
+		} else if w.bodyBuf.Len() < maxInspectRespBufBytes {
+			rem := maxInspectRespBufBytes - w.bodyBuf.Len()
+			if len(p) > rem {
+				w.bodyBuf.Write(p[:rem])
+			} else {
+				w.bodyBuf.Write(p)
+			}
+		}
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *inspectResponseWriter) Flush() {
+	if fl, ok := w.ResponseWriter.(http.Flusher); ok {
+		fl.Flush()
+	}
+}
+
+func (w *inspectResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hj, ok := w.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, errors.New("underlying ResponseWriter does not implement http.Hijacker")
+	}
+	return hj.Hijack()
+}
+
+func (w *inspectResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *inspectResponseWriter) sniffSSEChunk(p []byte) {
+	text := w.sseCarry + string(p)
+	lines := strings.Split(text, "\n")
+	if len(lines) == 0 {
+		return
+	}
+	w.sseCarry = lines[len(lines)-1]
+	if len(w.sseCarry) > maxSSELineExtractBytes {
+		w.sseCarry = ""
+	}
+	for _, line := range lines[:len(lines)-1] {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(trimmed, "data:"))
+		if payload == "" || payload == "[DONE]" {
+			continue
+		}
+		extractUsageFromJSON([]byte(payload), &w.usage, &w.respModel, &w.errText)
+	}
+}
+
+func extractUsageFromJSON(raw []byte, out *extractedUsage, modelOut, errOut *string) {
+	if len(raw) == 0 || raw[0] != '{' {
+		return
+	}
+	var root map[string]any
+	if json.Unmarshal(raw, &root) != nil {
+		return
+	}
+	if m, ok := root["model"].(string); ok && strings.TrimSpace(m) != "" {
+		*modelOut = strings.TrimSpace(m)
+	}
+	if respObj, ok := root["response"].(map[string]any); ok {
+		if m, okM := respObj["model"].(string); okM && strings.TrimSpace(m) != "" {
+			*modelOut = strings.TrimSpace(m)
+		}
+		if uObj, okU := respObj["usage"].(map[string]any); okU {
+			applyUsageMap(uObj, out)
+		}
+	}
+	if uObj, ok := root["usage"].(map[string]any); ok {
+		applyUsageMap(uObj, out)
+	}
+	if errObj, ok := root["error"].(map[string]any); ok {
+		if msg, okM := errObj["message"].(string); okM && strings.TrimSpace(msg) != "" {
+			*errOut = strings.TrimSpace(msg)
+		}
+	}
+}
+
+func applyUsageMap(u map[string]any, out *extractedUsage) {
+	if v := jsonInt64(u["input_tokens"]); v > 0 {
+		out.inputTokens = v
+	} else if v := jsonInt64(u["prompt_tokens"]); v > 0 {
+		out.inputTokens = v
+	}
+	if v := jsonInt64(u["output_tokens"]); v > 0 {
+		out.outputTokens = v
+	} else if v := jsonInt64(u["completion_tokens"]); v > 0 {
+		out.outputTokens = v
+	}
+	if det, ok := u["input_tokens_details"].(map[string]any); ok {
+		if c := jsonInt64(det["cached_tokens"]); c > 0 {
+			out.cachedTokens = c
+		}
+	}
+	if det, ok := u["prompt_tokens_details"].(map[string]any); ok {
+		if c := jsonInt64(det["cached_tokens"]); c > 0 {
+			out.cachedTokens = c
+		}
+	}
+	if v := jsonInt64(u["total_tokens"]); v > 0 {
+		out.totalTokens = v
+	}
+	if out.totalTokens == 0 && (out.inputTokens > 0 || out.outputTokens > 0) {
+		out.totalTokens = out.inputTokens + out.outputTokens
+	}
+}
+
+func jsonInt64(v any) int64 {
+	switch n := v.(type) {
+	case float64:
+		return int64(n)
+	case int64:
+		return n
+	case int:
+		return int64(n)
+	default:
+		return 0
+	}
+}
+
+func buildRequestLogRecord(
+	r *http.Request,
+	rw *inspectResponseWriter,
+	reqModel string,
+	isStream bool,
+	elapsed time.Duration,
+	estCost func(model string, inTok, cachedTok, outTok int64) float64,
+) RequestLogRecord {
+	if !rw.isSSE && rw.bodyBuf.Len() > 0 {
+		extractUsageFromJSON(rw.bodyBuf.Bytes(), &rw.usage, &rw.respModel, &rw.errText)
+	}
+	if rw.isSSE && strings.HasPrefix(strings.TrimSpace(rw.sseCarry), "data:") {
+		payload := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rw.sseCarry), "data:"))
+		extractUsageFromJSON([]byte(payload), &rw.usage, &rw.respModel, &rw.errText)
+	}
+
+	model := strings.TrimSpace(rw.respModel)
+	if model == "" {
+		model = strings.TrimSpace(reqModel)
+	}
+	if model == "" {
+		model = "codex"
+	}
+
+	status := rw.statusCode
+	outcome := classifyOutcome(status, r.Context().Err() != nil)
+	errMsg := logging.RedactSecrets(strings.TrimSpace(rw.errText))
+	if len(errMsg) > 240 {
+		errMsg = errMsg[:240] + "..."
+	}
+	cost := 0.0
+	if estCost != nil && rw.usage.totalTokens > 0 {
+		cost = estCost(model, rw.usage.inputTokens, rw.usage.cachedTokens, rw.usage.outputTokens)
+	}
+	acctHint := strings.TrimSpace(rw.Header().Get("X-CLIProxy-Auth"))
+	if acctHint == "" {
+		acctHint = strings.TrimSpace(rw.Header().Get("X-Upstream-Account"))
+	}
+	return RequestLogRecord{
+		TimestampMs:      time.Now().UnixMilli(),
+		Method:           r.Method,
+		Path:             r.URL.Path,
+		Model:            model,
+		AccountLabel:     acctHint,
+		StatusCode:       status,
+		Outcome:          outcome,
+		LatencyMs:        elapsed.Milliseconds(),
+		InputTokens:      rw.usage.inputTokens,
+		OutputTokens:     rw.usage.outputTokens,
+		CachedTokens:     rw.usage.cachedTokens,
+		TotalTokens:      rw.usage.totalTokens,
+		EstimatedCostUSD: cost,
+		Stream:           isStream || rw.isSSE,
+		ErrorMessage:     errMsg,
+	}
+}
+
+func classifyOutcome(status int, ctxCanceled bool) string {
+	if ctxCanceled || status == 499 {
+		return "canceled"
+	}
+	if status >= 200 && status < 300 {
+		return "ok"
+	}
+	if status == http.StatusTooManyRequests {
+		return "rate_limit"
+	}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return "auth_error"
+	}
+	return "error"
+}

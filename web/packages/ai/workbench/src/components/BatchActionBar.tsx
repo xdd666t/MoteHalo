@@ -1,5 +1,14 @@
 import React, { useState } from "react";
-import { CheckSquare, Download, FolderKanban, RefreshCw, Tag, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckSquare,
+  Download,
+  FolderKanban,
+  RefreshCw,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { AccountGroup } from "@mote/ai-sdk";
 import { MoteButton } from "@mote/core-design-system";
 import { TagSelector } from "./TagSelector";
@@ -7,11 +16,13 @@ import { TagSelector } from "./TagSelector";
 export interface BatchActionBarProps {
   readonly selectedCount: number;
   readonly totalVisibleCount: number;
+  readonly invalidVisibleCount?: number;
   readonly singlePlatform: string | null;
   readonly groups: readonly AccountGroup[];
   readonly availableTags?: readonly string[];
   readonly busy: boolean;
   readonly onSelectAllVisible: () => void;
+  readonly onSelectInvalidVisible?: () => void;
   readonly onInvertSelection?: () => void;
   readonly onClearSelection: () => void;
   readonly onBatchRefresh: () => void;
@@ -26,11 +37,13 @@ export interface BatchActionBarProps {
 export const BatchActionBar: React.FC<BatchActionBarProps> = ({
   selectedCount,
   totalVisibleCount,
+  invalidVisibleCount = 0,
   singlePlatform,
   groups,
   availableTags = [],
   busy,
   onSelectAllVisible,
+  onSelectInvalidVisible,
   onInvertSelection,
   onClearSelection,
   onBatchRefresh,
@@ -109,6 +122,28 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           {singlePlatform ? (
             <>
+              {onSelectInvalidVisible && (
+                <MoteButton
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy || invalidVisibleCount === 0}
+                  data-testid="batch-select-invalid"
+                  title={
+                    invalidVisibleCount > 0
+                      ? `仅选中当前筛选下的 ${invalidVisibleCount} 个失效/报错账号`
+                      : "当前筛选下暂无失效/报错账号"
+                  }
+                  icon={
+                    <AlertTriangle
+                      size={12}
+                      style={invalidVisibleCount > 0 ? { color: "var(--mote-danger)" } : undefined}
+                    />
+                  }
+                  onClick={onSelectInvalidVisible}
+                >
+                  选中失效{invalidVisibleCount > 0 ? ` (${invalidVisibleCount})` : ""}
+                </MoteButton>
+              )}
               <MoteButton size="sm" variant="secondary" disabled={busy} icon={<RefreshCw size={12} />} onClick={onBatchRefresh}>
                 批量刷新
               </MoteButton>

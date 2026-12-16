@@ -198,6 +198,9 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if err := proto.ValidateSwitchPreconditions(acc, pl); err != nil {
 		return spi.SwitchResult{}, err
 	}
+	if p.revProxy != nil && (p.revProxy.IsActiveMode() || p.revProxy.IsRunning()) {
+		p.revProxy.OnSwitchToNormalAccount(ctx, acc.ID)
+	}
 	p.syncActiveLocalBeforeSwitch(ctx)
 	if latest, found, _ := p.svc.Store.GetAccount(ctx, acc.ID); found {
 		acc = latest

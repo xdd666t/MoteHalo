@@ -1,0 +1,213 @@
+package revproxy
+
+import (
+	"context"
+
+	"mote/backend/internal/ai/spi"
+	"mote/backend/internal/feature/codex/proto"
+)
+
+const (
+	VirtualActiveID    = "__codex_revproxy__"
+	ProviderID         = "mote_codex_proxy"
+	ProviderName       = "Mote Codex Reverse Proxy"
+	DefaultPort        = 8317
+	MaxLogRecords      = 1000
+	StrategyFillFirst  = "fill-first"
+	StrategyRoundRobin = "round-robin"
+	DefaultReleaseRepo = "router-for-me/CLIProxyAPI"
+	TraceModalTabKey   = "codex.revproxy_modal_tab"
+	TraceCardHiddenKey = "codex.revproxy_card_hidden"
+)
+
+// Config 是持久化在本地加密存储中的 Codex 反代网关配置。
+type Config struct {
+	Port                int      `json:"port"`
+	RoutingStrategy     string   `json:"routingStrategy"`
+	WhitelistAccountIDs []string `json:"whitelistAccountIds"`
+	AutoRestartCodex    bool     `json:"autoRestartCodex"`
+	SyncWSL             bool     `json:"syncWsl"`
+	CustomBinaryPath    string   `json:"customBinaryPath,omitempty"`
+	ActiveMode          bool     `json:"activeMode"`
+	APIKeySealed        string   `json:"apiKeySealed,omitempty"`
+	MgmtKeySealed       string   `json:"mgmtKeySealed,omitempty"`
+	LastNormalAccountID string   `json:"lastNormalAccountId,omitempty"`
+}
+
+// PublicConfig 是下发给前端的脱敏配置视图（严禁包含明文密钥）。
+type PublicConfig struct {
+	Port                int      `json:"port"`
+	RoutingStrategy     string   `json:"routingStrategy"`
+	WhitelistAccountIDs []string `json:"whitelistAccountIds"`
+	AutoRestartCodex    bool     `json:"autoRestartCodex"`
+	SyncWSL             bool     `json:"syncWsl"`
+	CustomBinaryPath    string   `json:"customBinaryPath,omitempty"`
+	APIKeyMasked        string   `json:"apiKeyMasked"`
+	BaseURL             string   `json:"baseUrl"`
+}
+
+// EngineInfo 描述 CLIProxyAPI Sidecar 二进制安装与更新状态。
+type EngineInfo struct {
+	Installed       bool   `json:"installed"`
+	BinaryPath      string `json:"binaryPath,omitempty"`
+	Source          string `json:"source"` // managed | custom | missing
+	Version         string `json:"version,omitempty"`
+	LatestVersion   string `json:"latestVersion,omitempty"`
+	UpdateAvailable bool   `json:"updateAvailable"`
+	Downloading     bool   `json:"downloading"`
+	DownloadPercent int    `json:"downloadPercent"`
+	DownloadStage   string `json:"downloadStage,omitempty"`
+	DownloadError   string `json:"downloadError,omitempty"`
+	AssetName       string `json:"assetName,omitempty"`
+	CheckedAt       int64  `json:"checkedAt,omitempty"`
+}
+
+// PoolQuotaSummary 是白名单健康号池的聚合 5h / 7d 配额概览。
+type PoolQuotaSummary struct {
+	TotalCount    int  `json:"totalCount"`
+	HealthyCount  int  `json:"healthyCount"`
+	CooldownCount int  `json:"cooldownCount"`
+	AbnormalCount int  `json:"abnormalCount"`
+	HasHourly     bool `json:"hasHourly"`
+	HourlyAvgPct  int  `json:"hourlyAvgPct"`
+	HasWeekly     bool `json:"hasWeekly"`
+	WeeklyAvgPct  int  `json:"weeklyAvgPct"`
+}
+
+// PoolAccountItem 描述单个 Codex 账号在反代号池中的状态与统计。
+type PoolAccountItem struct {
+	AccountID        string  `json:"accountId"`
+	Email            string  `json:"email"`
+	WorkspaceName    string  `json:"workspaceName,omitempty"`
+	PlanType         string  `json:"planType,omitempty"`
+	GroupID          string  `json:"groupId,omitempty"`
+	Whitelisted      bool    `json:"whitelisted"`
+	Eligible         bool    `json:"eligible"`
+	IneligibleReason string  `json:"ineligibleReason,omitempty"`
+	Health           string  `json:"health"` // healthy | cooldown | abnormal | offline
+	CooldownUntil    int64   `json:"cooldownUntil,omitempty"`
+	StatusDetail     string  `json:"statusDetail,omitempty"`
+	HasHourly        bool    `json:"hasHourly"`
+	HourlyPct        int     `json:"hourlyPct"`
+	HourlyResetAt    int64   `json:"hourlyResetAt,omitempty"`
+	HasWeekly        bool    `json:"hasWeekly"`
+	WeeklyPct        int     `json:"weeklyPct"`
+	WeeklyResetAt    int64   `json:"weeklyResetAt,omitempty"`
+	Requests         int64   `json:"requests"`
+	Errors           int64   `json:"errors"`
+	TotalTokens      int64   `json:"totalTokens"`
+	InputTokens      int64   `json:"inputTokens"`
+	OutputTokens     int64   `json:"outputTokens"`
+	CachedTokens     int64   `json:"cachedTokens"`
+	EstimatedCostUSD float64 `json:"estimatedCostUsd"`
+	LastRequestAt    int64   `json:"lastRequestAt,omitempty"`
+}
+
+// ModelStatItem 汇总单个模型的代理调用消耗与平均延迟。
+type ModelStatItem struct {
+	Model            string  `json:"model"`
+	Requests         int64   `json:"requests"`
+	Errors           int64   `json:"errors"`
+	TotalTokens      int64   `json:"totalTokens"`
+	InputTokens      int64   `json:"inputTokens"`
+	OutputTokens     int64   `json:"outputTokens"`
+	CachedTokens     int64   `json:"cachedTokens"`
+	EstimatedCostUSD float64 `json:"estimatedCostUsd"`
+	AvgLatencyMs     int64   `json:"avgLatencyMs"`
+}
+
+// UsageSummary 汇总反代网关全量与今日真实调用指标。
+type UsageSummary struct {
+	TotalRequests    int64   `json:"totalRequests"`
+	SuccessRequests  int64   `json:"successRequests"`
+	ErrorRequests    int64   `json:"errorRequests"`
+	CanceledRequests int64   `json:"canceledRequests"`
+	SuccessRatePct   float64 `json:"successRatePct"`
+	TotalTokens      int64   `json:"totalTokens"`
+	InputTokens      int64   `json:"inputTokens"`
+	OutputTokens     int64   `json:"outputTokens"`
+	CachedTokens     int64   `json:"cachedTokens"`
+	CacheHitRatePct  float64 `json:"cacheHitRatePct"`
+	EstimatedCostUSD float64 `json:"estimatedCostUsd"`
+	AvgLatencyMs     int64   `json:"avgLatencyMs"`
+	TodayRequests    int64   `json:"todayRequests"`
+	TodayTokens      int64   `json:"todayTokens"`
+	TodayCostUSD     float64 `json:"todayCostUsd"`
+}
+
+// RequestLogRecord 描述单次反代请求的完整追踪记录。
+type RequestLogRecord struct {
+	ID               string  `json:"id"`
+	TimestampMs      int64   `json:"timestampMs"`
+	Method           string  `json:"method"`
+	Path             string  `json:"path"`
+	Model            string  `json:"model"`
+	AccountID        string  `json:"accountId,omitempty"`
+	AccountLabel     string  `json:"accountLabel,omitempty"`
+	StatusCode       int     `json:"statusCode"`
+	Outcome          string  `json:"outcome"` // ok | rate_limit | auth_error | canceled | error
+	LatencyMs        int64   `json:"latencyMs"`
+	InputTokens      int64   `json:"inputTokens"`
+	OutputTokens     int64   `json:"outputTokens"`
+	CachedTokens     int64   `json:"cachedTokens"`
+	TotalTokens      int64   `json:"totalTokens"`
+	EstimatedCostUSD float64 `json:"estimatedCostUsd"`
+	Stream           bool    `json:"stream"`
+	ErrorMessage     string  `json:"errorMessage,omitempty"`
+}
+
+// StatusSnapshot 是反代控制台弹窗与首位卡片的完整强类型快照。
+type StatusSnapshot struct {
+	Running           bool              `json:"running"`
+	ActiveMode        bool              `json:"activeMode"`
+	StartedAtMs       int64             `json:"startedAtMs,omitempty"`
+	UptimeSec         int64             `json:"uptimeSec"`
+	ListenAddr        string            `json:"listenAddr"`
+	BaseURL           string            `json:"baseUrl"`
+	PID               int               `json:"pid,omitempty"`
+	LastError         string            `json:"lastError,omitempty"`
+	Config            PublicConfig      `json:"config"`
+	Engine            EngineInfo        `json:"engine"`
+	PoolQuota         PoolQuotaSummary  `json:"poolQuota"`
+	Stats             UsageSummary      `json:"stats"`
+	PoolAccounts      []PoolAccountItem `json:"poolAccounts"`
+	ModelStats        []ModelStatItem   `json:"modelStats"`
+	RecentProcessLogs []string          `json:"recentProcessLogs"`
+	UpdatedAtMs       int64             `json:"updatedAtMs"`
+}
+
+// LogsPageResult 描述分页/筛选后的反代请求日志列表。
+type LogsPageResult struct {
+	Items   []RequestLogRecord `json:"items"`
+	Total   int                `json:"total"`
+	HasMore bool               `json:"hasMore"`
+}
+
+// UpdateConfigInput 描述前端提交的反代配置变更。
+type UpdateConfigInput struct {
+	Port             *int    `json:"port,omitempty"`
+	RoutingStrategy  *string `json:"routingStrategy,omitempty"`
+	AutoRestartCodex *bool   `json:"autoRestartCodex,omitempty"`
+	SyncWSL          *bool   `json:"syncWsl,omitempty"`
+	CustomBinaryPath *string `json:"customBinaryPath,omitempty"`
+	RegenerateAPIKey bool    `json:"regenerateApiKey,omitempty"`
+}
+
+// Deps 注入 Codex 插件端口，保持 revproxy 子包零反向循环依赖。
+type Deps struct {
+	Svc                     spi.RuntimeServices
+	CodexHomeDir            func() string
+	OpenCredentials         func(spi.StoredAccount) proto.Credentials
+	SealCredentials         func(proto.Credentials) string
+	ApplyProxyConfigToCodex func(ctx context.Context, baseURL, apiKey string, autoRestart, syncWSL bool) error
+	RestoreCodexOfficial    func(ctx context.Context, lastNormalAccountID string, autoRestart, syncWSL bool) error
+	LaunchCodexClient       func(ctx context.Context) error
+	EstimateModelCost       func(model string, inTok, cachedTok, outTok int64) float64
+	ReleaseAPIBaseURL       string // 仅测试覆盖 GitHub API 基址
+}
+
+type mgmtAuthRuntime struct {
+	CooldownUntil int64
+	StatusDetail  string
+	Unavailable   bool
+}

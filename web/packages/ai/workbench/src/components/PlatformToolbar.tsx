@@ -51,6 +51,7 @@ export interface PlatformToolbarProps {
   readonly leftExtra?: React.ReactNode;
   readonly rightExtra?: React.ReactNode;
   readonly afterFilterExtra?: React.ReactNode;
+  readonly moreMenuExtra?: (closeMenu: () => void) => React.ReactNode;
   readonly filterConfig?: ToolbarFilterConfig;
   readonly usageMenuLabel?: string;
   readonly onSearchChange: (q: string) => void;
@@ -85,6 +86,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
   leftExtra,
   rightExtra,
   afterFilterExtra,
+  moreMenuExtra,
   filterConfig,
   usageMenuLabel,
   onSearchChange,
@@ -358,6 +360,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
                   onOpenSwitchHistory();
                 }}
               />
+              {moreMenuExtra ? moreMenuExtra(() => setMenuOpen(false)) : null}
               <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
               <ToolbarMenuItem
                 icon={<Settings2 size={13} />}

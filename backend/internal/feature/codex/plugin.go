@@ -17,6 +17,7 @@ import (
 	"mote/backend/internal/feature/codex/degrade"
 	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/reset"
+	"mote/backend/internal/feature/codex/revproxy"
 	"mote/backend/internal/feature/codex/rollout"
 	"mote/backend/internal/feature/codex/telemetry"
 	"mote/backend/internal/feature/codex/wakeup"
@@ -37,6 +38,7 @@ type Plugin struct {
 	*rollout.TaskResumer
 	embeddedTelemetry
 	embeddedReset
+	revProxy *revproxy.Manager
 
 	oauthDiscoveryMu sync.Mutex
 	discoveredID     string
@@ -66,6 +68,7 @@ var (
 	_ spi.CustomRPCCapable          = (*Plugin)(nil)
 	_ spi.TokenKeepaliveCapable     = (*Plugin)(nil)
 	_ spi.WakeupCapable             = (*Plugin)(nil)
+	_ spi.PluginLifecycleCapable    = (*Plugin)(nil)
 )
 
 func New() *Plugin {
@@ -81,6 +84,7 @@ func New() *Plugin {
 	p.TaskResumer = rollout.NewTaskResumer(p.resumeDeps())
 	p.EngineTelemetryInit()
 	p.ResetEngineInit()
+	p.revProxy = revproxy.NewManager(p.revproxyDeps())
 	return p
 }
 
@@ -98,6 +102,25 @@ func (p *Plugin) ResetEngineInit() {
 
 func (p *Plugin) Telemetry() *telemetry.Engine { return p.telemetryEngine() }
 func (p *Plugin) Reset() *reset.Engine         { return p.resetEngine() }
+func (p *Plugin) RevProxy() *revproxy.Manager {
+	if p.revProxy == nil {
+		p.revProxy = revproxy.NewManager(p.revproxyDeps())
+	}
+	return p.revProxy
+}
+func (p *Plugin) OnRuntimeStart(ctx context.Context) {
+	if p.revProxy != nil {
+		p.revProxy.AutoRestoreOnStart(ctx)
+	}
+}
+func (p *Plugin) OnRuntimeClose() {
+	if p.revProxy != nil {
+		p.revProxy.Close()
+	}
+}
+func (p *Plugin) isLocalProxyConfigActive() bool {
+	return revproxy.IsLocalConfigPointingToProxy(p.revProxy, p.codexHomeDir())
+}
 
 func (p *Plugin) Init(svc spi.RuntimeServices) {
 	p.svc = svc
@@ -124,6 +147,11 @@ func (p *Plugin) Init(svc spi.RuntimeServices) {
 		p.resetSet(reset.NewEngine(p.resetDeps()))
 	} else {
 		p.Reset().UpdateDeps(p.resetDeps())
+	}
+	if p.revProxy == nil {
+		p.revProxy = revproxy.NewManager(p.revproxyDeps())
+	} else {
+		p.revProxy.UpdateDeps(p.revproxyDeps())
 	}
 }
 
@@ -193,6 +221,31 @@ func (p *Plugin) resetDeps() reset.Deps {
 	}
 }
 
+func (p *Plugin) revproxyDeps() revproxy.Deps {
+	return revproxy.Deps{
+		Svc: p.svc, CodexHomeDir: p.codexHomeDir,
+		OpenCredentials: p.openCredentials, SealCredentials: p.sealCredentials,
+		LaunchCodexClient: func(ctx context.Context) error { return p.LaunchClient(ctx, "") },
+		EstimateModelCost: func(model string, inTok, cachedTok, outTok int64) float64 {
+			return revproxy.EstimateCostWithRates(p.PricingRates(), model, inTok, cachedTok, outTok)
+		},
+		ApplyProxyConfigToCodex: func(ctx context.Context, baseURL, apiKey string, autoRestart, syncWSL bool) error {
+			cfg, home := p.loadSettings(ctx), p.codexHomeDir()
+			return revproxy.ApplyProxySwitchOrchestration(ctx, p.svc.Host, home, cfg.WSLConfigDir, baseURL, apiKey, autoRestart, syncWSL,
+				func(sw bool) { c := cfg; c.SyncWSL = sw; p.captureSwitchSnapshot(c, home, p.authJSONPath(), filepath.Join(home, "secrets", "codex_auth.age"), p.configTOMLPath()) },
+				func(c context.Context) error { _, err := p.stopClientBeforeSwitch(c, "", revproxy.ProviderName, spi.SwitchOptions{Trigger: "manual"}, cfg); return err },
+				func(c context.Context) { _, _ = p.restartClientAfterSwitch(c, "", revproxy.ProviderName, 0) })
+		},
+		RestoreCodexOfficial: func(ctx context.Context, lastID string, autoRestart, syncWSL bool) error {
+			return revproxy.RestoreOfficialOrchestration(ctx, p.svc.Store, p.codexHomeDir(), p.loadSettings(ctx).WSLConfigDir, lastID, autoRestart, syncWSL,
+				func(c context.Context, acc spi.StoredAccount, restart bool) error {
+					_, err := p.SwitchAccount(c, acc, spi.SwitchOptions{Platform: PlatformID, AccountID: acc.ID, Trigger: "manual", AutoIdleWriteOnly: !restart})
+					return err
+				})
+		},
+	}
+}
+
 // Contract 声明 Codex 专属自治 RPC（codex.*），由 mote-cli 生成至 web/packages/feature/codex-ui/src/generated/。
 func (p *Plugin) Contract() contract.FeatureContract {
 	schemas := append([]contract.RPCSchemaEntry{
@@ -206,6 +259,7 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		{Method: "codex.wakeupAccounts", ReqTS: "{ accountIds: string[]; engine?: \"cli\" | \"api\"; prompt?: string; model?: string; reasoningEffort?: string; refreshAfter?: boolean }", RespTS: "{ total: number; successCount: number; failureCount: number; cancelled?: boolean; engine: \"cli\" | \"api\"; model: string; prompt: string; durationMs: number; records: Array<{ accountId: string; email: string; workspaceName?: string; engine: \"cli\" | \"api\"; success: boolean; httpStatus?: number; model: string; reasoningEffort: string; reply?: string; error?: string; quotaRefreshError?: string; durationMs: number }> }"},
 		{Method: "codex.cancelWakeup", ReqTS: "Record<string, never>", RespTS: "{ cancelled: boolean }"},
 	}, degrade.RPCSchemas()...)
+	schemas = append(schemas, revproxy.RPCSchemas()...)
 
 	return contract.FeatureContract{
 		ID:               PlatformID,
@@ -215,13 +269,13 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		TraceConstPrefix: "CODEX",
 		Trace: &contract.TraceNamespace{
 			Prefix: "codex",
-			Defaults: degrade.MergeTraceDefaults(map[string]string{
+			Defaults: revproxy.MergeTraceDefaults(degrade.MergeTraceDefaults(map[string]string{
 				"codex.wakeup_engine":           WakeupEngineCLI,
 				"codex.wakeup_model":            DefaultWakeupModel,
 				"codex.wakeup_reasoning_effort": DefaultWakeupReasoningEffort,
 				"codex.wakeup_prompt":           "",
 				"codex.wakeup_sort_by":          "hourly",
-			}),
+			})),
 		},
 	}
 }
@@ -262,6 +316,7 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 		return map[string]any{"cancelled": p.CancelWakeup()}, nil
 	})
 	p.Engine.RegisterRPC(reg)
+	p.RevProxy().RegisterRPC(reg)
 }
 
 func (p *Plugin) UpsertAPIKey(ctx context.Context, in APIKeyInput) (spi.StoredAccount, error) {
@@ -400,6 +455,12 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 	}
 
 	matchedID := ""
+	if p.isLocalProxyConfigActive() {
+		st.ActiveAccountID = revproxy.VirtualActiveID
+		st.ActiveLabel = "Codex 反代池"
+		st.DiskMatched = true
+		return st, ""
+	}
 	if raw, err := p.readLocalAuthRaw(); err == nil && len(raw) > 0 {
 		if matched, ok := proto.MatchBestAccount(raw, accs, p.openCredentials); ok {
 			matchedID = matched.ID

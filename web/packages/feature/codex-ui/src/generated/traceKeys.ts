@@ -8,6 +8,8 @@ export const CODEXTraceDefaults = {
   "codex.degrade_model": "gpt-5.6-luna",
   "codex.degrade_reasoning_effort": "medium",
   "codex.degrade_refresh_after": "false",
+  "codex.revproxy_card_hidden": "false",
+  "codex.revproxy_modal_tab": "overview",
   "codex.wakeup_engine": "cli",
   "codex.wakeup_model": "gpt-5.6-luna",
   "codex.wakeup_prompt": "",
@@ -23,6 +25,8 @@ export const CODEXTraceKeys = {
   codexDegradeModel: "codex.degrade_model",
   codexDegradeReasoningEffort: "codex.degrade_reasoning_effort",
   codexDegradeRefreshAfter: "codex.degrade_refresh_after",
+  codexRevproxyCardHidden: "codex.revproxy_card_hidden",
+  codexRevproxyModalTab: "codex.revproxy_modal_tab",
   codexWakeupEngine: "codex.wakeup_engine",
   codexWakeupModel: "codex.wakeup_model",
   codexWakeupPrompt: "codex.wakeup_prompt",
@@ -37,6 +41,8 @@ declare module "@mote/core-persistence" {
     "codex.degrade_model": string;
     "codex.degrade_reasoning_effort": string;
     "codex.degrade_refresh_after": string;
+    "codex.revproxy_card_hidden": string;
+    "codex.revproxy_modal_tab": string;
     "codex.wakeup_engine": string;
     "codex.wakeup_model": string;
     "codex.wakeup_prompt": string;

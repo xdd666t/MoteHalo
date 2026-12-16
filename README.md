@@ -8,7 +8,7 @@
 
 # Mote
 
-**把主流 AI 编程平台额度原生融合进系统状态栏：抬眼看额、即时切换满血号、零反代本地实时算账、纯 Go 零 CGO 轻量常驻。**
+**把主流 AI 编程平台额度原生融合进系统状态栏：抬眼看额、即时切换满血号、默认直连本地实时算账、纯 Go 零 CGO 轻量常驻。**
 
 <p>
   <a href="https://github.com/xdd666t/mote/releases"><img src="https://img.shields.io/github/v/release/xdd666t/mote?style=flat-square&color=2563EB&label=Release" alt="Latest Release" /></a>
@@ -22,7 +22,7 @@
 
 <p>
   <a href="#状态栏原生融合">状态栏秒切</a> ·
-  <a href="#零反代本地算额与防风控策略">本地算额引擎</a> ·
+  <a href="#本地只读算额与防风控策略">本地算额引擎</a> ·
   <a href="#主流-ai-平台与工具链联动">AI 平台生态</a> ·
   <a href="#羊毛雷达与零管理员系统底座">羊毛雷达 &amp; 系统底座</a> ·
   <a href="#安全架构与可审计防线"><strong>安全架构</strong></a> ·
@@ -42,8 +42,8 @@
       把实时网速、CPU/内存与 AI <code>5h / 7d</code> 额度嵌入系统状态栏，不切出编辑器即可完成状态监控与满血备号切换。
     </td>
     <td width="50%" valign="top">
-      <strong>零反代本地算额</strong><br />
-      只读本机对话与日志外推真实消费，不做反代网关、不截胡流量；平台级独立策略且默认关闭后台轮询，把限流与风控压到最低。
+      <strong>本地只读算额与防风控</strong><br />
+      常规场景默认直连官方、不劫持流量，只读本机对话与日志即可外推真实消费；后台轮询默认关闭，亦为 Codex 提供按需启用的本机回环多号反代池（强制风控确认）。
     </td>
   </tr>
   <tr>
@@ -91,11 +91,11 @@
 
 ---
 
-## 零反代本地算额与防风控策略
+## 本地只读算额与防风控策略
 
-不做 MITM 反代、不劫持官方通信、不靠高频轮询硬撞 `429`——通过只读本机对话与日志记录实现实时外推，并由低频远端权威快照硬矫正。
+常规场景默认直连官方接口、不做透明流量劫持、不靠高频轮询硬撞 `429`——通过只读本机对话与日志记录实现实时外推，并由低频远端权威快照硬矫正；若确有多号聚合需求，可在 Codex 平台显式确认风险后按需开启本机回环反代。
 
-<img src="./docs/assets/readme/03-local-quota-engine.png" alt="零反代本地实时算额、缓存省钱透视与跨端断层校准引擎" width="100%" />
+<img src="./docs/assets/readme/03-local-quota-engine.png" alt="本地只读实时算额、缓存省钱透视与跨端断层校准引擎" width="100%" />
 
 - **平台级独立刷新与默认零轮询**：每个 AI 平台独立配置「本地 / 混合 / 远端优先」计算策略、计价口径与调度参数；**活跃账号定时刷新与全池后台巡检默认关闭**，用户主动开启高频远端策略前弹出明确风险确认。
 - **本地实时外推 + 远端硬矫正**：静默扫描本机日志推演 `5h / 7d` 余量，跨过重置点自动续算并设安全封底；远端刷新到达即无条件硬矫正，阻断估算漂移。
@@ -141,7 +141,7 @@
 | 平台 | 接入方式 | 额度监控维度 | 专项能力 |
 | :--- | :--- | :--- | :--- |
 | **Antigravity** | OAuth / 本机捕获 / `agy` CLI | Gemini & Claude `5h / Weekly`、`5X / 20X ULTRA` | 默认纯本地策略、多账号共享用量索引、`agy` CLI 一键安装、IDE & Desktop 双目标 |
-| **Codex** | ChatGPT OAuth / API Key | `5h / 7d` 窗口、订阅有效期与可重置次数 | 本地实时外推、GPT-6 系列计价、批量降智检测（测智）、重置发放/到期追踪、一键唤醒、同步 OpenCode / OpenClaw / Hermes |
+| **Codex** | ChatGPT OAuth / API Key | `5h / 7d` 窗口、订阅有效期与可重置次数 | 本地实时外推、可选本机反代多号池（按需托管开源 `CLIProxyAPI`，手动白名单聚合、聚合 `5h/7d` 余量与实时请求日志，启动前强制风控确认）、GPT-6 系列计价、批量降智检测（测智）、重置发放/到期追踪、一键唤醒、同步 OpenCode / OpenClaw / Hermes |
 | **Cursor** | OAuth / 本机捕获 | 订阅周期、Auto / API 配额与钱包 | 云端账单回退本地归档、独立 Profile 隔离多开 |
 | **GitHub Copilot** | Device Flow / 本机捕获 | Premium Interactions / Chat / Completions | VS Code SecretStorage 加密写入、同步 OpenCode / OpenClaw / Hermes |
 | **Windsurf** | Devin Auth / 令牌 / 本机捕获 | Plan / Prompt / Flex Credits | 兼容 Devin Auth 新协议与旧版令牌、加密切号与多开 |
@@ -208,18 +208,20 @@ MCP 暴露 `check_connection`、`list_platforms`、`list_accounts`、`get_quota`
 
 管理多平台 AI 账号与本地凭据，安全不能只靠口号。Mote 的全部核心安全机制均落在纯 Go 源码与公开 CI 流水线中，每一环均可逐文件核验。
 
-<img src="./docs/assets/readme/06-engineered-restraint.png" alt="Mote 工程克制与纵深安全架构：轻量驻留、零反代防风控、OS 密钥环加密与 SLSA 透明构建" width="100%" />
+<img src="./docs/assets/readme/06-engineered-restraint.png" alt="Mote 工程克制与纵深安全架构：轻量驻留、默认直连防风控、可选本机反代隔离、OS 密钥环加密与 SLSA 透明构建" width="100%" />
 
 ```mermaid
 flowchart LR
-  subgraph LocalHost["本机零信任边界 · 零遥测 · 零第三方中转"]
+  subgraph LocalHost["本机零信任边界 · 零遥测 · 零云端中转"]
     KR["OS 原生密钥环 (DPAPI / Keychain / Secret Service)"] -->|密封 256-bit 主密钥| Vault["AES-256-GCM 密文金库 · SQLite WAL · HMAC 指纹"]
     Vault --> IPC["进程内 MyGo IPC & 127.0.0.1 + 256-bit Token"]
     IPC -->|严格脱敏 · 零凭据| MCP["mote-cli / stdio MCP"]
-    Vault -->|切号前加密快照| Snap["原子回滚保险 · 文件 / 凭据 / 键级 SQLite"]
+    Vault -->|切号 / 反代前加密快照| Snap["原子回滚保险 · 文件 / 凭据 / 键级 SQLite"]
+    Vault -.->|Codex 可选 · 仅 127.0.0.1 · 风险确认| RevProxy["按需 CLIProxyAPI 白名单反代池 (默认关闭)"]
   end
 
-  Vault -->|零反代 · singleflight · 429 退避| Official["各平台官方接口 (默认关闭后台轮询)"]
+  Vault -->|默认直连 · singleflight · 429 退避| Official["各平台官方接口 (默认关闭后台轮询)"]
+  RevProxy -.->|手动白名单转发| Official
   Vault -->|gzip + PBKDF2-SHA256 + AES-256-GCM| Sync["WebDAV / 本地加密备份 + 零 CDN HTML 解密器"]
   CI["GitHub Actions 公开源码编译"] -->|SLSA OIDC + Ed25519 验签| App["本机安装与原地热更新"]
 ```
@@ -227,7 +229,7 @@ flowchart LR
 | 防线维度 | 实现机制与克制原则 | 可审计源码入口 |
 | :--- | :--- | :--- |
 | **本地静态加密金库** | 随机 256-bit 主密钥由 Windows DPAPI（CurrentUser + 独立熵）/ macOS Keychain / Linux Secret Service 密封；敏感凭据 `AES-256-GCM` 密文落盘 SQLite WAL，高频对账采用域分离 128-bit `HMAC-SHA256` 指纹零解密比对。 | [crypto.go](./backend/internal/core/persistence/crypto.go) |
-| **零反代防风控与切号回滚** | 不做反代网关、不截胡流量、零遥测；全链路 `singleflight` 防重与 `429` 指数退避，后台轮询默认关闭；每次切号前同步抓取文件、系统凭据与键级 SQLite 加密快照，支持异常一键原子回滚。 | [risk_guard.go](./backend/internal/ai/hostenv/risk_guard.go) · [switch_safety.go](./backend/internal/ai/automation/switch_safety.go) |
+| **默认直连防风控与可选本机反代** | 常规算额与切号默认直连官方、零透明流量劫持、零遥测，全链路 `singleflight` 防重与 `429` 指数退避，后台轮询默认关闭；Codex 可选本机反代池（按需下载校验开源 `CLIProxyAPI`）默认关闭且严格绑定 `127.0.0.1`、仅用手动白名单并强制风险免责确认；切号与开关反代前均留存加密快照，支持一键原子回滚与恢复官方直连。 | [risk_guard.go](./backend/internal/ai/hostenv/risk_guard.go) · [switch_safety.go](./backend/internal/ai/automation/switch_safety.go) · [revproxy/manager.go](./backend/internal/feature/codex/revproxy/manager.go) |
 | **最小权限与本机通信隔离** | 桌面端采用进程内原生 IPC；CLI / MCP 通信严格限定 `127.0.0.1` 回环并校验每次启动生成的 256-bit 随机 `SessionToken`；MCP 永不透出明文凭据；安装包以普通用户态运行，仅高权文件解锁或改 Hosts 时按需单次 UAC。 | [server.go](./backend/internal/app/desktopipc/server.go) · [mcp_server.go](./backend/internal/cli/mcp_server.go) · [unlocker_action_windows.go](./backend/internal/feature/systools/unlocker_action_windows.go) |
 | **多开隔离与本地代理桥** | 设备指纹仅写入实例独立 `UserDataDir`，绝不篡改宿主注册表；本地代理桥绑定 `127.0.0.1:<ephemeral>`，以零明文凭据注入方式透明转发至上游 HTTP / SOCKS5H 代理，并支持 Fail-Closed 出口国家门禁。 | [apply.go](./backend/internal/ai/fingerprint/apply.go) · [bridge.go](./backend/internal/ai/proxy/bridge.go) |
 | **端到端加密备份与离线逃生舱** | WebDAV 云端同步与本地导出均在出本机前执行 `gzip` + `PBKDF2-SHA256` + `AES-256-GCM` 加密，并自动剥离本机路径、网卡名与屏幕坐标；内置**零 CDN 单文件 `.html` 离线解密器**（纯浏览器 WebCrypto），摆脱软件绑定。 | [archive.go](./backend/internal/feature/webdav/archive.go) · [transfer/crypto.go](./backend/internal/ai/transfer/crypto.go) · [decryptor.go](./backend/internal/core/persistence/decryptor.go) |

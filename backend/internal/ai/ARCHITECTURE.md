@@ -52,6 +52,7 @@ spi
   - `spi.TransferCapable`：通用加密包（`mote.ai.bundle.v2`）导入认领与脱敏导出
   - `spi.CockpitImportCapable` / `spi.CockpitExportCapable`：兼容第三方 Cockpit 导入别名/分组键与导出条目
   - `spi.CustomRPCCapable`：声明 `<platform>.*` 专属 RPC / OperationTrace 契约与注册处理函数
+  - `spi.PluginLifecycleCapable`：挂接微内核后台启动与优雅关停钩子，管理平台自有受管后台能力生命周期
 
 ## 如何新增 AI 平台（0 改动共享核心）
 

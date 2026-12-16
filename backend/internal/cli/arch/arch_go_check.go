@@ -22,6 +22,27 @@ var forbiddenCorePersistenceTokens = []string{
 	`"antigravity.`,
 }
 
+var forbiddenAntigravityRevProxyTokens = []string{
+	"revproxy",
+	"cliproxy",
+	"reverse_proxy",
+	"reverseproxy",
+}
+
+func checkAntigravityNoRevProxy(slashRel string, raw []byte) []string {
+	if !strings.HasPrefix(slashRel, "feature/antigravity/") {
+		return nil
+	}
+	lower := strings.ToLower(string(raw))
+	var errs []string
+	for _, tok := range forbiddenAntigravityRevProxyTokens {
+		if strings.Contains(lower, tok) {
+			errs = append(errs, fmt.Sprintf("Antigravity 反代红线门禁拦截: %s 严禁接入或引用任何反代能力 (%s)", slashRel, tok))
+		}
+	}
+	return errs
+}
+
 // checkGoBoundariesAndLineCaps 执行后端 Go 全矩阵单向 DAG 边界、行数上限、core 纯净度与零平台硬编码泄露校验。
 func checkGoBoundariesAndLineCaps(internalRoot string) []string {
 	var errs []string
@@ -39,6 +60,7 @@ func checkGoBoundariesAndLineCaps(internalRoot string) []string {
 			return nil
 		}
 		if !isTest {
+			errs = append(errs, checkAntigravityNoRevProxy(slashRel, raw)...)
 			lines := report.CountPhysicalLines(raw)
 			if lines > maxGoLines {
 				errs = append(errs, fmt.Sprintf("Go 单文件超行数上限 (%d > %d): %s", lines, maxGoLines, slashRel))

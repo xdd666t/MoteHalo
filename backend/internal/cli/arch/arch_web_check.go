@@ -232,6 +232,28 @@ func (st *webBoundaryCheckState) checkFile(p string) []string {
 	}
 	errs = append(errs, checkWebBrowserStorageGuard(slashRel, stripped)...)
 	errs = append(errs, checkWebOperationTraceHygiene(slashRel, layer, string(raw))...)
+	errs = append(errs, checkWebAntigravityNoRevProxy(slashRel, pkgName, stripped)...)
+	return errs
+}
+
+var forbiddenWebAntigravityRevProxyTokens = []string{
+	"revproxy",
+	"cliproxy",
+	"renderleadinggridcard",
+	"renderpopoverleadingentry",
+}
+
+func checkWebAntigravityNoRevProxy(slashRel, pkgName, stripped string) []string {
+	if pkgName != "antigravity-ui" {
+		return nil
+	}
+	lower := strings.ToLower(stripped)
+	var errs []string
+	for _, tok := range forbiddenWebAntigravityRevProxyTokens {
+		if strings.Contains(lower, tok) {
+			errs = append(errs, fmt.Sprintf("Antigravity 反代红线门禁拦截: %s 严禁接入或引用任何反代能力 (%s)", slashRel, tok))
+		}
+	}
 	return errs
 }
 

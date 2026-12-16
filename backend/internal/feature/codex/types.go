@@ -263,9 +263,15 @@ func applyQuotaToProjection(proj *spi.AccountProjection, q *Quota, nowMs int64) 
 }
 
 func (p *Plugin) ProjectSummary(accs []spi.StoredAccount, activeID string, nowMs int64) spi.PlatformSummary {
-	return hostenv.BuildStandardSummary(PlatformID, accs, activeID, func(a spi.StoredAccount) spi.AccountProjection {
+	sum := hostenv.BuildStandardSummary(PlatformID, accs, activeID, func(a spi.StoredAccount) spi.AccountProjection {
 		return p.ProjectAccount(a, nowMs)
 	})
+	if p.revProxy != nil {
+		if poolProj, ok := p.revProxy.ProjectActivePoolSummary(accs, nowMs); ok {
+			sum.ActiveAccount = &poolProj
+		}
+	}
+	return sum
 }
 
 func toneForPct(pct int) string {

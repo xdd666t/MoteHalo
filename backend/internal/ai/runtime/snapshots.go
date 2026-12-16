@@ -345,6 +345,9 @@ func (r *Runtime) buildOverviewInternal(ctx context.Context, reconcileClients bo
 			}
 		}
 		sum := plug.ProjectSummary(it.accs, it.activeID, nowMs)
+		if sum.ActiveAccount != nil && sum.ActiveAccount.ID != "" && sum.ActiveAccount.ID != it.activeID {
+			activeEnv = nil
+		}
 		ov.TotalAccounts += sum.Total
 		ov.HealthyAccounts += sum.Healthy
 		ov.AbnormalAccounts += sum.Abnormal
@@ -385,10 +388,14 @@ func (r *Runtime) BuildPlatformSnapshot(ctx context.Context, platformID string) 
 	groups, _ := r.Repo.ListGroups(ctx, plat)
 	tags, _ := r.Repo.ListTags(ctx, plat)
 	wakeups, _ := r.Repo.ListWakeupTasks(ctx, plat)
+	sum := plug.ProjectSummary(accs, activeID, nowMs)
+	if sum.ActiveAccount != nil && sum.ActiveAccount.ID != "" && sum.ActiveAccount.ID != activeID {
+		activeID = sum.ActiveAccount.ID
+	}
 
 	return spi.PlatformSnapshot{
 		Platform: plat, Revision: r.Repo.PlatformRevision(plat), Descriptor: plug.Descriptor(),
-		ActiveAccountID: activeID, Accounts: envelopes, Summary: plug.ProjectSummary(accs, activeID, nowMs),
+		ActiveAccountID: activeID, Accounts: envelopes, Summary: sum,
 		Client: client, Groups: groups, Tags: tags, Instances: r.Instances.List(ctx, plat), WakeupTasks: wakeups,
 		PlatformSettings: rawCfg, GlobalSettings: r.Repo.GetGlobalSettings(ctx),
 		ProxyProfiles: r.Proxy.ListProfiles(ctx), FingerprintProfiles: r.Fingerprint.ListProfiles(ctx),

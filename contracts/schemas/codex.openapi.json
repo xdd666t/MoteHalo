@@ -556,6 +556,325 @@
         "x-resp-ts": "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"
       }
     },
+    "/rpc/codex.revproxyCheckEngine": {
+      "post": {
+        "operationId": "codex.revproxyCheckEngine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }"
+      }
+    },
+    "/rpc/codex.revproxyClearLogs": {
+      "post": {
+        "operationId": "codex.revproxyClearLogs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/codex.revproxyDownloadEngine": {
+      "post": {
+        "operationId": "codex.revproxyDownloadEngine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }"
+      }
+    },
+    "/rpc/codex.revproxyLogs": {
+      "post": {
+        "operationId": "codex.revproxyLogs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ outcome?: string; model?: string; accountId?: string; search?: string; offset?: number; limit?: number }",
+        "x-resp-ts": "{ items: Array\u003c{ id: string; timestampMs: number; method: string; path: string; model: string; accountId?: string; accountLabel?: string; statusCode: number; outcome: string; latencyMs: number; inputTokens: number; outputTokens: number; cachedTokens: number; totalTokens: number; estimatedCostUsd: number; stream: boolean; errorMessage?: string }\u003e; total: number; hasMore: boolean }"
+      }
+    },
+    "/rpc/codex.revproxyOpenCodex": {
+      "post": {
+        "operationId": "codex.revproxyOpenCodex",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/codex.revproxyRevealKey": {
+      "post": {
+        "operationId": "codex.revproxyRevealKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ apiKey: string; baseUrl: string }"
+      }
+    },
+    "/rpc/codex.revproxyStatus": {
+      "post": {
+        "operationId": "codex.revproxyStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "Record\u003cstring, never\u003e",
+        "x-resp-ts": "{ running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: { port: number; routingStrategy: string; whitelistAccountIds: string[]; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }; engine: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }; poolQuota: { totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; hasHourly: boolean; hourlyAvgPct: number; hasWeekly: boolean; weeklyAvgPct: number }; stats: { totalRequests: number; successRequests: number; errorRequests: number; canceledRequests: number; successRatePct: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; cacheHitRatePct: number; estimatedCostUsd: number; avgLatencyMs: number; todayRequests: number; todayTokens: number; todayCostUsd: number }; poolAccounts: Array\u003c{ accountId: string; email: string; workspaceName?: string; planType?: string; groupId?: string; whitelisted: boolean; eligible: boolean; ineligibleReason?: string; health: string; cooldownUntil?: number; statusDetail?: string; hasHourly: boolean; hourlyPct: number; hourlyResetAt?: number; hasWeekly: boolean; weeklyPct: number; weeklyResetAt?: number; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; lastRequestAt?: number }\u003e; modelStats: Array\u003c{ model: string; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; avgLatencyMs: number }\u003e; recentProcessLogs: string[]; updatedAtMs: number }"
+      }
+    },
+    "/rpc/codex.revproxyStop": {
+      "post": {
+        "operationId": "codex.revproxyStop",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ restoreCodex?: boolean }",
+        "x-resp-ts": "{ running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: { port: number; routingStrategy: string; whitelistAccountIds: string[]; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }; engine: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }; poolQuota: { totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; hasHourly: boolean; hourlyAvgPct: number; hasWeekly: boolean; weeklyAvgPct: number }; stats: { totalRequests: number; successRequests: number; errorRequests: number; canceledRequests: number; successRatePct: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; cacheHitRatePct: number; estimatedCostUsd: number; avgLatencyMs: number; todayRequests: number; todayTokens: number; todayCostUsd: number }; poolAccounts: Array\u003c{ accountId: string; email: string; workspaceName?: string; planType?: string; groupId?: string; whitelisted: boolean; eligible: boolean; ineligibleReason?: string; health: string; cooldownUntil?: number; statusDetail?: string; hasHourly: boolean; hourlyPct: number; hourlyResetAt?: number; hasWeekly: boolean; weeklyPct: number; weeklyResetAt?: number; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; lastRequestAt?: number }\u003e; modelStats: Array\u003c{ model: string; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; avgLatencyMs: number }\u003e; recentProcessLogs: string[]; updatedAtMs: number }"
+      }
+    },
+    "/rpc/codex.revproxySwitchAndStart": {
+      "post": {
+        "operationId": "codex.revproxySwitchAndStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ launchCodex?: boolean }",
+        "x-resp-ts": "{ running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: { port: number; routingStrategy: string; whitelistAccountIds: string[]; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }; engine: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }; poolQuota: { totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; hasHourly: boolean; hourlyAvgPct: number; hasWeekly: boolean; weeklyAvgPct: number }; stats: { totalRequests: number; successRequests: number; errorRequests: number; canceledRequests: number; successRatePct: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; cacheHitRatePct: number; estimatedCostUsd: number; avgLatencyMs: number; todayRequests: number; todayTokens: number; todayCostUsd: number }; poolAccounts: Array\u003c{ accountId: string; email: string; workspaceName?: string; planType?: string; groupId?: string; whitelisted: boolean; eligible: boolean; ineligibleReason?: string; health: string; cooldownUntil?: number; statusDetail?: string; hasHourly: boolean; hourlyPct: number; hourlyResetAt?: number; hasWeekly: boolean; weeklyPct: number; weeklyResetAt?: number; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; lastRequestAt?: number }\u003e; modelStats: Array\u003c{ model: string; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; avgLatencyMs: number }\u003e; recentProcessLogs: string[]; updatedAtMs: number }"
+      }
+    },
+    "/rpc/codex.revproxyUpdateConfig": {
+      "post": {
+        "operationId": "codex.revproxyUpdateConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ port?: number; routingStrategy?: string; autoRestartCodex?: boolean; syncWsl?: boolean; customBinaryPath?: string; regenerateApiKey?: boolean }",
+        "x-resp-ts": "{ running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: { port: number; routingStrategy: string; whitelistAccountIds: string[]; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }; engine: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }; poolQuota: { totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; hasHourly: boolean; hourlyAvgPct: number; hasWeekly: boolean; weeklyAvgPct: number }; stats: { totalRequests: number; successRequests: number; errorRequests: number; canceledRequests: number; successRatePct: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; cacheHitRatePct: number; estimatedCostUsd: number; avgLatencyMs: number; todayRequests: number; todayTokens: number; todayCostUsd: number }; poolAccounts: Array\u003c{ accountId: string; email: string; workspaceName?: string; planType?: string; groupId?: string; whitelisted: boolean; eligible: boolean; ineligibleReason?: string; health: string; cooldownUntil?: number; statusDetail?: string; hasHourly: boolean; hourlyPct: number; hourlyResetAt?: number; hasWeekly: boolean; weeklyPct: number; weeklyResetAt?: number; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; lastRequestAt?: number }\u003e; modelStats: Array\u003c{ model: string; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; avgLatencyMs: number }\u003e; recentProcessLogs: string[]; updatedAtMs: number }"
+      }
+    },
+    "/rpc/codex.revproxyUpdateWhitelist": {
+      "post": {
+        "operationId": "codex.revproxyUpdateWhitelist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ accountIds: string[] }",
+        "x-resp-ts": "{ running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: { port: number; routingStrategy: string; whitelistAccountIds: string[]; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }; engine: { installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }; poolQuota: { totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; hasHourly: boolean; hourlyAvgPct: number; hasWeekly: boolean; weeklyAvgPct: number }; stats: { totalRequests: number; successRequests: number; errorRequests: number; canceledRequests: number; successRatePct: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; cacheHitRatePct: number; estimatedCostUsd: number; avgLatencyMs: number; todayRequests: number; todayTokens: number; todayCostUsd: number }; poolAccounts: Array\u003c{ accountId: string; email: string; workspaceName?: string; planType?: string; groupId?: string; whitelisted: boolean; eligible: boolean; ineligibleReason?: string; health: string; cooldownUntil?: number; statusDetail?: string; hasHourly: boolean; hourlyPct: number; hourlyResetAt?: number; hasWeekly: boolean; weeklyPct: number; weeklyResetAt?: number; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; lastRequestAt?: number }\u003e; modelStats: Array\u003c{ model: string; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; avgLatencyMs: number }\u003e; recentProcessLogs: string[]; updatedAtMs: number }"
+      }
+    },
     "/rpc/codex.upsertApiKey": {
       "post": {
         "operationId": "codex.upsertApiKey",

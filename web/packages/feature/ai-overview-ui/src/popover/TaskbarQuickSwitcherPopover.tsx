@@ -340,6 +340,15 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
             onSwitch={(id) => void handleSwitch(id)}
           />
 
+          {activePlugin?.renderPopoverLeadingEntry?.({
+            platform: effectivePlatform,
+            privacyMode: privacy,
+            nowMs,
+            onSwitched: async () => {
+              await store.getState().loadOverview();
+            },
+          })}
+
           <PopoverAccountRowsSection
             effectivePlatform={effectivePlatform}
             accountRows={quickView.accountRows}

@@ -53,13 +53,14 @@ type CheckinFacet struct {
 	Checkin CheckinCapable
 }
 
-// MetaFacet 聚合平台通用配置、自定义 RPC、刷新过滤/节奏控制与任务栏配额格式化能力。
+// MetaFacet 聚合平台通用配置、自定义 RPC、刷新过滤/节奏控制、生命周期与任务栏配额格式化能力。
 type MetaFacet struct {
 	Settings      SettingsCapable
 	CustomRPC     CustomRPCCapable
 	RefreshFilter RefreshFilterCapable
 	RefreshPacing RefreshPacingCapable
 	TaskbarQuota  TaskbarQuotaCapable
+	Lifecycle     PluginLifecycleCapable
 }
 
 // PlatformCapabilities 以显式 7+1 能力域结构体暴露平台支持的全部可选扩展，
@@ -120,5 +121,6 @@ func ResolveCapabilities(p PlatformPlugin) PlatformCapabilities {
 	caps.Meta.RefreshFilter, _ = p.(RefreshFilterCapable)
 	caps.Meta.RefreshPacing, _ = p.(RefreshPacingCapable)
 	caps.Meta.TaskbarQuota, _ = p.(TaskbarQuotaCapable)
+	caps.Meta.Lifecycle, _ = p.(PluginLifecycleCapable)
 	return caps
 }

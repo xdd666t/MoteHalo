@@ -39,6 +39,7 @@ import { shouldIgnoreCardSelectClick } from "../cards/CardSelectionSupport";
 
 export interface CompactAccountTableProps {
   readonly rows: readonly UnifiedTableRow[];
+  readonly leadingRow?: React.ReactNode;
   readonly singlePlatform: string | null;
   readonly canDragSort?: boolean;
   readonly selectedKeys: ReadonlySet<string>;
@@ -63,6 +64,7 @@ export interface CompactAccountTableProps {
 
 export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
   rows,
+  leadingRow,
   singlePlatform,
   canDragSort = false,
   selectedKeys,
@@ -129,6 +131,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
           </tr>
         </thead>
         <tbody>
+          {leadingRow}
           {rows.map((row) => {
             const plugin = getAIPlatformPlugin(row.platform);
             const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";

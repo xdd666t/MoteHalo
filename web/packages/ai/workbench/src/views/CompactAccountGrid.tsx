@@ -32,6 +32,7 @@ import { CardSelectionBadge, shouldIgnoreCardSelectClick } from "../cards/CardSe
 
 export interface CompactAccountGridProps {
   readonly items: readonly CompactAccountItem[];
+  readonly leadingSlot?: React.ReactNode;
   readonly singlePlatform: string | null;
   readonly canDragSort?: boolean;
   readonly selectionMode?: boolean;
@@ -52,6 +53,7 @@ export interface CompactAccountGridProps {
 
 export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
   items,
+  leadingSlot,
   singlePlatform,
   canDragSort = false,
   selectionMode,
@@ -80,6 +82,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
       className="grid gap-3"
       style={{ gridTemplateColumns: "repeat(auto-fill, minmax(238px, 1fr))" }}
     >
+      {leadingSlot}
       {items.map((item) => {
         const plugin = getAIPlatformPlugin(item.platform);
         const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";

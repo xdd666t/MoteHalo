@@ -69,11 +69,21 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
   }
 
   if (viewMode === "list") {
+    const leadingListRow = plugin?.renderLeadingGridCard?.({
+      variant: "list",
+      snapshot,
+      privacyMode: privacy,
+      nowMs,
+      onRefreshPlatform: async () => {
+        await ctrl.toolbarCtx?.refresh();
+      },
+    });
     return (
       <CompactAccountTable
         singlePlatform={cleanPlatform}
         canDragSort={canDragSort}
         rows={tableRows}
+        leadingRow={leadingListRow}
         selectedKeys={selectedKeySet}
         busyRefreshKey={activeRefreshKey}
         busySwitchKey={busySwitchKey}
@@ -118,12 +128,22 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
   }
 
   if (viewMode === "compact") {
+    const leadingCompactCard = plugin?.renderLeadingGridCard?.({
+      variant: "compact",
+      snapshot,
+      privacyMode: privacy,
+      nowMs,
+      onRefreshPlatform: async () => {
+        await ctrl.toolbarCtx?.refresh();
+      },
+    });
     return (
       <CompactAccountGrid
         singlePlatform={cleanPlatform}
         canDragSort={canDragSort}
         selectionMode={isSelectionMode}
         items={compactItems}
+        leadingSlot={leadingCompactCard}
         selectedKeys={selectedKeySet}
         busyRefreshKey={activeRefreshKey}
         busySwitchKey={busySwitchKey}
@@ -155,9 +175,20 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
     );
   }
 
+  const leadingGridCard = plugin?.renderLeadingGridCard?.({
+    variant: "grid",
+    snapshot,
+    privacyMode: privacy,
+    nowMs,
+    onRefreshPlatform: async () => {
+      await ctrl.toolbarCtx?.refresh();
+    },
+  });
+
   return (
     <SortableAccountGrid
       items={visibleAccounts}
+      leadingSlot={leadingGridCard}
       canDragSort={canDragSort}
       selectionMode={isSelectionMode}
       onToggleSelect={(id) => toggleSelect(cleanPlatform, id)}

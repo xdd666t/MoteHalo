@@ -9,6 +9,24 @@ export function toggleStringItem(list: readonly string[], item: string): string[
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
+/**
+ * 判断账号是否处于失效/报错状态（跨平台零硬编码）：
+ * 覆盖异常健康态、需重新授权、禁用/封禁、配额刷新报错以及平台投影告警。
+ */
+export function isInvalidAccount(acc: PublicAccountEnvelope): boolean {
+  if (acc.projection.health === "abnormal") return true;
+  if (acc.requiresReauth) return true;
+  if (acc.status === "disabled" || acc.status === "banned") return true;
+  if (typeof acc.quotaError === "string" && acc.quotaError.trim().length > 0) return true;
+  if (
+    typeof acc.projection.statusWarning === "string" &&
+    acc.projection.statusWarning.trim().length > 0
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function mergeVisibleReorder(
   allSortedIds: readonly string[],
   visibleOrder: readonly string[],

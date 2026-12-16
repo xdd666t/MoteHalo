@@ -12,6 +12,7 @@ import { CardSelectionContext } from "../cards/CardSelectionSupport";
 
 export interface SortableAccountGridProps<T extends { readonly id: string }> {
   readonly items: readonly T[];
+  readonly leadingSlot?: React.ReactNode;
   readonly canDragSort: boolean;
   readonly selectionMode?: boolean;
   readonly onToggleSelect?: (id: string) => void;
@@ -21,6 +22,7 @@ export interface SortableAccountGridProps<T extends { readonly id: string }> {
 
 export function SortableAccountGrid<T extends { readonly id: string }>({
   items,
+  leadingSlot,
   canDragSort,
   selectionMode = false,
   onToggleSelect,
@@ -39,6 +41,7 @@ export function SortableAccountGrid<T extends { readonly id: string }>({
       className="grid gap-3.5"
       style={{ gridTemplateColumns: "repeat(auto-fill, minmax(292px, 1fr))" }}
     >
+      {leadingSlot}
       {items.map((item) => {
         const card = renderCard(item, sortable);
         if (!selectionMode && !onToggleSelect) {

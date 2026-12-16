@@ -326,11 +326,14 @@ func (r *Runtime) StartBackground() {
 	r.Automation.StartAll()
 	r.Transfer.StartAutoBackupLoop()
 	r.ScheduleSilentUsageRecovery("all", 1500*time.Millisecond)
+	for _, plugin := range r.AllPlugins() {
+		if lc := spi.ResolveCapabilities(plugin).Meta.Lifecycle; lc != nil {
+			r.spawnBg(lc.OnRuntimeStart)
+		}
+	}
 }
 
-func (r *Runtime) Close() {
-	r.CloseWithContext(context.Background())
-}
+func (r *Runtime) Close() { r.CloseWithContext(context.Background()) }
 
 // CloseWithContext 取消全部 AI 后台循环、关闭代理池与本地代理桥，并在 ctx 期限内有界等待后台协程退出。
 func (r *Runtime) CloseWithContext(ctx context.Context) {
@@ -344,7 +347,6 @@ func (r *Runtime) CloseWithContext(ctx context.Context) {
 	}
 	r.overviewDebounceMu.Unlock()
 	r.stopSilentUsageRecoveryTimer()
-
 	r.bgMu.Lock()
 	r.bgClosed = true
 	cancel := r.bgCancel
@@ -358,12 +360,8 @@ func (r *Runtime) CloseWithContext(ctx context.Context) {
 			r.Proxy.Bridges.StopAll()
 		}
 	}
-
 	done := make(chan struct{})
-	go func() {
-		r.bgWG.Wait()
-		close(done)
-	}()
+	go func() { r.bgWG.Wait(); close(done) }()
 	if ctx == nil {
 		<-done
 	} else {
@@ -376,8 +374,12 @@ func (r *Runtime) CloseWithContext(ctx context.Context) {
 		r.Automation.Safety.WaitPending()
 	}
 	for _, plugin := range r.AllPlugins() {
-		if calibration := spi.ResolveCapabilities(plugin).Usage.Calibration; calibration != nil {
-			calibration.FlushUsageCalibration()
+		caps := spi.ResolveCapabilities(plugin)
+		if caps.Meta.Lifecycle != nil {
+			caps.Meta.Lifecycle.OnRuntimeClose()
+		}
+		if caps.Usage.Calibration != nil {
+			caps.Usage.Calibration.FlushUsageCalibration()
 		}
 	}
 	if r.Usage != nil {
@@ -421,8 +423,9 @@ func (r *Runtime) Plugin(platformID string) (spi.PlatformPlugin, bool) {
 
 // --- spi.EventServices / instances.PluginResolver 实现 ---
 
-func (r *Runtime) NotifyChanged(platformID string) {
-	r.NotifyPlatformChanged(platformID)
+func (r *Runtime) NotifyChanged(platformID string) { r.NotifyPlatformChanged(platformID) }
+func (r *Runtime) TriggerRefreshAccount(ctx context.Context, platformID, accountID string, force bool) error {
+	return r.RefreshAccount(ctx, platformID, accountID, force)
 }
 
 func (r *Runtime) QuotaStrategiesRestored(ctx context.Context) {
@@ -492,10 +495,6 @@ func (r *Runtime) InvalidateReconcileCache() {
 	hostenv.InvalidateDesktopAppCache()
 }
 
-func (r *Runtime) TriggerRefreshAccount(ctx context.Context, platformID, accountID string, force bool) error {
-	return r.RefreshAccount(ctx, platformID, accountID, force)
-}
-
 // WithAccountProxy 供后台调度器（如 TokenKeeper）在执行平台请求前绑定账号专属代理。
 func (r *Runtime) WithAccountProxy(ctx context.Context, platformID, accountID string) context.Context {
 	if r == nil || r.Proxy == nil {
@@ -527,23 +526,15 @@ func (r *Runtime) CancelTask(taskID string) bool {
 var _ spi.PeerAccountCatalog = (*Runtime)(nil)
 
 func (r *Runtime) ListPlatformAccounts(ctx context.Context, platformID string) ([]spi.StoredAccount, error) {
-	if r == nil || r.Repo == nil {
-		return nil, nil
-	}
+	if r == nil || r.Repo == nil { return nil, nil }
 	return r.Repo.ListAccounts(ctx, strings.ToLower(strings.TrimSpace(platformID)))
 }
-
 func (r *Runtime) GetPlatformAccount(ctx context.Context, platformID, accountID string) (spi.StoredAccount, bool, error) {
-	if r == nil || r.Repo == nil {
-		return spi.StoredAccount{}, false, nil
-	}
+	if r == nil || r.Repo == nil { return spi.StoredAccount{}, false, nil }
 	return r.Repo.GetAccount(ctx, strings.ToLower(strings.TrimSpace(platformID)), strings.TrimSpace(accountID))
 }
-
 func (r *Runtime) ProjectPlatformAccount(platformID string, acc spi.StoredAccount, nowMs int64) (spi.AccountProjection, bool) {
 	p, ok := r.Plugin(platformID)
-	if !ok || p == nil {
-		return spi.AccountProjection{}, false
-	}
+	if !ok || p == nil { return spi.AccountProjection{}, false }
 	return p.ProjectAccount(acc, nowMs), true
 }

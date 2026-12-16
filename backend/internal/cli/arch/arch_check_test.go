@@ -222,6 +222,28 @@ void z; void old;
 	}
 }
 
+func TestAntigravityNoRevProxyRedLineGate(t *testing.T) {
+	goRoot := t.TempDir()
+	mustWriteFile(t, filepath.Join(goRoot, "feature", "antigravity", "bad_proxy.go"), `package antigravity
+const engine = "CLIProxyAPI"
+`)
+	goErrs := checkGoBoundariesAndLineCaps(goRoot)
+	if !strings.Contains(strings.Join(goErrs, "\n"), "Antigravity 反代红线门禁拦截") {
+		t.Fatalf("expected Go Antigravity revproxy red-line violation, got: %v", goErrs)
+	}
+
+	webRepo := t.TempDir()
+	pkgs := filepath.Join(webRepo, "web", "packages")
+	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@mote/desktop-app"}`)
+	mustWriteFile(t, filepath.Join(pkgs, "feature", "antigravity-ui", "src", "bad.tsx"), `
+export const bad = { renderLeadingGridCard: () => null };
+`)
+	webErrs := checkWebBoundaries(webRepo, pkgs)
+	if !strings.Contains(strings.Join(webErrs, "\n"), "Antigravity 反代红线门禁拦截") {
+		t.Fatalf("expected Web Antigravity revproxy red-line violation, got: %v", webErrs)
+	}
+}
+
 func TestScopeBoundariesAndPerFeatureGenerationIsolation(t *testing.T) {
 	// 1. 1:1 平台作用域（以 codex 为例）
 	if errs := CheckScopeForPaths("codex", []string{

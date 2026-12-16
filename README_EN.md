@@ -8,7 +8,7 @@
 
 # Mote
 
-**Pin major AI coding platform quotas directly into your OS status bar: glance at live limits, switch full accounts instantly, track local usage with zero proxy, powered by a pure Go zero-CGO core.**
+**Pin major AI coding platform quotas directly into your OS status bar: glance at live limits, switch full accounts instantly, track local usage from read-only logs, powered by a pure Go zero-CGO core.**
 
 <p>
   <a href="https://github.com/xdd666t/mote/releases"><img src="https://img.shields.io/github/v/release/xdd666t/mote?style=flat-square&color=2563EB&label=Release" alt="Latest Release" /></a>
@@ -22,7 +22,7 @@
 
 <p>
   <a href="#native-status-bar-fusion">Status Bar Switcher</a> ·
-  <a href="#zero-proxy-local-quota-engine--anti-risk-policy">Local Quota Engine</a> ·
+  <a href="#read-only-local-quota-engine--anti-risk-policy">Local Quota Engine</a> ·
   <a href="#ai-platforms--toolchain-sync">AI Platforms</a> ·
   <a href="#freebies-radar--zero-admin-systools">Freebies &amp; SysTools</a> ·
   <a href="#security-architecture--verifiable-guards"><strong>Security</strong></a> ·
@@ -42,8 +42,8 @@
       Embed live network throughput, CPU/RAM, and AI <code>5h / 7d</code> quotas directly into your OS bar—monitor and hand off to full accounts without leaving your editor.
     </td>
     <td width="50%" valign="top">
-      <strong>Zero-Proxy Local Quota Engine</strong><br />
-      Project real consumption from read-only local session logs with zero MITM proxy or traffic interception; per-platform policies keep background polling off by default.
+      <strong>Read-Only Local Quota &amp; Anti-Risk</strong><br />
+      Normal tracking stays direct to official endpoints with zero silent traffic hijacking—projecting real usage from read-only local logs while keeping background polling off by default. Also offers an opt-in local loopback reverse-proxy pool for Codex with mandatory risk confirmation.
     </td>
   </tr>
   <tr>
@@ -91,11 +91,11 @@ Stay inside your editor. Live throughput, CPU/RAM, and your active AI quota wind
 
 ---
 
-## Zero-Proxy Local Quota Engine & Anti-Risk Policy
+## Read-Only Local Quota Engine & Anti-Risk Policy
 
-No MITM proxy, no API interception, and no aggressive polling that triggers `429` bans—real-time tracking directly from read-only local session logs, hard-reconciled against low-frequency authoritative snapshots.
+Normal quota tracking connects directly to official APIs with zero transparent traffic hijacking and no aggressive polling that triggers `429` limits—projecting real-time usage from read-only local session logs and hard-reconciling against low-frequency authoritative snapshots. For multi-account pooling on Codex, an optional loopback reverse proxy can be enabled manually after explicit risk confirmation.
 
-<img src="./docs/assets/readme/03-local-quota-engine.png" alt="Zero-Proxy Local Telemetry, Cache Savings, and Remote-Gap Calibration" width="100%" />
+<img src="./docs/assets/readme/03-local-quota-engine.png" alt="Read-Only Local Telemetry, Cache Savings, and Remote-Gap Calibration" width="100%" />
 
 - **Per-Platform Isolated Policies & Default-Off Polling**: Configure `Local / Hybrid / Remote-First` strategies, pricing rules, and pacing independently per platform; **periodic active-account refresh and full-pool background scans stay off by default**, with explicit risk confirmation before enabling high-frequency remote checks.
 - **Local Extrapolation + Hard Reconcile**: Silently scans local session logs to project live `5h / 7d` depletion, auto-continues past reset boundaries with a safety floor, and unconditionally hard-reconciles when authoritative remote snapshots arrive.
@@ -141,7 +141,7 @@ Built on a zero-hardcoded SPI microkernel that continuously scales to major AI c
 | Platform | Auth & Capture | Quota Dimensions | Deep Capabilities |
 | :--- | :--- | :--- | :--- |
 | **Antigravity** | OAuth / Local Capture / `agy` CLI | Gemini & Claude `5h / Weekly`, `5X / 20X ULTRA` | Local-first default policy, shared multi-account usage index, one-click `agy` CLI install, IDE & Desktop targets |
-| **Codex** | ChatGPT OAuth / API Key | `5h / 7d` windows, subscription expiry & reset credits | Local live extrapolation, GPT-6 series pricing, batch intelligence/degrade checks, reset credit & expiry tracking, one-click wakeup, OpenCode / OpenClaw / Hermes sync |
+| **Codex** | ChatGPT OAuth / API Key | `5h / 7d` windows, subscription expiry & reset credits | Local live extrapolation, optional local reverse-proxy pool (on-demand open-source `CLIProxyAPI`, manual whitelist pooling, aggregated `5h/7d` quota & live request logs with mandatory risk prompt), GPT-6 series pricing, batch intelligence/degrade checks, reset credit & expiry tracking, one-click wakeup, OpenCode / OpenClaw / Hermes sync |
 | **Cursor** | OAuth / Local Capture | Billing cycle, Auto / API quota & wallet | Cloud billing fallback to local archive, isolated multi-instance profiles |
 | **GitHub Copilot** | Device Flow / Local Capture | Premium Interactions / Chat / Completions | Encrypted VS Code SecretStorage writes, OpenCode / OpenClaw / Hermes sync |
 | **Windsurf** | Devin Auth / Token / Capture | Plan / Prompt / Flex Credits | Supports current Devin Auth protocol & legacy tokens, encrypted switching & multi-instance |
@@ -208,18 +208,20 @@ High-frequency utilities distilled into a lightweight native workbench—tucked 
 
 Handling multi-platform AI accounts and local credentials demands verifiable engineering, not vague promises. Every defense in Mote lives in auditable Go source code and public CI pipelines.
 
-<img src="./docs/assets/readme/06-engineered-restraint.png" alt="Engineered Restraint & Defense-in-Depth Security: Zero-Bloat Daemon, Zero-Proxy Anti-Risk, OS Keyring Vault, and SLSA CI" width="100%" />
+<img src="./docs/assets/readme/06-engineered-restraint.png" alt="Engineered Restraint & Defense-in-Depth Security: Zero-Bloat Daemon, Default-Direct Anti-Risk, Opt-In Loopback Proxy Isolation, OS Keyring Vault, and SLSA CI" width="100%" />
 
 ```mermaid
 flowchart LR
-  subgraph LocalHost["Local Zero-Trust Boundary · Zero Telemetry · No Relay"]
+  subgraph LocalHost["Local Zero-Trust Boundary · Zero Telemetry · No Cloud Relay"]
     KR["OS Keyring (DPAPI / Keychain / Secret Service)"] -->|Seals 256-bit Master Key| Vault["AES-256-GCM Vault · SQLite WAL · HMAC Fingerprints"]
     Vault --> IPC["In-Process MyGo IPC & 127.0.0.1 + 256-bit Token"]
     IPC -->|Redacted · Zero Secrets| MCP["mote-cli / stdio MCP"]
-    Vault -->|Pre-Switch Encrypted Snapshot| Snap["Atomic Rollback · Files / Creds / Key-Level SQLite"]
+    Vault -->|Pre-Switch / Pre-Proxy Encrypted Snapshot| Snap["Atomic Rollback · Files / Creds / Key-Level SQLite"]
+    Vault -.->|Codex Opt-In · 127.0.0.1 Only · Risk Prompt| RevProxy["On-Demand CLIProxyAPI Whitelist Pool (Off by Default)"]
   end
 
-  Vault -->|Zero Proxy · singleflight · 429 Backoff| Official["Official Platform APIs (Background Polling Off by Default)"]
+  Vault -->|Default Direct · singleflight · 429 Backoff| Official["Official Platform APIs (Background Polling Off by Default)"]
+  RevProxy -.->|Manual Whitelist Routing| Official
   Vault -->|gzip + PBKDF2-SHA256 + AES-256-GCM| Sync["WebDAV / Encrypted Backups + Zero-CDN HTML Decryptor"]
   CI["Public GitHub Actions Source Builds"] -->|SLSA OIDC + Ed25519 Verify| App["Local Install & In-Place Hot Updates"]
 ```
@@ -227,7 +229,7 @@ flowchart LR
 | Defense Dimension | Mechanism & Restraint Principle | Auditable Source Entry |
 | :--- | :--- | :--- |
 | **At-Rest Encrypted Vault** | Random 256-bit master key sealed by Windows DPAPI (CurrentUser + dedicated entropy), macOS Keychain, or Linux Secret Service; credentials stored as `AES-256-GCM` ciphertext in SQLite WAL with domain-separated 128-bit `HMAC-SHA256` fingerprints for zero-decrypt reconciliation. | [crypto.go](./backend/internal/core/persistence/crypto.go) |
-| **Zero-Proxy Anti-Risk & Atomic Rollback** | Zero MITM proxy, zero traffic hijacking, zero telemetry; `singleflight` deduplication + `429` exponential backoff throughout with background polling off by default; every switch captures encrypted file, OS credential, and key-level SQLite snapshots for one-click atomic rollback. | [risk_guard.go](./backend/internal/ai/hostenv/risk_guard.go) · [switch_safety.go](./backend/internal/ai/automation/switch_safety.go) |
+| **Default-Direct Anti-Risk & Opt-In Loopback Proxy** | Normal tracking stays direct to official endpoints with zero transparent traffic hijacking, zero telemetry, `singleflight` deduplication, `429` exponential backoff, and background polling off by default. Codex's optional loopback reverse-proxy pool (on-demand SHA-256 verified open-source `CLIProxyAPI`) stays off by default, binds strictly to `127.0.0.1`, routes only a manual whitelist after mandatory risk confirmation, and captures pre-change encrypted snapshots for instant rollback to direct mode. | [risk_guard.go](./backend/internal/ai/hostenv/risk_guard.go) · [switch_safety.go](./backend/internal/ai/automation/switch_safety.go) · [revproxy/manager.go](./backend/internal/feature/codex/revproxy/manager.go) |
 | **Least Privilege & Loopback Isolation** | Desktop UI uses in-process native IPC; CLI/MCP binds strictly to `127.0.0.1` and validates a per-launch 256-bit random `SessionToken`; MCP never returns raw tokens; installs in user space with on-demand single-op UAC only for elevated handles or Hosts writes. | [server.go](./backend/internal/app/desktopipc/server.go) · [mcp_server.go](./backend/internal/cli/mcp_server.go) · [unlocker_action_windows.go](./backend/internal/feature/systools/unlocker_action_windows.go) |
 | **Isolated Instances & Local Proxy Bridge** | Sticky device fingerprints are written strictly inside isolated instance `UserDataDir` folders (never touching host registries); the pure-Go local proxy bridge binds `127.0.0.1:<ephemeral>` for zero-plaintext-credential upstream HTTP/SOCKS5H forwarding and Fail-Closed exit country checks. | [apply.go](./backend/internal/ai/fingerprint/apply.go) · [bridge.go](./backend/internal/ai/proxy/bridge.go) |
 | **E2EE Sync & Offline Escape Hatch** | WebDAV sync and local exports compress and encrypt via `gzip` + `PBKDF2-SHA256` + `AES-256-GCM` before leaving your machine while stripping machine-local paths, NIC names, and screen coordinates; ships a **zero-CDN single-file `.html` offline decryptor** powered by browser WebCrypto. | [archive.go](./backend/internal/feature/webdav/archive.go) · [transfer/crypto.go](./backend/internal/ai/transfer/crypto.go) · [decryptor.go](./backend/internal/core/persistence/decryptor.go) |

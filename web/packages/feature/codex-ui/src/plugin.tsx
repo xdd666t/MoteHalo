@@ -4,6 +4,8 @@ import { CodexAccountCard } from "./components/CodexAccountCard";
 import { CodexDetailBody } from "./components/CodexDetailBody";
 import { CodexIcon } from "./CodexIcon";
 import { CodexRefreshStrategyExtra } from "./CodexRefreshStrategyExtra";
+import { CodexRevProxyCard } from "./revproxy/CodexRevProxyCard";
+import { CodexRevProxyMoreMenuItem, CodexRevProxyPopoverEntry } from "./revproxy/CodexRevProxyHost";
 import { CodexWakeupToolbarExtra } from "./wakeup/CodexWakeupToolbarExtra";
 import {
   ActiveCodexSummary,
@@ -156,6 +158,9 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
   renderOverviewActiveBody: (ctx) => <ActiveCodexSummary ctx={ctx} />,
   renderTaskbarFloatingBody: (ctx) => <FloatingCodexBody ctx={ctx} />,
   renderPlatformToolbarExtra: (ctx) => <CodexWakeupToolbarExtra ctx={ctx} />,
+  renderLeadingGridCard: (ctx) => <CodexRevProxyCard ctx={ctx} />,
+  renderMoreMenuExtra: (ctx) => <CodexRevProxyMoreMenuItem ctx={ctx} />,
+  renderPopoverLeadingEntry: (ctx) => <CodexRevProxyPopoverEntry ctx={ctx} />,
   renderImportTab: (ctx) => <CodexApiKeyImportForm ctx={ctx} />,
   renderAutoGuardSection: (ctx) => <CodexAutoGuardSection ctx={ctx} />,
   renderLinkageSettingsSection: (ctx) => <CodexLinkageSection ctx={ctx} />,

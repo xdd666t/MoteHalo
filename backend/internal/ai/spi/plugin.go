@@ -367,3 +367,9 @@ type TokenKeepaliveCapable interface {
 	IsTokenKeepaliveDue(ctx context.Context, acc StoredAccount, nowMs int64) bool
 	KeepaliveToken(ctx context.Context, acc StoredAccount, isActive bool, nowMs int64) (TokenKeepaliveResult, error)
 }
+
+// PluginLifecycleCapable 允许平台插件挂接微内核后台启动与优雅关停钩子（零平台硬编码）。
+type PluginLifecycleCapable interface {
+	OnRuntimeStart(ctx context.Context)
+	OnRuntimeClose()
+}

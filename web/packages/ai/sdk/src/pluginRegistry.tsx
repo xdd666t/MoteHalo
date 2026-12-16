@@ -177,6 +177,35 @@ export interface PlatformMetaEditorContext<
   readonly registerSubmit: (fn: (() => Promise<boolean>) | null) => void;
 }
 
+export interface PlatformLeadingCardContext<
+  TPayload = Record<string, unknown>,
+  TQuota = Record<string, unknown>,
+  TSettings = Record<string, unknown>,
+> {
+  readonly variant: "grid" | "compact" | "list";
+  readonly snapshot: PlatformSnapshot<TPayload, TQuota, TSettings>;
+  readonly privacyMode: boolean;
+  readonly nowMs: number;
+  readonly onRefreshPlatform: () => Promise<void>;
+}
+
+export interface PlatformMoreMenuRenderContext<
+  TPayload = Record<string, unknown>,
+  TQuota = Record<string, unknown>,
+  TSettings = Record<string, unknown>,
+> {
+  readonly snapshot: PlatformSnapshot<TPayload, TQuota, TSettings>;
+  readonly refresh: () => Promise<void>;
+  readonly closeMenu: () => void;
+}
+
+export interface PlatformPopoverLeadingContext {
+  readonly platform: string;
+  readonly privacyMode: boolean;
+  readonly nowMs: number;
+  readonly onSwitched: () => Promise<void>;
+}
+
 /**
  * 每个独立 AI 平台前端包必须导出并注册的强类型客户端插件契约。
  * 共享 SDK、总览页、工作台组件与用量面板严格只消费本接口，零硬编码平台名。
@@ -257,6 +286,15 @@ export interface AIPlatformClientPlugin<
   ) => React.ReactNode;
   readonly renderToolbarAfterFilterExtra?: (
     ctx: PlatformToolbarRenderContext<TPayload, TQuota, TSettings>,
+  ) => React.ReactNode;
+  readonly renderLeadingGridCard?: (
+    ctx: PlatformLeadingCardContext<TPayload, TQuota, TSettings>,
+  ) => React.ReactNode;
+  readonly renderMoreMenuExtra?: (
+    ctx: PlatformMoreMenuRenderContext<TPayload, TQuota, TSettings>,
+  ) => React.ReactNode;
+  readonly renderPopoverLeadingEntry?: (
+    ctx: PlatformPopoverLeadingContext,
   ) => React.ReactNode;
   readonly renderFloatingExtra?: (
     ctx: PlatformToolbarRenderContext<TPayload, TQuota, TSettings>,

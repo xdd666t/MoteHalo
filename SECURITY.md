@@ -6,7 +6,7 @@
 
 ## 核心安全原则
 
-1. **零中转、零反代、零遥测**：Mote 仅在你的本机运行，不架设第三方中转或 MITM 反代服务器，不劫持 AI 平台通信流量，不采集或回传用户行为遥测。
+1. **零云端中转、默认直连、零遥测**：Mote 全部逻辑仅在你的本机运行，不架设第三方云端中转服务器，不做透明流量劫持，不采集或回传用户行为遥测；常规算额与切号默认直连官方接口，仅在用户于 Codex 平台显式确认风险后，才按需在本机回环（`127.0.0.1`）启动受管反代池。
 2. **凭据默认密文、内存最小暴露**：本机敏感凭据采用 OS 原生密钥环 + `AES-256-GCM` 双重保护；面向 AI Agent 的 `stdio MCP` 接口仅返回脱敏摘要，永不输出明文 Token 或密钥。
 3. **默认克制、风险显式确认**：后台定时刷新与全池巡检默认关闭；切号写盘前自动留存加密快照；高权限系统操作（写 Hosts / 解除高权文件句柄）绝不常驻提权，仅按需单次 UAC。
 4. **供应链公开可验证**：发行包全部经 GitHub Actions 从公开源码编译，提供 `SHA256SUMS.txt`、SLSA Build Provenance 与应用内 Ed25519 热更新强制验签。
@@ -47,10 +47,17 @@
   - [backend/internal/ai/automation/switch_safety.go](./backend/internal/ai/automation/switch_safety.go)
   - [backend/internal/ai/fingerprint/apply.go](./backend/internal/ai/fingerprint/apply.go)
   - [backend/internal/ai/proxy/bridge.go](./backend/internal/ai/proxy/bridge.go)
+  - [backend/internal/feature/codex/revproxy/manager.go](./backend/internal/feature/codex/revproxy/manager.go)
+  - [backend/internal/feature/codex/revproxy/engine.go](./backend/internal/feature/codex/revproxy/engine.go)
+  - [backend/internal/feature/codex/revproxy/observer.go](./backend/internal/feature/codex/revproxy/observer.go)
 - **防风控护栏**：
-  - 默认采用本地只读日志外推或保守混合策略，**默认关闭活跃账号后台定时刷新与全池后台巡检**；开启高频远端策略前弹出明确风险警告。
+  - 常规使用默认直连官方并采用本地只读日志外推或保守混合策略，**默认关闭活跃账号后台定时刷新与全池后台巡检**；开启高频远端策略前弹出明确风险警告。
   - 统一经 `singleflight` 合并重复请求并由 `RiskGuardState` 强制执行平台级/账号级 `429` 指数退避。
   - 主动清理依赖高风险非公开内部接口的平台集成，优先保障用户账号安全。
+- **可选本机反代隔离（Codex Opt-In Loopback Reverse Proxy）**：
+  - 默认关闭且不内置第三方闭源中转；开源子进程引擎 `CLIProxyAPI`（`router-for-me/CLIProxyAPI`）仅在用户主动触发时从官方 GitHub Releases 按需下载，执行 `SHA-256` 校验与安全路径解压，亦支持指定本地自定义二进制路径。
+  - 严格限定本机回环 `127.0.0.1` 监听，禁用远端访问与控制面板（`allow-remote: false`、`disable-control-panel: true`）；本地访问密钥与管理密钥均经 `AES-256-GCM` 密文落盘并以常量时间比对校验。
+  - 仅使用用户手动勾选的**白名单号池**，绝不自动收编全部账号；每次启动前强制弹出包含限流、降智、封号与本机配置改写说明的风险告知及免责确认窗；启用前自动留存加密快照，停止反代或切回任意普通单号时自动恢复官方直连配置。
 - **多开与代理隔离**：
   - 粘性设备指纹仅写入受管实例的独立 `UserDataDir`，绝不篡改宿主操作系统注册表或全局配置。
   - 内置纯 Go 本地代理桥仅监听 `127.0.0.1:<ephemeral>`，透明注入上游 HTTP/HTTPS Basic 或 SOCKS5/SOCKS5H 鉴权，避免明文代理密码暴露在子进程命令行中，并支持 Fail-Closed 出口国家预检。
@@ -93,7 +100,8 @@
 | WebDAV 托管服务商泄露或中间人窃听备份 | **防护** | 备份出本机前已完成 `PBKDF2-SHA256 + AES-256-GCM` 端到端加密 |
 | 更新源被劫持或下载产物遭篡改 | **防护** | SLSA 构建溯源 + `SHA256SUMS.txt` + 客户端内置 Ed25519 强制验签 |
 | AI Agent 通过 MCP 套取明文账号密钥 | **防护** | MCP 工具层强制脱敏，永不返回任何原始 Token / API Key |
-| 后台刷接口导致账号触发 `429` 或平台风控 | **防护** | 零 MITM 反代、默认关闭后台轮询、`singleflight` + 指数退避 |
+| 常规使用下后台刷接口导致账号触发 `429` 或风控 | **防护** | 默认直连无透明劫持、默认关闭后台轮询、`singleflight` + 指数退避 |
+| 用户主动开启 Codex 本机反代导致上游限流、降智或封号 | **风险共知（显式确认）** | 反代聚合属非官方直连行为；Mote 通过默认关闭、仅限 `127.0.0.1`、手动白名单、强制免责确认与一键恢复直连防止误触，上游风控后果由用户自行承担 |
 | 同操作系统用户态已被恶意木马/内核级 Rootkit 控制 | **不在边界内** | 任何本地桌面软件都无法抵御已获同级用户态或内核态控制权的恶意进程 |
 | 用户为加密导出/WebDAV 设置极弱主密码 | **不在边界内** | 请为跨机同步与备份设置高熵独立主密码 |
 

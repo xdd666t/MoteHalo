@@ -17,7 +17,7 @@ import { InstancesPanel } from "./panels/instances/InstancesPanel";
 import { WakeupPanel } from "./panels/WakeupPanel";
 import { useWorkbenchController } from "./useWorkbenchController";
 import { WorkbenchAccountsView } from "./WorkbenchAccountsView";
-import { toggleStringItem } from "./workbenchHelpers";
+import { isInvalidAccount, toggleStringItem } from "./workbenchHelpers";
 
 export type WorkbenchSubTab = PlatformSubTab;
 
@@ -94,6 +94,10 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
 
   const floatingExtraNode =
     toolbarCtx && plugin?.renderFloatingExtra ? plugin.renderFloatingExtra(toolbarCtx) : null;
+  const invalidVisibleIds = React.useMemo(
+    () => visibleAccounts.filter(isInvalidAccount).map((a) => a.id),
+    [visibleAccounts],
+  );
 
   return (
     <div
@@ -127,6 +131,16 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
           }
           afterFilterExtra={
             toolbarCtx ? plugin?.renderToolbarAfterFilterExtra?.(toolbarCtx) : null
+          }
+          moreMenuExtra={
+            toolbarCtx && plugin?.renderMoreMenuExtra
+              ? (closeMenu) =>
+                  plugin.renderMoreMenuExtra?.({
+                    snapshot: toolbarCtx.snapshot,
+                    refresh: toolbarCtx.refresh,
+                    closeMenu,
+                  })
+              : undefined
           }
           filterConfig={{
             visible: showFilterPopover,
@@ -221,6 +235,7 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
           <BatchActionBar
             selectedCount={selectedIds.length}
             totalVisibleCount={visibleAccounts.length}
+            invalidVisibleCount={invalidVisibleIds.length}
             singlePlatform={cleanPlatform}
             groups={groups}
             availableTags={scopedTags}
@@ -231,6 +246,14 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
                 visibleAccounts.map((a) => a.id),
               )
             }
+            onSelectInvalidVisible={() => {
+              if (invalidVisibleIds.length === 0) {
+                showMoteToast("当前筛选下暂无失效账号");
+                return;
+              }
+              selectAll(cleanPlatform, invalidVisibleIds);
+              showMoteToast(`已选中当前筛选下 ${invalidVisibleIds.length} 个失效账号`);
+            }}
             onInvertSelection={() => {
               const selectedSet = new Set(selectedIds);
               const inverted = visibleAccounts
