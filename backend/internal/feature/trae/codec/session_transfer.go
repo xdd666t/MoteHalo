@@ -30,34 +30,70 @@ type SessionTransferReport struct {
 	MergedKeys        int
 }
 
-// AppMatchesVariant 通过同目录 resources/app/product.json 校验 TraeWork 归属（CN vs Global）。
+// AppMatchesVariant 通过同目录 resources/app/product.json 与可执行文件名校验 Trae 变体归属（CN vs Global / SOLO）。
 func AppMatchesVariant(exePath string, isCN bool) bool {
-	lowerBase := strings.ToLower(filepath.Base(exePath))
-	if !strings.Contains(lowerBase, "traework") {
+	return AppMatchesVariantSpec(exePath, isCN, false)
+}
+
+// AppMatchesVariantSpec 严格校验候选 Trae 可执行程序是否归属目标变体（区分国内/国际与 IDE/SOLO）。
+func AppMatchesVariantSpec(exePath string, isCN, isSolo bool) bool {
+	lowerBase := strings.ToLower(filepath.Base(strings.TrimSpace(exePath)))
+	if lowerBase == "" {
+		return false
+	}
+	if prod := readTraeProductJSON(exePath); prod != nil {
+		hint := strings.ToLower(strings.Join([]string{
+			hostenv.FirstString(prod, "nameShort"),
+			hostenv.FirstString(prod, "nameLong"),
+			hostenv.FirstString(prod, "applicationName"),
+			hostenv.FirstString(prod, "dataFolderName"),
+			hostenv.FirstString(prod, "urlProtocol"),
+		}, " "))
+		if hint != "" {
+			prodSolo := strings.Contains(hint, "solo")
+			prodCN := strings.Contains(hint, " cn") || strings.Contains(hint, "-cn") ||
+				strings.Contains(hint, "_cn") || strings.Contains(hint, "traecn") ||
+				strings.Contains(hint, "trae.cn")
+			if isSolo != prodSolo {
+				return false
+			}
+			if isCN {
+				return prodCN || (!strings.Contains(hint, "trae.ai") && strings.Contains(lowerBase, "cn"))
+			}
+			return !prodCN
+		}
+	}
+	baseSolo := strings.Contains(lowerBase, "solo")
+	baseCN := strings.Contains(lowerBase, " cn") || strings.Contains(lowerBase, "-cn") ||
+		strings.Contains(lowerBase, "_cn") || strings.Contains(lowerBase, "traecn")
+	if baseSolo != isSolo {
+		return false
+	}
+	if strings.Contains(lowerBase, "traework") {
+		if baseCN {
+			return isCN
+		}
 		return true
 	}
+	return baseCN == isCN
+}
+
+func readTraeProductJSON(exePath string) map[string]any {
 	var prodPath string
-	if strings.HasSuffix(lowerBase, ".app") {
+	if strings.HasSuffix(strings.ToLower(exePath), ".app") {
 		prodPath = filepath.Join(exePath, "Contents", "Resources", "app", "product.json")
 	} else {
 		prodPath = filepath.Join(filepath.Dir(exePath), "resources", "app", "product.json")
 	}
 	raw, err := os.ReadFile(prodPath)
 	if err != nil {
-		return true
+		return nil
 	}
 	var prod map[string]any
 	if json.Unmarshal(raw, &prod) != nil {
-		return true
+		return nil
 	}
-	hint := strings.ToLower(strings.Join([]string{
-		hostenv.FirstString(prod, "nameShort", "applicationName", "dataFolderName", "urlProtocol"),
-	}, " "))
-	isCNProduct := strings.Contains(hint, "cn") || strings.Contains(hint, "trae.cn")
-	if isCN {
-		return isCNProduct || !strings.Contains(hint, "trae.ai")
-	}
-	return !isCNProduct
+	return prod
 }
 
 // TransferWorkspaceSessionState 合并 Trae workspaceStorage/*/state.vscdb 的账号会话索引与 memento（限 30 条），绝不修改加密正文库。

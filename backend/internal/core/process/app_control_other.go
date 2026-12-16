@@ -59,6 +59,10 @@ func findPIDsByImageNamesPlatform(_ []string) []uint32 {
 	return nil
 }
 
+func findRunningExecutablePathsPlatform(_ []string) []string {
+	return nil
+}
+
 func findPIDsByImageAndCmdlinePlatform(_ []string, _ string) []uint32 {
 	return nil
 }

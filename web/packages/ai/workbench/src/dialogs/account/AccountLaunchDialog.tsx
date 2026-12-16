@@ -25,6 +25,7 @@ export interface LaunchDialogTarget {
   readonly platform: string;
   readonly accountId: string;
   readonly accountLabel: string;
+  readonly partitionKey?: string;
 }
 
 export interface AccountLaunchDialogProps {
@@ -92,7 +93,13 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
   const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
   const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
   const isMSIX = client?.installKind === "msix";
-  const exeReady = Boolean(client?.clientExeExists || isMSIX);
+  const partitionTarget = target?.partitionKey
+    ? client?.targets?.find((t) => t.id === target.partitionKey)
+    : undefined;
+  const activeTargetLabel = partitionTarget?.label || label;
+  const exeReady = partitionTarget
+    ? Boolean(partitionTarget.path || settings.customClientPaths?.[partitionTarget.id] || isMSIX)
+    : Boolean(client?.clientExeExists || isMSIX);
   const ideTarget = client?.targets?.find((t) => t.id === "ide");
   const cliTarget = client?.targets?.find((t) => t.id === "cli");
   const specifiedPath =
@@ -106,7 +113,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
     (mode === "restart" && !exeReady) ||
     (mode === "ide" && !ideTarget?.path && !settings.customClientPaths?.[idePathKey]);
 
-  const customPathKey = mode === "ide" ? idePathKey : platform;
+  const customPathKey = mode === "ide" ? idePathKey : partitionTarget?.id || platform;
   const cliCommandPreview = workDir.trim()
     ? `cd "${workDir.trim()}" && ${cliCommandBase}`
     : cliCommandBase;
@@ -114,7 +121,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
   const handlePickAndSavePath = async () => {
     setSavingPath(true);
     try {
-      const picked = await onPickClientExe(mode === "ide" ? `${label} IDE` : label);
+      const picked = await onPickClientExe(mode === "ide" ? `${label} IDE` : activeTargetLabel);
       if (picked) {
         await onSaveCustomPath(customPathKey, picked);
       }

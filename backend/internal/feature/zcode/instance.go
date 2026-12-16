@@ -2,7 +2,6 @@ package zcode
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -54,7 +53,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到本机 ZCode 可执行程序，请在设置中配置路径")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError("ZCode 客户端")
 	}
 	env := append([]string{}, req.ProxyEnv...)
 	env = append(env,

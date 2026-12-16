@@ -3,11 +3,7 @@ package zcode
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -284,37 +280,15 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 	if p.svc.Host == nil {
 		return spi.ExecutableTarget{InstallKind: "none"}
 	}
-	if runtime.GOOS != "windows" {
-		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(),
-			p.svc.Host.IsolatedHost(),
-			[]string{"ZCode.app"},
-			[]string{"zcode"},
-			[]string{"/usr/bin/zcode", "/usr/local/bin/zcode", "/opt/ZCode/zcode"},
-		); found != "" {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-		return spi.ExecutableTarget{InstallKind: "none"}
-	}
-	var cands []string
-	{
-		local := p.svc.Host.LocalAppDir()
-		cands = append(cands,
-			filepath.Join(local, "Programs", "ZCode", "ZCode.exe"),
-			filepath.Join(local, "ZCode", "ZCode.exe"),
-		)
-		if !p.svc.Host.IsolatedHost() {
-			for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-				if pf := os.Getenv(envKey); pf != "" {
-					cands = append(cands, filepath.Join(pf, "ZCode", "ZCode.exe"))
-				}
-			}
-		}
-	}
-	for _, c := range cands {
-		if hostenv.FileExistsRegular(c) {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
-		}
+	if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+		WindowsExes:     []string{"ZCode.exe"},
+		WindowsFolders:  []string{"ZCode"},
+		DisplayNames:    []string{"ZCode"},
+		MacAppNames:     []string{"ZCode.app"},
+		LinuxBins:       []string{"zcode"},
+		LinuxExtraPaths: []string{"/usr/bin/zcode", "/usr/local/bin/zcode", "/opt/ZCode/zcode"},
+	}); found != "" {
+		return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
 }
@@ -330,7 +304,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 ZCode 可执行程序，请在设置中指定路径")
+		return hostenv.MissingClientPathError("ZCode 客户端")
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

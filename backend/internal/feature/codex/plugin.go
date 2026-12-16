@@ -331,12 +331,17 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 	if hasStore && storeInfo.AppUserModelID != "" {
 		return spi.ExecutableTarget{InstallKind: "msix", StoreAppID: storeInfo.AppUserModelID, ExePath: storeInfo.MainExePath, Version: storeInfo.Version}
 	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(),
-			[]string{"Codex.app", "ChatGPT.app"}, []string{"codex"},
-			[]string{"/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/usr/bin/codex"},
-		); found != "" {
+	if p.svc.Host != nil {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Codex.exe", "ChatGPT.exe"},
+			WindowsFolders:  []string{"Codex", "OpenAI Codex"},
+			URLSchemes:      []string{"codex"},
+			CLIBinNames:     []string{"codex.cmd", "codex.exe"},
+			DisplayNames:    []string{"Codex"},
+			MacAppNames:     []string{"Codex.app", "ChatGPT.app"},
+			LinuxBins:       []string{"codex"},
+			LinuxExtraPaths: []string{"/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/usr/bin/codex"},
+		}); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 		}
 	}

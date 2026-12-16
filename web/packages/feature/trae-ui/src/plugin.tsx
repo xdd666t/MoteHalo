@@ -57,7 +57,12 @@ export const traeAIPlugin: AIPlatformClientPlugin<TraePayload, TraeQuota, TraeSe
   refreshSkipRuleDesc: "自动跳过需重新登录的失效账号。",
   checkinTabLabel: "Trae CN",
   autoGuardSwitchDesc: "自动按同变体优先从健康账号池择优切换",
-  clientPathEntries: [{ key: "trae", label: "Trae" }],
+  clientPathEntries: [
+    { key: "trae_cn", label: "Trae CN（国内版）" },
+    { key: "trae", label: "Trae（国际版）" },
+    { key: "trae_solo_cn", label: "TRAE SOLO CN" },
+    { key: "trae_solo", label: "TRAE SOLO（国际版）" },
+  ],
   getDetailTitle: () => "Trae 账号与配额详情",
   order: 40,
   defaultPinned: false,

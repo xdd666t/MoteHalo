@@ -1,7 +1,6 @@
 package qoder
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -26,33 +25,23 @@ func (p *Plugin) resolveIDEExecutableForChannel(ch string, customPaths map[strin
 	if p.svc.Host == nil {
 		return spi.ExecutableTarget{InstallKind: "none"}
 	}
-	if runtime.GOOS == "darwin" {
-		roots := []string{filepath.Join(p.svc.Host.HomeDir(), "Applications")}
-		if !p.svc.Host.IsolatedHost() {
-			roots = append([]string{"/Applications"}, roots...)
-		}
-		for _, root := range roots {
-			cand := filepath.Join(root, "Qoder CN IDE.app")
-			if hostenv.AppTargetExists(cand) {
-				bid := codec.ReadMacBundleID(cand)
-				if bid == "" || strings.EqualFold(bid, codec.CNMacIDEBundleID) {
-					return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-				}
+	if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+		WindowsExes:    []string{"Qoder CN IDE.exe"},
+		WindowsFolders: []string{"Qoder CN IDE", "Qoder CN"},
+		DisplayNames:   []string{"Qoder CN IDE"},
+		MacAppNames:    []string{"Qoder CN IDE.app"},
+		Validate: func(cand string) bool {
+			if runtime.GOOS != "darwin" {
+				return true
 			}
-		}
-		return spi.ExecutableTarget{InstallKind: "none"}
+			bid := codec.ReadMacBundleID(cand)
+			return bid == "" || strings.EqualFold(bid, codec.CNMacIDEBundleID)
+		},
+	}); found != "" {
+		return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 	}
-	if runtime.GOOS == "windows" {
-		local := p.svc.Host.LocalAppDir()
-		for _, cand := range []string{
-			filepath.Join(local, "Programs", "Qoder CN IDE", "Qoder CN IDE.exe"),
-			filepath.Join(local, "Programs", "Qoder CN", "Qoder CN IDE.exe"),
-			filepath.Join(local, "Qoder CN IDE", "Qoder CN IDE.exe"),
-		} {
-			if hostenv.FileExistsRegular(cand) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-			}
-		}
+	if runtime.GOOS == "darwin" {
+		return spi.ExecutableTarget{InstallKind: "none"}
 	}
 	return p.resolveChannelExecutable(ChannelCN, customPaths)
 }
@@ -136,7 +125,7 @@ func (p *Plugin) detectCLIBinaryForChannel(ch string, customPaths map[string]str
 func (p *Plugin) launchCLIChannel(ch string, customPaths map[string]string, workDir string) error {
 	bin := p.detectCLIBinaryForChannel(ch, customPaths)
 	if bin == "" {
-		return fmt.Errorf("未检测到 %s CLI（请在设置中配置 CLI 路径）", specForChannel(ch).DisplayName)
+		return hostenv.MissingClientPathError(specForChannel(ch).DisplayName + " CLI")
 	}
 	return p.svc.Host.Launcher().LaunchInTerminal(workDir, `"`+bin+`"`, nil)
 }

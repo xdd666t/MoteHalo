@@ -3,10 +3,7 @@ package trae
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +12,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/trae/codec"
 )
 
 type Plugin struct {
@@ -152,53 +150,20 @@ func (p *Plugin) resolveVariantExecutable(variant string, customPaths map[string
 		if c := strings.TrimSpace(customPaths[spec.Variant]); c != "" && hostenv.AppTargetExists(c) {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
-	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		macApps := []string{spec.DataDirName + ".app"}
-		linuxBins := []string{strings.ToLower(strings.ReplaceAll(spec.DataDirName, " ", "-"))}
-		if spec.Variant == VariantCN {
-			macApps = append(macApps, "TraeWork CN.app", "TraeWork.app")
-		} else if spec.Variant == VariantGlobal {
-			macApps = append(macApps, "TraeWork.app")
-		}
-		for _, appName := range macApps {
-			if found := hostenv.FindDesktopApp(p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(), []string{appName}, nil, nil); found != "" && traeAppMatchesVariant(found, spec.Variant) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
+		// 兼容旧版本仅暴露单一 "trae" 路径输入框时，用户把 Trae CN / SOLO 路径填在 "trae" 键下的场景：
+		// 仅当该路径实际归属当前变体时才回退复用，绝不将国际版误用于国内版。
+		if spec.Variant != VariantGlobal {
+			if legacy := strings.TrimSpace(customPaths[PlatformID]); legacy != "" &&
+				hostenv.AppTargetExists(legacy) && traeAppMatchesVariant(legacy, spec.Variant) {
+				return spi.ExecutableTarget{InstallKind: "exe", ExePath: legacy}
 			}
-		}
-		if found := hostenv.FindDesktopApp(p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(), nil, linuxBins, []string{"/usr/bin/" + linuxBins[0], "/opt/" + spec.DataDirName + "/" + linuxBins[0]}); found != "" {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 		}
 	}
-	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		folderNames := []string{spec.DataDirName}
-		exeNames := append([]string(nil), spec.WindowsExes...)
-		if spec.Variant == VariantCN {
-			folderNames = append(folderNames, "TraeWork CN", "TraeWork")
-			exeNames = append(exeNames, "TraeWork CN.exe", "TraeWork.exe")
-		} else if spec.Variant == VariantGlobal {
-			folderNames = append(folderNames, "TraeWork")
-			exeNames = append(exeNames, "TraeWork.exe")
-		}
-		var dirs []string
-		for _, fn := range folderNames {
-			dirs = append(dirs, filepath.Join(local, "Programs", fn), filepath.Join(local, fn))
-		}
-		if !p.svc.Host.IsolatedHost() {
-			if pf := os.Getenv("PROGRAMFILES"); pf != "" {
-				for _, fn := range folderNames {
-					dirs = append(dirs, filepath.Join(pf, fn))
-				}
-			}
-		}
-		for _, dir := range dirs {
-			for _, exe := range exeNames {
-				if cand := filepath.Join(dir, exe); hostenv.FileExistsRegular(cand) && traeAppMatchesVariant(cand, spec.Variant) {
-					return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-				}
-			}
-		}
+	if p.svc.Host == nil {
+		return spi.ExecutableTarget{InstallKind: "none"}
+	}
+	if found := hostenv.DiscoverDesktopApp(p.svc.Host, codec.DesktopAppSpecForVariant(spec)); found != "" {
+		return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
 }
@@ -223,13 +188,16 @@ func (p *Plugin) StopClient(ctx context.Context, target string) error {
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	var exe spi.ExecutableTarget
+	missingLabel := "Trae 客户端"
 	if strings.TrimSpace(target) != "" {
+		spec := specForVariant(target)
+		missingLabel = spec.DisplayName + " 客户端"
 		exe = p.resolveVariantExecutable(target, gs.CustomClientPaths)
 	} else {
 		exe = p.ResolveExecutable(gs.CustomClientPaths)
 	}
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 Trae 客户端路径，请在设置中指定")
+		return hostenv.MissingClientPathError(missingLabel)
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

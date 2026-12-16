@@ -3,8 +3,6 @@ package windsurf
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -195,35 +193,18 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
 	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(),
-			p.svc.Host.IsolatedHost(),
-			[]string{"Windsurf.app", "Devin.app"},
-			[]string{"windsurf", "devin"},
-			[]string{"/usr/bin/windsurf", "/opt/Windsurf/windsurf", "/usr/share/windsurf/windsurf"},
-		); found != "" {
+	if p.svc.Host != nil {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Windsurf.exe", "Devin.exe"},
+			WindowsFolders:  []string{"Windsurf", "Devin"},
+			URLSchemes:      []string{"windsurf", "devin"},
+			CLIBinNames:     []string{"windsurf.cmd", "devin.cmd"},
+			DisplayNames:    []string{"Windsurf", "Devin"},
+			MacAppNames:     []string{"Windsurf.app", "Devin.app"},
+			LinuxBins:       []string{"windsurf", "devin"},
+			LinuxExtraPaths: []string{"/usr/bin/windsurf", "/opt/Windsurf/windsurf", "/usr/share/windsurf/windsurf"},
+		}); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-	}
-	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		cands := []string{
-			filepath.Join(local, "Programs", "Windsurf", "Windsurf.exe"),
-			filepath.Join(local, "Programs", "Devin", "Devin.exe"),
-			filepath.Join(local, "Windsurf", "Windsurf.exe"),
-		}
-		if !p.svc.Host.IsolatedHost() {
-			for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-				if pf := os.Getenv(envKey); pf != "" {
-					cands = append(cands, filepath.Join(pf, "Windsurf", "Windsurf.exe"))
-				}
-			}
-		}
-		for _, c := range cands {
-			if hostenv.FileExistsRegular(c) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
-			}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
@@ -246,7 +227,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 Windsurf 可执行程序，请在设置中指定路径")
+		return hostenv.MissingClientPathError("Windsurf 客户端")
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

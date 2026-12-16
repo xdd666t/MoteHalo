@@ -3,10 +3,6 @@ package zed
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -113,34 +109,18 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
 	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(),
-			p.svc.Host.IsolatedHost(),
-			[]string{"Zed.app", "Zed Preview.app"},
-			[]string{"zed", "zeditor"},
-			[]string{"/usr/bin/zed", "/usr/bin/zeditor", "/usr/local/bin/zed", "/opt/zed/bin/zed"},
-		); found != "" {
+	if p.svc.Host != nil {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Zed.exe", "zed.exe"},
+			WindowsFolders:  []string{"Zed"},
+			URLSchemes:      []string{"zed"},
+			CLIBinNames:     []string{"zed.exe", "zed.cmd"},
+			DisplayNames:    []string{"Zed"},
+			MacAppNames:     []string{"Zed.app", "Zed Preview.app"},
+			LinuxBins:       []string{"zed", "zeditor"},
+			LinuxExtraPaths: []string{"/usr/bin/zed", "/usr/bin/zeditor", "/usr/local/bin/zed", "/opt/zed/bin/zed"},
+		}); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-	}
-	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		cands := []string{
-			filepath.Join(local, "Programs", "Zed", "Zed.exe"),
-			filepath.Join(local, "Zed", "Zed.exe"),
-		}
-		if !p.svc.Host.IsolatedHost() {
-			for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-				if pf := os.Getenv(envKey); pf != "" {
-					cands = append(cands, filepath.Join(pf, "Zed", "Zed.exe"))
-				}
-			}
-		}
-		for _, c := range cands {
-			if hostenv.FileExistsRegular(c) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
-			}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
@@ -162,7 +142,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 Zed 可执行程序，请在设置中指定路径")
+		return hostenv.MissingClientPathError("Zed 客户端")
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

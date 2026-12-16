@@ -20,6 +20,33 @@ export interface SettingsGeneralTabProps {
   readonly onOpenRefreshStrategy?: () => void;
 }
 
+function resolveDetectedClientPath(
+  item: { readonly key: string; readonly platformId: string },
+  clients: readonly ClientStatus[],
+): string {
+  const client = clients.find((c) => c.platform === item.platformId);
+  if (!client) return "";
+  if (client.targets && client.targets.length > 0) {
+    const suffix = item.key.startsWith(`${item.platformId}_`)
+      ? item.key.slice(item.platformId.length + 1)
+      : "";
+    const matchedTarget =
+      client.targets.find((t) => t.id === item.key) ??
+      (suffix ? client.targets.find((t) => t.id === suffix) : undefined) ??
+      (item.key === item.platformId ? client.targets.find((t) => t.id === "desktop") : undefined);
+    if (matchedTarget) {
+      if (matchedTarget.path) return matchedTarget.path;
+      return "";
+    }
+    return "";
+  }
+  if (item.key !== item.platformId) return "";
+  if (client.installKind === "msix") {
+    return `已自动识别 Store MSIX (${client.storeAppId || "WindowsApps"})`;
+  }
+  return client.clientExePath || "";
+}
+
 export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
   privacyMode,
   paths,
@@ -69,26 +96,31 @@ export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
     </div>
 
     <div className="flex flex-col gap-2">
-      <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-        客户端可执行文件路径（留空自动探测）
+      <div>
+        <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          客户端可执行文件路径（留空自动探测）
+        </div>
+        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          自动探测默认目录及自定义安装路径（注册表 / 快捷方式 / PATH / 运行中进程），仅需在未能识别时手动指定
+        </div>
       </div>
       {pathEntries.map((item) => {
-        const matchedClient =
-          item.key === item.platformId ? clients.find((c) => c.platform === item.platformId) : undefined;
-        const detectedExe =
-          matchedClient?.installKind === "msix"
-            ? `已自动识别 Store MSIX (${matchedClient.storeAppId || "WindowsApps"})`
-            : matchedClient?.clientExePath || "";
+        const detectedExe = resolveDetectedClientPath(item, clients);
         const val = paths[item.key] ?? "";
+        const placeholder = detectedExe || `自动探测 ${item.label}`;
         return (
           <div key={item.key} className="flex items-center gap-1.5">
-            <span className="w-[116px] shrink-0 text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span
+              className="w-[136px] shrink-0 text-[11px] font-medium leading-tight"
+              style={{ color: "var(--mote-text-secondary)" }}
+            >
               {item.label}
             </span>
             <MoteInput
               value={val}
+              title={val || placeholder}
               onChange={(e) => onChangePath(item.key, e.target.value)}
-              placeholder={detectedExe || `自动探测 ${item.label}`}
+              placeholder={placeholder}
             />
             <MoteButton
               size="sm"

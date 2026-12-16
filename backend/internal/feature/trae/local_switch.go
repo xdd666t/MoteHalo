@@ -325,7 +325,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.resolveVariantExecutable(variant, req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, fmt.Errorf("未检测到 %s 可执行程序", specForVariant(variant).DisplayName)
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForVariant(variant).DisplayName + " 客户端")
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

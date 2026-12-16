@@ -1,6 +1,7 @@
 package hostenv
 
 import (
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -8,7 +9,10 @@ import (
 	"runtime"
 	"strings"
 
+	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/platform"
+	"mote/backend/internal/core/platform/appdiscover"
+	"mote/backend/internal/core/process"
 )
 
 var reDarwinBundleExecutable = regexp.MustCompile(`(?s)<key>\s*CFBundleExecutable\s*</key>\s*<string>\s*([^<\r\n]+)\s*</string>`)
@@ -241,6 +245,158 @@ func OSCredentialStoreLabel() string {
 	default:
 		return "Windows 凭据管理器"
 	}
+}
+
+// ClientPathSettingsHint 明确指向客户端路径配置入口，避免用户误找左下角全局设置。
+const ClientPathSettingsHint = "请在右上角「··· → AI 中心设置 → 常规与路径」中指定"
+
+// MissingClientPathError 生成指向具体客户端变体与配置入口的清晰错误提示。
+func MissingClientPathError(displayName string) error {
+	name := strings.TrimSpace(displayName)
+	if name == "" {
+		name = "客户端"
+	}
+	return fmt.Errorf("未检测到本机 %s 路径，%s", name, ClientPathSettingsHint)
+}
+
+// DesktopAppSpec 描述跨平台桌面客户端的自动探测条件（兼容自定义安装目录、注册表、快捷方式与运行中进程）。
+type DesktopAppSpec struct {
+	WindowsExes     []string
+	WindowsFolders  []string
+	URLSchemes      []string
+	CLIBinNames     []string
+	DisplayNames    []string
+	MacAppNames     []string
+	LinuxBins       []string
+	LinuxExtraPaths []string
+	Validate        func(path string) bool
+}
+
+// DiscoverDesktopApp 按优先级自动探测桌面客户端真实路径：
+// 1. 正在运行的进程完整路径（非隔离宿主）；
+// 2. 用户目录标准位置（兼容单测沙箱 LocalAppDir）；
+// 3. 系统权威发现索引（Windows 注册表 AppPaths/URLScheme/Uninstall/MuiCache、桌面/开始菜单/任务栏 .lnk、PATH 反推、多盘符常见目录；macOS /Applications 子目录；Linux .desktop）。
+func DiscoverDesktopApp(host spi.HostServices, spec DesktopAppSpec) string {
+	if host == nil {
+		return ""
+	}
+	accept := func(cand string) bool {
+		if !AppTargetExists(cand) {
+			return false
+		}
+		if spec.Validate != nil && !spec.Validate(cand) {
+			return false
+		}
+		return true
+	}
+	if !host.IsolatedHost() {
+		if hit := findRunningDesktopTarget(spec, accept); hit != "" {
+			return hit
+		}
+	}
+	if runtime.GOOS == "windows" {
+		if hit := findInLocalAppDir(host.LocalAppDir(), spec.WindowsFolders, spec.WindowsExes, accept); hit != "" {
+			return hit
+		}
+	}
+	return appdiscover.FindInstalled(host.HomeDir(), host.IsolatedHost(), appdiscover.Query{
+		ExeNames:        spec.WindowsExes,
+		FolderNames:     spec.WindowsFolders,
+		URLSchemes:      spec.URLSchemes,
+		CLIBinNames:     spec.CLIBinNames,
+		DisplayNames:    spec.DisplayNames,
+		MacAppNames:     spec.MacAppNames,
+		LinuxBins:       spec.LinuxBins,
+		LinuxExtraPaths: spec.LinuxExtraPaths,
+		Validate:        spec.Validate,
+	})
+}
+
+func findInLocalAppDir(localApp string, folders, exes []string, accept func(string) bool) string {
+	base := strings.TrimSpace(localApp)
+	if base == "" {
+		return ""
+	}
+	for _, folder := range folders {
+		fn := strings.TrimSpace(folder)
+		if fn == "" {
+			continue
+		}
+		for _, dir := range []string{filepath.Join(base, "Programs", fn), filepath.Join(base, fn)} {
+			for _, exe := range exes {
+				name := strings.TrimSpace(exe)
+				if name == "" {
+					continue
+				}
+				if cand := filepath.Join(dir, name); accept(cand) {
+					return cand
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func findRunningDesktopTarget(spec DesktopAppSpec, accept func(string) bool) string {
+	switch runtime.GOOS {
+	case "windows":
+		for _, exe := range process.FindRunningExecutablePaths(spec.WindowsExes) {
+			if accept(exe) {
+				return exe
+			}
+		}
+	case "darwin":
+		var wantApps []string
+		for _, a := range spec.MacAppNames {
+			name := strings.ToLower(strings.TrimSpace(a))
+			if name != "" {
+				if !strings.HasSuffix(name, ".app") {
+					name += ".app"
+				}
+				wantApps = append(wantApps, name)
+			}
+		}
+		if len(wantApps) == 0 {
+			return ""
+		}
+		for _, proc := range process.SnapshotProcesses() {
+			bundle := extractDarwinAppBundleFromExe(proc.Exe)
+			if bundle == "" {
+				continue
+			}
+			base := strings.ToLower(filepath.Base(bundle))
+			for _, w := range wantApps {
+				if base == w && accept(bundle) {
+					return bundle
+				}
+			}
+		}
+	case "linux":
+		for _, exe := range process.FindRunningExecutablePaths(spec.LinuxBins) {
+			if accept(exe) {
+				return exe
+			}
+		}
+	}
+	return ""
+}
+
+func extractDarwinAppBundleFromExe(exe string) string {
+	clean := strings.TrimSpace(exe)
+	if clean == "" {
+		return ""
+	}
+	low := strings.ToLower(clean)
+	idx := strings.Index(low, ".app/contents/")
+	if idx <= 0 {
+		return ""
+	}
+	return clean[:idx+4]
+}
+
+// InvalidateDesktopAppCache 清理宿主机桌面客户端探测缓存。
+func InvalidateDesktopAppCache() {
+	appdiscover.InvalidateCache()
 }
 
 // ProjectNameFromCwd 从跨平台日志中的工作目录路径提取末级项目目录名，

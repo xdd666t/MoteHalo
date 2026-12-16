@@ -89,11 +89,13 @@ function makeTraeCtx(
 }
 
 describe("@mote/feature-trae-ui", () => {
-  it("exports autonomous manifest and AI platform plugin", () => {
+  it("exports autonomous manifest and AI platform plugin with CN/Global/SOLO client path entries", () => {
     expect(traeFeatureManifest.id).toBe("trae");
     expect(traeAIPlugin.id).toBe("trae");
     expect(typeof traeAIPlugin.renderAccountCard).toBe("function");
     expect(typeof traeAIPlugin.renderDetailBody).toBe("function");
+    const keys = (traeAIPlugin.clientPathEntries ?? []).map((e) => e.key);
+    expect(keys).toEqual(["trae_cn", "trae", "trae_solo_cn", "trae_solo"]);
   });
 
   it("renders TraeAccountCard CN credits, variant badge, and fires switch & reauth handlers", () => {

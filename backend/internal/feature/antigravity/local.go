@@ -473,7 +473,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	}
 	target := p.resolveTargetExecutable(spi.NonEmptyOr(req.Instance.TargetVariant, "desktop"), req.CustomPaths)
 	if target.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到 Antigravity 可执行文件，请在设置中指定路径")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError("Antigravity 客户端")
 	}
 	if !p.svc.Host.IsolatedHost() {
 		if err := verifyDesktopIsolationSupport(target.ExePath); err != nil {

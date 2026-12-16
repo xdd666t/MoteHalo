@@ -53,7 +53,8 @@ func parseTraeQuota(variant string, usageRaw, entRaw, serverRaw map[string]any, 
 }
 
 func traeAppMatchesVariant(exePath, variant string) bool {
-	return codec.AppMatchesVariant(exePath, NormalizeVariant(variant) == VariantCN)
+	spec := specForVariant(variant)
+	return codec.AppMatchesVariantSpec(exePath, spec.IsCN, spec.IsSolo)
 }
 
 type CheckinInfo struct {

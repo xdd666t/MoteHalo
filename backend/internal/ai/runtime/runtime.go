@@ -489,6 +489,7 @@ func (r *Runtime) InvalidateReconcileCache() {
 	r.reconcileCache = make(map[string]cachedClientState)
 	r.mu.Unlock()
 	r.fastOvCache.bumpReconcile()
+	hostenv.InvalidateDesktopAppCache()
 }
 
 func (r *Runtime) TriggerRefreshAccount(ctx context.Context, platformID, accountID string, force bool) error {

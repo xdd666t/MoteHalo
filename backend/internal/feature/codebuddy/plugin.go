@@ -3,8 +3,6 @@ package codebuddy
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -165,53 +163,27 @@ func (p *Plugin) resolveExecutableForPartition(customPaths map[string]string, pa
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
 	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		macApps := []string{"CodeBuddy.app"}
-		linuxBins := []string{"codebuddy"}
-		linuxPaths := []string{"/usr/bin/codebuddy", "/opt/CodeBuddy/codebuddy"}
+	if p.svc.Host != nil {
+		appSpec := hostenv.DesktopAppSpec{
+			WindowsExes:     spec.WindowsExes,
+			WindowsFolders:  []string{spec.DataDirName},
+			URLSchemes:      []string{"codebuddy"},
+			DisplayNames:    []string{spec.DisplayName},
+			MacAppNames:     []string{"CodeBuddy.app"},
+			LinuxBins:       []string{"codebuddy"},
+			LinuxExtraPaths: []string{"/usr/bin/codebuddy", "/opt/CodeBuddy/codebuddy"},
+		}
 		if spec.IsCN {
-			macApps = []string{"CodeBuddy CN.app", "CodeBuddyCN.app"}
-			linuxBins = []string{"codebuddy-cn", "codebuddycn"}
-			linuxPaths = []string{"/usr/bin/codebuddy-cn", "/opt/CodeBuddy CN/codebuddy-cn"}
+			appSpec.URLSchemes = []string{"codebuddy-cn", "codebuddycn"}
+			appSpec.MacAppNames = []string{"CodeBuddy CN.app", "CodeBuddyCN.app"}
+			appSpec.LinuxBins = []string{"codebuddy-cn", "codebuddycn"}
+			appSpec.LinuxExtraPaths = []string{"/usr/bin/codebuddy-cn", "/opt/CodeBuddy CN/codebuddy-cn"}
 		}
-		if found := hostenv.FindDesktopApp(p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(), macApps, linuxBins, linuxPaths); found != "" {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-	}
-	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		if found := p.findWindowsExecutable(spec); found != "" {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, appSpec); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
-}
-
-func (p *Plugin) findWindowsExecutable(spec partitionSpec) string {
-	local := p.svc.Host.LocalAppDir()
-	var cands []string
-	for _, exeName := range spec.WindowsExes {
-		cands = append(cands,
-			filepath.Join(local, "Programs", spec.DataDirName, exeName),
-			filepath.Join(local, spec.DataDirName, exeName),
-		)
-	}
-	if !p.svc.Host.IsolatedHost() {
-		for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-			pf := os.Getenv(envKey)
-			if pf == "" {
-				continue
-			}
-			for _, exeName := range spec.WindowsExes {
-				cands = append(cands, filepath.Join(pf, spec.DataDirName, exeName))
-			}
-		}
-	}
-	for _, c := range cands {
-		if hostenv.FileExistsRegular(c) {
-			return c
-		}
-	}
-	return ""
 }
 
 func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.ExecutableTarget {
@@ -244,7 +216,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 		exe = p.ResolveExecutable(custom)
 	}
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 CodeBuddy 可执行程序，请在设置中指定路径")
+		return hostenv.MissingClientPathError(specForPartition(part).DisplayName + " 客户端")
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err
@@ -266,8 +238,17 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 	cnDB := hostenv.VSCodeStateDBPath(cnRoot)
 	glDB := hostenv.VSCodeStateDBPath(glRoot)
 	detected := exe.ExePath != "" || hostenv.FileExistsRegular(cnDB) || hostenv.FileExistsRegular(glDB)
-	allFilters := append(append([]string(nil), specForPartition(PartitionCN).MacAppFilters...), specForPartition(PartitionGlobal).MacAppFilters...)
-	running := p.svc.Host != nil && p.svc.Host.Launcher().IsAnyMatchingRunning([]string{"CodeBuddy CN.exe", "CodeBuddyCN.exe", "CodeBuddy.exe"}, allFilters)
+	cnSpec := specForPartition(PartitionCN)
+	glSpec := specForPartition(PartitionGlobal)
+	cnRun := p.svc.Host != nil && p.svc.Host.Launcher().IsAnyMatchingRunning(cnSpec.WindowsExes, cnSpec.MacAppFilters)
+	glRun := p.svc.Host != nil && p.svc.Host.Launcher().IsAnyMatchingRunning(glSpec.WindowsExes, glSpec.MacAppFilters)
+	running := cnRun || glRun
+	cliBin := p.detectCLIBinary(custom)
+	targets := []spi.ClientTargetStatus{
+		{ID: cnSpec.Key, Label: cnSpec.DisplayName, Detected: exeCN.ExePath != "" || hostenv.FileExistsRegular(cnDB), Running: cnRun, Path: exeCN.ExePath},
+		{ID: glSpec.Key, Label: glSpec.DisplayName, Detected: exeGL.ExePath != "" || hostenv.FileExistsRegular(glDB), Running: glRun, Path: exeGL.ExePath},
+		{ID: "codebuddy_cli", Label: "CodeBuddy Code CLI", Detected: cliBin != "", Path: cliBin},
+	}
 
 	credPath := cnDB
 	if !hostenv.FileExistsRegular(cnDB) && hostenv.FileExistsRegular(glDB) {
@@ -283,6 +264,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		ClientExeExists: exe.ExePath != "",
 		InstallKind:     exe.InstallKind,
 		ActiveAccountID: activeID,
+		Targets:         targets,
 	}
 
 	parts := []string{PartitionCN, PartitionGlobal}

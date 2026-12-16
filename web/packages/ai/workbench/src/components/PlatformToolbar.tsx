@@ -133,9 +133,11 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
         {leftExtra}
       </div>
 
-      {/* 右侧功能区：平台快捷动作 + 配置（筛选/排序）+ 筛选右侧扩展（如区域渠道筛选）+ 隐私/刷新 + 导入 + 更多 */}
+      {/* 右侧功能区：平台快捷动作 + 区域渠道筛选 + 配置（筛选/排序）+ 隐私/刷新 + 导入 + 更多 */}
       <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
         {rightExtra}
+
+        {afterFilterExtra}
 
         {showFilterPopover && filterConfig && (
           <AccountFilterPopover
@@ -175,8 +177,6 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
             onOpenTagManager={filterConfig.onOpenTagManager}
           />
         )}
-
-        {afterFilterExtra}
 
         <div className="flex shrink-0 items-center gap-1.5" data-testid="aihub-toolbar-actions">
           <div className="flex shrink-0 items-center gap-1" data-testid="aihub-toolbar-utility-actions">

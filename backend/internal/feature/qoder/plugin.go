@@ -3,8 +3,6 @@ package qoder
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -185,53 +183,39 @@ func (p *Plugin) resolveChannelExecutable(ch string, customPaths map[string]stri
 		if c := strings.TrimSpace(customPaths[spec.Channel]); c != "" && hostenv.AppTargetExists(c) {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
-		if c := strings.TrimSpace(customPaths[PlatformID]); c != "" && hostenv.AppTargetExists(c) {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
+		if !spec.IsCN {
+			if c := strings.TrimSpace(customPaths[PlatformID]); c != "" && hostenv.AppTargetExists(c) {
+				return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
+			}
 		}
 	}
 	if p.svc.Host == nil {
 		return spi.ExecutableTarget{InstallKind: "none"}
 	}
-	if runtime.GOOS != "windows" {
-		macApps := []string{"Qoder.app"}
-		linuxBins := []string{"qoder"}
-		linuxPaths := []string{"/usr/bin/qoder", "/opt/Qoder/qoder"}
-		if spec.IsCN {
-			macApps = []string{"Qoder CN.app", "QoderCN.app"}
-			linuxBins = []string{"qoder-cn", "qodercn"}
-			linuxPaths = []string{"/usr/bin/qoder-cn", "/opt/Qoder CN/qoder-cn"}
-		}
-		if found := hostenv.FindDesktopApp(p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(), macApps, linuxBins, linuxPaths); found != "" {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-		return spi.ExecutableTarget{InstallKind: "none"}
+	appSpec := hostenv.DesktopAppSpec{
+		WindowsExes:     spec.WindowsExes,
+		WindowsFolders:  []string{"Qoder", "com.qoder.app.stable"},
+		URLSchemes:      []string{"qoder"},
+		CLIBinNames:     []string{"qodercli.exe", "qodercli.cmd"},
+		DisplayNames:    []string{"Qoder"},
+		MacAppNames:     []string{"Qoder.app"},
+		LinuxBins:       []string{"qoder"},
+		LinuxExtraPaths: []string{"/usr/bin/qoder", "/opt/Qoder/qoder"},
 	}
-	if runtime.GOOS == "windows" {
-		local := p.svc.Host.LocalAppDir()
-		var folderNames []string
-		if spec.IsCN {
-			folderNames = []string{"Qoder CN", "QoderCN", "com.qodercn.app.stable"}
-		} else {
-			folderNames = []string{"Qoder", "com.qoder.app.stable"}
+	if spec.IsCN {
+		appSpec = hostenv.DesktopAppSpec{
+			WindowsExes:     spec.WindowsExes,
+			WindowsFolders:  []string{"Qoder CN", "QoderCN", "com.qodercn.app.stable"},
+			URLSchemes:      []string{"qodercn", "qoder-cn"},
+			CLIBinNames:     []string{"qoderclicn.exe", "qoderclicn.cmd"},
+			DisplayNames:    []string{"Qoder CN", "QoderCN"},
+			MacAppNames:     []string{"Qoder CN.app", "QoderCN.app"},
+			LinuxBins:       []string{"qoder-cn", "qodercn"},
+			LinuxExtraPaths: []string{"/usr/bin/qoder-cn", "/opt/Qoder CN/qoder-cn"},
 		}
-		var dirs []string
-		for _, fn := range folderNames {
-			dirs = append(dirs, filepath.Join(local, "Programs", fn), filepath.Join(local, fn))
-		}
-		if !p.svc.Host.IsolatedHost() {
-			if pf := os.Getenv("PROGRAMFILES"); pf != "" {
-				for _, fn := range folderNames {
-					dirs = append(dirs, filepath.Join(pf, fn))
-				}
-			}
-		}
-		for _, dir := range dirs {
-			for _, exe := range spec.WindowsExes {
-				if cand := filepath.Join(dir, exe); hostenv.FileExistsRegular(cand) {
-					return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-				}
-			}
-		}
+	}
+	if found := hostenv.DiscoverDesktopApp(p.svc.Host, appSpec); found != "" {
+		return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
 }
@@ -272,16 +256,18 @@ func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 			_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(ide.ExePath, nil, nil, "")
 			return err
 		}
-		return errors.New("未检测到本机 Qoder CN IDE 路径，请在设置中指定")
+		return hostenv.MissingClientPathError("Qoder CN IDE")
 	}
 	var exe spi.ExecutableTarget
+	missingLabel := "Qoder 客户端"
 	if strings.TrimSpace(target) != "" {
+		missingLabel = specForChannel(target).DisplayName + " 客户端"
 		exe = p.resolveChannelExecutable(target, gs.CustomClientPaths)
 	} else {
 		exe = p.ResolveExecutable(gs.CustomClientPaths)
 	}
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 Qoder 客户端路径，请在设置中指定")
+		return hostenv.MissingClientPathError(missingLabel)
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err
@@ -321,6 +307,21 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		targets = append(targets, spi.ClientTargetStatus{
 			ID: ch, Label: spec.DisplayName, Detected: det, Running: running,
 			Path: exe.ExePath, ActiveAccountID: tMatch, ActiveLabel: tLabel, Synced: tMatch != "",
+		})
+	}
+	if cnIDE := p.resolveIDEExecutableForChannel(ChannelCN, gs.CustomClientPaths); cnIDE.ExePath != "" {
+		targets = append(targets, spi.ClientTargetStatus{
+			ID: "qoder_cn_ide", Label: "Qoder CN IDE", Detected: true, Path: cnIDE.ExePath,
+		})
+	}
+	if cnCLI := p.detectCLIBinaryForChannel(ChannelCN, gs.CustomClientPaths); cnCLI != "" {
+		targets = append(targets, spi.ClientTargetStatus{
+			ID: "qoder_cn_cli", Label: "Qoder CN CLI", Detected: true, Path: cnCLI,
+		})
+	}
+	if glCLI := p.detectCLIBinaryForChannel(ChannelGlobal, gs.CustomClientPaths); glCLI != "" {
+		targets = append(targets, spi.ClientTargetStatus{
+			ID: "qoder_cli", Label: "Qoder CLI", Detected: true, Path: glCLI,
 		})
 	}
 	st := spi.ClientStatus{

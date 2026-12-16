@@ -184,6 +184,36 @@ func snapshotWindowsProcessesDetailed() []ProcessSnapshotEntry {
 	return out
 }
 
+func findRunningExecutablePathsPlatform(imageNames []string) []string {
+	want := make(map[string]struct{}, len(imageNames))
+	for _, n := range imageNames {
+		if trimmed := strings.ToLower(strings.TrimSpace(n)); trimmed != "" {
+			want[trimmed] = struct{}{}
+		}
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var out []string
+	for _, e := range snapshotWindowsProcesses() {
+		if _, ok := want[e.name]; !ok {
+			continue
+		}
+		exe := strings.TrimSpace(queryWindowsProcessPath(e.pid))
+		if exe == "" {
+			continue
+		}
+		key := strings.ToLower(filepath.Clean(exe))
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, exe)
+	}
+	return out
+}
+
 func captureForegroundWindowPlatform() (uintptr, uint32) {
 	hwnd, _, _ := procGetForegroundWindow.Call()
 	if hwnd == 0 {

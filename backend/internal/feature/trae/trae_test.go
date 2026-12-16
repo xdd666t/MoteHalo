@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -244,5 +245,69 @@ func TestTraeRegionNormalizeCookieRefreshAndScopeNormalize(t *testing.T) {
 	mutReauth, err := plug.RefreshAccount(ctx, acc, true)
 	if err == nil || mutReauth.RequiresReauth == nil || !*mutReauth.RequiresReauth {
 		t.Fatalf("expected RequiresReauth on code 20324, mut=%+v err=%v", mutReauth, err)
+	}
+}
+
+func TestTraeVariantPathSeparationAndLegacyFallback(t *testing.T) {
+	ctx := context.Background()
+	tmp := t.TempDir()
+	vault, _ := persistence.OpenSecretVault(filepath.Join(tmp, "vault.key"))
+	plug := New()
+	rt, err := runtime.NewRuntimeWithHome(tmp, foundation.AppPaths{DataDir: tmp}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+
+	// 构造自定义目录中的 Trae CN 与 Trae Global 假可执行文件
+	cnDir := filepath.Join(tmp, "CustomD", "Trae CN")
+	glDir := filepath.Join(tmp, "CustomE", "Trae")
+	soloCNDir := filepath.Join(tmp, "CustomF", "TRAE SOLO CN")
+	for _, d := range []string{cnDir, glDir, soloCNDir} {
+		if err := os.MkdirAll(filepath.Join(d, "resources", "app"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cnExe := filepath.Join(cnDir, "Trae CN.exe")
+	glExe := filepath.Join(glDir, "Trae.exe")
+	soloCNExe := filepath.Join(soloCNDir, "TRAE SOLO CN.exe")
+	_ = os.WriteFile(cnExe, []byte("cn"), 0o755)
+	_ = os.WriteFile(glExe, []byte("gl"), 0o755)
+	_ = os.WriteFile(soloCNExe, []byte("solocn"), 0o755)
+	_ = os.WriteFile(filepath.Join(cnDir, "resources", "app", "product.json"), []byte(`{"nameShort":"Trae CN","urlProtocol":"trae-cn"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(glDir, "resources", "app", "product.json"), []byte(`{"nameShort":"Trae","urlProtocol":"trae"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(soloCNDir, "resources", "app", "product.json"), []byte(`{"nameShort":"TRAE SOLO CN","urlProtocol":"trae-solo-cn"}`), 0o600)
+
+	// 1. 各自独立配置时严格按变体返回，互不串用
+	both := map[string]string{VariantCN: cnExe, VariantGlobal: glExe, VariantSoloCN: soloCNExe}
+	if got := plug.resolveVariantExecutable(VariantCN, both); got.ExePath != cnExe {
+		t.Fatalf("VariantCN resolved %q, want %q", got.ExePath, cnExe)
+	}
+	if got := plug.resolveVariantExecutable(VariantGlobal, both); got.ExePath != glExe {
+		t.Fatalf("VariantGlobal resolved %q, want %q", got.ExePath, glExe)
+	}
+	if got := plug.resolveVariantExecutable(VariantSoloCN, both); got.ExePath != soloCNExe {
+		t.Fatalf("VariantSoloCN resolved %q, want %q", got.ExePath, soloCNExe)
+	}
+
+	// 2. 兼容旧版本把 Trae CN.exe 误填在 "trae" 键下：国内版可平滑复用
+	legacyCN := map[string]string{PlatformID: cnExe}
+	if got := plug.resolveVariantExecutable(VariantCN, legacyCN); got.ExePath != cnExe {
+		t.Fatalf("legacy CN fallback under 'trae' key failed: got %q, want %q", got.ExePath, cnExe)
+	}
+
+	// 3. 国际版路径填在 "trae" 键下时，国内版绝不误用国际版
+	onlyGlobal := map[string]string{PlatformID: glExe}
+	if got := plug.resolveVariantExecutable(VariantCN, onlyGlobal); got.ExePath != "" {
+		t.Fatalf("VariantCN must NOT reuse Global exe from 'trae' key, got %q", got.ExePath)
+	}
+
+	// 4. 缺失路径报错必须精确指出变体名与「AI 中心设置 → 常规与路径」位置
+	launchErr := plug.LaunchClient(ctx, VariantCN)
+	if launchErr == nil {
+		t.Fatal("expected missing path error for VariantCN")
+	}
+	if !strings.Contains(launchErr.Error(), "Trae CN") || !strings.Contains(launchErr.Error(), "AI 中心设置") {
+		t.Fatalf("error message should specify Trae CN and AI 中心设置 location, got: %v", launchErr)
 	}
 }

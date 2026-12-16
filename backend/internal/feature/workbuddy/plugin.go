@@ -3,7 +3,6 @@ package workbuddy
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -133,37 +132,23 @@ func (p *Plugin) resolveExecutableForPartition(customPaths map[string]string, pa
 		}
 	}
 	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		if found := p.findWindowsExecutable(spec); found != "" {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+			WindowsExes:    spec.ExeNames,
+			WindowsFolders: spec.InstallDirs,
+			URLSchemes:     workbuddyURLSchemes(spec.IsCN),
+			DisplayNames:   []string{spec.DisplayName},
+		}); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
 }
 
-func (p *Plugin) findWindowsExecutable(spec wbPartitionSpec) string {
-	local := p.svc.Host.LocalAppDir()
-	exeName := spec.ExeNames[0]
-	var cands []string
-	for _, dirName := range spec.InstallDirs {
-		cands = append(cands, filepath.Join(local, "Programs", dirName, exeName), filepath.Join(local, dirName, exeName))
+func workbuddyURLSchemes(isCN bool) []string {
+	if isCN {
+		return []string{"workbuddy", "workbuddy-cn"}
 	}
-	if !p.svc.Host.IsolatedHost() {
-		for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-			pf := os.Getenv(envKey)
-			if pf == "" {
-				continue
-			}
-			for _, dirName := range spec.InstallDirs {
-				cands = append(cands, filepath.Join(pf, dirName, exeName))
-			}
-		}
-	}
-	for _, c := range cands {
-		if hostenv.FileExistsRegular(c) {
-			return c
-		}
-	}
-	return ""
+	return []string{"workbuddy-ai", "workbuddyai"}
 }
 
 func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.ExecutableTarget {
@@ -193,13 +178,15 @@ func (p *Plugin) StopClient(ctx context.Context, target string) error {
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	var exe spi.ExecutableTarget
+	missingLabel := "WorkBuddy 客户端"
 	if strings.TrimSpace(target) != "" {
+		missingLabel = specForPartition(target).DisplayName + " 客户端"
 		exe = p.resolveExecutableForPartition(gs.CustomClientPaths, target)
 	} else {
 		exe = p.ResolveExecutable(gs.CustomClientPaths)
 	}
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 WorkBuddy 客户端路径，请在设置中指定")
+		return hostenv.MissingClientPathError(missingLabel)
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err
@@ -207,12 +194,16 @@ func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 
 func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, activeID string) (spi.ClientStatus, string) {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
-	exe := p.ResolveExecutable(gs.CustomClientPaths)
+	exeCN := p.resolveExecutableForPartition(gs.CustomClientPaths, PartitionCN)
+	exeGL := p.resolveExecutableForPartition(gs.CustomClientPaths, PartitionGlobal)
+	exe := exeCN
+	if exe.ExePath == "" {
+		exe = exeGL
+	}
 	hasCred, credPath := p.detectLocalCredential()
-	running := p.svc.Host.Launcher().IsAnyMatchingRunning(
-		[]string{"WorkBuddy.exe", "WorkBuddy-app.exe", "WorkBuddyAI.exe", "WorkBuddyAI-app.exe"},
-		workbuddyMacAppPathFilters(""),
-	)
+	cnRun := p.svc.Host.Launcher().IsAnyMatchingRunning(specForPartition(PartitionCN).ExeNames, workbuddyMacAppPathFilters(PartitionCN))
+	glRun := p.svc.Host.Launcher().IsAnyMatchingRunning(specForPartition(PartitionGlobal).ExeNames, workbuddyMacAppPathFilters(PartitionGlobal))
+	running := cnRun || glRun
 	parts := []string{PartitionCN, PartitionGlobal}
 	for _, a := range accs {
 		if a.ID != activeID {
@@ -226,13 +217,17 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		break
 	}
 	matchedID := p.identifyDiskAccount(ctx, accs, parts)
+	targets := []spi.ClientTargetStatus{
+		{ID: PlatformID, Label: specForPartition(PartitionCN).DisplayName, Detected: exeCN.ExePath != "" || hostenv.FileExistsRegular(p.authFilePathFor(PartitionCN)), Running: cnRun, Path: exeCN.ExePath},
+		{ID: "workbuddy_ai", Label: specForPartition(PartitionGlobal).DisplayName, Detected: exeGL.ExePath != "" || hostenv.FileExistsRegular(p.authFilePathFor(PartitionGlobal)), Running: glRun, Path: exeGL.ExePath},
+	}
 
 	st := spi.ClientStatus{
 		Platform: PlatformID, DisplayName: "WorkBuddy",
 		Detected: hasCred || exe.ExePath != "", Running: running,
 		CredentialPath: credPath, ClientExePath: exe.ExePath, ClientExeExists: exe.ExePath != "",
 		InstallKind: exe.InstallKind, ActiveAccountID: spi.NonEmptyOr(matchedID, activeID),
-		DiskMatched: matchedID != "",
+		DiskMatched: matchedID != "", Targets: targets,
 	}
 	for _, a := range accs {
 		if a.ID == st.ActiveAccountID {

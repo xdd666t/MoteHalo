@@ -186,46 +186,27 @@ func (p *Plugin) resolveTargetExecutable(target string, customPaths map[string]s
 	if p.svc.Host == nil {
 		return spi.ExecutableTarget{InstallKind: "none"}
 	}
-	if runtime.GOOS == "windows" {
-		return p.resolveWindowsTargetExecutable(target)
+	appSpec := hostenv.DesktopAppSpec{
+		WindowsExes:     []string{"Antigravity.exe"},
+		WindowsFolders:  []string{"Antigravity"},
+		URLSchemes:      []string{"antigravity"},
+		DisplayNames:    []string{"Antigravity"},
+		MacAppNames:     []string{"Antigravity.app"},
+		LinuxBins:       []string{"antigravity"},
+		LinuxExtraPaths: []string{"/usr/bin/antigravity", "/opt/Antigravity/antigravity"},
 	}
-	return p.resolveUnixTargetExecutable(target)
-}
-
-func (p *Plugin) resolveUnixTargetExecutable(target string) spi.ExecutableTarget {
-	macApps := []string{"Antigravity.app"}
-	linuxBins := []string{"antigravity"}
-	linuxPaths := []string{"/usr/bin/antigravity", "/opt/Antigravity/antigravity"}
 	if target == "ide" {
-		macApps = []string{"Antigravity IDE.app", "Antigravity.app"}
-		linuxBins = []string{"antigravity-ide", "antigravity"}
-		linuxPaths = []string{"/usr/bin/antigravity-ide", "/opt/Antigravity IDE/antigravity-ide"}
+		appSpec = hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Antigravity IDE.exe"},
+			WindowsFolders:  []string{"Antigravity IDE"},
+			DisplayNames:    []string{"Antigravity IDE"},
+			MacAppNames:     []string{"Antigravity IDE.app", "Antigravity.app"},
+			LinuxBins:       []string{"antigravity-ide", "antigravity"},
+			LinuxExtraPaths: []string{"/usr/bin/antigravity-ide", "/opt/Antigravity IDE/antigravity-ide"},
+		}
 	}
-	if found := hostenv.FindDesktopApp(p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(), macApps, linuxBins, linuxPaths); found != "" {
+	if found := hostenv.DiscoverDesktopApp(p.svc.Host, appSpec); found != "" {
 		return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-	}
-	return spi.ExecutableTarget{InstallKind: "none"}
-}
-
-func (p *Plugin) resolveWindowsTargetExecutable(target string) spi.ExecutableTarget {
-	local := p.svc.Host.LocalAppDir()
-	cands := []string{
-		filepath.Join(local, "Programs", "Antigravity", "Antigravity.exe"),
-		filepath.Join(local, "Antigravity", "Antigravity.exe"),
-	}
-	if target == "ide" {
-		cands = []string{filepath.Join(local, "Programs", "Antigravity IDE", "Antigravity IDE.exe")}
-	} else if !p.svc.Host.IsolatedHost() {
-		for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-			if pf := os.Getenv(envKey); pf != "" {
-				cands = append(cands, filepath.Join(pf, "Antigravity", "Antigravity.exe"))
-			}
-		}
-	}
-	for _, c := range cands {
-		if hostenv.FileExistsRegular(c) {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
-		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
 }
@@ -276,7 +257,7 @@ func (p *Plugin) launchClientWithArgs(ctx context.Context, target string, extraA
 	}
 	exe := p.resolveTargetExecutable(spi.NonEmptyOr(t, "desktop"), gs.CustomClientPaths)
 	if exe.ExePath == "" {
-		return errors.New("未检测到 Antigravity 客户端路径，请在设置中配置")
+		return hostenv.MissingClientPathError("Antigravity 客户端")
 	}
 	args := p.resolveLaunchDebugArgs(t, extraArgs)
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, args, nil, "")

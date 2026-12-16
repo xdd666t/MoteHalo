@@ -81,6 +81,56 @@ func SpecForVariant(variant string) VariantSpec {
 	}
 }
 
+// DesktopAppSpecForVariant 返回指定 Trae 变体的跨平台桌面客户端多源探测规格。
+func DesktopAppSpecForVariant(spec VariantSpec) hostenv.DesktopAppSpec {
+	folders := []string{spec.DataDirName}
+	exes := append([]string(nil), spec.WindowsExes...)
+	macApps := []string{spec.DataDirName + ".app"}
+	linuxBin := strings.ToLower(strings.ReplaceAll(spec.DataDirName, " ", "-"))
+	linuxBins := []string{linuxBin}
+	var schemes, cliBins, displayNames []string
+	switch spec.Variant {
+	case VariantCN:
+		folders = append(folders, "TraeCN", "TraeWork CN", "TraeWork")
+		exes = append(exes, "TraeWork CN.exe", "TraeWork.exe")
+		macApps = append(macApps, "TraeWork CN.app", "TraeWork.app")
+		linuxBins = append(linuxBins, "traecn")
+		schemes = []string{"trae-cn", "traecn"}
+		cliBins = []string{"trae-cn.cmd", "trae-cn.exe"}
+		displayNames = []string{"Trae CN", "TraeCN", "TraeWork CN"}
+	case VariantGlobal:
+		folders = append(folders, "TraeWork")
+		exes = append(exes, "TraeWork.exe")
+		macApps = append(macApps, "TraeWork.app")
+		schemes = []string{"trae"}
+		cliBins = []string{"trae.cmd", "trae.exe"}
+		displayNames = []string{"Trae", "TraeWork"}
+	case VariantSoloCN:
+		folders = append(folders, "Trae Solo CN")
+		macApps = append(macApps, "Trae Solo CN.app")
+		schemes = []string{"trae-solo-cn"}
+		cliBins = []string{"trae-solo-cn.cmd"}
+		displayNames = []string{"TRAE SOLO CN", "Trae Solo CN"}
+	case VariantSolo:
+		folders = append(folders, "Trae Solo")
+		macApps = append(macApps, "Trae Solo.app")
+		schemes = []string{"trae-solo"}
+		cliBins = []string{"trae-solo.cmd"}
+		displayNames = []string{"TRAE SOLO", "Trae Solo"}
+	}
+	return hostenv.DesktopAppSpec{
+		WindowsExes:     exes,
+		WindowsFolders:  folders,
+		URLSchemes:      schemes,
+		CLIBinNames:     cliBins,
+		DisplayNames:    displayNames,
+		MacAppNames:     macApps,
+		LinuxBins:       linuxBins,
+		LinuxExtraPaths: []string{"/usr/bin/" + linuxBin, "/opt/" + spec.DataDirName + "/" + linuxBin},
+		Validate:        func(cand string) bool { return AppMatchesVariantSpec(cand, spec.IsCN, spec.IsSolo) },
+	}
+}
+
 type UpsertInput struct {
 	Email, UserID, Nickname, Variant, Region, PlanType, TokenType, UserTagRaw string
 	AccessToken, RefreshToken                                                 string

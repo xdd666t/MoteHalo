@@ -3,8 +3,6 @@ package kiro
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -165,29 +163,18 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
 	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(),
-			p.svc.Host.IsolatedHost(),
-			[]string{"Kiro.app"},
-			[]string{"kiro"},
-			[]string{"/usr/bin/kiro", "/usr/local/bin/kiro", "/opt/Kiro/kiro"},
-		); found != "" {
+	if p.svc.Host != nil {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Kiro.exe"},
+			WindowsFolders:  []string{"Kiro"},
+			URLSchemes:      []string{"kiro"},
+			CLIBinNames:     []string{"kiro.cmd"},
+			DisplayNames:    []string{"Kiro"},
+			MacAppNames:     []string{"Kiro.app"},
+			LinuxBins:       []string{"kiro"},
+			LinuxExtraPaths: []string{"/usr/bin/kiro", "/usr/local/bin/kiro", "/opt/Kiro/kiro"},
+		}); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-	}
-	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		dirs := []string{filepath.Join(local, "Programs", "Kiro"), filepath.Join(local, "Kiro")}
-		if !p.svc.Host.IsolatedHost() {
-			if pf := os.Getenv("PROGRAMFILES"); pf != "" {
-				dirs = append(dirs, filepath.Join(pf, "Kiro"))
-			}
-		}
-		for _, dir := range dirs {
-			if cand := filepath.Join(dir, "Kiro.exe"); hostenv.FileExistsRegular(cand) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-			}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
@@ -206,7 +193,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	exe := p.ResolveExecutable(gs.CustomClientPaths)
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 Kiro 客户端路径，请在设置中指定")
+		return hostenv.MissingClientPathError("Kiro 客户端")
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

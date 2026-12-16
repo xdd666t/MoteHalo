@@ -82,6 +82,30 @@ func findPIDsByImageNamesPlatform(imageNames []string) []uint32 {
 	return out
 }
 
+func findRunningExecutablePathsPlatform(imageNames []string) []string {
+	want := unixparse.NormalizeImageWantSet(imageNames)
+	if len(want) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var out []string
+	for _, e := range snapshotUnixProcesses() {
+		if !unixparse.MatchEntry(e, want, nil) {
+			continue
+		}
+		exe := strings.TrimSpace(e.Exe)
+		if exe == "" {
+			continue
+		}
+		if _, dup := seen[exe]; dup {
+			continue
+		}
+		seen[exe] = struct{}{}
+		out = append(out, exe)
+	}
+	return out
+}
+
 func findPIDsByImageAndCmdlinePlatform(imageNames []string, cmdlineSubstr string) []uint32 {
 	want := unixparse.NormalizeImageWantSet(imageNames)
 	sub := strings.ToLower(strings.TrimSpace(cmdlineSubstr))

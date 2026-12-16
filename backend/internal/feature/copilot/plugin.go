@@ -3,7 +3,6 @@ package copilot
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -205,34 +204,18 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
 	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(),
-			p.svc.Host.IsolatedHost(),
-			[]string{"Visual Studio Code.app", "Visual Studio Code - Insiders.app", "VSCodium.app"},
-			[]string{"code", "code-insiders", "codium", "vscodium"},
-			[]string{"/usr/bin/code", "/usr/share/code/code", "/snap/bin/code", "/usr/bin/codium"},
-		); found != "" {
+	if p.svc.Host != nil {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Code.exe", "Code - Insiders.exe", "VSCodium.exe"},
+			WindowsFolders:  []string{"Microsoft VS Code", "Microsoft VS Code Insiders", "VSCodium"},
+			URLSchemes:      []string{"vscode", "vscode-insiders", "vscodium"},
+			CLIBinNames:     []string{"code.cmd", "code-insiders.cmd", "codium.cmd"},
+			DisplayNames:    []string{"Visual Studio Code", "VSCodium"},
+			MacAppNames:     []string{"Visual Studio Code.app", "Visual Studio Code - Insiders.app", "VSCodium.app"},
+			LinuxBins:       []string{"code", "code-insiders", "codium", "vscodium"},
+			LinuxExtraPaths: []string{"/usr/bin/code", "/usr/share/code/code", "/snap/bin/code", "/usr/bin/codium"},
+		}); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-	}
-	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		cands := []string{
-			filepath.Join(local, "Programs", "Microsoft VS Code", "Code.exe"),
-			filepath.Join(local, "Microsoft VS Code", "Code.exe"),
-		}
-		if !p.svc.Host.IsolatedHost() {
-			for _, envKey := range []string{"PROGRAMFILES", "PROGRAMFILES(X86)"} {
-				if pf := os.Getenv(envKey); pf != "" {
-					cands = append(cands, filepath.Join(pf, "Microsoft VS Code", "Code.exe"))
-				}
-			}
-		}
-		for _, c := range cands {
-			if hostenv.FileExistsRegular(c) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
-			}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
@@ -255,7 +238,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 VS Code 客户端，请在设置中指定路径")
+		return hostenv.MissingClientPathError("VS Code 客户端")
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

@@ -3,8 +3,6 @@ package cursor
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -153,29 +151,18 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: c}
 		}
 	}
-	if p.svc.Host != nil && runtime.GOOS != "windows" {
-		if found := hostenv.FindDesktopApp(
-			p.svc.Host.HomeDir(),
-			p.svc.Host.IsolatedHost(),
-			[]string{"Cursor.app"},
-			[]string{"cursor"},
-			[]string{"/usr/bin/cursor", "/usr/local/bin/cursor", "/opt/Cursor/cursor", "/opt/cursor/cursor"},
-		); found != "" {
+	if p.svc.Host != nil {
+		if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+			WindowsExes:     []string{"Cursor.exe"},
+			WindowsFolders:  []string{"cursor", "Cursor"},
+			URLSchemes:      []string{"cursor"},
+			CLIBinNames:     []string{"cursor.cmd", "cursor.exe"},
+			DisplayNames:    []string{"Cursor"},
+			MacAppNames:     []string{"Cursor.app"},
+			LinuxBins:       []string{"cursor"},
+			LinuxExtraPaths: []string{"/usr/bin/cursor", "/usr/local/bin/cursor", "/opt/Cursor/cursor", "/opt/cursor/cursor"},
+		}); found != "" {
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
-		}
-	}
-	if runtime.GOOS == "windows" && p.svc.Host != nil {
-		local := p.svc.Host.LocalAppDir()
-		dirs := []string{filepath.Join(local, "Programs", "cursor"), filepath.Join(local, "Programs", "Cursor"), filepath.Join(local, "Cursor")}
-		if !p.svc.Host.IsolatedHost() {
-			if pf := os.Getenv("PROGRAMFILES"); pf != "" {
-				dirs = append(dirs, filepath.Join(pf, "cursor"), filepath.Join(pf, "Cursor"))
-			}
-		}
-		for _, dir := range dirs {
-			if cand := filepath.Join(dir, "Cursor.exe"); hostenv.FileExistsRegular(cand) {
-				return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-			}
 		}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
@@ -194,7 +181,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	exe := p.ResolveExecutable(gs.CustomClientPaths)
 	if exe.ExePath == "" {
-		return errors.New("未检测到本机 Cursor 客户端路径，请在设置中指定")
+		return hostenv.MissingClientPathError("Cursor 客户端")
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

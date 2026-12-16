@@ -38,7 +38,6 @@ const (
 )
 
 type (
-	wbPartitionSpec       = codec.PartitionSpec
 	CheckinInfo           = codec.CheckinInfo
 	Payload               = codec.Payload
 	Credentials           = codec.Credentials

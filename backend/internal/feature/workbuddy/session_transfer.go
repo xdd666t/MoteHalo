@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/core/process"
 )
 
@@ -185,7 +186,7 @@ func (p *Plugin) getOfficialKeyFor(ctx context.Context, partition string) (*wbOf
 	spec := specForPartition(partition)
 	exe := p.resolveExecutableForPartition(customPaths, partition).ExePath
 	if exe == "" {
-		msg := fmt.Sprintf("未找到本机 %s 可执行程序，请在设置中指定 %s 路径以解密 5.6+ 登录态", spec.DisplayName, spec.ExeNames[0])
+		msg := fmt.Sprintf("未找到本机 %s 可执行程序，%s（%s）以解密 5.6+ 登录态", spec.DisplayName, hostenv.ClientPathSettingsHint, spec.ExeNames[0])
 		cache.FailedAt, cache.LastErrMsg = time.Now(), msg
 		return nil, errors.New(msg)
 	}

@@ -382,7 +382,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到本机 MiniMax Code 可执行程序，请在设置中配置路径")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError("MiniMax Code 客户端")
 	}
 	env := append([]string{}, req.ProxyEnv...)
 	env = append(env, "MINIMAX_DATA_DIR="+req.Instance.ProfileDir)

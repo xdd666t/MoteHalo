@@ -192,7 +192,6 @@ export const WorkBuddyRegionFilterExtra: React.FC<{
     isWorkBuddyCN(a.payload?.partition || a.partitionKey, a.payload?.domain),
   ).length;
   const globalCount = accounts.length - cnCount;
-  if (globalCount === 0 && ctx.partitionKey !== "global") return null;
   const val: RegionFilterValue =
     ctx.partitionKey === "cn" || ctx.partitionKey === "global" ? ctx.partitionKey : "all";
   return (

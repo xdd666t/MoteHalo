@@ -347,7 +347,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	if req.Instance.LaunchMode == "cli" {
 		bin := p.detectCLIBinaryForChannel(ch, req.CustomPaths)
 		if bin == "" {
-			return spi.InstanceLaunchSpec{}, fmt.Errorf("未检测到 %s CLI 可执行文件，请在设置中指定路径", specForChannel(ch).DisplayName)
+			return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForChannel(ch).DisplayName + " CLI")
 		}
 		return spi.InstanceLaunchSpec{
 			UseTerminal: true, ExePath: bin, Args: req.ExtraArgs, WorkDir: req.Instance.WorkDir,
@@ -356,7 +356,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.resolveChannelExecutable(ch, req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, fmt.Errorf("未检测到 %s 客户端可执行程序", specForChannel(ch).DisplayName)
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForChannel(ch).DisplayName + " 客户端")
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

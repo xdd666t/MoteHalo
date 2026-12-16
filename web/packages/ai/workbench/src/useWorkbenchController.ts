@@ -228,9 +228,33 @@ function buildWorkbenchActions(args: {
     try {
       const res = await store.switchAccount({ platform: cleanPlatform, id });
       const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
-      showMoteToast(res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg);
+      const text = res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg;
+      if (res.restartWarn && res.restartWarn.includes("路径")) {
+        showMoteToast(text, {
+          tone: "warning",
+          duration: 8000,
+          action: {
+            label: "去指定路径",
+            onClick: () => store.openDialog({ kind: "settings", initialTab: "general" }),
+          },
+        });
+      } else {
+        showMoteToast(text);
+      }
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "切号失败");
+      const msg = err instanceof Error ? err.message : "切号失败";
+      if (msg.includes("路径") && msg.includes("AI 中心设置")) {
+        showMoteToast(msg, {
+          tone: "warning",
+          duration: 8000,
+          action: {
+            label: "去指定路径",
+            onClick: () => store.openDialog({ kind: "settings", initialTab: "general" }),
+          },
+        });
+      } else {
+        showMoteToast(msg);
+      }
     }
   };
   const handleRefreshOne = async (id: string) => {

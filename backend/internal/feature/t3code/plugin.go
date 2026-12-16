@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -175,36 +174,18 @@ func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.Executable
 			return spi.ExecutableTarget{InstallKind: "exe", ExePath: custom}
 		}
 	}
-	home := ""
-	localApp := ""
-	if p.svc.Host != nil {
-		home = p.svc.Host.HomeDir()
-		localApp = p.svc.Host.LocalAppDir()
+	if p.svc.Host == nil {
+		return spi.ExecutableTarget{InstallKind: "none"}
 	}
-	var cands []string
-	switch runtime.GOOS {
-	case "darwin":
-		cands = []string{
-			"/Applications/T3 Code.app",
-			filepath.Join(home, "Applications", "T3 Code.app"),
-		}
-	case "linux":
-		cands = []string{
-			"/usr/bin/t3-code",
-			"/usr/local/bin/t3-code",
-			filepath.Join(home, ".local", "bin", "t3-code"),
-		}
-	default:
-		cands = []string{
-			filepath.Join(localApp, "Programs", "T3 Code", "T3 Code.exe"),
-			filepath.Join(localApp, "T3 Code", "T3 Code.exe"),
-			filepath.Join(os.Getenv("ProgramFiles"), "T3 Code", "T3 Code.exe"),
-		}
-	}
-	for _, cand := range cands {
-		if cand != "" && hostenv.AppTargetExists(cand) {
-			return spi.ExecutableTarget{InstallKind: "exe", ExePath: cand}
-		}
+	if found := hostenv.DiscoverDesktopApp(p.svc.Host, hostenv.DesktopAppSpec{
+		WindowsExes:     []string{"T3 Code.exe"},
+		WindowsFolders:  []string{"T3 Code"},
+		DisplayNames:    []string{"T3 Code"},
+		MacAppNames:     []string{"T3 Code.app"},
+		LinuxBins:       []string{"t3-code"},
+		LinuxExtraPaths: []string{"/usr/bin/t3-code", "/usr/local/bin/t3-code"},
+	}); found != "" {
+		return spi.ExecutableTarget{InstallKind: "exe", ExePath: found}
 	}
 	return spi.ExecutableTarget{InstallKind: "none"}
 }

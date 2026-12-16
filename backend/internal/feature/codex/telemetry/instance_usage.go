@@ -121,7 +121,7 @@ func (e *Engine) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 
 	target := e.deps.ResolveExecutable(req.CustomPaths)
 	if target.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未找到 Codex Desktop 可执行文件，请在设置中配置路径或改用 CLI 启动模式")
+		return spi.InstanceLaunchSpec{}, errors.New("未找到 Codex Desktop 可执行文件，" + hostenv.ClientPathSettingsHint + "，或改用 CLI 启动模式")
 	}
 	appDataDir := filepath.Join(req.Instance.ProfileDir, "codex-app-data")
 	if err := os.MkdirAll(appDataDir, 0o700); err != nil {

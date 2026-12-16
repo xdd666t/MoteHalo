@@ -247,6 +247,14 @@ func FindPIDsByImageNames(imageNames []string) []uint32 {
 	return findPIDsByImageNamesPlatform(imageNames)
 }
 
+// FindRunningExecutablePaths 返回当前正在运行且匹配给定映像名的去重完整可执行文件路径。
+func FindRunningExecutablePaths(imageNames []string) []string {
+	if len(imageNames) == 0 {
+		return nil
+	}
+	return findRunningExecutablePathsPlatform(imageNames)
+}
+
 // ProcessSnapshotEntry 描述跨平台进程快照条目（主要供 Unix 宿主做父子进程树与命令行审计）。
 type ProcessSnapshotEntry struct {
 	PID     uint32

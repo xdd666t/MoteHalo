@@ -307,7 +307,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 		}
 		bin := p.detectCLIBinary(req.CustomPaths)
 		if bin == "" {
-			return spi.InstanceLaunchSpec{}, errors.New("未检测到 CodeBuddy Code CLI (codebuddy/cbc)，请在设置中配置路径")
+			return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError("CodeBuddy Code CLI (codebuddy/cbc)")
 		}
 		return spi.InstanceLaunchSpec{
 			UseTerminal: true,
@@ -329,7 +329,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.resolveExecutableForPartition(req.CustomPaths, part)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, fmt.Errorf("未检测到 %s 可执行程序，请在设置中配置路径", specForPartition(part).DisplayName)
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForPartition(part).DisplayName + " 客户端")
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)
