@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import type { FeatureManifest } from "@mote/core-navigation";
 import { CodexIcon } from "./CodexIcon";
+const ServiceWindow = React.lazy(() => import("./revproxy/CodexRevProxyHost").then((m) => ({ default: m.ServiceWindow })));
 const LazyCodexPage = React.lazy(() => import("./CodexPage").then((m) => ({ default: m.CodexPage })));
 
 export const CODEX_ROUTE_ID = "codex";
@@ -21,5 +22,16 @@ export const codexFeatureManifest: FeatureManifest = {
     visibleInToolbox: true,
   },
   icon: ({ size }) => <CodexIcon size={size} />,
-  renderPage: () => <Suspense fallback={null}><LazyCodexPage /></Suspense>,
+  extraViews: {
+    "platform-service": () => (
+      <Suspense fallback={<div className="h-screen bg-surface" />}>
+        <ServiceWindow />
+      </Suspense>
+    ),
+  },
+  renderPage: () => (
+    <Suspense fallback={null}>
+      <LazyCodexPage />
+    </Suspense>
+  ),
 };

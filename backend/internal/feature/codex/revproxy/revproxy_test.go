@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -144,6 +145,7 @@ func TestUsageQueueJoinsHTTPAndSeparatesSocketTurns(t *testing.T) {
 	deps := Deps{Svc: spi.RuntimeServices{Host: host, Store: newFakePlatformStore(acc)}, OpenCredentials: openTestCreds,
 		EstimateModelCost: func(_ string, input, cached, output int64) float64 { return float64(input-cached+output) / 1000 }}
 	m := NewManager(deps)
+	defer m.store.log.Close()
 	m.syncedAuthRefs["a.json"] = syncedAuthRef{AccountID: "a", AccountLabel: acc.Identity}
 	_, err := m.store.MutateConfig(host, func(c *Config) error { c.WhitelistAccountIDs = []string{"a"}; return nil })
 	if err != nil {
@@ -195,11 +197,19 @@ func TestUsageQueueJoinsHTTPAndSeparatesSocketTurns(t *testing.T) {
 		snap.PoolAccounts[0].Requests != 2 || snap.ModelStats[0].Errors != 1 {
 		t.Fatalf("bad aggregate: %+v", snap.Stats)
 	}
-	page := NewManager(deps).QueryLogs("rate_limit", "", "", "", 0, 20)
+	other := NewManager(deps)
+	defer other.Close()
+	page, err := other.store.log.Query(meter.Filter{Outcome: "rate_limit", Limit: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if page.Total != 1 || page.Items[0].AccountID != "" {
 		t.Fatalf("bad log: %+v", page)
 	}
-	data, _ := os.ReadFile(filepath.Join(m.store.RootDir(), "request_logs.json"))
+	data, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if bytes.Contains(data, []byte("never-store-this")) {
 		t.Fatal("untrusted engine metadata persisted")
 	}
@@ -317,12 +327,13 @@ func TestWhitelistSyncAndRotatedTokenWriteback(t *testing.T) {
 		OpenCredentials: openTestCreds,
 		SealCredentials: sealTestCreds,
 	})
+	defer mgr.store.log.Close()
 
 	snap, err := mgr.UpdateWhitelist(context.Background(), []string{"a1", "a2"})
 	if err != nil {
 		t.Fatalf("UpdateWhitelist failed: %v", err)
 	}
-	if snap.PoolQuota.HealthyCount != 1 || snap.PoolQuota.AbnormalCount != 1 || snap.PoolQuota.HourlyAvgPct != 80 {
+	if snap.PoolQuota.HealthyCount != 1 || snap.PoolQuota.AbnormalCount != 1 || snap.PoolQuota.HourlyTotalPct != 80 {
 		t.Fatalf("unexpected pool quota summary: %+v", snap.PoolQuota)
 	}
 
@@ -367,7 +378,7 @@ func TestEngineDownloadVerifySHA256AndZipSlipProtection(t *testing.T) {
 	f, _ := zw.Create("../evil.exe")
 	_, _ = f.Write([]byte("boom"))
 	_ = zw.Close()
-	if _, err := extractCLIProxyBinary("test.zip", badZip.Bytes(), "windows"); err == nil {
+	if _, err := gateway.ExtractBinary("test.zip", badZip.Bytes(), "windows"); err == nil {
 		t.Fatal("expected Zip-Slip archive to be rejected")
 	}
 
@@ -389,9 +400,9 @@ func TestEngineDownloadVerifySHA256AndZipSlipProtection(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/releases/latest":
-			_ = json.NewEncoder(w).Encode(githubRelease{
+			_ = json.NewEncoder(w).Encode(gateway.Release{
 				TagName: "v8.1.28",
-				Assets: []githubReleaseAsset{
+				Assets: []gateway.ReleaseAsset{
 					{Name: assetName, DownloadURL: srv.URL + "/asset.zip", Size: int64(len(zipBytes))},
 					{Name: "checksums.txt", DownloadURL: srv.URL + "/checksums.txt", Size: int64(len(checksumLine))},
 				},
@@ -409,6 +420,7 @@ func TestEngineDownloadVerifySHA256AndZipSlipProtection(t *testing.T) {
 		Svc:               spi.RuntimeServices{Host: &fakeHost{dataDir: tmp}},
 		ReleaseAPIBaseURL: srv.URL,
 	})
+	defer mgr.store.log.Close()
 	info, err := mgr.DownloadEngine(context.Background())
 	if err != nil {
 		t.Fatalf("DownloadEngine failed: %v", err)
@@ -429,6 +441,7 @@ func TestStatusSnapshotSerializesEmptySlicesAsJSONArrays(t *testing.T) {
 			Store: newFakePlatformStore(),
 		},
 	})
+	defer mgr.store.log.Close()
 	raw, err := json.Marshal(mgr.StatusSnapshot(context.Background()))
 	if err != nil {
 		t.Fatalf("marshal StatusSnapshot failed: %v", err)
@@ -492,6 +505,7 @@ func TestProxyURLPropagatedToConfigYAMLAndPerAccountAuthFiles(t *testing.T) {
 		OpenCredentials: openTestCreds,
 		SealCredentials: sealTestCreds,
 	})
+	defer mgr.store.log.Close()
 
 	cfgPath, err := mgr.writeCLIProxyConfigYAML(18317, "sk-test", "mgmt-test", StrategyFillFirst, mgr.resolveEffectiveProxyURL(""))
 	if err != nil {
@@ -545,6 +559,7 @@ func TestUninstallEngineCleansManagedDirRestoresActiveAndKeepsCustomFile(t *test
 			return "", nil
 		},
 	})
+	defer mgr.store.log.Close()
 
 	// 1. 安装托管引擎并写入配置与活性标记
 	engDir := managedEngineDir(mgr.store.RootDir())
@@ -723,6 +738,7 @@ func TestRevProxyBindOAuthValidationAndSnapshotProjection(t *testing.T) {
 			return proto.DecodePayload(acc1), openTestCreds(acc1), acc1.Identity, nil
 		},
 	})
+	defer mgr.store.log.Close()
 	// 放一个占位二进制让引擎检测通过，再校验未绑定 OAuth 时启动被阻断
 	engDir := managedEngineDir(mgr.store.RootDir())
 	_ = os.MkdirAll(engDir, 0o700)
@@ -748,5 +764,68 @@ func TestRevProxyBindOAuthValidationAndSnapshotProjection(t *testing.T) {
 	})
 	if _, err := mgr.BindOAuthAccount(context.Background(), "", ""); err == nil {
 		t.Fatalf("expected unbinding while activeMode=true to be rejected")
+	}
+}
+
+func TestPoolTotalsOnlyHealthyAndCooling(t *testing.T) {
+	m := NewManager(Deps{OpenCredentials: openTestCreds})
+	accounts := []spi.StoredAccount{
+		makeCodexAccount("a", "a@example.com", "oauth", "a", "a", 100, 50),
+		makeCodexAccount("b", "b@example.com", "oauth", "b", "b", 95, 90),
+		makeCodexAccount("c", "c@example.com", "oauth", "c", "c", 77, 88),
+		makeCodexAccount("d", "d@example.com", "oauth", "d", "d", 100, 100),
+	}
+	_, q := m.buildPoolAccountsAndQuota(accounts, map[string]bool{"a": true, "b": true, "c": true, "d": true}, nil, map[string]mgmtAuthRuntime{"a": {}, "b": {Unavailable: true, CooldownUntil: time.Now().Add(time.Hour).UnixMilli()}, "c": {Unavailable: true}}, time.Now().UnixMilli())
+	if q.HourlyTotalPct != 195 || q.HourlyAvailable != 100 || q.HourlySamples != 2 || q.WeeklyTotalPct != 140 || q.WeeklyAvailable != 50 || q.WeeklySamples != 2 || q.AbnormalCount != 1 || q.UnknownCount != 1 {
+		t.Fatal(q)
+	}
+}
+
+func TestActivePoolProjectionForTaskbar(t *testing.T) {
+	host := &fakeHost{dataDir: t.TempDir()}
+	m := NewManager(Deps{Svc: spi.RuntimeServices{Host: host}, OpenCredentials: openTestCreds})
+	defer m.store.log.Close()
+	accounts := []spi.StoredAccount{
+		makeCodexAccount("a", "a@example.com", "oauth", "a", "a", 100, 50),
+		makeCodexAccount("b", "b@example.com", "oauth", "b", "b", 95, 90),
+		makeCodexAccount("excluded", "c@example.com", "oauth", "c", "c", 100, 100),
+	}
+	if _, ok := m.ProjectActivePoolSummary(accounts, time.Now().UnixMilli()); ok {
+		t.Fatal("ordinary account replaced by proxy")
+	}
+	_, err := m.store.MutateConfig(host, func(c *Config) error { c.ActiveMode = true; c.WhitelistAccountIDs = []string{"a", "b"}; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, ok := m.ProjectActivePoolSummary(accounts, time.Now().UnixMilli())
+	if !ok || proj.PrimaryMetric != "5h 195%" || proj.SecondaryMetric != "7d 140%" || len(proj.QuotaChips) != 2 {
+		t.Fatal(proj)
+	}
+	if a, z := proj.QuotaChips[0], proj.QuotaChips[1]; a.ValueText != "195%" || a.Percentage != 97 || z.ValueText != "140%" || z.Percentage != 70 {
+		t.Fatal(proj.QuotaChips)
+	}
+}
+
+func TestToolClientLifecycle(t *testing.T) {
+	host := &fakeHost{dataDir: t.TempDir()}
+	m := NewManager(Deps{Svc: spi.RuntimeServices{Host: host}})
+	defer m.store.log.Close()
+	snap, err := m.updateClient(context.Background(), clientPatch{Action: "create", Name: "Example"})
+	if err != nil || len(snap.Config.Clients) != 2 {
+		t.Fatal(err, snap.Config.Clients)
+	}
+	client := snap.Config.Clients[1]
+	cfg := m.store.GetConfig(host)
+	if client.Sealed != "" || !keepService(cfg) || !strings.HasPrefix(cfg.Clients[0].Sealed, "sealed:") {
+		t.Fatal("unexpected published or stored client")
+	}
+	_, err = m.updateClient(context.Background(), clientPatch{Action: "toggle", ID: client.ID, Enabled: false})
+	cfg = m.store.GetConfig(host)
+	if err != nil || keepService(cfg) || len(m.clientKeys(cfg)) != 0 {
+		t.Fatal("disabled client kept service active", err)
+	}
+	cfg.Independent = true
+	if !keepService(cfg) {
+		t.Fatal("independent service should stay running")
 	}
 }

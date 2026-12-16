@@ -1,6 +1,13 @@
+import "./tabs/console.css";
+import { useAppEnvironment, useTraceString } from "@mote/app-desktop-ipc";
+import { CODEXTraceKeys as K } from "../generated/traceKeys";
+import { Access } from "./tabs/Access";
 import React from "react";
 import {
   Activity,
+  BarChart3,
+  Minus,
+  Maximize2,
   Copy,
   KeyRound,
   Layers,
@@ -22,6 +29,8 @@ import type { CodexRevProxyModalTab, CodexRevProxySnapshot } from "./types";
 
 export interface CodexRevProxyConsoleModalProps {
   readonly open: boolean;
+  readonly standalone: boolean;
+  readonly onService: () => void;
   readonly privacyMode: boolean;
   readonly controller: CodexRevProxyController;
   readonly onClose: () => void;
@@ -34,10 +43,11 @@ const MODAL_TABS: readonly {
   readonly label: string;
   readonly icon: React.ReactNode;
 }[] = [
-  { id: "overview", label: "概览与统计", icon: <Activity size={13} /> },
-  { id: "pool", label: "白名单号池", icon: <Layers size={13} /> },
-  { id: "logs", label: "实时请求日志", icon: <ScrollText size={13} /> },
-  { id: "settings", label: "网关与引擎", icon: <Settings2 size={13} /> },
+  { id: "overview", label: "概览", icon: <Activity size={13} /> },
+  { id: "pool", label: "号池", icon: <Layers size={13} /> },
+  { id: "logs", label: "请求", icon: <ScrollText size={13} /> },
+  { id: "analysis", label: "分析", icon: <BarChart3 size={14} /> },
+  { id: "settings", label: "接入", icon: <Settings2 size={13} /> },
 ];
 
 const ConsoleHeaderEndpointPill: React.FC<{
@@ -47,7 +57,7 @@ const ConsoleHeaderEndpointPill: React.FC<{
   readonly onCopyApiKey: () => void;
 }> = ({ baseUrl, apiKeyMasked, onCopyEndpoint, onCopyApiKey }) => (
   <div
-    className="inline-flex h-8 shrink-0 items-center overflow-hidden rounded-[9px]"
+    className="inline-flex max-[1050px]:hidden h-8 shrink-0 items-center overflow-hidden rounded-[9px]"
     style={{
       backgroundColor: "var(--mote-surface-subtle)",
       border: "1px solid var(--mote-border)",
@@ -84,18 +94,14 @@ const ConsoleCustomHeader: React.FC<{
   readonly busyAction: string | null;
   readonly onClose: () => void;
   readonly onRequestStart: (launchCodex: boolean) => void;
+  readonly standalone: boolean;
+  readonly onService: () => void;
   readonly onStopProxy: () => void;
   readonly onCopyEndpoint: () => void;
   readonly onCopyApiKey: () => void;
-}> = ({
-  snapshot,
-  busyAction,
-  onClose,
-  onRequestStart,
-  onStopProxy,
-  onCopyEndpoint,
-  onCopyApiKey,
-}) => {
+}> = ({ snapshot, busyAction, onClose, onRequestStart, onStopProxy, standalone, onService, onCopyEndpoint, onCopyApiKey }) => {
+  const { backend } = useAppEnvironment();
+  const control = (action: string) => void backend.call("host.serviceWindow", { action });
   const running = Boolean(snapshot?.running);
   const activeMode = Boolean(snapshot?.activeMode);
 
@@ -109,34 +115,40 @@ const ConsoleCustomHeader: React.FC<{
           : undefined,
       }}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div
+        className="flex min-w-0 flex-1 items-center gap-2"
+        style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
+        onDoubleClick={() => standalone && control("maximize")}
+      >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--mote-accent-soft)] text-accent-ink max-[679px]:hidden">
           <Network size={15} />
         </span>
-        <h2
-          className="truncate text-sm font-semibold tracking-tight"
-          style={{ color: "var(--mote-text-primary)" }}
-        >
+        <h2 className="truncate text-sm font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
           Codex 本地反代控制台
         </h2>
         <MoteBadge tone={running ? "success" : activeMode ? "warning" : "neutral"} dot>
-          {running ? (activeMode ? "已接管" : "运行中") : "待机"}
+          {running ? (activeMode ? "已接管" : "运行中") : activeMode ? "待修复" : "待机"}
         </MoteBadge>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
         {snapshot && (
           <>
-            {running ? (
+            {!running && (
+              <button className="rp-pill" disabled={!!busyAction} onClick={onService}>
+                {activeMode ? "修复服务" : "仅启动服务"}
+              </button>
+            )}
+            {activeMode ? (
               <MoteButton
                 size="sm"
                 variant="danger"
                 icon={busyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
                 disabled={busyAction === "stop"}
-                title="停止并恢复直连"
+                title="恢复直连"
                 onClick={onStopProxy}
               >
-                <span className="max-[639px]:sr-only">停止并恢复直连</span>
+                <span className="max-[639px]:sr-only">恢复直连</span>
               </MoteButton>
             ) : (
               <MoteButton
@@ -148,7 +160,7 @@ const ConsoleCustomHeader: React.FC<{
                 title="切换反代并打开 Codex"
                 onClick={() => onRequestStart(true)}
               >
-                <span className="max-[639px]:sr-only">切换反代并打开 Codex</span>
+                <span className="max-[639px]:sr-only">接入 Codex</span>
               </MoteButton>
             )}
             <ConsoleHeaderEndpointPill
@@ -159,9 +171,19 @@ const ConsoleCustomHeader: React.FC<{
             />
           </>
         )}
+        {standalone && (
+          <>
+            <button aria-label="最小化" className="grid h-8 w-8 place-items-center" onClick={() => control("minimize")}>
+              <Minus size={15} />
+            </button>
+            <button aria-label="最大化" className="grid h-8 w-8 place-items-center" onClick={() => control("maximize")}>
+              <Maximize2 size={14} />
+            </button>
+          </>
+        )}
         <button
           type="button"
-          aria-label="关闭弹窗"
+          aria-label="关闭控制台"
           onClick={onClose}
           className="mote-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
           style={{ color: "var(--mote-text-secondary)" }}
@@ -175,6 +197,8 @@ const ConsoleCustomHeader: React.FC<{
 
 export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps> = ({
   open,
+  standalone,
+  onService,
   privacyMode,
   controller,
   onClose,
@@ -183,39 +207,34 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
 }) => {
   const { snapshot, busyAction, modalTab, setModalTab } = controller;
 
-  const fixedList = modalTab === "pool" || modalTab === "logs";
-
-  return (
-    <MoteDialogFrame
-      open={open}
+  const [, setPoolFilter] = useTraceString(K.codexRevproxyPoolFilter);
+  const [, setGroup] = useTraceString(K.codexRevproxyPoolGroup);
+  const [, setSearch] = useTraceString(K.codexRevproxyPoolSearch);
+  const [, setFilters] = useTraceString(K.codexRevproxyFilters);
+  const [confirm, setConfirm] = React.useState(false);
+  if (!open) return null;
+  const header = (
+    <ConsoleCustomHeader
+      snapshot={snapshot}
+      busyAction={busyAction}
       onClose={onClose}
-      size="lg"
-      maxWidth="920px"
-      fixedHeight="min(84vh, 720px)"
-      scrollable={!fixedList}
-      bodyClassName={fixedList ? "px-5 pb-4 pt-2.5" : "!pt-2.5"}
-      scrollResetKey={modalTab}
-      testId="codex-revproxy-console-modal"
-      title="Codex 本地反代控制台"
-      customHeader={
-        <ConsoleCustomHeader
-          snapshot={snapshot}
-          busyAction={busyAction}
-          onClose={onClose}
-          onRequestStart={onRequestStart}
-          onStopProxy={() => void controller.stopProxy(true)}
-          onCopyEndpoint={() => void controller.copyEndpoint()}
-          onCopyApiKey={() => void controller.copyApiKey()}
-        />
-      }
-    >
+      onRequestStart={onRequestStart}
+      onStopProxy={() => void controller.stopProxy(true)}
+      onCopyEndpoint={controller.copyEndpoint}
+      onCopyApiKey={controller.copyApiKey}
+      onService={onService}
+      standalone={standalone}
+    />
+  );
+  const content = (
+    <div className="rp-console flex min-h-0 flex-1 flex-col">
       {!snapshot ? (
         <div className="flex h-48 items-center justify-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
           正在读取反代网关状态...
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-          {snapshot.lastError && (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-3">
+          {(snapshot.lastError || snapshot.meterError) && (
             <div
               className="max-h-20 overflow-y-auto break-words rounded-[10px] px-3 py-2 text-xs"
               style={{
@@ -224,51 +243,45 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
                 color: "var(--mote-danger)",
               }}
             >
-              {snapshot.lastError}
+              {snapshot.lastError || "计量中断 · " + snapshot.meterError}
             </div>
           )}
 
-          {/* 4 栏分段导航 */}
-          <div
-            className="inline-flex w-fit max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-[10px] p-0.5"
-            style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
-            }}
-          >
-            {MODAL_TABS.map((t) => {
-              const active = modalTab === t.id;
-              return (
+          <div className="flex shrink-0 items-center justify-between">
+            <nav className="rp-nav" aria-label="控制台页面">
+              {MODAL_TABS.map((t) => (
                 <button
                   key={t.id}
-                  type="button"
                   data-testid={`codex-revproxy-nav-${t.id}`}
+                  aria-pressed={modalTab === t.id}
                   onClick={() => setModalTab(t.id)}
-                  aria-pressed={active}
-                  className="mote-focus-ring inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors"
-                  style={{
-                    backgroundColor: active ? "var(--mote-surface)" : "transparent",
-                    color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                    boxShadow: active ? "var(--mote-shadow-pill)" : "none",
-                  }}
                 >
                   {t.icon}
-                  <span>{t.label}</span>
-                  {t.id === "pool" && (
-                    <span className="font-mono text-[10.5px] opacity-75">
-                      ({snapshot.poolQuota.healthyCount})
-                    </span>
-                  )}
+                  {t.label}
                 </button>
-              );
-            })}
+              ))}
+            </nav>
+            {snapshot.running && (
+              <button className="rp-pill" onClick={() => setConfirm(true)}>
+                停止服务
+              </button>
+            )}
           </div>
-
-          {modalTab === "overview" && (
+          {(modalTab === "overview" || modalTab === "analysis") && (
             <CodexRevProxyOverviewTab
               snapshot={snapshot}
               privacyMode={privacyMode}
-              onGoPool={() => setModalTab("pool")}
+              analysis={modalTab === "analysis"}
+              onGoPool={(filter) => {
+                setPoolFilter(filter);
+                setGroup("");
+                setSearch("");
+                setModalTab("pool");
+              }}
+              open={(q) => {
+                setFilters(JSON.stringify(q));
+                setModalTab("logs");
+              }}
             />
           )}
           {modalTab === "pool" && (
@@ -281,29 +294,76 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
           )}
           {modalTab === "logs" && (
             <CodexRevProxyLogsTab
+              snapshot={snapshot}
               privacyMode={privacyMode}
-              updatedAtMs={snapshot.updatedAtMs}
-              busy={busyAction !== null}
               onQueryLogs={controller.queryLogs}
               onClearLogs={controller.clearLogs}
             />
           )}
           {modalTab === "settings" && (
-            <CodexRevProxySettingsTab
-              snapshot={snapshot}
-              privacyMode={privacyMode}
-              busyAction={busyAction}
-              onUpdateConfig={controller.updateConfig}
-              onOpenOAuthBind={onOpenOAuthBind}
-              onCheckEngine={controller.checkEngine}
-              onDownloadEngine={controller.downloadEngine}
-              onUninstallEngine={controller.uninstallEngine}
-              onCopyEndpoint={controller.copyEndpoint}
-              onCopyApiKey={controller.copyApiKey}
-            />
+            <Access snapshot={snapshot} refresh={controller.refresh} update={controller.updateConfig} privacy={privacyMode}>
+              <CodexRevProxySettingsTab
+                snapshot={snapshot}
+                privacyMode={privacyMode}
+                busyAction={busyAction}
+                onUpdateConfig={controller.updateConfig}
+                onOpenOAuthBind={onOpenOAuthBind}
+                onCheckEngine={controller.checkEngine}
+                onDownloadEngine={controller.downloadEngine}
+                onUninstallEngine={controller.uninstallEngine}
+                onCopyEndpoint={controller.copyEndpoint}
+                onCopyApiKey={controller.copyApiKey}
+              />
+            </Access>
           )}
+          <MoteDialogFrame
+            open={confirm}
+            onClose={() => setConfirm(false)}
+            size="sm"
+            tier="confirm"
+            title="停止本地服务？"
+            footer={
+              <MoteButton
+                variant="danger"
+                disabled={!!busyAction}
+                onClick={() => {
+                  setConfirm(false);
+                  void controller.stopProxy(true, true);
+                }}
+              >
+                确认停止
+              </MoteButton>
+            }
+          >
+            {snapshot.activeMode ? "将先恢复 Codex 直连。" : ""}所有接入工具都会断开，当前有 {snapshot.active.length}{" "}
+            个请求或连接。
+          </MoteDialogFrame>
         </div>
       )}
+    </div>
+  );
+  return standalone ? (
+    <main
+      className="rp-console flex h-screen flex-col overflow-hidden bg-[var(--mote-bg)]"
+      data-testid="codex-revproxy-console-window"
+    >
+      {header}
+      {content}
+    </main>
+  ) : (
+    <MoteDialogFrame
+      open={open}
+      onClose={onClose}
+      size="lg"
+      maxWidth="1160px"
+      fixedHeight="min(90vh, 780px)"
+      scrollable={false}
+      bodyClassName="!p-0"
+      testId="codex-revproxy-console-modal"
+      title="Codex 本地反代控制台"
+      customHeader={header}
+    >
+      {content}
     </MoteDialogFrame>
   );
 };

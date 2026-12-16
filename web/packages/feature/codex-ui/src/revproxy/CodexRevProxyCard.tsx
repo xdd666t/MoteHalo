@@ -17,13 +17,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import {
-  MoteBadge,
-  MoteButton,
-  MoteIconButton,
-  MotePopover,
-  MoteProgressBar,
-} from "@mote/core-design-system";
+import { MoteBadge, MoteButton, MoteIconButton, MotePopover, MoteProgressBar } from "@mote/core-design-system";
 import { quotaTone, type PlatformLeadingCardContext } from "@mote/ai-sdk";
 import { CodexOAuthBindingRow } from "../components/CodexOAuthBindingPicker";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
@@ -32,12 +26,7 @@ import {
   dispatchOpenCodexRevProxyOAuthBind,
   dispatchRequestCodexRevProxyStart,
 } from "./revproxyEvents";
-import {
-  formatCompactTokens,
-  formatUsd,
-  type CodexRevProxyModalTab,
-  type CodexRevProxySnapshot,
-} from "./types";
+import { formatCompactTokens, formatUsd, type CodexRevProxyModalTab, type CodexRevProxySnapshot } from "./types";
 import { useCodexRevProxy, type CodexRevProxyController } from "./useCodexRevProxy";
 
 const idleCardStyle: React.CSSProperties = {
@@ -50,12 +39,14 @@ const ProxyWindowTile: React.FC<{
   readonly hasValue: boolean;
   readonly pct: number;
   readonly hint: string;
-}> = ({ label, hasValue, pct, hint }) => {
-  const clamped = hasValue ? pct : 0;
+  readonly samples: number;
+}> = ({ label, hasValue, pct, hint, samples }) => {
+  const clamped = hasValue ? pct / Math.max(1, samples) : 0;
   const tone = hasValue ? quotaTone(clamped) : "neutral";
   return (
     <div
-      className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2"
+      className="flex min-w-0 flex-col gap-1.5 rounded-[10px] px-3 py-2"
+      title={hasValue ? `健康及冷却账号的已知余量相加，满额 ${samples * 100}%。不同套餐的实际容量可能不同` : "暂无已知额度"}
       style={{
         backgroundColor: "var(--mote-surface-subtle)",
         border: "1px solid color-mix(in srgb, var(--mote-border) 55%, transparent)",
@@ -69,7 +60,7 @@ const ProxyWindowTile: React.FC<{
           className="font-mono text-[13px] font-bold leading-none tabular-nums"
           style={{ color: "var(--mote-text-primary)" }}
         >
-          {hasValue ? `${clamped}%` : "--"}
+          {hasValue ? `${pct}%` : "--"}
         </span>
       </div>
       <MoteProgressBar percent={clamped} tone={tone === "neutral" ? "accent" : tone} height={4} />
@@ -80,13 +71,20 @@ const ProxyWindowTile: React.FC<{
   );
 };
 
+function quotaHint(samples = 0, available = 0, total = 0) {
+  if (!total) return "点此选择账号";
+  if (!samples) return "暂无已知额度";
+  return `可用 ${available}% · ${samples < total ? total - samples + " 未计" : "满额 " + samples * 100 + "%"}`;
+}
+
 function statusLabelForCard(snap: CodexRevProxySnapshot | null): {
   readonly text: string;
   readonly tone: "success" | "warning" | "neutral";
 } {
   if (!snap || !snap.engine || !snap.poolQuota) return { text: "读取中", tone: "neutral" };
+  if (snap.lastError || (snap.activeMode && !snap.running)) return { text: "需要处理", tone: "warning" };
   if (snap.running && snap.activeMode) return { text: "反代运行中", tone: "success" };
-  if (snap.running) return { text: "后台待命", tone: "success" };
+  if (snap.running) return { text: "服务运行中", tone: "success" };
   if (snap.engine.downloading) {
     return {
       text: snap.engine.downloadPercent > 0 ? `安装中 ${snap.engine.downloadPercent}%` : "安装中...",
@@ -109,11 +107,7 @@ const EngineQuickInstallPill: React.FC<{
     type="button"
     data-testid="codex-revproxy-quick-install"
     disabled={downloading}
-    title={
-      downloading
-        ? stage || "正在下载并安装 CLIProxyAPI 引擎..."
-        : "未安装 CLIProxyAPI 引擎，点击一键下载安装"
-    }
+    title={downloading ? stage || "正在下载并安装 CLIProxyAPI 引擎..." : "未安装 CLIProxyAPI 引擎，点击一键下载安装"}
     onClick={onInstall}
     onPointerDown={(e) => e.stopPropagation()}
     className="mote-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold transition-all hover:brightness-95 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
@@ -195,13 +189,7 @@ const ProxyCardFooter: React.FC<{
           className="mote-focus-ring mote-card-switch-main inline-flex h-7 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap disabled:opacity-50"
         >
           <span className="inline-flex shrink-0">
-            {isBusy ? (
-              <Loader2 size={12} className="animate-spin" />
-            ) : isActive ? (
-              <Check size={12} />
-            ) : (
-              <Play size={11} />
-            )}
+            {isBusy ? <Loader2 size={12} className="animate-spin" /> : isActive ? <Check size={12} /> : <Play size={11} />}
           </span>
           {isActive ? "已启动" : "启动"}
         </button>
@@ -429,7 +417,7 @@ export const CodexRevProxyCard: React.FC<{
                 onBindClick={handleOpenOAuthBind}
               />
               <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-                5h {pq?.hasHourly ? `${pq.hourlyAvgPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyAvgPct}%` : "--"}
+                5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}
               </span>
             </div>
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -437,7 +425,13 @@ export const CodexRevProxyCard: React.FC<{
                 {running && activeMode ? "已启动" : "启动"}
               </MoteButton>
               {running && (
-                <MoteIconButton size="sm" variant="ghost" title="停止反代并恢复直连" aria-label="停止反代" onClick={handleStopAction}>
+                <MoteIconButton
+                  size="sm"
+                  variant="ghost"
+                  title="停止反代并恢复直连"
+                  aria-label="停止反代"
+                  onClick={handleStopAction}
+                >
                   <Square size={12} />
                 </MoteIconButton>
               )}
@@ -511,12 +505,19 @@ export const CodexRevProxyCard: React.FC<{
             </button>
           </div>
         </div>
-        <div className="flex items-center justify-between font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
-          <span>5h {pq?.hasHourly ? `${pq.hourlyAvgPct}%` : "--"}</span>
-          <span>7d {pq?.hasWeekly ? `${pq.weeklyAvgPct}%` : "--"}</span>
+        <div
+          className="flex items-center justify-between font-mono text-[11px] tabular-nums"
+          style={{ color: "var(--mote-text-secondary)" }}
+        >
+          <span>5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"}</span>
+          <span>7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}</span>
           <span>{stats ? `${stats.todayRequests} 次` : "控制台"}</span>
         </div>
-        <div className="flex items-center justify-between gap-1 pt-1" style={{ borderTop: "1px solid color-mix(in srgb, var(--mote-border) 60%, transparent)" }} onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex items-center justify-between gap-1 pt-1"
+          style={{ borderTop: "1px solid color-mix(in srgb, var(--mote-border) 60%, transparent)" }}
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className={`mote-card-switch-group ${running && activeMode ? "mote-card-switch-group-active" : ""}`}>
             <button
               type="button"
@@ -612,24 +613,30 @@ export const CodexRevProxyCard: React.FC<{
         onBindClick={handleOpenOAuthBind}
       />
 
-      <div className="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        className="grid w-full cursor-pointer grid-cols-2 gap-2 text-left"
+        aria-label="查看号池余量"
+        onClick={(event) => {
+          event.stopPropagation();
+          openConsole("pool");
+        }}
+      >
         <ProxyWindowTile
-          label="号池 5h 均值"
+          label="号池 5h"
           hasValue={Boolean(pq?.hasHourly)}
-          pct={pq?.hourlyAvgPct ?? 0}
-          hint={pq && pq.totalCount > 0 ? `白名单 ${pq.healthyCount} 号健康` : "点此配置白名单"}
+          pct={pq?.hourlyTotalPct ?? 0}
+          samples={pq?.hourlySamples ?? 0}
+          hint={quotaHint(pq?.hourlySamples, pq?.hourlyAvailable, pq?.totalCount)}
         />
         <ProxyWindowTile
-          label="号池 7d 均值"
+          label="号池 7d"
           hasValue={Boolean(pq?.hasWeekly)}
-          pct={pq?.weeklyAvgPct ?? 0}
-          hint={
-            snap?.config.routingStrategy === "round-robin"
-              ? "策略：轮询均衡"
-              : "策略：优先保缓存"
-          }
+          pct={pq?.weeklyTotalPct ?? 0}
+          samples={pq?.weeklySamples ?? 0}
+          hint={quotaHint(pq?.weeklySamples, pq?.weeklyAvailable, pq?.totalCount)}
         />
-      </div>
+      </button>
 
       <div
         className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
@@ -640,11 +647,17 @@ export const CodexRevProxyCard: React.FC<{
       >
         <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums text-ink-muted">
           <Activity size={12} className="shrink-0 text-accent-ink" />
-          <span>今日 <b className="font-mono text-ink">{stats?.todayRequests ?? "—"}</b> 次</span>
+          <span>
+            今日 <b className="font-mono text-ink">{stats?.todayRequests ?? "—"}</b> 次
+          </span>
           <span className="text-ink-subtle">·</span>
-          <span><b className="font-mono text-ink">{stats ? formatCompactTokens(stats.todayTokens) : "—"}</b> Token</span>
+          <span>
+            <b className="font-mono text-ink">{stats ? formatCompactTokens(stats.todayTokens) : "—"}</b> Token
+          </span>
           <span className="text-ink-subtle">·</span>
-          <b className="font-mono text-accent-ink" title="今日估算费用">{stats ? formatUsd(stats.todayCostUsd) : "—"}</b>
+          <b className="font-mono text-accent-ink" title="今日估算费用">
+            {stats ? formatUsd(stats.todayCostUsd) : "—"}
+          </b>
         </span>
         <span className="shrink-0 text-[10.5px] font-medium text-accent-ink">详情 →</span>
       </div>

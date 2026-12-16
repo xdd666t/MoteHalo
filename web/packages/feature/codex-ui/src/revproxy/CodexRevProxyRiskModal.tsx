@@ -5,6 +5,7 @@ import { maskIdentity } from "@mote/ai-sdk";
 
 export interface CodexRevProxyRiskModalProps {
   readonly open: boolean;
+  readonly serviceOnly?: boolean;
   readonly launchCodex: boolean;
   readonly poolHealthyCount: number;
   readonly port: number;
@@ -18,6 +19,7 @@ export interface CodexRevProxyRiskModalProps {
 export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
   open,
   launchCodex,
+  serviceOnly,
   poolHealthyCount,
   port,
   boundOAuthEmail,
@@ -86,9 +88,8 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
           <div style={{ color: "var(--mote-text-primary)" }}>
             <div className="font-semibold">免责声明与风险边界（后果自负）</div>
             <p className="mt-1" style={{ color: "var(--mote-text-secondary)" }}>
-              本次将仅使用你在白名单中手动勾选的 <strong>{poolHealthyCount}</strong> 个健康 Codex
-              账号，通过独立开源子进程 <code>CLIProxyAPI</code> 监听本机回环{" "}
-              <code>127.0.0.1:{port}</code> 进行转发。
+              本次将仅使用你在白名单中手动勾选的 <strong>{poolHealthyCount}</strong> 个健康 Codex 账号，通过独立开源子进程{" "}
+              <code>CLIProxyAPI</code> 监听本机回环 <code>127.0.0.1:{port}</code> 进行转发。
             </p>
           </div>
         </div>
@@ -105,16 +106,20 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             <strong style={{ color: "var(--mote-text-primary)" }}>1. 账号风控与封禁风险：</strong>
             反代聚合属于非官方客户端直连行为，高频调度、多号切换或上游风控升级可能触发限流（429）、模型降智、授权撤销甚至封号。
           </li>
-          <li>
-            <strong style={{ color: "var(--mote-text-primary)" }}>2. 双轨配置与 OAuth 绑定：</strong>
-            开启后会自动留存加密快照，<code>auth.json</code> 保留绑定 OAuth 身份
-            {boundOAuthEmail ? (
-              <>
-                （<code>{maskIdentity(boundOAuthEmail, privacyMode)}</code>）
-              </>
-            ) : null}
-            ，<code>config.toml</code> 将推理路由指向本地反代端口；停止反代或切回普通单号时会自动恢复官方直连。
-          </li>
+          {serviceOnly ? (
+            <li>仅启动本地服务，保留 Codex 当前登录与连接方式。</li>
+          ) : (
+            <li>
+              <strong style={{ color: "var(--mote-text-primary)" }}>2. 双轨配置与 OAuth 绑定：</strong>
+              开启后会自动留存加密快照，<code>auth.json</code> 保留绑定 OAuth 身份
+              {boundOAuthEmail ? (
+                <>
+                  （<code>{maskIdentity(boundOAuthEmail, privacyMode)}</code>）
+                </>
+              ) : null}
+              ，<code>config.toml</code> 将推理路由指向本地反代端口；停止反代或切回普通单号时会自动恢复官方直连。
+            </li>
+          )}
           <li>
             <strong style={{ color: "var(--mote-text-primary)" }}>3. 责任归属：</strong>
             Mote 仅做本地受管进程与配置联动，不对上游服务稳定性或账号处罚承担责任，开启即表示由你本人自行承担全部风险与后果。

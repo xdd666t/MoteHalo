@@ -8,7 +8,8 @@ import (
 )
 
 func TestMergeEventsPairsEachRolloutOnce(t *testing.T) {
-	log := NewLog(t.TempDir(), 1000)
+	log := NewLog(t.TempDir())
+	defer log.Close()
 	now := time.Now().Add(-2 * time.Second).UnixMilli()
 	rec := RequestLogRecord{ID: "r1", AccountID: "a", AccountLabel: "A@example.com", Model: "gpt-5.3-codex", TimestampMs: now,
 		InputTokens: 125, CachedTokens: 50, OutputTokens: 20, Outcome: "ok"}

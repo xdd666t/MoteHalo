@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
@@ -30,6 +30,8 @@ type Manager struct {
 	deps  Deps
 	store *revproxyStore
 
+	op             sync.Mutex
+	meterError     string
 	mu             sync.Mutex
 	proc           *process.ManagedProcess
 	obs            *meter.Observer
@@ -91,13 +93,14 @@ func (m *Manager) PlainAPIKey() string {
 // AutoRestoreOnStart 在 Mote 冷启动时恢复上次激活的反代进程（若引擎与白名单就绪）。
 func (m *Manager) AutoRestoreOnStart(ctx context.Context) {
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
-	if !cfg.ActiveMode || len(cfg.WhitelistAccountIDs) == 0 {
+	if (!cfg.ActiveMode && !cfg.Resume) || len(cfg.WhitelistAccountIDs) == 0 {
 		return
 	}
 	m.mu.Lock()
 	eng := m.inspectEngineLocked(cfg)
 	m.mu.Unlock()
 	if !eng.Installed {
+		m.recordLastError("引擎缺失，请重新安装")
 		return
 	}
 	if err := m.startRuntimeLockedWrap(ctx); err != nil {
@@ -112,20 +115,35 @@ func (m *Manager) AutoRestoreOnStart(ctx context.Context) {
 func (m *Manager) Close() {
 	m.syncBackRotatedTokens(context.Background())
 	_ = m.stopProcessesOnly()
+	if err := m.store.log.Close(); err != nil {
+		m.appendProcessLogLine("关闭用量数据库失败: " + err.Error())
+	}
 }
 
-// OnSwitchToNormalAccount 在用户切换到任意普通 Codex 单号卡时停止反代并回写轮转 Token。
-func (m *Manager) OnSwitchToNormalAccount(ctx context.Context, nextAccountID string) {
-	m.syncBackRotatedTokens(ctx)
-	_ = m.stopProcessesOnly()
-	_, _ = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+// OnSwitchToNormalAccount 在普通账号写入成功后按其他客户端需求保留网关。
+func (m *Manager) OnSwitchToNormalAccount(nextAccountID string) error {
+	m.op.Lock()
+	defer m.op.Unlock()
+	cfg := m.store.GetConfig(m.deps.Svc.Host)
+	resume := keepService(cfg) && m.IsRunning()
+	_, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.ActiveMode = false
+		c.Resume = resume
 		if strings.TrimSpace(nextAccountID) != "" {
 			c.LastNormalAccountID = strings.TrimSpace(nextAccountID)
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if !resume {
+		if err := m.stopProcessesOnly(); err != nil {
+			m.recordLastError(err.Error())
+		}
+	}
 	m.emitUpdated()
+	return nil
 }
 
 // OpenCodex 直接拉起本机 Codex 客户端。
@@ -138,6 +156,8 @@ func (m *Manager) OpenCodex(ctx context.Context) error {
 
 // UpdateConfig 更新端口、路由策略、WSL/自动重启开关、本地二进制路径或重生成本地 API Key。
 func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (StatusSnapshot, error) {
+	m.op.Lock()
+	defer m.op.Unlock()
 	prev := m.store.GetConfig(m.deps.Svc.Host)
 	next, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		if in.Port != nil {
@@ -146,7 +166,16 @@ func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (Statu
 			}
 			c.Port = *in.Port
 		}
+		if in.Options != nil {
+			if err := in.Options.Validate(); err != nil {
+				return err
+			}
+			c.Options = *in.Options
+		}
 		if in.RoutingStrategy != nil {
+			if *in.RoutingStrategy != "weighted-round-robin" && *in.RoutingStrategy != StrategyFillFirst && *in.RoutingStrategy != StrategyRoundRobin {
+				return errors.New("未知路由策略")
+			}
 			c.RoutingStrategy = *in.RoutingStrategy
 		}
 		if in.BoundOAuthAccountID != nil {
@@ -174,25 +203,9 @@ func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (Statu
 		prev.RoutingStrategy != next.RoutingStrategy ||
 		prev.CustomBinaryPath != next.CustomBinaryPath ||
 		in.RegenerateAPIKey
-	if m.IsRunning() && needRestart {
-		if err := m.startRuntimeLockedWrap(ctx); err != nil {
-			m.mu.Lock()
-			m.lastError = err.Error()
-			m.mu.Unlock()
-			m.emitUpdated()
+	if m.IsRunning() && (needRestart || in.Options != nil) {
+		if err := m.applyRestart(ctx, prev, next, in.Force); err != nil {
 			return m.StatusSnapshot(ctx), err
-		}
-		if next.ActiveMode && m.deps.ApplyProxyConfigToCodex != nil && (prev.Port != next.Port || in.RegenerateAPIKey) {
-			boundPL, boundCreds, boundLabel, _ := m.resolveBoundOAuthForApply(ctx, next.BoundOAuthAccountID)
-			_, _ = m.deps.ApplyProxyConfigToCodex(ctx, ApplyProxyRequest{
-				BaseURL:           m.BaseURL(),
-				APIKey:            m.PlainAPIKey(),
-				BoundOAuthPayload: boundPL,
-				BoundOAuthCreds:   boundCreds,
-				BoundOAuthLabel:   boundLabel,
-				AutoRestart:       false,
-				SyncWSL:           next.SyncWSL,
-			})
 		}
 	}
 	m.emitUpdated()
@@ -201,6 +214,9 @@ func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (Statu
 
 // UpdateWhitelist 更新白名单账号列表，运行中时即时热同步到 CLIProxyAPI auth-dir。
 func (m *Manager) UpdateWhitelist(ctx context.Context, accountIDs []string) (StatusSnapshot, error) {
+	m.op.Lock()
+	defer m.op.Unlock()
+	prev := m.store.GetConfig(m.deps.Svc.Host)
 	next, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.WhitelistAccountIDs = append([]string(nil), accountIDs...)
 		return nil
@@ -209,7 +225,15 @@ func (m *Manager) UpdateWhitelist(ctx context.Context, accountIDs []string) (Sta
 		return m.StatusSnapshot(ctx), err
 	}
 	if m.IsRunning() {
-		_, _, _ = m.syncWhitelistAuthFiles(ctx, next)
+		_, n, e := m.syncWhitelistAuthFiles(ctx, next)
+		if e != nil || n == 0 {
+			if e == nil {
+				e = errors.New("运行期间至少保留一个可用账号")
+			}
+			restore := m.restoreConfig(prev)
+			_, _, syncErr := m.syncWhitelistAuthFiles(context.WithoutCancel(ctx), prev)
+			return m.StatusSnapshot(ctx), errors.Join(e, restore, syncErr)
+		}
 	}
 	m.notifyAllChanged()
 	return m.StatusSnapshot(ctx), nil
@@ -234,7 +258,7 @@ func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 
 	_ = m.stopProcessesOnly()
 
-	internalPort, err := allocFreeLoopbackPort()
+	internalPort, err := gateway.FreeLoopbackPort()
 	if err != nil {
 		return fmt.Errorf("分配内部回环端口失败: %w", err)
 	}
@@ -265,11 +289,15 @@ func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 		return fmt.Errorf("启动 CLIProxyAPI 失败: %w", err)
 	}
 
-	if err := m.waitInternalReady(ctx, internalPort, mp); err != nil {
+	if err := gateway.WaitInternalReady(ctx, internalPort, mp); err != nil {
 		_ = mp.Stop(2 * time.Second)
 		return err
 	}
 
+	if err := gateway.AwaitModels(ctx, internalPort, apiKey); err != nil {
+		_ = mp.Stop(2 * time.Second)
+		return err
+	}
 	upstream := fmt.Sprintf("http://127.0.0.1:%d", internalPort)
 	obs, err := meter.StartObserver(cfg.Port, upstream, apiKey, m.deps.EstimateModelCost, m.handleObservedRequest)
 	if err != nil {
@@ -277,6 +305,7 @@ func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 		return err
 	}
 
+	obs.Watch(m.clientKeys(cfg), m.emitActivity)
 	bgCtx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
 	m.proc = mp
@@ -284,6 +313,7 @@ func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 	m.internalPort = internalPort
 	m.startedAtMs = time.Now().UnixMilli()
 	m.lastError = ""
+	m.meterError = ""
 	m.bgCancel = cancel
 	m.mu.Unlock()
 
@@ -323,15 +353,6 @@ func (m *Manager) stopProcessesOnly() error {
 	return nil
 }
 
-func allocFreeLoopbackPort() (int, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
-	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port, nil
-}
-
 func (m *Manager) resolveEffectiveProxyURL(accountID string) string {
 	if m.deps.Svc.Proxy == nil {
 		return ""
@@ -353,56 +374,24 @@ func (m *Manager) writeCLIProxyConfigYAML(internalPort int, apiKey, mgmtKey, str
 		return "", err
 	}
 	authDir := filepath.ToSlash(authDirForRoot(root))
-	yamlText := fmt.Sprintf(`config-version: 8
-server:
-  host: "127.0.0.1"
-  port: %d
-  commercial-mode: false
-observability:
-  usage:
-    usage-statistics-enabled: true
-management:
-  allow-remote: false
-  secret-key: %q
-  disable-control-panel: true
-access:
-  api-keys:
-    - %q
-requests:
-  proxy-url: %q
-routing:
-  strategy: %q
-  retry:
-    request-retry: 3
-    max-retry-interval: 20
-oauth:
-  auth-dir: %q
-`, internalPort, mgmtKey, apiKey, globalProxyURL, strategy, authDir)
+	cfg := m.store.GetConfig(m.deps.Svc.Host)
+	keys := []string{apiKey}
+	for _, v := range m.clientKeys(cfg) {
+		keys = append(keys, v)
+	}
+	m.mu.Lock()
+	eng := m.inspectEngineLocked(cfg)
+	m.mu.Unlock()
+	advanced := supportsAdvanced(eng)
+	if !advanced && strategy == "weighted-round-robin" {
+		return "", errors.New("此引擎不支持加权轮询，请先升级")
+	}
+	yamlText := gateway.YAML(internalPort, keys, mgmtKey, strategy, globalProxyURL, authDir, cfg.Options, advanced)
 	cfgPath := filepath.Join(root, "cliproxy.config.yaml")
 	if err := persistence.AtomicWriteFile(cfgPath, []byte(yamlText), 0o600); err != nil {
 		return "", err
 	}
 	return cfgPath, nil
-}
-
-func (m *Manager) waitInternalReady(ctx context.Context, port int, mp *process.ManagedProcess) error {
-	deadline := time.Now().Add(8 * time.Second)
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	for time.Now().Before(deadline) {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if !mp.IsRunning() {
-			return fmt.Errorf("CLIProxyAPI 启动后立即退出: %s", logging.RedactSecrets(mp.RecentLogs()))
-		}
-		conn, err := net.DialTimeout("tcp", addr, 250*time.Millisecond)
-		if err == nil {
-			_ = conn.Close()
-			return nil
-		}
-		time.Sleep(150 * time.Millisecond)
-	}
-	return errors.New("等待 CLIProxyAPI 启动就绪超时")
 }
 
 func (m *Manager) appendProcessLogLine(line string) {
@@ -474,28 +463,6 @@ func (m *Manager) usageChanged() {
 	}
 }
 
-func (m *Manager) pollUsage(ctx context.Context, port int, key string) {
-	items, err := meter.PopUsage(ctx, port, key)
-	if err != nil {
-		if ctx.Err() == nil {
-			m.appendProcessLogLine("读取引擎用量失败: " + err.Error())
-		}
-		return
-	}
-	records := make([]RequestLogRecord, 0, len(items))
-	for _, item := range items {
-		rec, ok := item.Record(m.deps.EstimateModelCost)
-		if !ok {
-			continue
-		}
-		m.attribute(&rec, item.AuthID, item.AuthIndex, item.Source)
-		records = append(records, rec)
-	}
-	if len(records) > 0 {
-		m.commitUsage(records, true)
-	}
-}
-
 func (m *Manager) pollLoop(ctx context.Context, internalPort int, mgmtKey string) {
 	defer m.bgWG.Done()
 	ticker := time.NewTicker(pollInterval)
@@ -528,7 +495,10 @@ func (m *Manager) pollLoop(ctx context.Context, internalPort int, mgmtKey string
 func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int, mgmtKey string) {
 	files, err := meter.FetchAuthFiles(ctx, internalPort, mgmtKey)
 	if err != nil {
-		return
+		if ctx.Err() != nil {
+			return
+		}
+		files = nil
 	}
 	indexes := make(map[string]string, len(files))
 	next := make(map[string]mgmtAuthRuntime, len(files))
@@ -538,10 +508,9 @@ func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int,
 			if f.Index != "" {
 				indexes[f.Index] = f.Name
 			}
-			next[ref.AccountID] = mgmtAuthRuntime{
-				StatusDetail: strings.TrimSpace(f.StatusMessage),
-				Unavailable:  f.Unavailable || strings.EqualFold(f.Status, "error"),
-			}
+			detail, until, cooling := f.Health()
+			unavailable := f.Unavailable || cooling || detail == "需重新登录" || strings.EqualFold(f.Status, "error") || strings.EqualFold(f.Status, "disabled")
+			next[ref.AccountID] = mgmtAuthRuntime{Cooling: cooling, CooldownUntil: until, StatusDetail: detail, Unavailable: unavailable, Unknown: !unavailable && !strings.EqualFold(f.Status, "active")}
 		}
 	}
 	changed := !maps.Equal(m.mgmtRuntime, next)
@@ -549,7 +518,7 @@ func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int,
 	m.usageIndexes = indexes
 	m.mu.Unlock()
 	if changed {
-		m.emitUpdated()
+		m.notifyAllChanged()
 	}
 }
 

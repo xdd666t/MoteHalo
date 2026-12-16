@@ -18,7 +18,8 @@ import (
 func TestProxyUsageProjectsBothWindowsOnlyForRoutedAccount(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now().UnixMilli()
-	log := meter.NewLog(filepath.Join(dir, "codex_revproxy"), 1000)
+	log := meter.NewLog(filepath.Join(dir, "codex_revproxy"))
+	defer log.Close()
 	rec := meter.RequestLogRecord{ID: "one", TimestampMs: now - 2000, AccountID: "pool", AccountLabel: "pool@example.com", Model: "gpt-5.3-codex",
 		Outcome: "ok", InputTokens: 10000, CachedTokens: 5000, OutputTokens: 400000, TotalTokens: 410000}
 	if _, err := log.Merge([]meter.RequestLogRecord{rec}, true); err != nil {

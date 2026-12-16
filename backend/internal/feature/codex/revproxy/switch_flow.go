@@ -84,20 +84,12 @@ func (m *Manager) SwitchAndStart(ctx context.Context, launchCodex bool) (StatusS
 
 // SwitchAndStartWithTask 支持携带自定义 taskID 接入完整切号进度弹窗闭环。
 func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, taskID string) (StatusSnapshot, error) {
+	m.op.Lock()
+	defer m.op.Unlock()
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
-	if len(cfg.WhitelistAccountIDs) == 0 {
-		return m.StatusSnapshot(ctx), errors.New("请先在「白名单号池」勾选至少 1 个健康的 Codex OAuth 账号")
+	if err := m.validateStart(cfg); err != nil {
+		return m.StatusSnapshot(ctx), err
 	}
-	m.mu.Lock()
-	eng := m.inspectEngineLocked(cfg)
-	m.mu.Unlock()
-	if !eng.Installed {
-		return m.StatusSnapshot(ctx), errors.New("尚未安装 CLIProxyAPI 引擎，请先在「网关与引擎」一键下载或指定本地路径")
-	}
-	if m.deps.ResolveBoundOAuth != nil && strings.TrimSpace(cfg.BoundOAuthAccountID) == "" {
-		return m.StatusSnapshot(ctx), errors.New("请先为反代网关绑定 1 个健康的 Codex OAuth 账号后再启动")
-	}
-
 	autoRestart := launchCodex || cfg.AutoRestartCodex
 	opID := strings.TrimSpace(taskID)
 	if opID == "" {
@@ -134,12 +126,15 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 	prevNormal := m.resolvePreviousNormalAccountID(ctx)
 
 	m.emitProgressPhase(opID, "start_proxy", progressLabel, "正在同步白名单号池并拉起 CLIProxyAPI 回环网关")
-	if err := m.startRuntimeLockedWrap(ctx); err != nil {
-		m.recordLastError(err.Error())
-		finalErr = err
-		return m.StatusSnapshot(ctx), finalErr
-	}
+	wasRunning := m.IsRunning()
+	if !wasRunning {
+		if err := m.startRuntimeLockedWrap(ctx); err != nil {
+			m.recordLastError(err.Error())
+			finalErr = err
+			return m.StatusSnapshot(ctx), finalErr
+		}
 
+	}
 	var applyRes ApplyProxyResult
 	if m.deps.ApplyProxyConfigToCodex != nil {
 		applyReq := ApplyProxyRequest{
@@ -154,7 +149,7 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 		}
 		applyRes, err = m.deps.ApplyProxyConfigToCodex(ctx, applyReq)
 		if err != nil {
-			_ = m.stopProcessesOnly()
+			err = m.undoSwitch(ctx, applyRes, wasRunning || cfg.ActiveMode, err)
 			m.recordLastError(err.Error())
 			finalErr = fmt.Errorf("写入本机 Codex 反代配置失败: %w", err)
 			return m.StatusSnapshot(ctx), finalErr
@@ -163,16 +158,21 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 	}
 
 	m.emitProgressPhase(opID, "verify", progressLabel, "正在核验本地反代端口与状态就绪")
-	_, _ = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+	_, finalErr = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.ActiveMode = true
+		c.Resume = true
 		if prevNormal != "" {
 			c.LastNormalAccountID = prevNormal
 		}
-		if applyRes.SnapshotID != "" {
+		if !cfg.ActiveMode && applyRes.SnapshotID != "" {
 			c.PreSwitchSnapshotID = applyRes.SnapshotID
 		}
 		return nil
 	})
+	if finalErr != nil {
+		finalErr = m.undoSwitch(ctx, applyRes, wasRunning || cfg.ActiveMode, finalErr)
+		return m.StatusSnapshot(ctx), finalErr
+	}
 	if launchCodex {
 		finalMsg = "已切入 Codex 反代池并启动客户端"
 	}
@@ -182,11 +182,13 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 
 // Stop 停止反代进程，并按需将本机 Codex 恢复回官方直连配置。
 func (m *Manager) Stop(ctx context.Context, restoreCodex bool) (StatusSnapshot, error) {
-	return m.StopWithTask(ctx, restoreCodex, "")
+	return m.StopWithTask(ctx, restoreCodex, "", true)
 }
 
 // StopWithTask 支持携带自定义 taskID 接入完整进度弹窗闭环。
-func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID string) (StatusSnapshot, error) {
+func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID string, all bool) (StatusSnapshot, error) {
+	m.op.Lock()
+	defer m.op.Unlock()
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
 	shouldTrack := restoreCodex && cfg.ActiveMode && m.deps.Svc.SwitchSafety != nil
 	opID := strings.TrimSpace(taskID)
@@ -213,36 +215,49 @@ func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID st
 	}()
 
 	m.syncBackRotatedTokens(ctx)
-	_ = m.stopProcessesOnly()
-
-	_, _ = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
-		c.ActiveMode = false
-		return nil
-	})
-	if restoreCodex && cfg.ActiveMode && m.deps.RestoreCodexOfficial != nil {
-		restoreReq := RestoreOfficialRequest{
-			TaskID:              opID,
-			LastNormalAccountID: cfg.LastNormalAccountID,
-			BoundOAuthAccountID: cfg.BoundOAuthAccountID,
-			PreSwitchSnapshotID: cfg.PreSwitchSnapshotID,
-			AutoRestart:         cfg.AutoRestartCodex,
-			SyncWSL:             cfg.SyncWSL,
+	if cfg.ActiveMode {
+		if !restoreCodex || m.deps.RestoreCodexOfficial == nil {
+			return m.StatusSnapshot(ctx), errors.New("请先恢复直连")
 		}
-		warn, err := m.deps.RestoreCodexOfficial(ctx, restoreReq)
-		if err != nil {
-			finalWarn = "反代已停止，但恢复官方配置遇到警告: " + err.Error()
-			m.recordLastError(finalWarn)
-		} else if warn != "" {
-			finalWarn = warn
+		req := RestoreOfficialRequest{TaskID: opID, LastNormalAccountID: cfg.LastNormalAccountID, BoundOAuthAccountID: cfg.BoundOAuthAccountID, PreSwitchSnapshotID: cfg.PreSwitchSnapshotID, AutoRestart: cfg.AutoRestartCodex, SyncWSL: cfg.SyncWSL}
+		finalWarn, finalErr = m.deps.RestoreCodexOfficial(context.WithValue(ctx, restoringKey{}, true), req)
+		if finalErr == nil && m.deps.CodexHomeDir != nil && IsLocalConfigPointingToProxy(m, m.deps.CodexHomeDir()) {
+			finalErr = errors.New("本机仍指向反代，已保留服务")
+		}
+		if finalErr != nil {
+			m.recordLastError(finalErr.Error())
+			return m.StatusSnapshot(ctx), finalErr
 		}
 	}
-	m.emitProgressPhase(opID, "verify", progressLabel, "正在核验官方直连配置已生效")
+	keep := !all && cfg.ActiveMode && keepService(cfg) && m.IsRunning()
+	if keep {
+		finalMsg = "已恢复直连，其他客户端服务继续运行"
+	}
+	_, finalErr = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+		c.ActiveMode = false
+		c.Resume = keep
+		c.Independent = keep && cfg.Independent
+		return nil
+	})
+	if finalErr != nil {
+		return m.StatusSnapshot(ctx), finalErr
+	}
+	if !keep {
+		finalErr = m.stopProcessesOnly()
+		if finalErr != nil {
+			return m.StatusSnapshot(ctx), finalErr
+		}
+	}
+	m.recordLastError(finalWarn)
+	m.emitProgressPhase(opID, "verify", progressLabel, finalMsg)
 	m.notifyAllChanged()
 	return m.StatusSnapshot(ctx), nil
 }
 
 // BindOAuthAccount 绑定或解绑反代网关的 OAuth 登录身份；若反代当前正接管本机 Codex，立即热写入并按设置重启。
 func (m *Manager) BindOAuthAccount(ctx context.Context, accountID, taskID string) (StatusSnapshot, error) {
+	m.op.Lock()
+	defer m.op.Unlock()
 	id := strings.TrimSpace(accountID)
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
 	if id == "" && cfg.ActiveMode {
@@ -272,6 +287,7 @@ func (m *Manager) BindOAuthAccount(ctx context.Context, accountID, taskID string
 
 	if next.ActiveMode && m.IsRunning() && m.deps.ApplyProxyConfigToCodex != nil && id != "" {
 		if err := m.hotApplyBoundOAuth(ctx, next, boundPL, boundCreds, boundLabel, taskID); err != nil {
+			err = errors.Join(err, m.restoreConfig(cfg))
 			return m.StatusSnapshot(ctx), err
 		}
 	}
@@ -343,4 +359,21 @@ func (m *Manager) recordLastError(msg string) {
 	m.lastError = msg
 	m.mu.Unlock()
 	m.emitUpdated()
+}
+
+func (m *Manager) validateStart(cfg Config) error {
+	if len(cfg.WhitelistAccountIDs) == 0 {
+		return errors.New("请先在「白名单号池」勾选至少 1 个健康的 Codex OAuth 账号")
+	}
+	m.mu.Lock()
+	eng := m.inspectEngineLocked(cfg)
+	m.mu.Unlock()
+	if !eng.Installed {
+		return errors.New("尚未安装 CLIProxyAPI 引擎，请先在「网关与引擎」一键下载或指定本地路径")
+	}
+	if m.deps.ResolveBoundOAuth != nil && strings.TrimSpace(cfg.BoundOAuthAccountID) == "" {
+		return errors.New("请先为反代网关绑定 1 个健康的 Codex OAuth 账号后再启动")
+	}
+
+	return nil
 }

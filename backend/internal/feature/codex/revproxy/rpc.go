@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -11,15 +12,20 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
 // StatusSnapshot 聚合实时进程态、白名单号池、5h/7d 聚合配额、调用统计与模型明细。
 func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 	nowMs := time.Now().UnixMilli()
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
-	logs := m.store.log.List()
-	stats, accAggs, modelStats := computeStatsAndBreakdowns(logs, nowMs)
-
+	report, err := m.store.log.Report(meter.Filter{}, true)
+	stats, accAggs, modelStats := breakdown(report)
+	var meterErr string
+	if err != nil {
+		meterErr = err.Error()
+	}
 	var accs []spi.StoredAccount
 	if m.deps.Svc.Store != nil {
 		accs, _ = m.deps.Svc.Store.ListAccounts(ctx)
@@ -33,11 +39,12 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 		pid = m.proc.PID()
 	}
 	lastErr := m.lastError
-	eng := m.inspectEngineLocked(cfg)
-	mgmtCopy := make(map[string]mgmtAuthRuntime, len(m.mgmtRuntime))
-	for k, v := range m.mgmtRuntime {
-		mgmtCopy[k] = v
+	if meterErr == "" {
+		meterErr = m.meterError
 	}
+	obs := m.obs
+	eng := m.inspectEngineLocked(cfg)
+	mgmtCopy := m.runtimeHealthLocked(running)
 	procLogs := make([]string, len(m.procLogs))
 	copy(procLogs, m.procLogs)
 	m.mu.Unlock()
@@ -59,7 +66,7 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 	plainKey := openWithHost(m.deps.Svc.Host, cfg.APIKeySealed)
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d/v1", cfg.Port)
 	return StatusSnapshot{
-		Running:     running,
+		Running: running, MeterError: meterErr, Active: obs.Active(),
 		ActiveMode:  cfg.ActiveMode,
 		StartedAtMs: startedAt,
 		UptimeSec:   uptime,
@@ -68,6 +75,7 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 		PID:         pid,
 		LastError:   lastErr,
 		Config: PublicConfig{
+			Clients: publicClients(cfg), Options: cfg.Options, Advanced: supportsAdvanced(eng), Independent: cfg.Independent,
 			Port:                cfg.Port,
 			RoutingStrategy:     cfg.RoutingStrategy,
 			WhitelistAccountIDs: cfg.WhitelistAccountIDs,
@@ -87,6 +95,14 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 		RecentProcessLogs: procLogs,
 		UpdatedAtMs:       nowMs,
 	}
+}
+
+// 停机时按本地账号状态展示；运行中须等引擎确认入池账号的状态。
+func (m *Manager) runtimeHealthLocked(running bool) map[string]mgmtAuthRuntime {
+	if !running {
+		return nil
+	}
+	return maps.Clone(m.mgmtRuntime)
 }
 
 func (m *Manager) buildSinglePoolAccountItem(
@@ -111,10 +127,16 @@ func (m *Manager) buildSinglePoolAccountItem(
 	health, detail, cooldownUntil := "healthy", "", int64(0)
 	if !eligible {
 		health, detail = "abnormal", reason
-	} else if rt, ok := mgmt[acc.ID]; ok && rt.Unavailable {
+	} else if rt, ok := mgmt[acc.ID]; inPool && mgmt != nil && (!ok || rt.Unknown) {
+		health, detail = "unknown", "等待引擎确认"
+	} else if ok && rt.Unavailable {
 		health = "cooldown"
 		detail = spi.NonEmptyOr(rt.StatusDetail, "限流冷却中")
 		cooldownUntil = rt.CooldownUntil
+		if cooldownUntil == 0 && !rt.Cooling {
+			health = "abnormal"
+			detail = spi.NonEmptyOr(rt.StatusDetail, "引擎暂不可用")
+		}
 	}
 
 	item := PoolAccountItem{
@@ -168,19 +190,28 @@ func (m *Manager) buildPoolAccountsAndQuota(
 			continue
 		}
 		pq.TotalCount++
+		countable := item.Health == "healthy" || item.Health == "cooldown"
+		if countable && item.HasHourly {
+			sumH += item.HourlyPct
+			cntH++
+		}
+		if countable && item.HasWeekly {
+			sumW += item.WeeklyPct
+			cntW++
+		}
 		switch item.Health {
 		case "healthy":
 			pq.HealthyCount++
 			if item.HasHourly {
-				sumH += item.HourlyPct
-				cntH++
+				pq.HourlyAvailable += item.HourlyPct
 			}
 			if item.HasWeekly {
-				sumW += item.WeeklyPct
-				cntW++
+				pq.WeeklyAvailable += item.WeeklyPct
 			}
 		case "cooldown":
 			pq.CooldownCount++
+		case "unknown":
+			pq.UnknownCount++
 		default:
 			pq.AbnormalCount++
 		}
@@ -196,10 +227,12 @@ func (m *Manager) buildPoolAccountsAndQuota(
 		return items[i].HourlyPct > items[j].HourlyPct
 	})
 	if cntH > 0 {
-		pq.HasHourly, pq.HourlyAvgPct = true, sumH/cntH
+		pq.HourlySamples = cntH
+		pq.HasHourly, pq.HourlyTotalPct = true, sumH
 	}
 	if cntW > 0 {
-		pq.HasWeekly, pq.WeeklyAvgPct = true, sumW/cntW
+		pq.WeeklySamples = cntW
+		pq.HasWeekly, pq.WeeklyTotalPct = true, sumW
 	}
 	return items, pq
 }
@@ -216,10 +249,7 @@ func (m *Manager) ProjectActivePoolSummary(accs []spi.StoredAccount, nowMs int64
 	}
 	m.mu.Lock()
 	running := m.obs != nil && m.proc != nil && m.proc.IsRunning()
-	mgmtCopy := make(map[string]mgmtAuthRuntime, len(m.mgmtRuntime))
-	for k, v := range m.mgmtRuntime {
-		mgmtCopy[k] = v
-	}
+	mgmtCopy := m.runtimeHealthLocked(running)
 	m.mu.Unlock()
 
 	_, pq := m.buildPoolAccountsAndQuota(accs, whitelist, nil, mgmtCopy, nowMs)
@@ -233,14 +263,14 @@ func (m *Manager) ProjectActivePoolSummary(accs []spi.StoredAccount, nowMs int64
 	primary := "--"
 	secondary := ""
 	if pq.HasHourly {
-		v := pq.HourlyAvgPct
+		v := pq.HourlyTotalPct / max(1, pq.HourlySamples)
 		remPct = &v
-		primary = fmt.Sprintf("5h %d%%", v)
-		chips = append(chips, spi.QuotaChip{Key: "5h", Label: "5h", Percentage: v, ValueText: fmt.Sprintf("%d%%", v)})
+		primary = fmt.Sprintf("5h %d%%", pq.HourlyTotalPct)
+		chips = append(chips, spi.QuotaChip{Key: "5h", Label: "5h", Percentage: v, ValueText: fmt.Sprintf("%d%%", pq.HourlyTotalPct)})
 	}
 	if pq.HasWeekly {
-		secondary = fmt.Sprintf("7d %d%%", pq.WeeklyAvgPct)
-		chips = append(chips, spi.QuotaChip{Key: "7d", Label: "7d", Percentage: pq.WeeklyAvgPct, ValueText: fmt.Sprintf("%d%%", pq.WeeklyAvgPct)})
+		secondary = fmt.Sprintf("7d %d%%", pq.WeeklyTotalPct)
+		chips = append(chips, spi.QuotaChip{Key: "7d", Label: "7d", Percentage: pq.WeeklyTotalPct / max(1, pq.WeeklySamples), ValueText: fmt.Sprintf("%d%%", pq.WeeklyTotalPct)})
 	}
 	return spi.AccountProjection{
 		ID:              VirtualActiveID,
@@ -255,52 +285,6 @@ func (m *Manager) ProjectActivePoolSummary(accs []spi.StoredAccount, nowMs int64
 		QuotaChips:      chips,
 		CanRefresh:      false,
 	}, true
-}
-
-// QueryLogs 按状态、模型、账号与关键词筛选并返回倒序分页日志。
-func (m *Manager) QueryLogs(outcome, model, accountID, search string, offset, limit int) LogsPageResult {
-	all := m.store.log.List()
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	if offset < 0 {
-		offset = 0
-	}
-	outFilter := strings.ToLower(strings.TrimSpace(outcome))
-	modFilter := strings.ToLower(strings.TrimSpace(model))
-	accFilter := strings.TrimSpace(accountID)
-	q := strings.ToLower(strings.TrimSpace(search))
-
-	matched := make([]RequestLogRecord, 0, len(all))
-	for i := len(all) - 1; i >= 0; i-- {
-		rec := all[i]
-		if outFilter != "" && outFilter != "all" && strings.ToLower(rec.Outcome) != outFilter {
-			continue
-		}
-		if modFilter != "" && modFilter != "all" && strings.ToLower(rec.Model) != modFilter {
-			continue
-		}
-		if accFilter != "" && accFilter != "all" && rec.AccountID != accFilter {
-			continue
-		}
-		if q != "" && !strings.Contains(strings.ToLower(rec.Model+" "+rec.AccountLabel+" "+rec.Path+" "+rec.ErrorMessage), q) {
-			continue
-		}
-		matched = append(matched, rec)
-	}
-	total := len(matched)
-	if offset >= total {
-		return LogsPageResult{Items: []RequestLogRecord{}, Total: total, HasMore: false}
-	}
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	return LogsPageResult{
-		Items:   matched[offset:end],
-		Total:   total,
-		HasMore: end < total,
-	}
 }
 
 func (m *Manager) buildBoundOAuthInfo(boundID string, accs []spi.StoredAccount, whitelist map[string]bool) *BoundOAuthInfo {
@@ -341,40 +325,64 @@ func (m *Manager) buildBoundOAuthInfo(boundID string, accs []spi.StoredAccount, 
 }
 
 func RPCSchemas() []contract.RPCSchemaEntry {
-	const pubCfgTS = "{ port: number; routingStrategy: string; whitelistAccountIds: string[]; boundOAuthAccountId?: string; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }"
+	const logTS = "{ id: string; timestampMs: number; method: string; path: string; model: string; accountId?: string; accountLabel?: string; statusCode: number; outcome: string; latencyMs: number; inputTokens: number; outputTokens: number; cachedTokens: number; totalTokens: number; estimatedCostUsd: number; stream: boolean; errorMessage?: string; clientId?: string; requestModel?: string; responseModel?: string; reasoning?: string; tier?: string; reasoningTokens?: number; ttftMs?: number; savedUsd?: number }"
+
+	const optsTS = "{ affinity: boolean; minutes: number; inherit: boolean; retries: number; wait: number; sse: number; keepAlive: number; tls: number; weights: Record<string, number>; priorities: Record<string, number> }"
+	const totals = "{ n: number; errors: number; canceled: number; tokens: number; input: number; cached: number; output: number; latency: number; cost: number; saved: number; last: number; p50: number; p95: number; totalP50: number; totalP95: number }"
+	const keyed = "Record<string, " + totals + ">"
+	const pubCfgTS = "{ independent: boolean; advanced: boolean; clients: Array<{ id: string; name: string; enabled: boolean }>; options: " + optsTS + "; port: number; routingStrategy: string; whitelistAccountIds: string[]; boundOAuthAccountId?: string; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }"
 	const boundOAuthTS = "{ accountId: string; email: string; workspaceName?: string; planType?: string; status: string; statusDetail?: string; inPool: boolean }"
 	const engTS = "{ installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }"
-	const pqTS = "{ totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; hasHourly: boolean; hourlyAvgPct: number; hasWeekly: boolean; weeklyAvgPct: number }"
+	const pqTS = "{ totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; unknownCount: number; hourlySamples: number; weeklySamples: number; hourlyAvailable: number; weeklyAvailable: number; hasHourly: boolean; hourlyTotalPct: number; hasWeekly: boolean; weeklyTotalPct: number }"
 	const statsTS = "{ totalRequests: number; successRequests: number; errorRequests: number; canceledRequests: number; successRatePct: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; cacheHitRatePct: number; estimatedCostUsd: number; avgLatencyMs: number; todayRequests: number; todayTokens: number; todayCostUsd: number }"
 	const accTS = "{ accountId: string; email: string; workspaceName?: string; planType?: string; groupId?: string; whitelisted: boolean; eligible: boolean; ineligibleReason?: string; health: string; cooldownUntil?: number; statusDetail?: string; hasHourly: boolean; hourlyPct: number; hourlyResetAt?: number; hasWeekly: boolean; weeklyPct: number; weeklyResetAt?: number; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; lastRequestAt?: number }"
 	const modTS = "{ model: string; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; avgLatencyMs: number }"
-	const snapTS = "{ running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: " + pubCfgTS + "; boundOAuth?: " + boundOAuthTS + "; engine: " + engTS + "; poolQuota: " + pqTS + "; stats: " + statsTS + "; poolAccounts: Array<" + accTS + ">; modelStats: Array<" + modTS + ">; recentProcessLogs: string[]; updatedAtMs: number }"
-	const logTS = "{ id: string; timestampMs: number; method: string; path: string; model: string; accountId?: string; accountLabel?: string; statusCode: number; outcome: string; latencyMs: number; inputTokens: number; outputTokens: number; cachedTokens: number; totalTokens: number; estimatedCostUsd: number; stream: boolean; errorMessage?: string }"
-
+	const snapTS = "{ active: Array<" + logTS + ">; meterError?: string; running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: " + pubCfgTS + "; boundOAuth?: " + boundOAuthTS + "; engine: " + engTS + "; poolQuota: " + pqTS + "; stats: " + statsTS + "; poolAccounts: Array<" + accTS + ">; modelStats: Array<" + modTS + ">; recentProcessLogs: string[]; updatedAtMs: number }"
 	return []contract.RPCSchemaEntry{
+		{Method: "codex.revproxyStartService", ReqTS: "Record<string, never>", RespTS: snapTS},
+		{Method: "codex.revproxyCheck", ReqTS: "{ model?: string }", RespTS: "{ models: string[]; latency: number }"},
+		{Method: "codex.revproxyClient", ReqTS: "{ action: string; id?: string; name?: string; enabled?: boolean }", RespTS: snapTS},
+		{Method: "codex.revproxyReport", ReqTS: "{ from: number; to?: number; accountId?: string; clientId?: string; model?: string }", RespTS: "{ total: " + totals + "; today: " + totals + "; series: " + keyed + "; clients: " + keyed + "; accounts: " + keyed + "; models: " + keyed + "; outcomes: " + keyed + "; since: number; bytes: number; step: number }"},
 		{Method: "codex.revproxyStatus", ReqTS: "Record<string, never>", RespTS: snapTS},
-		{Method: "codex.revproxyLogs", ReqTS: "{ outcome?: string; model?: string; accountId?: string; search?: string; offset?: number; limit?: number }", RespTS: "{ items: Array<" + logTS + ">; total: number; hasMore: boolean }"},
+		{Method: "codex.revproxyLogs", ReqTS: "{ outcome?: string; model?: string; accountId?: string; search?: string; before?: number; beforeId?: string; clientId?: string; from?: number; to?: number; minLatency?: number; missOnly?: boolean; limit?: number }", RespTS: "{ items: Array<" + logTS + ">; total: number; hasMore: boolean }"},
 		{Method: "codex.revproxyClearLogs", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean }"},
-		{Method: "codex.revproxyUpdateConfig", ReqTS: "{ port?: number; routingStrategy?: string; boundOAuthAccountId?: string; autoRestartCodex?: boolean; syncWsl?: boolean; customBinaryPath?: string; regenerateApiKey?: boolean }", RespTS: snapTS},
+		{Method: "codex.revproxyUpdateConfig", ReqTS: "{ options?: " + optsTS + "; force?: boolean; port?: number; routingStrategy?: string; boundOAuthAccountId?: string; autoRestartCodex?: boolean; syncWsl?: boolean; customBinaryPath?: string; regenerateApiKey?: boolean }", RespTS: snapTS},
 		{Method: "codex.revproxyBindOAuth", ReqTS: "{ accountId: string; taskId?: string }", RespTS: snapTS},
 		{Method: "codex.revproxyUpdateWhitelist", ReqTS: "{ accountIds: string[] }", RespTS: snapTS},
 		{Method: "codex.revproxySwitchAndStart", ReqTS: "{ launchCodex?: boolean; taskId?: string }", RespTS: snapTS},
-		{Method: "codex.revproxyStop", ReqTS: "{ restoreCodex?: boolean; taskId?: string }", RespTS: snapTS},
+		{Method: "codex.revproxyStop", ReqTS: "{ all?: boolean; restoreCodex?: boolean; taskId?: string }", RespTS: snapTS},
 		{Method: "codex.revproxyOpenCodex", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean }"},
 		{Method: "codex.revproxyCheckEngine", ReqTS: "Record<string, never>", RespTS: engTS},
 		{Method: "codex.revproxyDownloadEngine", ReqTS: "Record<string, never>", RespTS: engTS},
 		{Method: "codex.revproxyUninstallEngine", ReqTS: "Record<string, never>", RespTS: engTS},
-		{Method: "codex.revproxyRevealKey", ReqTS: "Record<string, never>", RespTS: "{ apiKey: string; baseUrl: string }"},
+		{Method: "codex.revproxyRevealKey", ReqTS: "{ id?: string }", RespTS: "{ apiKey: string; baseUrl: string }"},
 	}
 }
 
 func MergeTraceDefaults(dst map[string]string) map[string]string {
+	dst["codex.revproxy_pool_search"] = ""
+	dst["codex.revproxy_pool_filter"] = "all"
+	dst["codex.revproxy_pool_group"] = ""
+	dst["codex.revproxy_filters"] = "{}"
+	dst["codex.revproxy_range"] = "1h"
+	dst["codex.revproxy_metric"] = "n"
+	dst["codex.revproxy_access_tab"] = "clients"
+	dst["codex.revproxy_advanced"] = "false"
+	dst["codex.revproxy_columns"] = "default"
 	dst[TraceModalTabKey] = "overview"
 	dst[TraceCardHiddenKey] = "false"
 	return dst
 }
 
 func (m *Manager) RegisterRPC(reg contract.RPCRegistrar) {
+	contract.HandleNoParams(reg, "codex.revproxyStartService", m.startService)
+	contract.Handle(reg, "codex.revproxyClient", m.updateClient)
+	contract.Handle(reg, "codex.revproxyCheck", func(ctx context.Context, p gateway.Probe) (gateway.Result, error) {
+		if !m.IsRunning() {
+			return gateway.Result{}, fmt.Errorf("服务尚未运行")
+		}
+		return gateway.Check(ctx, m.store.GetConfig(m.deps.Svc.Host).Port, m.PlainAPIKey(), p.Model)
+	})
 	m.registerCoreRPC(reg)
 	m.registerEngineAndLogRPC(reg)
 }
@@ -418,6 +426,7 @@ func (m *Manager) registerCoreRPC(reg contract.RPCRegistrar) {
 	})
 	reg.Register("codex.revproxyStop", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		in, _ := contract.DecodeParams[struct {
+			All          bool   `json:"all"`
 			RestoreCodex *bool  `json:"restoreCodex"`
 			TaskID       string `json:"taskId"`
 		}](raw)
@@ -425,7 +434,7 @@ func (m *Manager) registerCoreRPC(reg contract.RPCRegistrar) {
 		if in.RestoreCodex != nil {
 			restore = *in.RestoreCodex
 		}
-		return m.StopWithTask(ctx, restore, in.TaskID)
+		return m.StopWithTask(ctx, restore, in.TaskID, in.All)
 	})
 	reg.Register("codex.revproxyOpenCodex", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		if err := m.OpenCodex(ctx); err != nil {
@@ -436,16 +445,9 @@ func (m *Manager) registerCoreRPC(reg contract.RPCRegistrar) {
 }
 
 func (m *Manager) registerEngineAndLogRPC(reg contract.RPCRegistrar) {
-	reg.Register("codex.revproxyLogs", func(_ context.Context, raw json.RawMessage) (any, error) {
-		in, _ := contract.DecodeParams[struct {
-			Outcome   string `json:"outcome"`
-			Model     string `json:"model"`
-			AccountID string `json:"accountId"`
-			Search    string `json:"search"`
-			Offset    int    `json:"offset"`
-			Limit     int    `json:"limit"`
-		}](raw)
-		return m.QueryLogs(in.Outcome, in.Model, in.AccountID, in.Search, in.Offset, in.Limit), nil
+	contract.Handle(reg, "codex.revproxyLogs", func(_ context.Context, f meter.Filter) (meter.Page, error) { return m.store.log.Query(f) })
+	contract.Handle(reg, "codex.revproxyReport", func(_ context.Context, f meter.Filter) (meter.Report, error) {
+		return m.store.log.Report(meter.Filter{From: f.From, To: f.To, AccountID: f.AccountID, ClientID: f.ClientID, Model: f.Model}, false)
 	})
 	reg.Register("codex.revproxyClearLogs", func(_ context.Context, _ json.RawMessage) (any, error) {
 		if err := m.store.log.Clear(); err != nil {
@@ -463,9 +465,20 @@ func (m *Manager) registerEngineAndLogRPC(reg contract.RPCRegistrar) {
 	reg.Register("codex.revproxyUninstallEngine", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		return m.UninstallEngine(ctx)
 	})
-	reg.Register("codex.revproxyRevealKey", func(_ context.Context, _ json.RawMessage) (any, error) {
+	reg.Register("codex.revproxyRevealKey", func(_ context.Context, raw json.RawMessage) (any, error) {
+		in, err := contract.DecodeParams[struct{ ID string }](raw)
+		if err != nil {
+			return nil, err
+		}
+		key := m.PlainAPIKey()
+		if in.ID != "" && in.ID != "default" {
+			key = m.clientKeys(m.store.GetConfig(m.deps.Svc.Host))[in.ID]
+			if key == "" {
+				return nil, fmt.Errorf("客户端未启用")
+			}
+		}
 		return map[string]any{
-			"apiKey":  m.PlainAPIKey(),
+			"apiKey":  key,
 			"baseUrl": m.BaseURL(),
 		}, nil
 	})

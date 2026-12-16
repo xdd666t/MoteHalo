@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
@@ -31,15 +33,15 @@ func newStore(dataDir string) *revproxyStore {
 	}
 	return &revproxyStore{
 		rootDir: root,
-		log:     meter.NewLog(root, MaxLogRecords),
+		log:     meter.NewLog(root),
 		cfg:     defaultConfig(),
 	}
 }
 
 func defaultConfig() Config {
 	return Config{
-		Port:                DefaultPort,
-		RoutingStrategy:     StrategyFillFirst,
+		Port:            DefaultPort,
+		RoutingStrategy: StrategyRoundRobin, Options: gateway.Options{Affinity: true, Minutes: 60, Inherit: true, Retries: 3, Wait: 20, Weights: map[string]int{}, Priorities: map[string]int{}},
 		WhitelistAccountIDs: []string{},
 		AutoRestartCodex:    true,
 		SyncWSL:             false,
@@ -52,10 +54,15 @@ func normalizeConfig(c Config) Config {
 		c.Port = DefaultPort
 	}
 	switch strings.ToLower(strings.TrimSpace(c.RoutingStrategy)) {
+	case "weighted-round-robin":
+		c.RoutingStrategy = "weighted-round-robin"
 	case StrategyRoundRobin:
 		c.RoutingStrategy = StrategyRoundRobin
 	default:
 		c.RoutingStrategy = StrategyFillFirst
+	}
+	if c.Options.Minutes == 0 {
+		c.Options = gateway.Defaults()
 	}
 	seen := make(map[string]bool, len(c.WhitelistAccountIDs))
 	cleanIDs := make([]string, 0, len(c.WhitelistAccountIDs))
@@ -176,6 +183,7 @@ func (s *revproxyStore) GetConfig(host spi.HostServices) Config {
 	defer s.mu.Unlock()
 	s.ensureInitLocked(host)
 	cp := s.cfg
+	cp.Clients = slices.Clone(s.cfg.Clients)
 	cp.WhitelistAccountIDs = cloneStringSlice(s.cfg.WhitelistAccountIDs)
 	return cp
 }
@@ -185,14 +193,17 @@ func (s *revproxyStore) MutateConfig(host spi.HostServices, fn func(*Config) err
 	defer s.mu.Unlock()
 	s.ensureInitLocked(host)
 	next := s.cfg
+	next.Clients = slices.Clone(s.cfg.Clients)
 	next.WhitelistAccountIDs = cloneStringSlice(s.cfg.WhitelistAccountIDs)
 	if err := fn(&next); err != nil {
 		return s.cfg, err
 	}
 	next = normalizeConfig(next)
+	prev := s.cfg
 	s.cfg = next
 	s.ensureSecretsLocked(host)
 	if err := s.saveConfigLocked(); err != nil {
+		s.cfg = prev
 		return s.cfg, err
 	}
 	out := s.cfg
@@ -211,107 +222,19 @@ type accountAgg struct {
 	lastRequestAt int64
 }
 
-type modelAggEntry struct {
-	item       ModelStatItem
-	latencySum int64
-}
-
-func accumulateLogBreakdown(rec RequestLogRecord, accMap map[string]*accountAgg, modMap map[string]*modelAggEntry) {
-	isErr := rec.Outcome != "ok" && rec.Outcome != "canceled"
-	if rec.AccountID != "" {
-		ag := accMap[rec.AccountID]
-		if ag == nil {
-			ag = &accountAgg{}
-			accMap[rec.AccountID] = ag
-		}
-		ag.requests++
-		if isErr {
-			ag.errors++
-		}
-		ag.inputTokens += rec.InputTokens
-		ag.outputTokens += rec.OutputTokens
-		ag.cachedTokens += rec.CachedTokens
-		ag.totalTokens += rec.TotalTokens
-		ag.costUSD += rec.EstimatedCostUSD
-		if rec.TimestampMs > ag.lastRequestAt {
-			ag.lastRequestAt = rec.TimestampMs
-		}
+func breakdown(r meter.Report) (UsageSummary, map[string]*accountAgg, []ModelStatItem) {
+	t := r.Total
+	sum := UsageSummary{TotalRequests: t.N, SuccessRequests: t.N - t.Canceled - t.Errors, ErrorRequests: t.Errors, CanceledRequests: t.Canceled, TotalTokens: t.Tokens, InputTokens: t.Input, OutputTokens: t.Output, CachedTokens: t.Cached, EstimatedCostUSD: t.Cost, AvgLatencyMs: t.Latency / max(1, t.N), TodayRequests: r.Today.N, TodayTokens: r.Today.Tokens, TodayCostUSD: r.Today.Cost}
+	sum.SuccessRatePct = 100 * float64(sum.SuccessRequests) / float64(max(1, t.N-t.Canceled))
+	sum.CacheHitRatePct = 100 * float64(t.Cached) / float64(max(1, t.Input))
+	acc := map[string]*accountAgg{}
+	for id, v := range r.Accounts {
+		acc[id] = &accountAgg{v.N, v.Errors, v.Tokens, v.Input, v.Output, v.Cached, v.Cost, v.Last}
 	}
-	modelKey := spi.NonEmptyOr(strings.TrimSpace(rec.Model), "unknown")
-	ma := modMap[modelKey]
-	if ma == nil {
-		ma = &modelAggEntry{item: ModelStatItem{Model: modelKey}}
-		modMap[modelKey] = ma
+	models := []ModelStatItem{}
+	for id, v := range r.Models {
+		models = append(models, ModelStatItem{Model: id, Requests: v.N, Errors: v.Errors, TotalTokens: v.Tokens, InputTokens: v.Input, OutputTokens: v.Output, CachedTokens: v.Cached, EstimatedCostUSD: v.Cost, AvgLatencyMs: v.Latency / max(1, v.N)})
 	}
-	ma.item.Requests++
-	if isErr {
-		ma.item.Errors++
-	}
-	ma.item.InputTokens += rec.InputTokens
-	ma.item.OutputTokens += rec.OutputTokens
-	ma.item.CachedTokens += rec.CachedTokens
-	ma.item.TotalTokens += rec.TotalTokens
-	ma.item.EstimatedCostUSD += rec.EstimatedCostUSD
-	ma.latencySum += rec.LatencyMs
-}
-
-func computeStatsAndBreakdowns(logs []RequestLogRecord, nowMs int64) (UsageSummary, map[string]*accountAgg, []ModelStatItem) {
-	var sum UsageSummary
-	accMap := make(map[string]*accountAgg)
-	modMap := make(map[string]*modelAggEntry)
-
-	now := time.UnixMilli(nowMs)
-	todayStartMs := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UnixMilli()
-	var totalLatency int64
-
-	for _, rec := range logs {
-		sum.TotalRequests++
-		totalLatency += rec.LatencyMs
-		sum.InputTokens += rec.InputTokens
-		sum.OutputTokens += rec.OutputTokens
-		sum.CachedTokens += rec.CachedTokens
-		sum.TotalTokens += rec.TotalTokens
-		sum.EstimatedCostUSD += rec.EstimatedCostUSD
-		switch rec.Outcome {
-		case "ok":
-			sum.SuccessRequests++
-		case "canceled":
-			sum.CanceledRequests++
-		default:
-			sum.ErrorRequests++
-		}
-		if rec.TimestampMs >= todayStartMs {
-			sum.TodayRequests++
-			sum.TodayTokens += rec.TotalTokens
-			sum.TodayCostUSD += rec.EstimatedCostUSD
-		}
-		accumulateLogBreakdown(rec, accMap, modMap)
-	}
-
-	if sum.TotalRequests > 0 {
-		sum.AvgLatencyMs = totalLatency / sum.TotalRequests
-		if effective := sum.TotalRequests - sum.CanceledRequests; effective > 0 {
-			sum.SuccessRatePct = float64(sum.SuccessRequests) * 100 / float64(effective)
-		} else {
-			sum.SuccessRatePct = 100
-		}
-	}
-	if sum.InputTokens > 0 {
-		sum.CacheHitRatePct = min(100, float64(sum.CachedTokens)*100/float64(sum.InputTokens))
-	}
-
-	models := make([]ModelStatItem, 0, len(modMap))
-	for _, ma := range modMap {
-		if ma.item.Requests > 0 {
-			ma.item.AvgLatencyMs = ma.latencySum / ma.item.Requests
-		}
-		models = append(models, ma.item)
-	}
-	sort.Slice(models, func(i, j int) bool {
-		if models[i].TotalTokens != models[j].TotalTokens {
-			return models[i].TotalTokens > models[j].TotalTokens
-		}
-		return models[i].Requests > models[j].Requests
-	})
-	return sum, accMap, models
+	sort.Slice(models, func(i, j int) bool { return models[i].TotalTokens > models[j].TotalTokens })
+	return sum, acc, models
 }

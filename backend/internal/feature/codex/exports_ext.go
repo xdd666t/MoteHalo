@@ -3,6 +3,7 @@ package codex
 import (
 	"encoding/json"
 	"fmt"
+	"mote/backend/internal/feature/codex/revproxy"
 	"runtime"
 	"strings"
 	"time"
@@ -108,8 +109,8 @@ func (p *Plugin) claimOAuthImport(raw map[string]any, authMode string, isCodexHi
 	}
 	pl := Payload{
 		AuthMode: "oauth", UserID: userID,
-		PlanType:                spi.NonEmptyOr(hostenv.FirstString(raw, "plan_type", "planType"), ident.PlanType),
-		AccountID:               accID, OrganizationID: orgID,
+		PlanType:  spi.NonEmptyOr(hostenv.FirstString(raw, "plan_type", "planType"), ident.PlanType),
+		AccountID: accID, OrganizationID: orgID,
 		AccountName:             hostenv.FirstString(raw, "account_name", "accountName"),
 		AccountStructure:        hostenv.FirstString(raw, "account_structure", "accountStructure"),
 		SubscriptionActiveUntil: spi.NonEmptyOr(hostenv.FirstString(raw, "subscription_active_until", "subscriptionActiveUntil"), ident.SubscriptionActiveUntil),
@@ -129,7 +130,7 @@ func (p *Plugin) claimOAuthImport(raw map[string]any, authMode string, isCodexHi
 	return spi.UpsertAccountCmd{
 		ID: spi.StableID("codex", email+"|"+accID+"|"+orgID), Platform: PlatformID, Identity: email,
 		DisplayName: hostenv.FirstString(raw, "account_name", "displayName", "name"),
-		Tags: tags, Notes: notes,
+		Tags:        tags, Notes: notes,
 		CredentialsSealed: hostenv.SealJSONMap(p.svc.Host, creds),
 		Payload:           hostenv.MustMarshalJSON(pl), Quota: quotaRaw, ImportRefKeys: refs,
 	}, true, nil
@@ -139,7 +140,10 @@ func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessa
 	return proto.BuildCockpitExportItem(acc, rawCreds), true
 }
 
-func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active spi.StoredAccount, _ spi.AccountProjection, nowMs int64) contract.TaskbarAIPlatformQuota {
+func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active spi.StoredAccount, projection spi.AccountProjection, nowMs int64) contract.TaskbarAIPlatformQuota {
+	if projection.ID == revproxy.VirtualActiveID {
+		return base
+	}
 	pl := proto.DecodePayload(active)
 	q := proto.DecodeQuota(active)
 	item := base

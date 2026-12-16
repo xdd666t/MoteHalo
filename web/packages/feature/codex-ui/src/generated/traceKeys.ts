@@ -8,8 +8,17 @@ export const CODEXTraceDefaults = {
   "codex.degrade_model": "gpt-5.6-luna",
   "codex.degrade_reasoning_effort": "medium",
   "codex.degrade_refresh_after": "false",
+  "codex.revproxy_access_tab": "clients",
+  "codex.revproxy_advanced": "false",
   "codex.revproxy_card_hidden": "false",
+  "codex.revproxy_columns": "default",
+  "codex.revproxy_filters": "{}",
+  "codex.revproxy_metric": "n",
   "codex.revproxy_modal_tab": "overview",
+  "codex.revproxy_pool_filter": "all",
+  "codex.revproxy_pool_group": "",
+  "codex.revproxy_pool_search": "",
+  "codex.revproxy_range": "1h",
   "codex.wakeup_engine": "cli",
   "codex.wakeup_model": "gpt-5.6-luna",
   "codex.wakeup_prompt": "",
@@ -25,8 +34,17 @@ export const CODEXTraceKeys = {
   codexDegradeModel: "codex.degrade_model",
   codexDegradeReasoningEffort: "codex.degrade_reasoning_effort",
   codexDegradeRefreshAfter: "codex.degrade_refresh_after",
+  codexRevproxyAccessTab: "codex.revproxy_access_tab",
+  codexRevproxyAdvanced: "codex.revproxy_advanced",
   codexRevproxyCardHidden: "codex.revproxy_card_hidden",
+  codexRevproxyColumns: "codex.revproxy_columns",
+  codexRevproxyFilters: "codex.revproxy_filters",
+  codexRevproxyMetric: "codex.revproxy_metric",
   codexRevproxyModalTab: "codex.revproxy_modal_tab",
+  codexRevproxyPoolFilter: "codex.revproxy_pool_filter",
+  codexRevproxyPoolGroup: "codex.revproxy_pool_group",
+  codexRevproxyPoolSearch: "codex.revproxy_pool_search",
+  codexRevproxyRange: "codex.revproxy_range",
   codexWakeupEngine: "codex.wakeup_engine",
   codexWakeupModel: "codex.wakeup_model",
   codexWakeupPrompt: "codex.wakeup_prompt",
@@ -41,8 +59,17 @@ declare module "@mote/core-persistence" {
     "codex.degrade_model": string;
     "codex.degrade_reasoning_effort": string;
     "codex.degrade_refresh_after": string;
+    "codex.revproxy_access_tab": string;
+    "codex.revproxy_advanced": string;
     "codex.revproxy_card_hidden": string;
+    "codex.revproxy_columns": string;
+    "codex.revproxy_filters": string;
+    "codex.revproxy_metric": string;
     "codex.revproxy_modal_tab": string;
+    "codex.revproxy_pool_filter": string;
+    "codex.revproxy_pool_group": string;
+    "codex.revproxy_pool_search": string;
+    "codex.revproxy_range": string;
     "codex.wakeup_engine": string;
     "codex.wakeup_model": string;
     "codex.wakeup_prompt": string;

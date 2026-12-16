@@ -4,6 +4,8 @@ import {
   useTraceBool,
   useTraceString,
   type BackendClient,
+  type RpcMethodMap,
+  useRpcQuery,
 } from "@mote/app-desktop-ipc";
 import { showMoteToast } from "@mote/core-design-system";
 import { useOptionalAIStoreApi, type CustomSwitchSessionInit, type SwitchProgressStep } from "@mote/ai-sdk";
@@ -22,6 +24,8 @@ export interface UseCodexRevProxyOptions {
 }
 
 export interface RevProxyConfigPatch {
+  readonly options?: import("./types").Routing;
+  readonly force?: boolean;
   readonly port?: number;
   readonly routingStrategy?: string;
   readonly autoRestartCodex?: boolean;
@@ -30,14 +34,7 @@ export interface RevProxyConfigPatch {
   readonly regenerateApiKey?: boolean;
 }
 
-export interface RevProxyLogQuery {
-  readonly outcome?: string;
-  readonly model?: string;
-  readonly accountId?: string;
-  readonly search?: string;
-  readonly offset?: number;
-  readonly limit?: number;
-}
+export type RevProxyLogQuery = RpcMethodMap["codex.revproxyLogs"]["req"];
 
 export interface CodexRevProxyController {
   readonly snapshot: CodexRevProxySnapshot | null;
@@ -48,9 +45,10 @@ export interface CodexRevProxyController {
   readonly setModalTab: (tab: CodexRevProxyModalTab) => void;
   readonly hideCard: () => void;
   readonly showCard: () => void;
+  readonly startService: () => Promise<CodexRevProxySnapshot | null>;
   readonly refresh: () => Promise<CodexRevProxySnapshot | null>;
   readonly switchAndStart: (launchCodex: boolean) => Promise<CodexRevProxySnapshot | null>;
-  readonly stopProxy: (restoreCodex?: boolean) => Promise<CodexRevProxySnapshot | null>;
+  readonly stopProxy: (restoreCodex?: boolean, all?: boolean) => Promise<CodexRevProxySnapshot | null>;
   readonly bindOAuth: (accountId: string) => Promise<CodexRevProxySnapshot | null>;
   readonly openCodex: () => Promise<void>;
   readonly updateWhitelist: (accountIds: readonly string[]) => Promise<void>;
@@ -128,9 +126,7 @@ function createSwitchAndStartAction(
       async () => {
         const taskId = makeRevProxyTaskId("revproxy_start");
         const expectRestart = launchCodex || Boolean(snapshot?.config.autoRestartCodex ?? true);
-        const boundLabel = snapshot?.boundOAuth?.email
-          ? `Codex 反代池 · ${snapshot.boundOAuth.email}`
-          : "Codex 反代池";
+        const boundLabel = snapshot?.boundOAuth?.email ? `Codex 反代池 · ${snapshot.boundOAuth.email}` : "Codex 反代池";
         bridge.begin?.({
           taskId,
           platform: "codex",
@@ -153,9 +149,7 @@ function createSwitchAndStartAction(
           },
         });
         try {
-          const next = normalizeRevProxySnapshot(
-            await backend.call("codex.revproxySwitchAndStart", { launchCodex, taskId }),
-          );
+          const next = normalizeRevProxySnapshot(await backend.call("codex.revproxySwitchAndStart", { launchCodex, taskId }));
           setSnapshot(next);
           if (bridge.complete) {
             bridge.complete(
@@ -184,7 +178,7 @@ function createStopProxyAction(
   runAction: RunActionFn,
   bridge: SwitchSessionBridge,
 ) {
-  const stopProxy = (restoreCodex = true): Promise<CodexRevProxySnapshot | null> =>
+  const stopProxy = (restoreCodex = true, all = false): Promise<CodexRevProxySnapshot | null> =>
     runAction(
       "stop",
       async () => {
@@ -209,19 +203,28 @@ function createStopProxyAction(
               footerHint: "自动回写轮转凭据并按「原普通号 → 绑定 OAuth → 切前快照」顺序恢复",
             },
             customRetry: () => {
-              void stopProxy(restoreCodex);
+              void stopProxy(restoreCodex, all);
             },
           });
         }
         try {
-          const next = normalizeRevProxySnapshot(
-            await backend.call("codex.revproxyStop", { restoreCodex, taskId }),
-          );
+          const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyStop", { restoreCodex, taskId, all }));
           setSnapshot(next);
           if (trackDialog) {
-            bridge.complete?.("已停止反代并恢复本机 Codex 官方直连", next.lastError || undefined);
+            bridge.complete?.(
+              next.running ? "已恢复直连，其他客户端服务继续运行" : "已停止反代并恢复本机 Codex 官方直连",
+              next.lastError || undefined,
+            );
           } else {
-            showMoteToast(restoreCodex ? "已停止反代并恢复本机 Codex 官方直连" : "已停止 Codex 反代");
+            showMoteToast(
+              next.running
+                ? "已恢复直连，服务继续运行"
+                : !snapshot?.activeMode
+                  ? "服务已停止"
+                  : restoreCodex
+                    ? "已停止反代并恢复本机 Codex 官方直连"
+                    : "已停止 Codex 反代",
+            );
           }
           void Promise.all([bridge.loadPlatform?.("codex", true), bridge.loadOverview?.()]);
           return next;
@@ -271,9 +274,7 @@ function createBindOAuthAction(
           });
         }
         try {
-          const next = normalizeRevProxySnapshot(
-            await backend.call("codex.revproxyBindOAuth", { accountId, taskId }),
-          );
+          const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyBindOAuth", { accountId, taskId }));
           setSnapshot(next);
           if (hotActive) {
             bridge.complete?.("已热更新反代 OAuth 登录身份");
@@ -314,6 +315,13 @@ function buildRevProxyConfigActions(
   runAction: <T>(key: string, fn: () => Promise<T>, silentToast?: boolean) => Promise<T | null>,
 ) {
   return {
+    startService: () =>
+      runAction("service", async () => {
+        const next = await backend.call("codex.revproxyStartService", {});
+        setSnapshot(next);
+        showMoteToast("本地服务已就绪");
+        return next;
+      }),
     openCodex: async () => {
       await runAction("open", async () => {
         await backend.call("codex.revproxyOpenCodex", {});
@@ -332,9 +340,7 @@ function buildRevProxyConfigActions(
     },
     updateConfig: async (patch: RevProxyConfigPatch) => {
       await runAction("config", async () => {
-        const next = normalizeRevProxySnapshot(
-          await backend.call("codex.revproxyUpdateConfig", patch),
-        );
+        const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyUpdateConfig", patch));
         setSnapshot(next);
         showMoteToast("反代网关配置已保存");
       });
@@ -366,13 +372,18 @@ function buildRevProxyConfigActions(
       }),
     copyEndpoint: async () => {
       const url = snapshot?.baseUrl ?? "http://127.0.0.1:8317/v1";
-      await navigator.clipboard?.writeText(url).catch(() => {});
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        showMoteToast("复制失败，请检查剪贴板权限");
+        return;
+      }
       showMoteToast(`已复制反代端点：${url}`);
     },
     copyApiKey: async () => {
       try {
         const res = await backend.call("codex.revproxyRevealKey", {});
-        await navigator.clipboard?.writeText(res.apiKey).catch(() => {});
+        await navigator.clipboard.writeText(res.apiKey);
         showMoteToast("已复制本地反代 API Key");
       } catch (err) {
         showMoteToast(err instanceof Error ? err.message : "读取本地 Key 失败");
@@ -408,39 +419,47 @@ export function useCodexRevProxy(opts: UseCodexRevProxyOptions = {}): CodexRevPr
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  const refresh = useCallback(async (): Promise<CodexRevProxySnapshot | null> => {
-    try {
-      const next = await env.backend.call("codex.revproxyStatus", {});
-      if (next && typeof next === "object" && "config" in next && "engine" in next && "poolQuota" in next) {
-        const normalized = normalizeRevProxySnapshot(next);
-        setSnapshot((prev) => prev && prev.updatedAtMs > normalized.updatedAtMs ? prev : normalized);
-        return normalized;
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, [env.backend]);
-
+  const { data, refetch } = useRpcQuery(
+    "codex.revproxyStatus",
+    {},
+    { staleTime: 1000, refetchInterval: pollActive ? 15000 : false },
+  );
+  const accept = useCallback((raw?: CodexRevProxySnapshot) => {
+    if (!raw?.config || !raw.engine) return null;
+    const next = normalizeRevProxySnapshot(raw);
+    setSnapshot((prev) => (prev && prev.updatedAtMs > next.updatedAtMs ? prev : next));
+    setLoading(false);
+    return next;
+  }, []);
   useEffect(() => {
-    void refresh();
-    const unsub = env.backend.subscribe("codex.revproxy.updated", () => void refresh());
-    const unsubPlat = env.backend.subscribe("ai.platform.updated", (event) => {
-      if (event.platform === "codex") void refresh();
+    accept(data);
+  }, [data, accept]);
+  const refresh = useCallback(async () => accept((await refetch({ cancelRefetch: false })).data), [refetch, accept]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (document.hidden || timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void refresh();
+      }, 160);
+    };
+    const unsub = env.backend.subscribe("codex.revproxy.updated", schedule);
+    const activity = env.backend.subscribe("codex.revproxy.activity", (ev) => {
+      if (!document.hidden) setSnapshot((prev) => (prev ? { ...prev, active: ev.active } : prev));
     });
+    const platform = env.backend.subscribe("ai.platform.updated", (ev) => {
+      if (ev.platform === "codex") schedule();
+    });
+    document.addEventListener("visibilitychange", schedule);
     return () => {
       unsub();
-      unsubPlat();
+      activity();
+      platform();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
     };
   }, [env.backend, refresh]);
-
-  useEffect(() => {
-    if (!pollActive) return;
-    const timer = setInterval(() => void refresh(), 5000);
-    return () => clearInterval(timer);
-  }, [pollActive, refresh]);
 
   const hideCard = useCallback(() => {
     setCardHidden(true);
@@ -454,22 +473,19 @@ export function useCodexRevProxy(opts: UseCodexRevProxyOptions = {}): CodexRevPr
 
   const setModalTab = useCallback((tab: CodexRevProxyModalTab) => setRawTab(tab), [setRawTab]);
 
-  const runAction = useCallback(
-    async <T,>(key: string, fn: () => Promise<T>, silentToast = false): Promise<T | null> => {
-      setBusyAction(key);
-      try {
-        return await fn();
-      } catch (err) {
-        if (!silentToast) {
-          showMoteToast(err instanceof Error ? err.message : "操作失败");
-        }
-        return null;
-      } finally {
-        setBusyAction(null);
+  const runAction = useCallback(async <T>(key: string, fn: () => Promise<T>, silentToast = false): Promise<T | null> => {
+    setBusyAction(key);
+    try {
+      return await fn();
+    } catch (err) {
+      if (!silentToast) {
+        showMoteToast(err instanceof Error ? err.message : "操作失败");
       }
-    },
-    [],
-  );
+      return null;
+    } finally {
+      setBusyAction(null);
+    }
+  }, []);
 
   const aiStoreApi = useOptionalAIStoreApi();
   const bridge: SwitchSessionBridge = aiStoreApi

@@ -1,11 +1,10 @@
+import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { AIStoreBoundary } from "@mote/ai-workbench";
+import { normalizeModalTab } from "./types";
 import React, { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Loader2, Network, Play, Square } from "lucide-react";
 import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
-import {
-  useAIStore,
-  type PlatformMoreMenuRenderContext,
-  type PlatformPopoverLeadingContext,
-} from "@mote/ai-sdk";
+import { useAIStore, type PlatformMoreMenuRenderContext, type PlatformPopoverLeadingContext } from "@mote/ai-sdk";
 import {
   CodexOAuthBindingPicker,
   buildCodexOAuthCandidates,
@@ -24,12 +23,22 @@ import {
 } from "./revproxyEvents";
 import { useCodexRevProxy } from "./useCodexRevProxy";
 
-export const CodexRevProxyHost: React.FC = () => {
+export function ServiceWindow() {
+  return (
+    <AIStoreBoundary>
+      <CodexRevProxyHost standalone />
+    </AIStoreBoundary>
+  );
+}
+
+export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalone = false }) => {
+  const { backend } = useAppEnvironment();
   const privacyMode = useAIStore((s) => s.overview?.globalSettings?.privacyMode ?? false);
   const codexSnap = useAIStore((s) => s.platforms["codex"]);
   const loadPlatform = useAIStore((s) => s.loadPlatform);
   // @ephemeral-state: 控制台弹窗、引擎安装确认弹窗、OAuth 绑定弹窗与风险确认弹窗的当前开合状态
-  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(standalone);
+  const [serviceOnly, setServiceOnly] = useState(false);
   const [installPending, setInstallPending] = useState<{ readonly launchCodex: boolean } | null>(null);
   const [oauthBindPending, setOauthBindPending] = useState<
     { readonly mode: "manage" } | { readonly mode: "start_guard"; readonly launchCodex: boolean } | null
@@ -37,6 +46,28 @@ export const CodexRevProxyHost: React.FC = () => {
   const [riskPending, setRiskPending] = useState<{ readonly launchCodex: boolean } | null>(null);
 
   const controller = useCodexRevProxy({ pollActive: consoleOpen || Boolean(installPending) });
+  const { setModalTab } = controller;
+  const openWindow = async (tab?: string) => {
+    if (!standalone) {
+      try {
+        const r = await backend.call("host.serviceWindow", { action: "open", tab });
+        if (r?.standalone) return;
+      } catch {
+        showMoteToast("独立窗口不可用，已在当前页面打开");
+      }
+    }
+    if (tab) setModalTab(normalizeModalTab(tab));
+    setConsoleOpen(true);
+  };
+  useEffect(() => {
+    if (!standalone) return;
+    document.title = "Codex 本地反代控制台 · Mote";
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab) setModalTab(normalizeModalTab(tab));
+    return backend.subscribe("host.serviceTarget", (target) => {
+      if (target.tab) setModalTab(normalizeModalTab(target.tab));
+    });
+  }, [standalone, backend, setModalTab]);
 
   useEffect(() => {
     if (oauthBindPending && !codexSnap) {
@@ -64,7 +95,8 @@ export const CodexRevProxyHost: React.FC = () => {
     [oauthCandidates, codexSnap?.client?.activeAccountId],
   );
 
-  const handleRequestStart = async (launchCodex: boolean) => {
+  const handleRequestStart = async (launchCodex: boolean, only = false) => {
+    setServiceOnly(only);
     const snap = controller.snapshot ?? (await controller.refresh());
     if (!snap) {
       showMoteToast("正在读取反代状态，请稍后再试");
@@ -75,12 +107,11 @@ export const CodexRevProxyHost: React.FC = () => {
       return;
     }
     if (snap.poolQuota.healthyCount === 0) {
-      controller.setModalTab("pool");
-      setConsoleOpen(true);
+      void openWindow("pool");
       showMoteToast("请先在「白名单号池」勾选至少 1 个健康 Codex OAuth 账号");
       return;
     }
-    if (!snap.boundOAuth || snap.boundOAuth.status !== "healthy") {
+    if (!only && (!snap.boundOAuth || snap.boundOAuth.status !== "healthy")) {
       setOauthBindPending({ mode: "start_guard", launchCodex });
       return;
     }
@@ -89,11 +120,7 @@ export const CodexRevProxyHost: React.FC = () => {
 
   useEffect(() => {
     const unsubOpen = subscribeOpenCodexRevProxyConsole((detail) => {
-      if (detail.tab) {
-        controller.setModalTab(detail.tab);
-      }
-      setConsoleOpen(true);
-      void controller.refresh();
+      void openWindow(detail.tab);
     });
     const unsubRisk = subscribeRequestCodexRevProxyStart((detail) => {
       void handleRequestStart(detail.launchCodex);
@@ -116,12 +143,11 @@ export const CodexRevProxyHost: React.FC = () => {
     const nextSnap = await controller.refresh();
     setInstallPending(null);
     if (nextSnap && nextSnap.poolQuota.healthyCount === 0) {
-      controller.setModalTab("pool");
-      setConsoleOpen(true);
+      void openWindow("pool");
       showMoteToast("引擎已安装完成，请先在「白名单号池」勾选至少 1 个健康账号后再启动");
       return;
     }
-    if (nextSnap && (!nextSnap.boundOAuth || nextSnap.boundOAuth.status !== "healthy")) {
+    if (!serviceOnly && nextSnap && (!nextSnap.boundOAuth || nextSnap.boundOAuth.status !== "healthy")) {
       setOauthBindPending({ mode: "start_guard", launchCodex: launch });
       return;
     }
@@ -130,8 +156,7 @@ export const CodexRevProxyHost: React.FC = () => {
 
   const handleManualEngineConfig = () => {
     setInstallPending(null);
-    controller.setModalTab("settings");
-    setConsoleOpen(true);
+    void openWindow("settings");
   };
 
   const handleConfirmOAuthBind = async (accountId: string) => {
@@ -156,7 +181,8 @@ export const CodexRevProxyHost: React.FC = () => {
     if (!riskPending) return;
     const launch = riskPending.launchCodex;
     setRiskPending(null);
-    await controller.switchAndStart(launch);
+    if (serviceOnly) await controller.startService();
+    else await controller.switchAndStart(launch);
   };
 
   const isStartGuard = oauthBindPending?.mode === "start_guard";
@@ -166,9 +192,11 @@ export const CodexRevProxyHost: React.FC = () => {
     <>
       <CodexRevProxyConsoleModal
         open={consoleOpen}
+        standalone={standalone}
+        onService={() => void handleRequestStart(false, true)}
         privacyMode={privacyMode}
         controller={controller}
-        onClose={() => setConsoleOpen(false)}
+        onClose={() => (standalone ? void backend.call("host.serviceWindow", { action: "close" }) : setConsoleOpen(false))}
         onRequestStart={(launch) => void handleRequestStart(launch)}
         onOpenOAuthBind={() => setOauthBindPending({ mode: "manage" })}
       />
@@ -192,9 +220,7 @@ export const CodexRevProxyHost: React.FC = () => {
         allowUnbind={!isStartGuard && !isActiveProxy}
         confirmLabel={isStartGuard ? "绑定并继续启动" : "确认绑定"}
         hotApplyNotice={
-          isActiveProxy
-            ? "当前反代正在接管本机 Codex，确认换绑后将立即热写入新的 OAuth 登录态并按设置重启客户端。"
-            : undefined
+          isActiveProxy ? "当前反代正在接管本机 Codex，确认换绑后将立即热写入新的 OAuth 登录态并按设置重启客户端。" : undefined
         }
         onCancel={() => setOauthBindPending(null)}
         onConfirm={(id) => void handleConfirmOAuthBind(id)}
@@ -202,6 +228,7 @@ export const CodexRevProxyHost: React.FC = () => {
       />
       <CodexRevProxyRiskModal
         open={Boolean(riskPending)}
+        serviceOnly={serviceOnly}
         launchCodex={riskPending?.launchCodex ?? true}
         poolHealthyCount={controller.snapshot?.poolQuota.healthyCount ?? 0}
         port={controller.snapshot?.config.port ?? 8317}
@@ -281,6 +308,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
   readonly ctx: PlatformPopoverLeadingContext;
 }> = ({ ctx }) => {
   const rev = useCodexRevProxy();
+  const { backend } = useAppEnvironment();
   // @ephemeral-state: 浮窗内开启反代的风险二次确认弹窗
   const [riskOpen, setRiskOpen] = useState(false);
 
@@ -306,12 +334,8 @@ export const CodexRevProxyPopoverEntry: React.FC<{
         data-testid="codex-popover-revproxy-entry"
         className="flex items-center justify-between gap-2 rounded-[11px] px-2.5 py-2"
         style={{
-          backgroundColor: activeMode
-            ? "color-mix(in srgb, #10A37F 10%, var(--mote-surface))"
-            : "var(--mote-surface)",
-          border: activeMode
-            ? "1px solid color-mix(in srgb, #10A37F 48%, var(--mote-border))"
-            : "1px solid var(--mote-border)",
+          backgroundColor: activeMode ? "color-mix(in srgb, #10A37F 10%, var(--mote-surface))" : "var(--mote-surface)",
+          border: activeMode ? "1px solid color-mix(in srgb, #10A37F 48%, var(--mote-border))" : "1px solid var(--mote-border)",
         }}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -331,10 +355,16 @@ export const CodexRevProxyPopoverEntry: React.FC<{
               </MoteBadge>
             </div>
             <div className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
-              5h {pq?.hasHourly ? `${pq.hourlyAvgPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyAvgPct}%` : "--"}
+              5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}
             </div>
           </div>
         </div>
+        <button
+          className="cursor-pointer text-[11px] text-accent-ink"
+          onClick={() => void backend.call("host.serviceWindow", { action: "open" })}
+        >
+          控制台
+        </button>
         {running && activeMode ? (
           <MoteButton
             size="sm"

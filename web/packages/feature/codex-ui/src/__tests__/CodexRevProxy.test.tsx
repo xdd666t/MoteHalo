@@ -6,7 +6,7 @@ import type { PlatformSnapshot } from "@mote/ai-sdk";
 import { AIStoreBoundary } from "@mote/ai-workbench";
 import { CodexAccountCard } from "../components/CodexAccountCard";
 import { CodexRevProxyCard } from "../revproxy/CodexRevProxyCard";
-import { CodexRevProxyHost, CodexRevProxyMoreMenuItem } from "../revproxy/CodexRevProxyHost";
+import { CodexRevProxyHost, CodexRevProxyPopoverEntry, CodexRevProxyMoreMenuItem } from "../revproxy/CodexRevProxyHost";
 import type { CodexRevProxySnapshot } from "../revproxy/types";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 
@@ -26,7 +26,23 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
     uptimeSec: 0,
     listenAddr: "127.0.0.1:8317",
     baseUrl: "http://127.0.0.1:8317/v1",
+    active: [],
     config: {
+      clients: [],
+      advanced: false,
+      independent: false,
+      options: {
+        affinity: false,
+        minutes: 60,
+        inherit: true,
+        retries: 3,
+        wait: 20,
+        sse: 0,
+        keepAlive: 0,
+        tls: 0,
+        weights: {},
+        priorities: {},
+      },
       port: 8317,
       routingStrategy: "fill-first",
       whitelistAccountIds: ["acc-1"],
@@ -59,10 +75,15 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
       healthyCount: 1,
       cooldownCount: 0,
       abnormalCount: 0,
+      unknownCount: 0,
       hasHourly: true,
-      hourlyAvgPct: 86,
+      hourlyTotalPct: 86,
+      hourlySamples: 1,
+      weeklySamples: 1,
+      hourlyAvailable: 86,
+      weeklyAvailable: 92,
       hasWeekly: true,
-      weeklyAvgPct: 92,
+      weeklyTotalPct: 92,
     },
     stats: {
       totalRequests: 24,
@@ -218,6 +239,29 @@ const dummySnapshot = {
 } as unknown as PlatformSnapshot<CodexPayload, CodexQuota, CodexSettings>;
 
 describe("CodexRevProxy UI", () => {
+  it("shows the combined pool quotas in the taskbar shortcut and opens the service window", async () => {
+    const snap = makeMockRevProxySnapshot({ activeMode: true, running: true });
+    const { env, callSpy } = makeEnv({
+      ...snap,
+      poolQuota: {
+        ...snap.poolQuota, totalCount: 2, cooldownCount: 1, hourlyTotalPct: 195, weeklyTotalPct: 140,
+        hourlySamples: 2, weeklySamples: 2, hourlyAvailable: 100, weeklyAvailable: 50,
+      },
+    });
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyPopoverEntry
+            ctx={{ platform: "codex", privacyMode: true, nowMs: Date.now(), onSwitched: async () => {} }}
+          />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    expect(await screen.findByText("5h 195% · 7d 140%")).toBeTruthy();
+    fireEvent.click(screen.getByText("控制台"));
+    expect(callSpy).toHaveBeenCalledWith("host.serviceWindow", { action: "open" });
+  });
+
   it("supports hiding leading card with × and restoring from three-dots menu", async () => {
     const { env, traceManager } = makeEnv(makeMockRevProxySnapshot());
     render(
@@ -276,10 +320,15 @@ describe("CodexRevProxy UI", () => {
     render(
       <AppEnvironmentProvider value={env}>
         <AIStoreBoundary>
-          <CodexRevProxyCard ctx={{
-            variant: "grid", snapshot: dummySnapshot, privacyMode: false, nowMs: Date.now(),
-            onRefreshPlatform: async () => {},
-          }} />
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
         </AIStoreBoundary>
       </AppEnvironmentProvider>,
     );
@@ -288,7 +337,7 @@ describe("CodexRevProxy UI", () => {
     expect(card.getAttribute("aria-current")).toBe("true");
     expect(card.classList.contains("mote-account-card-active")).toBe(true);
     expect(screen.queryByTestId("codex-revproxy-card-stop")).toBeNull();
-    Object.assign(snap, { stats, poolQuota: { ...snap.poolQuota, hourlyAvgPct: 81 } });
+    Object.assign(snap, { stats, poolQuota: { ...snap.poolQuota, hourlyTotalPct: 81 } });
     notifyProxy();
     await waitFor(() => expect(card.textContent).toContain("今日 12 次"));
     expect(card.textContent).toContain("80.0K");
@@ -343,10 +392,7 @@ describe("CodexRevProxy UI", () => {
     expect(confirmBtn.disabled).toBe(false);
     fireEvent.click(confirmBtn);
     await waitFor(() => {
-      expect(callSpy).toHaveBeenCalledWith(
-        "codex.revproxySwitchAndStart",
-        expect.objectContaining({ launchCodex: true }),
-      );
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxySwitchAndStart", expect.objectContaining({ launchCodex: true }));
     });
   });
 
@@ -523,6 +569,7 @@ describe("CodexRevProxy UI", () => {
     await screen.findByTestId("codex-revproxy-console-modal");
 
     fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
+    fireEvent.click(await screen.findByText("网关与引擎"));
     const settingsTab = await screen.findByTestId("codex-revproxy-tab-settings");
     expect(settingsTab.textContent).toContain("引擎尚未启动或暂无控制台输出");
 
@@ -644,12 +691,13 @@ describe("CodexRevProxy UI", () => {
     const modal = await screen.findByTestId("codex-revproxy-console-modal");
     const overview = await screen.findByTestId("codex-revproxy-tab-overview");
     expect(screen.queryByTitle("打开 Codex")).toBeNull();
-    const stop = screen.getByTitle("停止并恢复直连");
+    const stop = screen.getByTitle("恢复直连");
     expect(stop.compareDocumentPosition(screen.getByLabelText("复制反代端点")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(overview.textContent).toContain("已运行 1h 7m · PID 25964");
     expect(overview.textContent).toContain("CLIProxyAPI（MIT）本地托管");
 
     fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
+    fireEvent.click(await screen.findByText("网关与引擎"));
     await screen.findByTestId("codex-revproxy-tab-settings");
     expect(modal.textContent).not.toContain("PID 25964");
     expect(modal.textContent).not.toContain("白名单聚合与实时监控");
@@ -701,6 +749,7 @@ describe("CodexRevProxy UI", () => {
     const buildSnap = () =>
       makeMockRevProxySnapshot({
         config: {
+          ...makeMockRevProxySnapshot().config,
           port: 8317,
           routingStrategy: "fill-first",
           whitelistAccountIds: ["acc-oauth-1"],
@@ -789,10 +838,7 @@ describe("CodexRevProxy UI", () => {
     // 确认绑定 -> 自动进入风险确认弹窗 -> 确认启动 -> 展示自定义 SwitchProgressDialog 弹窗
     fireEvent.click(screen.getByTestId("codex-oauth-bind-confirm"));
     await waitFor(() => {
-      expect(callSpy).toHaveBeenCalledWith(
-        "codex.revproxyBindOAuth",
-        expect.objectContaining({ accountId: "acc-oauth-1" }),
-      );
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyBindOAuth", expect.objectContaining({ accountId: "acc-oauth-1" }));
     });
 
     const riskModal = await screen.findByTestId("codex-revproxy-risk-modal");
@@ -803,10 +849,7 @@ describe("CodexRevProxy UI", () => {
     const progressDialog = await screen.findByTestId("aihub-switch-progress-dialog");
     expect(progressDialog.textContent).toContain("Codex 反代池");
     await waitFor(() => {
-      expect(callSpy).toHaveBeenCalledWith(
-        "codex.revproxySwitchAndStart",
-        expect.objectContaining({ launchCodex: true }),
-      );
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxySwitchAndStart", expect.objectContaining({ launchCodex: true }));
     });
   });
 

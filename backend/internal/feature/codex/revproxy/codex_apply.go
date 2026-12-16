@@ -56,9 +56,13 @@ func WriteCodexProxyFiles(
 		wslAuth := filepath.Join(wslDir, "auth.json")
 		wslCfg := filepath.Join(wslDir, "config.toml")
 		if enc, mErr := json.MarshalIndent(proto.MergeAuthJSON(wslAuth, nextPayload), "", "  "); mErr == nil {
-			_ = persistence.AtomicWriteFile(wslAuth, append(enc, '\n'), 0o600)
+			if err := persistence.AtomicWriteFile(wslAuth, append(enc, '\n'), 0o600); err != nil {
+				return err
+			}
 		}
-		_, _ = proto.SyncConfigTOMLForSwitchWithBearer(wslCfg, proxyPL, ProviderName, bearerToken)
+		if _, err = proto.SyncConfigTOMLForSwitchWithBearer(wslCfg, proxyPL, ProviderName, bearerToken); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -153,6 +157,10 @@ func ApplyProxySwitchOrchestration(
 	}
 	if err := WriteCodexProxyFiles(host, codexHome, wslDir, req.BaseURL, req.APIKey, req.BoundOAuthPayload, req.BoundOAuthCreds, req.SyncWSL); err != nil {
 		return res, err
+	}
+	actual, _ := proto.ParseConfigTOML(filepath.Join(codexHome, "config.toml"))
+	if strings.TrimRight(actual, "/") != strings.TrimRight(req.BaseURL, "/") {
+		return res, fmt.Errorf("写入后网关地址核验失败")
 	}
 	if req.AutoRestart && restartClient != nil {
 		res.RestartWarn = restartClient(ctx)

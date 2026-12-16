@@ -11,39 +11,47 @@ import (
 	"time"
 )
 
-// 只读取计量字段。引擎返回的密钥、请求头、响应头和失败正文一律不进入流水。
+// 客户端标识仅在内存匹配。引擎返回的密钥、请求头、响应头和失败正文一律不进入流水。
 type Usage struct {
-	Timestamp time.Time `json:"timestamp"`
-	Latency   int64     `json:"latency_ms"`
-	Model     string    `json:"model"`
-	Endpoint  string    `json:"endpoint"`
-	AuthID    string    `json:"auth_id"`
-	AuthIndex string    `json:"auth_index"`
-	Source    string    `json:"source"`
-	Trace     string    `json:"trace_id"`
-	Request   string    `json:"request_id"`
-	Execution string    `json:"execution_id"`
-	Stream    bool      `json:"stream"`
-	Failed    bool      `json:"failed"`
-	Fail      struct {
+	Timestamp     time.Time `json:"timestamp"`
+	TTFT          int64     `json:"ttft_ms"`
+	ResponseModel string    `json:"response_model"`
+	Alias         string    `json:"alias"`
+	Reasoning     string    `json:"reasoning_effort"`
+	Tier          string    `json:"effective_service_tier"`
+	ClientKey     string    `json:"api_key"`
+	Latency       int64     `json:"latency_ms"`
+	Model         string    `json:"model"`
+	Endpoint      string    `json:"endpoint"`
+	AuthID        string    `json:"auth_id"`
+	AuthIndex     string    `json:"auth_index"`
+	Source        string    `json:"source"`
+	Trace         string    `json:"trace_id"`
+	Request       string    `json:"request_id"`
+	Execution     string    `json:"execution_id"`
+	Stream        bool      `json:"stream"`
+	Failed        bool      `json:"failed"`
+	Fail          struct {
 		Code      int  `json:"status_code"`
 		StateOnly bool `json:"state_only"`
 	} `json:"fail"`
 	Tokens struct {
-		Input  int64 `json:"input_tokens"`
-		Cached int64 `json:"cached_tokens"`
-		Read   int64 `json:"cache_read_tokens"`
-		Output int64 `json:"output_tokens"`
-		Total  int64 `json:"total_tokens"`
+		Reasoning int64 `json:"reasoning_tokens"`
+		Input     int64 `json:"input_tokens"`
+		Cached    int64 `json:"cached_tokens"`
+		Read      int64 `json:"cache_read_tokens"`
+		Output    int64 `json:"output_tokens"`
+		Total     int64 `json:"total_tokens"`
 	} `json:"tokens"`
 }
 
 type AuthFile struct {
-	Name          string `json:"name"`
-	Index         string `json:"auth_index"`
-	Status        string `json:"status"`
-	StatusMessage string `json:"status_message"`
-	Unavailable   bool   `json:"unavailable"`
+	NextRetry     time.Time `json:"next_retry_after"`
+	Name          string    `json:"name"`
+	Index         string    `json:"auth_index"`
+	Status        string    `json:"status"`
+	StatusMessage string    `json:"status_message"`
+	Unavailable   bool      `json:"unavailable"`
 }
 
 var localClient = &http.Client{
@@ -120,6 +128,7 @@ func (u Usage) Record(estimate func(string, int64, int64, int64) float64) (Reque
 	}
 	t := u.Tokens
 	rec := RequestLogRecord{
+		TTFTMs: max(0, u.TTFT), RequestModel: u.Alias, ResponseModel: u.ResponseModel, Reasoning: u.Reasoning, Tier: u.Tier, ReasoningTokens: t.Reasoning,
 		ID: traceKey(id), Method: method, Path: path, Model: strings.TrimSpace(u.Model),
 		TimestampMs: u.Timestamp.UnixMilli() + max(0, u.Latency), LatencyMs: max(0, u.Latency),
 		StatusCode: status, Outcome: classifyOutcome(status, false), Stream: u.Stream || method == "GET" || method == "WS",
@@ -133,5 +142,42 @@ func (u Usage) Record(estimate func(string, int64, int64, int64) float64) (Reque
 	if estimate != nil && rec.TotalTokens > 0 {
 		rec.EstimatedCostUSD = estimate(rec.Model, rec.InputTokens, rec.CachedTokens, rec.OutputTokens)
 	}
+	if estimate != nil && rec.CachedTokens > 0 {
+		rec.SavedUSD = max(0, estimate(rec.Model, rec.InputTokens, 0, rec.OutputTokens)-rec.EstimatedCostUSD)
+	}
 	return rec, true
+}
+
+// Health 保留结构化重置时间，绝不把上游错误正文传入卡片。
+func (f AuthFile) Health() (string, int64, bool) {
+	var body struct {
+		Error struct {
+			Type   string
+			Code   string
+			Resets int64 `json:"resets_at"`
+		}
+	}
+	_ = json.Unmarshal([]byte(f.StatusMessage), &body)
+	reason := strings.ToLower(body.Error.Type + " " + body.Error.Code + " " + f.StatusMessage)
+	until := max(0, f.NextRetry.UnixMilli())
+	if untilMs := body.Error.Resets; untilMs > 0 {
+		until = untilMs
+		if untilMs < 100000000000 {
+			until *= 1000
+		}
+	}
+	if until <= time.Now().UnixMilli() {
+		until = 0
+	}
+	switch {
+	case strings.Contains(reason, "usage_limit_reached") || strings.Contains(reason, "usage limit has been reached"):
+		return "额度用尽", until, true
+	case strings.Contains(reason, "rate_limit") || strings.Contains(reason, "429"):
+		return "请求限流", until, true
+	case strings.Contains(reason, "401") || strings.Contains(reason, "invalid_token") || strings.Contains(reason, "unauthorized"):
+		return "需重新登录", 0, false
+	case until > 0:
+		return "冷却中", until, true
+	}
+	return "暂不可用", 0, false
 }

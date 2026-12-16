@@ -2,8 +2,10 @@ package meter
 
 import (
 	"cmp"
+	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
@@ -12,7 +14,30 @@ import (
 // 同一轮可能同时出现在本机 rollout 和网关。按模型、输入/输出与完成时间一对一配对，
 // 保留会话、项目、时延与人工归属，只有缺失的轮次才补成独立事件。
 func (l *Log) MergeEvents(events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
-	rows := l.List()
+	db, err := l.open()
+	if err != nil {
+		return events
+	}
+	rs, err := db.Query("SELECT data FROM requests WHERE outcome='ok' AND account!='' AND ts>=? ORDER BY ts", time.Now().AddDate(0, 0, -30).UnixMilli())
+	if err != nil {
+		return events
+	}
+	defer rs.Close()
+	var rows []RequestLogRecord
+	for rs.Next() {
+		var data []byte
+		var r RequestLogRecord
+		if rs.Scan(&data) != nil || json.Unmarshal(data, &r) != nil {
+			return events
+		}
+		rows = append(rows, r)
+	}
+	if rs.Err() != nil {
+		return events
+	}
+	return mergeRows(rows, events, manual)
+}
+func mergeRows(rows []RequestLogRecord, events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
 	if len(rows) == 0 {
 		return events
 	}

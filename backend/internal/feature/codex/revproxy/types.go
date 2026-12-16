@@ -5,15 +5,16 @@ import (
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"mote/backend/internal/feature/codex/revproxy/meter"
 )
 
 const (
-	VirtualActiveID    = "__codex_revproxy__"
-	ProviderID         = "mote_codex_proxy"
-	ProviderName       = "Mote Codex Reverse Proxy"
-	DefaultPort        = 8317
-	MaxLogRecords      = 1000
+	VirtualActiveID = "__codex_revproxy__"
+	ProviderID      = "mote_codex_proxy"
+	ProviderName    = "Mote Codex Reverse Proxy"
+	DefaultPort     = 8317
+
 	StrategyFillFirst  = "fill-first"
 	StrategyRoundRobin = "round-robin"
 	DefaultReleaseRepo = "router-for-me/CLIProxyAPI"
@@ -23,6 +24,11 @@ const (
 
 // Config 是持久化在本地加密存储中的 Codex 反代网关配置。
 type Config struct {
+	Independent bool             `json:"independent"`
+	Resume      bool             `json:"resume"`
+	Clients     []gateway.Client `json:"clients,omitempty"`
+	Options     gateway.Options  `json:"options"`
+
 	Port                int      `json:"port"`
 	RoutingStrategy     string   `json:"routingStrategy"`
 	WhitelistAccountIDs []string `json:"whitelistAccountIds"`
@@ -39,6 +45,11 @@ type Config struct {
 
 // PublicConfig 是下发给前端的脱敏配置视图（严禁包含明文密钥）。
 type PublicConfig struct {
+	Independent bool             `json:"independent"`
+	Clients     []gateway.Client `json:"clients"`
+	Options     gateway.Options  `json:"options"`
+	Advanced    bool             `json:"advanced"`
+
 	Port                int      `json:"port"`
 	RoutingStrategy     string   `json:"routingStrategy"`
 	WhitelistAccountIDs []string `json:"whitelistAccountIds"`
@@ -77,16 +88,21 @@ type EngineInfo struct {
 	CheckedAt       int64  `json:"checkedAt,omitempty"`
 }
 
-// PoolQuotaSummary 是白名单健康号池的聚合 5h / 7d 配额概览。
+// PoolQuotaSummary 是白名单号池的聚合 5h / 7d 配额概览。
 type PoolQuotaSummary struct {
-	TotalCount    int  `json:"totalCount"`
-	HealthyCount  int  `json:"healthyCount"`
-	CooldownCount int  `json:"cooldownCount"`
-	AbnormalCount int  `json:"abnormalCount"`
-	HasHourly     bool `json:"hasHourly"`
-	HourlyAvgPct  int  `json:"hourlyAvgPct"`
-	HasWeekly     bool `json:"hasWeekly"`
-	WeeklyAvgPct  int  `json:"weeklyAvgPct"`
+	TotalCount      int  `json:"totalCount"`
+	HealthyCount    int  `json:"healthyCount"`
+	CooldownCount   int  `json:"cooldownCount"`
+	UnknownCount    int  `json:"unknownCount"`
+	AbnormalCount   int  `json:"abnormalCount"`
+	HourlyAvailable int  `json:"hourlyAvailable"`
+	WeeklyAvailable int  `json:"weeklyAvailable"`
+	HourlySamples   int  `json:"hourlySamples"`
+	WeeklySamples   int  `json:"weeklySamples"`
+	HasHourly       bool `json:"hasHourly"`
+	HourlyTotalPct  int  `json:"hourlyTotalPct"`
+	HasWeekly       bool `json:"hasWeekly"`
+	WeeklyTotalPct  int  `json:"weeklyTotalPct"`
 }
 
 // PoolAccountItem 描述单个 Codex 账号在反代号池中的状态与统计。
@@ -99,7 +115,7 @@ type PoolAccountItem struct {
 	Whitelisted      bool    `json:"whitelisted"`
 	Eligible         bool    `json:"eligible"`
 	IneligibleReason string  `json:"ineligibleReason,omitempty"`
-	Health           string  `json:"health"` // healthy | cooldown | abnormal | offline
+	Health           string  `json:"health"` // healthy | cooldown | abnormal | unknown
 	CooldownUntil    int64   `json:"cooldownUntil,omitempty"`
 	StatusDetail     string  `json:"statusDetail,omitempty"`
 	HasHourly        bool    `json:"hasHourly"`
@@ -154,41 +170,38 @@ type RequestLogRecord = meter.RequestLogRecord
 
 // StatusSnapshot 是反代控制台弹窗与首位卡片的完整强类型快照。
 type StatusSnapshot struct {
-	Running           bool              `json:"running"`
-	ActiveMode        bool              `json:"activeMode"`
-	StartedAtMs       int64             `json:"startedAtMs,omitempty"`
-	UptimeSec         int64             `json:"uptimeSec"`
-	ListenAddr        string            `json:"listenAddr"`
-	BaseURL           string            `json:"baseUrl"`
-	PID               int               `json:"pid,omitempty"`
-	LastError         string            `json:"lastError,omitempty"`
-	Config            PublicConfig      `json:"config"`
-	BoundOAuth        *BoundOAuthInfo   `json:"boundOAuth,omitempty"`
-	Engine            EngineInfo        `json:"engine"`
-	PoolQuota         PoolQuotaSummary  `json:"poolQuota"`
-	Stats             UsageSummary      `json:"stats"`
-	PoolAccounts      []PoolAccountItem `json:"poolAccounts"`
-	ModelStats        []ModelStatItem   `json:"modelStats"`
-	RecentProcessLogs []string          `json:"recentProcessLogs"`
-	UpdatedAtMs       int64             `json:"updatedAtMs"`
-}
-
-// LogsPageResult 描述分页/筛选后的反代请求日志列表。
-type LogsPageResult struct {
-	Items   []RequestLogRecord `json:"items"`
-	Total   int                `json:"total"`
-	HasMore bool               `json:"hasMore"`
+	MeterError        string             `json:"meterError,omitempty"`
+	Active            []RequestLogRecord `json:"active"`
+	Running           bool               `json:"running"`
+	ActiveMode        bool               `json:"activeMode"`
+	StartedAtMs       int64              `json:"startedAtMs,omitempty"`
+	UptimeSec         int64              `json:"uptimeSec"`
+	ListenAddr        string             `json:"listenAddr"`
+	BaseURL           string             `json:"baseUrl"`
+	PID               int                `json:"pid,omitempty"`
+	LastError         string             `json:"lastError,omitempty"`
+	Config            PublicConfig       `json:"config"`
+	BoundOAuth        *BoundOAuthInfo    `json:"boundOAuth,omitempty"`
+	Engine            EngineInfo         `json:"engine"`
+	PoolQuota         PoolQuotaSummary   `json:"poolQuota"`
+	Stats             UsageSummary       `json:"stats"`
+	PoolAccounts      []PoolAccountItem  `json:"poolAccounts"`
+	ModelStats        []ModelStatItem    `json:"modelStats"`
+	RecentProcessLogs []string           `json:"recentProcessLogs"`
+	UpdatedAtMs       int64              `json:"updatedAtMs"`
 }
 
 // UpdateConfigInput 描述前端提交的反代配置变更。
 type UpdateConfigInput struct {
-	Port                *int    `json:"port,omitempty"`
-	RoutingStrategy     *string `json:"routingStrategy,omitempty"`
-	BoundOAuthAccountID *string `json:"boundOAuthAccountId,omitempty"`
-	AutoRestartCodex    *bool   `json:"autoRestartCodex,omitempty"`
-	SyncWSL             *bool   `json:"syncWsl,omitempty"`
-	CustomBinaryPath    *string `json:"customBinaryPath,omitempty"`
-	RegenerateAPIKey    bool    `json:"regenerateApiKey,omitempty"`
+	Options             *gateway.Options `json:"options,omitempty"`
+	Force               bool             `json:"force"`
+	Port                *int             `json:"port,omitempty"`
+	RoutingStrategy     *string          `json:"routingStrategy,omitempty"`
+	BoundOAuthAccountID *string          `json:"boundOAuthAccountId,omitempty"`
+	AutoRestartCodex    *bool            `json:"autoRestartCodex,omitempty"`
+	SyncWSL             *bool            `json:"syncWsl,omitempty"`
+	CustomBinaryPath    *string          `json:"customBinaryPath,omitempty"`
+	RegenerateAPIKey    bool             `json:"regenerateApiKey,omitempty"`
 }
 
 // ApplyProxyRequest 描述将本机 Codex 切换至本地反代网关的完整参数。
@@ -235,6 +248,8 @@ type Deps struct {
 }
 
 type mgmtAuthRuntime struct {
+	Unknown       bool
+	Cooling       bool
 	CooldownUntil int64
 	StatusDetail  string
 	Unavailable   bool

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mote/backend/internal/feature/codex/revproxy"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,7 +200,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		return spi.SwitchResult{}, err
 	}
 	if p.revProxy != nil && (p.revProxy.IsActiveMode() || p.revProxy.IsRunning()) {
-		p.revProxy.OnSwitchToNormalAccount(ctx, acc.ID)
+		p.revProxy.FlushCredentials(ctx)
 	}
 	p.syncActiveLocalBeforeSwitch(ctx)
 	if latest, found, _ := p.svc.Store.GetAccount(ctx, acc.ID); found {
@@ -263,6 +264,11 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		writtenTargets = append(writtenTargets, cfgPath)
 	}
 
+	if p.revProxy != nil && p.revProxy.IsActiveMode() && !revproxy.Restoring(ctx) {
+		if err := p.revProxy.OnSwitchToNormalAccount(acc.ID); err != nil {
+			return failed, fmt.Errorf("保存直连状态失败: %w", err)
+		}
+	}
 	extTargets, extWarns := p.syncExternalToolsOnSwitch(ctx, acc, pl, creds, cfg, label, nextPayload, bearerToken, wslAuthPath, wslCfgPath)
 	writtenTargets = append(writtenTargets, extTargets...)
 	warns = append(warns, extWarns...)
@@ -534,7 +540,12 @@ func (p *Plugin) restartClientAfterSwitch(ctx context.Context, taskID, label str
 		return false, []string{lErr.Error()}
 	}
 	if foreignFocusHWND != 0 {
-		go func(h uintptr) { time.Sleep(350 * time.Millisecond); process.RestoreForegroundWindowIfAlive(h); time.Sleep(550 * time.Millisecond); process.RestoreForegroundWindowIfAlive(h) }(foreignFocusHWND)
+		go func(h uintptr) {
+			time.Sleep(350 * time.Millisecond)
+			process.RestoreForegroundWindowIfAlive(h)
+			time.Sleep(550 * time.Millisecond)
+			process.RestoreForegroundWindowIfAlive(h)
+		}(foreignFocusHWND)
 	}
 	return true, nil
 }

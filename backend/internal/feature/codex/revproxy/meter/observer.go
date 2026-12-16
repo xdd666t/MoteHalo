@@ -29,6 +29,14 @@ const (
 
 // RequestLogRecord 描述单次反代请求的完整追踪记录。
 type RequestLogRecord struct {
+	ClientID         string  `json:"clientId,omitempty"`
+	RequestModel     string  `json:"requestModel,omitempty"`
+	ResponseModel    string  `json:"responseModel,omitempty"`
+	Reasoning        string  `json:"reasoning,omitempty"`
+	ReasoningTokens  int64   `json:"reasoningTokens,omitempty"`
+	Tier             string  `json:"tier,omitempty"`
+	TTFTMs           int64   `json:"ttftMs,omitempty"`
+	SavedUSD         float64 `json:"savedUsd,omitempty"`
 	ID               string  `json:"id"`
 	TimestampMs      int64   `json:"timestampMs"`
 	Method           string  `json:"method"`
@@ -55,6 +63,9 @@ type Observer struct {
 	port     int
 	target   *url.URL
 	apiKey   string
+	clients  map[string]string
+	active   map[string]RequestLogRecord
+	changed  func()
 	onRecord func(rec RequestLogRecord)
 	estCost  func(model string, inTok, cachedTok, outTok int64) float64
 }
@@ -120,12 +131,6 @@ func (o *Observer) Port() int {
 	return o.port
 }
 
-func (o *Observer) SetAPIKey(key string) {
-	o.mu.Lock()
-	o.apiKey = key
-	o.mu.Unlock()
-}
-
 func (o *Observer) Close(ctx context.Context) error {
 	o.mu.Lock()
 	srv := o.server
@@ -137,15 +142,12 @@ func (o *Observer) Close(ctx context.Context) error {
 	return srv.Shutdown(ctx)
 }
 
-func (o *Observer) authorize(r *http.Request) bool {
+func (o *Observer) authorize(r *http.Request) string {
 	o.mu.Lock()
-	expected := o.apiKey
+	expected, clients := o.apiKey, o.clients
 	o.mu.Unlock()
-	if expected == "" {
-		return true
-	}
-	if r.URL.Path == "/health" || r.URL.Path == "/healthz" {
-		return true
+	if expected == "" || r.URL.Path == "/health" || r.URL.Path == "/healthz" {
+		return "default"
 	}
 	token := strings.TrimSpace(r.Header.Get("Authorization"))
 	if strings.HasPrefix(strings.ToLower(token), "bearer ") {
@@ -154,13 +156,22 @@ func (o *Observer) authorize(r *http.Request) bool {
 		token = xk
 	}
 	if token == "" {
-		return false
+		return ""
 	}
-	return subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1
+	if subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1 {
+		return "default"
+	}
+	for id, key := range clients {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(key)) == 1 {
+			return id
+		}
+	}
+	return ""
 }
 
 func (o *Observer) handleRequest(rp *httputil.ReverseProxy, w http.ResponseWriter, r *http.Request) {
-	if !o.authorize(r) {
+	clientID := o.authorize(r)
+	if clientID == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"error":{"message":"invalid local proxy api key","type":"authentication_error"}}`))
@@ -175,6 +186,9 @@ func (o *Observer) handleRequest(rp *httputil.ReverseProxy, w http.ResponseWrite
 	reqModel, isStream := peekRequestMeta(r)
 	isTracked := isTrackedAPIPath(r.URL.Path)
 	start := time.Now()
+	if isTracked {
+		defer o.track(RequestLogRecord{ClientID: clientID, TimestampMs: start.UnixMilli(), Method: r.Method, Path: r.URL.Path, Model: reqModel, Stream: isStream, Outcome: "active"})()
+	}
 	rw := &inspectResponseWriter{
 		ResponseWriter: w,
 		statusCode:     http.StatusOK,
@@ -183,7 +197,9 @@ func (o *Observer) handleRequest(rp *httputil.ReverseProxy, w http.ResponseWrite
 	// 升级连接由引擎按轮上报。普通流即使因断开而被 ReverseProxy 中止也保留记录。
 	if isTracked && o.onRecord != nil && !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 		defer func() {
-			o.onRecord(buildRequestLogRecord(r, rw, reqModel, isStream, time.Since(start), o.estCost))
+			rec := buildRequestLogRecord(r, rw, reqModel, isStream, time.Since(start), o.estCost)
+			rec.ClientID = clientID
+			o.onRecord(rec)
 		}()
 	}
 	rp.ServeHTTP(rw, r)
@@ -245,6 +261,7 @@ type inspectResponseWriter struct {
 	isSSE       bool
 	bodyBuf     bytes.Buffer
 	sseCarry    string
+	terminal    bool
 	usage       extractedUsage
 	errText     string
 	respModel   string
@@ -320,6 +337,7 @@ func (w *inspectResponseWriter) sniffSSEChunk(p []byte) {
 			continue
 		}
 		payload := strings.TrimSpace(strings.TrimPrefix(trimmed, "data:"))
+		w.checkTerminal(payload)
 		if payload == "" || payload == "[DONE]" {
 			continue
 		}
@@ -433,6 +451,9 @@ func buildRequestLogRecord(
 
 	status := rw.statusCode
 	outcome := classifyOutcome(status, r.Context().Err() != nil)
+	if outcome == "ok" && rw.isSSE && !rw.terminal && rw.usage.totalTokens == 0 {
+		outcome = "incomplete"
+	}
 	errMsg := logging.RedactSecrets(strings.TrimSpace(rw.errText))
 	if len(errMsg) > 240 {
 		errMsg = errMsg[:240] + "..."
@@ -446,11 +467,11 @@ func buildRequestLogRecord(
 		acctHint = strings.TrimSpace(rw.Header().Get("X-Upstream-Account"))
 	}
 	return RequestLogRecord{
-		ID:               traceKey(responseTraceID(rw.Header().Get("X-Cpa-Trace-Id"))),
-		TimestampMs:      time.Now().UnixMilli(),
-		Method:           r.Method,
-		Path:             r.URL.Path,
-		Model:            model,
+		ID:          traceKey(responseTraceID(rw.Header().Get("X-Cpa-Trace-Id"))),
+		TimestampMs: time.Now().UnixMilli(),
+		Method:      r.Method,
+		Path:        r.URL.Path,
+		Model:       model, RequestModel: reqModel, ResponseModel: rw.respModel,
 		AccountLabel:     acctHint,
 		StatusCode:       status,
 		Outcome:          outcome,

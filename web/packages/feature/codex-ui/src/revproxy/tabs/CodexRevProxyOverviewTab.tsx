@@ -1,309 +1,442 @@
-import React from "react";
-import { Activity, Coins, Cpu, Gauge, Layers, ShieldCheck } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
-import { maskIdentity, quotaTone } from "@mote/ai-sdk";
+import { useEffect, useMemo, useState } from "react";
+import { useRpcQuery, useTraceString } from "@mote/app-desktop-ipc";
+import { maskIdentity } from "@mote/ai-sdk";
+import { MoteProgressBar } from "@mote/core-design-system";
+import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import {
-  formatCompactTokens,
+  formatCompactTokens as tokens,
   formatUptime,
-  formatUsd,
-  type CodexRevProxyModelStat,
-  type CodexRevProxyPoolAccount,
-  type CodexRevProxySnapshot,
+  formatUsd as usd,
+  type Report,
+  type CodexRevProxySnapshot as Snapshot,
 } from "../types";
+import type { RevProxyLogQuery } from "../useCodexRevProxy";
+import { RequestRow, RequestHeader } from "./RequestRow";
 
-export interface CodexRevProxyOverviewTabProps {
-  readonly snapshot: CodexRevProxySnapshot;
-  readonly privacyMode: boolean;
-  readonly onGoPool: () => void;
+type Metric = "n" | "tokens" | "p50" | "cost" | "errors" | "cached" | "p95" | "totalP95";
+type Open = (q: RevProxyLogQuery) => void;
+const metrics: Record<Metric, string> = {
+  n: "请求量",
+  tokens: "Token",
+  p50: "首 Token P50",
+  cost: "折算价值",
+  errors: "失败",
+  cached: "缓存读取",
+  p95: "首 Token P95",
+  totalP95: "总耗时 P95",
+};
+const ranges: Record<string, number> = { "15m": 15, "1h": 60, "24h": 1440, "7d": 10080, "30d": 43200, "365d": 525600 };
+const dateTime = (ts: number) =>
+  new Date(ts).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+const ms = (v: number) => (v > 0 ? (v >= 1000 ? (v / 1000).toFixed(2) + " s" : v + " ms") : "—");
+const percent = (a: number, b: number) => (b > 0 ? ((a * 100) / b).toFixed(1) + "%" : "—");
+const format = (key: Metric, n: number) =>
+  key === "cost" ? usd(n) : ["p50", "p95", "totalP95"].includes(key) ? ms(n) : tokens(n);
+
+function Trend({
+  report,
+  metric,
+  onSelect,
+  from,
+  to,
+}: {
+  report: Report;
+  metric: Metric;
+  onSelect: Open;
+  from: number;
+  to: number;
+}) {
+  const points = useMemo(() => {
+    const step = report.step;
+    if (!step) return [];
+    const result: { ts: number; value: number; n: number; errors: number }[] = [];
+    const d = new Date(from);
+    if (step === 86400000) d.setHours(0, 0, 0, 0);
+    else d.setTime(Math.floor(from / step) * step);
+    while (+d < to && result.length < 400) {
+      const v = report.series[+d];
+      result.push({ ts: +d, value: v?.[metric] ?? 0, n: v?.n ?? 0, errors: v?.errors ?? 0 });
+      if (step === 86400000) d.setDate(d.getDate() + 1);
+      else d.setTime(+d + step);
+    }
+    return result;
+  }, [report, metric, from, to]);
+  const peak = Math.max(0.0001, ...points.map((p) => p.value));
+  const path = points.map(
+    (v, i) => `${i ? "L" : "M"}${(600 * i) / Math.max(1, points.length - 1)} ${122 - (114 * v.value) / peak}`,
+  );
+  const [hover, setHover] = useState<number | null>(null);
+  const pt = hover === null ? undefined : points[hover];
+  const canInspect = (ts: number) => ts >= Date.now() - 30 * 86400000;
+  if (!points.some((p) => p.value > 0))
+    return (
+      <div className="grid h-40 place-items-center text-ink-muted">
+        {report.total.n ? "该区间暂无此指标数据" : "此时段没有请求"}
+      </div>
+    );
+  return (
+    <div className="relative mt-3">
+      <div className="rp-title">
+        <small>峰值 {format(metric, peak)}</small>
+        <small>{pt ? dateTime(pt.ts) + " · " + format(metric, pt.value) + " · " + pt.errors + " 失败" : metrics[metric]}</small>
+      </div>
+      <div className="relative h-[138px]">
+        <svg className="h-full w-full" viewBox="0 0 600 128" preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id="rp-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor="var(--mote-accent)" stopOpacity=".2" />
+              <stop offset="1" stopColor="var(--mote-accent)" stopOpacity=".015" />
+            </linearGradient>
+          </defs>
+          {[8, 46, 84, 122].map((y) => (
+            <path key={y} d={`M0 ${y}H600`} stroke="var(--mote-border)" strokeDasharray="3 4" />
+          ))}
+          <path d={path.join(" ") + " L600 122H0Z"} fill="url(#rp-fill)" />
+          <path
+            d={path.join(" ")}
+            fill="none"
+            stroke="var(--mote-accent)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        <div className="absolute inset-0 flex" onMouseLeave={() => setHover(null)}>
+          {points.map((p, i) => (
+            <button
+              key={p.ts}
+              className="min-w-0 flex-1 hover:bg-[var(--mote-accent-soft)]"
+              onFocus={() => setHover(i)}
+              onMouseEnter={() => setHover(i)}
+              aria-label={dateTime(p.ts) + " " + format(metric, p.value)}
+              title={canInspect(p.ts) ? "查看该时段请求" : "超出明细留存期，仅显示汇总"}
+              onClick={() => {
+                if (canInspect(p.ts)) onSelect({ from: p.ts, to: points[i + 1]?.ts ?? to });
+              }}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="rp-title">
+        <small>{dateTime(from)}</small>
+        <small>{dateTime(to)}</small>
+      </div>
+    </div>
+  );
 }
 
-const KpiTile: React.FC<{
-  readonly icon: React.ReactNode;
-  readonly label: string;
-  readonly value: string;
-  readonly sub: string;
-  readonly accentColor?: string;
-}> = ({ icon, label, value, sub, accentColor }) => (
-  <div
-    className="flex flex-col justify-between gap-2 rounded-[12px] p-3"
-    style={{
-      backgroundColor: "var(--mote-surface-subtle)",
-      border: "1px solid var(--mote-border)",
-    }}
-  >
-    <div className="flex items-center justify-between gap-1.5">
-      <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
-        {label}
-      </span>
-      <span style={{ color: accentColor ?? "var(--mote-accent)" }}>{icon}</span>
-    </div>
-    <div
-      className="font-mono text-[20px] font-bold leading-none tabular-nums"
-      style={{ color: "var(--mote-text-primary)" }}
-    >
-      {value}
-    </div>
-    <div className="truncate text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
-      {sub}
-    </div>
-  </div>
-);
-
-const AccountRankList: React.FC<{
-  readonly accounts: readonly CodexRevProxyPoolAccount[];
-  readonly privacyMode: boolean;
-  readonly onGoPool: () => void;
-}> = ({ accounts, privacyMode, onGoPool }) => {
-  const whitelisted = accounts.filter((a) => a.whitelisted);
-  const maxReq = Math.max(1, ...whitelisted.map((a) => a.requests));
-
-  if (whitelisted.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-xs">
-        <span style={{ color: "var(--mote-text-tertiary)" }}>白名单号池尚未勾选账号</span>
-        <button
-          type="button"
-          onClick={onGoPool}
-          className="cursor-pointer font-medium hover:underline"
-          style={{ color: "var(--mote-accent)" }}
-        >
-          前往勾选白名单账号 →
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      {whitelisted.slice(0, 8).map((acc) => {
-        const sharePct = acc.requests > 0 ? Math.max(6, Math.round((acc.requests / maxReq) * 100)) : 0;
-        const healthTone =
-          acc.health === "healthy" ? "success" : acc.health === "cooldown" ? "warning" : "danger";
-        const healthLabel =
-          acc.health === "healthy" ? "就绪" : acc.health === "cooldown" ? "冷却" : "异常";
-        return (
-          <div
-            key={acc.accountId}
-            className="flex flex-col gap-1.5 rounded-[10px] px-2.5 py-2"
-            style={{
-              backgroundColor: "var(--mote-surface)",
-              border: "1px solid var(--mote-border)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
-                  {maskIdentity(acc.email, privacyMode)}
-                </span>
-                <MoteBadge tone={healthTone}>{healthLabel}</MoteBadge>
-              </div>
-              <span className="shrink-0 font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
-                {acc.requests} 次 · {formatCompactTokens(acc.totalTokens)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-[10.5px] font-mono tabular-nums">
-              <span style={{ color: "var(--mote-text-tertiary)" }}>
-                5h {acc.hasHourly ? `${acc.hourlyPct}%` : "--"}
-              </span>
-              <span style={{ color: "var(--mote-text-tertiary)" }}>
-                7d {acc.hasWeekly ? `${acc.weeklyPct}%` : "--"}
-              </span>
-              <div className="flex-1">
-                <MoteProgressBar percent={sharePct} tone="accent" height={3} />
-              </div>
-              <span style={{ color: "var(--mote-text-secondary)" }}>{formatUsd(acc.estimatedCostUsd)}</span>
-            </div>
-          </div>
-        );
-      })}
-    </div>
+function History({ r, s, privacy, open }: { r: Report; s: Snapshot; privacy: boolean; open: Open }) {
+  const { data: year } = useRpcQuery(
+    "codex.revproxyReport",
+    { from: new Date().setHours(0, 0, 0, 0) - 364 * 86400000 },
+    { staleTime: 60000 },
   );
-};
-
-const ModelRankList: React.FC<{ readonly models: readonly CodexRevProxyModelStat[] }> = ({ models }) => {
-  const maxTok = Math.max(1, ...models.map((m) => m.totalTokens));
-  if (models.length === 0) {
+  const days = Array.from({ length: 365 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i - 364);
+    return d.setHours(0, 0, 0, 0);
+  });
+  const peak = Math.max(1, ...Object.values(year?.series ?? {}).map((v) => v.n));
+  const ranks = [
+    ["模型", "model", r.models],
+    ["账号", "accountId", r.accounts],
+    ["客户端", "clientId", r.clients],
+    ["请求结果", "outcome", r.outcomes],
+  ] as const;
+  const label = (field: string, id: string) => {
+    if (!id) return "未归属";
+    if (field === "accountId")
+      return maskIdentity(s.poolAccounts.find((a) => a.accountId === id)?.email ?? "已移除账号", privacy);
+    if (field === "clientId") return s.config.clients.find((c) => c.id === id)?.name ?? "已移除客户端";
     return (
-      <div className="flex flex-col items-center justify-center py-8 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
-        暂无模型调用记录，切入反代发起对话后将实时统计
-      </div>
+      (
+        {
+          ok: "成功",
+          error: "其他错误",
+          rate_limit: "限流",
+          auth_error: "鉴权异常",
+          canceled: "取消",
+          incomplete: "流未完成",
+        } as Record<string, string>
+      )[id] ?? id
     );
-  }
+  };
+  const t = r.total;
   return (
-    <div className="flex flex-col gap-2">
-      {models.slice(0, 8).map((m) => {
-        const share = Math.max(6, Math.round((m.totalTokens / maxTok) * 100));
-        return (
-          <div
-            key={m.model}
-            className="flex flex-col gap-1.5 rounded-[10px] px-2.5 py-2"
-            style={{
-              backgroundColor: "var(--mote-surface)",
-              border: "1px solid var(--mote-border)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate font-mono text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-                {m.model}
-              </span>
-              <span className="shrink-0 font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
-                {m.requests} 次 · {formatUsd(m.estimatedCostUsd)}
-              </span>
+    <>
+      <section className="rp-panel">
+        <div className="rp-title">
+          <h3>Token 构成</h3>
+          <small>
+            缓存命中 {percent(t.cached, t.input)} · 折算节省 {usd(t.saved)}
+          </small>
+        </div>
+        <div className="my-3 flex h-2 overflow-hidden rounded-full bg-[var(--mote-border)]">
+          {[t.input - t.cached, t.cached, t.output].map((n, i) => (
+            <div
+              key={i}
+              style={{ width: percent(n, t.input + t.output), background: ["var(--mote-accent)", "#19ad88", "#9177e8"][i] }}
+            />
+          ))}
+        </div>
+        未缓存输入 {tokens(t.input - t.cached)}　·　缓存读取 {tokens(t.cached)}　·　输出 {tokens(t.output)}
+      </section>
+      <div className="rp-grid">
+        {ranks.map(([name, field, values]) => (
+          <section key={name} className="rp-panel">
+            <h3>{name}分布</h3>
+            <div className="mt-2 max-h-56 overflow-auto">
+              {Object.entries(values)
+                .sort((a, b) => b[1].n - a[1].n)
+                .map(([id, v]) => (
+                  <button key={id} disabled={!id} onClick={() => open({ [field]: id })} className="mb-3 block w-full text-left">
+                    <div className="mb-1 flex justify-between gap-2">
+                      <span className="truncate">{label(field, id)}</span>
+                      <b>{v.n}</b>
+                    </div>
+                    <MoteProgressBar percent={(100 * v.n) / Math.max(t.n, 1)} height={3} tone="accent" />
+                    <small>
+                      {tokens(v.tokens)} Token · {usd(v.cost)} · 失败 {v.errors}
+                    </small>
+                  </button>
+                ))}
             </div>
-            <div className="flex items-center gap-2 text-[10.5px] font-mono tabular-nums">
-              <span style={{ color: "var(--mote-text-tertiary)" }}>{formatCompactTokens(m.totalTokens)} tok</span>
-              <span style={{ color: "var(--mote-text-tertiary)" }}>{m.avgLatencyMs}ms</span>
-              <div className="flex-1">
-                <MoteProgressBar percent={share} tone="success" height={3} />
-              </div>
-              {m.errors > 0 && <MoteBadge tone="danger">{m.errors} 错</MoteBadge>}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+          </section>
+        ))}
+      </div>
+      <section className="rp-panel">
+        <div className="rp-title">
+          <h3>过去 365 天</h3>
+          <small>{year?.total?.n ?? "—"} 次调用 · 深色表示请求多</small>
+        </div>
+        <div className="mt-3 grid grid-flow-col grid-rows-7 gap-[3px]">
+          {days.map((ts) => {
+            const n = year?.series?.[ts]?.n ?? 0;
+            return (
+              <button
+                key={ts}
+                title={new Date(ts).toLocaleDateString() + " · " + n + " 次"}
+                disabled={!n || ts < Date.now() - 30 * 86400000}
+                onClick={() => open({ from: ts, to: ts + 86400000 })}
+                className="aspect-square rounded-[2px]"
+                style={{
+                  background: n
+                    ? `color-mix(in srgb,var(--mote-accent) ${20 + 80 * Math.sqrt(n / peak)}%,var(--panel))`
+                    : "var(--mote-border)",
+                  opacity: 1,
+                }}
+              />
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
-};
+}
 
-export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> = ({
-  snapshot,
+export function CodexRevProxyOverviewTab({
+  snapshot: s,
   privacyMode,
+  analysis,
   onGoPool,
-}) => {
-  const { stats, poolQuota } = snapshot;
-  const poolAccounts = Array.isArray(snapshot.poolAccounts) ? snapshot.poolAccounts : [];
-  const modelStats = Array.isArray(snapshot.modelStats) ? snapshot.modelStats : [];
-  const hPct = poolQuota.hasHourly ? poolQuota.hourlyAvgPct : 0;
-  const wPct = poolQuota.hasWeekly ? poolQuota.weeklyAvgPct : 0;
-
+  open,
+}: {
+  snapshot: Snapshot;
+  privacyMode: boolean;
+  analysis: boolean;
+  onGoPool: (filter: string) => void;
+  open: Open;
+}) {
+  const [range, setRange] = useTraceString(K.codexRevproxyRange);
+  const [key, setKey] = useTraceString(K.codexRevproxyMetric);
+  const metric: Metric = Object.hasOwn(metrics, key) ? (key as Metric) : "n";
+  const [start, end] = range.split("/");
+  const custom = range.includes("/");
+  const now = s.updatedAtMs || Date.now();
+  const to = custom ? new Date(end! + "T23:59:59.999").getTime() : now;
+  const from = custom ? new Date(start! + "T00:00").getTime() : Math.ceil(now / 60000) * 60000 - (ranges[range] ?? 60) * 60000;
+  const {
+    data: r,
+    error,
+    refetch: refreshReport,
+  } = useRpcQuery(
+    "codex.revproxyReport",
+    { from, to: custom ? to : undefined },
+    { placeholderData: (prev) => prev, staleTime: 3000 },
+  );
+  const { data: page, refetch } = useRpcQuery("codex.revproxyLogs", { limit: 8 }, { enabled: !analysis });
+  useEffect(() => {
+    if (!analysis) void refetch({ cancelRefetch: false });
+    if (!custom || to >= now) void refreshReport({ cancelRefetch: false });
+  }, [s.updatedAtMs, analysis, refetch, refreshReport, custom, to, now]);
+  const t = r?.total;
+  const pq = s.poolQuota;
+  const filter = (q: RevProxyLogQuery) => open({ from, to, ...q });
+  const available = s.poolAccounts
+    .filter((a) => a.whitelisted && a.cooldownUntil && a.cooldownUntil > now)
+    .map((a) => a.cooldownUntil!)
+    .sort((a, b) => a - b)[0];
+  const today = new Date().toLocaleDateString("sv-SE");
+  const items: [Metric, string, string, string][] = [
+    ["n", "请求量", t ? tokens(t.n) : "—", t ? ((t.n * 60000) / (to - from)).toFixed(2) + " RPM" : "等待统计"],
+    [
+      "errors",
+      "成功率",
+      t ? percent(t.n - t.errors - t.canceled, t.n - t.canceled) : "—",
+      t ? `${t.errors} 失败 · ${t.canceled} 取消` : "—",
+    ],
+    ["p50", "首 Token P50", ms(t?.p50 ?? 0), "P95 " + ms(t?.p95 ?? 0)],
+    ["cost", "折算价值", t ? usd(t.cost) : "—", "缓存节省 " + (t ? usd(t.saved) : "—")],
+  ];
   return (
-    <div className="flex flex-col gap-3.5" data-testid="codex-revproxy-tab-overview">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <KpiTile
-          icon={<Activity size={14} />}
-          label="累计请求 / 成功率"
-          value={`${stats.totalRequests}`}
-          sub={`成功率 ${stats.totalRequests > stats.canceledRequests ? stats.successRatePct.toFixed(1) + "%" : "—"} · 今日 ${stats.todayRequests} 次`}
-          accentColor="#10A37F"
-        />
-        <KpiTile
-          icon={<Cpu size={14} />}
-          label="总 Token / 缓存命中"
-          value={formatCompactTokens(stats.totalTokens)}
-          sub={`命中率 ${stats.cacheHitRatePct.toFixed(1)}% · 今日 ${formatCompactTokens(stats.todayTokens)}`}
-          accentColor="var(--mote-accent)"
-        />
-        <KpiTile
-          icon={<Coins size={14} />}
-          label="折算等价价值"
-          value={formatUsd(stats.estimatedCostUsd)}
-          sub={`今日 ${formatUsd(stats.todayCostUsd)} · 输入 ${formatCompactTokens(stats.inputTokens)} / 输出 ${formatCompactTokens(stats.outputTokens)}`}
-          accentColor="#D97706"
-        />
-        <KpiTile
-          icon={<Gauge size={14} />}
-          label="平均耗时 / 号池健康"
-          value={stats.avgLatencyMs > 0 ? `${stats.avgLatencyMs}ms` : "--"}
-          sub={`健康 ${poolQuota.healthyCount} · 冷却 ${poolQuota.cooldownCount} · 异常 ${poolQuota.abnormalCount}`}
-          accentColor="#6366F1"
-        />
-      </div>
-
-      <div
-        className="grid grid-cols-1 gap-3 rounded-[12px] p-3 sm:grid-cols-2"
-        style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
-        }}
-      >
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
-              白名单聚合 5h 窗口余量
-            </span>
-            <span className="font-mono font-bold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
-              {poolQuota.hasHourly ? `${hPct}%` : "--"}
-            </span>
-          </div>
-          <MoteProgressBar percent={hPct} tone={quotaTone(hPct)} height={5} />
-          <div className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            按白名单内 {poolQuota.healthyCount} 个健康 OAuth 账号实时聚合
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
-              白名单聚合 7d 周窗口余量
-            </span>
-            <span className="font-mono font-bold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
-              {poolQuota.hasWeekly ? `${wPct}%` : "--"}
-            </span>
-          </div>
-          <MoteProgressBar percent={wPct} tone={quotaTone(wPct)} height={5} />
-          <div className="flex items-center gap-1.5 text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            <ShieldCheck size={11} style={{ color: "#10A37F" }} />
-            <span>路由策略：{snapshot.config.routingStrategy === "round-robin" ? "轮询均衡" : "优先打满保缓存"}</span>
-          </div>
+    <div className="rp-content" data-testid="codex-revproxy-tab-overview">
+      <div className="rp-title">
+        <span className="inline-flex items-baseline gap-2 font-semibold">
+          {analysis ? "用量分析" : "运行概览"}
+          <small>
+            {tokens(t?.tokens ?? s.stats.totalTokens)} Token · {usd(t?.cost ?? s.stats.estimatedCostUsd)} 折算
+          </small>
+        </span>
+        <div className="flex gap-2">
+          {custom && (
+            <>
+              <input
+                type="date"
+                aria-label="起始日期"
+                className="rp-input"
+                value={start}
+                max={end}
+                onChange={(e) => {
+                  if (e.target.value && e.target.validity.valid) setRange(e.target.value + "/" + end);
+                }}
+              />
+              <input
+                type="date"
+                aria-label="结束日期"
+                className="rp-input"
+                value={end}
+                min={start}
+                max={today}
+                onChange={(e) => {
+                  if (e.target.value && e.target.validity.valid) setRange(start + "/" + e.target.value);
+                }}
+              />
+            </>
+          )}
+          <select
+            className="rp-input"
+            aria-label="统计区间"
+            value={custom ? "custom" : range}
+            onChange={(e) => setRange(e.target.value === "custom" ? today + "/" + today : e.target.value)}
+          >
+            {Object.keys(ranges).map((v) => (
+              <option key={v} value={v}>
+                近 {v}
+              </option>
+            ))}
+            <option value="custom">自定义</option>
+          </select>
         </div>
       </div>
-
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div
-          className="flex flex-col gap-2 rounded-[12px] p-3"
-          style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              <Layers size={13} style={{ color: "#10A37F" }} />
-              入池账号负载排行
-            </span>
-            <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-              {poolQuota.healthyCount}/{poolQuota.totalCount} 可用
-            </span>
-          </div>
-          <AccountRankList
-            accounts={poolAccounts}
-            privacyMode={privacyMode}
-            onGoPool={onGoPool}
-          />
-        </div>
-
-        <div
-          className="flex flex-col gap-2 rounded-[12px] p-3"
-          style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              <Cpu size={13} style={{ color: "var(--mote-accent)" }} />
-              分模型调用分布
-            </span>
-            <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-              {modelStats.length} 个模型
-            </span>
-          </div>
-          <ModelRankList models={modelStats} />
-        </div>
+      {error && <div role="alert">统计读取失败，请刷新重试</div>}
+      <div className="rp-metrics">
+        {items.map(([id, name, value, hint]) => (
+          <button
+            className="rp-panel"
+            key={id}
+            aria-pressed={metric === id}
+            onClick={() => (id === "errors" && t?.errors ? filter({ outcome: "failed" }) : setKey(id))}
+          >
+            <span className="text-ink-muted">{name}</span>
+            <strong>{value}</strong>
+            <small>{hint}</small>
+          </button>
+        ))}
       </div>
-
-      <div
-        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]"
-        style={{ color: "var(--mote-text-tertiary)" }}
-      >
-        <span>CLIProxyAPI（MIT）本地托管 · 白名单聚合与实时监控</span>
-        {snapshot.running && (
-          <span className="font-mono tabular-nums">
-            已运行 {formatUptime(snapshot.uptimeSec)}
-            {snapshot.pid ? ` · PID ${snapshot.pid}` : ""}
-          </span>
-        )}
+      <div className="rp-hero">
+        <section className="rp-panel">
+          <div className="rp-title">
+            <h3>时段趋势</h3>
+            <select className="rp-input" aria-label="趋势指标" value={metric} onChange={(e) => setKey(e.target.value)}>
+              {Object.entries(metrics).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {r?.series ? (
+            <Trend report={r} metric={metric} from={from} to={to} onSelect={filter} />
+          ) : (
+            <div className="h-44 animate-pulse" />
+          )}
+        </section>
+        <section className="rp-panel flex flex-col justify-between gap-3">
+          <div className="rp-title">
+            <h3>号池余量</h3>
+            <button onClick={() => onGoPool("selected")} className="text-accent-ink">
+              {pq.healthyCount}/{pq.totalCount} 可用 ↗
+            </button>
+          </div>
+          {(
+            [
+              ["5h", pq.hourlyTotalPct, pq.hourlySamples, pq.hourlyAvailable],
+              ["7d", pq.weeklyTotalPct, pq.weeklySamples, pq.weeklyAvailable],
+            ] as const
+          ).map(([name, sum, n, v]) => (
+            <button
+              key={name}
+              className="text-left"
+              onClick={() => onGoPool("selected")}
+              title="健康与冷却账号的已知百分比之和，各套餐实际容量可能不同"
+            >
+              <div className="rp-title mb-1">
+                <b>
+                  {name}　{n ? sum + "%" : "—"}
+                </b>
+                <small>可用 {n ? v + "%" : "—"}</small>
+              </div>
+              <MoteProgressBar height={5} tone="accent" percent={sum / Math.max(1, n)} />
+            </button>
+          ))}
+          <div className="flex justify-between">
+            <button onClick={() => onGoPool("healthy")}>{pq.healthyCount} 健康</button>
+            <button onClick={() => onGoPool("cooldown")}>{pq.cooldownCount} 冷却</button>
+            <button onClick={() => onGoPool("abnormal")}>{pq.abnormalCount} 异常</button>
+            {pq.unknownCount > 0 && <button onClick={() => onGoPool("unknown")}>{pq.unknownCount} 未知</button>}
+          </div>
+          <small>{available ? "预计最早恢复 " + dateTime(available) : "只合计健康和冷却账号的已知余量"}</small>
+        </section>
       </div>
+      {analysis ? (
+        r?.accounts && <History r={r} s={s} privacy={privacyMode} open={filter} />
+      ) : (
+        <section className="rp-panel">
+          <div className="rp-title mb-2">
+            <h3>
+              实时请求　<small>{s.active.length} 进行中</small>
+            </h3>
+            <button className="text-accent-ink" onClick={() => open({})}>
+              查看全部 ↗
+            </button>
+          </div>
+          <RequestHeader />
+          {[...s.active, ...(page?.items ?? [])].slice(0, 8).map((row) => (
+            <RequestRow
+              key={row.id}
+              row={row}
+              s={s}
+              privacy={privacyMode}
+              onClick={() => open(row.outcome === "active" ? { clientId: row.clientId } : { search: row.id })}
+            />
+          ))}
+          {!s.active.length && !page?.items?.length && <div className="py-6 text-center text-ink-muted">等待第一个请求</div>}
+        </section>
+      )}
+      <small>
+        CLIProxyAPI（MIT）本地托管　{s.running && `已运行 ${formatUptime(s.uptimeSec)} · PID ${s.pid}`}　
+        {r?.since ? `自 ${dateTime(r.since)} 起 · ${(r.bytes / 1048576).toFixed(1)} MB` : ""}　明细 30 天 · 汇总 365 天
+      </small>
     </div>
   );
-};
+}

@@ -18,6 +18,8 @@ import (
 )
 
 type cliProxyCodexAuthFile struct {
+	Weight       int    `json:"weight,omitempty"`
+	Priority     int    `json:"priority,omitempty"`
 	Type         string `json:"type"`
 	IDToken      string `json:"id_token"`
 	AccessToken  string `json:"access_token"`
@@ -133,7 +135,7 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 		} else {
 			lastRef = time.Now().UTC().Format(time.RFC3339)
 		}
-		payload := cliProxyCodexAuthFile{
+		payload := cliProxyCodexAuthFile{Weight: cfg.Options.Weights[acc.ID], Priority: cfg.Options.Priorities[acc.ID],
 			Type:         "codex",
 			IDToken:      strings.TrimSpace(creds.IDToken),
 			AccessToken:  strings.TrimSpace(creds.AccessToken),
@@ -160,13 +162,18 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 		}
 	}
 
-	entries, _ := os.ReadDir(authDir)
+	entries, err := os.ReadDir(authDir)
+	if err != nil {
+		return nil, 0, err
+	}
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".json") {
 			continue
 		}
 		if !keptFiles[entry.Name()] {
-			_ = os.Remove(filepath.Join(authDir, entry.Name()))
+			if err := os.Remove(filepath.Join(authDir, entry.Name())); err != nil {
+				return nil, 0, err
+			}
 		}
 	}
 

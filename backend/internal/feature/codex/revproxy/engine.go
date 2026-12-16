@@ -1,10 +1,6 @@
 package revproxy
 
 import (
-	"archive/tar"
-	"archive/zip"
-	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -19,27 +15,14 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
 )
 
 const (
 	maxReleaseJSONBytes = 2 * 1024 * 1024
 	maxChecksumBytes    = 256 * 1024
 	maxDownloadBytes    = 128 * 1024 * 1024
-	maxExtractFileBytes = 150 * 1024 * 1024
-	maxExtractEntries   = 64
 )
-
-type githubRelease struct {
-	TagName string               `json:"tag_name"`
-	Assets  []githubReleaseAsset `json:"assets"`
-}
-
-type githubReleaseAsset struct {
-	Name        string `json:"name"`
-	DownloadURL string `json:"browser_download_url"`
-	Size        int64  `json:"size"`
-}
 
 type installedEngineMeta struct {
 	Version     string `json:"version"`
@@ -60,65 +43,6 @@ func managedBinaryName(goos string) string {
 		return "cli-proxy-api.exe"
 	}
 	return "cli-proxy-api"
-}
-
-func resolvePlatformAssetSuffix(goos, goarch string) (string, error) {
-	var archToken string
-	switch goarch {
-	case "amd64":
-		archToken = "amd64"
-	case "arm64":
-		archToken = "aarch64"
-	default:
-		return "", fmt.Errorf("暂不支持当前 CPU 架构自动下载: %s/%s", goos, goarch)
-	}
-	switch goos {
-	case "windows":
-		return fmt.Sprintf("_windows_%s.zip", archToken), nil
-	case "darwin":
-		return fmt.Sprintf("_darwin_%s.tar.gz", archToken), nil
-	case "linux":
-		return fmt.Sprintf("_linux_%s.tar.gz", archToken), nil
-	default:
-		return "", fmt.Errorf("暂不支持当前操作系统自动下载: %s/%s", goos, goarch)
-	}
-}
-
-func selectReleaseAsset(rel githubRelease, goos, goarch string) (githubReleaseAsset, githubReleaseAsset, error) {
-	suffix, err := resolvePlatformAssetSuffix(goos, goarch)
-	if err != nil {
-		return githubReleaseAsset{}, githubReleaseAsset{}, err
-	}
-	var binAsset, checksumAsset githubReleaseAsset
-	for _, a := range rel.Assets {
-		low := strings.ToLower(strings.TrimSpace(a.Name))
-		if low == "checksums.txt" {
-			checksumAsset = a
-			continue
-		}
-		if strings.HasSuffix(low, suffix) && !strings.Contains(low, "no-plugin") {
-			binAsset = a
-		}
-	}
-	if binAsset.DownloadURL == "" {
-		return githubReleaseAsset{}, githubReleaseAsset{}, fmt.Errorf("未在 %s 找到适配 %s/%s 的预编译包", rel.TagName, goos, goarch)
-	}
-	return binAsset, checksumAsset, nil
-}
-
-func parseChecksumForAsset(raw []byte, assetName string) string {
-	target := strings.TrimSpace(assetName)
-	for _, line := range strings.Split(string(raw), "\n") {
-		fields := strings.Fields(strings.TrimSpace(line))
-		if len(fields) < 2 {
-			continue
-		}
-		name := strings.TrimPrefix(fields[1], "*")
-		if strings.EqualFold(name, target) && len(fields[0]) == 64 {
-			return strings.ToLower(fields[0])
-		}
-	}
-	return ""
 }
 
 func (m *Manager) inspectEngineLocked(cfg Config) EngineInfo {
@@ -175,31 +99,31 @@ func (m *Manager) httpClient(timeout time.Duration) *http.Client {
 	return &http.Client{Timeout: timeout}
 }
 
-func (m *Manager) fetchLatestRelease(ctx context.Context) (githubRelease, error) {
+func (m *Manager) fetchLatestRelease(ctx context.Context) (gateway.Release, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.releaseLatestURL(), nil)
 	if err != nil {
-		return githubRelease{}, err
+		return gateway.Release{}, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "mote-codex-revproxy")
 	resp, err := m.httpClient(25 * time.Second).Do(req)
 	if err != nil {
-		return githubRelease{}, fmt.Errorf("检查 CLIProxyAPI 最新版本失败: %w", err)
+		return gateway.Release{}, fmt.Errorf("检查 CLIProxyAPI 最新版本失败: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return githubRelease{}, fmt.Errorf("GitHub Release 接口返回 HTTP %d", resp.StatusCode)
+		return gateway.Release{}, fmt.Errorf("GitHub Release 接口返回 HTTP %d", resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxReleaseJSONBytes))
 	if err != nil {
-		return githubRelease{}, err
+		return gateway.Release{}, err
 	}
-	var rel githubRelease
+	var rel gateway.Release
 	if err := json.Unmarshal(raw, &rel); err != nil {
-		return githubRelease{}, fmt.Errorf("解析 CLIProxyAPI 发布信息失败: %w", err)
+		return gateway.Release{}, fmt.Errorf("解析 CLIProxyAPI 发布信息失败: %w", err)
 	}
 	if strings.TrimSpace(rel.TagName) == "" {
-		return githubRelease{}, errors.New("CLIProxyAPI 发布信息缺少版本号")
+		return gateway.Release{}, errors.New("CLIProxyAPI 发布信息缺少版本号")
 	}
 	return rel, nil
 }
@@ -210,7 +134,7 @@ func (m *Manager) CheckEngine(ctx context.Context) (EngineInfo, error) {
 	if err != nil {
 		return EngineInfo{}, err
 	}
-	asset, _, assetErr := selectReleaseAsset(rel, runtime.GOOS, runtime.GOARCH)
+	asset, _, assetErr := gateway.SelectReleaseAsset(rel, runtime.GOOS, runtime.GOARCH)
 	m.mu.Lock()
 	m.engineState.LatestVersion = strings.TrimSpace(rel.TagName)
 	m.engineState.CheckedAt = time.Now().UnixMilli()
@@ -316,20 +240,20 @@ func (m *Manager) DownloadEngine(ctx context.Context) (EngineInfo, error) {
 	if err != nil {
 		return fail(err)
 	}
-	asset, checksumAsset, err := selectReleaseAsset(rel, runtime.GOOS, runtime.GOARCH)
+	asset, checksumAsset, err := gateway.SelectReleaseAsset(rel, runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return fail(err)
 	}
 	expectedSHA := ""
 	if checksumAsset.DownloadURL != "" {
 		m.setDownloadProgress(12, "正在拉取 SHA-256 校验清单")
-		if rawSum, sumErr := m.downloadBytes(ctx, checksumAsset.DownloadURL, maxChecksumBytes, nil); sumErr == nil {
-			expectedSHA = parseChecksumForAsset(rawSum, asset.Name)
+		if rawSum, sumErr := gateway.Download(m.httpClient(5*time.Minute), ctx, checksumAsset.DownloadURL, maxChecksumBytes, nil); sumErr == nil {
+			expectedSHA = gateway.ParseChecksumForAsset(rawSum, asset.Name)
 		}
 	}
 
 	m.setDownloadProgress(18, "正在下载 "+asset.Name)
-	archiveData, err := m.downloadBytes(ctx, asset.DownloadURL, maxDownloadBytes, func(done, total int64) {
+	archiveData, err := gateway.Download(m.httpClient(5*time.Minute), ctx, asset.DownloadURL, maxDownloadBytes, func(done, total int64) {
 		if total > 0 {
 			pct := 18 + int(done*65/total)
 			if pct > 83 {
@@ -344,12 +268,15 @@ func (m *Manager) DownloadEngine(ctx context.Context) (EngineInfo, error) {
 
 	sum := sha256.Sum256(archiveData)
 	actualSHA := hex.EncodeToString(sum[:])
-	if expectedSHA != "" && !strings.EqualFold(expectedSHA, actualSHA) {
+	if expectedSHA == "" {
+		return fail(errors.New("未取得发布校验和，已取消安装"))
+	}
+	if !strings.EqualFold(expectedSHA, actualSHA) {
 		return fail(fmt.Errorf("CLIProxyAPI 校验和不一致（期望 %s，实际 %s）", expectedSHA[:12], actualSHA[:12]))
 	}
 
 	m.setDownloadProgress(88, "正在安全解压并校验可执行文件")
-	binBytes, err := extractCLIProxyBinary(asset.Name, archiveData, runtime.GOOS)
+	binBytes, err := gateway.ExtractBinary(asset.Name, archiveData, runtime.GOOS)
 	if err != nil {
 		return fail(err)
 	}
@@ -368,22 +295,32 @@ func (m *Manager) installExtractedBinary(
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fail(err)
 	}
-	if m.IsRunning() {
+	m.op.Lock()
+	defer m.op.Unlock()
+	running := m.IsRunning()
+	if running {
+		if err := m.waitForIdle(context.Background()); err != nil {
+			return fail(err)
+		}
 		m.setDownloadProgress(92, "正在暂停旧引擎以原子更新")
 		_ = m.stopProcessesOnly()
 	}
 	binPath := filepath.Join(dir, managedBinaryName(runtime.GOOS))
-	if err := persistence.AtomicWriteFile(binPath, binBytes, 0o755); err != nil {
-		return fail(fmt.Errorf("写入 CLIProxyAPI 可执行文件失败: %w", err))
-	}
 	meta := installedEngineMeta{
 		Version:     strings.TrimSpace(tagName),
 		AssetName:   assetName,
 		SHA256:      actualSHA,
 		InstalledAt: time.Now().UnixMilli(),
 	}
-	if metaRaw, mErr := json.MarshalIndent(meta, "", "  "); mErr == nil {
-		_ = persistence.AtomicWriteFile(filepath.Join(dir, "meta.json"), metaRaw, 0o600)
+	metaRaw, _ := json.MarshalIndent(meta, "", "  ")
+	err := gateway.Install(binPath, binBytes, metaRaw, func() error {
+		if running {
+			return m.startRuntimeLockedWrap(context.Background())
+		}
+		return nil
+	})
+	if err != nil {
+		return fail(err)
 	}
 	m.mu.Lock()
 	m.engineState.Downloading = false
@@ -409,149 +346,4 @@ func (m *Manager) setDownloadProgress(pct int, stage string) {
 	if changed {
 		m.emitUpdated()
 	}
-}
-
-func (m *Manager) downloadBytes(ctx context.Context, url string, maxBytes int64, onProgress func(done, total int64)) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "mote-codex-revproxy")
-	resp, err := m.httpClient(5 * time.Minute).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("下载返回 HTTP %d", resp.StatusCode)
-	}
-	var out bytes.Buffer
-	buf := make([]byte, 32*1024)
-	limited := io.LimitReader(resp.Body, maxBytes+1)
-	var readTotal int64
-	lastTick := time.Now()
-	for {
-		n, rErr := limited.Read(buf)
-		if n > 0 {
-			readTotal += int64(n)
-			if readTotal > maxBytes {
-				return nil, errors.New("下载产物超出安全大小上限")
-			}
-			out.Write(buf[:n])
-			if onProgress != nil && time.Since(lastTick) >= 180*time.Millisecond {
-				lastTick = time.Now()
-				onProgress(readTotal, resp.ContentLength)
-			}
-		}
-		if rErr == io.EOF {
-			break
-		}
-		if rErr != nil {
-			return nil, rErr
-		}
-	}
-	if onProgress != nil {
-		onProgress(readTotal, resp.ContentLength)
-	}
-	return out.Bytes(), nil
-}
-
-func isSafeArchivePath(name string) bool {
-	if strings.TrimSpace(name) == "" {
-		return false
-	}
-	clean := filepath.Clean(strings.ReplaceAll(name, "\\", "/"))
-	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") || strings.Contains(clean, "../") {
-		return false
-	}
-	return true
-}
-
-func isTargetBinaryEntry(entryName, goos string) bool {
-	base := strings.ToLower(filepath.Base(strings.ReplaceAll(entryName, "\\", "/")))
-	if goos == "windows" {
-		return base == "cli-proxy-api.exe" || base == "cliproxyapi.exe"
-	}
-	return base == "cli-proxy-api" || base == "cliproxyapi"
-}
-
-func extractCLIProxyBinary(assetName string, archiveBytes []byte, goos string) ([]byte, error) {
-	low := strings.ToLower(assetName)
-	if strings.HasSuffix(low, ".zip") {
-		return extractFromZip(archiveBytes, goos)
-	}
-	if strings.HasSuffix(low, ".tar.gz") || strings.HasSuffix(low, ".tgz") {
-		return extractFromTarGz(archiveBytes, goos)
-	}
-	return nil, fmt.Errorf("不支持的归档格式: %s", assetName)
-}
-
-func extractFromZip(data []byte, goos string) ([]byte, error) {
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return nil, fmt.Errorf("解析 ZIP 归档失败: %w", err)
-	}
-	if len(zr.File) > maxExtractEntries {
-		return nil, errors.New("ZIP 归档条目数量超出安全上限")
-	}
-	for _, f := range zr.File {
-		if !isSafeArchivePath(f.Name) {
-			return nil, fmt.Errorf("拦截到不安全的归档路径: %s", f.Name)
-		}
-		if f.FileInfo().IsDir() || f.Mode()&os.ModeSymlink != 0 || !isTargetBinaryEntry(f.Name, goos) {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, err
-		}
-		content, rErr := io.ReadAll(io.LimitReader(rc, maxExtractFileBytes+1))
-		_ = rc.Close()
-		if rErr != nil {
-			return nil, rErr
-		}
-		if int64(len(content)) > maxExtractFileBytes {
-			return nil, errors.New("解压产物超出单文件大小上限")
-		}
-		return content, nil
-	}
-	return nil, errors.New("归档内未找到 CLIProxyAPI 可执行文件")
-}
-
-func extractFromTarGz(data []byte, goos string) ([]byte, error) {
-	gzr, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("解析 tar.gz 归档失败: %w", err)
-	}
-	defer gzr.Close()
-	tr := tar.NewReader(gzr)
-	count := 0
-	for {
-		hdr, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
-		count++
-		if count > maxExtractEntries {
-			return nil, errors.New("tar.gz 归档条目数量超出安全上限")
-		}
-		if !isSafeArchivePath(hdr.Name) {
-			return nil, fmt.Errorf("拦截到不安全的归档路径: %s", hdr.Name)
-		}
-		if hdr.Typeflag != tar.TypeReg || !isTargetBinaryEntry(hdr.Name, goos) {
-			continue
-		}
-		content, rErr := io.ReadAll(io.LimitReader(tr, maxExtractFileBytes+1))
-		if rErr != nil {
-			return nil, rErr
-		}
-		if int64(len(content)) > maxExtractFileBytes {
-			return nil, errors.New("解压产物超出单文件大小上限")
-		}
-		return content, nil
-	}
-	return nil, errors.New("tar.gz 归档内未找到 CLIProxyAPI 可执行文件")
 }
