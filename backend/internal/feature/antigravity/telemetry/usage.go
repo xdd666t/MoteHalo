@@ -101,9 +101,10 @@ func (e *Engine) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (s
 }
 
 type agAttribution struct {
-	manual   map[string]string
-	timeline func(int64) string
-	fallback string
+	manual      map[string]string
+	timeline    func(int64) string
+	cliTimeline func(int64) string
+	fallback    string
 }
 
 func (e *Engine) attribution(ctx context.Context) agAttribution {
@@ -116,6 +117,7 @@ func (e *Engine) attribution(ctx context.Context) agAttribution {
 	if e.deps.Svc.Events != nil {
 		a.manual = e.deps.Svc.Events.ListManualAttributions(proto.PlatformID)
 		a.timeline = e.deps.Svc.Events.LookupUsageTimelineBatch(proto.PlatformID)
+		a.cliTimeline = e.deps.Svc.Events.LookupUsageTimelineBatch(proto.PlatformID + ":cli")
 	}
 	return a
 }
@@ -127,6 +129,15 @@ func (a agAttribution) atTime(ts int64) string {
 		}
 	}
 	return a.fallback
+}
+
+func (a agAttribution) atTimeForScope(ts int64, sourceScope string) string {
+	if sourceScope == "cli" && a.cliTimeline != nil {
+		if key := a.cliTimeline(ts); key != "" {
+			return key
+		}
+	}
+	return a.atTime(ts)
 }
 
 type agTimelineCheck struct {
@@ -145,7 +156,7 @@ func (a agAttribution) apply(events []spi.UsageEvent, trackTimeline bool) []agTi
 			ev.AccountEmail = key
 			continue
 		}
-		ev.AccountEmail = a.atTime(ev.TimestampMs)
+		ev.AccountEmail = a.atTimeForScope(ev.TimestampMs, ev.SourceScope)
 		if trackTimeline {
 			rows = append(rows, agTimelineCheck{timestamp: ev.TimestampMs, key: ev.AccountEmail})
 		}

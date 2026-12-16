@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
 	"mote/backend/internal/core/process"
 	"mote/backend/internal/feature/antigravity/hub"
+	"mote/backend/internal/feature/antigravity/proto"
 )
 
 var (
@@ -75,27 +77,27 @@ func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessa
 	return item, true
 }
 
-func (p *Plugin) readDesktopRefreshToken() string {
+func (p *Plugin) readKeyringCredentialMeta() (string, string) {
 	if raw, found, err := p.svc.Host.Creds().Read(agCredSpec()); err == nil && found {
-		if rt := parseSystemRefreshToken(raw); rt != "" {
-			return rt
-		}
+		return proto.ParseSystemCredentialMeta(raw)
 	}
-	if raw, err := os.ReadFile(p.fallbackPath()); err == nil {
-		if rt := parseSystemRefreshToken(raw); rt != "" {
-			return rt
-		}
-	}
-	return ""
+	return "", ""
 }
 
-func (p *Plugin) readCLIRefreshToken() string {
+func (p *Plugin) readFallbackCredentialMeta() (string, string) {
+	if raw, err := os.ReadFile(p.fallbackPath()); err == nil {
+		return proto.ParseSystemCredentialMeta(raw)
+	}
+	return "", ""
+}
+
+func (p *Plugin) readCLICredentialMeta() (string, string) {
 	cliPath := filepath.Join(p.svc.Host.HomeDir(), ".gemini", "antigravity-cli", agCLISessionFileName)
 	raw, err := os.ReadFile(cliPath)
 	if err != nil {
-		return ""
+		return "", ""
 	}
-	return parseSystemRefreshToken(raw)
+	return proto.ParseSystemCredentialMeta(raw)
 }
 
 func (p *Plugin) matchAccountByRefreshToken(accs []spi.StoredAccount, rt string) (string, string) {
@@ -162,8 +164,16 @@ func (p *Plugin) reconcileClientTargets(ctx context.Context, accs []spi.StoredAc
 	deskRun := p.isTargetRunning("desktop", deskExe.ExePath)
 	ideRun := p.isTargetRunning("ide", ideExe.ExePath)
 
-	deskRT := p.readDesktopRefreshToken()
-	deskID, deskLabel := p.matchAccountByRefreshToken(accs, deskRT)
+	keyringRT, keyringEmail := p.readKeyringCredentialMeta()
+	fbRT, fbEmail := p.readFallbackCredentialMeta()
+	keyringID, keyringLabel := p.matchAccountByRefreshToken(accs, keyringRT)
+	fbID, fbLabel := p.matchAccountByRefreshToken(accs, fbRT)
+
+	deskRT := spi.NonEmptyOr(keyringRT, fbRT)
+	deskID, deskLabel := keyringID, keyringLabel
+	if deskID == "" {
+		deskID, deskLabel = fbID, fbLabel
+	}
 
 	ideRT := ""
 	for _, db := range stateDBs {
@@ -174,45 +184,44 @@ func (p *Plugin) reconcileClientTargets(ctx context.Context, accs []spi.StoredAc
 	}
 	ideID, ideLabel := p.matchAccountByRefreshToken(accs, ideRT)
 
-	cliRT := p.readCLIRefreshToken()
+	cliRT, cliEmail := p.readCLICredentialMeta()
 	cliID, cliLabel := p.matchAccountByRefreshToken(accs, cliRT)
 
 	matchedID := spi.NonEmptyOr(deskID, spi.NonEmptyOr(ideID, cliID))
 	effectiveActive := spi.NonEmptyOr(matchedID, activeID)
 
-	var warnings []string
-	if deskID != "" && ideID != "" && deskID != ideID {
-		msg := "Desktop 与 IDE 本机凭据账号不一致"
-		if ideRun {
-			msg += "（IDE 正在运行，切换后需重启 IDE 生效）"
+	credSplit, splitMsg := detectDesktopCredentialSplit(keyringRT, keyringID, keyringLabel, keyringEmail, fbRT, fbID, fbLabel, fbEmail)
+	if credSplit && p.svc.Events != nil {
+		p.svc.Events.RecordUsageDrift(PlatformID, time.Now().UnixMilli())
+	}
+	if p.svc.Events != nil {
+		if cliKey := strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(cliLabel, cliEmail))); cliKey != "" {
+			p.svc.Events.RecordUsageTimeline(PlatformID+":cli", cliKey, time.Now().UnixMilli(), len(accs))
 		}
-		warnings = append(warnings, msg)
-	} else if ideRun && ideID != "" && effectiveActive != "" && ideID != effectiveActive {
-		warnings = append(warnings, "IDE 正在运行且登录账号与当前激活账号不一致")
 	}
-	if cliID != "" && effectiveActive != "" && cliID != effectiveActive {
-		warnings = append(warnings, "agy CLI 本机凭据与当前激活账号不一致")
-	}
+	warnings, detail := p.buildReconcileWarningsAndDetail(credSplit, splitMsg, deskID, ideID, ideRun, cliID, cliEmail, keyringEmail, effectiveActive)
 
 	st := spi.ClientStatus{
-		Platform:        PlatformID,
-		DisplayName:     "Antigravity",
-		Detected:        hasCred || deskExe.ExePath != "" || ideExe.ExePath != "" || cliExe.ExePath != "",
-		Running:         deskRun || ideRun,
-		CredentialPath:  credPath,
+		Platform:         PlatformID,
+		DisplayName:      "Antigravity",
+		Detected:         hasCred || deskExe.ExePath != "" || ideExe.ExePath != "" || cliExe.ExePath != "",
+		Running:          deskRun || ideRun,
+		CredentialPath:   credPath,
 		ClientExePath:    spi.NonEmptyOr(deskExe.ExePath, ideExe.ExePath),
 		ClientExeExists:  deskExe.ExePath != "" || ideExe.ExePath != "",
 		InstallKind:      spi.NonEmptyOr(deskExe.InstallKind, ideExe.InstallKind),
 		InstalledVersion: hub.ResolveInstalledDesktopVersion(spi.NonEmptyOr(deskExe.ExePath, ideExe.ExePath)),
 		ActiveAccountID:  effectiveActive,
-		DiskMatched:     matchedID != "",
-		SyncWarning:     strings.Join(warnings, "；"),
+		DiskMatched:      matchedID != "",
+		SyncWarning:      strings.Join(warnings, "；"),
+		Detail:           detail,
 		Targets: []spi.ClientTargetStatus{
 			{
 				ID: "desktop", Label: "Desktop",
 				Detected: deskExe.ExePath != "" || deskRT != "", Running: deskRun, Path: deskExe.ExePath,
 				ActiveAccountID: deskID, ActiveLabel: deskLabel,
-				Synced: deskID != "" && deskID == effectiveActive,
+				Synced: !credSplit && deskID != "" && deskID == effectiveActive,
+				Detail: splitMsg,
 			},
 			{
 				ID: "ide", Label: "IDE",
@@ -235,6 +244,57 @@ func (p *Plugin) reconcileClientTargets(ctx context.Context, accs []spi.StoredAc
 		}
 	}
 	return st, matchedID
+}
+
+func (p *Plugin) buildReconcileWarningsAndDetail(
+	credSplit bool,
+	splitMsg, deskID, ideID string,
+	ideRun bool,
+	cliID, cliEmail, keyringEmail, effectiveActive string,
+) ([]string, string) {
+	var warnings []string
+	if credSplit {
+		warnings = append(warnings, splitMsg)
+	}
+	if deskID != "" && ideID != "" && deskID != ideID {
+		msg := "Desktop 与 IDE 本机凭据账号不一致"
+		if ideRun {
+			msg += "（IDE 正在运行，切换后需重启 IDE 生效）"
+		}
+		warnings = append(warnings, msg)
+	} else if ideRun && ideID != "" && effectiveActive != "" && ideID != effectiveActive {
+		warnings = append(warnings, "IDE 正在运行且登录账号与当前激活账号不一致")
+	}
+	if cliID != "" && effectiveActive != "" && cliID != effectiveActive {
+		warnings = append(warnings, "agy CLI 本机凭据与当前激活账号不一致")
+	} else if cliEmail != "" && keyringEmail != "" && !strings.EqualFold(cliEmail, keyringEmail) {
+		warnings = append(warnings, fmt.Sprintf("agy CLI 凭据 (%s) 与系统凭据 (%s) 不一致", cliEmail, keyringEmail))
+	}
+	var detail string
+	if p.svc.Host != nil && !p.svc.Host.IsolatedHost() {
+		if extSummary := hub.FormatExternalSharedSummary(hub.FindRunningExternalACPProcesses()); extSummary != "" {
+			detail = "外部 ACP/CLI 进程: " + extSummary
+			if len(warnings) > 0 {
+				warnings = append(warnings, fmt.Sprintf("检测到外部 ACP/CLI 进程（%s），可能定时刷新并覆盖凭据", extSummary))
+			}
+		}
+	}
+	return warnings, detail
+}
+
+func detectDesktopCredentialSplit(keyringRT, keyringID, keyringLabel, keyringEmail, fbRT, fbID, fbLabel, fbEmail string) (bool, string) {
+	if keyringRT == "" || fbRT == "" {
+		return false, ""
+	}
+	mismatch := (keyringID != "" && fbID != "" && keyringID != fbID) ||
+		(keyringEmail != "" && fbEmail != "" && !strings.EqualFold(keyringEmail, fbEmail)) ||
+		((keyringID != "" || fbID != "") && keyringID != fbID)
+	if !mismatch {
+		return false, ""
+	}
+	left := spi.NonEmptyOr(keyringLabel, spi.NonEmptyOr(keyringEmail, "系统凭据账号"))
+	right := spi.NonEmptyOr(fbLabel, spi.NonEmptyOr(fbEmail, "回退凭据账号"))
+	return true, fmt.Sprintf("检测到凭据脑裂：系统凭据为 %s，桌面回退文件 (jetski) 为 %s，请重新切号对齐", left, right)
 }
 
 func shortAGBucketTag(b QuotaBucket) string {

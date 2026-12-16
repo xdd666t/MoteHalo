@@ -209,6 +209,24 @@ export const AntigravityLinkageSection: React.FC<{
           ariaLabel="同步写入 agy CLI"
         />
       </div>
+      <div
+        className="flex items-center justify-between gap-3 pt-2"
+        style={{ borderTop: "1px solid var(--mote-border)" }}
+      >
+        <div>
+          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+            切号时清理外部 IDE 的 Antigravity ACP/CLI 进程
+          </div>
+          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            仅结束共享全局凭据的 ACP/CLI 子进程（如 Android Studio ACP，不关闭宿主 IDE），防止旧账号定时刷新回弹
+          </div>
+        </div>
+        <MoteSwitch
+          checked={s.stopExternalAcp !== false}
+          onChange={(v) => ctx.onChange({ ...s, stopExternalAcp: v })}
+          ariaLabel="切号时清理外部 ACP/CLI 进程"
+        />
+      </div>
     </div>
   );
 };

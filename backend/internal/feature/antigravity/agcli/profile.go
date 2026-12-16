@@ -11,6 +11,7 @@ import (
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/antigravity/proto"
 )
 
 type CLIRunner func(ctx context.Context, binary string, args []string, workDir string, extraEnv, removeEnv []string) (process.CaptureResult, error)
@@ -107,4 +108,24 @@ func resetRunCLILog(profileDir string) {
 		return
 	}
 	_ = os.Remove(filepath.Join(profileDir, "cli.log"))
+}
+
+// HasMissingAICodeScopeLog 检查本次 agy CLI 日志是否报告 OAuth Token 缺少 aicode scope。
+func HasMissingAICodeScopeLog(profileDir string) bool {
+	buf, err := readTailBytes(filepath.Join(profileDir, "cli.log"), 512*1024)
+	if err != nil || len(buf) == 0 {
+		return false
+	}
+	low := strings.ToLower(string(buf))
+	return strings.Contains(low, "oauth token lacks "+strings.ToLower(proto.AICodeScopeMarker)) ||
+		strings.Contains(low, "access_token_scope_insufficient")
+}
+
+// ShouldSkipCreditsProbe 根据已缓存的 OAuth scope 状态判断是否跳过注定回退的 /credits 探测。
+func ShouldSkipCreditsProbe(pl proto.Payload, missingFromUsage bool) bool {
+	if missingFromUsage || strings.TrimSpace(pl.ScopeWarning) != "" {
+		return true
+	}
+	scope := strings.TrimSpace(pl.OAuthScope)
+	return scope != "" && !strings.Contains(scope, proto.AICodeScopeMarker)
 }

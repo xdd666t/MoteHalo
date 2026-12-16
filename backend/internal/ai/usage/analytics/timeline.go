@@ -13,7 +13,10 @@ import (
 	"mote/backend/internal/core/persistence"
 )
 
-const maxTimelineEntries = 500
+const (
+	maxTimelineEntries = 500
+	maxDriftMarkers    = 120
+)
 
 // --- 多账号切号归因时间线 ---
 
@@ -23,8 +26,9 @@ type TimelineEntry struct {
 }
 
 type timelineDisk struct {
-	Version int                        `json:"version"`
-	Scopes  map[string][]TimelineEntry `json:"scopes"`
+	Version     int                        `json:"version"`
+	Scopes      map[string][]TimelineEntry `json:"scopes"`
+	DriftEvents map[string][]int64         `json:"driftEvents,omitempty"`
 }
 
 // TimelineStore 按任意作用域维护多账号切换时间线，用于为本地日志回溯归因账号。
@@ -32,6 +36,7 @@ type TimelineStore struct {
 	mu           sync.RWMutex
 	path         string
 	scopes       map[string][]TimelineEntry
+	driftEvents  map[string][]int64
 	bootstrapped map[string]bool
 }
 
@@ -40,9 +45,23 @@ func NewTimelineStore(cacheDir string) *TimelineStore {
 	if strings.TrimSpace(cacheDir) != "" {
 		p = filepath.Join(cacheDir, "ai_usage_timelines_v1.json")
 	}
-	t := &TimelineStore{path: p, scopes: make(map[string][]TimelineEntry), bootstrapped: make(map[string]bool)}
+	t := &TimelineStore{
+		path:         p,
+		scopes:       make(map[string][]TimelineEntry),
+		driftEvents:  make(map[string][]int64),
+		bootstrapped: make(map[string]bool),
+	}
 	t.load()
 	return t
+}
+
+func isInvalidTimelineAccountKey(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "unknown", "null", "none", "n/a", "undefined":
+		return true
+	default:
+		return false
+	}
 }
 
 func (t *TimelineStore) load() {
@@ -54,9 +73,16 @@ func (t *TimelineStore) load() {
 		return
 	}
 	var disk timelineDisk
-	if json.Unmarshal(raw, &disk) == nil && disk.Scopes != nil {
-		for k, v := range disk.Scopes {
-			t.scopes[k] = collapseTimeline(v)
+	if json.Unmarshal(raw, &disk) == nil {
+		if disk.Scopes != nil {
+			for k, v := range disk.Scopes {
+				t.scopes[k] = collapseTimeline(v)
+			}
+		}
+		if disk.DriftEvents != nil {
+			for k, v := range disk.DriftEvents {
+				t.driftEvents[strings.ToLower(strings.TrimSpace(k))] = normalizeDriftMarkers(v)
+			}
 		}
 	}
 }
@@ -66,9 +92,73 @@ func (t *TimelineStore) saveLocked() {
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(t.path), 0o700)
-	if b, err := json.Marshal(timelineDisk{Version: 1, Scopes: t.scopes}); err == nil {
+	if b, err := json.Marshal(timelineDisk{Version: 1, Scopes: t.scopes, DriftEvents: t.driftEvents}); err == nil {
 		_ = persistence.AtomicWriteFile(t.path, b, 0o600)
 	}
+}
+
+func normalizeDriftMarkers(in []int64) []int64 {
+	if len(in) == 0 {
+		return nil
+	}
+	cp := append([]int64(nil), in...)
+	sort.Slice(cp, func(i, j int) bool { return cp[i] < cp[j] })
+	out := make([]int64, 0, len(cp))
+	for _, ts := range cp {
+		if ts <= 0 {
+			continue
+		}
+		if len(out) > 0 && ts-out[len(out)-1] < 5_000 {
+			continue
+		}
+		out = append(out, ts)
+	}
+	if len(out) > maxDriftMarkers {
+		out = out[len(out)-maxDriftMarkers:]
+	}
+	return out
+}
+
+// RecordDrift 记录指定作用域发生外部凭据漂移或凭据脑裂的时间戳，供配额校准阻断脏周期污染 EWMA。
+func (t *TimelineStore) RecordDrift(scope string, tsMs int64) {
+	if t == nil {
+		return
+	}
+	normScope := strings.ToLower(strings.TrimSpace(scope))
+	if normScope == "" {
+		return
+	}
+	if tsMs <= 0 {
+		tsMs = time.Now().UnixMilli()
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	prev := t.driftEvents[normScope]
+	if len(prev) > 0 && tsMs-prev[len(prev)-1] < 5_000 && tsMs >= prev[len(prev)-1] {
+		return
+	}
+	t.driftEvents[normScope] = normalizeDriftMarkers(append(prev, tsMs))
+	t.saveLocked()
+}
+
+// HasDriftInWindow 判断指定作用域在 [startMs, endMs] 窗口内是否记录过外部漂移或凭据脑裂。
+func (t *TimelineStore) HasDriftInWindow(scope string, startMs, endMs int64) bool {
+	if t == nil {
+		return false
+	}
+	normScope := strings.ToLower(strings.TrimSpace(scope))
+	if normScope == "" {
+		return false
+	}
+	t.mu.RLock()
+	markers := t.driftEvents[normScope]
+	t.mu.RUnlock()
+	for _, ts := range markers {
+		if ts >= startMs && (endMs <= 0 || ts <= endMs) {
+			return true
+		}
+	}
+	return false
 }
 
 func collapseTimeline(entries []TimelineEntry) []TimelineEntry {
@@ -80,7 +170,7 @@ func collapseTimeline(entries []TimelineEntry) []TimelineEntry {
 	out := make([]TimelineEntry, 0, len(cp))
 	for _, e := range cp {
 		k := strings.ToLower(strings.TrimSpace(e.AccountKey))
-		if k == "" {
+		if isInvalidTimelineAccountKey(k) {
 			continue
 		}
 		e.AccountKey = k
@@ -98,7 +188,7 @@ func collapseTimeline(entries []TimelineEntry) []TimelineEntry {
 func (t *TimelineStore) Record(scope, accountKey string, tsMs int64, totalAccounts int) {
 	normScope := strings.ToLower(strings.TrimSpace(scope))
 	normKey := strings.ToLower(strings.TrimSpace(accountKey))
-	if normScope == "" || normKey == "" {
+	if normScope == "" || isInvalidTimelineAccountKey(normKey) {
 		return
 	}
 	if tsMs <= 0 {
@@ -147,13 +237,13 @@ func (t *TimelineStore) BootstrapScope(scope string, history []TimelineEntry, ac
 	merged := make([]TimelineEntry, 0, len(t.scopes[normScope])+len(history))
 	merged = append(merged, t.scopes[normScope]...)
 	for _, h := range history {
-		if h.SinceMs > 0 && strings.TrimSpace(h.AccountKey) != "" {
+		if h.SinceMs > 0 && !isInvalidTimelineAccountKey(h.AccountKey) {
 			merged = append(merged, h)
 		}
 	}
 	next := collapseTimeline(merged)
 	if len(next) == 0 {
-		if act := strings.ToLower(strings.TrimSpace(activeKey)); act != "" {
+		if act := strings.ToLower(strings.TrimSpace(activeKey)); !isInvalidTimelineAccountKey(act) {
 			since := int64(0)
 			if knownCount > 1 {
 				since = time.Now().UnixMilli()
@@ -308,7 +398,7 @@ func (t *TimelineStore) MergeHints(scope string, hints []spi.UsageTimelineHint) 
 	added := 0
 	for _, h := range hints {
 		k := strings.ToLower(strings.TrimSpace(h.AccountKey))
-		if k == "" || h.SinceMs <= 0 {
+		if isInvalidTimelineAccountKey(k) || h.SinceMs <= 0 {
 			continue
 		}
 		if hasConflictingTimelineEntry(prev, h.SinceMs, k) {

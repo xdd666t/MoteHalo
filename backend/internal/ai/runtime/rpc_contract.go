@@ -8,7 +8,7 @@ import (
 
 func coreTSImports() []string {
 	return []string{
-		`import type { AccountDetailView, AccountUsagePref, AutoBackupEntry, AutoSwitchDryRunResult, CheckinLogRecord, CheckinState, DeviceFingerprintProfile, ExportRequest, ExportResult, GlobalAISettings, ImportCommitResult, ImportPreviewResult, InstancePreflightReport, ManagedInstance, OAuthSessionView, OverviewSnapshot, PlatformQuotaStrategyEntry, PlatformSnapshot, PricingState, ProgressEvent, ProxyBindingConfig, ProxyProbeResult, ProxyProfileView, RecycledAccountView, SwitchHistoryEntry, SwitchOptions, SwitchResult, UsageDashboardResult, UsageEventsPage, UsageRecoveryRunResult, UsageRecoveryStatus, UsageSummariesResponse, WakeupHistoryEntry, WakeupTask, WeeklyBudgetHistoryResult } from "../types";`,
+		`import type { AccountDetailView, AccountUsagePref, AutoBackupEntry, AutoSwitchDryRunResult, CheckinLogRecord, CheckinState, DeviceFingerprintProfile, ExportRequest, ExportResult, ExternalDriftEvent, GlobalAISettings, ImportCommitResult, ImportPreviewResult, InstancePreflightReport, ManagedInstance, OAuthSessionView, OverviewSnapshot, PlatformQuotaStrategyEntry, PlatformSnapshot, PricingState, ProgressEvent, ProxyBindingConfig, ProxyProbeResult, ProxyProfileView, RecycledAccountView, SwitchHistoryEntry, SwitchOptions, SwitchResult, UsageDashboardResult, UsageEventsPage, UsageRecoveryRunResult, UsageRecoveryStatus, UsageSummariesResponse, WakeupHistoryEntry, WakeupTask, WeeklyBudgetHistoryResult } from "../types";`,
 	}
 }
 
@@ -137,6 +137,7 @@ func coreEventTopics() []contract.EventTopicEntry {
 		{Topic: "ai.overview.updated", PayloadTS: "OverviewSnapshot", PayloadType: spi.OverviewSnapshot{}},
 		{Topic: "ai.platform.updated", PayloadTS: "PlatformSnapshot", PayloadType: spi.PlatformSnapshot{}},
 		{Topic: "ai.progress", PayloadTS: "ProgressEvent", PayloadType: spi.ProgressEvent{}},
+		{Topic: "ai.externalDrift", PayloadTS: "ExternalDriftEvent", PayloadType: spi.ExternalDriftEvent{}},
 		{Topic: "ai.popoverPlatform", PayloadTS: "{ platform: string }"},
 		{Topic: "ai.usageWindowTarget", PayloadTS: "{ platform: string; accountKey: string; tab: string }"},
 		{Topic: "ai.usageUpdated", PayloadTS: "{ platform: string; updatedAtMs: number }"},

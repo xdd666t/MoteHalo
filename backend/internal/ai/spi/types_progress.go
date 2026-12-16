@@ -49,3 +49,17 @@ type ProgressEvent struct {
 	Tracks       []ProgressTrack      `json:"tracks,omitempty"`
 	Steps        []SwitchProgressStep `json:"steps,omitempty"`
 }
+
+// ExternalDriftEvent 描述后台对账检测到本机客户端凭据被外部进程改写/回弹的实时告警事件。
+type ExternalDriftEvent struct {
+	Platform      string `json:"platform"`
+	DisplayName   string `json:"displayName"`
+	FromAccountID string `json:"fromAccountId,omitempty"`
+	FromLabel     string `json:"fromLabel,omitempty"`
+	ToAccountID   string `json:"toAccountId"`
+	ToLabel       string `json:"toLabel"`
+	Rebounded     bool   `json:"rebounded"`
+	SyncWarning   string `json:"syncWarning,omitempty"`
+	Detail        string `json:"detail,omitempty"`
+	DetectedAtMs  int64  `json:"detectedAtMs"`
+}

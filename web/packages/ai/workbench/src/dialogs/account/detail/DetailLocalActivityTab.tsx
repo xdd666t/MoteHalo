@@ -90,8 +90,20 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
                 style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
               >
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <MoteBadge tone={item.trigger === "auto" ? "accent" : "neutral"}>
-                    {item.trigger === "auto" ? "自动切号" : "手动切号"}
+                  <MoteBadge
+                    tone={
+                      item.trigger === "external_detected"
+                        ? "warning"
+                        : item.trigger === "auto"
+                          ? "accent"
+                          : "neutral"
+                    }
+                  >
+                    {item.trigger === "external_detected"
+                      ? "外部变更"
+                      : item.trigger === "auto"
+                        ? "自动切号"
+                        : "手动切号"}
                   </MoteBadge>
                   <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
                     {item.reason || item.writtenTarget || "切换至该账号"}

@@ -28,6 +28,7 @@ type agSwitchRestorePlan struct {
 	debugArgsByTgt   map[string][]string
 	hubsToRestart    []hub.Snapshot
 	foreignFocusHWND uintptr
+	postSwitchWarns  []string
 }
 
 func (p *Plugin) resolveStopAndRestoreTargets(ctx context.Context, target string, cfg Settings) (stopTargets []string, launchTargets []string) {
@@ -71,6 +72,9 @@ func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, tar
 		}
 	}
 	if !restartClient || target == "cli" {
+		if target == "cli" {
+			warns = append(warns, p.cleanupOrphanAndExternalProcesses(ctx, taskID, identity, cfg, &plan)...)
+		}
 		return plan, warns
 	}
 	if strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
@@ -114,14 +118,8 @@ func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, tar
 		p.emitSwitchPhase(taskID, "stop_client", identity, "目标客户端未运行，跳过退出步骤")
 	}
 
-	// 清理任何历史残留的孤儿 language_server / agy --hub，彻底防止后台旧会话反写凭据导致账号回弹。
-	if p.svc.Host != nil && !p.svc.Host.IsolatedHost() {
-		if stopped, orphanWarns := hub.StopOrphanAntigravityServers(ctx); stopped > 0 {
-			p.emitSwitchPhase(taskID, "stop_client", identity, fmt.Sprintf("已清理 %d 个后台残留语言服务进程", stopped))
-		} else if len(orphanWarns) > 0 {
-			warns = append(warns, orphanWarns...)
-		}
-	}
+	// 清理任何历史残留的孤儿 language_server / agy --hub 及外部共享凭据的 ACP/CLI 进程，防止后台旧会话反写凭据导致账号回弹。
+	warns = append(warns, p.cleanupOrphanAndExternalProcesses(ctx, taskID, identity, cfg, &plan)...)
 	if cfg.SyncIDE && len(dbPaths) > 0 {
 		for _, dbPath := range dbPaths {
 			_ = hostenv.WaitForSQLiteReady(ctx, dbPath, 2500*time.Millisecond)
@@ -133,6 +131,28 @@ func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, tar
 		}
 	}
 	return plan, warns
+}
+
+func (p *Plugin) cleanupOrphanAndExternalProcesses(ctx context.Context, taskID, identity string, cfg Settings, plan *agSwitchRestorePlan) []string {
+	if p.svc.Host == nil || p.svc.Host.IsolatedHost() {
+		return nil
+	}
+	stopExt := cfg.ShouldStopExternalACP()
+	stopped, summary, orphanWarns := hub.StopOrphanAntigravityServers(ctx, stopExt)
+	if stopped > 0 {
+		detail := fmt.Sprintf("已清理 %d 个后台残留服务/外部 ACP 进程", stopped)
+		if summary != "" {
+			detail += "（" + summary + "）"
+		}
+		p.emitSwitchPhase(taskID, "stop_client", identity, detail)
+	}
+	if !stopExt {
+		if ext := hub.FindRunningExternalACPProcesses(); len(ext) > 0 {
+			plan.postSwitchWarns = append(plan.postSwitchWarns,
+				fmt.Sprintf("检测到外部 ACP/CLI 进程仍在运行（%s），未自动清理，可能定时刷新并覆盖凭据", hub.FormatExternalSharedSummary(ext)))
+		}
+	}
+	return orphanWarns
 }
 
 func formatGracefulStopDetail(ev process.StopProgress) string {
@@ -295,6 +315,7 @@ func (p *Plugin) captureForeignForegroundWindow() uintptr {
 // writeSwitchTargetsConcurrent 并发原子写入 Keyring、Desktop 回退文件、CLI 会话与所有 IDE state.vscdb，将写盘阶段压缩至 <15ms。
 func (p *Plugin) writeSwitchTargetsConcurrent(
 	ctx context.Context,
+	target string,
 	identity string,
 	pl Payload,
 	cfg Settings,
@@ -348,13 +369,19 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 		addTarget(fbPath)
 	}()
 
-	if cfg.SyncCLI {
+	if cfg.SyncCLI || target == "cli" {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if os.MkdirAll(cliDir, 0o700) == nil && persistence.AtomicWriteFile(cliPath, payloadBytes, 0o600) == nil {
-				addTarget(cliPath)
+			if cliErr := writeCLISessionWithRetry(cliDir, cliPath, payloadBytes); cliErr != nil {
+				if target == "cli" {
+					setFatal(fmt.Errorf("写入 agy CLI 会话凭据失败: %w", cliErr))
+				} else {
+					addWarn(fmt.Sprintf("同步 agy CLI 会话凭据失败: %v", cliErr))
+				}
+				return
 			}
+			addTarget(cliPath)
 		}()
 	}
 	if cfg.SyncIDE {
@@ -373,6 +400,23 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 	}
 	wg.Wait()
 	return writtenTargets, warns, fatalErr
+}
+
+func writeCLISessionWithRetry(cliDir, cliPath string, payloadBytes []byte) error {
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if err := os.MkdirAll(cliDir, 0o700); err != nil {
+			lastErr = err
+		} else if err := persistence.AtomicWriteFile(cliPath, payloadBytes, 0o600); err != nil {
+			lastErr = err
+		} else {
+			return nil
+		}
+		if attempt < 2 {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	return lastErr
 }
 
 var (

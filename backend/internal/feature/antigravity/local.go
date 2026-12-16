@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -86,25 +85,8 @@ func (p *Plugin) extractLocalRefreshToken() (string, error) {
 }
 
 func parseSystemRefreshToken(raw []byte) string {
-	trimmed := strings.TrimSpace(string(raw))
-	if trimmed != "" && !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "go-keyring-base64:") && len(trimmed)%2 == 0 {
-		if decHex, err := hex.DecodeString(trimmed); err == nil {
-			cand := strings.TrimSpace(string(decHex))
-			if strings.HasPrefix(cand, "{") || strings.HasPrefix(cand, "go-keyring-base64:") {
-				trimmed = cand
-			}
-		}
-	}
-	if strings.HasPrefix(trimmed, "go-keyring-base64:") {
-		if dec, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(trimmed, "go-keyring-base64:")); err == nil {
-			trimmed = strings.TrimSpace(string(dec))
-		}
-	}
-	var pl systemCredentialPayload
-	if json.Unmarshal([]byte(trimmed), &pl) != nil {
-		return ""
-	}
-	return strings.TrimSpace(pl.Token.RefreshToken)
+	rt, _ := proto.ParseSystemCredentialMeta(raw)
+	return rt
 }
 
 func readRefreshTokenFromStateDB(dbPath string) (string, error) {
@@ -151,7 +133,12 @@ func (p *Plugin) buildOAuthUpsertCmd(email, displayName string, tok tokenRespons
 	if targetID == "" {
 		targetID = spi.StableID("ag", cleanEmail)
 	}
-	pl := Payload{TokenExpirySec: expSec, OAuthScope: strings.TrimSpace(tok.Scope)}
+	scope := strings.TrimSpace(tok.Scope)
+	scopeWarn := ""
+	if scope != "" && !strings.Contains(scope, agRequiredScope) {
+		scopeWarn = "当前授权缺少 aicode 权限，建议重新授权以恢复完整 Credits 与查额通道"
+	}
+	pl := Payload{TokenExpirySec: expSec, OAuthScope: scope, ScopeWarning: scopeWarn}
 	return spi.UpsertAccountCmd{
 		ID: targetID, Platform: PlatformID, Identity: cleanEmail, DisplayName: displayName,
 		CredentialsSealed: p.sealCredentials(Credentials{AccessToken: tok.AccessToken, RefreshToken: tok.RefreshToken, IDToken: tok.IDToken}),
@@ -188,11 +175,17 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if err != nil {
 		return spi.SwitchResult{}, err
 	}
-	writtenTargets, writeWarns, writeErr := p.writeSwitchTargetsConcurrent(ctx, acc.Identity, pl, cfg, fbPath, cliDir, cliPath, dbPaths, credPayload, payloadBytes, access, refresh, idTok, expSec)
+	writtenTargets, writeWarns, writeErr := p.writeSwitchTargetsConcurrent(ctx, target, acc.Identity, pl, cfg, fbPath, cliDir, cliPath, dbPaths, credPayload, payloadBytes, access, refresh, idTok, expSec)
 	if writeErr != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, writeErr
 	}
+	warns = append(warns, plan.postSwitchWarns...)
 	warns = append(warns, writeWarns...)
+	if (cfg.SyncCLI || target == "cli") && p.svc.Events != nil {
+		if k := strings.ToLower(strings.TrimSpace(acc.Identity)); k != "" {
+			p.svc.Events.RecordUsageTimeline(PlatformID+":cli", k, time.Now().UnixMilli(), 2)
+		}
+	}
 
 	if restartClient && target != "cli" && p.svc.SwitchSafety != nil {
 		if cdErr := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, acc.Identity); cdErr != nil {

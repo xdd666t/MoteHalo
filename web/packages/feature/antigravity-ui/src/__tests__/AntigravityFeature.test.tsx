@@ -369,4 +369,19 @@ describe("@mote/feature-antigravity-ui", () => {
     expect(screen.getByText("ULTRA 5X")).toBeTruthy();
     expect(screen.getByText("CLI timeout fallback")).toBeTruthy();
   });
+
+  it("renders stopExternalAcp toggle in Antigravity linkage settings and defaults to enabled", () => {
+    const onChange = vi.fn();
+    const node = antigravityAIPlugin.renderLinkageSettingsSection?.({
+      platform: "antigravity",
+      settings: { syncIde: true, syncCli: true },
+      onChange,
+    });
+    render(<div>{node}</div>);
+
+    const toggle = screen.getByRole("switch", { name: "切号时清理外部 ACP/CLI 进程" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ stopExternalAcp: false }));
+  });
 });

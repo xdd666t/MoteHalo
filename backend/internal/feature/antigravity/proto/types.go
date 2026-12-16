@@ -1,6 +1,9 @@
 package proto
 
 import (
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"strings"
 
 	"mote/backend/internal/ai/hostenv"
@@ -34,6 +37,7 @@ type Payload struct {
 	IsGCPTos       bool   `json:"isGcpTos,omitempty"`
 	TokenExpirySec int64  `json:"tokenExpirySec,omitempty"`
 	OAuthScope     string `json:"oauthScope,omitempty"`
+	ScopeWarning   string `json:"scopeWarning,omitempty"`
 	PendingOAuth   bool   `json:"pendingOAuth,omitempty"`
 	QuotaErrorCode int    `json:"quotaErrorCode,omitempty"`
 	ErrorReason    string `json:"errorReason,omitempty"`
@@ -110,6 +114,11 @@ type Settings struct {
 	BackgroundPoolRefresh bool                 `json:"backgroundPoolRefresh"`
 	SyncIDE               bool                 `json:"syncIde"`
 	SyncCLI               bool                 `json:"syncCli"`
+	StopExternalACP       *bool                `json:"stopExternalAcp,omitempty"`
+}
+
+func (s Settings) ShouldStopExternalACP() bool {
+	return s.StopExternalACP == nil || *s.StopExternalACP
 }
 
 type AgyCLIInstallStatus struct {
@@ -192,6 +201,7 @@ func DefaultSettings() Settings {
 	sr.Enabled = false
 	return Settings{
 		SmartRefresh: sr, BackgroundPoolRefresh: false, SyncIDE: true, SyncCLI: true,
+		StopExternalACP: hostenv.BoolPtr(true),
 	}
 }
 
@@ -271,4 +281,33 @@ func DecodeQuota(acc spi.StoredAccount) *Quota {
 		return nil
 	}
 	return &q
+}
+
+// ParseSystemCredentialMeta 解析系统 Keyring / jetski / CLI 凭据载荷，同时提取 refresh_token 与邮箱标识。
+func ParseSystemCredentialMeta(raw []byte) (refreshToken, email string) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed != "" && !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "go-keyring-base64:") && len(trimmed)%2 == 0 {
+		if decHex, err := hex.DecodeString(trimmed); err == nil {
+			cand := strings.TrimSpace(string(decHex))
+			if strings.HasPrefix(cand, "{") || strings.HasPrefix(cand, "go-keyring-base64:") {
+				trimmed = cand
+			}
+		}
+	}
+	if strings.HasPrefix(trimmed, "go-keyring-base64:") {
+		if dec, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(trimmed, "go-keyring-base64:")); err == nil {
+			trimmed = strings.TrimSpace(string(dec))
+		}
+	}
+	var pl SystemCredentialPayload
+	if json.Unmarshal([]byte(trimmed), &pl) != nil {
+		return "", ""
+	}
+	var doc map[string]any
+	_ = json.Unmarshal([]byte(trimmed), &doc)
+	email = strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(
+		hostenv.FirstString(doc, "id_token_email"),
+		ExtractJWTEmailClaim(pl.IDToken),
+	)))
+	return strings.TrimSpace(pl.Token.RefreshToken), email
 }

@@ -170,6 +170,19 @@ export interface ClientStatus {
   readonly targets?: readonly ClientTargetStatus[];
 }
 
+export interface ExternalDriftEvent {
+  readonly platform: string;
+  readonly displayName: string;
+  readonly fromAccountId?: string;
+  readonly fromLabel?: string;
+  readonly toAccountId: string;
+  readonly toLabel: string;
+  readonly rebounded: boolean;
+  readonly syncWarning?: string;
+  readonly detail?: string;
+  readonly detectedAtMs: number;
+}
+
 export interface AccountGroup {
   readonly id: string;
   readonly platform: string;

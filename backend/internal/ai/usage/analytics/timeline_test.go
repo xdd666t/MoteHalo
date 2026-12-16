@@ -79,3 +79,42 @@ func TestTimelineStoreMigrateLegacyScopesMergesAndFiltersForeignAccounts(t *test
 		t.Fatalf("reloaded store ts=5500 expected 路人, got %q", got)
 	}
 }
+
+func TestTimelineStoreRejectsUnknownAndPersistsDriftMarkers(t *testing.T) {
+	dir := t.TempDir()
+	dirty := `{
+  "version": 1,
+  "scopes": {
+    "beta_cn": [
+      {"accountKey": "unknown", "sinceMs": 1000},
+      {"accountKey": "real@example.com", "sinceMs": 2000}
+    ]
+  }
+}`
+	if err := os.WriteFile(filepath.Join(dir, "ai_usage_timelines_v1.json"), []byte(dirty), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	store := NewTimelineStore(dir)
+	if got := store.KeyAt("beta_cn", 1500); got != "" {
+		t.Fatalf("pre-existing unknown key must be scrubbed on load, got %q", got)
+	}
+	if got := store.KeyAt("beta_cn", 2500); got != "real@example.com" {
+		t.Fatalf("valid key should remain intact, got %q", got)
+	}
+
+	store.Record("beta_cn", "unknown", 3000, 2)
+	store.Record("beta_cn", "UNKNOWN", 4000, 2)
+	if got := store.KeyAt("beta_cn", 4500); got != "real@example.com" {
+		t.Fatalf("unknown keys must be ignored on Record, got %q", got)
+	}
+
+	store.RecordDrift("alpha", 10_000)
+	reloaded := NewTimelineStore(dir)
+	if !reloaded.HasDriftInWindow("alpha", 5_000, 15_000) {
+		t.Fatal("expected persisted drift marker within [5000, 15000]")
+	}
+	if reloaded.HasDriftInWindow("alpha", 15_001, 20_000) {
+		t.Fatal("expected no drift marker outside window")
+	}
+}

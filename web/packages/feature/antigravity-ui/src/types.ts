@@ -132,6 +132,7 @@ export interface AntigravitySettings {
   readonly backgroundPoolRefresh?: boolean;
   readonly syncIde?: boolean;
   readonly syncCli?: boolean;
+  readonly stopExternalAcp?: boolean;
 }
 
 export interface AgyCLIInstallStatus {

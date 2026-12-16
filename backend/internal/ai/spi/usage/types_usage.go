@@ -75,6 +75,7 @@ type UsageEvent struct {
 	Model           string        `json:"model"`
 	Role            string        `json:"role,omitempty"`
 	Kind            string        `json:"kind,omitempty"`
+	SourceScope     string        `json:"sourceScope,omitempty"`
 	AccountEmail    string        `json:"accountEmail,omitempty"`
 	InputTokens     int64         `json:"inputTokens"`
 	CacheReadTokens int64         `json:"cacheReadTokens"`

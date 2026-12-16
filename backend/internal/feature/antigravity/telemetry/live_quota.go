@@ -111,6 +111,7 @@ func resolveAGCrossWindow(cal *usage.QuotaCalibrator, key, tier, pricingMode, po
 type poolDropPair struct {
 	drop5h, dropWk   float64
 	reset5h, resetWk bool
+	dirty            bool
 }
 
 func (e *Engine) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, prevQuotaRaw json.RawMessage, prevAnchorMs int64) {
@@ -138,7 +139,7 @@ func (e *Engine) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, prev
 		}
 	}
 	for pool, pd := range poolDrops {
-		if !pd.reset5h && !pd.resetWk && pd.drop5h >= 0.01 && pd.dropWk >= 0.002 {
+		if !pd.dirty && !pd.reset5h && !pd.resetWk && pd.drop5h >= 0.01 && pd.dropWk >= 0.002 {
 			e.Calibrator.RecordWindowPairRatio(agPairRatioKey(tier, pool), pd.drop5h, pd.dropWk, obsAtMs)
 		}
 	}
@@ -203,9 +204,17 @@ func (e *Engine) observeUpdatedBucket(
 		PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
 		FirstLocalEventMs: agFirstPoolEventMs(mine, pool, cycStart, obsAtMs), CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
 	}
-	suppressed := false
+	driftDirty := e.deps.Svc.Events != nil && e.deps.Svc.Events.HasUsageDriftInWindow(proto.PlatformID, cycStart, obsAtMs)
+	suppressed := driftDirty
 	if hadPrev && prevAnchorMs > 0 {
-		suppressed = e.reconcilePrevBucket(accID, key, tier, pool, period, b, prevB, nextPct, nextFrac, prevAnchorMs, obsAtMs, nowMs, strat, pricingMode, in.PriorBudgetUsd, mine, rates, poolDrops)
+		if e.reconcilePrevBucket(accID, key, tier, pool, period, b, prevB, nextPct, nextFrac, prevAnchorMs, obsAtMs, nowMs, strat, pricingMode, in.PriorBudgetUsd, mine, rates, poolDrops) {
+			suppressed = true
+		}
+	}
+	if driftDirty {
+		if pd := poolDrops[pool]; pd != nil {
+			pd.dirty = true
+		}
 	}
 	e.Calibrator.ObserveAndEstimateWithOpts(in, obsCost, obsTok, obsReqs, unp, obsAtMs, suppressed)
 	return anchorChanged
@@ -252,6 +261,9 @@ func (e *Engine) reconcilePrevBucket(
 }
 
 func (e *Engine) ProjectLiveQuota(ctx context.Context, acc spi.StoredAccount, nowMs int64) (json.RawMessage, bool) {
+	if acc.RequiresReauth || strings.EqualFold(acc.Status, "disabled") || strings.EqualFold(acc.Status, "banned") {
+		return nil, false
+	}
 	q := proto.DecodeQuota(acc)
 	if q == nil || len(q.Buckets) == 0 || q.IsForbidden || e.Scanner == nil {
 		return nil, false

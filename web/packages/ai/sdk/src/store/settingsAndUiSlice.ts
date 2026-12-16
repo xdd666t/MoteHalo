@@ -35,7 +35,8 @@ type SettingsAndUiKeys =
   | "clearCheckinProgress"
   | "minimizeSwitchSession"
   | "restoreSwitchSession"
-  | "dismissSwitchSession";
+  | "dismissSwitchSession"
+  | "dismissExternalDrift";
 
 function createPlatformSettingsActions(backend: BackendClient, set: AISetState, get: AIGetState) {
   return {
@@ -225,6 +226,16 @@ function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
     dismissSwitchSession: (() => {
       set({ switchSession: null });
     }) satisfies AIStoreState["dismissSwitchSession"],
+
+    dismissExternalDrift: ((platform) => {
+      const key = platform.trim().toLowerCase();
+      set((s) => {
+        if (!s.externalDrifts[key]) return {};
+        const next = { ...s.externalDrifts };
+        delete next[key];
+        return { externalDrifts: next };
+      });
+    }) satisfies AIStoreState["dismissExternalDrift"],
   };
 }
 

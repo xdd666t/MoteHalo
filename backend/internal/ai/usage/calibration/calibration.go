@@ -367,7 +367,7 @@ func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCos
 	s.HistoryID = scopedID
 	otherUsd, otherDevs := c.sumOtherDeviceSpendLocked(in, nowMs)
 	est, hasGap, gapSegs := c.computeEstimateLocked(in, scopedID, s.CycleStartMs, nowMs, cp, s.Checkpoints, s.RemoteGapLocked, otherUsd, otherDevs, !suppressMemoryWrite)
-	s.RemoteGapLocked = s.RemoteGapLocked || hasGap
+	s.RemoteGapLocked = s.RemoteGapLocked || hasGap || suppressMemoryWrite
 	if len(gapSegs) > 0 {
 		s.GapSegments = gapSegs
 	}

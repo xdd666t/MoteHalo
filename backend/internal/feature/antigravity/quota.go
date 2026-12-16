@@ -62,6 +62,11 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 		}
 	}
 	pl.AgyError = ""
+	if cliOut.MissingAICodeScope {
+		pl.ScopeWarning = "旧授权缺少 aicode 权限，建议重新授权以恢复完整 Credits 与查额通道"
+	} else if strings.Contains(pl.OAuthScope, agRequiredScope) {
+		pl.ScopeWarning = ""
+	}
 	mut := p.buildQuotaMutation(pl, prevQ, cliOut.Quota, "", 0, "", "", false, len(cliOut.Quota.Buckets) == 0, len(cliOut.Quota.Buckets) == 0)
 	if cliOut.RenewedAccess != "" || creds.AccessToken != origAccess || creds.RefreshToken != origRefresh || creds.IDToken != origIDTok {
 		sealed := p.sealCredentials(creds)

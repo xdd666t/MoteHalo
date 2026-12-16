@@ -67,6 +67,19 @@ func (r *Runtime) LookupUsageTimelineBatch(scope string) func(tsMs int64) string
 	return func(int64) string { return "" }
 }
 
+func (r *Runtime) RecordUsageDrift(scope string, tsMs int64) {
+	if r.Usage != nil && r.Usage.Timeline != nil {
+		r.Usage.Timeline.RecordDrift(scope, tsMs)
+	}
+}
+
+func (r *Runtime) HasUsageDriftInWindow(scope string, startMs, endMs int64) bool {
+	if r.Usage != nil && r.Usage.Timeline != nil {
+		return r.Usage.Timeline.HasDriftInWindow(scope, startMs, endMs)
+	}
+	return false
+}
+
 func (r *Runtime) LookupManualAttribution(platformID, convID string) string {
 	if r.Repo == nil || strings.TrimSpace(convID) == "" {
 		return ""

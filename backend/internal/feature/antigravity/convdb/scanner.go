@@ -26,8 +26,9 @@ const (
 var ReConvDBFile = regexp.MustCompile(`^[\w-]+\.db$`)
 
 type BoundConvDir struct {
-	Dir        string
-	AccountKey string
+	Dir         string
+	AccountKey  string
+	SourceScope string
 }
 
 type FileEntry struct {
@@ -90,6 +91,19 @@ func NewScanner(homeDir, cacheDir string, isolated bool) *Scanner {
 		tailCursors:  make(map[string]*tailCursor),
 		roConns:      make(map[string]*roSQLiteHandle),
 	}
+}
+
+func (s *Scanner) CLIDataDir() string {
+	if s.homeDir == "" {
+		return ""
+	}
+	cliDir := filepath.Join(s.homeDir, ".gemini", "antigravity-cli")
+	if !s.isolatedHost {
+		if c := strings.TrimSpace(os.Getenv("ANTIGRAVITY_CLI_DATA_DIR")); c != "" {
+			cliDir = c
+		}
+	}
+	return filepath.Clean(cliDir)
 }
 
 func (s *Scanner) DataDirs() []string {
@@ -286,11 +300,12 @@ func ctxDone(ctx context.Context) <-chan struct{} {
 }
 
 type convFileCandidate struct {
-	dbPath     string
-	cacheKey   string
-	convID     string
-	stamp      string
-	accountKey string
+	dbPath      string
+	cacheKey    string
+	convID      string
+	stamp       string
+	accountKey  string
+	sourceScope string
 }
 
 type convParseResult struct {
@@ -338,25 +353,32 @@ func (s *Scanner) runScanConcurrent(ctx context.Context, forceAll bool, boundDir
 func (s *Scanner) collectScanSources(boundDirs []BoundConvDir) ([]BoundConvDir, string) {
 	sources := make([]BoundConvDir, 0, len(s.DataDirs())+len(boundDirs))
 	seenDirs := map[string]bool{}
-	appendSource := func(dir, accountKey string) {
+	cliDir := strings.ToLower(s.CLIDataDir())
+	appendSource := func(dir, accountKey, sourceScope string) {
 		cl := filepath.Clean(dir)
 		lk := strings.ToLower(cl)
 		if cl != "" && !seenDirs[lk] {
 			seenDirs[lk] = true
-			sources = append(sources, BoundConvDir{Dir: cl, AccountKey: accountKey})
+			sources = append(sources, BoundConvDir{Dir: cl, AccountKey: accountKey, SourceScope: sourceScope})
 		}
 	}
 	for _, b := range boundDirs {
-		appendSource(b.Dir, b.AccountKey)
+		appendSource(b.Dir, b.AccountKey, b.SourceScope)
 	}
 	for _, d := range s.DataDirs() {
-		appendSource(d, "")
+		scope := ""
+		if cliDir != "" && strings.EqualFold(filepath.Clean(d), cliDir) {
+			scope = "cli"
+		}
+		appendSource(d, "", scope)
 	}
 	var sigB strings.Builder
 	for _, b := range sources {
 		sigB.WriteString(strings.ToLower(b.Dir))
 		sigB.WriteByte('=')
 		sigB.WriteString(b.AccountKey)
+		sigB.WriteByte(':')
+		sigB.WriteString(b.SourceScope)
 		sigB.WriteByte('|')
 	}
 	return sources, sigB.String()
@@ -406,11 +428,12 @@ func scanConvDirEntries(src BoundConvDir) ([]convFileCandidate, bool) {
 			stamp += convFileStampFromEntry(dbPath+"-wal", wal)
 		}
 		out = append(out, convFileCandidate{
-			dbPath:     dbPath,
-			cacheKey:   strings.ToLower(filepath.ToSlash(dbPath)),
-			convID:     strings.TrimSuffix(ent.Name(), ".db"),
-			stamp:      stamp,
-			accountKey: src.AccountKey,
+			dbPath:      dbPath,
+			cacheKey:    strings.ToLower(filepath.ToSlash(dbPath)),
+			convID:      strings.TrimSuffix(ent.Name(), ".db"),
+			stamp:       stamp,
+			accountKey:  src.AccountKey,
+			sourceScope: src.SourceScope,
 		})
 	}
 	return out, true
@@ -495,6 +518,9 @@ func collectActiveUniqueEvents(candidates []convFileCandidate, cachedHits map[st
 		for _, ev := range cachedHits[cand.cacheKey] {
 			if cand.accountKey != "" {
 				ev.AccountEmail = cand.accountKey
+			}
+			if cand.sourceScope != "" {
+				ev.SourceScope = cand.sourceScope
 			}
 			if _, dup := unique[ev.ID]; !dup {
 				unique[ev.ID] = ev

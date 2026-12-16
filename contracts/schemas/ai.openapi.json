@@ -23549,6 +23549,9 @@
                           "role": {
                             "type": "string"
                           },
+                          "sourceScope": {
+                            "type": "string"
+                          },
                           "status": {
                             "type": "string"
                           },
@@ -70053,6 +70056,53 @@
     }
   },
   "x-events": {
+    "ai.externalDrift": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "detectedAtMs": {
+            "type": "integer"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "fromAccountId": {
+            "type": "string"
+          },
+          "fromLabel": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "rebounded": {
+            "type": "boolean"
+          },
+          "syncWarning": {
+            "type": "string"
+          },
+          "toAccountId": {
+            "type": "string"
+          },
+          "toLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "displayName",
+          "toAccountId",
+          "toLabel",
+          "rebounded",
+          "detectedAtMs"
+        ],
+        "type": "object"
+      },
+      "x-payload-ts": "ExternalDriftEvent"
+    },
     "ai.overview.updated": {
       "schema": {
         "additionalProperties": false,

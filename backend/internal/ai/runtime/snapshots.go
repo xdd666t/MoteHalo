@@ -123,6 +123,15 @@ func (r *Runtime) resolveClientReconcile(ctx context.Context, plug spi.PlatformP
 	if status.DiskMatched && matchedID != "" && matchedID != activeID {
 		_ = r.Repo.SetActiveAccountID(ctx, plat, matchedID)
 		r.InvalidateUsageCache(plat)
+		if activeID != "" {
+			r.RecordUsageDrift(plat, time.Now().UnixMilli())
+			if r.Automation != nil && r.Automation.Safety != nil {
+				ev := r.Automation.Safety.RecordExternalDrift(ctx, plat, plug.Descriptor().DisplayName, activeID, matchedID, accs, status)
+				if r.Env != nil {
+					r.Env.Broadcast("ai.externalDrift", ev)
+				}
+			}
+		}
 	}
 	r.recordReconcileUsageTimeline(plug, plat, accs, matchedID)
 	return status, matchedID
@@ -159,7 +168,11 @@ func (r *Runtime) recordReconcileUsageTimeline(plug spi.PlatformPlugin, plat str
 				}
 			}
 		}
-		r.RecordUsageTimeline(scope, uc.UsageAccountKey(a), time.Now().UnixMilli(), scopeCount)
+		accKey := strings.TrimSpace(uc.UsageAccountKey(a))
+		if accKey == "" || strings.EqualFold(accKey, "unknown") {
+			return
+		}
+		r.RecordUsageTimeline(scope, accKey, time.Now().UnixMilli(), scopeCount)
 		return
 	}
 }

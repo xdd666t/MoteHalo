@@ -8,6 +8,7 @@ import {
   createAIStore,
   getAllAIPlatformPlugins,
   hydrateAITraceState,
+  maskIdentity,
   useAIStore,
   useOptionalAIStoreApi,
   type ClientStatus,
@@ -261,6 +262,16 @@ export const AIRuntimeProvider: React.FC<{ readonly children: React.ReactNode }>
     const unsubRemoteTrace = env.backend.subscribe("trace.updated", (payload) => {
       if (payload?.updates) applyAITraceUpdates(store, payload.updates, payload);
     });
+    const unsubExternalDrift = env.backend.subscribe("ai.externalDrift", (ev) => {
+      if (!ev || typeof ev !== "object") return;
+      const privacy = Boolean(store.getState().overview?.globalSettings?.privacyMode);
+      const toText = maskIdentity(ev.toLabel || ev.toAccountId, privacy);
+      const headline = ev.rebounded
+        ? `${ev.displayName} 账号被外部进程回弹为 ${toText}`
+        : `${ev.displayName} 客户端凭据已外部变更为 ${toText}`;
+      const suffix = ev.detail ? `（${ev.detail}）` : "";
+      showMoteToast(`${headline}${suffix}`);
+    });
     void store
       .getState()
       .loadOverview()
@@ -276,6 +287,7 @@ export const AIRuntimeProvider: React.FC<{ readonly children: React.ReactNode }>
     return () => {
       unsubLocalTrace();
       unsubRemoteTrace();
+      unsubExternalDrift();
       store.dispose?.();
     };
   }, [env.backend, env.traceManager, store]);

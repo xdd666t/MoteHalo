@@ -8888,6 +8888,7 @@ export interface operations {
                             retries?: number;
                             retryErrors?: string[];
                             role?: string;
+                            sourceScope?: string;
                             status: string;
                             stepIndex: number;
                             streamingMs?: number;

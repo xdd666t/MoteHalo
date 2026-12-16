@@ -3,6 +3,7 @@ package automation
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -151,6 +152,10 @@ func (c *Coordinator) syncLiveQuotaAccounts(
 	return activeAcc, platChanged
 }
 
+func isLiveProjectionBlockedAccount(a spi.StoredAccount) bool {
+	return a.RequiresReauth || strings.EqualFold(a.Status, "disabled") || strings.EqualFold(a.Status, "banned")
+}
+
 func (c *Coordinator) projectOrClearAccountLiveQuota(
 	ctx context.Context,
 	lq spi.LiveQuotaCapable,
@@ -160,13 +165,15 @@ func (c *Coordinator) projectOrClearAccountLiveQuota(
 	liveEnabled bool,
 	nowMs int64,
 ) (spi.StoredAccount, bool) {
-	if liveEnabled {
+	if liveEnabled && !isLiveProjectionBlockedAccount(a) {
 		updatedQuota, changed := lq.ProjectLiveQuota(ctx, a, nowMs)
 		if !changed || len(updatedQuota) == 0 {
 			return a, false
 		}
-		if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: updatedQuota}); mErr == nil {
-			return saved, true
+		if c.repo != nil {
+			if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: updatedQuota}); mErr == nil {
+				return saved, true
+			}
 		}
 		a.Quota = updatedQuota
 		return a, true
@@ -178,8 +185,10 @@ func (c *Coordinator) projectOrClearAccountLiveQuota(
 	if !changed || len(cleared) == 0 {
 		return a, false
 	}
-	if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: cleared}); mErr == nil {
-		return saved, true
+	if c.repo != nil {
+		if saved, mErr := c.repo.ApplyAccountMutation(ctx, plat, a.ID, spi.AccountMutation{Quota: cleared}); mErr == nil {
+			return saved, true
+		}
 	}
 	a.Quota = cleared
 	return a, true

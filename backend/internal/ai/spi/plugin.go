@@ -106,6 +106,8 @@ type EventServices interface {
 	RecordUsageTimelineHints(scope string, hints []UsageTimelineHint)
 	LookupUsageTimeline(scope string, tsMs int64) string
 	LookupUsageTimelineBatch(scope string) func(tsMs int64) string
+	RecordUsageDrift(scope string, tsMs int64)
+	HasUsageDriftInWindow(scope string, startMs, endMs int64) bool
 	LookupManualAttribution(platformID, conversationID string) string
 	ListManualAttributions(platformID string) map[string]string
 	TriggerRefreshAccount(ctx context.Context, platformID, accountID string, force bool) error

@@ -4,6 +4,7 @@ import type {
   AutoSwitchDryRunResult,
   CheckinLogRecord,
   CheckinState,
+  ExternalDriftEvent,
   GlobalAISettings,
   ImportCommitResult,
   OAuthSessionView,
@@ -76,6 +77,7 @@ export interface AIStoreState {
   readonly checkinProgress: ProgressEvent | null;
   /** 切号独立通道：主窗口手动切号的完整步骤弹窗会话（支持转入后台收起与重试） */
   readonly switchSession: SwitchSessionState | null;
+  readonly externalDrifts: Readonly<Record<string, ExternalDriftEvent>>;
   readonly viewModes: Readonly<Record<string, AIViewMode>>;
   readonly currentFirstByPlatform: Readonly<Record<string, boolean>>;
   readonly platformSubTabs: Readonly<Record<string, PlatformSubTab>>;
@@ -194,6 +196,7 @@ export interface AIStoreState {
   readonly minimizeSwitchSession: () => void;
   readonly restoreSwitchSession: () => void;
   readonly dismissSwitchSession: () => void;
+  readonly dismissExternalDrift: (platform: string) => void;
 }
 
 export type AIStoreApi = DisposableStoreApi<AIStoreState>;

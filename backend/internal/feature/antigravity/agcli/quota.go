@@ -41,11 +41,12 @@ var (
 )
 
 type QuotaOutcome struct {
-	Quota         *proto.Quota
-	RenewedAccess string
-	RenewedRef    string
-	RenewedIDTok  string
-	RenewedExpiry int64
+	Quota              *proto.Quota
+	RenewedAccess      string
+	RenewedRef         string
+	RenewedIDTok       string
+	RenewedExpiry      int64
+	MissingAICodeScope bool
 }
 
 type QuotaError struct {
@@ -137,13 +138,19 @@ func (m *Manager) FetchQuotaViaCLI(ctx context.Context, acc spi.StoredAccount, p
 	if qErr != nil {
 		return nil, qErr
 	}
-	out := &QuotaOutcome{Quota: quota}
+	out := &QuotaOutcome{
+		Quota:              quota,
+		MissingAICodeScope: HasMissingAICodeScopeLog(profileDir),
+	}
 	if renewed, ok := readCLIRenewedToken(tokenFile, creds.AccessToken, creds.RefreshToken, creds.IDToken, expSec); ok {
 		out.RenewedAccess, out.RenewedRef, out.RenewedIDTok, out.RenewedExpiry = renewed.access, renewed.refresh, renewed.idToken, renewed.expirySec
 	}
 	// 仅显式单账号手动强刷同步套餐/模型/Credits；全部后台、前台、智能、批量与全量刷新均严格仅跑 agy usage --json。
 	if force && !spi.IsAutoVerifyRefresh(ctx) && !spi.IsQuotaOnlyRefresh(ctx) {
-		m.enrichQuotaWithACPAndCredits(ctx, runner, binary, tmpHome, tokenFile, credBytes, extraEnv, proxyEnv, removeEnv, acc.Identity, quota)
+		skipCredits := ShouldSkipCreditsProbe(pl, out.MissingAICodeScope)
+		if m.enrichQuotaWithACPAndCredits(ctx, runner, binary, tmpHome, profileDir, tokenFile, credBytes, extraEnv, proxyEnv, removeEnv, acc.Identity, quota, skipCredits) {
+			out.MissingAICodeScope = true
+		}
 	}
 	return out, nil
 }
@@ -252,7 +259,7 @@ func enrichCLIUsageError(parseErr *QuotaError, profileDir, identity string, cred
 	return parseErr
 }
 
-func (m *Manager) enrichQuotaWithACPAndCredits(ctx context.Context, runner CLIRunner, binary, tmpHome, tokenFile string, credBytes []byte, extraEnv, proxyEnv, removeEnv []string, identity string, quota *proto.Quota) {
+func (m *Manager) enrichQuotaWithACPAndCredits(ctx context.Context, runner CLIRunner, binary, tmpHome, profileDir, tokenFile string, credBytes []byte, extraEnv, proxyEnv, removeEnv []string, identity string, quota *proto.Quota, skipCredits bool) bool {
 	acpCredBytes := credBytes
 	if freshBytes, readErr := os.ReadFile(tokenFile); readErr == nil && len(freshBytes) > 0 {
 		acpCredBytes = freshBytes
@@ -260,20 +267,27 @@ func (m *Manager) enrichQuotaWithACPAndCredits(ctx context.Context, runner CLIRu
 	var wg sync.WaitGroup
 	var creditsOut uint64
 	var hasCredits bool
+	var missingScope bool
 	var acpMeta *ACPMetadata
 
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		credCtx, credCancel := context.WithTimeout(ctx, agCLICreditsTimeout)
-		credRes, credErr := runner(credCtx, binary, []string{"-p", "/credits", "--output-format", "json", "--print-timeout", "10s"}, tmpHome, extraEnv, removeEnv)
-		credCancel()
-		if credErr == nil && credRes.ExitCode == 0 {
-			if credits, ok := parseCreditsOutput(credRes.Stdout); ok {
-				creditsOut, hasCredits = credits, true
+	if !skipCredits {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			credCtx, credCancel := context.WithTimeout(ctx, agCLICreditsTimeout)
+			credRes, credErr := runner(credCtx, binary, []string{"-p", "/credits", "--output-format", "json", "--print-timeout", "10s"}, tmpHome, extraEnv, removeEnv)
+			credCancel()
+			if credErr == nil && credRes.ExitCode == 0 {
+				if credits, ok := parseCreditsOutput(credRes.Stdout); ok {
+					creditsOut, hasCredits = credits, true
+				}
 			}
-		}
-	}()
+			if !hasCredits && HasMissingAICodeScopeLog(profileDir) {
+				missingScope = true
+			}
+		}()
+	}
+	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		acpMeta = m.fetchACPMetadataViaCLI(ctx, binary, tmpHome, acpCredBytes, proxyEnv, removeEnv, identity)
@@ -284,6 +298,7 @@ func (m *Manager) enrichQuotaWithACPAndCredits(ctx context.Context, runner CLIRu
 		quota.Credits = append(quota.Credits, proto.Credit{CreditType: "AI_CREDITS", Amount: strconv.FormatUint(creditsOut, 10)})
 	}
 	ApplyACPMetadataToQuota(quota, acpMeta)
+	return missingScope
 }
 
 func (m *Manager) verifyCLIVersionCached(ctx context.Context, runner CLIRunner, binary, tmpHome string, extraEnv, removeEnv []string) *QuotaError {

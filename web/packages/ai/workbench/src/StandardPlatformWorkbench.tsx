@@ -4,12 +4,14 @@ import {
   resolvePlatformRefreshStrategy,
   toggleExcludeTagFilter,
   toggleIncludeTagFilter,
+  useAIStore,
   type AccountHealth,
   type PlatformSubTab,
 } from "@mote/ai-sdk";
 import { openPlatformUsageWindow, usageLastAccountTraceKey } from "@mote/ai-usage";
 import { AIHubLoadingSkeleton } from "./components/AIHubLoadingSkeleton";
 import { BatchActionBar } from "./components/BatchActionBar";
+import { ClientSyncWarningBanner } from "./components/ClientSyncWarningBanner";
 import { PlatformToolbar } from "./components/PlatformToolbar";
 import { QuotaRefreshModeBadges } from "./dialogs/settings/QuotaRefreshStrategyDialog";
 import { AutomationPanel } from "./panels/automation/AutomationPanel";
@@ -94,9 +96,15 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
 
   const floatingExtraNode =
     toolbarCtx && plugin?.renderFloatingExtra ? plugin.renderFloatingExtra(toolbarCtx) : null;
+  const externalDrift = useAIStore((s) => s.externalDrifts[cleanPlatform]);
+  const dismissExternalDrift = useAIStore((s) => s.dismissExternalDrift);
   const invalidVisibleIds = React.useMemo(
     () => visibleAccounts.filter(isInvalidAccount).map((a) => a.id),
     [visibleAccounts],
+  );
+  const activeAccount = React.useMemo(
+    () => accounts.find((a) => a.id === ctrl.activeAccountId),
+    [accounts, ctrl.activeAccountId],
   );
 
   return (
@@ -297,6 +305,20 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
       </div>
 
       <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-4 pt-2.5">
+        <ClientSyncWarningBanner
+          client={snapshot?.client}
+          externalDrift={externalDrift}
+          privacyMode={privacy}
+          alignTargetId={activeAccount?.id}
+          alignTargetLabel={activeAccount?.identity || activeAccount?.displayName}
+          busyAlign={Boolean(ctrl.busySwitchKey)}
+          onAlignAccount={(id) => {
+            dismissExternalDrift(cleanPlatform);
+            void ctrl.handleSwitch(id);
+          }}
+          onOpenHistory={() => openDialog({ kind: "history", platform: cleanPlatform })}
+          onDismissDrift={() => dismissExternalDrift(cleanPlatform)}
+        />
         {aboveGrid}
         {(loading && !snapshot) || !snapshot ? (
           <AIHubLoadingSkeleton />

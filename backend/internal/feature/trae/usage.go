@@ -84,9 +84,24 @@ func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {
 
 func (p *Plugin) PricingRates() []spi.PricingRate { return usage.DefaultStandardLLMRates() }
 
+func validTraeAccountKeyPart(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || strings.EqualFold(s, "unknown") {
+		return ""
+	}
+	return s
+}
+
 func (p *Plugin) UsageAccountKey(acc spi.StoredAccount) string {
 	pl := decodePayload(acc)
-	return strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(pl.UserID, acc.ID)))))
+	cand := spi.NonEmptyOr(
+		validTraeAccountKeyPart(acc.Identity),
+		spi.NonEmptyOr(
+			validTraeAccountKeyPart(pl.Nickname),
+			spi.NonEmptyOr(validTraeAccountKeyPart(pl.UserID), validTraeAccountKeyPart(acc.ID)),
+		),
+	)
+	return strings.ToLower(cand)
 }
 
 func (p *Plugin) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (spi.UsageScanResult, error) {

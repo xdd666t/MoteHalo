@@ -34,6 +34,7 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
     progress: null,
     checkinProgress: null,
     switchSession: null,
+    externalDrifts: {},
     viewModes: {},
     currentFirstByPlatform: {},
     platformSubTabs: {},
@@ -58,6 +59,11 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
       const cur = store.getState().platforms[key];
       if (cur && cur.revision > snap.revision) return;
       store.setState((s) => ({ platforms: { ...s.platforms, [key]: snap } }));
+    }),
+    backend.subscribe("ai.externalDrift", (ev) => {
+      if (!ev || typeof ev !== "object" || !ev.platform) return;
+      const key = ev.platform.toLowerCase();
+      store.setState((s) => ({ externalDrifts: { ...s.externalDrifts, [key]: ev } }));
     }),
     backend.subscribe("ai.progress", (ev) => {
       if (!ev || typeof ev !== "object") return;

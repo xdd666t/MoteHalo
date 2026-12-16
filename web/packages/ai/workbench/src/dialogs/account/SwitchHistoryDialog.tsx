@@ -127,6 +127,7 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                         {maskIdentity(h.accountLabel, privacyMode)}
                       </span>
                       {h.trigger === "auto" && <MoteBadge tone="purple">自动切号</MoteBadge>}
+                      {h.trigger === "external_detected" && <MoteBadge tone="warning">外部变更</MoteBadge>}
                       {h.trigger === "tray" && <MoteBadge tone="accent">托盘切换</MoteBadge>}
                       {h.trigger === "floating" && <MoteBadge tone="accent">悬浮卡</MoteBadge>}
                     </div>
