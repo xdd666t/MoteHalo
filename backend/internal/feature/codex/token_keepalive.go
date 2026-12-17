@@ -195,9 +195,7 @@ func (p *Plugin) buildKeepaliveSuccessResult(pl Payload, creds Credentials, refr
 	pl.AccountID = spi.NonEmptyOr(pl.AccountID, tokenIdent.AccountID)
 	pl.UserID = spi.NonEmptyOr(tokenIdent.UserID, pl.UserID)
 	pl.OrganizationID = spi.NonEmptyOr(tokenIdent.OrganizationID, pl.OrganizationID)
-	if tokenIdent.SubscriptionActiveUntil != "" {
-		pl.SubscriptionActiveUntil = tokenIdent.SubscriptionActiveUntil
-	}
+	proto.SyncTokenSubscriptionMeta(&pl, tokenIdent)
 	pl.TokenGeneration++
 	pl.TokenUpdatedAt = nowSec
 	pl.TokenRevoked = false
@@ -269,6 +267,10 @@ func (p *Plugin) persistRotatedCredentialsIfCurrent(
 			}
 		}
 	}
+	tokenIdent := ExtractIdentity(nextCreds.IDToken, nextCreds.AccessToken)
+	pl.AccountID = spi.NonEmptyOr(pl.AccountID, tokenIdent.AccountID)
+	pl.OrganizationID = spi.NonEmptyOr(pl.OrganizationID, tokenIdent.OrganizationID)
+	proto.SyncTokenSubscriptionMeta(&pl, tokenIdent)
 	pl.TokenGeneration++
 	pl.TokenUpdatedAt = nowSec
 	pl.TokenRevoked = false

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -925,5 +926,69 @@ func TestProbeAndDoctorRPCFlow(t *testing.T) {
 	doc := mgr.Doctor(context.Background())
 	if len(doc.Items) != 6 || doc.Score <= 0 {
 		t.Fatalf("unexpected doctor report: %+v", doc)
+	}
+}
+
+func TestSyncBackRotatedTokensUpdatesSubscriptionActiveUntil(t *testing.T) {
+	host := &fakeHost{dataDir: t.TempDir()}
+	oldSub := time.Now().Add(-5 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	newSub := time.Now().Add(25 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	makeJWT := func(sub string, exp time.Time) string {
+		raw, _ := json.Marshal(map[string]any{
+			"email": "pool@example.com",
+			"exp":   exp.Unix(),
+			"https://api.openai.com/auth": map[string]any{
+				"chatgpt_account_id":                "ws-pool-1",
+				"chatgpt_plan_type":                 "team",
+				"chatgpt_subscription_active_until": sub,
+			},
+		})
+		return "eyJhbGciOiJub25lIn0." + base64.RawURLEncoding.EncodeToString(raw) + ".sig"
+	}
+	oldJWT := makeJWT(oldSub, time.Now().Add(1*time.Hour))
+	newJWT := makeJWT(newSub, time.Now().Add(24*time.Hour))
+
+	acc := makeCodexAccount("pool1", "pool@example.com", "oauth", oldJWT, "rt-old", 90, 90)
+	pl := proto.DecodePayload(acc)
+	pl.AccountID = "ws-pool-1"
+	pl.PlanType = "team"
+	pl.SubscriptionActiveUntil = oldSub
+	acc.Payload, _ = json.Marshal(pl)
+	store := newFakePlatformStore(acc)
+	mgr := NewManager(Deps{
+		Svc:             spi.RuntimeServices{Host: host, Store: store},
+		OpenCredentials: openTestCreds,
+		SealCredentials: sealTestCreds,
+	})
+	defer mgr.store.log.Close()
+
+	authDir := authDirForRoot(mgr.store.RootDir())
+	if err := os.MkdirAll(authDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fileName := "codex-pool1.json"
+	mgr.syncedAuthRefs[fileName] = syncedAuthRef{AccountID: acc.ID, AccountLabel: acc.Identity, FileName: fileName}
+	diskRaw, _ := json.Marshal(cliProxyCodexAuthFile{
+		Type:         "codex",
+		IDToken:      newJWT,
+		AccessToken:  newJWT,
+		RefreshToken: "rt-new",
+		AccountID:    "ws-pool-1",
+		Email:        "pool@example.com",
+		LastRefresh:  time.Now().Add(time.Minute).UTC().Format(time.RFC3339),
+	})
+	if err := os.WriteFile(filepath.Join(authDir, fileName), diskRaw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if updated := mgr.syncBackRotatedTokens(context.Background()); updated != 1 {
+		t.Fatalf("expected 1 rotated account synced back, got %d", updated)
+	}
+	latest, found, err := store.GetAccount(context.Background(), acc.ID)
+	if err != nil || !found {
+		t.Fatalf("get updated account: found=%v err=%v", found, err)
+	}
+	if got := proto.DecodePayload(latest).SubscriptionActiveUntil; got != newSub {
+		t.Fatalf("expected revproxy sync-back to update SubscriptionActiveUntil=%q, got %q", newSub, got)
 	}
 }

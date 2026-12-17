@@ -598,3 +598,219 @@ func TestCodexStartOAuthAlwaysUsesBrowserFlow(t *testing.T) {
 		t.Fatalf("expected callback hint not to mention device code, got %q", view.CallbackHint)
 	}
 }
+
+func makeTestCodexSubJWT(email, accountID, planType, subUntil string, exp time.Time) string {
+	auth := map[string]any{
+		"chatgpt_account_id": accountID,
+		"chatgpt_plan_type":  planType,
+	}
+	if subUntil != "" {
+		auth["chatgpt_subscription_active_until"] = subUntil
+	}
+	claims := map[string]any{
+		"email":                       email,
+		"exp":                         exp.Unix(),
+		"https://api.openai.com/auth": auth,
+	}
+	raw, _ := json.Marshal(claims)
+	return "eyJhbGciOiJub25lIn0." + base64.RawURLEncoding.EncodeToString(raw) + ".sig"
+}
+
+func TestCodexReadOnlySubscriptionLookupNoRTRotationAndLocalSync(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatalf("vault: %v", err)
+	}
+
+	expiredSub := time.Now().Add(-7 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	checkSub := time.Now().Add(20 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	renewedSub := time.Now().Add(28 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	oldJWT := makeTestCodexSubJWT("renewed@example.com", "ws-renew-1", "team", expiredSub, time.Now().Add(2*time.Hour))
+	newJWT := makeTestCodexSubJWT("renewed@example.com", "ws-renew-1", "team", renewedSub, time.Now().Add(24*time.Hour))
+
+	var checkHits, subHits int
+	subStatus := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "accounts/check"):
+			checkHits++
+			if subStatus != http.StatusOK {
+				w.WriteHeader(subStatus)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"accounts": map[string]any{
+					"ws-renew-1": map[string]any{
+						"account":     map[string]any{"account_id": "ws-renew-1", "plan_type": "team", "name": "TeamWS", "structure": "workspace"},
+						"entitlement": map[string]any{"subscription_plan": "team", "expires_at": checkSub},
+					},
+				},
+			})
+		case strings.Contains(r.URL.Path, "subscriptions"):
+			subHits++
+			if subStatus != http.StatusOK {
+				w.WriteHeader(subStatus)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"plan_type":    "team",
+				"active_until": renewedSub,
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	var refreshFlags []bool
+	plug := New()
+	plug.CheckURL = srv.URL + "/backend-api/accounts/check/v4-2023-04-27"
+	plug.SubscriptionsURL = srv.URL + "/backend-api/subscriptions"
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, refreshToken bool) (appserver.AccountReadResult, error) {
+				refreshFlags = append(refreshFlags, refreshToken)
+				return appserver.AccountReadResult{AccountType: "chatgpt", PlanType: "team", WorkspaceName: "TeamWS"}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				return appserver.RateLimitsResult{
+					AccountID: "ws-renew-1", PlanType: "team",
+					Primary:   &appserver.RateLimitWindow{UsedPercent: 12, WindowDurationMins: 300},
+					Secondary: &appserver.RateLimitWindow{UsedPercent: 20, WindowDurationMins: 10080},
+				}, nil
+			},
+		}, nil
+	})
+
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatalf("runtime: %v", err)
+	}
+	defer rt.Close()
+
+	ctx := context.Background()
+	acc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform: PlatformID, Identity: "renewed@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{
+			AuthMode: "oauth", AccountID: "ws-renew-1", PlanType: "team",
+			SubscriptionActiveUntil: expiredSub,
+		}),
+		CredentialsSealed: hostenv.SealJSONMap(plug.svc.Host, map[string]any{
+			"accessToken": oldJWT, "idToken": oldJWT, "refreshToken": "rt-initial-1",
+		}),
+	})
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+
+	// 1. QuotaOnlyRefresh 不发订阅 HTTP 请求，且绝不轮换 refresh_token。
+	if _, err := plug.RefreshAccount(spi.WithQuotaOnlyRefresh(ctx), acc, true); err != nil {
+		t.Fatalf("quota-only refresh: %v", err)
+	}
+	if checkHits != 0 || subHits != 0 || len(refreshFlags) != 1 || refreshFlags[0] {
+		t.Fatalf("expected zero sub HTTP and refreshToken=false on quota-only, got check=%d sub=%d flags=%v", checkHits, subHits, refreshFlags)
+	}
+
+	// 2. 付费账号订阅已到期时，只用现有 access_token 发只读 GET 拿到 /subscriptions 真实续费日，且 refreshToken=false。
+	refreshFlags = nil
+	mut, err := plug.RefreshAccount(ctx, acc, true)
+	if err != nil {
+		t.Fatalf("stale-sub manual refresh: %v", err)
+	}
+	if len(refreshFlags) != 1 || refreshFlags[0] {
+		t.Fatalf("expected zero RT rotation (refreshToken=false), got %v", refreshFlags)
+	}
+	if checkHits != 1 || subHits != 1 {
+		t.Fatalf("expected 1 check + 1 subscriptions call, got check=%d sub=%d", checkHits, subHits)
+	}
+	var plOut Payload
+	_ = json.Unmarshal(mut.Payload, &plOut)
+	if plOut.SubscriptionActiveUntil != renewedSub || plOut.LastAccountCheckAt <= 0 {
+		t.Fatalf("expected renewed subscription %q from /subscriptions, got %+v", renewedSub, plOut)
+	}
+	updatedAcc, err := plug.svc.Store.ApplyAccountMutation(ctx, acc.ID, mut)
+	if err != nil {
+		t.Fatalf("apply mutation: %v", err)
+	}
+
+	// 3. 拿到未来到期日后，再次手动刷新（即使本地 JWT 仍携带旧日期）：
+	//    不回退旧日期、0 次订阅 HTTP 请求、0 次 refresh_token 轮换。
+	refreshFlags = nil
+	mutAgain, err := plug.RefreshAccount(ctx, updatedAcc, true)
+	if err != nil {
+		t.Fatalf("active-sub manual refresh: %v", err)
+	}
+	var plAgain Payload
+	_ = json.Unmarshal(mutAgain.Payload, &plAgain)
+	if plAgain.SubscriptionActiveUntil != renewedSub {
+		t.Fatalf("expected newer subscription %q not regressed by old JWT, got %q", renewedSub, plAgain.SubscriptionActiveUntil)
+	}
+	if checkHits != 1 || subHits != 1 || len(refreshFlags) != 1 || refreshFlags[0] {
+		t.Fatalf("expected 0 extra sub HTTP and refreshToken=false for healthy sub, got check=%d sub=%d flags=%v", checkHits, subHits, refreshFlags)
+	}
+
+	// 4. 订阅接口失败（如 403/500）时静默降级不影响配额刷新，且后台刷新遵守 24h TTL。
+	oldJWT2 := makeTestCodexSubJWT("fallback@example.com", "ws-renew-1", "team", expiredSub, time.Now().Add(2*time.Hour))
+	newJWT2 := makeTestCodexSubJWT("fallback@example.com", "ws-renew-1", "team", renewedSub, time.Now().Add(24*time.Hour))
+	acc2, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform: PlatformID, Identity: "fallback@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{
+			AuthMode: "oauth", AccountID: "ws-renew-1", PlanType: "team",
+			SubscriptionActiveUntil: expiredSub,
+		}),
+		CredentialsSealed: hostenv.SealJSONMap(plug.svc.Host, map[string]any{
+			"accessToken": oldJWT2, "idToken": oldJWT2, "refreshToken": "rt-fb-1",
+		}),
+	})
+	if err != nil {
+		t.Fatalf("upsert acc2: %v", err)
+	}
+	subStatus = http.StatusForbidden
+	checkHits, subHits = 0, 0
+	mut2, err := plug.RefreshAccount(ctx, acc2, false)
+	if err != nil {
+		t.Fatalf("expected silent fallback when sub endpoint returns 403, got err=%v", err)
+	}
+	if checkHits != 1 || subHits != 1 {
+		t.Fatalf("expected 1 read-only attempt before 403 fallback, got check=%d sub=%d", checkHits, subHits)
+	}
+	acc2Updated, err := plug.svc.Store.ApplyAccountMutation(ctx, acc2.ID, mut2)
+	if err != nil {
+		t.Fatalf("apply mut2: %v", err)
+	}
+	if _, err := plug.RefreshAccount(ctx, acc2Updated, false); err != nil {
+		t.Fatalf("background TTL refresh: %v", err)
+	}
+	if checkHits != 1 || subHits != 1 {
+		t.Fatalf("expected 24h TTL to suppress background retry, got check=%d sub=%d", checkHits, subHits)
+	}
+
+	// 5. syncAccountFromLocalAuthority 采纳本机更新的 auth.json 时应同步更新 SubscriptionActiveUntil。
+	localAuthPath := filepath.Join(dir, ".codex", "auth.json")
+	if err := os.MkdirAll(filepath.Dir(localAuthPath), 0o700); err != nil {
+		t.Fatalf("mkdir .codex: %v", err)
+	}
+	localAuthDoc := map[string]any{
+		"auth_mode":    "chatgpt",
+		"last_refresh": time.Now().Add(time.Minute).UTC().Format(time.RFC3339),
+		"tokens": map[string]any{
+			"id_token":      newJWT2,
+			"access_token":  newJWT2,
+			"refresh_token": "rt-local-new",
+			"account_id":    "ws-renew-1",
+		},
+	}
+	rawLocal, _ := json.Marshal(localAuthDoc)
+	if err := os.WriteFile(localAuthPath, rawLocal, 0o600); err != nil {
+		t.Fatalf("write local auth: %v", err)
+	}
+	syncedAcc, changed := plug.syncAccountFromLocalAuthority(ctx, acc2Updated)
+	if !changed {
+		t.Fatalf("expected local authority sync to adopt fresher token")
+	}
+	if got := proto.DecodePayload(syncedAcc).SubscriptionActiveUntil; got != renewedSub {
+		t.Fatalf("expected local sync to update SubscriptionActiveUntil to %q, got %q", renewedSub, got)
+	}
+	_ = newJWT
+}

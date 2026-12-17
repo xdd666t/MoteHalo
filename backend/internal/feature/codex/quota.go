@@ -14,10 +14,14 @@ import (
 )
 
 // RefreshAccount 通过官方 Codex CLI `app-server` 隔离会话查询账号元数据与 5h/7d/CodeReview/重置券配额。
-func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bool) (spi.AccountMutation, error) {
+func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, force bool) (spi.AccountMutation, error) {
 	pl := proto.DecodePayload(acc)
 	if pl.AuthMode == "apikey" {
 		return spi.AccountMutation{}, nil
+	}
+	if synced, changed := p.syncAccountFromRevProxy(ctx, acc); changed {
+		acc = synced
+		pl = proto.DecodePayload(acc)
 	}
 	if synced, changed := p.syncAccountFromLocalAuthority(ctx, acc); changed {
 		acc = synced
@@ -39,22 +43,9 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	if err != nil {
 		return p.handleQuotaAppServerError(ctx, acc, pl, "", err)
 	}
+	acc, pl, creds = opened.Account, opened.Payload, opened.Creds
 
-	readCtx, cancel := context.WithTimeout(ctx, 35*time.Second)
-	defer cancel()
-
-	needsRefresh := !opened.OfficialUsing && (strings.TrimSpace(opened.Creds.AccessToken) == "" || proto.IsJWTExpired(opened.Creds.AccessToken))
-	accInfo, accErr := opened.Session.ReadAccount(readCtx, needsRefresh)
-	if accErr != nil && !needsRefresh && !opened.OfficialUsing && isUnauthorizedRPCError(accErr) && strings.TrimSpace(opened.Creds.RefreshToken) != "" {
-		accInfo, accErr = opened.Session.ReadAccount(readCtx, true)
-	}
-	rl, rlErr := opened.Session.ReadRateLimits(readCtx)
-	if rlErr != nil && !opened.OfficialUsing && isUnauthorizedRPCError(rlErr) && strings.TrimSpace(opened.Creds.RefreshToken) != "" {
-		if info2, rErr := opened.Session.ReadAccount(readCtx, true); rErr == nil {
-			accInfo = info2
-			rl, rlErr = opened.Session.ReadRateLimits(readCtx)
-		}
-	}
+	accInfo, accErr, rl, rlErr := p.readAppServerAccountAndLimits(ctx, opened)
 	rotated := opened.Close(ctx)
 	var rotatedSealed *string
 	if rotated && p.svc.Store != nil {
@@ -88,7 +79,69 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &msg,
 		}, mismatchErr
 	}
-	return p.finalizeRefreshedFromAppServer(acc, pl, creds, accInfo, rl), nil
+	return p.finalizeRefreshedFromAppServer(ctx, acc, pl, creds, accInfo, rl, force), nil
+}
+
+func (p *Plugin) syncAccountFromRevProxy(ctx context.Context, acc spi.StoredAccount) (spi.StoredAccount, bool) {
+	if p.revProxy == nil || (!p.revProxy.IsActiveMode() && !p.revProxy.IsRunning()) {
+		return acc, false
+	}
+	p.revProxy.FlushCredentials(ctx)
+	if p.svc.Store == nil {
+		return acc, false
+	}
+	latest, found, err := p.svc.Store.GetAccount(ctx, acc.ID)
+	if err != nil || !found {
+		return acc, false
+	}
+	return latest, true
+}
+
+func (p *Plugin) readAppServerAccountAndLimits(
+	ctx context.Context,
+	opened *appserver.OpenedAccountSession,
+) (appserver.AccountReadResult, error, appserver.RateLimitsResult, error) {
+	readCtx, cancel := context.WithTimeout(ctx, 35*time.Second)
+	defer cancel()
+
+	needsRefresh := !opened.OfficialUsing && (strings.TrimSpace(opened.Creds.AccessToken) == "" || proto.IsJWTExpired(opened.Creds.AccessToken))
+	accInfo, accErr := opened.Session.ReadAccount(readCtx, needsRefresh)
+	canRetryAuth := !opened.OfficialUsing && strings.TrimSpace(opened.Creds.RefreshToken) != ""
+	if accErr != nil && !needsRefresh && canRetryAuth && isUnauthorizedRPCError(accErr) {
+		accInfo, accErr = opened.Session.ReadAccount(readCtx, true)
+	}
+	rl, rlErr := opened.Session.ReadRateLimits(readCtx)
+	if rlErr != nil && canRetryAuth && isUnauthorizedRPCError(rlErr) {
+		if info2, rErr := opened.Session.ReadAccount(readCtx, true); rErr == nil {
+			accInfo = info2
+			rl, rlErr = opened.Session.ReadRateLimits(readCtx)
+		}
+	}
+	return accInfo, accErr, rl, rlErr
+}
+
+func shouldQueryReadOnlySubscription(ctx context.Context, pl Payload, accessToken string, force bool, nowMs int64) bool {
+	if strings.TrimSpace(accessToken) == "" || spi.IsQuotaOnlyRefresh(ctx) || spi.IsAutoVerifyRefresh(ctx) {
+		return false
+	}
+	plan := strings.TrimSpace(pl.PlanType)
+	if plan == "" || strings.EqualFold(plan, "free") {
+		return false
+	}
+	curSub := strings.TrimSpace(pl.SubscriptionActiveUntil)
+	staleOrMissing := curSub == ""
+	if !staleOrMissing {
+		if expMs := proto.ParseSubscriptionUntilMs(curSub); expMs > 0 && expMs <= nowMs {
+			staleOrMissing = true
+		}
+	}
+	if !staleOrMissing {
+		return false
+	}
+	if force {
+		return true
+	}
+	return pl.LastAccountCheckAt <= 0 || nowMs-pl.LastAccountCheckAt >= proto.AccountCheckTTL.Milliseconds()
 }
 
 func isUnauthorizedRPCError(err error) bool {
@@ -107,11 +160,13 @@ func validateAppServerIdentity(pl Payload, respAccID, respUserID string) error {
 }
 
 func (p *Plugin) finalizeRefreshedFromAppServer(
+	ctx context.Context,
 	acc spi.StoredAccount,
 	pl Payload,
 	creds Credentials,
 	accInfo appserver.AccountReadResult,
 	rl appserver.RateLimitsResult,
+	force bool,
 ) spi.AccountMutation {
 	if p.svc.Host != nil {
 		p.svc.Host.ClearAccountBackoff(PlatformID, acc.ID)
@@ -128,11 +183,25 @@ func (p *Plugin) finalizeRefreshedFromAppServer(
 	pl.OrganizationID = spi.NonEmptyOr(tokenIdent.OrganizationID, pl.OrganizationID)
 	pl.PlanType = spi.NonEmptyOr(strings.TrimSpace(rl.PlanType), spi.NonEmptyOr(strings.TrimSpace(accInfo.PlanType), spi.NonEmptyOr(tokenIdent.PlanType, pl.PlanType)))
 	pl.AccountName = spi.NonEmptyOr(strings.TrimSpace(accInfo.WorkspaceName), pl.AccountName)
-	// 订阅到期时间统一从 JWT 声明解析，不发起额外 Web HTTP 请求；确认降级为 Free 且无有效订阅时清除陈旧到期时间。
-	if tokenIdent.SubscriptionActiveUntil != "" {
-		pl.SubscriptionActiveUntil = tokenIdent.SubscriptionActiveUntil
-	} else if strings.EqualFold(pl.PlanType, "free") {
+	// 先按单调不回退原则采纳 JWT 声明，防止陈旧 JWT 覆盖已同步到的更晚订阅到期时间；确认降级为 Free 且无新订阅时清除旧日期。
+	if strings.EqualFold(pl.PlanType, "free") && tokenIdent.SubscriptionActiveUntil == "" {
 		pl.SubscriptionActiveUntil = ""
+	} else if proto.ShouldAdoptSubscriptionUntil(pl.SubscriptionActiveUntil, tokenIdent.SubscriptionActiveUntil) {
+		pl.SubscriptionActiveUntil = tokenIdent.SubscriptionActiveUntil
+	}
+	// 仅在付费账号当前到期时间缺失或已过期时，用现有 access_token 发只读 GET 补查账单真实有效期（绝不轮换 refresh_token）。
+	nowMs := time.Now().UnixMilli()
+	if shouldQueryReadOnlySubscription(ctx, pl, creds.AccessToken, force, nowMs) {
+		meta := p.fetchSubscriptionMeta(ctx, creds.AccessToken, pl.AccountID, pl.OrganizationID)
+		pl.LastAccountCheckAt = nowMs
+		pl.AccountID = spi.NonEmptyOr(pl.AccountID, meta.AccountID)
+		pl.AccountName = spi.NonEmptyOr(pl.AccountName, meta.AccountName)
+		pl.AccountStructure = spi.NonEmptyOr(pl.AccountStructure, meta.AccountStructure)
+		if meta.FreeWithoutActiveSub {
+			pl.SubscriptionActiveUntil = ""
+		} else if meta.SubscriptionActiveUntil != "" {
+			pl.SubscriptionActiveUntil = meta.SubscriptionActiveUntil
+		}
 	}
 	pl.TokenRevoked = false
 	pl.DeviceRestricted = false

@@ -7,7 +7,11 @@ import {
   type PlatformDetailRenderContext,
 } from "@mote/ai-sdk";
 import { DetailMetaRow } from "@mote/ai-workbench";
-import { getCodexSubscriptionInfo, getEffectiveCodexQuota } from "../codexHelpers";
+import {
+  getCodexSubscriptionInfo,
+  getEffectiveCodexQuota,
+  isCodexPaidAccountActive,
+} from "../codexHelpers";
 import type { CodexPayload, CodexQuota } from "../types";
 
 export const CodexDetailBody: React.FC<{
@@ -17,9 +21,19 @@ export const CodexDetailBody: React.FC<{
   const p = account.payload ?? {};
   const q = account.quota;
   const eff = getEffectiveCodexQuota(q, nowMs);
-  const subInfo = getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs);
+  const subInfo = getCodexSubscriptionInfo(
+    p.subscriptionActiveUntil,
+    nowMs,
+    isCodexPaidAccountActive(account),
+  );
   const subDetailValue = subInfo
-    ? `${subInfo.dateText}（${subInfo.tone === "expired" ? "已到期" : `剩余 ${subInfo.shortLabel}`}）`
+    ? `${subInfo.dateText}（${
+        subInfo.tone === "expired"
+          ? "已到期"
+          : subInfo.tone === "stale"
+            ? "套餐有效 · 待同步"
+            : `剩余 ${subInfo.shortLabel}`
+      }）`
     : p.subscriptionActiveUntil?.slice(0, 19);
 
   return (

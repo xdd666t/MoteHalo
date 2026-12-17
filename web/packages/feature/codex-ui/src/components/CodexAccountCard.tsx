@@ -16,6 +16,7 @@ import {
   getCodexSubscriptionInfo,
   getEffectiveCodexQuota,
   isCodexDisabled,
+  isCodexPaidAccountActive,
   isCodexPaidPlan,
 } from "../codexHelpers";
 import { CodexSubscriptionStrip } from "./CodexSubscriptionStrip";
@@ -94,7 +95,9 @@ export const CodexAccountCard: React.FC<{
   const primaryTitle = maskIdentity(rawIdentity, ctx.privacyMode);
   const planLabel = codexPlanLabel(account);
   const eff = getEffectiveCodexQuota(q, nowMs);
-  const subInfo = !isApiKey ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs) : null;
+  const subInfo = !isApiKey
+    ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs, isCodexPaidAccountActive(account))
+    : null;
   const showMissingSub = !isApiKey && !subInfo && isCodexPaidPlan(p.planType);
   const workspaceName =
     p.accountName ||

@@ -22,7 +22,12 @@ import {
   type PlatformSettingsRenderContext,
 } from "@mote/ai-sdk";
 import { AutoGuardNumberField } from "@mote/ai-workbench";
-import { codexPlanLabel, getCodexSubscriptionInfo, getEffectiveCodexQuota } from "./codexHelpers";
+import {
+  codexPlanLabel,
+  getCodexSubscriptionInfo,
+  getEffectiveCodexQuota,
+  isCodexPaidAccountActive,
+} from "./codexHelpers";
 import { CodexApiKeyFormOAuthField } from "./components/CodexApiKeyOAuthBinder";
 import type { CodexPayload, CodexQuota, CodexSettings } from "./types";
 
@@ -82,13 +87,17 @@ export const ActiveCodexSummary: React.FC<{
   const isApiKey = p.authMode === "apikey";
   const plan = codexPlanLabel(account);
   const eff = getEffectiveCodexQuota(account.quota, nowMs);
-  const subInfo = !isApiKey ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs) : null;
+  const subInfo = !isApiKey
+    ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs, isCodexPaidAccountActive(account))
+    : null;
   const subBadgeTone =
     subInfo?.tone === "expired"
       ? "danger"
-      : subInfo?.tone === "warning"
-        ? "warning"
-        : "success";
+      : subInfo?.tone === "stale"
+        ? "neutral"
+        : subInfo?.tone === "warning"
+          ? "warning"
+          : "success";
 
   return (
     <div className="flex flex-col gap-2">
@@ -148,13 +157,17 @@ export const FloatingCodexBody: React.FC<{
   const eff = getEffectiveCodexQuota(account.quota, nowMs);
   const plan = codexPlanLabel(account);
   const subInfo =
-    p.authMode !== "apikey" ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs) : null;
+    p.authMode !== "apikey"
+      ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs, isCodexPaidAccountActive(account))
+      : null;
   const subBadgeTone =
     subInfo?.tone === "expired"
       ? "danger"
-      : subInfo?.tone === "warning"
-        ? "warning"
-        : "success";
+      : subInfo?.tone === "stale"
+        ? "neutral"
+        : subInfo?.tone === "warning"
+          ? "warning"
+          : "success";
 
   return (
     <>

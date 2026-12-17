@@ -25,9 +25,11 @@ import (
 
 // Plugin 是 Codex 平台的自治后端实现，实现全部必需与适用扩展 SPI。
 type Plugin struct {
-	svc           spi.RuntimeServices
-	AuthBaseURL   string
-	OAuthClientID string
+	svc              spi.RuntimeServices
+	AuthBaseURL      string
+	CheckURL         string
+	SubscriptionsURL string
+	OAuthClientID    string
 
 	AppServer *appserver.Manager
 	*wakeup.Manager
@@ -70,7 +72,9 @@ var (
 
 func New() *Plugin {
 	p := &Plugin{
-		AuthBaseURL: "https://auth.openai.com",
+		AuthBaseURL:      "https://auth.openai.com",
+		CheckURL:         codexAccountsCheckURL,
+		SubscriptionsURL: codexSubscriptionsURL,
 	}
 	p.AppServer = appserver.NewManager(p.appserverDeps())
 	p.Manager = wakeup.NewManager(p.wakeupDeps())

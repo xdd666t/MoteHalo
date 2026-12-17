@@ -74,6 +74,10 @@ describe("@mote/feature-codex-ui", () => {
     expect(expired?.tone).toBe("expired");
     expect(expired?.shortLabel).toBe("已到期");
 
+    const stalePaid = getCodexSubscriptionInfo("2026-12-06T00:00:00Z", nowMs, true);
+    expect(stalePaid?.tone).toBe("stale");
+    expect(stalePaid?.shortLabel).toBe("待同步");
+
     const numericSec = getCodexSubscriptionInfo(String(Math.floor(Date.parse("2026-12-20T06:00:00Z") / 1000)), nowMs);
     expect(numericSec?.shortLabel).toBe("13天");
 
@@ -174,15 +178,36 @@ describe("@mote/feature-codex-ui", () => {
     expect(soonStrip.getAttribute("data-subscription-tone")).toBe("warning");
     expect(soonStrip.textContent).toContain("3天");
 
+    const onStaleRefresh = vi.fn();
     rerender(
       <CodexAccountCard
-        ctx={makeCtx("team-expired", {
-          authMode: "oauth",
-          planType: "team",
-          subscriptionActiveUntil: "2026-12-01T00:00:00Z",
-        })}
+        ctx={makeCtx(
+          "team-stale",
+          {
+            authMode: "oauth",
+            planType: "team",
+            subscriptionActiveUntil: "2026-12-01T00:00:00Z",
+          },
+          onStaleRefresh,
+        )}
       />,
     );
+    const staleStrip = screen.getByTestId("codex-sub-strip-team-stale");
+    expect(staleStrip.getAttribute("data-subscription-tone")).toBe("stale");
+    expect(staleStrip.textContent).toContain("套餐有效 · 待同步");
+    fireEvent.click(screen.getByTestId("codex-sub-refresh-team-stale"));
+    expect(onStaleRefresh).toHaveBeenCalledTimes(1);
+
+    const baseExpiredCtx = makeCtx("team-expired", {
+      authMode: "oauth",
+      planType: "team",
+      subscriptionActiveUntil: "2026-12-01T00:00:00Z",
+    });
+    const expiredCtx: PlatformCardRenderContext<CodexPayload, CodexQuota> = {
+      ...baseExpiredCtx,
+      account: { ...baseExpiredCtx.account, requiresReauth: true },
+    };
+    rerender(<CodexAccountCard ctx={expiredCtx} />);
     const expiredStrip = screen.getByTestId("codex-sub-strip-team-expired");
     expect(expiredStrip.getAttribute("data-subscription-tone")).toBe("expired");
     expect(expiredStrip.textContent).toContain("订阅已到期");

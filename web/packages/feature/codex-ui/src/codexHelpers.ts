@@ -10,7 +10,7 @@ import type { CodexPayload, CodexQuota } from "./types";
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-export type CodexSubscriptionTone = "active" | "warning" | "expired";
+export type CodexSubscriptionTone = "active" | "warning" | "stale" | "expired";
 
 export interface CodexSubscriptionInfo {
   readonly tone: CodexSubscriptionTone;
@@ -51,12 +51,24 @@ export function isCodexPaidPlan(planType: string | undefined): boolean {
 export function getCodexSubscriptionInfo(
   subscriptionActiveUntil: string | undefined | null,
   nowMs = Date.now(),
+  paidActive = false,
 ): CodexSubscriptionInfo | null {
   const ts = parseCodexSubscriptionMs(subscriptionActiveUntil);
   if (ts == null) return null;
   const diffMs = ts - nowMs;
   const dateText = formatShortDateTime(ts);
   if (diffMs <= 0) {
+    if (paidActive) {
+      return {
+        tone: "stale",
+        daysLeft: 0,
+        shortLabel: "待同步",
+        badgeLabel: "有效",
+        dateText,
+        exactRemaining: "套餐有效 · 到期日待同步",
+        timestampMs: ts,
+      };
+    }
     return {
       tone: "expired",
       daysLeft: 0,
@@ -137,6 +149,15 @@ export function getEffectiveCodexQuota(
 
 export function isCodexDisabled(acc: CodexEnvelope): boolean {
   return Boolean(acc.payload?.disabled || acc.status === "disabled" || acc.status === "banned");
+}
+
+export function isCodexPaidAccountActive(acc: CodexEnvelope): boolean {
+  const p = acc.payload ?? {};
+  if (p.authMode === "apikey" || !isCodexPaidPlan(p.planType)) return false;
+  if (isCodexDisabled(acc) || acc.requiresReauth || p.tokenRevoked || p.deviceRestricted) {
+    return false;
+  }
+  return !acc.quotaError && Boolean(acc.quota && (acc.quota.hourlyPresent || acc.quota.weeklyPresent));
 }
 
 export function codexPlanLabel(acc: CodexEnvelope): string {

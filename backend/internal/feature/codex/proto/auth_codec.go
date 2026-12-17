@@ -46,6 +46,57 @@ func ExtractIdentity(idToken, accessToken string) Identity {
 	return out
 }
 
+// ShouldAdoptSubscriptionUntil 判断候选订阅到期时间是否应覆盖既有值（空值直接采纳，否则仅采纳更晚日期，避免旧 JWT 回退账单最新有效期）。
+func ShouldAdoptSubscriptionUntil(cur, next string) bool {
+	nextTrim := strings.TrimSpace(next)
+	if nextTrim == "" {
+		return false
+	}
+	if strings.TrimSpace(cur) == "" {
+		return true
+	}
+	nextMs := ParseSubscriptionUntilMs(nextTrim)
+	if nextMs <= 0 {
+		return false
+	}
+	curMs := ParseSubscriptionUntilMs(cur)
+	return curMs <= 0 || nextMs > curMs
+}
+
+// SyncTokenSubscriptionMeta 将最新 JWT 中的套餐与订阅到期声明同步到 Payload；
+// 确认降级为 Free 且无新订阅到期时间时清除陈旧到期时间，且绝不用更旧的 JWT 覆盖已有更晚的有效期。
+func SyncTokenSubscriptionMeta(pl *Payload, ident Identity) {
+	if pl == nil {
+		return
+	}
+	if ident.PlanType != "" {
+		pl.PlanType = ident.PlanType
+	}
+	if ident.SubscriptionActiveUntil == "" {
+		if strings.EqualFold(strings.TrimSpace(pl.PlanType), "free") {
+			pl.SubscriptionActiveUntil = ""
+		}
+		return
+	}
+	if ShouldAdoptSubscriptionUntil(pl.SubscriptionActiveUntil, ident.SubscriptionActiveUntil) {
+		pl.SubscriptionActiveUntil = ident.SubscriptionActiveUntil
+	}
+}
+
+// SyncAdoptedTokenIdentity 将新采纳的凭据 JWT 身份与订阅到期声明同步到 Payload。
+func SyncAdoptedTokenIdentity(pl *Payload, creds Credentials, accountIDHint string) {
+	if pl == nil {
+		return
+	}
+	ident := ExtractIdentity(creds.IDToken, creds.AccessToken)
+	pl.AccountID = spi.NonEmptyOr(pl.AccountID, spi.NonEmptyOr(strings.TrimSpace(accountIDHint), ident.AccountID))
+	if IsCanonicalChatGPTUserID(ident.UserID) || pl.UserID == "" {
+		pl.UserID = spi.NonEmptyOr(ident.UserID, pl.UserID)
+	}
+	pl.OrganizationID = spi.NonEmptyOr(pl.OrganizationID, ident.OrganizationID)
+	SyncTokenSubscriptionMeta(pl, ident)
+}
+
 // IsCanonicalChatGPTUserID 判断是否为 ChatGPT 体系 user_id（非 auth0|... 等 OIDC sub）。
 func IsCanonicalChatGPTUserID(uid string) bool {
 	u := strings.TrimSpace(uid)

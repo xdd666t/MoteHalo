@@ -208,12 +208,7 @@ func (e *Engine) ReconcileInstanceWriteback(ctx context.Context, profileDir stri
 	if localID != "" {
 		creds.IDToken = localID
 	}
-	localIdent := proto.ExtractIdentity(creds.IDToken, creds.AccessToken)
-	pl.AccountID = spi.NonEmptyOr(pl.AccountID, spi.NonEmptyOr(strings.TrimSpace(af.Tokens.AccountID), localIdent.AccountID))
-	if proto.IsCanonicalChatGPTUserID(localIdent.UserID) || pl.UserID == "" {
-		pl.UserID = spi.NonEmptyOr(localIdent.UserID, pl.UserID)
-	}
-	pl.OrganizationID = spi.NonEmptyOr(pl.OrganizationID, localIdent.OrganizationID)
+	proto.SyncAdoptedTokenIdentity(&pl, creds, af.Tokens.AccountID)
 	pl.TokenRevoked = false
 	pl.TokenGeneration++
 	pl.TokenUpdatedAt = time.Now().Unix()

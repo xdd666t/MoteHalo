@@ -96,12 +96,7 @@ func (p *Plugin) syncAccountFromLocalAuthority(ctx context.Context, acc spi.Stor
 	if localID != "" {
 		creds.IDToken = localID
 	}
-	localIdent := ExtractIdentity(creds.IDToken, creds.AccessToken)
-	pl.AccountID = spi.NonEmptyOr(pl.AccountID, spi.NonEmptyOr(strings.TrimSpace(af.Tokens.AccountID), localIdent.AccountID))
-	if proto.IsCanonicalChatGPTUserID(localIdent.UserID) || pl.UserID == "" {
-		pl.UserID = spi.NonEmptyOr(localIdent.UserID, pl.UserID)
-	}
-	pl.OrganizationID = spi.NonEmptyOr(pl.OrganizationID, localIdent.OrganizationID)
+	proto.SyncAdoptedTokenIdentity(&pl, creds, af.Tokens.AccountID)
 	pl.TokenRevoked = false
 	pl.TokenGeneration++
 	pl.TokenUpdatedAt = time.Now().Unix()

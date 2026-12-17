@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -216,66 +217,45 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 	return refs, len(refs), nil
 }
 
-// syncBackRotatedTokens 将 CLIProxyAPI 运行期间自动刷新的 OpenAI Token 回写到 Mote 加密账号库，
-// 从根源避免 OpenAI 单次消费 Refresh Token 撞车（refresh_token_reused）。
+// syncBackRotatedTokens 将 CLIProxyAPI 运行期间自动刷新的 OpenAI Token 回写到 Mote 加密账号库。
 func (m *Manager) syncBackRotatedTokens(ctx context.Context) int {
-	if m.deps.Svc.Store == nil || m.deps.OpenCredentials == nil || m.deps.SealCredentials == nil {
-		return 0
-	}
 	root := m.store.RootDir()
-	if root == "" {
+	if m.deps.Svc.Store == nil || m.deps.OpenCredentials == nil || m.deps.SealCredentials == nil || root == "" {
 		return 0
 	}
 	m.mu.Lock()
-	refs := make(map[string]syncedAuthRef, len(m.syncedAuthRefs))
-	for k, v := range m.syncedAuthRefs {
-		refs[k] = v
-	}
+	refs := maps.Clone(m.syncedAuthRefs)
 	m.mu.Unlock()
 	if len(refs) == 0 {
 		return 0
 	}
-	authDir := authDirForRoot(root)
-	updatedCount := 0
+	authDir, updatedCount := authDirForRoot(root), 0
 	for fileName, ref := range refs {
 		raw, err := os.ReadFile(filepath.Join(authDir, fileName))
-		if err != nil || len(raw) == 0 {
-			continue
-		}
 		var disk cliProxyCodexAuthFile
-		if json.Unmarshal(raw, &disk) != nil || strings.TrimSpace(disk.AccessToken) == "" {
+		if err != nil || len(raw) == 0 || json.Unmarshal(raw, &disk) != nil || strings.TrimSpace(disk.AccessToken) == "" {
 			continue
 		}
 		acc, found, gErr := m.deps.Svc.Store.GetAccount(ctx, ref.AccountID)
 		if gErr != nil || !found {
 			continue
 		}
-		pl := proto.DecodePayload(acc)
-		cur := m.deps.OpenCredentials(acc)
+		pl, cur := proto.DecodePayload(acc), m.deps.OpenCredentials(acc)
 		diskRefTs := hostenv.ParseTimestampMs(disk.LastRefresh) / 1000
 		if !proto.ShouldAdoptLocalSnapshot(disk.AccessToken, disk.RefreshToken, diskRefTs, cur.AccessToken, cur.RefreshToken, pl.TokenUpdatedAt) {
 			continue
 		}
 		cur.AccessToken = strings.TrimSpace(disk.AccessToken)
-		if r := strings.TrimSpace(disk.RefreshToken); r != "" {
-			cur.RefreshToken = r
-		}
-		if id := strings.TrimSpace(disk.IDToken); id != "" {
-			cur.IDToken = id
-		}
+		cur.RefreshToken = spi.NonEmptyOr(strings.TrimSpace(disk.RefreshToken), cur.RefreshToken)
+		cur.IDToken = spi.NonEmptyOr(strings.TrimSpace(disk.IDToken), cur.IDToken)
+		proto.SyncAdoptedTokenIdentity(&pl, cur, disk.AccountID)
 		pl.TokenRevoked = false
 		pl.TokenGeneration++
-		if diskRefTs > pl.TokenUpdatedAt {
-			pl.TokenUpdatedAt = diskRefTs
-		} else {
-			pl.TokenUpdatedAt = time.Now().Unix()
-		}
+		pl.TokenUpdatedAt = max(diskRefTs, time.Now().Unix())
 		sealed := m.deps.SealCredentials(cur)
 		mut := spi.AccountMutation{
-			CredentialsSealed: &sealed,
-			Payload:           hostenv.MustMarshalJSON(pl),
-			RequiresReauth:    hostenv.BoolPtr(false),
-			ReauthReason:      hostenv.StrPtr(""),
+			CredentialsSealed: &sealed, Payload: hostenv.MustMarshalJSON(pl),
+			RequiresReauth: hostenv.BoolPtr(false), ReauthReason: hostenv.StrPtr(""),
 		}
 		if _, aErr := m.deps.Svc.Store.ApplyAccountMutation(ctx, acc.ID, mut); aErr == nil {
 			updatedCount++
