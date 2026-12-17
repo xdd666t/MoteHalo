@@ -643,6 +643,35 @@
         "x-resp-ts": "{ models: Array\u003c{ id: string; displayName: string; description?: string; defaultEffort: string; supportedEfforts: string[]; isDefault?: boolean; hidden?: boolean }\u003e; defaultModel: string; source: string; updatedAt?: number }"
       }
     },
+    "/rpc/codex.repairSessionProviders": {
+      "post": {
+        "operationId": "codex.repairSessionProviders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ targetProvider?: string; dryRun?: boolean; closeClient?: boolean }",
+        "x-resp-ts": "{ targetProvider: string; dryRun: boolean; scannedDbs: number; updatedDbs: number; mismatchedThreads: number; mismatchedCatalog: number; mismatchedRollouts: number; updatedThreads: number; updatedCatalog: number; updatedRollouts: number; providerCounts: Array\u003c{ provider: string; count: number }\u003e; backupDir?: string; encryptedContentCount?: number; encryptedContentWarning?: string; skippedCompressedRollouts?: number; skippedLockedDbs?: number; skippedUnusableDbs?: number; clientRunning: boolean; clientRestarted?: boolean; warning?: string }"
+      }
+    },
     "/rpc/codex.revproxyBindOAuth": {
       "post": {
         "operationId": "codex.revproxyBindOAuth",

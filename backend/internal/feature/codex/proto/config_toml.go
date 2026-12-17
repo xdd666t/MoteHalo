@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	DefaultModelProviderID = "openai"
 	MoteCustomProviderID   = "mote_custom"
 	MoteCustomProviderName = "Mote Custom API"
 )
@@ -447,6 +448,21 @@ func (d *tomlDoc) cleanLegacyBrokenBaseURLs() bool {
 		}
 	}
 	return changed
+}
+
+// ReadActiveModelProvider 读取 config.toml 顶层生效的 model_provider；未配置或文件不存在时返回内置 "openai"。
+func ReadActiveModelProvider(path string) string {
+	raw, err := os.ReadFile(path)
+	if err != nil || len(raw) == 0 {
+		return DefaultModelProviderID
+	}
+	doc := parseTOMLDoc(string(raw))
+	if provider, ok := doc.sections[0].getString("model_provider"); ok {
+		if trimmed := strings.TrimSpace(provider); trimmed != "" {
+			return trimmed
+		}
+	}
+	return DefaultModelProviderID
 }
 
 // ParseConfigTOML 按 TOML 节区准确读取当前激活的自定义 Base URL 与顶层默认模型。

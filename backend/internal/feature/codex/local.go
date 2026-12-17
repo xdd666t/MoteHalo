@@ -263,6 +263,13 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	} else if cfgChanged {
 		writtenTargets = append(writtenTargets, cfgPath)
 	}
+	wslSyncDir := ""
+	if cfg.SyncWSL && cfg.WSLConfigDir != "" {
+		wslSyncDir = cfg.WSLConfigDir
+	}
+	if spWarns := p.syncSessionProvidersAfterSwitch(ctx, cfg, home, wslSyncDir, restartClient); len(spWarns) > 0 {
+		warns = append(warns, spWarns...)
+	}
 
 	if p.revProxy != nil && p.revProxy.IsActiveMode() && !revproxy.Restoring(ctx) {
 		if err := p.revProxy.OnSwitchToNormalAccount(acc.ID); err != nil {

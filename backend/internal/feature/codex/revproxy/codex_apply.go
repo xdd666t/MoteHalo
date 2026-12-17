@@ -11,6 +11,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/sessionfix"
 )
 
 // WriteCodexProxyFiles 将本地反代端点与密钥原子写入 Codex auth.json、config.toml 及可选 WSL 目录。
@@ -162,10 +163,32 @@ func ApplyProxySwitchOrchestration(
 	if strings.TrimRight(actual, "/") != strings.TrimRight(req.BaseURL, "/") {
 		return res, fmt.Errorf("写入后网关地址核验失败")
 	}
+	alignWarns := syncProxySessionProviders(ctx, host, codexHome, wslDir, req.SyncWSL, proto.MoteCustomProviderID, req.AutoRestart && stopClient != nil, req.IsClientRunning)
 	if req.AutoRestart && restartClient != nil {
-		res.RestartWarn = restartClient(ctx)
+		if rw := strings.TrimSpace(restartClient(ctx)); rw != "" {
+			alignWarns = append(alignWarns, rw)
+		}
 	}
+	res.RestartWarn = strings.Join(alignWarns, "；")
 	return res, nil
+}
+
+func syncProxySessionProviders(ctx context.Context, host spi.HostServices, codexHome, wslDir string, syncWSL bool, targetProvider string, clientStopped bool, isClientRunning func() bool) []string {
+	backupRoot, wsl := "", ""
+	if host != nil {
+		backupRoot = sessionfix.BackupDir(host.Paths().DataDir)
+	}
+	if syncWSL {
+		wsl = wslDir
+	}
+	return sessionfix.SyncAfterSwitch(ctx, sessionfix.SyncAfterSwitchParams{
+		CodexHome:       codexHome,
+		WSLDir:          wsl,
+		TargetProvider:  targetProvider,
+		BackupRoot:      backupRoot,
+		ClientStopped:   clientStopped,
+		IsClientRunning: isClientRunning,
+	})
 }
 
 // RestoreOfficialOrchestration 按「切前原普通号 → 绑定 OAuth 号 → 清理反代段并回滚快照/防残留」三级兜底恢复官方直连。
@@ -193,5 +216,6 @@ func RestoreOfficialOrchestration(
 	}
 	err := ClearCodexProxyConfig(ctx, codexHome, wslDir, req.SyncWSL)
 	SanitizeProxyAPIKeyFromAuth(host, codexHome, wslDir, req.SyncWSL)
-	return "", err
+	alignWarns := syncProxySessionProviders(ctx, host, codexHome, wslDir, req.SyncWSL, proto.DefaultModelProviderID, false, req.IsClientRunning)
+	return strings.Join(alignWarns, "；"), err
 }

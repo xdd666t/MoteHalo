@@ -6,6 +6,7 @@ import type { PlatformCardRenderContext, PlatformSnapshot } from "@mote/ai-sdk";
 import { AIStoreBoundary } from "@mote/ai-workbench";
 import { codexAIPlugin, codexFeatureManifest } from "../index";
 import { CodexAccountCard } from "../components/CodexAccountCard";
+import { CodexSessionRepairModal } from "../components/CodexSessionRepairModal";
 import { CodexRefreshStrategyExtra } from "../CodexRefreshStrategyExtra";
 import { CodexWakeupToolbarExtra } from "../wakeup/CodexWakeupToolbarExtra";
 import { getCodexSubscriptionInfo } from "../codexHelpers";
@@ -709,5 +710,89 @@ describe("@mote/feature-codex-ui", () => {
     expect(card.textContent).toContain("Codex 配额响应 user_id 与目标账号不匹配");
     fireEvent.click(screen.getByText("重新授权"));
     expect(onReauth).toHaveBeenCalledTimes(1);
+  });
+
+  it("previews mismatched Codex session providers and triggers close-and-repair RPC", async () => {
+    const callMock = vi.fn(async (method: string, params?: unknown) => {
+      if (method === "codex.repairSessionProviders") {
+        const req = (params ?? {}) as { dryRun?: boolean; closeClient?: boolean };
+        if (req.dryRun) {
+          return {
+            targetProvider: "openai",
+            dryRun: true,
+            scannedDbs: 2,
+            updatedDbs: 0,
+            mismatchedThreads: 6,
+            mismatchedCatalog: 6,
+            mismatchedRollouts: 6,
+            updatedThreads: 0,
+            updatedCatalog: 0,
+            updatedRollouts: 0,
+            providerCounts: [
+              { provider: "openai", count: 79 },
+              { provider: "mote_custom", count: 6 },
+            ],
+            encryptedContentCount: 6,
+            encryptedContentWarning: "检测到 6 个待迁移会话包含来自 mote_custom 的 encrypted_content 推理密文。",
+            clientRunning: true,
+          };
+        }
+        return {
+          targetProvider: "openai",
+          dryRun: false,
+          scannedDbs: 2,
+          updatedDbs: 2,
+          mismatchedThreads: 6,
+          mismatchedCatalog: 6,
+          mismatchedRollouts: 6,
+          updatedThreads: 6,
+          updatedCatalog: 6,
+          updatedRollouts: 6,
+          providerCounts: [{ provider: "openai", count: 85 }],
+          backupDir: "C:/mote/backups/codex-sessions/20261217",
+          clientRunning: true,
+          clientRestarted: true,
+        };
+      }
+      return {};
+    });
+
+    const backend = {
+      call: callMock,
+      subscribe: () => () => {},
+      events: { on: () => () => {} },
+    } as unknown as BackendClient;
+
+    const traceManager = {
+      get: () => undefined,
+      set: () => {},
+      subscribe: () => () => {},
+    } as unknown as OperationTraceManager;
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <CodexSessionRepairModal open onClose={vi.fn()} />
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("codex-session-repair-mismatch").textContent).toContain("6 主库 / 6 目录 / 6 会话文件");
+    });
+    expect(screen.getByTestId("codex-session-repair-encrypted-warn").textContent).toContain("encrypted_content");
+    expect(callMock).toHaveBeenCalledWith("codex.repairSessionProviders", { dryRun: true });
+
+    const applyBtn = screen.getByTestId("codex-session-repair-apply-btn");
+    expect(applyBtn.textContent).toContain("关闭 Codex 并修复");
+    fireEvent.click(applyBtn);
+
+    await waitFor(() => {
+      expect(callMock).toHaveBeenCalledWith("codex.repairSessionProviders", {
+        dryRun: false,
+        closeClient: true,
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("codex-session-repair-result").textContent).toContain("更新 6 条主库、6 条目录、6 个会话文件");
+    });
   });
 });

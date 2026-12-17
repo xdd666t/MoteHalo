@@ -18,6 +18,7 @@ import (
 	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/sessionfix"
 	"mote/backend/internal/feature/codex/rollout"
 )
 
@@ -168,6 +169,11 @@ func (e *Engine) writeInstanceBoundAuth(ctx context.Context, profileDir string, 
 	if _, cfgErr := proto.SyncConfigTOMLForSwitchWithBearer(filepath.Join(profileDir, "config.toml"), pl, instLabel, bearerToken); cfgErr != nil {
 		return fmt.Errorf("同步实例 config.toml 失败: %w", cfgErr)
 	}
+	backupRoot := ""
+	if e.deps.Svc.Host != nil {
+		backupRoot = sessionfix.BackupDir(e.deps.Svc.Host.Paths().DataDir)
+	}
+	_, _ = sessionfix.Repair(ctx, profileDir, sessionfix.Options{BackupRoot: backupRoot})
 	return nil
 }
 

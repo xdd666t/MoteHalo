@@ -3,9 +3,10 @@ import { useAppEnvironment, useTraceBool } from "@mote/app-desktop-ipc";
 import { AIStoreBoundary } from "@mote/ai-workbench";
 import { normalizeModalTab } from "./types";
 import React, { useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, Loader2, Network, Play, Square } from "lucide-react";
+import { Eye, EyeOff, Loader2, Network, Play, Square, Wrench } from "lucide-react";
 import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
 import { useAIStore, type PlatformMoreMenuRenderContext, type PlatformPopoverLeadingContext } from "@mote/ai-sdk";
+import { dispatchOpenCodexSessionRepair } from "../components/CodexSessionRepairModal";
 import {
   CodexOAuthBindingPicker,
   buildCodexOAuthCandidates,
@@ -308,6 +309,24 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
             运行
           </MoteBadge>
         )}
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="codex-menu-repair-sessions"
+        onClick={() => {
+          ctx.closeMenu();
+          dispatchOpenCodexSessionRepair();
+        }}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--mote-surface-subtle)]"
+        style={{ color: "var(--mote-text-primary)" }}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 text-accent-ink">
+            <Wrench size={13} />
+          </span>
+          <span className="truncate">修复历史对话</span>
+        </span>
       </button>
     </>
   );

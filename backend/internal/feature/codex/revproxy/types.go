@@ -131,6 +131,7 @@ type ApplyProxyRequest struct {
 	BoundOAuthLabel   string
 	AutoRestart       bool
 	SyncWSL           bool
+	IsClientRunning   func() bool
 }
 
 type ApplyProxyResult struct {
@@ -145,6 +146,7 @@ type RestoreOfficialRequest struct {
 	PreSwitchSnapshotID string
 	AutoRestart         bool
 	SyncWSL             bool
+	IsClientRunning     func() bool
 }
 
 type Deps struct {

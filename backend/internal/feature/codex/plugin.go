@@ -243,6 +243,11 @@ func (p *Plugin) revproxyDeps() revproxy.Deps {
 		},
 		ApplyProxyConfigToCodex: func(ctx context.Context, req revproxy.ApplyProxyRequest) (revproxy.ApplyProxyResult, error) {
 			cfg, home, label := p.loadSettings(ctx), p.codexHomeDir(), spi.NonEmptyOr(req.BoundOAuthLabel, revproxy.ProviderName)
+			target := p.desktopTarget(ctx, cfg)
+			req.IsClientRunning = func() bool {
+				running, _ := proto.DesktopRunning(p.svc.Host, target)
+				return running
+			}
 			return revproxy.ApplyProxySwitchOrchestration(ctx, p.svc.Host, home, cfg.WSLConfigDir, req,
 				func(sw bool) string {
 					c := cfg
@@ -265,7 +270,13 @@ func (p *Plugin) revproxyDeps() revproxy.Deps {
 				})
 		},
 		RestoreCodexOfficial: func(ctx context.Context, req revproxy.RestoreOfficialRequest) (string, error) {
-			return revproxy.RestoreOfficialOrchestration(ctx, p.svc.Host, p.svc.Store, p.codexHomeDir(), p.loadSettings(ctx).WSLConfigDir, req,
+			cfg := p.loadSettings(ctx)
+			target := p.desktopTarget(ctx, cfg)
+			req.IsClientRunning = func() bool {
+				running, _ := proto.DesktopRunning(p.svc.Host, target)
+				return running
+			}
+			return revproxy.RestoreOfficialOrchestration(ctx, p.svc.Host, p.svc.Store, p.codexHomeDir(), cfg.WSLConfigDir, req,
 				func(c context.Context, acc spi.StoredAccount, restart bool) (string, error) {
 					res, err := p.SwitchAccount(c, acc, spi.SwitchOptions{Platform: PlatformID, AccountID: acc.ID, OperationID: req.TaskID, Trigger: "manual", AutoIdleWriteOnly: !restart})
 					return res.RestartWarn, err
@@ -298,6 +309,7 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		{Method: "codex.listModels", ReqTS: "{ accountId?: string; forceRefresh?: boolean }", RespTS: modelCatalogTS},
 		{Method: "codex.wakeupAccounts", ReqTS: "{ accountIds: string[]; prompt?: string; model?: string; reasoningEffort?: string; refreshAfter?: boolean }", RespTS: "{ total: number; successCount: number; failureCount: number; cancelled?: boolean; engine: string; model: string; prompt: string; durationMs: number; records: Array<{ accountId: string; email: string; workspaceName?: string; engine: string; success: boolean; model: string; reasoningEffort: string; reply?: string; error?: string; quotaRefreshError?: string; durationMs: number }> }"},
 		{Method: "codex.cancelWakeup", ReqTS: "Record<string, never>", RespTS: "{ cancelled: boolean }"},
+		{Method: "codex.repairSessionProviders", ReqTS: "{ targetProvider?: string; dryRun?: boolean; closeClient?: boolean }", RespTS: "{ targetProvider: string; dryRun: boolean; scannedDbs: number; updatedDbs: number; mismatchedThreads: number; mismatchedCatalog: number; mismatchedRollouts: number; updatedThreads: number; updatedCatalog: number; updatedRollouts: number; providerCounts: Array<{ provider: string; count: number }>; backupDir?: string; encryptedContentCount?: number; encryptedContentWarning?: string; skippedCompressedRollouts?: number; skippedLockedDbs?: number; skippedUnusableDbs?: number; clientRunning: boolean; clientRestarted?: boolean; warning?: string }"},
 	}, degrade.RPCSchemas()...)
 	schemas = append(schemas, revproxy.RPCSchemas()...)
 
@@ -381,6 +393,13 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 	})
 	reg.Register("codex.cancelWakeup", func(_ context.Context, _ json.RawMessage) (any, error) {
 		return map[string]any{"cancelled": p.CancelWakeup()}, nil
+	})
+	reg.Register("codex.repairSessionProviders", func(ctx context.Context, raw json.RawMessage) (any, error) {
+		in, err := contract.DecodeParams[RepairSessionProvidersInput](raw)
+		if err != nil {
+			return nil, err
+		}
+		return p.RepairSessionProviders(ctx, in)
 	})
 	p.Engine.RegisterRPC(reg)
 	p.RevProxy().RegisterRPC(reg)

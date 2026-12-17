@@ -1,6 +1,7 @@
 import React from "react";
 import { AIStoreBoundary, StandardPlatformWorkbench } from "@mote/ai-workbench";
 import { CodexCliPageAlert } from "./cli/CodexCliPageAlert";
+import { CodexSessionRepairHost } from "./components/CodexSessionRepairModal";
 import { CodexDegradeHost } from "./degrade/CodexDegradeHost";
 import { CodexRevProxyHost } from "./revproxy/CodexRevProxyHost";
 
@@ -13,6 +14,7 @@ export const CodexPage: React.FC = () => (
       </div>
       <CodexDegradeHost />
       <CodexRevProxyHost />
+      <CodexSessionRepairHost />
     </div>
   </AIStoreBoundary>
 );
