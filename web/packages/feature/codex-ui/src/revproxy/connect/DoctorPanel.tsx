@@ -1,0 +1,162 @@
+import React, { useState } from "react";
+import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Stethoscope, XCircle } from "lucide-react";
+import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
+import type { CodexRevProxySnapshot, RevProxyDoctorReport } from "../types";
+
+export interface DoctorPanelProps {
+  readonly snapshot: CodexRevProxySnapshot;
+  readonly busyAction: string | null;
+  readonly onRunDoctor: () => Promise<RevProxyDoctorReport | null>;
+  readonly onReloadEngine: () => Promise<unknown>;
+}
+
+export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, onRunDoctor, onReloadEngine }) => {
+  const { backend } = useAppEnvironment();
+  // @ephemeral-state: 本次体检报告、模型列表与单次冒烟探活反馈
+  const [report, setReport] = useState<RevProxyDoctorReport | null>(null);
+  const [models, setModels] = useState<string[]>([]);
+  const [selectedModel, setSelectedModel] = useState("");
+  const [probeText, setProbeText] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  const handleDoctor = async () => {
+    const res = await onRunDoctor();
+    if (res) setReport(res);
+  };
+
+  const handleSmokeCheck = async (model?: string) => {
+    setChecking(true);
+    setProbeText("正在探活本地回环网关...");
+    try {
+      const res = await backend.call("codex.revproxyCheck", { model });
+      if (!model) setModels(res.models);
+      setProbeText(`${model ? `模型 ${model} 响应正常` : `发现 ${res.models.length} 个可用模型`} · ${res.latency} ms`);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "连接探活失败";
+      setProbeText(msg);
+      showMoteToast(msg);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const wd = snapshot.watchdog;
+
+  return (
+    <section className="rp-panel flex flex-col gap-3">
+      <div className="rp-title">
+        <div className="flex items-center gap-2">
+          <Stethoscope size={14} className="text-accent-ink" />
+          <h3>全链路体检与网关探活</h3>
+          {report && (
+            <MoteBadge tone={report.overall === "ok" ? "success" : report.overall === "warn" ? "warning" : "danger"}>
+              健康评分 {report.score}
+            </MoteBadge>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <MoteButton
+            size="sm"
+            variant="secondary"
+            icon={busyAction === "doctor" ? <Loader2 size={12} className="animate-spin" /> : <Stethoscope size={12} />}
+            disabled={busyAction !== null}
+            onClick={() => void handleDoctor()}
+          >
+            一键全链路体检
+          </MoteButton>
+          <MoteButton
+            size="sm"
+            variant="secondary"
+            icon={checking ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
+            disabled={!snapshot.running || checking}
+            onClick={() => void handleSmokeCheck()}
+          >
+            拉取模型列表
+          </MoteButton>
+          <MoteButton
+            size="sm"
+            variant="secondary"
+            icon={busyAction === "reload" ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+            disabled={!snapshot.running || busyAction !== null}
+            onClick={() => void onReloadEngine()}
+          >
+            蓝绿无缝热切
+          </MoteButton>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+        <span>
+          守护状态：<b style={{ color: wd.circuitOpen ? "var(--mote-danger)" : "var(--mote-text-primary)" }}>{wd.circuitOpen ? "熔断保护中" : "正常守护"}</b>
+        </span>
+        <span>蓝绿热切 <b className="font-mono">{wd.reloadCount}</b> 次</span>
+        <span>自愈恢复 <b className="font-mono">{wd.restartCount}</b> 次</span>
+        {probeText && <span className="font-mono text-accent-ink">{probeText}</span>}
+      </div>
+
+      {models.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="选择冒烟测试模型"
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            className="rp-select max-w-56"
+          >
+            <option value="">选择模型发一次最小响应测试</option>
+            {models.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <MoteButton
+            size="sm"
+            variant="primary"
+            disabled={!selectedModel || checking}
+            onClick={() => void handleSmokeCheck(selectedModel)}
+          >
+            发送冒烟请求
+          </MoteButton>
+          <small>仅消耗极少量回复 Token</small>
+        </div>
+      )}
+
+      {report && (
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          {report.items.map((it) => {
+            const Icon = it.status === "ok" ? CheckCircle2 : it.status === "warn" ? AlertTriangle : XCircle;
+            const toneColor =
+              it.status === "ok"
+                ? "var(--mote-success)"
+                : it.status === "warn"
+                  ? "var(--mote-warning)"
+                  : "var(--mote-danger)";
+            return (
+              <div
+                key={it.key}
+                className="flex items-start gap-2.5 rounded-[10px] p-2.5"
+                style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+              >
+                <Icon size={15} className="mt-0.5 shrink-0" style={{ color: toneColor }} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                    {it.title}
+                  </div>
+                  <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+                    {it.summary}
+                  </div>
+                  {it.suggestion && (
+                    <div className="mt-1 text-[10.5px] text-accent-ink">
+                      建议：{it.suggestion}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+};

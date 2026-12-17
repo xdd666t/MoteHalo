@@ -8,53 +8,8 @@ import (
 
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
 )
-
-func buildStartProxySteps(expectRestart bool) []spi.SwitchProgressStep {
-	rest := "pending"
-	if !expectRestart {
-		rest = "skipped"
-	}
-	return []spi.SwitchProgressStep{
-		{Key: "prepare", Title: "校验号池与 OAuth 绑定", Status: "running", Detail: "正在校验白名单号池与绑定 OAuth 登录身份"},
-		{Key: "start_proxy", Title: "启动本地反代网关", Status: "pending"},
-		{Key: "stop_client", Title: "优雅退出 Codex 客户端", Status: rest},
-		{Key: "write_creds", Title: "写入反代路由与 OAuth 身份", Status: "pending"},
-		{Key: "cooldown", Title: "自然冷却等待", Status: rest},
-		{Key: "launch_client", Title: "模拟桌面启动", Status: rest},
-		{Key: "verify", Title: "核验反代状态就绪", Status: "pending"},
-	}
-}
-
-func buildStopProxySteps(expectRestart bool) []spi.SwitchProgressStep {
-	rest := "pending"
-	if !expectRestart {
-		rest = "skipped"
-	}
-	return []spi.SwitchProgressStep{
-		{Key: "stop_proxy", Title: "停止本地反代网关", Status: "running", Detail: "正在回写轮转凭据并关闭本地反代进程"},
-		{Key: "stop_client", Title: "优雅退出 Codex 客户端", Status: rest},
-		{Key: "write_creds", Title: "恢复官方直连配置", Status: "pending"},
-		{Key: "cooldown", Title: "自然冷却等待", Status: rest},
-		{Key: "launch_client", Title: "模拟桌面启动", Status: rest},
-		{Key: "verify", Title: "核验官方直连就绪", Status: "pending"},
-	}
-}
-
-func buildRebindOAuthSteps(expectRestart bool) []spi.SwitchProgressStep {
-	rest := "pending"
-	if !expectRestart {
-		rest = "skipped"
-	}
-	return []spi.SwitchProgressStep{
-		{Key: "prepare", Title: "校验新绑定 OAuth 账号", Status: "running", Detail: "正在校验并刷新目标 OAuth 凭据"},
-		{Key: "stop_client", Title: "优雅退出 Codex 客户端", Status: rest},
-		{Key: "write_creds", Title: "热写入 OAuth 登录身份", Status: "pending"},
-		{Key: "cooldown", Title: "自然冷却等待", Status: rest},
-		{Key: "launch_client", Title: "模拟桌面启动", Status: rest},
-		{Key: "verify", Title: "核验反代绑定就绪", Status: "pending"},
-	}
-}
 
 func (m *Manager) emitProgressPhase(taskID, phase, label, detail string) {
 	if m.deps.Svc.SwitchSafety != nil && strings.TrimSpace(taskID) != "" {
@@ -97,7 +52,7 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 	}
 	progressLabel := ProviderName
 	if m.deps.Svc.SwitchSafety != nil {
-		m.deps.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, proto.PlatformID, VirtualActiveID, progressLabel, "manual", buildStartProxySteps(autoRestart))
+		m.deps.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, proto.PlatformID, VirtualActiveID, progressLabel, "manual", gateway.BuildStartProxySteps(autoRestart))
 	}
 	var (
 		finalErr  error
@@ -197,7 +152,7 @@ func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID st
 	}
 	progressLabel := "恢复 Codex 官方直连"
 	if shouldTrack {
-		m.deps.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, proto.PlatformID, VirtualActiveID, progressLabel, "manual", buildStopProxySteps(cfg.AutoRestartCodex))
+		m.deps.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, proto.PlatformID, VirtualActiveID, progressLabel, "manual", gateway.BuildStopProxySteps(cfg.AutoRestartCodex))
 	}
 	var (
 		finalErr  error
@@ -308,7 +263,7 @@ func (m *Manager) hotApplyBoundOAuth(
 	}
 	progressLabel := spi.NonEmptyOr(boundLabel, ProviderName)
 	if m.deps.Svc.SwitchSafety != nil {
-		m.deps.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, proto.PlatformID, VirtualActiveID, progressLabel, "manual", buildRebindOAuthSteps(cfg.AutoRestartCodex))
+		m.deps.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, proto.PlatformID, VirtualActiveID, progressLabel, "manual", gateway.BuildRebindOAuthSteps(cfg.AutoRestartCodex))
 	}
 	var (
 		finalErr  error
@@ -362,8 +317,8 @@ func (m *Manager) recordLastError(msg string) {
 }
 
 func (m *Manager) validateStart(cfg Config) error {
-	if len(cfg.WhitelistAccountIDs) == 0 {
-		return errors.New("请先在「白名单号池」勾选至少 1 个健康的 Codex OAuth 账号")
+	if cfg.PoolPolicy.Mode != "auto" && len(cfg.WhitelistAccountIDs) == 0 {
+		return errors.New("请先在「号池」勾选至少 1 个健康的 Codex OAuth 账号，或开启智能自动号池")
 	}
 	m.mu.Lock()
 	eng := m.inspectEngineLocked(cfg)

@@ -1,21 +1,21 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import { Activity, CheckSquare, Loader2, RefreshCw, Search, Sliders, Square, Wand2 } from "lucide-react";
 import { useTraceString } from "@mote/app-desktop-ipc";
+import { maskIdentity, quotaTone, useAIStore } from "@mote/ai-sdk";
+import { MoteBadge, MoteButton, MoteIconButton, MoteInput, MotePopover, MoteProgressBar, MoteSwitch, showMoteToast } from "@mote/core-design-system";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
-import { CheckSquare, Search, Square } from "lucide-react";
-import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
-import { maskIdentity, quotaTone } from "@mote/ai-sdk";
-import { formatCompactTokens, formatUsd, type CodexRevProxySnapshot } from "../types";
+import { formatCompactTokens, formatUsd, type CodexRevProxyPoolAccount, type CodexRevProxySnapshot, type PoolPolicy } from "../types";
+import type { RevProxyConfigPatch } from "../useCodexRevProxy";
 
 function poolStatus(health: string, detail?: string, until?: number) {
   if (health === "healthy") return "";
   if (health === "unknown") return "等待引擎确认";
+  if (health === "protected") return detail || "低于阈值已保护暂停";
   const quota = detail?.includes("usage_limit_reached") || detail === "额度用尽";
-  if (health !== "cooldown" && !quota) return detail === "需重新登录" ? detail : "暂不可用";
+  if (health !== "cooldown" && !quota) return detail === "需重新登录" ? detail : detail || "暂不可用";
   const reset = until && until > Date.now() ? new Date(until) : null;
   const date = reset && reset.toDateString() !== new Date().toDateString() ? `${reset.getMonth() + 1}/${reset.getDate()} ` : "";
-  const eta = reset
-    ? `${date}${reset.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })} 恢复`
-    : "恢复时间未知";
+  const eta = reset ? `${date}${reset.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })} 恢复` : "恢复时间未知";
   return `${quota ? "额度用尽" : "冷却中"} · ${eta}`;
 }
 
@@ -24,27 +24,99 @@ export interface CodexRevProxyPoolTabProps {
   readonly privacyMode: boolean;
   readonly busy: boolean;
   readonly onUpdateWhitelist: (ids: readonly string[]) => Promise<void>;
+  readonly onUpdateConfig: (patch: RevProxyConfigPatch) => Promise<void>;
+  readonly onProbeAccount: (accountId?: string) => Promise<unknown>;
+  readonly onRefresh: () => Promise<unknown>;
 }
+
+const WeightPopover: React.FC<{
+  readonly acc: CodexRevProxyPoolAccount;
+  readonly snapshot: CodexRevProxySnapshot;
+  readonly busy: boolean;
+  readonly onSave: (weight: number, priority: number) => void;
+}> = ({ acc, snapshot, busy, onSave }) => {
+  // @ephemeral-state: 行内权重调节弹层状态与草稿值
+  const [open, setOpen] = useState(false);
+  const curW = snapshot.config.options.weights[acc.accountId] ?? 1;
+  const curP = snapshot.config.options.priorities[acc.accountId] ?? 0;
+  const [w, setW] = useState(String(curW));
+  const [p, setP] = useState(String(curP));
+
+  return (
+    <MotePopover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setW(String(curW));
+          setP(String(curP));
+        }
+        setOpen(next);
+      }}
+      side="bottom"
+      align="end"
+      sideOffset={6}
+      ariaLabel="调节账号权重与优先级"
+      contentClassName="flex w-[224px] flex-col gap-2.5 rounded-[12px] p-3"
+      contentStyle={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-float)" }}
+      trigger={
+        <MoteIconButton size="sm" variant="ghost" title="调节权重倍率与优先级" aria-label="调节权重" disabled={busy}>
+          <Sliders size={12} />
+        </MoteIconButton>
+      }
+    >
+      <div className="text-xs font-semibold">路由权重与优先级</div>
+      <label className="flex items-center justify-between gap-2 text-xs">
+        <span style={{ color: "var(--mote-text-secondary)" }}>权重倍率 (1-1000)</span>
+        <MoteInput type="number" min={1} max={1000} value={w} onChange={(e) => setW(e.target.value)} className="w-20 font-mono" />
+      </label>
+      <label className="flex items-center justify-between gap-2 text-xs">
+        <span style={{ color: "var(--mote-text-secondary)" }}>优先偏置 (0-100)</span>
+        <MoteInput type="number" min={0} max={100} value={p} onChange={(e) => setP(e.target.value)} className="w-20 font-mono" />
+      </label>
+      <div className="flex justify-end gap-1.5">
+        <MoteButton size="sm" variant="secondary" onClick={() => setOpen(false)}>
+          取消
+        </MoteButton>
+        <MoteButton
+          size="sm"
+          variant="primary"
+          onClick={() => {
+            onSave(Math.max(1, Math.min(1000, Number(w) || 1)), Math.max(0, Math.min(100, Number(p) || 0)));
+            setOpen(false);
+          }}
+        >
+          热生效
+        </MoteButton>
+      </div>
+    </MotePopover>
+  );
+};
 
 export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
   snapshot,
   privacyMode,
   busy,
   onUpdateWhitelist,
+  onUpdateConfig,
+  onProbeAccount,
+  onRefresh,
 }) => {
+  const refreshAccount = useAIStore((s) => s.refreshAccount);
   const [query, setQuery] = useTraceString(K.codexRevproxyPoolSearch);
   const [filter, setFilter] = useTraceString(K.codexRevproxyPoolFilter);
   const [group, setGroup] = useTraceString(K.codexRevproxyPoolGroup);
-  const groups = Array.from(new Set(snapshot.poolAccounts.map((a) => a.groupId).filter(Boolean)));
+  // @ephemeral-state: 当前正在执行单号刷额或拨测的账号 ID
+  const [probingId, setProbingId] = useState<string | null>(null);
+  const [refreshingId, setRefreshingId] = useState<string | null>(null);
+
   const pq = snapshot.poolQuota;
-  const poolAccounts = useMemo(
-    () => (Array.isArray(snapshot.poolAccounts) ? snapshot.poolAccounts : []),
-    [snapshot.poolAccounts],
-  );
-  const whitelistSet = useMemo(
-    () => new Set(Array.isArray(snapshot.config.whitelistAccountIds) ? snapshot.config.whitelistAccountIds : []),
-    [snapshot.config.whitelistAccountIds],
-  );
+  const pol = snapshot.config.poolPolicy;
+  const isAuto = pol.mode === "auto";
+  const poolAccounts = useMemo(() => snapshot.poolAccounts, [snapshot.poolAccounts]);
+  const groups = useMemo(() => Array.from(new Set(poolAccounts.map((a) => a.groupId).filter(Boolean))) as string[], [poolAccounts]);
+  const plans = useMemo(() => Array.from(new Set(poolAccounts.map((a) => a.planType).filter(Boolean))) as string[], [poolAccounts]);
+  const whitelistSet = useMemo(() => new Set(snapshot.config.whitelistAccountIds), [snapshot.config.whitelistAccountIds]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return poolAccounts.filter(
@@ -54,34 +126,152 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
         [a.email, a.workspaceName, a.planType].some((v) => v?.toLowerCase().includes(q)),
     );
   }, [query, poolAccounts, group, filter]);
+
   const eligibleIds = filtered.filter((a) => a.eligible && a.health === "healthy").map((a) => a.accountId);
   const removeIds = new Set(filtered.map((a) => a.accountId));
 
-  const toggleOne = (id: string) => {
-    const next = new Set(whitelistSet);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
+  const patchPolicy = (next: Partial<PoolPolicy>) => {
+    void onUpdateConfig({ poolPolicy: { ...pol, ...next } });
+  };
+
+  const toggleOne = (acc: CodexRevProxyPoolAccount) => {
+    if (isAuto) {
+      const excl = new Set(pol.excludeAccountIds ?? []);
+      if (excl.has(acc.accountId)) excl.delete(acc.accountId);
+      else excl.add(acc.accountId);
+      patchPolicy({ excludeAccountIds: [...excl] });
+      return;
     }
+    const next = new Set(whitelistSet);
+    if (next.has(acc.accountId)) next.delete(acc.accountId);
+    else next.add(acc.accountId);
     void onUpdateWhitelist([...next]);
+  };
+
+  const saveWeight = (accountId: string, weight: number, priority: number) => {
+    const opts = snapshot.config.options;
+    void onUpdateConfig({
+      options: {
+        ...opts,
+        weights: { ...opts.weights, [accountId]: weight },
+        priorities: { ...opts.priorities, [accountId]: priority },
+      },
+    });
+  };
+
+  const handleProbe = async (accountId?: string) => {
+    setProbingId(accountId ?? "__all__");
+    try {
+      await onProbeAccount(accountId);
+    } finally {
+      setProbingId(null);
+    }
+  };
+
+  const handleRefreshOne = async (accountId: string) => {
+    setRefreshingId(accountId);
+    try {
+      await refreshAccount("codex", accountId, true);
+      await onRefresh();
+      showMoteToast("账号配额已刷新");
+    } catch {
+      showMoteToast("刷新配额失败");
+    } finally {
+      setRefreshingId(null);
+    }
   };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="codex-revproxy-tab-pool">
-      <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] p-2.5"
-        style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
-        }}
-      >
+      <div className="rp-panel flex flex-wrap items-center justify-between gap-2.5 !p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+            <Wand2 size={13} className="text-accent-ink" />
+            号池管理模式
+          </span>
+          <div className="inline-flex rounded-[8px] p-0.5" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
+            {(
+              [
+                ["manual", "手动白名单"],
+                ["auto", "智能自动号池"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={pol.mode === mode}
+                disabled={busy}
+                onClick={() => patchPolicy({ mode })}
+                className="rounded-[6px] px-2.5 py-1 text-[11px] font-medium transition-colors"
+                style={
+                  pol.mode === mode
+                    ? { backgroundColor: "var(--mote-surface)", color: "var(--mote-accent)", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                    : { color: "var(--mote-text-secondary)" }
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {isAuto && (
+            <>
+              {groups.length > 0 && (
+                <select
+                  aria-label="自动号池限定分组"
+                  value={pol.includeGroups?.[0] ?? ""}
+                  onChange={(e) => patchPolicy({ includeGroups: e.target.value ? [e.target.value] : [] })}
+                  className="rp-select max-w-32"
+                >
+                  <option value="">全部分组</option>
+                  {groups.map((g) => (
+                    <option key={g} value={g}>
+                      分组：{g}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {plans.length > 0 && (
+                <select
+                  aria-label="自动号池限定套餐"
+                  value={pol.includePlans?.[0] ?? ""}
+                  onChange={(e) => patchPolicy({ includePlans: e.target.value ? [e.target.value] : [] })}
+                  className="rp-select max-w-32"
+                >
+                  <option value="">全部套餐</option>
+                  {plans.map((p) => (
+                    <option key={p} value={p}>
+                      套餐：{p}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+                <span>自动隔离异常号</span>
+                <MoteSwitch
+                  checked={pol.autoIsolateAbnormal}
+                  ariaLabel="自动隔离异常号"
+                  onChange={(v) => patchPolicy({ autoIsolateAbnormal: v })}
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        <MoteButton
+          size="sm"
+          variant="secondary"
+          icon={probingId === "__all__" ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
+          disabled={busy || probingId !== null || pq.totalCount === 0}
+          onClick={() => void handleProbe()}
+        >
+          全池拨测
+        </MoteButton>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div
-          className="flex h-8 min-w-[180px] flex-1 items-center gap-1.5 rounded-[8px] px-2.5"
-          style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
-          }}
+          className="flex h-8 min-w-[200px] flex-1 items-center gap-1.5 rounded-[8px] px-2.5"
+          style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
         >
           <Search size={12} style={{ color: "var(--mote-text-tertiary)" }} />
           <input
@@ -93,46 +283,50 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
             style={{ color: "var(--mote-text-primary)" }}
           />
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <MoteBadge tone="accent">
-            已选 {whitelistSet.size} · 可用 {pq.healthyCount} · 冷却 {pq.cooldownCount}
+            入池 {pq.totalCount} · 可用 {pq.healthyCount} · 冷却 {pq.cooldownCount}
+            {pq.protectedCount > 0 && ` · 保护 ${pq.protectedCount}`}
             {pq.abnormalCount > 0 && ` · 异常 ${pq.abnormalCount}`}
-            {pq.unknownCount > 0 && ` · 未知 ${pq.unknownCount}`}
           </MoteBadge>
-          <MoteButton
-            size="sm"
-            variant="secondary"
-            disabled={busy || eligibleIds.length === 0}
-            onClick={() => void onUpdateWhitelist([...new Set([...whitelistSet, ...eligibleIds])])}
-          >
-            全选健康号
-          </MoteButton>
-          <MoteButton
-            size="sm"
-            variant="secondary"
-            disabled={busy || !filtered.some((a) => whitelistSet.has(a.accountId))}
-            onClick={() => void onUpdateWhitelist([...whitelistSet].filter((id) => !removeIds.has(id)))}
-          >
-            移出所示
-          </MoteButton>
+          {!isAuto && (
+            <>
+              <MoteButton
+                size="sm"
+                variant="secondary"
+                disabled={busy || eligibleIds.length === 0}
+                onClick={() => void onUpdateWhitelist([...new Set([...whitelistSet, ...eligibleIds])])}
+              >
+                全选健康号
+              </MoteButton>
+              <MoteButton
+                size="sm"
+                variant="secondary"
+                disabled={busy || !filtered.some((a) => whitelistSet.has(a.accountId))}
+                onClick={() => void onUpdateWhitelist([...whitelistSet].filter((id) => !removeIds.has(id)))}
+              >
+                移出所示
+              </MoteButton>
+            </>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
         {[
           ["all", "全部"],
           ["selected", "已入池"],
           ["healthy", "健康"],
           ["cooldown", "冷却"],
+          ["protected", "低额保护"],
           ["abnormal", "异常"],
-          ["unknown", "未知"],
         ].map(([id, name]) => (
-          <button type="button" key={id} aria-pressed={filter === id} className="rp-pill" onClick={() => setFilter(id!)}>
+          <button key={id} type="button" aria-pressed={filter === id} className="rp-pill" onClick={() => setFilter(id!)}>
             {name}
           </button>
         ))}
         {groups.length > 0 && (
-          <select aria-label="账号分组" value={group} onChange={(e) => setGroup(e.target.value)} className="rp-input max-w-36">
+          <select aria-label="账号分组筛选" value={group} onChange={(e) => setGroup(e.target.value)} className="rp-select max-w-36">
             <option value="">全部分组</option>
             {groups.map((id) => (
               <option key={id} value={id}>
@@ -141,7 +335,6 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
             ))}
           </select>
         )}
-        <span className="ml-auto text-[11px]">手动入池 · 继承账号代理</span>
       </div>
 
       <div className="mote-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain [&>*]:shrink-0">
@@ -151,75 +344,119 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
           </div>
         ) : (
           filtered.map((acc) => {
-            const checked = whitelistSet.has(acc.accountId);
+            const checked = acc.whitelisted;
             const hTone = quotaTone(acc.hourlyPct);
             const wTone = quotaTone(acc.weeklyPct);
+            const probe = acc.lastProbe;
             return (
-              <button
+              <div
                 key={acc.accountId}
-                type="button"
-                disabled={busy || (!acc.eligible && !checked)}
                 data-testid={`codex-revproxy-pool-item-${acc.accountId}`}
-                onClick={() => toggleOne(acc.accountId)}
-                className="flex min-w-0 w-full overflow-hidden items-center justify-between gap-3 rounded-[11px] px-3 py-2.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+                className="flex min-w-0 w-full items-center justify-between gap-3 rounded-[11px] px-3 py-2.5 transition-colors"
                 style={{
-                  backgroundColor: checked ? "color-mix(in srgb, #10A37F 8%, var(--mote-surface))" : "var(--mote-surface)",
+                  backgroundColor: checked ? "var(--mote-accent-soft)" : "var(--mote-surface)",
                   border: checked
-                    ? "1px solid color-mix(in srgb, #10A37F 42%, var(--mote-border))"
+                    ? "1px solid color-mix(in srgb, var(--mote-accent) 38%, var(--mote-border))"
                     : "1px solid var(--mote-border)",
                 }}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span style={{ color: checked ? "#10A37F" : "var(--mote-text-tertiary)" }}>
+                <button
+                  type="button"
+                  disabled={busy || (!isAuto && !acc.eligible && !checked)}
+                  onClick={() => toggleOne(acc)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-55"
+                >
+                  <span style={{ color: checked ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}>
                     {checked ? <CheckSquare size={15} /> : <Square size={15} />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
                         {maskIdentity(acc.email, privacyMode)}
                       </span>
                       {acc.planType && <MoteBadge tone="neutral">{acc.planType}</MoteBadge>}
+                      {checked && acc.effectiveWeight !== undefined && (
+                        <span
+                          className="rounded-[5px] px-1.5 py-0.5 font-mono text-[10px]"
+                          style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-secondary)", border: "1px solid var(--mote-border)" }}
+                          title="当前热生效的动态权重与优先级"
+                        >
+                          W:{acc.effectiveWeight} · P:{acc.effectivePriority ?? 0}
+                        </span>
+                      )}
+                      {acc.lowQuota && <MoteBadge tone="warning">{acc.hardProtected ? "硬保护暂停" : "低额降权"}</MoteBadge>}
+                      {probe && (
+                        <span title={probe.detail}>
+                          <MoteBadge tone={probe.ok ? "success" : "danger"}>
+                            {probe.ok ? `${probe.latencyMs}ms` : `HTTP ${probe.statusCode || "ERR"}`}
+                          </MoteBadge>
+                        </span>
+                      )}
                     </div>
                     {acc.health !== "healthy" && (
                       <div
-                        className="mt-1 truncate text-[11px] font-medium"
-                        style={{ color: acc.health === "cooldown" ? "var(--mote-warning)" : "var(--mote-danger)" }}
+                        className="mt-0.5 truncate text-[11px] font-medium"
+                        style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--mote-warning)" : "var(--mote-danger)" }}
                       >
-                        {!acc.eligible
-                          ? acc.ineligibleReason || "不可入池"
-                          : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
+                        {!acc.eligible ? acc.ineligibleReason || "不可入池" : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
                       </div>
                     )}
                     <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
                       {[
                         acc.workspaceName,
                         acc.requests > 0
-                          ? `${acc.requests} 次 · ${formatCompactTokens(acc.totalTokens)} Token · ${acc.errors} 失败 · ${formatUsd(acc.estimatedCostUsd)} 折算`
+                          ? `${acc.requests} 次 · ${formatCompactTokens(acc.totalTokens)} Token · ${acc.errors} 失败 · ${formatUsd(acc.estimatedCostUsd)}`
                           : "尚未承载反代请求",
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                     </div>
                   </div>
-                </div>
+                </button>
 
-                <div className="grid w-[160px] shrink-0 grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between">
-                      <span style={{ color: "var(--mote-text-tertiary)" }}>5h</span>
-                      <span style={{ color: "var(--mote-text-primary)" }}>{acc.hasHourly ? `${acc.hourlyPct}%` : "--"}</span>
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="grid w-[148px] grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex justify-between">
+                        <span style={{ color: "var(--mote-text-tertiary)" }}>5h</span>
+                        <span>{acc.hasHourly ? `${acc.hourlyPct}%` : "--"}</span>
+                      </div>
+                      <MoteProgressBar percent={acc.hasHourly ? acc.hourlyPct : 0} tone={hTone} height={3} />
                     </div>
-                    <MoteProgressBar percent={acc.hasHourly ? acc.hourlyPct : 0} tone={hTone} height={3} />
+                    <div className="flex flex-col gap-1">
+                      <div className="flex justify-between">
+                        <span style={{ color: "var(--mote-text-tertiary)" }}>7d</span>
+                        <span>{acc.hasWeekly ? `${acc.weeklyPct}%` : "--"}</span>
+                      </div>
+                      <MoteProgressBar percent={acc.hasWeekly ? acc.weeklyPct : 0} tone={wTone} height={3} />
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-1">
-                    <div className="flex justify-between">
-                      <span style={{ color: "var(--mote-text-tertiary)" }}>7d</span>
-                      <span style={{ color: "var(--mote-text-primary)" }}>{acc.hasWeekly ? `${acc.weeklyPct}%` : "--"}</span>
-                    </div>
-                    <MoteProgressBar percent={acc.hasWeekly ? acc.weeklyPct : 0} tone={wTone} height={3} />
+
+                  <div className="flex items-center gap-0.5">
+                    <WeightPopover acc={acc} snapshot={snapshot} busy={busy} onSave={(w, p) => saveWeight(acc.accountId, w, p)} />
+                    <MoteIconButton
+                      size="sm"
+                      variant="ghost"
+                      title="实时拨测该账号连通性与延迟（0 Token 消耗）"
+                      aria-label={`拨测 ${acc.email}`}
+                      disabled={busy || probingId !== null || !acc.eligible}
+                      onClick={() => void handleProbe(acc.accountId)}
+                    >
+                      {probingId === acc.accountId ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
+                    </MoteIconButton>
+                    <MoteIconButton
+                      size="sm"
+                      variant="ghost"
+                      title="刷新该账号最新配额"
+                      aria-label={`刷新 ${acc.email} 配额`}
+                      disabled={refreshingId !== null}
+                      onClick={() => void handleRefreshOne(acc.accountId)}
+                    >
+                      <RefreshCw size={12} className={refreshingId === acc.accountId ? "animate-spin" : undefined} />
+                    </MoteIconButton>
                   </div>
                 </div>
-              </button>
+              </div>
             );
           })
         )}

@@ -1,8 +1,18 @@
 import type { RpcMethodMap } from "@mote/app-desktop-ipc";
+
 export type Report = RpcMethodMap["codex.revproxyReport"]["resp"];
 export type Routing = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["options"];
-type Client = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["clients"][number];
-export type CodexRevProxyModalTab = "analysis" | "overview" | "pool" | "logs" | "settings";
+export type PoolPolicy = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["poolPolicy"];
+export type RevProxyClient = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["clients"][number];
+export type RevProxyClientPatch = RpcMethodMap["codex.revproxyClient"]["req"];
+export type RevProxyProbeResult = RpcMethodMap["codex.revproxyProbeAccount"]["resp"]["results"][number];
+export type RevProxyDoctorReport = RpcMethodMap["codex.revproxyDoctor"]["resp"];
+export type CodexRevProxySnapshot = RpcMethodMap["codex.revproxyStatus"]["resp"];
+export type CodexRevProxyEngineInfo = CodexRevProxySnapshot["engine"];
+export type CodexRevProxyPoolAccount = CodexRevProxySnapshot["poolAccounts"][number];
+export type CodexRevProxyLogRecord = RpcMethodMap["codex.revproxyLogs"]["resp"]["items"][number];
+
+export type CodexRevProxyModalTab = "overview" | "pool" | "routing" | "logs" | "analysis" | "settings";
 
 declare module "@mote/app-desktop-ipc" {
   interface BackendEventTopicMap {
@@ -14,145 +24,6 @@ declare module "@mote/app-desktop-ipc" {
     };
   }
 }
-
-interface CodexRevProxyPublicConfig {
-  readonly clients: readonly Client[];
-  readonly advanced: boolean;
-  readonly independent: boolean;
-  readonly options: Routing;
-  readonly port: number;
-  readonly routingStrategy: string;
-  readonly whitelistAccountIds: readonly string[];
-  readonly boundOAuthAccountId?: string;
-  readonly autoRestartCodex: boolean;
-  readonly syncWsl: boolean;
-  readonly customBinaryPath?: string;
-  readonly apiKeyMasked: string;
-  readonly baseUrl: string;
-}
-
-interface CodexRevProxyBoundOAuthInfo {
-  readonly accountId: string;
-  readonly email: string;
-  readonly workspaceName?: string;
-  readonly planType?: string;
-  readonly status: string;
-  readonly statusDetail?: string;
-  readonly inPool: boolean;
-}
-
-export interface CodexRevProxyEngineInfo {
-  readonly installed: boolean;
-  readonly binaryPath?: string;
-  readonly source: string;
-  readonly version?: string;
-  readonly latestVersion?: string;
-  readonly updateAvailable: boolean;
-  readonly downloading: boolean;
-  readonly downloadPercent: number;
-  readonly downloadStage?: string;
-  readonly downloadError?: string;
-  readonly assetName?: string;
-  readonly checkedAt?: number;
-}
-
-interface CodexRevProxyPoolQuota {
-  readonly totalCount: number;
-  readonly healthyCount: number;
-  readonly cooldownCount: number;
-  readonly unknownCount: number;
-  readonly abnormalCount: number;
-  readonly hasHourly: boolean;
-  readonly hourlySamples: number;
-  readonly weeklySamples: number;
-  readonly hourlyAvailable: number;
-  readonly weeklyAvailable: number;
-  readonly hourlyTotalPct: number;
-  readonly hasWeekly: boolean;
-  readonly weeklyTotalPct: number;
-}
-
-interface CodexRevProxyUsageStats {
-  readonly totalRequests: number;
-  readonly successRequests: number;
-  readonly errorRequests: number;
-  readonly canceledRequests: number;
-  readonly successRatePct: number;
-  readonly totalTokens: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cachedTokens: number;
-  readonly cacheHitRatePct: number;
-  readonly estimatedCostUsd: number;
-  readonly avgLatencyMs: number;
-  readonly todayRequests: number;
-  readonly todayTokens: number;
-  readonly todayCostUsd: number;
-}
-
-interface CodexRevProxyPoolAccount {
-  readonly accountId: string;
-  readonly email: string;
-  readonly workspaceName?: string;
-  readonly planType?: string;
-  readonly groupId?: string;
-  readonly whitelisted: boolean;
-  readonly eligible: boolean;
-  readonly ineligibleReason?: string;
-  readonly health: string;
-  readonly cooldownUntil?: number;
-  readonly statusDetail?: string;
-  readonly hasHourly: boolean;
-  readonly hourlyPct: number;
-  readonly hourlyResetAt?: number;
-  readonly hasWeekly: boolean;
-  readonly weeklyPct: number;
-  readonly weeklyResetAt?: number;
-  readonly requests: number;
-  readonly errors: number;
-  readonly totalTokens: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cachedTokens: number;
-  readonly estimatedCostUsd: number;
-  readonly lastRequestAt?: number;
-}
-
-interface CodexRevProxyModelStat {
-  readonly model: string;
-  readonly requests: number;
-  readonly errors: number;
-  readonly totalTokens: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cachedTokens: number;
-  readonly estimatedCostUsd: number;
-  readonly avgLatencyMs: number;
-}
-
-export interface CodexRevProxySnapshot {
-  readonly active: readonly CodexRevProxyLogRecord[];
-  readonly meterError?: string;
-  readonly running: boolean;
-  readonly activeMode: boolean;
-  readonly startedAtMs?: number;
-  readonly uptimeSec: number;
-  readonly listenAddr: string;
-  readonly baseUrl: string;
-  readonly pid?: number;
-  readonly lastError?: string;
-  readonly config: CodexRevProxyPublicConfig;
-  readonly boundOAuth?: CodexRevProxyBoundOAuthInfo;
-  readonly engine: CodexRevProxyEngineInfo;
-  readonly poolQuota: CodexRevProxyPoolQuota;
-  readonly stats: CodexRevProxyUsageStats;
-  readonly poolAccounts: readonly CodexRevProxyPoolAccount[];
-  readonly modelStats: readonly CodexRevProxyModelStat[];
-  readonly recentProcessLogs: readonly string[];
-  readonly updatedAtMs: number;
-}
-
-export type CodexRevProxyLogRecord = RpcMethodMap["codex.revproxyLogs"]["resp"]["items"][number];
 
 export interface CodexRevProxyLogsPage {
   readonly items: readonly CodexRevProxyLogRecord[];
@@ -194,16 +65,26 @@ export function formatShortTime(tsMs: number): string {
 }
 
 export function normalizeModalTab(raw: string): CodexRevProxyModalTab {
-  if (raw === "analysis" || raw === "pool" || raw === "logs" || raw === "settings") return raw;
+  if (raw === "analysis" || raw === "pool" || raw === "routing" || raw === "logs" || raw === "settings") {
+    return raw;
+  }
   return "overview";
 }
 
 export function normalizeRevProxySnapshot(raw: CodexRevProxySnapshot): CodexRevProxySnapshot {
   return {
     ...raw,
+    active: Array.isArray(raw.active) ? raw.active : [],
+    watchdog: raw.watchdog ?? { crashCount: 0, restartCount: 0, reloadCount: 0, circuitOpen: false },
     config: {
       ...raw.config,
+      clients: Array.isArray(raw.config?.clients) ? raw.config.clients : [],
       whitelistAccountIds: Array.isArray(raw.config?.whitelistAccountIds) ? raw.config.whitelistAccountIds : [],
+      poolPolicy: raw.config?.poolPolicy ?? { mode: "manual", autoIsolateAbnormal: true },
+    },
+    poolQuota: {
+      ...raw.poolQuota,
+      protectedCount: raw.poolQuota?.protectedCount ?? 0,
     },
     poolAccounts: Array.isArray(raw.poolAccounts) ? raw.poolAccounts : [],
     modelStats: Array.isArray(raw.modelStats) ? raw.modelStats : [],

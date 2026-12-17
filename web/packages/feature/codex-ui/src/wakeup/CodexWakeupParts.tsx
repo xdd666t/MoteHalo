@@ -1,33 +1,12 @@
 import React from "react";
-import { AlertCircle, CheckCircle2, Search } from "lucide-react";
+import { AlertCircle, CheckCircle2, RefreshCw, Search } from "lucide-react";
 import { MoteBadge, MoteInput } from "@mote/core-design-system";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@mote/ai-sdk";
 import { codexPlanLabel, getEffectiveCodexQuota } from "../codexHelpers";
-import type { CodexPayload, CodexQuota, CodexWakeupRecord } from "../types";
+import type { CodexModelOption, CodexPayload, CodexQuota, CodexWakeupRecord } from "../types";
 
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
 export type WakeupSortBy = "hourly" | "weekly" | "email";
-
-export interface CodexWakeupModelPreset {
-  readonly id: string;
-  readonly label: string;
-  readonly efforts: readonly string[];
-  readonly defaultEffort: string;
-}
-
-export const CODEX_WAKEUP_MODEL_PRESETS: readonly CodexWakeupModelPreset[] = [
-  { id: "gpt-5.6-luna", label: "GPT-5.6 Luna（默认）", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
-  { id: "gpt-5.6-sol", label: "GPT-5.6 Sol", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "low" },
-  { id: "gpt-5.6-terra", label: "GPT-5.6 Terra", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
-  { id: "gpt-6-luna", label: "GPT-6 Luna", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
-  { id: "gpt-6-sol", label: "GPT-6 Sol", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
-  { id: "gpt-6-astra", label: "GPT-6 Astra", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
-  { id: "gpt-6.1-sol", label: "GPT-6.1 Sol", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], defaultEffort: "low" },
-  { id: "gpt-6.1-terra", label: "GPT-6.1 Terra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], defaultEffort: "medium" },
-  { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], defaultEffort: "low" },
-  { id: "gpt-6.2-astra", label: "GPT-6.2 Astra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], defaultEffort: "low" },
-  { id: "gpt-6.3-astra", label: "GPT-6.3 Astra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], defaultEffort: "low" },
-];
 
 const EFFORT_LABELS: Record<string, string> = {
   low: "低 (low)",
@@ -53,21 +32,49 @@ export function resolveWeeklyPct(acc: CodexAccount, nowMs: number): number {
 }
 
 export const CodexWakeupModelConfigBar: React.FC<{
+  readonly models: readonly CodexModelOption[];
+  readonly loadingModels: boolean;
   readonly model: string;
   readonly effort: string;
   readonly availableEfforts: readonly string[];
   readonly prompt: string;
   readonly running: boolean;
+  readonly onRefreshModels: () => void;
   readonly onSelectModel: (m: string) => void;
   readonly onSelectEffort: (e: string) => void;
   readonly onChangePrompt: (p: string) => void;
-}> = ({ model, effort, availableEfforts, prompt, running, onSelectModel, onSelectEffort, onChangePrompt }) => (
+}> = ({
+  models,
+  loadingModels,
+  model,
+  effort,
+  availableEfforts,
+  prompt,
+  running,
+  onRefreshModels,
+  onSelectModel,
+  onSelectEffort,
+  onChangePrompt,
+}) => (
   <div
     className="grid grid-cols-1 gap-2.5 rounded-[11px] p-2.5 sm:grid-cols-3"
     style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
   >
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>唤醒模型</span>
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>唤醒模型</span>
+        <button
+          type="button"
+          disabled={loadingModels || running}
+          onClick={onRefreshModels}
+          title="从官方 Codex CLI 刷新最新可用模型列表"
+          className="inline-flex cursor-pointer items-center gap-0.5 text-[10px] hover:underline disabled:opacity-50"
+          style={{ color: "var(--mote-accent)" }}
+        >
+          <RefreshCw size={9} className={loadingModels ? "animate-spin" : ""} />
+          刷新
+        </button>
+      </div>
       <select
         data-testid="codex-wakeup-model-select"
         value={model}
@@ -76,10 +83,10 @@ export const CodexWakeupModelConfigBar: React.FC<{
         className="h-8 rounded-[8px] px-2 text-xs outline-none"
         style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
       >
-        {CODEX_WAKEUP_MODEL_PRESETS.map((preset) => (
-          <option key={preset.id} value={preset.id}>{preset.label}</option>
+        {models.map((preset) => (
+          <option key={preset.id} value={preset.id}>{preset.displayName || preset.id}</option>
         ))}
-        {!CODEX_WAKEUP_MODEL_PRESETS.some((p) => p.id === model) && <option value={model}>{model}</option>}
+        {!models.some((p) => p.id === model) && <option value={model}>{model}</option>}
       </select>
     </label>
 

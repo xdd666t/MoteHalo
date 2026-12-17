@@ -3,9 +3,8 @@ package codex
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,7 +18,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/degrade"
 )
 
@@ -31,47 +30,41 @@ func makeTestCodexJWT(email, accountID, plan string) string {
 	return "eyJhbGciOiJub25lIn0." + payload + ".sig"
 }
 
-func TestDegradeCheckCLISandboxAndHTMLArtifact(t *testing.T) {
+func TestDegradeCheckAppServerSandboxStreamingAndHTMLArtifact(t *testing.T) {
 	dir := t.TempDir()
 	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
 	if err != nil {
 		t.Fatalf("vault: %v", err)
 	}
 
-	var capturedArgs []string
-	var capturedStdin string
-	var capturedHome string
-	var capturedRemoveEnv []string
+	var capturedCfg appserver.LaunchConfig
+	var capturedTurnReq appserver.TurnRequest
 
 	plug := New()
 	plug.DegradeSkipJitter = true
-	plug.CodexCLIBinaryOverride = "/fake/bin/codex"
-	plug.DegradeCLIRunner = func(_ context.Context, _ string, args []string, _ string, stdin []byte, extraEnv, removeEnv []string) (process.CaptureResult, error) {
-		if len(args) == 1 && args[0] == "--version" {
-			return process.CaptureResult{Stdout: []byte("codex-cli 0.172.0\n"), ExitCode: 0}, nil
-		}
-		capturedArgs = append([]string(nil), args...)
-		capturedStdin = string(stdin)
-		capturedRemoveEnv = append([]string(nil), removeEnv...)
-		for _, kv := range extraEnv {
-			if rest, ok := strings.CutPrefix(kv, "CODEX_HOME="); ok {
-				capturedHome = rest
-			}
-		}
-		for i := 0; i+1 < len(args); i++ {
-			if args[i] == "--output-last-message" {
-				_ = os.WriteFile(args[i+1], []byte("```html\n<!doctype html><html><body><svg><circle r=\"5\"/></svg></body></html>\n```"), 0o600)
-			}
-		}
-		// 模拟官方 CLI 轮换了 auth.json 中的 refresh_token（保留匹配的 account_id / id_token 与更新的 last_refresh）
-		rotJWT := makeTestCodexJWT("sandbox@example.com", "ws-deg-1", "team")
-		rotAuth := fmt.Sprintf(`{"last_refresh":%q,"tokens":{"access_token":%q,"refresh_token":"rt-rotated","id_token":%q,"account_id":"ws-deg-1"}}`,
-			time.Now().Add(time.Minute).UTC().Format(time.RFC3339), rotJWT, rotJWT)
-		_ = persistence.AtomicWriteFile(filepath.Join(capturedHome, "auth.json"), []byte(rotAuth), 0o600)
-		jsonl := `{"type":"turn.started","model":"gpt-6-astra"}` + "\n" +
-			`{"type":"turn.completed","usage":{"input_tokens":120,"cached_input_tokens":20,"output_tokens":340}}` + "\n"
-		return process.CaptureResult{Stdout: []byte(jsonl), ExitCode: 0}, nil
-	}
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, cfg appserver.LaunchConfig) (appserver.Session, error) {
+		capturedCfg = cfg
+		return &fakeAppServerSession{
+			runTurnFn: func(_ context.Context, req appserver.TurnRequest) (appserver.TurnResult, error) {
+				capturedTurnReq = req
+				if req.OnProgress != nil {
+					req.OnProgress(appserver.TurnProgress{Stage: "thinking"})
+					req.OnProgress(appserver.TurnProgress{Stage: "streaming", Delta: "<html>", AccumulatedChars: 6, Preview: "<html>"})
+				}
+				// 模拟官方 CLI 轮换了 auth.json 中的 refresh_token
+				rotJWT := makeTestCodexJWT("sandbox@example.com", "ws-deg-1", "team")
+				rotAuth := fmt.Sprintf(`{"last_refresh":%q,"tokens":{"access_token":%q,"refresh_token":"rt-rotated","id_token":%q,"account_id":"ws-deg-1"}}`,
+					time.Now().Add(time.Minute).UTC().Format(time.RFC3339), rotJWT, rotJWT)
+				_ = persistence.AtomicWriteFile(filepath.Join(cfg.CodexHome, "auth.json"), []byte(rotAuth), 0o600)
+				return appserver.TurnResult{
+					Reply:         "```html\n<!doctype html><html><body><svg><circle r=\"5\"/></svg></body></html>\n```",
+					ResponseModel: "gpt-6.3-astra",
+					ReroutedFrom:  "gpt-6.2-sol",
+					Usage:         &appserver.TokenUsage{InputTokens: 120, CachedInputTokens: 20, OutputTokens: 340, TotalTokens: 460},
+				}, nil
+			},
+		}, nil
+	})
 
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
@@ -94,7 +87,7 @@ func TestDegradeCheckCLISandboxAndHTMLArtifact(t *testing.T) {
 		AccountIDs:      []string{acc.ID},
 		BenchmarkID:     "animation",
 		Prompt:          "draw pelican svg",
-		Model:           "gpt-6-astra",
+		Model:           "gpt-6.2-sol",
 		ReasoningEffort: "high",
 		Concurrency:     1,
 	})
@@ -119,49 +112,27 @@ func TestDegradeCheckCLISandboxAndHTMLArtifact(t *testing.T) {
 		t.Fatalf("expected completed batch, got %+v", finalBatch)
 	}
 	item := finalBatch.Items[0]
-	if item.Status != DegradeItemCompleted || !item.HasHTML || item.ResponseModel != "gpt-6-astra" {
+	if item.Status != DegradeItemCompleted || !item.HasHTML || item.ResponseModel != "gpt-6.3-astra" || item.ReroutedFrom != "gpt-6.2-sol" {
 		t.Fatalf("unexpected item: %+v", item)
 	}
 	if item.Usage == nil || item.Usage.InputTokens != 120 || item.Usage.OutputTokens != 340 || item.Usage.TotalTokens != 460 {
 		t.Fatalf("unexpected usage: %+v", item.Usage)
 	}
-
-	// 验证沙盒隔离参数
-	for _, required := range []string{"exec", "--sandbox", "read-only", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--json", "-"} {
-		if !slices.Contains(capturedArgs, required) {
-			t.Fatalf("missing required sandbox arg %q in %v", required, capturedArgs)
-		}
+	if capturedTurnReq.Prompt != "draw pelican svg" || !strings.Contains(capturedTurnReq.DeveloperInstructions, "Do not use external tools") {
+		t.Fatalf("unexpected turn request: %+v", capturedTurnReq)
 	}
-	hasDeliveryInstructions := false
-	for _, arg := range capturedArgs {
-		if strings.HasPrefix(arg, "developer_instructions=") && strings.Contains(arg, "Do not use external tools or search") {
-			hasDeliveryInstructions = true
-			break
-		}
+	if !strings.Contains(capturedCfg.CodexHome, "codex_cli_homes") {
+		t.Fatalf("expected unified isolated CODEX_HOME, got %q", capturedCfg.CodexHome)
 	}
-	if !hasDeliveryInstructions {
-		t.Fatalf("expected developer_instructions delivery constraint in args, got %v", capturedArgs)
-	}
-	if capturedStdin != "draw pelican svg" {
-		t.Fatalf("expected prompt delivered via stdin, got %q", capturedStdin)
-	}
-	if !strings.Contains(capturedHome, "codex_degrade_homes") {
-		t.Fatalf("expected isolated CODEX_HOME, got %q", capturedHome)
-	}
-	if !slices.Contains(capturedRemoveEnv, "OPENAI_API_KEY") {
-		t.Fatalf("expected OPENAI_API_KEY stripped, got %v", capturedRemoveEnv)
+	if !slices.Contains(capturedCfg.RemoveEnv, "OPENAI_API_KEY") {
+		t.Fatalf("expected OPENAI_API_KEY stripped, got %v", capturedCfg.RemoveEnv)
 	}
 
-	// 验证产物已完整落盘
 	art, err := plug.GetDegradeArtifact(batch.ID, item.ID)
-	if err != nil {
-		t.Fatalf("GetDegradeArtifact: %v", err)
-	}
-	if !strings.Contains(art.HTML, "<!doctype html>") {
-		t.Fatalf("expected extracted html, got %q", art.HTML)
+	if err != nil || !strings.Contains(art.HTML, "<!doctype html>") {
+		t.Fatalf("expected extracted html, got err=%v art=%+v", err, art)
 	}
 
-	// 验证轮换 Token 已回采至保险箱
 	updatedAcc, ok, _ := rt.Repo.GetAccount(ctx, PlatformID, acc.ID)
 	if !ok {
 		t.Fatalf("account disappeared")
@@ -171,46 +142,41 @@ func TestDegradeCheckCLISandboxAndHTMLArtifact(t *testing.T) {
 	}
 }
 
-func TestDegradeModelTraceAndRetryAndRefresh(t *testing.T) {
+func TestDegradeModelTraceSingleSessionReuseAndRetryAndRefresh(t *testing.T) {
 	dir := t.TempDir()
 	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
 	if err != nil {
 		t.Fatalf("vault: %v", err)
 	}
 
-	var usageHits atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/usage":
-			usageHits.Add(1)
-			_, _ = w.Write([]byte(`{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":12,"limit_window_seconds":18000,"reset_after_seconds":17000}}}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	var callCount atomic.Int32
+	var sessionsOpened atomic.Int32
+	var turnsRun atomic.Int32
+	var rateLimitsRead atomic.Int32
 	plug := New()
-	plug.UsageURL = srv.URL + "/usage"
 	plug.DegradeSkipJitter = true
-	plug.CodexCLIBinaryOverride = "/fake/bin/codex"
-	plug.DegradeCLIRunner = func(_ context.Context, _ string, args []string, _ string, stdin []byte, _ []string, _ []string) (process.CaptureResult, error) {
-		if len(args) == 1 && args[0] == "--version" {
-			return process.CaptureResult{Stdout: []byte("codex-cli 0.172.0\n"), ExitCode: 0}, nil
-		}
-		n := callCount.Add(1)
-		// 第一次调用故意失败，验证重试与错误脱敏
-		if n == 1 {
-			return process.CaptureResult{Stderr: []byte("Bearer secret-access-tok-xyz999 failed"), ExitCode: 1}, nil
-		}
-		for i := 0; i+1 < len(args); i++ {
-			if args[i] == "--output-last-message" {
-				_ = os.WriteFile(args[i+1], []byte("12, 45, 78, 123, 211"), 0o600)
-			}
-		}
-		return process.CaptureResult{Stdout: []byte(`{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":20}}`), ExitCode: 0}, nil
-	}
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
+		n := sessionsOpened.Add(1)
+		return &fakeAppServerSession{
+			runTurnFn: func(_ context.Context, _ appserver.TurnRequest) (appserver.TurnResult, error) {
+				if n == 1 {
+					return appserver.TurnResult{}, errors.New("Bearer secret-access-tok-xyz999 failed")
+				}
+				turnsRun.Add(1)
+				return appserver.TurnResult{
+					Reply:         "12, 45, 78, 123, 211",
+					ResponseModel: "gpt-6.3-astra",
+					Usage:         &appserver.TokenUsage{InputTokens: 10, OutputTokens: 20, TotalTokens: 30},
+				}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				rateLimitsRead.Add(1)
+				return appserver.RateLimitsResult{
+					AccountID: "ws-mt-1", PlanType: "plus",
+					Primary: &appserver.RateLimitWindow{UsedPercent: 12, WindowDurationMins: 300, ResetsAtSec: time.Now().Add(4 * time.Hour).Unix()},
+				}, nil
+			},
+		}, nil
+	})
 
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
@@ -235,7 +201,7 @@ func TestDegradeModelTraceAndRetryAndRefresh(t *testing.T) {
 	batch, err := plug.StartDegradeCheck(ctx, DegradeStartInput{
 		AccountIDs:   []string{acc.ID},
 		BenchmarkID:  "modeltrace",
-		Model:        "gpt-5.6-luna",
+		Model:        "gpt-6.3-astra",
 		RefreshAfter: true,
 	})
 	if err != nil {
@@ -262,7 +228,7 @@ func TestDegradeModelTraceAndRetryAndRefresh(t *testing.T) {
 		t.Fatalf("secret leaked in item error: %q", firstDone.Items[0].Error)
 	}
 
-	// 单条目重测，ModelTrace 应连续跑完 3 轮并计算配额消耗差
+	// 单条目重测：ModelTrace 3 轮 + 测后查额度必须复用 1 个 app-server 进程
 	if _, err := plug.RetryDegradeItem(ctx, batch.ID, firstDone.Items[0].ID); err != nil {
 		t.Fatalf("RetryDegradeItem: %v", err)
 	}
@@ -270,14 +236,15 @@ func TestDegradeModelTraceAndRetryAndRefresh(t *testing.T) {
 	if retried.Status != DegradeStatusCompleted || retried.Items[0].Status != DegradeItemCompleted {
 		t.Fatalf("expected completed after retry, got %+v", retried)
 	}
+	if sessionsOpened.Load() != 2 || turnsRun.Load() != 3 || rateLimitsRead.Load() != 1 {
+		t.Fatalf("expected 1 reused session for 3 turns + 1 rateLimits read on retry, got sessions=%d turns=%d rl=%d",
+			sessionsOpened.Load(), turnsRun.Load(), rateLimitsRead.Load())
+	}
 	if retried.Items[0].Usage == nil || retried.Items[0].Usage.TotalTokens != 90 {
-		t.Fatalf("expected 3 rounds aggregated usage (3*(10+20)=90), got %+v", retried.Items[0].Usage)
+		t.Fatalf("expected 3 rounds aggregated usage (3*30=90), got %+v", retried.Items[0].Usage)
 	}
 	if retried.Items[0].Quota == nil || retried.Items[0].Quota.ConsumedPercent == nil || *retried.Items[0].Quota.ConsumedPercent != 2 {
 		t.Fatalf("expected 2%% consumed (90%% -> 88%%), got %+v", retried.Items[0].Quota)
-	}
-	if usageHits.Load() == 0 {
-		t.Fatalf("expected usage endpoint queried on refreshAfter")
 	}
 	art, err := plug.GetDegradeArtifact(batch.ID, retried.Items[0].ID)
 	if err != nil || len(art.SubReplies) != 3 || len(art.SubExpectedCounts) != 3 {
@@ -297,21 +264,20 @@ func TestDegradeStoreRetentionRecoveryAndSecurity(t *testing.T) {
 
 	_ = store.SaveBatch(&DegradeBatch{
 		ID: oldID, Revision: 1, CreatedAt: oldTs, FinishedAt: oldTs,
-		Status: DegradeStatusCompleted, BenchmarkID: "milk", Model: "gpt-5.6-luna",
+		Status: DegradeStatusCompleted, BenchmarkID: "milk", Model: "gpt-6.3-astra",
 		Items: []DegradeItem{{ID: degrade.NewUUIDv4(), AccountID: "a1", Status: DegradeItemCompleted}},
 	})
 	_ = store.SaveBatch(&DegradeBatch{
 		ID: freshID, Revision: 1, CreatedAt: nowTs, FinishedAt: nowTs,
-		Status: DegradeStatusCompleted, BenchmarkID: "milk", Model: "gpt-5.6-luna",
+		Status: DegradeStatusCompleted, BenchmarkID: "milk", Model: "gpt-6.3-astra",
 		Items: []DegradeItem{{ID: degrade.NewUUIDv4(), AccountID: "a2", Status: DegradeItemCompleted}},
 	})
 	_ = store.SaveBatch(&DegradeBatch{
 		ID: staleID, Revision: 1, CreatedAt: nowTs - 1000,
-		Status: DegradeStatusRunning, BenchmarkID: "milk", Model: "gpt-5.6-luna",
+		Status: DegradeStatusRunning, BenchmarkID: "milk", Model: "gpt-6.3-astra",
 		Items: []DegradeItem{{ID: degrade.NewUUIDv4(), AccountID: "a3", Status: DegradeItemRunning}},
 	})
 
-	// 模拟进程重启恢复：遗留 running 批次应自动转为 interrupted
 	reopened := degrade.NewStore(dir)
 	recovered, err := reopened.GetBatch(staleID)
 	if err != nil {
@@ -321,7 +287,6 @@ func TestDegradeStoreRetentionRecoveryAndSecurity(t *testing.T) {
 		t.Fatalf("expected interrupted after recovery, got %+v", recovered)
 	}
 
-	// 路径穿越校验
 	if _, err := reopened.GetBatch("../escape"); err == nil {
 		t.Fatalf("expected traversal error")
 	}
@@ -329,7 +294,6 @@ func TestDegradeStoreRetentionRecoveryAndSecurity(t *testing.T) {
 		t.Fatalf("expected artifact traversal error")
 	}
 
-	// 清理超 7 天记录
 	deleted, err := reopened.CleanupExpired(time.Now())
 	if err != nil || deleted != 1 {
 		t.Fatalf("expected 1 expired deleted, got deleted=%d err=%v", deleted, err)
@@ -339,7 +303,6 @@ func TestDegradeStoreRetentionRecoveryAndSecurity(t *testing.T) {
 		t.Fatalf("expected 2 remaining in history, got %+v err=%v", hist, err)
 	}
 
-	// 验证保留天数边界与提取器截断拒绝
 	if _, err := reopened.SetRetention(0); err == nil {
 		t.Fatalf("expected invalid retention error")
 	}
@@ -351,7 +314,7 @@ func TestDegradeStoreRetentionRecoveryAndSecurity(t *testing.T) {
 	}
 }
 
-func TestDegradeCheckCLITimeoutPreservesStageDiagnosticsAndRedactsSecrets(t *testing.T) {
+func TestDegradeCheckIdleTimeoutAndSecretRedaction(t *testing.T) {
 	dir := t.TempDir()
 	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
 	if err != nil {
@@ -361,22 +324,21 @@ func TestDegradeCheckCLITimeoutPreservesStageDiagnosticsAndRedactsSecrets(t *tes
 	var mode atomic.Int32
 	plug := New()
 	plug.DegradeSkipJitter = true
-	plug.CodexCLIBinaryOverride = "/fake/bin/codex"
-	plug.DegradeCLIRunner = func(_ context.Context, _ string, args []string, _ string, _ []byte, _ []string, _ []string) (process.CaptureResult, error) {
-		if len(args) == 1 && args[0] == "--version" {
-			return process.CaptureResult{Stdout: []byte("codex-cli 0.172.0\n"), ExitCode: 0}, nil
-		}
-		if mode.Add(1) == 1 {
-			partial := `{"type":"thread.started","thread_id":"t1"}` + "\n" +
-				`{"type":"turn.started"}` + "\n" +
-				`{"type":"error","message":"Reconnecting... 3/5 (Bearer tok-secret-abc123456)"}` + "\n"
-			return process.CaptureResult{Stdout: []byte(partial), ExitCode: -1}, context.DeadlineExceeded
-		}
-		return process.CaptureResult{
-			Stdout:   []byte(`{"type":"turn.started"}` + "\n"),
-			ExitCode: -1,
-		}, process.ErrIdleTimeout
-	}
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			runTurnFn: func(_ context.Context, _ appserver.TurnRequest) (appserver.TurnResult, error) {
+				if mode.Add(1) == 1 {
+					return appserver.TurnResult{}, &appserver.RPCError{
+						Message: "Reconnecting... 3/5 (Bearer tok-secret-abc123456)",
+					}
+				}
+				return appserver.TurnResult{}, &appserver.RPCError{
+					IsIdleTimeout: true,
+					Message:       "Codex app-server 响应空闲超时（120s 无新事件）",
+				}
+			},
+		}, nil
+	})
 
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
@@ -418,22 +380,18 @@ func TestDegradeCheckCLITimeoutPreservesStageDiagnosticsAndRedactsSecrets(t *tes
 	}
 	res1 := waitDone()
 	err1 := res1.Items[0].Error
-	if !strings.Contains(err1, "官方 Codex CLI 沙盒执行超时") ||
-		!strings.Contains(err1, "Reconnecting... 3/5") ||
-		!strings.Contains(err1, "已接收=") {
-		t.Fatalf("expected stage/last error diagnostics on deadline timeout, got %q", err1)
+	if !strings.Contains(err1, "Reconnecting... 3/5") {
+		t.Fatalf("expected structured error preserved, got %q", err1)
 	}
 	if strings.Contains(err1, "tok-secret-abc123456") {
-		t.Fatalf("secret leaked in timeout diagnostic: %q", err1)
+		t.Fatalf("secret leaked in error diagnostic: %q", err1)
 	}
 
 	if _, err := plug.RetryDegradeItem(ctx, batch.ID, res1.Items[0].ID); err != nil {
 		t.Fatalf("RetryDegradeItem: %v", err)
 	}
 	res2 := waitDone()
-	err2 := res2.Items[0].Error
-	if !strings.Contains(err2, "官方 Codex CLI 沙盒空闲无输出超时") ||
-		!strings.Contains(err2, "turn.started") {
-		t.Fatalf("expected idle timeout stage diagnostics, got %q", err2)
+	if !strings.Contains(res2.Items[0].Error, "空闲超时") {
+		t.Fatalf("expected idle timeout message, got %q", res2.Items[0].Error)
 	}
 }

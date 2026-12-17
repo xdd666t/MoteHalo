@@ -3,8 +3,6 @@ package degrade
 import (
 	"context"
 	"errors"
-
-	"mote/backend/internal/ai/spi"
 )
 
 func (e *Engine) ActiveDegradeBatch() *DegradeBatch {
@@ -46,13 +44,14 @@ func (e *Engine) RetryDegradeItem(ctx context.Context, batchID, itemID string) (
 	if job == nil {
 		return DegradeBatch{}, errors.New("仅当前活动批次支持单条重测，请从历史记录新建相同配置检测")
 	}
-	cli := e.detectCLI(ctx)
-	if !cli.Available {
-		return DegradeBatch{}, errors.New(spi.NonEmptyOr(cli.Message, "未检测到本机官方 Codex CLI"))
+	if e.deps.AppServer == nil {
+		return DegradeBatch{}, errors.New("Codex app-server 引擎未就绪")
 	}
-	caps := e.probeCLICapabilities(ctx, cli.BinaryPath)
+	if _, err := e.deps.AppServer.RequireCompatibleCLI(ctx); err != nil {
+		return DegradeBatch{}, err
+	}
 
-	snap, useCtx, idx, err := e.resetDegradeItemForRetry(job, batchID, itemID, cli, caps)
+	snap, useCtx, idx, err := e.resetDegradeItemForRetry(job, batchID, itemID)
 	if err != nil {
 		return DegradeBatch{}, err
 	}
@@ -61,7 +60,7 @@ func (e *Engine) RetryDegradeItem(ctx context.Context, batchID, itemID string) (
 	return snap, nil
 }
 
-func (e *Engine) resetDegradeItemForRetry(job *degradeActiveJob, batchID, itemID string, cli any, caps DegradeCLICapabilities) (DegradeBatch, context.Context, int, error) {
+func (e *Engine) resetDegradeItemForRetry(job *degradeActiveJob, batchID, itemID string) (DegradeBatch, context.Context, int, error) {
 	job.mu.Lock()
 	defer job.mu.Unlock()
 	if job.batch.ID != batchID || job.dismissed {
@@ -78,16 +77,14 @@ func (e *Engine) resetDegradeItemForRetry(job *degradeActiveJob, batchID, itemID
 	if st != DegradeItemFailed && st != DegradeItemCancelled && st != DegradeItemInterrupted {
 		return DegradeBatch{}, nil, -1, errors.New("仅失败或已终止的条目可以重测")
 	}
-	job.cli = cli.(degradeCLIStatus)
-	job.caps = caps
 	if job.ctx == nil || job.ctx.Err() != nil || job.cancel == nil {
 		job.ctx, job.cancel = context.WithCancel(e.backgroundContext())
 	}
 	job.batch.Status = DegradeStatusRunning
 	job.batch.FinishedAt = 0
 	it := &job.batch.Items[idx]
-	it.Status, it.StartedAt, it.FinishedAt, it.RoundIndex = DegradeItemQueued, 0, 0, 0
-	it.ReplyPreview, it.HasHTML, it.Error, it.ResponseModel, it.Usage = "", false, "", "", nil
+	it.Status, it.Stage, it.StreamChars, it.StartedAt, it.FinishedAt, it.RoundIndex = DegradeItemQueued, "", 0, 0, 0, 0
+	it.ReplyPreview, it.HasHTML, it.Error, it.ResponseModel, it.ReroutedFrom, it.Usage = "", false, "", "", "", nil
 	job.batch.Revision++
 	job.activeWorkers++
 	return cloneDegradeBatch(job.batch), job.ctx, idx, nil

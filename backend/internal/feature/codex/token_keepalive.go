@@ -3,7 +3,9 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/logging"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
@@ -43,9 +46,6 @@ func (p *Plugin) IsTokenKeepaliveDue(_ context.Context, acc spi.StoredAccount, n
 }
 
 func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bool, nowMs int64) (spi.TokenKeepaliveResult, error) {
-	if p.svc.Proxy != nil {
-		ctx = p.svc.Proxy.WithAccountProxy(ctx, PlatformID, acc.ID)
-	}
 	pl := proto.DecodePayload(acc)
 	if pl.AuthMode == "apikey" || pl.DeviceRestricted || pl.TokenRevoked || acc.RequiresReauth {
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, nil
@@ -85,7 +85,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 	}
 
 	origCreds := creds
-	refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
+	refreshed, errCode, err := p.refreshAccountTokenViaCLI(ctx, acc, true)
 	if err != nil {
 		return p.handleKeepaliveRefreshError(ctx, acc, pl, origCreds, errCode, err, nowMs)
 	}
@@ -93,6 +93,53 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, nil
 	}
 	return p.buildKeepaliveSuccessResult(pl, creds, refreshed, nowMs), nil
+}
+
+// refreshAccountTokenViaCLI 通过官方 Codex CLI app-server `account/read (refreshToken: true)` 刷新 OAuth Token，并从隔离 auth.json 读取轮换凭据。
+func (p *Plugin) refreshAccountTokenViaCLI(ctx context.Context, acc spi.StoredAccount, skipAccountLock bool) (tokenBundle, string, error) {
+	if p.AppServer == nil {
+		return tokenBundle{}, "", errors.New("Codex app-server 引擎未就绪")
+	}
+	opened, err := p.AppServer.OpenAccountSession(ctx, acc, appserver.AccountSessionOptions{
+		SkipAccountLock: skipAccountLock,
+		SkipWriteback:   true,
+	})
+	if err != nil {
+		return tokenBundle{}, "", err
+	}
+	readCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	_, err = opened.Session.ReadAccount(readCtx, true)
+	cancel()
+	if err != nil {
+		p.AppServer.MarkIncompatibleIfMethodNotFound(opened.CLI.BinaryPath, err)
+		opened.Close(ctx)
+		return tokenBundle{}, extractAuthErrCodeFromErr(err), err
+	}
+	// 先关闭 app-server 进程（不直接写库，由调用方按原子 CAS 链回写），读取隔离目录中官方 CLI 轮换后的 auth.json。
+	authPath := filepath.Join(opened.ManagedHome, "auth.json")
+	_ = opened.Session.Close()
+	raw, readErr := os.ReadFile(authPath)
+	opened.Close(ctx)
+	if readErr != nil || len(raw) == 0 {
+		return tokenBundle{}, "", errors.New("官方 Codex CLI 刷新后未写入隔离 auth.json")
+	}
+	var af proto.AuthFile
+	if json.Unmarshal(raw, &af) != nil || af.Tokens == nil || strings.TrimSpace(af.Tokens.AccessToken) == "" {
+		return tokenBundle{}, "", errors.New("官方 Codex CLI 刷新响应缺少有效 access_token")
+	}
+	return tokenBundle{
+		IDToken:      spi.NonEmptyOr(strings.TrimSpace(af.Tokens.IDToken), opened.Creds.IDToken),
+		AccessToken:  strings.TrimSpace(af.Tokens.AccessToken),
+		RefreshToken: spi.NonEmptyOr(strings.TrimSpace(af.Tokens.RefreshToken), opened.Creds.RefreshToken),
+	}, "", nil
+}
+
+func extractAuthErrCodeFromErr(err error) string {
+	var rpcErr *appserver.RPCError
+	if errors.As(err, &rpcErr) && rpcErr.CodexErrorInfo != "" {
+		return rpcErr.CodexErrorInfo
+	}
+	return ""
 }
 
 func (p *Plugin) handleKeepaliveRefreshError(
@@ -148,6 +195,9 @@ func (p *Plugin) buildKeepaliveSuccessResult(pl Payload, creds Credentials, refr
 	pl.AccountID = spi.NonEmptyOr(pl.AccountID, tokenIdent.AccountID)
 	pl.UserID = spi.NonEmptyOr(tokenIdent.UserID, pl.UserID)
 	pl.OrganizationID = spi.NonEmptyOr(tokenIdent.OrganizationID, pl.OrganizationID)
+	if tokenIdent.SubscriptionActiveUntil != "" {
+		pl.SubscriptionActiveUntil = tokenIdent.SubscriptionActiveUntil
+	}
 	pl.TokenGeneration++
 	pl.TokenUpdatedAt = nowSec
 	pl.TokenRevoked = false

@@ -17,6 +17,10 @@ import {
   type CodexRevProxyLogsPage,
   type CodexRevProxyModalTab,
   type CodexRevProxySnapshot,
+  type PoolPolicy,
+  type RevProxyClientPatch,
+  type RevProxyDoctorReport,
+  type RevProxyProbeResult,
 } from "./types";
 
 export interface UseCodexRevProxyOptions {
@@ -25,6 +29,7 @@ export interface UseCodexRevProxyOptions {
 
 export interface RevProxyConfigPatch {
   readonly options?: import("./types").Routing;
+  readonly poolPolicy?: PoolPolicy;
   readonly force?: boolean;
   readonly port?: number;
   readonly routingStrategy?: string;
@@ -53,11 +58,16 @@ export interface CodexRevProxyController {
   readonly openCodex: () => Promise<void>;
   readonly updateWhitelist: (accountIds: readonly string[]) => Promise<void>;
   readonly updateConfig: (patch: RevProxyConfigPatch) => Promise<void>;
+  readonly updateClient: (patch: RevProxyClientPatch) => Promise<CodexRevProxySnapshot | null>;
+  readonly probeAccount: (accountId?: string) => Promise<RevProxyProbeResult[] | null>;
+  readonly runDoctor: () => Promise<RevProxyDoctorReport | null>;
+  readonly reloadEngine: () => Promise<CodexRevProxySnapshot | null>;
   readonly checkEngine: () => Promise<CodexRevProxyEngineInfo | null>;
   readonly downloadEngine: () => Promise<CodexRevProxyEngineInfo | null>;
   readonly uninstallEngine: () => Promise<CodexRevProxyEngineInfo | null>;
   readonly copyEndpoint: () => Promise<void>;
-  readonly copyApiKey: () => Promise<void>;
+  readonly copyApiKey: (clientId?: string) => Promise<void>;
+  readonly revealApiKey: (clientId?: string) => Promise<string | null>;
   readonly queryLogs: (params: RevProxyLogQuery) => Promise<CodexRevProxyLogsPage>;
   readonly clearLogs: () => Promise<void>;
 }
@@ -345,6 +355,35 @@ function buildRevProxyConfigActions(
         showMoteToast("反代网关配置已保存");
       });
     },
+    updateClient: (patch: RevProxyClientPatch) =>
+      runAction("client", async () => {
+        const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyClient", patch));
+        setSnapshot(next);
+        return next;
+      }),
+    probeAccount: (accountId?: string) =>
+      runAction("probe", async () => {
+        const res = await backend.call("codex.revproxyProbeAccount", { accountId });
+        await refresh();
+        const okCount = res.results.filter((r) => r.ok).length;
+        showMoteToast(
+          res.results.length === 1
+            ? res.results[0]!.ok
+              ? `拨测通过 · ${res.results[0]!.latencyMs}ms`
+              : `拨测失败 · ${res.results[0]!.detail}`
+            : `全池拨测完成：${okCount}/${res.results.length} 连通正常`,
+        );
+        return res.results;
+      }),
+    runDoctor: () =>
+      runAction("doctor", async () => backend.call("codex.revproxyDoctor", {})),
+    reloadEngine: () =>
+      runAction("reload", async () => {
+        const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyReload", {}));
+        setSnapshot(next);
+        showMoteToast("蓝绿无缝热切已完成");
+        return next;
+      }),
     checkEngine: () =>
       runAction("checkEngine", async () => {
         const info = await backend.call("codex.revproxyCheckEngine", {});
@@ -380,13 +419,22 @@ function buildRevProxyConfigActions(
       }
       showMoteToast(`已复制反代端点：${url}`);
     },
-    copyApiKey: async () => {
+    copyApiKey: async (clientId?: string) => {
       try {
-        const res = await backend.call("codex.revproxyRevealKey", {});
+        const res = await backend.call("codex.revproxyRevealKey", clientId ? { id: clientId } : {});
         await navigator.clipboard.writeText(res.apiKey);
-        showMoteToast("已复制本地反代 API Key");
+        showMoteToast(clientId && clientId !== "default" ? "已复制该客户端接入密钥" : "已复制本地反代 API Key");
       } catch (err) {
         showMoteToast(err instanceof Error ? err.message : "读取本地 Key 失败");
+      }
+    },
+    revealApiKey: async (clientId?: string) => {
+      try {
+        const res = await backend.call("codex.revproxyRevealKey", clientId ? { id: clientId } : {});
+        return res.apiKey;
+      } catch (err) {
+        showMoteToast(err instanceof Error ? err.message : "读取本地 Key 失败");
+        return null;
       }
     },
     queryLogs: async (params: RevProxyLogQuery) => {

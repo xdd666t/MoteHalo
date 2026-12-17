@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEngineConfigAndModelReadiness(t *testing.T) {
@@ -67,5 +68,24 @@ func TestFailedRestartRestoresEngine(t *testing.T) {
 		if err != nil || string(data) != body {
 			t.Fatal(err, string(data))
 		}
+	}
+}
+
+func TestWatchdogBackoffAndCircuitBreaker(t *testing.T) {
+	w := NewWatchdogTracker()
+	base := time.Date(2026, 12, 17, 15, 0, 0, 0, time.UTC)
+	for i := 0; i < 4; i++ {
+		allow, delay := w.RecordCrash(base.Add(time.Duration(i) * 10 * time.Second))
+		if !allow || delay <= 0 {
+			t.Fatalf("crash %d should allow backoff restart, got allow=%v delay=%v", i, allow, delay)
+		}
+	}
+	allow, _ := w.RecordCrash(base.Add(40 * time.Second))
+	if allow || !w.Snapshot().CircuitOpen {
+		t.Fatalf("expected circuit open on 5th crash, got %+v", w.Snapshot())
+	}
+	w.ResetCircuit()
+	if w.Snapshot().CircuitOpen {
+		t.Fatal("expected circuit reset")
 	}
 }

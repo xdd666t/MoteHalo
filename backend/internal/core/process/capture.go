@@ -303,3 +303,25 @@ func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error
 	}
 	return res, waitErr
 }
+
+// ConfigureHiddenCommand 为受管子进程应用隐藏窗口与进程组隔离属性，供 core/process 子包复用。
+func ConfigureHiddenCommand(cmd *exec.Cmd) { configurePlatformCommand(cmd) }
+
+// FilterEnv 过滤需剥离的环境变量并追加隔离覆盖项，供 core/process 子包复用。
+func FilterEnv(base, removeKeys, extra []string) []string {
+	return filterAndAppendEnv(base, removeKeys, extra)
+}
+
+// TreeGuard 封装平台级 JobObject / PGID 进程树句柄，确保父进程或会话结束时整棵子进程树无孤儿残留。
+type TreeGuard struct{ handle platformJobHandle }
+
+func AttachTreeGuard(proc *os.Process) TreeGuard {
+	return TreeGuard{handle: attachProcessTreeGuard(proc)}
+}
+func (g *TreeGuard) Release() {
+	releaseProcessTreeGuard(g.handle)
+	g.handle = zeroJobHandle()
+}
+func (g *TreeGuard) Terminate(proc *os.Process) error {
+	return terminateProcessTree(proc, g.handle)
+}

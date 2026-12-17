@@ -18,6 +18,8 @@ import (
 	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"mote/backend/internal/feature/codex/revproxy/meter"
+	"mote/backend/internal/feature/codex/revproxy/policy"
+	"mote/backend/internal/feature/codex/revproxy/probe"
 )
 
 const (
@@ -27,12 +29,15 @@ const (
 
 // Manager 统一管理 Codex 平台 CLIProxyAPI Sidecar 进程、观测回环网关、白名单同步与实时指标。
 type Manager struct {
-	deps  Deps
-	store *revproxyStore
+	deps     Deps
+	store    *revproxyStore
+	guard    *policy.Guard
+	watchdog *gateway.WatchdogTracker
 
 	op             sync.Mutex
 	meterError     string
 	mu             sync.Mutex
+	stopping       bool
 	proc           *process.ManagedProcess
 	obs            *meter.Observer
 	internalPort   int
@@ -41,8 +46,10 @@ type Manager struct {
 	engineState    EngineInfo
 	syncedAuthRefs map[string]syncedAuthRef
 	mgmtRuntime    map[string]mgmtAuthRuntime
+	probeCache     map[string]probe.AccountProbeResult
 	usageIndexes   map[string]string
 	procLogs       []string
+	lastHotSync    time.Time
 
 	bgCancel context.CancelFunc
 	bgWG     sync.WaitGroup
@@ -56,8 +63,11 @@ func NewManager(deps Deps) *Manager {
 	return &Manager{
 		deps:           deps,
 		store:          newStore(dataDir),
+		guard:          policy.NewGuard(),
+		watchdog:       gateway.NewWatchdogTracker(),
 		syncedAuthRefs: make(map[string]syncedAuthRef),
 		mgmtRuntime:    make(map[string]mgmtAuthRuntime),
+		probeCache:     make(map[string]probe.AccountProbeResult),
 	}
 }
 
@@ -90,10 +100,10 @@ func (m *Manager) PlainAPIKey() string {
 	return openWithHost(m.deps.Svc.Host, cfg.APIKeySealed)
 }
 
-// AutoRestoreOnStart 在 Mote 冷启动时恢复上次激活的反代进程（若引擎与白名单就绪）。
+// AutoRestoreOnStart 在 Mote 冷启动时恢复上次激活的反代进程（若引擎与号池就绪）。
 func (m *Manager) AutoRestoreOnStart(ctx context.Context) {
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
-	if (!cfg.ActiveMode && !cfg.Resume) || len(cfg.WhitelistAccountIDs) == 0 {
+	if (!cfg.ActiveMode && !cfg.Resume) || (cfg.PoolPolicy.Mode != "auto" && len(cfg.WhitelistAccountIDs) == 0) {
 		return
 	}
 	m.mu.Lock()
@@ -154,12 +164,27 @@ func (m *Manager) OpenCodex(ctx context.Context) error {
 	return m.deps.LaunchCodexClient(ctx)
 }
 
-// UpdateConfig 更新端口、路由策略、WSL/自动重启开关、本地二进制路径或重生成本地 API Key。
+// UpdateConfig 更新端口、路由策略、配额保护、模型改写、自动号池或重生成本地 API Key。
 func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (StatusSnapshot, error) {
 	m.op.Lock()
 	defer m.op.Unlock()
 	prev := m.store.GetConfig(m.deps.Svc.Host)
-	next, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+	next, err := m.mutateConfigInput(in)
+	if err != nil {
+		return m.StatusSnapshot(ctx), err
+	}
+	m.refreshPolicyGuard(next)
+	if m.IsRunning() {
+		if err := m.applyLiveConfigChange(ctx, prev, next, in); err != nil {
+			return m.StatusSnapshot(ctx), err
+		}
+	}
+	m.emitUpdated()
+	return m.StatusSnapshot(ctx), nil
+}
+
+func (m *Manager) mutateConfigInput(in UpdateConfigInput) (Config, error) {
+	return m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		if in.Port != nil {
 			if *in.Port < 1024 || *in.Port > 65535 {
 				return errors.New("监听端口必须在 1024 - 65535 之间")
@@ -171,6 +196,9 @@ func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (Statu
 				return err
 			}
 			c.Options = *in.Options
+		}
+		if in.PoolPolicy != nil {
+			c.PoolPolicy = gateway.NormalizePoolPolicy(*in.PoolPolicy)
 		}
 		if in.RoutingStrategy != nil {
 			if *in.RoutingStrategy != "weighted-round-robin" && *in.RoutingStrategy != StrategyFillFirst && *in.RoutingStrategy != StrategyRoundRobin {
@@ -195,21 +223,41 @@ func (m *Manager) UpdateConfig(ctx context.Context, in UpdateConfigInput) (Statu
 		}
 		return nil
 	})
-	if err != nil {
-		return m.StatusSnapshot(ctx), err
-	}
+}
 
-	needRestart := prev.Port != next.Port ||
+func (m *Manager) applyLiveConfigChange(ctx context.Context, prev, next Config, in UpdateConfigInput) error {
+	needEngineReload := prev.Port != next.Port ||
 		prev.RoutingStrategy != next.RoutingStrategy ||
 		prev.CustomBinaryPath != next.CustomBinaryPath ||
-		in.RegenerateAPIKey
-	if m.IsRunning() && (needRestart || in.Options != nil) {
-		if err := m.applyRestart(ctx, prev, next, in.Force); err != nil {
-			return m.StatusSnapshot(ctx), err
+		in.RegenerateAPIKey ||
+		yamlOptionsChanged(prev.Options, next.Options)
+	if needEngineReload {
+		return m.applyRestart(ctx, prev, next, in.Force)
+	}
+	if in.PoolPolicy != nil || authOptionsChanged(prev.Options, next.Options) {
+		_, n, err := m.syncWhitelistAuthFiles(ctx, next)
+		if err != nil || n == 0 {
+			if err == nil {
+				err = errors.New("运行期间至少保留一个可用账号")
+			}
+			restore := m.restoreConfig(prev)
+			m.refreshPolicyGuard(prev)
+			_, _, syncErr := m.syncWhitelistAuthFiles(context.WithoutCancel(ctx), prev)
+			return errors.Join(err, restore, syncErr)
 		}
 	}
-	m.emitUpdated()
-	return m.StatusSnapshot(ctx), nil
+	return nil
+}
+
+func yamlOptionsChanged(a, b gateway.Options) bool {
+	return a.Affinity != b.Affinity || a.Minutes != b.Minutes || a.Inherit != b.Inherit ||
+		a.Retries != b.Retries || a.Wait != b.Wait || a.SSE != b.SSE || a.KeepAlive != b.KeepAlive || a.TLS != b.TLS
+}
+
+func authOptionsChanged(a, b gateway.Options) bool {
+	return a.QuotaAware != b.QuotaAware || a.LowQuotaThreshold != b.LowQuotaThreshold ||
+		a.HardProtectLowQuota != b.HardProtectLowQuota || a.UpstreamWebSockets != b.UpstreamWebSockets ||
+		!maps.Equal(a.Weights, b.Weights) || !maps.Equal(a.Priorities, b.Priorities)
 }
 
 // UpdateWhitelist 更新白名单账号列表，运行中时即时热同步到 CLIProxyAPI auth-dir。
@@ -239,91 +287,114 @@ func (m *Manager) UpdateWhitelist(ctx context.Context, accountIDs []string) (Sta
 	return m.StatusSnapshot(ctx), nil
 }
 
+// startRuntimeLockedWrap 优先采用蓝绿热切：外部 Observer 端口不变时零断流替换内部 CLIProxyAPI 引擎。
 func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
 	m.mu.Lock()
 	eng := m.inspectEngineLocked(cfg)
+	prevObs, prevProc, prevCancel := m.obs, m.proc, m.bgCancel
 	m.mu.Unlock()
 	if !eng.Installed {
 		return errors.New("CLIProxyAPI 可执行文件未就绪")
 	}
-
-	_, count, err := m.syncWhitelistAuthFiles(ctx, cfg)
-	if err != nil {
-		return fmt.Errorf("同步白名单号池失败: %w", err)
-	}
-	if count == 0 {
-		return errors.New("白名单内没有可用的健康 Codex OAuth 账号")
+	if _, count, err := m.syncWhitelistAuthFiles(ctx, cfg); err != nil {
+		return fmt.Errorf("同步号池失败: %w", err)
+	} else if count == 0 {
+		return errors.New("号池内没有可用的健康 Codex OAuth 账号")
 	}
 
-	_ = m.stopProcessesOnly()
-
-	internalPort, err := gateway.FreeLoopbackPort()
-	if err != nil {
-		return fmt.Errorf("分配内部回环端口失败: %w", err)
-	}
 	apiKey := openWithHost(m.deps.Svc.Host, cfg.APIKeySealed)
 	mgmtKey := openWithHost(m.deps.Svc.Host, cfg.MgmtKeySealed)
-	globalProxyURL := m.resolveEffectiveProxyURL("")
-	cfgPath, err := m.writeCLIProxyConfigYAML(internalPort, apiKey, mgmtKey, cfg.RoutingStrategy, globalProxyURL)
+	mp, internalPort, err := m.spawnInternalEngine(ctx, cfg, eng.BinaryPath, apiKey, mgmtKey)
 	if err != nil {
-		return fmt.Errorf("生成 CLIProxyAPI 配置失败: %w", err)
-	}
-
-	mp, err := process.StartProcess(process.StartOptions{
-		Name:       "codex-cliproxyapi",
-		Executable: eng.BinaryPath,
-		Args:       []string{"--config", cfgPath},
-		WorkDir:    m.store.RootDir(),
-		OnLine:     m.appendProcessLogLine,
-		OnExit: func(code int, exitErr error) {
-			m.mu.Lock()
-			if m.proc != nil && !m.proc.IsRunning() && exitErr != nil {
-				m.lastError = fmt.Sprintf("CLIProxyAPI 进程退出 (code=%d)", code)
-			}
-			m.mu.Unlock()
-			m.emitUpdated()
-		},
-	})
-	if err != nil {
-		return fmt.Errorf("启动 CLIProxyAPI 失败: %w", err)
-	}
-
-	if err := gateway.WaitInternalReady(ctx, internalPort, mp); err != nil {
-		_ = mp.Stop(2 * time.Second)
 		return err
 	}
-
-	if err := gateway.AwaitModels(ctx, internalPort, apiKey); err != nil {
-		_ = mp.Stop(2 * time.Second)
-		return err
-	}
-	upstream := fmt.Sprintf("http://127.0.0.1:%d", internalPort)
-	obs, err := meter.StartObserver(cfg.Port, upstream, apiKey, m.deps.EstimateModelCost, m.handleObservedRequest)
+	obs, reuseObs, err := m.attachOrSwapObserver(cfg, prevObs, internalPort, apiKey)
 	if err != nil {
 		_ = mp.Stop(2 * time.Second)
 		return err
 	}
 
-	obs.Watch(m.clientKeys(cfg), m.emitActivity)
 	bgCtx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
-	m.proc = mp
-	m.obs = obs
-	m.internalPort = internalPort
-	m.startedAtMs = time.Now().UnixMilli()
-	m.lastError = ""
-	m.meterError = ""
-	m.bgCancel = cancel
+	m.stopping, m.proc, m.obs, m.internalPort = false, mp, obs, internalPort
+	if !reuseObs || m.startedAtMs == 0 {
+		m.startedAtMs = time.Now().UnixMilli()
+	}
+	m.lastError, m.meterError, m.bgCancel = "", "", cancel
 	m.mu.Unlock()
+	m.watchdog.ResetCircuit()
 
+	if prevCancel != nil {
+		prevCancel()
+		m.bgWG.Wait()
+	}
+	if prevProc != nil && prevProc != mp {
+		go func(old *process.ManagedProcess) { _ = old.Stop(3 * time.Second) }(prevProc)
+	}
 	m.bgWG.Add(1)
 	go m.pollLoop(bgCtx, internalPort, mgmtKey)
 	return nil
 }
 
+func (m *Manager) spawnInternalEngine(ctx context.Context, cfg Config, binPath, apiKey, mgmtKey string) (*process.ManagedProcess, int, error) {
+	internalPort, err := gateway.FreeLoopbackPort()
+	if err != nil {
+		return nil, 0, fmt.Errorf("分配内部回环端口失败: %w", err)
+	}
+	cfgPath, err := m.writeCLIProxyConfigYAML(internalPort, apiKey, mgmtKey, cfg.RoutingStrategy, m.resolveEffectiveProxyURL(""))
+	if err != nil {
+		return nil, 0, fmt.Errorf("生成 CLIProxyAPI 配置失败: %w", err)
+	}
+	var mp *process.ManagedProcess
+	mp, err = process.StartProcess(process.StartOptions{
+		Name: "codex-cliproxyapi", Executable: binPath, Args: []string{"--config", cfgPath},
+		WorkDir: m.store.RootDir(), OnLine: m.appendProcessLogLine,
+		OnExit: func(code int, exitErr error) { m.handleProcessExit(mp, code, exitErr) },
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("启动 CLIProxyAPI 失败: %w", err)
+	}
+	if err := gateway.WaitInternalReady(ctx, internalPort, mp); err != nil {
+		_ = mp.Stop(2 * time.Second)
+		return nil, 0, err
+	}
+	if err := gateway.AwaitModels(ctx, internalPort, apiKey); err != nil {
+		_ = mp.Stop(2 * time.Second)
+		return nil, 0, err
+	}
+	return mp, internalPort, nil
+}
+
+func (m *Manager) attachOrSwapObserver(cfg Config, prevObs *meter.Observer, internalPort int, apiKey string) (*meter.Observer, bool, error) {
+	upstream := fmt.Sprintf("http://127.0.0.1:%d", internalPort)
+	m.refreshPolicyGuard(cfg)
+	if prevObs != nil && prevObs.Port() == cfg.Port {
+		if err := prevObs.SwapUpstream(upstream); err != nil {
+			return nil, false, err
+		}
+		m.watchdog.RecordBlueGreenReload()
+		prevObs.Watch(m.clientKeys(cfg), m.emitActivity)
+		return prevObs, true, nil
+	}
+	m.seedGuardSpend()
+	if prevObs != nil {
+		shCtx, shCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = prevObs.Close(shCtx)
+		shCancel()
+	}
+	obs, err := meter.StartObserver(cfg.Port, upstream, apiKey, m.deps.EstimateModelCost, m.handleObservedRequest)
+	if err != nil {
+		return nil, false, err
+	}
+	obs.SetPolicy(m.guard)
+	obs.Watch(m.clientKeys(cfg), m.emitActivity)
+	return obs, false, nil
+}
+
 func (m *Manager) stopProcessesOnly() error {
 	m.mu.Lock()
+	m.stopping = true
 	cancel := m.bgCancel
 	m.bgCancel = nil
 	obs := m.obs
@@ -416,7 +487,6 @@ func (m *Manager) handleObservedRequest(rec RequestLogRecord) {
 	m.commitUsage([]RequestLogRecord{rec}, false)
 }
 
-// 路由以引擎文件名或索引为准；仅当标签唯一时才用邮箱匹配。未知来源不落盘。
 func (m *Manager) attribute(rec *RequestLogRecord, file, index, source string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -450,6 +520,12 @@ func (m *Manager) commitUsage(records []RequestLogRecord, engine bool) {
 	if !changed {
 		return
 	}
+	now := time.Now()
+	for _, r := range records {
+		if r.Outcome == "ok" && r.ClientID != "" {
+			m.guard.RecordUsage(r.ClientID, r.TotalTokens, r.EstimatedCostUSD, now)
+		}
+	}
 	m.usageChanged()
 }
 
@@ -463,67 +539,7 @@ func (m *Manager) usageChanged() {
 	}
 }
 
-func (m *Manager) pollLoop(ctx context.Context, internalPort int, mgmtKey string) {
-	defer m.bgWG.Done()
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
-	usageTick := time.NewTicker(2 * time.Second)
-	defer usageTick.Stop()
-	day := time.Now().YearDay()
-	m.pollManagementAuthFiles(ctx, internalPort, mgmtKey)
-	for {
-		select {
-		case <-ctx.Done():
-			// 停机前消费最后一批已结束的长连接轮次。
-			drain, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
-			m.pollUsage(drain, internalPort, mgmtKey)
-			cancel()
-			return
-		case <-usageTick.C:
-			m.pollUsage(ctx, internalPort, mgmtKey)
-		case now := <-ticker.C:
-			if now.YearDay() != day {
-				day = now.YearDay()
-				m.emitUpdated()
-			}
-			m.pollManagementAuthFiles(ctx, internalPort, mgmtKey)
-			m.syncBackRotatedTokens(ctx)
-		}
-	}
-}
-
-func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int, mgmtKey string) {
-	files, err := meter.FetchAuthFiles(ctx, internalPort, mgmtKey)
-	if err != nil {
-		if ctx.Err() != nil {
-			return
-		}
-		files = nil
-	}
-	indexes := make(map[string]string, len(files))
-	next := make(map[string]mgmtAuthRuntime, len(files))
-	m.mu.Lock()
-	for _, f := range files {
-		if ref, ok := m.syncedAuthRefs[f.Name]; ok {
-			if f.Index != "" {
-				indexes[f.Index] = f.Name
-			}
-			detail, until, cooling := f.Health()
-			unavailable := f.Unavailable || cooling || detail == "需重新登录" || strings.EqualFold(f.Status, "error") || strings.EqualFold(f.Status, "disabled")
-			next[ref.AccountID] = mgmtAuthRuntime{Cooling: cooling, CooldownUntil: until, StatusDetail: detail, Unavailable: unavailable, Unknown: !unavailable && !strings.EqualFold(f.Status, "active")}
-		}
-	}
-	changed := !maps.Equal(m.mgmtRuntime, next)
-	m.mgmtRuntime = next
-	m.usageIndexes = indexes
-	m.mu.Unlock()
-	if changed {
-		m.notifyAllChanged()
-	}
-}
-
 func (m *Manager) emitUpdated() {
-	// 轻量防抖通知事件，前端收到后刷新反代快照；全局平台变更由调用方按需触发
 	type broadcaster interface {
 		Broadcast(topic string, payload any)
 	}

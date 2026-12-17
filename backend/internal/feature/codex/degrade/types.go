@@ -8,15 +8,15 @@ import (
 	"sync"
 
 	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
 const (
-	DegradeTransportCLI = "cli-sandbox"
+	DegradeTransportCLI = "app-server"
 
 	DefaultDegradeBenchmarkID = "animation"
-	DefaultDegradeModel       = "gpt-5.6-luna"
+	DefaultDegradeModel       = proto.DefaultWakeupModel
 	DefaultDegradeEffort      = "medium"
 	DefaultDegradeConcurrency = 1
 	MaxDegradeConcurrency     = 3
@@ -44,36 +44,20 @@ const (
 	DegradeItemInterrupted = "interrupted"
 )
 
-type DegradeCLIRunnerFunc func(ctx context.Context, binary string, args []string, workDir string, stdin []byte, extraEnv, removeEnv []string) (process.CaptureResult, error)
-
-type DegradeCLICapabilities struct {
-	Ephemeral        bool
-	IgnoreUserConfig bool
-	IgnoreRules      bool
-	JSON             bool
-}
-
 type Deps struct {
-	Svc                spi.RuntimeServices
-	DetectCLI          func(ctx context.Context) proto.CodexCLIStatus
-	SyncFromLocal      func(ctx context.Context, acc spi.StoredAccount) (spi.StoredAccount, bool)
-	OpenCredentials    func(acc spi.StoredAccount) proto.Credentials
-	ReconcileWriteback func(ctx context.Context, home string, acc spi.StoredAccount) bool
-	RefreshAccount     func(ctx context.Context, acc spi.StoredAccount, force bool) (spi.AccountMutation, error)
+	Svc            spi.RuntimeServices
+	AppServer      *appserver.Manager
+	SaveRateLimits func(ctx context.Context, acc spi.StoredAccount, rl appserver.RateLimitsResult) (*proto.Quota, error)
 }
 
 type Engine struct {
 	deps Deps
 
-	DegradeCLIRunner       DegradeCLIRunnerFunc
-	DegradeCLICapsOverride *DegradeCLICapabilities
-	DegradeSkipJitter      bool
+	DegradeSkipJitter bool
 
-	mu        sync.Mutex
-	store     *degradeStore
-	active    *degradeActiveJob
-	capsMu    sync.Mutex
-	capsCache map[string]DegradeCLICapabilities
+	mu     sync.Mutex
+	store  *degradeStore
+	active *degradeActiveJob
 }
 
 func NewEngine(deps Deps) *Engine {
@@ -119,6 +103,8 @@ type DegradeItem struct {
 	WorkspaceName string                `json:"workspaceName,omitempty"`
 	PlanType      string                `json:"planType,omitempty"`
 	Status        string                `json:"status"`
+	Stage         string                `json:"stage,omitempty"`
+	StreamChars   int                   `json:"streamChars,omitempty"`
 	StartedAt     int64                 `json:"startedAt,omitempty"`
 	FinishedAt    int64                 `json:"finishedAt,omitempty"`
 	RoundIndex    int                   `json:"roundIndex,omitempty"`
@@ -127,6 +113,7 @@ type DegradeItem struct {
 	HasHTML       bool                  `json:"hasHtml"`
 	Error         string                `json:"error,omitempty"`
 	ResponseModel string                `json:"responseModel,omitempty"`
+	ReroutedFrom  string                `json:"reroutedFrom,omitempty"`
 	Usage         *DegradeTokenUsage    `json:"usage,omitempty"`
 	Quota         *DegradeQuotaSnapshot `json:"quota,omitempty"`
 }

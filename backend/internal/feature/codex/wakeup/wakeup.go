@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -12,53 +11,24 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
-const (
-	WakeupOriginator          = "codex-tui"
-	codexWakeupOriginator     = WakeupOriginator
-	codexWakeupClientVer      = "0.153.4"
-	codexWakeupAccountTimeout = 45 * time.Second
-	codexWakeupMaxBodyBytes   = 2 * 1024 * 1024
-)
-
-type CodexCLIRunnerFunc func(ctx context.Context, binary string, args []string, workDir string, extraEnv, removeEnv []string) (process.CaptureResult, error)
-
 type Deps struct {
-	Svc                 spi.RuntimeServices
-	ResponsesURL        func() string
-	FallbackCLIRunner   func() CodexCLIRunnerFunc
-	SyncFromLocal       func(ctx context.Context, acc spi.StoredAccount) (spi.StoredAccount, bool)
-	IsUsedByClient      func(acc spi.StoredAccount, pl proto.Payload) bool
-	OpenCredentials     func(acc spi.StoredAccount) proto.Credentials
-	SealCredentials     func(c proto.Credentials) string
-	RefreshToken        func(ctx context.Context, refreshToken, currentIDToken, currentAccessToken string) (proto.RefreshedToken, string, error)
-	PersistRotatedCreds func(ctx context.Context, acc spi.StoredAccount, orig proto.Credentials, pl proto.Payload, next proto.Credentials, nowSec int64) (spi.StoredAccount, proto.Payload, proto.Credentials, bool)
-	WriteBackLocalIdle  func(ctx context.Context, acc spi.StoredAccount, orig proto.Credentials, pl proto.Payload, next proto.Credentials)
-	RecordAuthError     func(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, errMsg string, reauth, revoked bool)
-	ReconcileWriteback  func(ctx context.Context, home string, acc spi.StoredAccount) bool
-	RefreshAccount      func(ctx context.Context, acc spi.StoredAccount, force bool) (spi.AccountMutation, error)
+	Svc            spi.RuntimeServices
+	AppServer      *appserver.Manager
+	SaveRateLimits func(ctx context.Context, acc spi.StoredAccount, rl appserver.RateLimitsResult) (*proto.Quota, error)
 }
 
 type Manager struct {
 	deps Deps
 
-	CodexCLIBinaryOverride    string
-	CodexCLIRunner            CodexCLIRunnerFunc
-	WakeupSkipJitter          bool
-	CodexNpmRegistryBaseURL   string
-	CodexGitHubLatestURL      string
-	CodexInstallAllowLoopback bool
+	WakeupSkipJitter bool
 
 	wakeupMu         sync.Mutex
 	wakeupGeneration uint64
-	wakeupHomes      sync.Map
 	wakeupCancel     context.CancelFunc
-
-	cliInstallMu  sync.Mutex
-	cliInstallJob *codexCLIInstallJob
 }
 
 func NewManager(deps Deps) *Manager { return &Manager{deps: deps} }
@@ -71,7 +41,6 @@ func (m *Manager) UpdateDeps(deps Deps) {
 
 type WakeupAccountsInput struct {
 	AccountIDs      []string `json:"accountIds"`
-	Engine          string   `json:"engine,omitempty"`
 	Prompt          string   `json:"prompt,omitempty"`
 	Model           string   `json:"model,omitempty"`
 	ReasoningEffort string   `json:"reasoningEffort,omitempty"`
@@ -84,7 +53,6 @@ type WakeupAccountResult struct {
 	WorkspaceName     string `json:"workspaceName,omitempty"`
 	Engine            string `json:"engine"`
 	Success           bool   `json:"success"`
-	HTTPStatus        int    `json:"httpStatus,omitempty"`
 	Model             string `json:"model"`
 	ReasoningEffort   string `json:"reasoningEffort"`
 	Reply             string `json:"reply,omitempty"`
@@ -105,28 +73,14 @@ type WakeupAccountsResult struct {
 	Records      []WakeupAccountResult `json:"records"`
 }
 
-func normalizeWakeupEngine(raw string) string {
-	if strings.EqualFold(strings.TrimSpace(raw), proto.WakeupEngineAPI) {
-		return proto.WakeupEngineAPI
-	}
-	return proto.WakeupEngineCLI
-}
-
-// WakeupAccount 执行 Codex 定时/单账号窗口唤醒（优先走本机官方 Codex CLI，未安装时回退 API 直连）。
+// WakeupAccount 执行 Codex 定时/单账号窗口唤醒（纯官方 Codex CLI app-server 单轨）。
 func (m *Manager) WakeupAccount(ctx context.Context, acc spi.StoredAccount, model string) error {
 	ctx, cancel := context.WithTimeout(ctx, proto.CLIAccountTimeout+proto.CLIVersionTimeout)
 	defer cancel()
 	normModel := proto.NormalizeWakeupModel(model)
-	if cli := m.DetectCodexCLI(ctx); cli.Available {
-		rec := m.wakeupSingleAccountCLI(ctx, cli, acc, normModel, proto.DefaultWakeupReasoningEffort, proto.DefaultWakeupPrompt, true)
-		if !rec.Success {
-			return errors.New(spi.NonEmptyOr(rec.Error, "Codex CLI 唤醒失败"))
-		}
-		return nil
-	}
 	rec := m.wakeupSingleAccount(ctx, acc, normModel, proto.DefaultWakeupReasoningEffort, proto.DefaultWakeupPrompt, true)
 	if !rec.Success {
-		return errors.New(spi.NonEmptyOr(rec.Error, "Codex 唤醒失败"))
+		return errors.New(spi.NonEmptyOr(rec.Error, "Codex CLI 唤醒失败"))
 	}
 	return nil
 }
@@ -144,21 +98,19 @@ func (m *Manager) CancelWakeup() bool {
 	return true
 }
 
-// WakeupAccounts 按序批量执行 Codex OAuth 账号唤醒（支持官方 CLI 真机模式与 API 直连备选模式）。
+// WakeupAccounts 按序批量执行 Codex OAuth 账号唤醒（纯官方 CLI app-server 隔离模式）。
 func (m *Manager) WakeupAccounts(ctx context.Context, in WakeupAccountsInput) (WakeupAccountsResult, error) {
-	engine := normalizeWakeupEngine(in.Engine)
+	if m.deps.AppServer == nil {
+		return WakeupAccountsResult{}, errors.New("Codex app-server 引擎未就绪")
+	}
+	if _, err := m.deps.AppServer.RequireCompatibleCLI(ctx); err != nil {
+		return WakeupAccountsResult{}, err
+	}
 	model := proto.NormalizeWakeupModel(in.Model)
 	effort := proto.NormalizeWakeupReasoningEffort(in.ReasoningEffort)
 	prompt := spi.NonEmptyOr(strings.TrimSpace(in.Prompt), proto.DefaultWakeupPrompt)
 	refreshAfter := in.RefreshAfter == nil || *in.RefreshAfter
 
-	var cliStatus proto.CodexCLIStatus
-	if engine == proto.WakeupEngineCLI {
-		cliStatus = m.DetectCodexCLI(ctx)
-		if !cliStatus.Available {
-			return WakeupAccountsResult{}, errors.New(spi.NonEmptyOr(cliStatus.Message, "未检测到本机官方 Codex CLI，请安装后再试或切换为「API 直连」模式"))
-		}
-	}
 	targets, err := m.resolveWakeupTargets(ctx, in.AccountIDs)
 	if err != nil {
 		return WakeupAccountsResult{}, err
@@ -169,10 +121,10 @@ func (m *Manager) WakeupAccounts(ctx context.Context, in WakeupAccountsInput) (W
 
 	startedAt := time.Now()
 	res := WakeupAccountsResult{
-		Total: len(targets), Engine: engine, Model: model, Prompt: prompt,
+		Total: len(targets), Engine: proto.WakeupEngineCLI, Model: model, Prompt: prompt,
 		Records: make([]WakeupAccountResult, 0, len(targets)),
 	}
-	m.runWakeupBatchLoop(batchCtx, targets, engine, cliStatus, model, effort, prompt, refreshAfter, &res)
+	m.runWakeupBatchLoop(batchCtx, targets, model, effort, prompt, refreshAfter, &res)
 	res.DurationMs = time.Since(startedAt).Milliseconds()
 	if m.deps.Svc.Events != nil {
 		m.deps.Svc.Events.NotifyPlatformChanged(proto.PlatformID)
@@ -233,17 +185,13 @@ func (m *Manager) beginWakeupBatch(ctx context.Context) (context.Context, func()
 	}
 }
 
-func (m *Manager) runWakeupBatchLoop(batchCtx context.Context, targets []spi.StoredAccount, engine string, cliStatus proto.CodexCLIStatus, model, effort, prompt string, refreshAfter bool, res *WakeupAccountsResult) {
-	jitterMinMs, jitterMaxMs, accTimeout := 2000, 4500, proto.CLIAccountTimeout
-	if engine == proto.WakeupEngineAPI {
-		jitterMinMs, jitterMaxMs, accTimeout = 3000, 6500, codexWakeupAccountTimeout
-	}
+func (m *Manager) runWakeupBatchLoop(batchCtx context.Context, targets []spi.StoredAccount, model, effort, prompt string, refreshAfter bool, res *WakeupAccountsResult) {
 	appendCancelled := func(acc spi.StoredAccount) {
 		res.Cancelled = true
 		pl := proto.DecodePayload(acc)
 		res.Records = append(res.Records, WakeupAccountResult{
 			AccountID: acc.ID, Email: spi.NonEmptyOr(acc.Identity, acc.DisplayName), WorkspaceName: pl.AccountName,
-			Engine: engine, Model: model, ReasoningEffort: effort, Error: "已取消唤醒",
+			Engine: proto.WakeupEngineCLI, Model: model, ReasoningEffort: effort, Error: "已取消唤醒",
 		})
 		res.FailureCount++
 	}
@@ -252,17 +200,12 @@ func (m *Manager) runWakeupBatchLoop(batchCtx context.Context, targets []spi.Sto
 			appendCancelled(acc)
 			continue
 		}
-		if idx > 0 && !m.WakeupSkipJitter && m.deps.Svc.Host != nil && !m.deps.Svc.Host.SleepWithJitter(batchCtx, jitterMinMs, jitterMaxMs) {
+		if idx > 0 && !m.WakeupSkipJitter && m.deps.Svc.Host != nil && !m.deps.Svc.Host.SleepWithJitter(batchCtx, 2000, 4500) {
 			appendCancelled(acc)
 			continue
 		}
-		accCtx, accCancel := context.WithTimeout(batchCtx, accTimeout)
-		var rec WakeupAccountResult
-		if engine == proto.WakeupEngineCLI {
-			rec = m.wakeupSingleAccountCLI(accCtx, cliStatus, acc, model, effort, prompt, refreshAfter)
-		} else {
-			rec = m.wakeupSingleAccount(accCtx, acc, model, effort, prompt, refreshAfter)
-		}
+		accCtx, accCancel := context.WithTimeout(batchCtx, proto.CLIAccountTimeout)
+		rec := m.wakeupSingleAccount(accCtx, acc, model, effort, prompt, refreshAfter)
 		accCancel()
 		if batchCtx.Err() != nil && !rec.Success {
 			res.Cancelled = true
@@ -282,7 +225,7 @@ func (m *Manager) wakeupSingleAccount(ctx context.Context, acc spi.StoredAccount
 	pl := proto.DecodePayload(acc)
 	rec := WakeupAccountResult{
 		AccountID: acc.ID, Email: spi.NonEmptyOr(acc.Identity, acc.DisplayName),
-		WorkspaceName: pl.AccountName, Engine: proto.WakeupEngineAPI, Model: model, ReasoningEffort: effort,
+		WorkspaceName: pl.AccountName, Engine: proto.WakeupEngineCLI, Model: model, ReasoningEffort: effort,
 	}
 	finish := func(errMsg string) WakeupAccountResult {
 		rec.DurationMs = time.Since(startedAt).Milliseconds()
@@ -291,135 +234,87 @@ func (m *Manager) wakeupSingleAccount(ctx context.Context, acc spi.StoredAccount
 		}
 		return rec
 	}
-	if pl.AuthMode == "apikey" {
-		return finish("Codex API 直连唤醒仅支持 OAuth 账号（API Key 账号不支持）")
-	}
-	if acc.RequiresReauth || acc.Status == "disabled" || acc.Status == "banned" || pl.DeviceRestricted || pl.TokenRevoked {
-		return finish("账号当前状态不可唤醒，请先检查或重新授权")
-	}
-	if m.deps.Svc.Proxy != nil {
-		ctx = m.deps.Svc.Proxy.WithAccountProxy(ctx, proto.PlatformID, acc.ID)
-	}
-	if m.deps.SyncFromLocal != nil {
-		if synced, changed := m.deps.SyncFromLocal(ctx, acc); changed {
-			acc, pl = synced, proto.DecodePayload(synced)
-		}
+	if m.deps.AppServer == nil {
+		return finish("Codex app-server 引擎未就绪")
 	}
 
-	officialUsing := m.deps.IsUsedByClient != nil && m.deps.IsUsedByClient(acc, pl)
-	acc, pl, creds, preErr := m.ensureWakeupAPIToken(ctx, acc, pl, officialUsing)
-	if preErr != "" {
-		return finish(preErr)
+	opened, err := m.deps.AppServer.OpenAccountSession(ctx, acc, appserver.AccountSessionOptions{})
+	if err != nil {
+		return finish(m.handleWakeupError(ctx, acc, pl, "", err))
 	}
-	reply, statusCode, retryAfter, err := m.executeWakeupHTTPWithRetry(ctx, acc, pl, creds, officialUsing, model, effort, prompt)
-	rec.HTTPStatus = statusCode
-	if errMsg := m.handleWakeupHTTPError(ctx, acc, pl, statusCode, retryAfter, err); errMsg != "" {
-		return finish(errMsg)
+	defer opened.Close(ctx)
+
+	turnRes, err := opened.Session.RunTurn(ctx, appserver.TurnRequest{
+		Prompt: prompt, Model: model, Effort: effort,
+		WorkspaceDir: opened.WorkspaceDir, IdleTimeout: proto.CLIAccountTimeout,
+	})
+	if err != nil {
+		return finish(m.handleWakeupError(ctx, opened.Account, opened.Payload, opened.CLI.BinaryPath, err))
 	}
 	rec.Success = true
-	rec.Reply = proto.TruncateRunes(reply, 240)
+	rec.Reply = proto.TruncateRunes(spi.NonEmptyOr(turnRes.Reply, "Codex CLI 已完成唤醒"), 240)
 	if refreshAfter {
-		rec.QuotaRefreshError = m.refreshAccountAfterWakeup(ctx, acc)
+		rec.QuotaRefreshError = m.refreshQuotaInSession(ctx, opened, turnRes.RateLimits)
 	}
 	return finish("")
 }
 
-func (m *Manager) ensureWakeupAPIToken(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, officialUsing bool) (spi.StoredAccount, proto.Payload, proto.Credentials, string) {
-	creds := m.deps.OpenCredentials(acc)
-	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
-		m.deps.RecordAuthError(ctx, acc, pl, mismatchMsg, true, false)
-		return acc, pl, creds, mismatchMsg
-	}
-	if (creds.AccessToken == "" || proto.IsJWTExpired(creds.AccessToken)) && creds.RefreshToken != "" && !officialUsing {
-		origCreds := creds
-		refreshed, errCode, err := m.deps.RefreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
-		if err != nil {
-			class, reauth, revoked, friendly := proto.ClassifyAuthError(errCode, err.Error())
-			if class == proto.AuthErrReused && m.deps.SyncFromLocal != nil {
-				if synced, changed := m.deps.SyncFromLocal(ctx, acc); changed {
-					acc, pl = synced, proto.DecodePayload(synced)
-					creds = m.deps.OpenCredentials(acc)
-					err = nil
-				}
-			}
-			if err != nil && (reauth || class == proto.AuthErrReused || creds.AccessToken == "") {
-				m.deps.RecordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
-				return acc, pl, creds, friendly
-			}
+func (m *Manager) refreshQuotaInSession(ctx context.Context, opened *appserver.OpenedAccountSession, streamedRL *appserver.RateLimitsResult) string {
+	readCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	rl, err := opened.Session.ReadRateLimits(readCtx)
+	if err != nil {
+		if streamedRL != nil {
+			rl = *streamedRL
+			err = nil
 		} else {
-			creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-			acc, pl, creds, _ = m.deps.PersistRotatedCreds(ctx, acc, origCreds, pl, creds, time.Now().Unix())
-			m.deps.WriteBackLocalIdle(ctx, acc, origCreds, pl, creds)
+			return logging.RedactSecrets(err.Error())
 		}
 	}
-	if strings.TrimSpace(creds.AccessToken) == "" {
-		return acc, pl, creds, "账号缺少有效的 access_token，请先刷新或重新授权"
+	if m.deps.SaveRateLimits != nil {
+		if _, sErr := m.deps.SaveRateLimits(readCtx, opened.Account, rl); sErr != nil {
+			return logging.RedactSecrets(sErr.Error())
+		}
 	}
-	return acc, pl, creds, ""
+	return ""
 }
 
-func (m *Manager) executeWakeupHTTPWithRetry(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, creds proto.Credentials, officialUsing bool, model, effort, prompt string) (string, int, time.Duration, error) {
-	accountHeader := spi.NonEmptyOr(pl.AccountID, proto.ExtractIdentity(creds.IDToken, creds.AccessToken).AccountID)
-	reply, statusCode, retryAfter, err := m.sendWakeupResponsesRequest(ctx, acc.ID, creds.AccessToken, accountHeader, model, effort, prompt)
-	if err == nil || statusCode != http.StatusUnauthorized || creds.RefreshToken == "" {
-		return reply, statusCode, retryAfter, err
+func (m *Manager) handleWakeupError(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, binaryPath string, err error) string {
+	if errors.Is(err, context.Canceled) {
+		return "已取消唤醒"
 	}
-	if m.deps.SyncFromLocal != nil {
-		if synced, changed := m.deps.SyncFromLocal(ctx, acc); changed {
-			acc, pl = synced, proto.DecodePayload(synced)
-			creds = m.deps.OpenCredentials(acc)
-			accountHeader = spi.NonEmptyOr(pl.AccountID, proto.ExtractIdentity(creds.IDToken, creds.AccessToken).AccountID)
-			reply, statusCode, retryAfter, err = m.sendWakeupResponsesRequest(ctx, acc.ID, creds.AccessToken, accountHeader, model, effort, prompt)
+	if binaryPath != "" && m.deps.AppServer != nil {
+		m.deps.AppServer.MarkIncompatibleIfMethodNotFound(binaryPath, err)
+	}
+	var rpcErr *appserver.RPCError
+	if errors.As(err, &rpcErr) {
+		if rpcErr.IsDeviceLimited {
+			m.markDeviceLimited(ctx, acc.ID, pl)
+			return proto.DeviceLimitMsg
+		}
+		if rpcErr.IsRateLimited && m.deps.Svc.Host != nil {
+			m.deps.Svc.Host.RecordRateLimit(proto.PlatformID, acc.ID, 0, "codex_wakeup_429", false)
+		}
+		if rpcErr.IsMethodNotFound {
+			return "当前本机 Codex CLI 版本过低，不支持 app-server 协议，请点击「一键升级 CLI」后重试"
 		}
 	}
-	if err != nil && statusCode == http.StatusUnauthorized && !officialUsing {
-		origCreds := creds
-		refreshed, errCode, refErr := m.deps.RefreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
-		if refErr != nil {
-			_, reauth, revoked, friendly := proto.ClassifyAuthError(errCode, refErr.Error())
-			m.deps.RecordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
-			return "", statusCode, retryAfter, errors.New(friendly)
-		}
-		creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-		acc, pl, creds, _ = m.deps.PersistRotatedCreds(ctx, acc, origCreds, pl, creds, time.Now().Unix())
-		m.deps.WriteBackLocalIdle(ctx, acc, origCreds, pl, creds)
-		accountHeader = spi.NonEmptyOr(pl.AccountID, proto.ExtractIdentity(creds.IDToken, creds.AccessToken).AccountID)
-		reply, statusCode, retryAfter, err = m.sendWakeupResponsesRequest(ctx, acc.ID, creds.AccessToken, accountHeader, model, effort, prompt)
-	}
-	return reply, statusCode, retryAfter, err
-}
-
-func (m *Manager) handleWakeupHTTPError(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, statusCode int, retryAfter time.Duration, err error) string {
-	if errors.Is(err, proto.ErrDeviceRestricted) {
-		pl.DeviceRestricted = true
-		pl.DeviceRestrictedReason = proto.DeviceLimitMsg
-		if m.deps.Svc.Store != nil {
-			_, _ = m.deps.Svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
-				Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg),
-			})
-		}
+	if proto.IsDeviceLimitMessage([]byte(err.Error())) {
+		m.markDeviceLimited(ctx, acc.ID, pl)
 		return proto.DeviceLimitMsg
 	}
-	if err != nil {
-		if statusCode == http.StatusTooManyRequests && m.deps.Svc.Host != nil {
-			m.deps.Svc.Host.RecordRateLimit(proto.PlatformID, acc.ID, retryAfter, "codex_wakeup_429", false)
-		}
-		return err.Error()
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "官方 Codex CLI 唤醒超时"
 	}
-	return ""
+	return err.Error()
 }
 
-func (m *Manager) refreshAccountAfterWakeup(ctx context.Context, acc spi.StoredAccount) string {
-	refreshCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	var refreshErr error
-	if m.deps.Svc.Events != nil {
-		refreshErr = m.deps.Svc.Events.TriggerRefreshAccount(refreshCtx, proto.PlatformID, acc.ID, true)
-	} else if m.deps.RefreshAccount != nil {
-		_, refreshErr = m.deps.RefreshAccount(refreshCtx, acc, true)
+func (m *Manager) markDeviceLimited(ctx context.Context, accID string, pl proto.Payload) {
+	pl.DeviceRestricted = true
+	pl.DeviceRestrictedReason = proto.DeviceLimitMsg
+	if m.deps.Svc.Store != nil {
+		_, _ = m.deps.Svc.Store.ApplyAccountMutation(ctx, accID, spi.AccountMutation{
+			Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg),
+		})
 	}
-	if refreshErr != nil {
-		return logging.RedactSecrets(refreshErr.Error())
-	}
-	return ""
 }

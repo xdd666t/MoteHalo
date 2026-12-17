@@ -5,10 +5,9 @@ import { registerTraceNamespace } from "@mote/core-persistence";
 export const CODEXTraceDefaults = {
   "codex.degrade_benchmark_id": "animation",
   "codex.degrade_concurrency": "1",
-  "codex.degrade_model": "gpt-5.6-luna",
+  "codex.degrade_model": "gpt-6.3-astra",
   "codex.degrade_reasoning_effort": "medium",
   "codex.degrade_refresh_after": "false",
-  "codex.revproxy_access_tab": "clients",
   "codex.revproxy_advanced": "false",
   "codex.revproxy_card_hidden": "false",
   "codex.revproxy_columns": "default",
@@ -19,9 +18,10 @@ export const CODEXTraceDefaults = {
   "codex.revproxy_pool_group": "",
   "codex.revproxy_pool_search": "",
   "codex.revproxy_range": "1h",
+  "codex.revproxy_recipe_tool": "codex",
   "codex.revproxy_risk_notice_read": "false",
-  "codex.wakeup_engine": "cli",
-  "codex.wakeup_model": "gpt-5.6-luna",
+  "codex.revproxy_sidebar_collapsed": "false",
+  "codex.wakeup_model": "gpt-6.3-astra",
   "codex.wakeup_prompt": "",
   "codex.wakeup_reasoning_effort": "medium",
   "codex.wakeup_sort_by": "hourly",
@@ -35,7 +35,6 @@ export const CODEXTraceKeys = {
   codexDegradeModel: "codex.degrade_model",
   codexDegradeReasoningEffort: "codex.degrade_reasoning_effort",
   codexDegradeRefreshAfter: "codex.degrade_refresh_after",
-  codexRevproxyAccessTab: "codex.revproxy_access_tab",
   codexRevproxyAdvanced: "codex.revproxy_advanced",
   codexRevproxyCardHidden: "codex.revproxy_card_hidden",
   codexRevproxyColumns: "codex.revproxy_columns",
@@ -46,8 +45,9 @@ export const CODEXTraceKeys = {
   codexRevproxyPoolGroup: "codex.revproxy_pool_group",
   codexRevproxyPoolSearch: "codex.revproxy_pool_search",
   codexRevproxyRange: "codex.revproxy_range",
+  codexRevproxyRecipeTool: "codex.revproxy_recipe_tool",
   codexRevproxyRiskNoticeRead: "codex.revproxy_risk_notice_read",
-  codexWakeupEngine: "codex.wakeup_engine",
+  codexRevproxySidebarCollapsed: "codex.revproxy_sidebar_collapsed",
   codexWakeupModel: "codex.wakeup_model",
   codexWakeupPrompt: "codex.wakeup_prompt",
   codexWakeupReasoningEffort: "codex.wakeup_reasoning_effort",
@@ -61,7 +61,6 @@ declare module "@mote/core-persistence" {
     "codex.degrade_model": string;
     "codex.degrade_reasoning_effort": string;
     "codex.degrade_refresh_after": string;
-    "codex.revproxy_access_tab": string;
     "codex.revproxy_advanced": string;
     "codex.revproxy_card_hidden": string;
     "codex.revproxy_columns": string;
@@ -72,8 +71,9 @@ declare module "@mote/core-persistence" {
     "codex.revproxy_pool_group": string;
     "codex.revproxy_pool_search": string;
     "codex.revproxy_range": string;
+    "codex.revproxy_recipe_tool": string;
     "codex.revproxy_risk_notice_read": string;
-    "codex.wakeup_engine": string;
+    "codex.revproxy_sidebar_collapsed": string;
     "codex.wakeup_model": string;
     "codex.wakeup_prompt": string;
     "codex.wakeup_reasoning_effort": string;

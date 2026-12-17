@@ -29,10 +29,10 @@ type Deps struct {
 	Descriptor        func() spi.PlatformDescriptor
 	OpenCredentials   func(acc spi.StoredAccount) proto.Credentials
 	SealCredentials   func(c proto.Credentials) string
-	ResolveExecutable func(customPaths map[string]string) spi.ExecutableTarget
-	ProjectAccount    func(acc spi.StoredAccount, nowMs int64) spi.AccountProjection
-	RefreshToken      func(ctx context.Context, refreshToken, currentIDToken, currentAccessToken string) (proto.RefreshedToken, string, error)
-	RecordAuthError   func(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, msg string, reauth, revoked bool)
+	ResolveExecutable   func(customPaths map[string]string) spi.ExecutableTarget
+	ProjectAccount      func(acc spi.StoredAccount, nowMs int64) spi.AccountProjection
+	RefreshAccountToken func(ctx context.Context, acc spi.StoredAccount) (proto.RefreshedToken, string, error)
+	RecordAuthError     func(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, msg string, reauth, revoked bool)
 }
 
 type Engine struct {

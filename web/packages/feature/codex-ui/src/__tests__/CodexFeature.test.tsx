@@ -225,10 +225,21 @@ describe("@mote/feature-codex-ui", () => {
       if (method === "codex.wakeupCliStatus") {
         return {
           available: true,
+          compatible: true,
           binaryPath: "C:\\npm\\codex.exe",
-          version: "0.153.4",
+          version: "0.172.0",
           source: "npm_native",
           message: "官方 Codex CLI 已就绪",
+        };
+      }
+      if (method === "codex.listModels") {
+        return {
+          models: [
+            { id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra（推荐）", defaultEffort: "medium", supportedEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"], isDefault: true },
+            { id: "gpt-6.2-sol", displayName: "GPT-6.2 Sol", defaultEffort: "low", supportedEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"] },
+          ],
+          defaultModel: "gpt-6.3-astra",
+          source: "live",
         };
       }
       if (method === "codex.wakeupAccounts") {
@@ -393,9 +404,9 @@ describe("@mote/feature-codex-ui", () => {
     expect(screen.getByTestId("codex-wakeup-start-btn").hasAttribute("disabled")).toBe(true);
 
     const modelSelect = screen.getByTestId("codex-wakeup-model-select") as HTMLSelectElement;
-    expect(modelSelect.value).toBe("gpt-5.6-luna");
-    fireEvent.change(modelSelect, { target: { value: "gpt-6.3-astra" } });
     expect(modelSelect.value).toBe("gpt-6.3-astra");
+    fireEvent.change(modelSelect, { target: { value: "gpt-6.2-sol" } });
+    expect(modelSelect.value).toBe("gpt-6.2-sol");
     fireEvent.click(screen.getByTestId("codex-wakeup-select-full"));
     fireEvent.click(screen.getByTestId("codex-wakeup-start-btn"));
 
@@ -404,8 +415,7 @@ describe("@mote/feature-codex-ui", () => {
         "codex.wakeupAccounts",
         expect.objectContaining({
           accountIds: ["acc-full"],
-          engine: "cli",
-          model: "gpt-6.3-astra",
+          model: "gpt-6.2-sol",
           reasoningEffort: "medium",
           refreshAfter: true,
         }),
@@ -430,11 +440,12 @@ describe("@mote/feature-codex-ui", () => {
         };
       }
       if (method === "codex.wakeupCliStatus") {
-        return { available: false, installPhase: "idle", message: "未检测到本机官方 Codex CLI" };
+        return { available: false, compatible: false, installPhase: "idle", message: "未检测到本机官方 Codex CLI" };
       }
       if (method === "codex.installCli") {
         return {
           available: false,
+          compatible: false,
           installing: true,
           installPhase: "downloading",
           targetVersion: "0.174.0",

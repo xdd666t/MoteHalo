@@ -274,7 +274,7 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
         style={{ color: "var(--mote-text-primary)" }}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0" style={{ color: "#10A37F" }}>
+          <span className="shrink-0 text-accent-ink">
             {rev.cardHidden ? <Eye size={13} /> : <EyeOff size={13} />}
           </span>
           <span className="truncate">{rev.cardHidden ? "开启反代卡片" : "隐藏反代卡片"}</span>
@@ -298,7 +298,7 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
         style={{ color: "var(--mote-text-primary)" }}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0" style={{ color: "#10A37F" }}>
+          <span className="shrink-0 text-accent-ink">
             <Network size={13} />
           </span>
           <span className="truncate">Codex 反代控制台</span>
@@ -342,16 +342,17 @@ export const CodexRevProxyPopoverEntry: React.FC<{
     <>
       <div
         data-testid="codex-popover-revproxy-entry"
-        className="flex items-center justify-between gap-2 rounded-[11px] px-2.5 py-2"
+        className="flex items-center justify-between gap-2 rounded-[11px] px-2.5 py-2 transition-colors"
         style={{
-          backgroundColor: activeMode ? "color-mix(in srgb, #10A37F 10%, var(--mote-surface))" : "var(--mote-surface)",
-          border: activeMode ? "1px solid color-mix(in srgb, #10A37F 48%, var(--mote-border))" : "1px solid var(--mote-border)",
+          backgroundColor: activeMode ? "var(--mote-accent-soft)" : "var(--mote-surface)",
+          border: activeMode
+            ? "1px solid color-mix(in srgb, var(--mote-accent) 44%, var(--mote-border))"
+            : "1px solid var(--mote-border)",
         }}
       >
         <div className="flex min-w-0 items-center gap-2">
           <span
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px]"
-            style={{ backgroundColor: "rgba(16, 163, 127, 0.14)", color: "#10A37F" }}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[var(--mote-accent-soft)] text-accent-ink"
           >
             <Network size={12} />
           </span>
@@ -363,6 +364,11 @@ export const CodexRevProxyPopoverEntry: React.FC<{
               <MoteBadge tone={running ? "success" : "neutral"} dot>
                 {pq ? `${pq.healthyCount}/${pq.totalCount}号` : "0号"}
               </MoteBadge>
+              {(snap?.active?.length ?? 0) > 0 && (
+                <MoteBadge tone="accent" dot>
+                  {snap!.active.length} 活跃
+                </MoteBadge>
+              )}
             </div>
             <div className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
               5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}

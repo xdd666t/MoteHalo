@@ -2,61 +2,19 @@ package codex
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
-	"math"
-	"net/http"
 	"strings"
 	"time"
 
 	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/oauth"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/logging"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
-type usageResponse struct {
-	PlanType              string                    `json:"plan_type"`
-	RateLimit             *rateLimitInfo            `json:"rate_limit"`
-	CodeReviewRateLimit   *rateLimitInfo            `json:"code_review_rate_limit"`
-	RateLimitResetCredits *proto.ResetCreditSummary `json:"rate_limit_reset_credits"`
-}
-
-type rateLimitInfo struct {
-	PrimaryWindow   *windowInfo `json:"primary_window"`
-	SecondaryWindow *windowInfo `json:"secondary_window"`
-}
-
-type windowInfo struct {
-	UsedPercent        *float64 `json:"used_percent"`
-	LimitWindowSeconds *int64   `json:"limit_window_seconds"`
-	ResetAfterSeconds  *int64   `json:"reset_after_seconds"`
-	ResetAt            *int64   `json:"reset_at"`
-}
-
-type usageFetchResult struct {
-	quota      *Quota
-	planType   string
-	respUserID string
-	statusCode int
-	retryAfter time.Duration
-}
-
-type refreshFlowState struct {
-	acc           spi.StoredAccount
-	pl            Payload
-	creds         Credentials
-	credsDirty    bool
-	officialUsing bool
-}
-
-func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, force bool) (spi.AccountMutation, error) {
-	if p.svc.Proxy != nil {
-		ctx = p.svc.Proxy.WithAccountProxy(ctx, PlatformID, acc.ID)
-	}
+// RefreshAccount 通过官方 Codex CLI `app-server` 隔离会话查询账号元数据与 5h/7d/CodeReview/重置券配额。
+func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bool) (spi.AccountMutation, error) {
 	pl := proto.DecodePayload(acc)
 	if pl.AuthMode == "apikey" {
 		return spi.AccountMutation{}, nil
@@ -65,215 +23,196 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 		acc = synced
 		pl = proto.DecodePayload(acc)
 	}
-	st := &refreshFlowState{
-		acc:           acc,
-		pl:            pl,
-		creds:         p.openCredentials(acc),
-		officialUsing: p.isUsedByRunningClient(acc, pl),
-	}
-	if mismatchMsg := proto.CheckCredentialIdentityMismatch(st.acc, st.pl, st.creds); mismatchMsg != "" {
-		p.recordAuthError(ctx, st.acc, st.pl, mismatchMsg, true, false)
+	creds := p.openCredentials(acc)
+	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
+		p.recordAuthError(ctx, acc, pl, mismatchMsg, true, false)
 		return spi.AccountMutation{
-			Payload:        hostenv.MustMarshalJSON(st.pl),
+			Payload:        hostenv.MustMarshalJSON(pl),
 			QuotaError:     &mismatchMsg,
 			RequiresReauth: hostenv.BoolPtr(true),
 			ReauthReason:   &mismatchMsg,
 		}, proto.IdentityMismatchError{Message: mismatchMsg}
 	}
-	if err := p.ensureFreshAccessTokenBeforeUsage(ctx, st); err != nil {
-		return spi.AccountMutation{}, err
+
+	// 注意：ai/runtime 刷新编排层已持有账号锁，因此这里跳过重复账号锁，避免重入死锁。
+	opened, err := p.AppServer.OpenAccountSession(ctx, acc, appserver.AccountSessionOptions{SkipAccountLock: true})
+	if err != nil {
+		return p.handleQuotaAppServerError(ctx, acc, pl, "", err)
 	}
 
-	accountHeader := spi.NonEmptyOr(st.pl.AccountID, ExtractIdentity(st.creds.IDToken, st.creds.AccessToken).AccountID)
-	res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, accountHeader)
-	if errors.Is(err, proto.ErrDeviceRestricted) {
-		return p.deviceRestrictedMutation(st), err
+	readCtx, cancel := context.WithTimeout(ctx, 35*time.Second)
+	defer cancel()
+
+	needsRefresh := !opened.OfficialUsing && (strings.TrimSpace(opened.Creds.AccessToken) == "" || proto.IsJWTExpired(opened.Creds.AccessToken))
+	accInfo, accErr := opened.Session.ReadAccount(readCtx, needsRefresh)
+	if accErr != nil && !needsRefresh && !opened.OfficialUsing && isUnauthorizedRPCError(accErr) && strings.TrimSpace(opened.Creds.RefreshToken) != "" {
+		accInfo, accErr = opened.Session.ReadAccount(readCtx, true)
 	}
-	if err != nil && res.statusCode == http.StatusUnauthorized && st.creds.RefreshToken != "" {
-		var retMut *spi.AccountMutation
-		res, retMut, err = p.handleUnauthorizedUsageRetry(ctx, st, accountHeader)
-		if retMut != nil {
-			return *retMut, err
+	rl, rlErr := opened.Session.ReadRateLimits(readCtx)
+	if rlErr != nil && !opened.OfficialUsing && isUnauthorizedRPCError(rlErr) && strings.TrimSpace(opened.Creds.RefreshToken) != "" {
+		if info2, rErr := opened.Session.ReadAccount(readCtx, true); rErr == nil {
+			accInfo = info2
+			rl, rlErr = opened.Session.ReadRateLimits(readCtx)
 		}
-		accountHeader = spi.NonEmptyOr(st.pl.AccountID, ExtractIdentity(st.creds.IDToken, st.creds.AccessToken).AccountID)
 	}
-	if errors.Is(err, proto.ErrDeviceRestricted) {
-		return p.deviceRestrictedMutation(st), err
+	rotated := opened.Close(ctx)
+	var rotatedSealed *string
+	if rotated && p.svc.Store != nil {
+		if latest, found, gErr := p.svc.Store.GetAccount(ctx, acc.ID); gErr == nil && found {
+			acc = latest
+			pl = proto.DecodePayload(acc)
+			creds = p.openCredentials(acc)
+			s := acc.CredentialsSealed
+			rotatedSealed = &s
+		}
 	}
-	if err != nil {
-		return p.handleUsageFetchFailure(ctx, st, res.statusCode, res.retryAfter, err), err
+	if rlErr != nil {
+		mut, outErr := p.handleQuotaAppServerError(ctx, acc, pl, opened.CLI.BinaryPath, rlErr)
+		if rotatedSealed != nil {
+			mut.CredentialsSealed = rotatedSealed
+		}
+		return mut, outErr
 	}
-	return p.finalizeRefreshedAccount(ctx, st, res.quota, res.planType, res.respUserID, accountHeader, force), nil
+	if accErr != nil && rl.Primary == nil && rl.Secondary == nil {
+		mut, outErr := p.handleQuotaAppServerError(ctx, acc, pl, opened.CLI.BinaryPath, accErr)
+		if rotatedSealed != nil {
+			mut.CredentialsSealed = rotatedSealed
+		}
+		return mut, outErr
+	}
+	if mismatchErr := validateAppServerIdentity(pl, rl.AccountID, accInfo.UserID); mismatchErr != nil {
+		msg := mismatchErr.Error()
+		p.recordAuthError(ctx, acc, pl, msg, true, false)
+		return spi.AccountMutation{
+			Payload: hostenv.MustMarshalJSON(pl), QuotaError: &msg,
+			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &msg,
+		}, mismatchErr
+	}
+	return p.finalizeRefreshedFromAppServer(acc, pl, creds, accInfo, rl), nil
 }
 
-func (p *Plugin) ensureFreshAccessTokenBeforeUsage(ctx context.Context, st *refreshFlowState) error {
-	if (st.creds.AccessToken != "" && !proto.IsJWTExpired(st.creds.AccessToken)) || st.creds.RefreshToken == "" || st.officialUsing {
-		return nil
+func isUnauthorizedRPCError(err error) bool {
+	var rpcErr *appserver.RPCError
+	return errors.As(err, &rpcErr) && rpcErr.IsUnauthorized
+}
+
+func validateAppServerIdentity(pl Payload, respAccID, respUserID string) error {
+	if respAccID != "" && pl.AccountID != "" && !strings.EqualFold(respAccID, pl.AccountID) {
+		return proto.IdentityMismatchError{Message: "Codex 配额响应 account_id 与目标账号不匹配，请重新 OAuth 授权"}
 	}
-	origCreds := st.creds
-	refreshed, errCode, err := p.refreshToken(ctx, st.creds.RefreshToken, st.creds.IDToken, st.creds.AccessToken)
-	if err == nil {
-		st.creds.AccessToken, st.creds.RefreshToken, st.creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-		st.acc, st.pl, st.creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, st.acc, origCreds, st.pl, st.creds, time.Now().Unix())
-		p.writeBackLocalAuthIfMatchingAndIdle(ctx, st.acc, origCreds, st.pl, st.creds)
-		st.credsDirty = true
-		return nil
-	}
-	class, reauth, revoked, friendly := proto.ClassifyAuthError(errCode, err.Error())
-	if class == proto.AuthErrReused {
-		if synced, changed := p.syncAccountFromLocalAuthority(ctx, st.acc); changed {
-			st.acc, st.pl, st.creds = synced, proto.DecodePayload(synced), p.openCredentials(synced)
-			return nil
-		}
-	}
-	canReuseAT := st.creds.AccessToken != "" && !proto.IsJWTExpired(st.creds.AccessToken) && class != proto.AuthErrRevoked
-	if !canReuseAT && (reauth || class == proto.AuthErrReused || st.creds.AccessToken == "") {
-		p.recordAuthError(ctx, st.acc, st.pl, logging.RedactSecrets(friendly), reauth, revoked)
-		return err
+	if proto.UserIDsConflict(respUserID, pl.UserID) {
+		return proto.IdentityMismatchError{Message: "Codex 配额响应 user_id 与目标账号不匹配，请重新 OAuth 授权"}
 	}
 	return nil
 }
 
-func (p *Plugin) handleUnauthorizedUsageRetry(
-	ctx context.Context,
-	st *refreshFlowState,
-	accountHeader string,
-) (usageFetchResult, *spi.AccountMutation, error) {
-	if synced, changed := p.syncAccountFromLocalAuthority(ctx, st.acc); changed {
-		st.acc, st.pl, st.creds = synced, proto.DecodePayload(synced), p.openCredentials(synced)
-		res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, accountHeader)
-		if err == nil || res.statusCode != http.StatusUnauthorized {
-			return res, nil, err
-		}
+func (p *Plugin) finalizeRefreshedFromAppServer(
+	acc spi.StoredAccount,
+	pl Payload,
+	creds Credentials,
+	accInfo appserver.AccountReadResult,
+	rl appserver.RateLimitsResult,
+) spi.AccountMutation {
+	if p.svc.Host != nil {
+		p.svc.Host.ClearAccountBackoff(PlatformID, acc.ID)
 	}
-	if st.officialUsing {
-		msg := "官方 Codex 客户端正在使用该账号且令牌暂未续期 (HTTP 401)，请等待官方客户端自动刷新后再试"
-		mut := spi.AccountMutation{QuotaError: &msg, TouchedRefreshed: true}
-		return usageFetchResult{statusCode: http.StatusUnauthorized}, &mut, errors.New(msg)
+	tokenIdent := ExtractIdentity(creds.IDToken, creds.AccessToken)
+	pl.AccountID = spi.NonEmptyOr(pl.AccountID, spi.NonEmptyOr(rl.AccountID, tokenIdent.AccountID))
+	if proto.IsCanonicalChatGPTUserID(tokenIdent.UserID) {
+		pl.UserID = tokenIdent.UserID
+	} else if proto.IsCanonicalChatGPTUserID(accInfo.UserID) {
+		pl.UserID = accInfo.UserID
+	} else {
+		pl.UserID = spi.NonEmptyOr(tokenIdent.UserID, pl.UserID)
 	}
-	origCreds := st.creds
-	refreshed, errCode, refErr := p.refreshToken(ctx, st.creds.RefreshToken, st.creds.IDToken, st.creds.AccessToken)
-	if refErr != nil {
-		return p.handleUnauthorizedRefreshError(ctx, st, errCode, refErr)
+	pl.OrganizationID = spi.NonEmptyOr(tokenIdent.OrganizationID, pl.OrganizationID)
+	pl.PlanType = spi.NonEmptyOr(strings.TrimSpace(rl.PlanType), spi.NonEmptyOr(strings.TrimSpace(accInfo.PlanType), spi.NonEmptyOr(tokenIdent.PlanType, pl.PlanType)))
+	pl.AccountName = spi.NonEmptyOr(strings.TrimSpace(accInfo.WorkspaceName), pl.AccountName)
+	// 订阅到期时间统一从 JWT 声明解析，不发起额外 Web HTTP 请求；确认降级为 Free 且无有效订阅时清除陈旧到期时间。
+	if tokenIdent.SubscriptionActiveUntil != "" {
+		pl.SubscriptionActiveUntil = tokenIdent.SubscriptionActiveUntil
+	} else if strings.EqualFold(pl.PlanType, "free") {
+		pl.SubscriptionActiveUntil = ""
 	}
-	st.creds.AccessToken, st.creds.RefreshToken, st.creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
-	st.acc, st.pl, st.creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, st.acc, origCreds, st.pl, st.creds, time.Now().Unix())
-	p.writeBackLocalAuthIfMatchingAndIdle(ctx, st.acc, origCreds, st.pl, st.creds)
-	st.credsDirty = true
-	nextHeader := spi.NonEmptyOr(st.pl.AccountID, ExtractIdentity(st.creds.IDToken, st.creds.AccessToken).AccountID)
-	res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, nextHeader)
-	return res, nil, err
+	pl.TokenRevoked = false
+	pl.DeviceRestricted = false
+	pl.DeviceRestrictedReason = ""
+
+	return spi.AccountMutation{
+		Payload:          hostenv.MustMarshalJSON(pl),
+		Quota:            hostenv.MustMarshalJSON(rl.ToQuota()),
+		QuotaError:       hostenv.StrPtr(""),
+		RequiresReauth:   hostenv.BoolPtr(false),
+		ReauthReason:     hostenv.StrPtr(""),
+		TouchedRefreshed: true,
+	}
 }
 
-func (p *Plugin) handleUnauthorizedRefreshError(
-	ctx context.Context,
-	st *refreshFlowState,
-	errCode string,
-	refErr error,
-) (usageFetchResult, *spi.AccountMutation, error) {
-	class, reauth, revoked, friendly := proto.ClassifyAuthError(errCode, refErr.Error())
-	if class == proto.AuthErrReused {
-		if synced, changed := p.syncAccountFromLocalAuthority(ctx, st.acc); changed {
-			st.acc, st.pl, st.creds = synced, proto.DecodePayload(synced), p.openCredentials(synced)
-			header := spi.NonEmptyOr(st.pl.AccountID, ExtractIdentity(st.creds.IDToken, st.creds.AccessToken).AccountID)
-			res, err := p.fetchUsage(ctx, st.pl, st.creds.AccessToken, header)
-			return res, nil, err
-		}
+// SaveRateLimitsFromAppServer 将降智检测或唤醒同进程读取到的配额快照直接落库并联动校准器，避免二次启停进程。
+func (p *Plugin) SaveRateLimitsFromAppServer(ctx context.Context, acc spi.StoredAccount, rl appserver.RateLimitsResult) (*Quota, error) {
+	q := rl.ToQuota()
+	if p.svc.Store == nil {
+		return q, nil
 	}
-	p.recordAuthError(ctx, st.acc, st.pl, logging.RedactSecrets(friendly), reauth, revoked)
-	empty := spi.AccountMutation{}
-	return usageFetchResult{}, &empty, refErr
+	prevQuotaRaw := acc.Quota
+	prevAnchorMs := acc.LastRefreshedAt
+	pl := proto.DecodePayload(acc)
+	if rl.PlanType != "" {
+		pl.PlanType = rl.PlanType
+	}
+	if rl.AccountID != "" && pl.AccountID == "" {
+		pl.AccountID = rl.AccountID
+	}
+	pl.DeviceRestricted = false
+	pl.DeviceRestrictedReason = ""
+	updated, err := p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
+		Payload:          hostenv.MustMarshalJSON(pl),
+		Quota:            hostenv.MustMarshalJSON(q),
+		QuotaError:       hostenv.StrPtr(""),
+		TouchedRefreshed: true,
+	})
+	if err == nil && p.Telemetry() != nil {
+		p.Telemetry().OnQuotaUpdated(ctx, updated, prevQuotaRaw, prevAnchorMs)
+	}
+	return q, err
 }
 
-func (p *Plugin) deviceRestrictedMutation(st *refreshFlowState) spi.AccountMutation {
-	st.pl.DeviceRestricted = true
-	st.pl.DeviceRestrictedReason = codexDeviceLimitMsg
-	mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(st.pl), QuotaError: hostenv.StrPtr(codexDeviceLimitMsg)}
-	if st.credsDirty {
-		sealed := p.sealCredentials(st.creds)
-		mut.CredentialsSealed = &sealed
+func (p *Plugin) handleQuotaAppServerError(ctx context.Context, acc spi.StoredAccount, pl Payload, binaryPath string, err error) (spi.AccountMutation, error) {
+	if binaryPath != "" && p.AppServer != nil {
+		p.AppServer.MarkIncompatibleIfMethodNotFound(binaryPath, err)
 	}
-	return mut
-}
-
-func (p *Plugin) handleUsageFetchFailure(ctx context.Context, st *refreshFlowState, statusCode int, retryAfter time.Duration, err error) spi.AccountMutation {
-	if statusCode == http.StatusTooManyRequests && p.svc.Host != nil {
-		p.svc.Host.RecordRateLimit(PlatformID, st.acc.ID, retryAfter, "codex_429", true)
+	var rpcErr *appserver.RPCError
+	isRPC := errors.As(err, &rpcErr)
+	if (isRPC && rpcErr.IsDeviceLimited) || proto.IsDeviceLimitMessage([]byte(err.Error())) {
+		pl.DeviceRestricted = true
+		pl.DeviceRestrictedReason = codexDeviceLimitMsg
+		return spi.AccountMutation{
+			Payload:    hostenv.MustMarshalJSON(pl),
+			QuotaError: hostenv.StrPtr(codexDeviceLimitMsg),
+		}, proto.ErrDeviceRestricted
+	}
+	if isRPC && rpcErr.IsRateLimited && p.svc.Host != nil {
+		p.svc.Host.RecordRateLimit(PlatformID, acc.ID, 0, "codex_429", true)
+	}
+	if isRPC && rpcErr.IsMethodNotFound {
+		msg := "当前本机 Codex CLI 版本过低，不支持 app-server 查额度，请点击「一键升级 CLI」"
+		return spi.AccountMutation{QuotaError: &msg, TouchedRefreshed: true}, errors.New(msg)
 	}
 	_, reauth, revoked, friendly := proto.ClassifyAuthError("", err.Error())
 	if errors.Is(err, proto.ErrIdentityMismatch) {
 		reauth = true
 	}
 	if revoked {
-		st.pl.TokenRevoked = true
+		pl.TokenRevoked = true
 	}
 	redacted := logging.RedactSecrets(friendly)
-	p.recordAuthError(ctx, st.acc, st.pl, redacted, reauth, revoked)
-	mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(st.pl), QuotaError: hostenv.StrPtr(redacted)}
+	p.recordAuthError(ctx, acc, pl, redacted, reauth, revoked)
+	mut := spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(redacted)}
 	if reauth {
 		mut.RequiresReauth = hostenv.BoolPtr(true)
 		mut.ReauthReason = hostenv.StrPtr(redacted)
 	}
-	if st.credsDirty {
-		sealed := p.sealCredentials(st.creds)
-		mut.CredentialsSealed = &sealed
-	}
-	return mut
-}
-
-func (p *Plugin) finalizeRefreshedAccount(ctx context.Context, st *refreshFlowState, quota *Quota, planType, respUserID, accountHeader string, force bool) spi.AccountMutation {
-	nowMs := time.Now().UnixMilli()
-	tokenIdent := ExtractIdentity(st.creds.IDToken, st.creds.AccessToken)
-	var meta accountCheckMeta
-	isAutoVerify := spi.IsAutoVerifyRefresh(ctx)
-	shouldCheck := !isAutoVerify && (st.pl.PlanType == "" || st.pl.SubscriptionActiveUntil == "" || force || (nowMs-st.pl.LastAccountCheckAt >= codexAccountCheckTTL.Milliseconds()))
-	if isAutoVerify && st.pl.PlanType == "" {
-		shouldCheck = true
-	}
-	if shouldCheck {
-		meta = p.fetchAccountCheck(ctx, st.creds.AccessToken, accountHeader, st.pl.OrganizationID)
-		if !meta.FreeWithoutActiveSub {
-			subAccID := spi.NonEmptyOr(meta.AccountID, accountHeader)
-			sub := p.fetchSubscriptions(ctx, st.creds.AccessToken, subAccID)
-			meta.SubscriptionActiveUntil = spi.NonEmptyOr(sub.SubscriptionActiveUntil, meta.SubscriptionActiveUntil)
-			meta.PlanType = spi.NonEmptyOr(meta.PlanType, sub.PlanType)
-		}
-		st.pl.LastAccountCheckAt = nowMs
-	}
-	if p.svc.Host != nil {
-		p.svc.Host.ClearAccountBackoff(PlatformID, st.acc.ID)
-	}
-	st.pl.AccountID = spi.NonEmptyOr(st.pl.AccountID, spi.NonEmptyOr(meta.AccountID, tokenIdent.AccountID))
-	if proto.IsCanonicalChatGPTUserID(tokenIdent.UserID) {
-		st.pl.UserID = tokenIdent.UserID
-	} else if proto.IsCanonicalChatGPTUserID(respUserID) {
-		st.pl.UserID = respUserID
-	} else {
-		st.pl.UserID = spi.NonEmptyOr(tokenIdent.UserID, st.pl.UserID)
-	}
-	st.pl.OrganizationID = spi.NonEmptyOr(tokenIdent.OrganizationID, st.pl.OrganizationID)
-	st.pl.PlanType = spi.NonEmptyOr(spi.NonEmptyOr(strings.TrimSpace(planType), meta.PlanType), st.pl.PlanType)
-	if meta.FreeWithoutActiveSub {
-		st.pl.SubscriptionActiveUntil = ""
-	} else {
-		st.pl.SubscriptionActiveUntil = spi.NonEmptyOr(meta.SubscriptionActiveUntil, spi.NonEmptyOr(st.pl.SubscriptionActiveUntil, tokenIdent.SubscriptionActiveUntil))
-	}
-	st.pl.AccountName = spi.NonEmptyOr(meta.AccountName, st.pl.AccountName)
-	st.pl.AccountStructure = spi.NonEmptyOr(meta.AccountStructure, st.pl.AccountStructure)
-	st.pl.TokenRevoked = false
-	st.pl.DeviceRestricted = false
-	st.pl.DeviceRestrictedReason = ""
-
-	mut := spi.AccountMutation{
-		Payload: hostenv.MustMarshalJSON(st.pl), Quota: hostenv.MustMarshalJSON(quota),
-		QuotaError: hostenv.StrPtr(""), RequiresReauth: hostenv.BoolPtr(false),
-		ReauthReason: hostenv.StrPtr(""), TouchedRefreshed: true,
-	}
-	if st.credsDirty {
-		sealed := p.sealCredentials(st.creds)
-		mut.CredentialsSealed = &sealed
-	}
-	return mut
+	return mut, err
 }
 
 func (p *Plugin) recordAuthError(ctx context.Context, acc spi.StoredAccount, pl Payload, msg string, reauth, revoked bool) {
@@ -292,7 +231,10 @@ func (p *Plugin) recordAuthError(ctx context.Context, acc spi.StoredAccount, pl 
 }
 
 func (p *Plugin) isUsedByRunningClient(acc spi.StoredAccount, pl Payload) bool {
-	if p.svc.Host == nil || !p.svc.Host.Launcher().IsAnyMatchingRunning(proto.ProcessNames(), proto.MacAppPathFilters()) {
+	if p.svc.Host == nil || p.svc.Host.IsolatedHost() || p.svc.Host.Launcher() == nil {
+		return false
+	}
+	if !p.svc.Host.Launcher().IsAnyMatchingRunning(proto.ProcessNames(), proto.MacAppPathFilters()) {
 		return false
 	}
 	raw, err := p.readLocalAuthRaw()
@@ -300,123 +242,4 @@ func (p *Plugin) isUsedByRunningClient(acc spi.StoredAccount, pl Payload) bool {
 		return false
 	}
 	return proto.RawMatchesAccount(raw, acc, pl, p.openCredentials(acc))
-}
-
-func (p *Plugin) fetchUsage(ctx context.Context, pl Payload, accessToken, chatgptAccountID string) (usageFetchResult, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.UsageURL, nil)
-	if err != nil {
-		return usageFetchResult{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-	req.Header.Set("Accept", "application/json")
-	p.applyAuthHeaders(ctx, req)
-	if chatgptAccountID != "" {
-		req.Header.Set("ChatGPT-Account-Id", chatgptAccountID)
-	}
-	resp, err := p.svc.Host.HTTPClient().Do(req)
-	if err != nil {
-		return usageFetchResult{}, fmt.Errorf("查询 Codex 配额网络失败: %w", err)
-	}
-	defer resp.Body.Close()
-	retryAfter := hostenv.ParseRetryAfterDuration(resp.Header)
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		if proto.IsDeviceLimitMessage(body) {
-			return usageFetchResult{statusCode: resp.StatusCode, retryAfter: retryAfter}, proto.ErrDeviceRestricted
-		}
-		if code := oauth.ExtractJSONErrorCode(body); code != "" {
-			return usageFetchResult{statusCode: resp.StatusCode, retryAfter: retryAfter}, fmt.Errorf("Codex 配额接口返回 HTTP %d (%s)", resp.StatusCode, code)
-		}
-		return usageFetchResult{statusCode: resp.StatusCode, retryAfter: retryAfter}, fmt.Errorf("Codex 配额接口返回 HTTP %d", resp.StatusCode)
-	}
-	var respUID string
-	var rawMap map[string]any
-	if json.Unmarshal(body, &rawMap) == nil {
-		if respAccID := hostenv.FirstString(rawMap, "account_id"); respAccID != "" && pl.AccountID != "" && !strings.EqualFold(respAccID, pl.AccountID) {
-			return usageFetchResult{statusCode: resp.StatusCode}, proto.IdentityMismatchError{Message: "Codex 配额响应 account_id 与目标账号不匹配，请重新 OAuth 授权"}
-		}
-		respUID = hostenv.FirstString(rawMap, "user_id")
-		if proto.UserIDsConflict(respUID, pl.UserID) {
-			return usageFetchResult{statusCode: resp.StatusCode}, proto.IdentityMismatchError{Message: "Codex 配额响应 user_id 与目标账号不匹配，请重新 OAuth 授权"}
-		}
-	}
-	var ur usageResponse
-	if err = json.Unmarshal(body, &ur); err != nil {
-		return usageFetchResult{statusCode: resp.StatusCode}, fmt.Errorf("解析 Codex 配额响应失败: %w", err)
-	}
-	return usageFetchResult{
-		quota:      normalizeQuota(&ur),
-		planType:   ur.PlanType,
-		respUserID: respUID,
-		statusCode: resp.StatusCode,
-	}, nil
-}
-
-func normalizeQuota(ur *usageResponse) *Quota {
-	q := &Quota{HourlyPercentage: 100, WeeklyPercentage: 100, UpdatedAt: time.Now().UnixMilli()}
-	if ur == nil {
-		return q
-	}
-	if credits := ur.RateLimitResetCredits; credits != nil {
-		q.ResetCreditsAvailable, q.ResetCredits = credits.Available()
-	}
-	if ur.CodeReviewRateLimit != nil && ur.CodeReviewRateLimit.PrimaryWindow != nil {
-		if pct, ok := remainingPct(ur.CodeReviewRateLimit.PrimaryWindow); ok {
-			q.CodeReviewPresent = true
-			q.CodeReviewPercentage = pct
-		}
-	}
-	if ur.RateLimit == nil {
-		return q
-	}
-	if w := ur.RateLimit.PrimaryWindow; w != nil {
-		if pct, ok := remainingPct(w); ok {
-			q.HourlyPresent, q.HourlyPercentage = true, pct
-			q.HourlyResetAt, q.HourlyWindowMinutes = resetAtMs(w), windowMins(w)
-		}
-	}
-	if w := ur.RateLimit.SecondaryWindow; w != nil {
-		if pct, ok := remainingPct(w); ok {
-			q.WeeklyPresent, q.WeeklyPercentage = true, pct
-			q.WeeklyUsedPercent = math.Min(100, *w.UsedPercent)
-			q.WeeklyResetAt, q.WeeklyWindowMinutes = resetAtMs(w), windowMins(w)
-		}
-	}
-	return q
-}
-
-func remainingPct(w *windowInfo) (int, bool) {
-	if w == nil || w.UsedPercent == nil || math.IsNaN(*w.UsedPercent) || math.IsInf(*w.UsedPercent, 0) || *w.UsedPercent < 0 {
-		return 0, false
-	}
-	if *w.UsedPercent == 0 {
-		return 100, true
-	}
-	if *w.UsedPercent >= 100 {
-		return 0, true
-	}
-	return hostenv.ClampQuotaInt(int(math.Ceil(100.0 - *w.UsedPercent))), true
-}
-
-func windowMins(w *windowInfo) int64 {
-	if w == nil || w.LimitWindowSeconds == nil || *w.LimitWindowSeconds <= 0 {
-		return 0
-	}
-	return (*w.LimitWindowSeconds + 59) / 60
-}
-
-func resetAtMs(w *windowInfo) int64 {
-	if w == nil {
-		return 0
-	}
-	if w.ResetAt != nil && *w.ResetAt > 0 {
-		if *w.ResetAt < 100_000_000_000 {
-			return *w.ResetAt * 1000
-		}
-		return *w.ResetAt
-	}
-	if w.ResetAfterSeconds != nil && *w.ResetAfterSeconds >= 0 {
-		return (time.Now().Unix() + *w.ResetAfterSeconds) * 1000
-	}
-	return 0
 }

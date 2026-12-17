@@ -10,9 +10,9 @@ import {
 } from "@mote/core-design-system";
 import { useAIStore, type PublicAccountEnvelope } from "@mote/ai-sdk";
 import { isCodexDisabled } from "../codexHelpers";
-import { CodexWakeupEngineSection, isCliInstallBusy } from "./CodexWakeupEngineSection";
+import { CodexCliBanner, isCliInstallBusy, isCliReadyAndCompatible } from "../cli/CodexCliBanner";
+import { DEFAULT_CODEX_MODEL, useCodexModelCatalog } from "../cli/useCodexModelCatalog";
 import {
-  CODEX_WAKEUP_MODEL_PRESETS,
   CodexWakeupAccountSection,
   CodexWakeupModelConfigBar,
   resolveHourlyPct,
@@ -25,11 +25,8 @@ import type {
   CodexPayload,
   CodexQuota,
   CodexWakeupBatchResult,
-  CodexWakeupEngine,
   CodexWakeupRecord,
 } from "../types";
-
-export { CODEX_WAKEUP_MODEL_PRESETS };
 
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
 const EMPTY_SELECTED_IDS: readonly string[] = [];
@@ -43,10 +40,6 @@ export function isCodexWakeupEligible(acc: CodexAccount): boolean {
 
 function normalizeSort(raw: string): WakeupSortBy {
   return raw === "weekly" || raw === "email" ? raw : "hourly";
-}
-
-function normalizeEngine(raw: string): CodexWakeupEngine {
-  return raw === "api" ? "api" : "cli";
 }
 
 export interface CodexWakeupDialogProps {
@@ -69,22 +62,24 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
   const env = useAppEnvironment();
   const pageSelectedIds = useAIStore((s) => s.selectedIds.codex ?? EMPTY_SELECTED_IDS);
 
-  const [engineRaw, setEngineRaw] = useTraceString(CODEXTraceKeys.codexWakeupEngine);
   const [modelRaw, setModelRaw] = useTraceString(CODEXTraceKeys.codexWakeupModel);
   const [effortRaw, setEffortRaw] = useTraceString(CODEXTraceKeys.codexWakeupReasoningEffort);
   const [prompt, setPrompt] = useTraceString(CODEXTraceKeys.codexWakeupPrompt);
   const [sortRaw, setSortRaw] = useTraceString(CODEXTraceKeys.codexWakeupSortBy);
 
-  const engine = normalizeEngine(engineRaw);
-  const model = modelRaw.trim() || "gpt-5.6-luna";
+  const catalog = useCodexModelCatalog(open);
+  const model = modelRaw.trim() || catalog.defaultModel || DEFAULT_CODEX_MODEL;
   const sortBy = normalizeSort(sortRaw);
 
   const activePreset = useMemo(
-    () => CODEX_WAKEUP_MODEL_PRESETS.find((p) => p.id === model) ?? CODEX_WAKEUP_MODEL_PRESETS[0]!,
-    [model],
+    () => catalog.models.find((p) => p.id === model) ?? catalog.models[0]!,
+    [catalog.models, model],
   );
-  const availableEfforts = activePreset.efforts;
-  const effort = availableEfforts.includes(effortRaw) ? effortRaw : activePreset.defaultEffort;
+  const availableEfforts =
+    activePreset.supportedEfforts.length > 0
+      ? activePreset.supportedEfforts
+      : (["low", "medium", "high", "xhigh", "max", "ultra"] as const);
+  const effort = availableEfforts.includes(effortRaw) ? effortRaw : activePreset.defaultEffort || "medium";
 
   // @ephemeral-state: 弹窗内临时搜索词、CLI 探测结果与本次勾选集合
   const [accountSearch, setAccountSearch] = useState("");
@@ -92,6 +87,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const [cliStatus, setCliStatus] = useState<CodexCLIStatus | null>(null);
   const [checkingCli, setCheckingCli] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [running, setRunning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [lastResult, setLastResult] = useState<CodexWakeupBatchResult | null>(null);
@@ -103,9 +99,30 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
     try {
       setCliStatus(await env.backend.call("codex.wakeupCliStatus", {}));
     } catch {
-      setCliStatus({ available: false, message: "探测本机官方 Codex CLI 失败，请重试或切换为「API 直连」模式" });
+      setCliStatus({
+        available: false,
+        compatible: false,
+        message: "探测本机官方 Codex CLI 失败，请重试",
+      });
     } finally {
       setCheckingCli(false);
+    }
+  }, [env.backend]);
+
+  const handleCheckUpdate = useCallback(async () => {
+    setCheckingUpdate(true);
+    try {
+      const next = await env.backend.call("codex.checkCliUpdate", {});
+      setCliStatus(next);
+      if (next.updateAvailable && next.latestVersion) {
+        showMoteToast(`发现新版本官方 Codex CLI v${next.latestVersion}，可点击升级`);
+      } else {
+        showMoteToast(`已是最新官方 Codex CLI${next.version ? `（v${next.version}）` : ""}`);
+      }
+    } catch (err) {
+      showMoteToast(err instanceof Error ? err.message : "检查 Codex CLI 更新失败");
+    } finally {
+      setCheckingUpdate(false);
     }
   }, [env.backend]);
 
@@ -164,7 +181,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
 
   const cliInstalling = isCliInstallBusy(cliStatus);
   const cliUnavailable =
-    engine === "cli" && !checkingCli && !cliInstalling && cliStatus !== null && !cliStatus.available;
+    !checkingCli && !cliInstalling && cliStatus !== null && !isCliReadyAndCompatible(cliStatus);
 
   useEffect(() => {
     if (!open || !cliInstalling) return;
@@ -176,8 +193,8 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
           if (!active) return;
           setCliStatus(next);
           if (!isCliInstallBusy(next)) {
-            if (next.available) showMoteToast(`官方 Codex CLI 安装完成${next.version ? `（v${next.version}）` : ""}`);
-            else if (next.installPhase === "failed" && next.installError) showMoteToast(`安装失败：${next.installError}`);
+            if (isCliReadyAndCompatible(next)) showMoteToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
+            else if (next.installPhase === "failed" && next.installError) showMoteToast(`操作失败：${next.installError}`);
           }
         })
         .catch(() => {});
@@ -186,8 +203,8 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
   }, [open, cliInstalling, env.backend]);
 
   const handleRunWakeup = async () => {
-    if (cliUnavailable) {
-      showMoteToast("未检测到本机官方 Codex CLI，请先一键安装或切换为「API 直连」模式");
+    if (cliUnavailable || cliInstalling) {
+      showMoteToast("请先完成本机官方 Codex CLI 安装或升级");
       return;
     }
     const orderedIds = sortedAccounts.map((a) => a.id).filter((id) => selectedSet.has(id));
@@ -201,7 +218,6 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
     try {
       const res = await env.backend.call("codex.wakeupAccounts", {
         accountIds: orderedIds,
-        engine,
         model,
         reasoningEffort: effort,
         prompt: prompt.trim() || undefined,
@@ -209,10 +225,9 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
       });
       setLastResult(res);
       await onCompleted();
-      const engineText = res.engine === "cli" ? "官方 CLI" : "API 直连";
-      if (res.cancelled) showMoteToast(`${engineText}唤醒已中止：成功 ${res.successCount} · 失败/跳过 ${res.failureCount}`);
-      else if (res.failureCount === 0) showMoteToast(`${engineText}唤醒完成：成功唤醒 ${res.successCount} 个 Codex 账号`);
-      else showMoteToast(`${engineText}唤醒完成：成功 ${res.successCount} 个，失败 ${res.failureCount} 个`);
+      if (res.cancelled) showMoteToast(`官方 CLI 唤醒已中止：成功 ${res.successCount} · 失败/跳过 ${res.failureCount}`);
+      else if (res.failureCount === 0) showMoteToast(`官方 CLI 唤醒完成：成功唤醒 ${res.successCount} 个 Codex 账号`);
+      else showMoteToast(`官方 CLI 唤醒完成：成功 ${res.successCount} 个，失败 ${res.failureCount} 个`);
     } catch (err) {
       showMoteToast(err instanceof Error ? err.message : "Codex 一键唤醒失败");
     } finally {
@@ -228,7 +243,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
       open={open}
       onClose={() => { if (!running) onClose(); }}
       title="Codex 一键唤醒"
-      subtitle="首选本机官方 Codex CLI 真机隔离执行（未安装支持免 Node.js 一键安装），备选 API 直连"
+      subtitle="基于本机官方 Codex CLI app-server 隔离执行（免 Node.js 一键安装与升级）"
       size="md"
       maxWidth="min(725px, 94vw)"
       fixedHeight="640px"
@@ -265,7 +280,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
             )}
             <MoteButton
               variant="primary"
-              disabled={running || selectedIds.length === 0 || cliUnavailable || (engine === "cli" && cliInstalling)}
+              disabled={running || selectedIds.length === 0 || cliUnavailable || cliInstalling}
               data-testid="codex-wakeup-start-btn"
               icon={running ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
               onClick={() => void handleRunWakeup()}
@@ -277,27 +292,32 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
       }
     >
       <div className="flex h-full min-h-0 flex-col gap-2.5 text-xs">
-        <CodexWakeupEngineSection
-          engine={engine}
-          running={running}
+        <CodexCliBanner
+          testIdPrefix="codex-wakeup"
           checkingCli={checkingCli}
+          checkingUpdate={checkingUpdate}
           cliStatus={cliStatus}
-          onSelectEngine={setEngineRaw}
+          readyTitle="官方 Codex CLI app-server 隔离唤醒"
+          readyHint="独立 CODEX_HOME · 同进程回刷配额 · Token 自动回采"
           onProbeCli={() => void probeCliStatus()}
-          onInstallCli={() => void env.backend.call("codex.installCli", {}).then(setCliStatus).catch((e) => showMoteToast(e instanceof Error ? e.message : "启动 Codex CLI 安装失败"))}
+          onInstallCli={() => void env.backend.call("codex.installCli", {}).then(setCliStatus).catch((e) => showMoteToast(e instanceof Error ? e.message : "启动 Codex CLI 安装/升级失败"))}
           onCancelInstallCli={() => void env.backend.call("codex.cancelCliInstall", {}).then(setCliStatus).catch(() => {})}
+          onCheckUpdate={() => void handleCheckUpdate()}
         />
 
         <CodexWakeupModelConfigBar
+          models={catalog.models}
+          loadingModels={catalog.loading}
           model={model}
           effort={effort}
           availableEfforts={availableEfforts}
           prompt={prompt}
           running={running}
+          onRefreshModels={() => void catalog.refresh()}
           onSelectModel={(nextModel) => {
             setModelRaw(nextModel);
-            const preset = CODEX_WAKEUP_MODEL_PRESETS.find((p) => p.id === nextModel);
-            if (preset && !preset.efforts.includes(effortRaw)) setEffortRaw(preset.defaultEffort);
+            const preset = catalog.models.find((p) => p.id === nextModel);
+            if (preset && !preset.supportedEfforts.includes(effortRaw)) setEffortRaw(preset.defaultEffort || "medium");
           }}
           onSelectEffort={setEffortRaw}
           onChangePrompt={setPrompt}
@@ -315,7 +335,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
           >
             <div className="flex items-center gap-1.5 font-medium">
               <span>执行完成</span>
-              <MoteBadge tone="accent">{lastResult.engine === "cli" ? "官方 CLI" : "API 直连"}</MoteBadge>
+              <MoteBadge tone="accent">官方 CLI</MoteBadge>
               <MoteBadge tone="neutral">总数 {lastResult.total}</MoteBadge>
               <MoteBadge tone="success">成功 {lastResult.successCount}</MoteBadge>
               {lastResult.failureCount > 0 && <MoteBadge tone="danger">失败 {lastResult.failureCount}</MoteBadge>}

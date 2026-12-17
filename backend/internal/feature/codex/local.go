@@ -300,7 +300,7 @@ func (p *Plugin) refreshExpiredBeforeSwitch(ctx context.Context, acc spi.StoredA
 		return acc, pl, creds, nil, nil
 	}
 	origCreds := creds
-	refreshed, errCode, err := p.refreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
+	refreshed, errCode, err := p.refreshAccountTokenViaCLI(ctx, acc, false)
 	if err == nil {
 		creds.AccessToken, creds.RefreshToken, creds.IDToken = refreshed.AccessToken, refreshed.RefreshToken, refreshed.IDToken
 		acc, pl, creds, _ = p.persistRotatedCredentialsIfCurrent(ctx, acc, origCreds, pl, creds, time.Now().Unix())

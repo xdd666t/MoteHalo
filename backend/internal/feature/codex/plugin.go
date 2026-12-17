@@ -8,11 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/degrade"
 	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/reset"
@@ -24,14 +25,11 @@ import (
 
 // Plugin 是 Codex 平台的自治后端实现，实现全部必需与适用扩展 SPI。
 type Plugin struct {
-	svc              spi.RuntimeServices
-	UsageURL         string
-	AuthBaseURL      string
-	CheckURL         string
-	SubscriptionsURL string
-	ResponsesURL     string
-	OAuthClientID    string
+	svc           spi.RuntimeServices
+	AuthBaseURL   string
+	OAuthClientID string
 
+	AppServer *appserver.Manager
 	*wakeup.Manager
 	*degrade.Engine
 	*rollout.TaskResumer
@@ -72,12 +70,9 @@ var (
 
 func New() *Plugin {
 	p := &Plugin{
-		UsageURL:         "https://chatgpt.com/backend-api/wham/usage",
-		AuthBaseURL:      "https://auth.openai.com",
-		CheckURL:         "https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27",
-		SubscriptionsURL: "https://chatgpt.com/backend-api/subscriptions",
-		ResponsesURL:     proto.DefaultResponsesURL,
+		AuthBaseURL: "https://auth.openai.com",
 	}
+	p.AppServer = appserver.NewManager(p.appserverDeps())
 	p.Manager = wakeup.NewManager(p.wakeupDeps())
 	p.Engine = degrade.NewEngine(p.degradeDeps())
 	p.TaskResumer = rollout.NewTaskResumer(p.resumeDeps())
@@ -113,6 +108,9 @@ func (p *Plugin) OnRuntimeStart(ctx context.Context) {
 	}
 }
 func (p *Plugin) OnRuntimeClose() {
+	if p.AppServer != nil {
+		p.AppServer.DrainActiveSessions(3 * time.Second)
+	}
 	if p.revProxy != nil {
 		p.revProxy.Close()
 	}
@@ -123,6 +121,11 @@ func (p *Plugin) isLocalProxyConfigActive() bool {
 
 func (p *Plugin) Init(svc spi.RuntimeServices) {
 	p.svc = svc
+	if p.AppServer == nil {
+		p.AppServer = appserver.NewManager(p.appserverDeps())
+	} else {
+		p.AppServer.UpdateDeps(p.appserverDeps())
+	}
 	if p.Manager == nil {
 		p.Manager = wakeup.NewManager(p.wakeupDeps())
 	} else {
@@ -154,46 +157,47 @@ func (p *Plugin) Init(svc spi.RuntimeServices) {
 	}
 }
 
-func (p *Plugin) wakeupDeps() wakeup.Deps {
-	return wakeup.Deps{
-		Svc:          p.svc,
-		ResponsesURL: func() string { return p.ResponsesURL },
-		FallbackCLIRunner: func() wakeup.CodexCLIRunnerFunc {
-			if p.DegradeCLIRunner != nil {
-				return func(ctx context.Context, binary string, args []string, workDir string, extraEnv, removeEnv []string) (process.CaptureResult, error) {
-					return p.DegradeCLIRunner(ctx, binary, args, workDir, nil, extraEnv, removeEnv)
+func (p *Plugin) appserverDeps() appserver.Deps {
+	return appserver.Deps{
+		Svc:                p.svc,
+		SyncFromLocal:      p.syncAccountFromLocalAuthority,
+		IsUsedByClient:     p.isUsedByRunningClient,
+		OpenCredentials:    p.openCredentials,
+		ReconcileWriteback: p.ReconcileInstanceWriteback,
+		WriteBackLocalIdle: p.writeBackLocalAuthIfMatchingAndIdle,
+		OnDrainBeforeUpdate: func() {
+			if p.Manager != nil {
+				p.Manager.CancelWakeup()
+			}
+			if p.Engine != nil {
+				if active := p.Engine.ActiveDegradeBatch(); active != nil && (active.Status == DegradeStatusRunning || active.Status == DegradeStatusCancelling) {
+					_, _ = p.Engine.CancelDegradeBatch(active.ID)
 				}
 			}
-			return nil
 		},
-		SyncFromLocal:       p.syncAccountFromLocalAuthority,
-		IsUsedByClient:      p.isUsedByRunningClient,
-		OpenCredentials:     p.openCredentials,
-		SealCredentials:     p.sealCredentials,
-		RefreshToken:        p.refreshTokenProto,
-		PersistRotatedCreds: p.persistRotatedCredentialsIfCurrent,
-		WriteBackLocalIdle:  p.writeBackLocalAuthIfMatchingAndIdle,
-		RecordAuthError:     p.recordAuthError,
-		ReconcileWriteback:  p.ReconcileInstanceWriteback,
-		RefreshAccount:      p.RefreshAccount,
+	}
+}
+
+func (p *Plugin) wakeupDeps() wakeup.Deps {
+	return wakeup.Deps{
+		Svc:            p.svc,
+		AppServer:      p.AppServer,
+		SaveRateLimits: p.SaveRateLimitsFromAppServer,
 	}
 }
 
 func (p *Plugin) degradeDeps() degrade.Deps {
 	return degrade.Deps{
-		Svc:                p.svc,
-		DetectCLI:          p.DetectCodexCLI,
-		SyncFromLocal:      p.syncAccountFromLocalAuthority,
-		OpenCredentials:    p.openCredentials,
-		ReconcileWriteback: p.ReconcileInstanceWriteback,
-		RefreshAccount:     p.RefreshAccount,
+		Svc:            p.svc,
+		AppServer:      p.AppServer,
+		SaveRateLimits: p.SaveRateLimitsFromAppServer,
 	}
 }
 
 func (p *Plugin) resumeDeps() rollout.ResumeDeps {
 	return rollout.ResumeDeps{
 		Svc:       p.svc,
-		DetectCLI: p.DetectCodexCLI,
+		DetectCLI: p.AppServer.DetectCLI,
 	}
 }
 
@@ -210,16 +214,19 @@ func (p *Plugin) telemetryDeps() telemetry.Deps {
 		SealCredentials:   p.sealCredentials,
 		ResolveExecutable: p.ResolveExecutable,
 		ProjectAccount:    p.ProjectAccount,
-		RefreshToken:      p.refreshTokenProto,
-		RecordAuthError:   p.recordAuthError,
+		RefreshAccountToken: func(ctx context.Context, acc spi.StoredAccount) (proto.RefreshedToken, string, error) {
+			tb, errCode, err := p.refreshAccountTokenViaCLI(ctx, acc, false)
+			return proto.RefreshedToken{IDToken: tb.IDToken, AccessToken: tb.AccessToken, RefreshToken: tb.RefreshToken}, errCode, err
+		},
+		RecordAuthError: p.recordAuthError,
 	}
 }
 
 func (p *Plugin) resetDeps() reset.Deps {
 	return reset.Deps{
-		Svc:              p.svc,
-		OpenCredentials:  p.openCredentials,
-		ApplyAuthHeaders: p.applyAuthHeaders,
+		Svc:             p.svc,
+		AppServer:       p.AppServer,
+		OpenCredentials: p.openCredentials,
 	}
 }
 
@@ -276,16 +283,20 @@ func (p *Plugin) revproxyDeps() revproxy.Deps {
 
 // Contract 声明 Codex 专属自治 RPC（codex.*），由 mote-cli 生成至 web/packages/feature/codex-ui/src/generated/。
 func (p *Plugin) Contract() contract.FeatureContract {
+	const cliStatusTS = "{ available: boolean; compatible: boolean; compatReason?: string; binaryPath?: string; version?: string; latestVersion?: string; updateAvailable?: boolean; canUpgrade?: boolean; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"
+	const modelCatalogTS = "{ models: Array<{ id: string; displayName: string; description?: string; defaultEffort: string; supportedEfforts: string[]; isDefault?: boolean; hidden?: boolean }>; defaultModel: string; source: string; updatedAt?: number }"
 	schemas := append([]contract.RPCSchemaEntry{
 		{Method: "codex.cachedResetTimes", ReqTS: "{ accountId: string }", RespTS: "{ availableCount: number; credits: Array<{ grantedAt?: number; expiresAt?: number }>; checkedAt: number; confirmation?: string } | null"},
 		{Method: "codex.getResetCreditTimes", ReqTS: "{ accountId: string }", RespTS: "{ availableCount: number; credits: Array<{ grantedAt?: number; expiresAt?: number }>; checkedAt: number; confirmation?: string }"},
 		{Method: "codex.consumeResetCredit", ReqTS: "{ accountId: string; confirmation: string }", RespTS: "{ reset: boolean }"},
 		{Method: "codex.upsertApiKey", ReqTS: "{ id?: string; name?: string; apiKey?: string; baseUrl?: string; model?: string; notes?: string; boundOAuthAccountId?: string }", RespTS: "{ accountId: string }"},
 		{Method: "codex.bindApiKeyOAuth", ReqTS: "{ accountId: string; oauthAccountId: string; taskId?: string }", RespTS: "{ ok: boolean; hotApplied: boolean; warning?: string }"},
-		{Method: "codex.wakeupCliStatus", ReqTS: "Record<string, never>", RespTS: "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"},
-		{Method: "codex.installCli", ReqTS: "Record<string, never>", RespTS: "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"},
-		{Method: "codex.cancelCliInstall", ReqTS: "Record<string, never>", RespTS: "{ available: boolean; binaryPath?: string; version?: string; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"},
-		{Method: "codex.wakeupAccounts", ReqTS: "{ accountIds: string[]; engine?: \"cli\" | \"api\"; prompt?: string; model?: string; reasoningEffort?: string; refreshAfter?: boolean }", RespTS: "{ total: number; successCount: number; failureCount: number; cancelled?: boolean; engine: \"cli\" | \"api\"; model: string; prompt: string; durationMs: number; records: Array<{ accountId: string; email: string; workspaceName?: string; engine: \"cli\" | \"api\"; success: boolean; httpStatus?: number; model: string; reasoningEffort: string; reply?: string; error?: string; quotaRefreshError?: string; durationMs: number }> }"},
+		{Method: "codex.wakeupCliStatus", ReqTS: "Record<string, never>", RespTS: cliStatusTS},
+		{Method: "codex.checkCliUpdate", ReqTS: "Record<string, never>", RespTS: cliStatusTS},
+		{Method: "codex.installCli", ReqTS: "Record<string, never>", RespTS: cliStatusTS},
+		{Method: "codex.cancelCliInstall", ReqTS: "Record<string, never>", RespTS: cliStatusTS},
+		{Method: "codex.listModels", ReqTS: "{ accountId?: string; forceRefresh?: boolean }", RespTS: modelCatalogTS},
+		{Method: "codex.wakeupAccounts", ReqTS: "{ accountIds: string[]; prompt?: string; model?: string; reasoningEffort?: string; refreshAfter?: boolean }", RespTS: "{ total: number; successCount: number; failureCount: number; cancelled?: boolean; engine: string; model: string; prompt: string; durationMs: number; records: Array<{ accountId: string; email: string; workspaceName?: string; engine: string; success: boolean; model: string; reasoningEffort: string; reply?: string; error?: string; quotaRefreshError?: string; durationMs: number }> }"},
 		{Method: "codex.cancelWakeup", ReqTS: "Record<string, never>", RespTS: "{ cancelled: boolean }"},
 	}, degrade.RPCSchemas()...)
 	schemas = append(schemas, revproxy.RPCSchemas()...)
@@ -299,7 +310,6 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		Trace: &contract.TraceNamespace{
 			Prefix: "codex",
 			Defaults: revproxy.MergeTraceDefaults(degrade.MergeTraceDefaults(map[string]string{
-				"codex.wakeup_engine":           WakeupEngineCLI,
 				"codex.wakeup_model":            DefaultWakeupModel,
 				"codex.wakeup_reasoning_effort": DefaultWakeupReasoningEffort,
 				"codex.wakeup_prompt":           "",
@@ -341,13 +351,26 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 		return map[string]any{"ok": true, "hotApplied": hot, "warning": warn}, nil
 	})
 	reg.Register("codex.wakeupCliStatus", func(ctx context.Context, _ json.RawMessage) (any, error) {
-		return p.GetCLIStatus(ctx), nil
+		return p.AppServer.GetCLIStatus(ctx), nil
+	})
+	reg.Register("codex.checkCliUpdate", func(ctx context.Context, _ json.RawMessage) (any, error) {
+		return p.AppServer.CheckCLIUpdate(ctx)
 	})
 	reg.Register("codex.installCli", func(_ context.Context, _ json.RawMessage) (any, error) {
-		return p.StartCLIInstall()
+		return p.AppServer.StartCLIInstall()
 	})
 	reg.Register("codex.cancelCliInstall", func(ctx context.Context, _ json.RawMessage) (any, error) {
-		return p.CancelCLIInstall(ctx), nil
+		return p.AppServer.CancelCLIInstall(ctx), nil
+	})
+	reg.Register("codex.listModels", func(ctx context.Context, raw json.RawMessage) (any, error) {
+		in, err := contract.DecodeParams[struct {
+			AccountID    string `json:"accountId"`
+			ForceRefresh bool   `json:"forceRefresh"`
+		}](raw)
+		if err != nil {
+			return nil, err
+		}
+		return p.AppServer.GetModelCatalog(ctx, in.AccountID, in.ForceRefresh), nil
 	})
 	reg.Register("codex.wakeupAccounts", func(ctx context.Context, raw json.RawMessage) (any, error) {
 		in, err := contract.DecodeParams[WakeupAccountsInput](raw)

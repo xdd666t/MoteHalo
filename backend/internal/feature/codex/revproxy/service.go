@@ -4,11 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
+	"sync"
 	"time"
 
+	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"mote/backend/internal/feature/codex/revproxy/meter"
+	"mote/backend/internal/feature/codex/revproxy/policy"
+	"mote/backend/internal/feature/codex/revproxy/probe"
 )
 
 type restoringKey struct{}
@@ -16,6 +22,7 @@ type restoringKey struct{}
 func Restoring(ctx context.Context) bool                { return ctx.Value(restoringKey{}) == true }
 func (m *Manager) FlushCredentials(ctx context.Context) { m.syncBackRotatedTokens(ctx) }
 func supportsAdvanced(e EngineInfo) bool                { return e.Source == "managed" && gateway.Advanced(e.Version) }
+
 func keepService(c Config) bool {
 	if c.Independent {
 		return true
@@ -28,11 +35,24 @@ func keepService(c Config) bool {
 	return false
 }
 
-func publicClients(c Config) []gateway.Client {
-	out := []gateway.Client{{ID: "default", Name: "Codex · 默认", Enabled: true}}
+func (m *Manager) publicClients(c Config) []PublicClient {
+	now := time.Now()
+	defSpend := m.guard.SpendForClient("default", now)
+	out := []PublicClient{{
+		Client:       gateway.Client{ID: "default", Name: "Codex · 默认", Enabled: true},
+		DayTokens:    defSpend.DayTokens,
+		DayCostUSD:   defSpend.DayCost,
+		MonthCostUSD: defSpend.MonthCost,
+	}}
 	for _, v := range c.Clients {
 		v.Sealed = ""
-		out = append(out, v)
+		sp := m.guard.SpendForClient(v.ID, now)
+		out = append(out, PublicClient{
+			Client:       v,
+			DayTokens:    sp.DayTokens,
+			DayCostUSD:   sp.DayCost,
+			MonthCostUSD: sp.MonthCost,
+		})
 	}
 	return out
 }
@@ -45,6 +65,80 @@ func (m *Manager) clientKeys(c Config) map[string]string {
 		}
 	}
 	return out
+}
+
+func (m *Manager) refreshPolicyGuard(cfg Config) {
+	m.guard.Configure(cfg.Options, cfg.Clients)
+}
+
+func (m *Manager) seedGuardSpend() {
+	now := time.Now()
+	dayFrom := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UnixMilli()
+	monthFrom := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).UnixMilli()
+	today := map[string]policy.ClientSpendSnapshot{}
+	month := map[string]policy.ClientSpendSnapshot{}
+	if rep, err := m.store.log.Report(meter.Filter{From: dayFrom}, true); err == nil {
+		for id, t := range rep.Clients {
+			today[id] = policy.ClientSpendSnapshot{DayTokens: t.Tokens, DayCost: t.Cost}
+		}
+	}
+	if rep, err := m.store.log.Report(meter.Filter{From: monthFrom}, true); err == nil {
+		for id, t := range rep.Clients {
+			month[id] = policy.ClientSpendSnapshot{MonthCost: t.Cost}
+		}
+	}
+	m.guard.SeedSpend(now, today, month)
+}
+
+func (m *Manager) handleProcessExit(exited *process.ManagedProcess, code int, exitErr error) {
+	m.mu.Lock()
+	shouldHeal := !m.stopping && m.proc == exited && exited != nil && !exited.IsRunning()
+	m.mu.Unlock()
+	if !shouldHeal {
+		return
+	}
+	allow, backoff := m.watchdog.RecordCrash(time.Now())
+	if !allow {
+		m.recordLastError(fmt.Sprintf("CLIProxyAPI 短时连续异常退出 (code=%d)，自愈已熔断，请检查引擎与日志后手动重启", code))
+		return
+	}
+	m.appendProcessLogLine(fmt.Sprintf("检测到 CLIProxyAPI 意外退出 (code=%d)，将在 %s 后自动蓝绿自愈", code, backoff))
+	m.recordLastError(fmt.Sprintf("CLIProxyAPI 意外退出 (code=%d)，正在自动自愈...", code))
+	go func() {
+		time.Sleep(backoff)
+		m.op.Lock()
+		defer m.op.Unlock()
+		m.mu.Lock()
+		stillStale := !m.stopping && m.proc == exited
+		m.mu.Unlock()
+		if !stillStale {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := m.startRuntimeLockedWrap(ctx); err != nil {
+			m.recordLastError("自动自愈失败: " + err.Error())
+			return
+		}
+		m.watchdog.RecordRecovered(time.Now())
+		m.appendProcessLogLine("CLIProxyAPI 蓝绿自愈恢复成功")
+		m.notifyAllChanged()
+	}()
+}
+
+// BlueGreenReload 主动触发一次无断流蓝绿重载（用于热恢复或释放旧连接）。
+func (m *Manager) BlueGreenReload(ctx context.Context) (StatusSnapshot, error) {
+	m.op.Lock()
+	defer m.op.Unlock()
+	if !m.IsRunning() {
+		return m.StatusSnapshot(ctx), errors.New("服务尚未运行")
+	}
+	if err := m.startRuntimeLockedWrap(ctx); err != nil {
+		m.recordLastError("蓝绿重载失败: " + err.Error())
+		return m.StatusSnapshot(ctx), err
+	}
+	m.notifyAllChanged()
+	return m.StatusSnapshot(ctx), nil
 }
 
 func (m *Manager) startService(ctx context.Context) (StatusSnapshot, error) {
@@ -66,8 +160,17 @@ func (m *Manager) startService(ctx context.Context) (StatusSnapshot, error) {
 }
 
 type clientPatch struct {
-	Action, ID, Name string
-	Enabled          bool
+	Action              string            `json:"action"`
+	ID                  string            `json:"id,omitempty"`
+	Name                string            `json:"name,omitempty"`
+	Enabled             bool              `json:"enabled,omitempty"`
+	DailyCostLimitUSD   float64           `json:"dailyCostLimitUsd,omitempty"`
+	MonthlyCostLimitUSD float64           `json:"monthlyCostLimitUsd,omitempty"`
+	DailyTokenLimit     int64             `json:"dailyTokenLimit,omitempty"`
+	AllowedModels       []string          `json:"allowedModels,omitempty"`
+	ModelAliases        map[string]string `json:"modelAliases,omitempty"`
+	DefaultReasoning    string            `json:"defaultReasoning,omitempty"`
+	DefaultServiceTier  string            `json:"defaultServiceTier,omitempty"`
 }
 
 func (m *Manager) updateClient(ctx context.Context, in clientPatch) (StatusSnapshot, error) {
@@ -98,6 +201,19 @@ func (m *Manager) updateClient(ctx context.Context, in clientPatch) (StatusSnaps
 				c.Clients[i].Enabled = in.Enabled
 			case "rename":
 				c.Clients[i].Name = in.Name
+			case "policy":
+				updated := c.Clients[i]
+				updated.DailyCostLimitUSD = in.DailyCostLimitUSD
+				updated.MonthlyCostLimitUSD = in.MonthlyCostLimitUSD
+				updated.DailyTokenLimit = in.DailyTokenLimit
+				updated.AllowedModels = in.AllowedModels
+				updated.ModelAliases = in.ModelAliases
+				updated.DefaultReasoning = strings.TrimSpace(in.DefaultReasoning)
+				updated.DefaultServiceTier = strings.TrimSpace(in.DefaultServiceTier)
+				if err := updated.ValidatePolicy(); err != nil {
+					return err
+				}
+				c.Clients[i] = updated
 			default:
 				return errors.New("未知操作")
 			}
@@ -105,7 +221,10 @@ func (m *Manager) updateClient(ctx context.Context, in clientPatch) (StatusSnaps
 		}
 		return errors.New("客户端不存在")
 	})
-	if err == nil && m.IsRunning() && in.Action != "rename" {
+	if err == nil {
+		m.refreshPolicyGuard(next)
+	}
+	if err == nil && m.IsRunning() && in.Action != "rename" && in.Action != "policy" {
 		err = m.reloadClients(ctx, prev, next)
 	}
 	if err == nil {
@@ -152,6 +271,9 @@ func (m *Manager) waitForIdle(ctx context.Context) error {
 	m.mu.Lock()
 	obs := m.obs
 	m.mu.Unlock()
+	if obs == nil {
+		return nil
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	for len(obs.Active()) > 0 {
 		if time.Now().After(deadline) {
@@ -167,13 +289,15 @@ func (m *Manager) waitForIdle(ctx context.Context) error {
 }
 
 func (m *Manager) applyRestart(ctx context.Context, prev, next Config, force bool) error {
-	if !force {
+	// 外端口未变化时使用蓝绿热切，无需中断外层连接，也不必阻断等待空闲。
+	portChanged := prev.Port != next.Port
+	if portChanged && !force {
 		if err := m.waitForIdle(ctx); err != nil {
 			return errors.Join(err, m.restoreConfig(prev))
 		}
 	}
 	err := m.startRuntimeLockedWrap(ctx)
-	changed := prev.Port != next.Port || prev.APIKeySealed != next.APIKeySealed
+	changed := portChanged || prev.APIKeySealed != next.APIKeySealed
 	rewrite := func(c Config) error {
 		pl, creds, label, e := m.resolveBoundOAuthForApply(ctx, c.BoundOAuthAccountID)
 		if e != nil {
@@ -201,6 +325,64 @@ func (m *Manager) applyRestart(ctx context.Context, prev, next Config, force boo
 	}
 	m.emitUpdated()
 	return err
+}
+
+func (m *Manager) pollLoop(ctx context.Context, internalPort int, mgmtKey string) {
+	defer m.bgWG.Done()
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
+	usageTick := time.NewTicker(2 * time.Second)
+	defer usageTick.Stop()
+	day := time.Now().YearDay()
+	m.pollManagementAuthFiles(ctx, internalPort, mgmtKey)
+	for {
+		select {
+		case <-ctx.Done():
+			drain, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+			m.pollUsage(drain, internalPort, mgmtKey)
+			cancel()
+			return
+		case <-usageTick.C:
+			m.pollUsage(ctx, internalPort, mgmtKey)
+		case now := <-ticker.C:
+			if now.YearDay() != day {
+				day = now.YearDay()
+				m.emitUpdated()
+			}
+			m.pollManagementAuthFiles(ctx, internalPort, mgmtKey)
+			m.syncBackRotatedTokens(ctx)
+		}
+	}
+}
+
+func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int, mgmtKey string) {
+	files, err := meter.FetchAuthFiles(ctx, internalPort, mgmtKey)
+	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		files = nil
+	}
+	indexes := make(map[string]string, len(files))
+	next := make(map[string]mgmtAuthRuntime, len(files))
+	m.mu.Lock()
+	for _, f := range files {
+		if ref, ok := m.syncedAuthRefs[f.Name]; ok {
+			if f.Index != "" {
+				indexes[f.Index] = f.Name
+			}
+			detail, until, cooling := f.Health()
+			unavailable := f.Unavailable || cooling || detail == "需重新登录" || strings.EqualFold(f.Status, "error") || strings.EqualFold(f.Status, "disabled")
+			next[ref.AccountID] = mgmtAuthRuntime{Cooling: cooling, CooldownUntil: until, StatusDetail: detail, Unavailable: unavailable, Unknown: !unavailable && !strings.EqualFold(f.Status, "active")}
+		}
+	}
+	changed := !maps.Equal(m.mgmtRuntime, next)
+	m.mgmtRuntime = next
+	m.usageIndexes = indexes
+	m.mu.Unlock()
+	if changed {
+		m.notifyAllChanged()
+	}
 }
 
 func (m *Manager) emitActivity() {
@@ -232,7 +414,8 @@ func (m *Manager) pollUsage(ctx context.Context, port int, key string) {
 		if err != nil || len(items) == 0 {
 			return
 		}
-		keys := m.clientKeys(m.store.GetConfig(m.deps.Svc.Host))
+		cfg := m.store.GetConfig(m.deps.Svc.Host)
+		keys := m.clientKeys(cfg)
 		keys["default"] = m.PlainAPIKey()
 		quotaChanged := false
 		records := make([]RequestLogRecord, 0, len(items))
@@ -254,12 +437,112 @@ func (m *Manager) pollUsage(ctx context.Context, port int, key string) {
 			m.commitUsage(records, true)
 		}
 		if quotaChanged {
+			m.maybeHotResyncQuotaWeights(ctx, cfg)
 			m.notifyAllChanged()
 		}
 		if len(items) < 64 {
 			return
 		}
 	}
+}
+
+func (m *Manager) maybeHotResyncQuotaWeights(ctx context.Context, cfg Config) {
+	if !cfg.Options.QuotaAware || !m.IsRunning() {
+		return
+	}
+	m.mu.Lock()
+	if time.Since(m.lastHotSync) < 5*time.Second {
+		m.mu.Unlock()
+		return
+	}
+	m.lastHotSync = time.Now()
+	m.mu.Unlock()
+	_, _, _ = m.syncWhitelistAuthFiles(ctx, cfg)
+}
+
+// ProbeAccounts 对指定账号（或当前入池全部账号，限并发 <= 3）执行零 Token 连通性与延迟拨测。
+func (m *Manager) ProbeAccounts(ctx context.Context, accountID string) ([]probe.AccountProbeResult, error) {
+	if m.deps.Svc.Store == nil {
+		return nil, errors.New("账号存储未就绪")
+	}
+	accs, err := m.deps.Svc.Store.ListAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cfg := m.store.GetConfig(m.deps.Svc.Host)
+	decisions := policy.EvaluatePool(m.buildPoolCandidates(accs, time.Now().UnixMilli()), cfg.WhitelistAccountIDs, cfg.PoolPolicy, cfg.Options)
+	var targets []probe.AccountProbeInput
+	for _, acc := range accs {
+		if accountID != "" && acc.ID != accountID {
+			continue
+		}
+		if accountID == "" && !decisions[acc.ID].InPool {
+			continue
+		}
+		pl := proto.DecodePayload(acc)
+		creds := m.deps.OpenCredentials(acc)
+		targets = append(targets, probe.AccountProbeInput{
+			AccountID:    acc.ID,
+			AccessToken:  creds.AccessToken,
+			ChatGPTAccID: pl.AccountID,
+			ProxyURL:     m.resolveEffectiveProxyURL(acc.ID),
+			EndpointURL:  m.deps.ProbeEndpointURL,
+		})
+	}
+	results := make([]probe.AccountProbeResult, len(targets))
+	sem := make(chan struct{}, 3)
+	var wg sync.WaitGroup
+	baseClient := m.httpClient(12 * time.Second)
+	for i, in := range targets {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(idx int, input probe.AccountProbeInput) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			results[idx] = probe.ProbeAccount(ctx, baseClient, input)
+		}(i, in)
+	}
+	wg.Wait()
+	m.mu.Lock()
+	for _, r := range results {
+		m.probeCache[r.AccountID] = r
+	}
+	m.mu.Unlock()
+	m.emitUpdated()
+	return results, nil
+}
+
+// Doctor 生成结构化反代全链路健康体检报告。
+func (m *Manager) Doctor(ctx context.Context) probe.DoctorReport {
+	snap := m.StatusSnapshot(ctx)
+	boundStatus, boundDetail := "", ""
+	if snap.BoundOAuth != nil {
+		boundStatus = snap.BoundOAuth.Status
+		boundDetail = snap.BoundOAuth.StatusDetail
+	}
+	return probe.BuildDoctorReport(probe.DoctorInput{
+		EngineInstalled:  snap.Engine.Installed,
+		EngineVersion:    snap.Engine.Version,
+		AdvancedEngine:   snap.Config.Advanced,
+		UpdateAvailable:  snap.Engine.UpdateAvailable,
+		Running:          snap.Running,
+		ActiveMode:       snap.ActiveMode,
+		LastError:        snap.LastError,
+		MeterError:       snap.MeterError,
+		WatchdogCrashes:  snap.Watchdog.CrashCount,
+		WatchdogCircuit:  snap.Watchdog.CircuitOpen,
+		WatchdogReloads:  snap.Watchdog.ReloadCount,
+		BoundOAuthStatus: boundStatus,
+		BoundOAuthDetail: boundDetail,
+		PoolTotal:        snap.PoolQuota.TotalCount,
+		PoolHealthy:      snap.PoolQuota.HealthyCount,
+		PoolCooldown:     snap.PoolQuota.CooldownCount,
+		PoolAbnormal:     snap.PoolQuota.AbnormalCount,
+		PoolProtected:    snap.PoolQuota.ProtectedCount,
+		QuotaAware:       snap.Config.Options.QuotaAware,
+		Affinity:         snap.Config.Options.Affinity,
+		RoutingStrategy:  snap.Config.RoutingStrategy,
+	})
 }
 
 func clientForKey(keys map[string]string, key string) string {

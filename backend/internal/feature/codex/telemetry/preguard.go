@@ -102,7 +102,7 @@ func (e *Engine) PrewarmCandidate(ctx context.Context, acc spi.StoredAccount, no
 	if strings.TrimSpace(creds.AccessToken) != "" && expSec > nowSec+codexPrewarmTokenLeadSec {
 		return spi.AccountMutation{}, false, nil
 	}
-	refreshed, errCode, err := e.deps.RefreshToken(ctx, creds.RefreshToken, creds.IDToken, creds.AccessToken)
+	refreshed, errCode, err := e.deps.RefreshAccountToken(ctx, acc)
 	if err != nil {
 		class, reauth, revoked, friendly := proto.ClassifyAuthError(errCode, err.Error())
 		if class != proto.AuthErrTransient && class != proto.AuthErrReused {

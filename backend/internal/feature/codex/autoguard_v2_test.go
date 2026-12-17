@@ -3,12 +3,9 @@ package codex
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,7 +15,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
@@ -32,10 +29,7 @@ func TestCodexTaskResumeWarningTriggersHandoffWithWorkspaceWriteSandbox(t *testi
 	}
 	defer rt.Close()
 
-	plug.CodexCLIBinaryOverride = "codex.exe"
-	plug.CodexCLIRunner = func(_ context.Context, _ string, _ []string, _ string, _ []string, _ []string) (process.CaptureResult, error) {
-		return process.CaptureResult{ExitCode: 0, Stdout: []byte("codex-cli 0.172.0\n")}, nil
-	}
+	attachFakeCodexCLI(plug, "0.172.0", nil)
 
 	var calls [][]string
 	plug.TaskResumeRunner = func(_ context.Context, _ string, args []string, _ string, detached bool) (string, error) {
@@ -68,40 +62,30 @@ func TestCodexTaskResumeWarningTriggersHandoffWithWorkspaceWriteSandbox(t *testi
 	}
 }
 
-func TestCodexAutoVerifyRefreshSkipsAccountCheckAndSubscriptions(t *testing.T) {
-	var checkCalls atomic.Int32
-	var subCalls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "usage"):
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":88,"limit_window_seconds":18000,"reset_at":4102444800}}}`))
-		case strings.Contains(r.URL.Path, "accounts/check"):
-			checkCalls.Add(1)
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{}`))
-		case strings.Contains(r.URL.Path, "subscriptions"):
-			subCalls.Add(1)
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{}`))
-		default:
-			w.WriteHeader(http.StatusNotFound)
-		}
-	}))
-	defer srv.Close()
-
+func TestCodexAutoVerifyRefreshUsesSingleAppServerSession(t *testing.T) {
+	var sessions atomic.Int32
 	dir := t.TempDir()
 	vault, _ := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
 	plug := New()
-	plug.UsageURL = srv.URL + "/wham/usage"
-	plug.CheckURL = srv.URL + "/accounts/check"
-	plug.SubscriptionsURL = srv.URL + "/subscriptions"
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
+		sessions.Add(1)
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, _ bool) (appserver.AccountReadResult, error) {
+				return appserver.AccountReadResult{AccountType: "chatgpt", PlanType: "plus"}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				return appserver.RateLimitsResult{
+					PlanType: "plus",
+					Primary:  &appserver.RateLimitWindow{UsedPercent: 88, WindowDurationMins: 300, ResetsAtSec: 4102444800},
+				}, nil
+			},
+		}, nil
+	})
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
 		t.Fatalf("runtime: %v", err)
 	}
 	defer rt.Close()
-	rt.Env.Client = srv.Client()
 
 	acc := spi.StoredAccount{
 		ID: "cx1", Platform: PlatformID, Identity: "cx@test",
@@ -111,8 +95,8 @@ func TestCodexAutoVerifyRefreshSkipsAccountCheckAndSubscriptions(t *testing.T) {
 	if _, err := plug.RefreshAccount(spi.WithAutoVerifyRefresh(context.Background()), acc, false); err != nil {
 		t.Fatalf("auto-verify refresh failed: %v", err)
 	}
-	if checkCalls.Load() != 0 || subCalls.Load() != 0 {
-		t.Fatalf("expected IsAutoVerifyRefresh to skip accounts/check and subscriptions, got check=%d sub=%d", checkCalls.Load(), subCalls.Load())
+	if sessions.Load() != 1 {
+		t.Fatalf("expected exactly 1 app-server session for auto-verify refresh, got %d", sessions.Load())
 	}
 }
 
@@ -182,15 +166,17 @@ func TestCodexLocalActivitySniffsTurnBoundaryAndRateLimit(t *testing.T) {
 func TestSwitchRequiresPermanentAuthEvidence(t *testing.T) {
 	p := New()
 	for _, tc := range []struct {
-		code      int
-		msg       string
+		err       error
 		permanent bool
 	}{
-		{401, "HTTP 401", false}, {429, "HTTP 429", false}, {0, "context deadline exceeded", false}, {401, "token_revoked", true},
+		{&appserver.RPCError{HTTPStatus: 401, IsUnauthorized: true, Message: "HTTP 401"}, false},
+		{&appserver.RPCError{HTTPStatus: 429, IsRateLimited: true, Message: "HTTP 429"}, false},
+		{errors.New("context deadline exceeded"), false},
+		{&appserver.RPCError{HTTPStatus: 401, IsUnauthorized: true, CodexErrorInfo: "token_revoked", Message: "token_revoked"}, true},
 	} {
-		mut := p.handleUsageFetchFailure(context.Background(), &refreshFlowState{}, tc.code, 0, errors.New(tc.msg))
+		mut, _ := p.handleQuotaAppServerError(context.Background(), spi.StoredAccount{ID: "a1"}, Payload{}, "", tc.err)
 		if mut.QuotaError == nil || (mut.RequiresReauth != nil && *mut.RequiresReauth) != tc.permanent {
-			t.Errorf("wrong classification for %q", tc.msg)
+			t.Errorf("wrong classification for %v: mut=%+v", tc.err, mut)
 		}
 	}
 }

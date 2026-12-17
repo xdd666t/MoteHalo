@@ -13,6 +13,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/ai/usage"
 	"mote/backend/internal/core/foundation"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/rollout"
 )
@@ -63,8 +64,7 @@ func TestCodexWeeklyRatioAndConvergence(t *testing.T) {
 func TestCodexWeeklyColdStartHidesGuessedPrior(t *testing.T) {
 	p := New()
 	p.Calibrator = usage.NewQuotaCalibrator("")
-	used := 0.25
-	q := normalizeQuota(&usageResponse{RateLimit: &rateLimitInfo{SecondaryWindow: &windowInfo{UsedPercent: &used}}})
+	q := (&appserver.RateLimitsResult{Secondary: &appserver.RateLimitWindow{UsedPercent: 0.25}}).ToQuota()
 	acc := spi.StoredAccount{Identity: "test@example.test", Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}), Quota: hostenv.MustMarshalJSON(q)}
 	ev := spi.UsageEvent{ID: "tiny-1", AccountEmail: acc.Identity, TimestampMs: q.UpdatedAt - 1000, Model: "gpt-6.3-astra", OutputTokens: 6250}
 	s := p.BuildAccountUsageSummary(t.Context(), acc, []spi.UsageEvent{ev}, p.PricingRates(), "standard", q.UpdatedAt)

@@ -62,9 +62,9 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
   supportsExtensionsIsolation: false,
   launchRestartDesc: "写入 auth.json（及 WSL 联动目录）并重启 Codex Desktop / MSIX 客户端",
   launchCliCommand: "codex",
-  refreshProfileTags: ["Wham 5h / 7d 配额", "本地推算", "消费触发", "套餐过滤"],
+  refreshProfileTags: ["CLI app-server 配额", "本地推算", "消费触发", "套餐过滤"],
   refreshTransportDesc:
-    "经加密凭据调用 Codex 官方用量端点读取 5h / 7d 与 Code Review 余量，结合本地会话实现实时扣减推算。",
+    "经本机官方 Codex CLI app-server 隔离会话读取 5h / 7d、Code Review 与重置券余量，结合本地会话实现实时扣减推算。",
   refreshSkipRuleDesc: "自动跳过 API Key 账号、已撤销令牌及触发设备数量限制的账号。",
   clientPathEntries: [{ key: "codex", label: "Codex" }],
   getDetailTitle: () => "Codex 账号详情",

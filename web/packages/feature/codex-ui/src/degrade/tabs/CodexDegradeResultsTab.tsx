@@ -50,6 +50,19 @@ function formatElapsed(item: CodexDegradeItem, nowMs: number): string {
   return `${Math.max(0, (end - item.startedAt) / 1000).toFixed(1)}s`;
 }
 
+function formatRunningStageLabel(item: CodexDegradeItem): string {
+  const roundPrefix =
+    item.totalRounds && item.totalRounds > 1
+      ? `第 ${item.roundIndex || 1}/${item.totalRounds} 轮 · `
+      : "";
+  if (item.stage === "streaming") {
+    return `${roundPrefix}生成中${item.streamChars ? ` · ${item.streamChars} 字` : "..."}`;
+  }
+  if (item.stage === "thinking") return `${roundPrefix}思考中...`;
+  if (item.stage === "connecting") return `${roundPrefix}连接官方 CLI...`;
+  return roundPrefix ? `${roundPrefix}沙盒执行中...` : "官方 CLI app-server 执行中...";
+}
+
 function itemStatusBadge(item: CodexDegradeItem): {
   label: string;
   tone: "neutral" | "accent" | "success" | "danger" | "warning";
@@ -60,9 +73,13 @@ function itemStatusBadge(item: CodexDegradeItem): {
     case "running":
       return {
         label:
-          item.totalRounds && item.totalRounds > 1
-            ? `第 ${item.roundIndex || 1}/${item.totalRounds} 轮`
-            : "沙盒检测中",
+          item.stage === "streaming" && item.streamChars
+            ? `生成中 ${item.streamChars}字`
+            : item.stage === "thinking"
+              ? "思考中"
+              : item.totalRounds && item.totalRounds > 1
+                ? `第 ${item.roundIndex || 1}/${item.totalRounds} 轮`
+                : "连接中",
         tone: "accent",
       };
     case "completed":
@@ -219,8 +236,17 @@ const DegradeItemCard: React.FC<{
         </span>
         {item.usage?.totalTokens ? <span>{item.usage.totalTokens} tok</span> : null}
         {item.responseModel ? (
-          <span style={{ color: modelMismatch ? "var(--mote-warning)" : "var(--mote-text-secondary)" }}>
-            {modelMismatch ? `实际 ${item.responseModel}` : item.responseModel}
+          <span
+            style={{
+              color: item.reroutedFrom || modelMismatch ? "var(--mote-warning)" : "var(--mote-text-secondary)",
+            }}
+            title={item.reroutedFrom ? `服务端重路由：${item.reroutedFrom} → ${item.responseModel}` : undefined}
+          >
+            {item.reroutedFrom
+              ? `重路由 ${item.reroutedFrom}→${item.responseModel}`
+              : modelMismatch
+                ? `实际 ${item.responseModel}`
+                : item.responseModel}
           </span>
         ) : null}
         {item.quota?.consumedPercent != null && (
@@ -231,24 +257,31 @@ const DegradeItemCard: React.FC<{
       {/* 主体展示区 */}
       {item.status === "queued" || item.status === "running" ? (
         <div
-          className="flex h-[132px] flex-col items-center justify-center gap-2 rounded-[9px] text-[11px]"
+          className="flex h-[132px] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-[11px]"
           style={{
             backgroundColor: "var(--mote-surface-subtle)",
             color: "var(--mote-text-secondary)",
           }}
         >
           <Loader2
-            size={18}
-            className={item.status === "running" ? "animate-spin" : "opacity-50"}
+            size={16}
+            className={item.status === "running" ? "shrink-0 animate-spin" : "shrink-0 opacity-50"}
             style={{ color: "var(--mote-accent)" }}
           />
-          <span>
-            {item.status === "queued"
-              ? "排队等待安全间隔..."
-              : item.totalRounds && item.totalRounds > 1
-                ? `正在执行 ModelTrace 第 ${item.roundIndex || 1}/${item.totalRounds} 轮...`
-                : "官方 CLI 只读沙盒执行中..."}
+          <span className="truncate font-medium">
+            {item.status === "queued" ? "排队等待安全间隔..." : formatRunningStageLabel(item)}
           </span>
+          {item.status === "running" && item.replyPreview ? (
+            <pre
+              className="line-clamp-3 w-full overflow-hidden rounded-[6px] px-2 py-1 font-mono text-[10px] leading-4 whitespace-pre-wrap"
+              style={{
+                backgroundColor: "var(--mote-surface)",
+                color: "var(--mote-text-tertiary)",
+              }}
+            >
+              {item.replyPreview.slice(-220)}
+            </pre>
+          ) : null}
         </div>
       ) : item.status !== "completed" ? (
         <div

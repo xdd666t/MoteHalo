@@ -1,19 +1,20 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown } from "lucide-react";
+import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
 import { useTraceBool, useTraceString } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteInput, MoteSwitch } from "@mote/core-design-system";
 import type { PublicAccountEnvelope } from "@mote/ai-sdk";
-import { CODEX_WAKEUP_MODEL_PRESETS, isCodexWakeupEligible } from "../../wakeup/CodexWakeupDialog";
+import { CodexCliBanner } from "../../cli/CodexCliBanner";
+import { DEFAULT_CODEX_MODEL } from "../../cli/useCodexModelCatalog";
+import { isCodexWakeupEligible } from "../../wakeup/CodexWakeupDialog";
 import { resolveHourlyPct } from "../../wakeup/CodexWakeupParts";
 import { CODEXTraceKeys } from "../../generated/traceKeys";
-import type { CodexCLIStatus, CodexPayload, CodexQuota } from "../../types";
+import type { CodexCLIStatus, CodexModelOption, CodexPayload, CodexQuota } from "../../types";
 import {
   CODEX_DEGRADE_BENCHMARKS,
   findDegradeBenchmark,
   type DegradeBenchmarkCategory,
 } from "../engine/benchmarks";
 import { CodexDegradeAccountPicker } from "../CodexDegradeAccountPicker";
-import { CodexDegradeCliBanner } from "../CodexDegradeCliBanner";
 import { hasCodexDegradeTag } from "../engine/degradeTagHelper";
 
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
@@ -43,12 +44,18 @@ export interface CodexDegradeSetupTabProps {
   readonly customPrompt: string;
   readonly starting: boolean;
   readonly checkingCli: boolean;
+  readonly checkingUpdate: boolean;
   readonly cliStatus: CodexCLIStatus | null;
+  readonly models: readonly CodexModelOption[];
+  readonly defaultModel: string;
+  readonly loadingModels: boolean;
+  readonly onRefreshModels: () => void;
   readonly onChangeSelectedIds: (next: readonly string[]) => void;
   readonly onChangeCustomPrompt: (next: string) => void;
   readonly onProbeCli: () => void;
   readonly onInstallCli: () => void;
   readonly onCancelInstallCli: () => void;
+  readonly onCheckCliUpdate: () => void;
 }
 
 export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
@@ -59,12 +66,18 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   customPrompt,
   starting,
   checkingCli,
+  checkingUpdate,
   cliStatus,
+  models,
+  defaultModel,
+  loadingModels,
+  onRefreshModels,
   onChangeSelectedIds,
   onChangeCustomPrompt,
   onProbeCli,
   onInstallCli,
   onCancelInstallCli,
+  onCheckCliUpdate,
 }) => {
   const [benchmarkIdRaw, setBenchmarkIdRaw] = useTraceString(CODEXTraceKeys.codexDegradeBenchmarkId);
   const [modelRaw, setModelRaw] = useTraceString(CODEXTraceKeys.codexDegradeModel);
@@ -81,15 +94,16 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   const [animationEdited, setAnimationEdited] = useState(false);
 
   const activeBenchmark = findDegradeBenchmark(benchmarkIdRaw) ?? CODEX_DEGRADE_BENCHMARKS[0]!;
-  const model = modelRaw.trim() || "gpt-5.6-luna";
+  const model = modelRaw.trim() || defaultModel || DEFAULT_CODEX_MODEL;
   const activePreset = useMemo(
-    () => CODEX_WAKEUP_MODEL_PRESETS.find((p) => p.id === model) ?? CODEX_WAKEUP_MODEL_PRESETS[0]!,
-    [model],
+    () => models.find((p) => p.id === model) ?? models[0],
+    [models, model],
   );
-  const availableEfforts = CODEX_WAKEUP_MODEL_PRESETS.some((p) => p.id === model)
-    ? activePreset.efforts
-    : (["low", "medium", "high", "xhigh", "max", "ultra"] as const);
-  const effort = availableEfforts.includes(effortRaw) ? effortRaw : activePreset.defaultEffort;
+  const availableEfforts =
+    activePreset && models.some((p) => p.id === model) && activePreset.supportedEfforts.length > 0
+      ? activePreset.supportedEfforts
+      : (["low", "medium", "high", "xhigh", "max", "ultra"] as const);
+  const effort = availableEfforts.includes(effortRaw) ? effortRaw : activePreset?.defaultEffort || "medium";
   const concurrency = (() => {
     const n = Number(concurrencyRaw);
     return Number.isInteger(n) && n >= 1 && n <= 3 ? n : 1;
@@ -147,12 +161,17 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5 text-xs">
-      <CodexDegradeCliBanner
+      <CodexCliBanner
+        testIdPrefix="codex-degrade"
         checkingCli={checkingCli}
+        checkingUpdate={checkingUpdate}
         cliStatus={cliStatus}
+        readyTitle="纯官方 Codex CLI app-server 只读沙盒隔离"
+        readyHint="同进程复用 · 实时流式状态 · Token 自动回采"
         onProbeCli={onProbeCli}
         onInstallCli={onInstallCli}
         onCancelInstallCli={onCancelInstallCli}
+        onCheckUpdate={onCheckCliUpdate}
       />
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)]">
@@ -266,14 +285,29 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
 
           <div className="grid grid-cols-1 gap-2 rounded-[10px] p-2.5 sm:grid-cols-3" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
             <label className="flex flex-col gap-1">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-1">
                 <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>测试模型</span>
-                <button type="button" onClick={() => setCustomModelMode((v) => !v)} className="cursor-pointer text-[10px] underline" style={{ color: "var(--mote-accent)" }}>
-                  {customModelMode ? "用预设" : "手填"}
-                </button>
+                <div className="flex items-center gap-2">
+                  {!customModelMode && (
+                    <button
+                      type="button"
+                      disabled={loadingModels || starting}
+                      onClick={onRefreshModels}
+                      title="从官方 Codex CLI 刷新最新可用模型列表"
+                      className="inline-flex cursor-pointer items-center gap-0.5 text-[10px] hover:underline disabled:opacity-50"
+                      style={{ color: "var(--mote-text-secondary)" }}
+                    >
+                      <RefreshCw size={9} className={loadingModels ? "animate-spin" : ""} />
+                      刷新
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setCustomModelMode((v) => !v)} className="cursor-pointer text-[10px] underline" style={{ color: "var(--mote-accent)" }}>
+                    {customModelMode ? "用列表" : "手填"}
+                  </button>
+                </div>
               </div>
               {customModelMode ? (
-                <MoteInput data-testid="codex-degrade-model-input" value={model} disabled={starting} onChange={(e) => setModelRaw(e.target.value)} placeholder="例如 gpt-5.6-luna" />
+                <MoteInput data-testid="codex-degrade-model-input" value={model} disabled={starting} onChange={(e) => setModelRaw(e.target.value)} placeholder="例如 gpt-6.3-astra" />
               ) : (
                 <select
                   data-testid="codex-degrade-model-select"
@@ -282,14 +316,14 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                   onChange={(e) => {
                     const next = e.target.value;
                     setModelRaw(next);
-                    const preset = CODEX_WAKEUP_MODEL_PRESETS.find((p) => p.id === next);
-                    if (preset && !preset.efforts.includes(effortRaw)) setEffortRaw(preset.defaultEffort);
+                    const preset = models.find((p) => p.id === next);
+                    if (preset && !preset.supportedEfforts.includes(effortRaw)) setEffortRaw(preset.defaultEffort || "medium");
                   }}
                   className="h-8 rounded-[8px] px-2 text-xs outline-none"
                   style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
                 >
-                  {CODEX_WAKEUP_MODEL_PRESETS.map((p) => (<option key={p.id} value={p.id}>{p.label}</option>))}
-                  {!CODEX_WAKEUP_MODEL_PRESETS.some((p) => p.id === model) && <option value={model}>{model}</option>}
+                  {models.map((p) => (<option key={p.id} value={p.id}>{p.displayName || p.id}</option>))}
+                  {!models.some((p) => p.id === model) && <option value={model}>{model}</option>}
                 </select>
               )}
             </label>

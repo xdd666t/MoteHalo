@@ -1,8 +1,31 @@
 import React from "react";
-import { AlertTriangle, CheckCircle2, Download, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpCircle,
+  CheckCircle2,
+  Download,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
-import { isCliInstallBusy } from "../wakeup/CodexWakeupEngineSection";
 import type { CodexCLIStatus } from "../types";
+
+export function isCliInstallBusy(st: CodexCLIStatus | null): boolean {
+  if (!st) return false;
+  if (st.installing) return true;
+  return (
+    st.installPhase === "checking" ||
+    st.installPhase === "downloading" ||
+    st.installPhase === "verifying" ||
+    st.installPhase === "installing"
+  );
+}
+
+export function isCliReadyAndCompatible(st: CodexCLIStatus | null): boolean {
+  if (!st || !st.available) return false;
+  return st.compatible !== false;
+}
 
 function formatMB(bytes?: number): string {
   if (!bytes || bytes <= 0) return "0 MB";
@@ -33,28 +56,40 @@ function calcInstallPercent(st: CodexCLIStatus | null): number {
   }
 }
 
-export interface CodexDegradeCliBannerProps {
+export interface CodexCliBannerProps {
+  readonly testIdPrefix: string;
   readonly checkingCli: boolean;
+  readonly checkingUpdate?: boolean;
   readonly cliStatus: CodexCLIStatus | null;
+  readonly readyTitle: string;
+  readonly readyHint: string;
   readonly onProbeCli: () => void;
   readonly onInstallCli: () => void;
   readonly onCancelInstallCli: () => void;
+  readonly onCheckUpdate?: () => void;
 }
 
-export const CodexDegradeCliBanner: React.FC<CodexDegradeCliBannerProps> = ({
+export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
+  testIdPrefix,
   checkingCli,
+  checkingUpdate = false,
   cliStatus,
+  readyTitle,
+  readyHint,
   onProbeCli,
   onInstallCli,
   onCancelInstallCli,
+  onCheckUpdate,
 }) => {
   const cliInstalling = isCliInstallBusy(cliStatus);
   const available = Boolean(cliStatus?.available);
+  const compatible = isCliReadyAndCompatible(cliStatus);
 
   if (cliInstalling && cliStatus) {
+    const verb = available ? "升级" : "安装";
     return (
       <div
-        data-testid="codex-degrade-cli-installing"
+        data-testid={`${testIdPrefix}-cli-installing`}
         className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2 text-[11px]"
         style={{
           backgroundColor: "var(--mote-accent-soft)",
@@ -68,16 +103,17 @@ export const CodexDegradeCliBanner: React.FC<CodexDegradeCliBannerProps> = ({
             <span className="truncate">
               {cliStatus.installPhase === "downloading"
                 ? `正在下载官方 Codex CLI${cliStatus.targetVersion ? ` v${cliStatus.targetVersion}` : ""}（${formatMB(cliStatus.receivedBytes)}${cliStatus.totalBytes ? ` / ${formatMB(cliStatus.totalBytes)}` : ""}）`
-                : cliStatus.message || "正在安装官方 Codex CLI..."}
+                : cliStatus.message || `正在${verb}官方 Codex CLI...`}
             </span>
           </span>
           <button
             type="button"
+            data-testid={`${testIdPrefix}-cancel-install-btn`}
             onClick={onCancelInstallCli}
             className="shrink-0 cursor-pointer font-semibold underline"
             style={{ color: "var(--mote-text-secondary)" }}
           >
-            取消安装
+            取消{verb}
           </button>
         </div>
         <MoteProgressBar percent={calcInstallPercent(cliStatus)} tone="accent" height={4} />
@@ -85,10 +121,27 @@ export const CodexDegradeCliBanner: React.FC<CodexDegradeCliBannerProps> = ({
     );
   }
 
-  if (!checkingCli && cliStatus !== null && !available) {
+  if (!checkingCli && cliStatus !== null && (!available || !compatible)) {
+    const isIncompatible = available && !compatible;
+    const actionLabel =
+      cliStatus.installPhase === "failed"
+        ? isIncompatible
+          ? "重试升级"
+          : "重试安装"
+        : isIncompatible
+          ? "一键升级 CLI"
+          : "一键安装 CLI";
+    const headline =
+      cliStatus.installPhase === "failed" && cliStatus.installError
+        ? `CLI ${isIncompatible ? "升级" : "安装"}失败：${cliStatus.installError}`
+        : isIncompatible
+          ? cliStatus.compatReason ||
+            `当前本机 Codex CLI${cliStatus.version ? ` v${cliStatus.version}` : ""} 版本过低，不支持 app-server 协议`
+          : cliStatus.message || "未检测到本机官方 Codex CLI（全部操作统一通过官方 CLI app-server 执行）";
+
     return (
       <div
-        data-testid="codex-degrade-cli-missing"
+        data-testid={`${testIdPrefix}-cli-missing`}
         className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11px]"
         style={{
           backgroundColor: "var(--mote-warning-soft)",
@@ -99,25 +152,23 @@ export const CodexDegradeCliBanner: React.FC<CodexDegradeCliBannerProps> = ({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-1.5 font-medium">
             <AlertTriangle size={13} className="shrink-0" />
-            <span className="truncate">
-              {cliStatus.installPhase === "failed" && cliStatus.installError
-                ? `CLI 安装失败：${cliStatus.installError}`
-                : "未检测到本机官方 Codex CLI（本检测严禁直连 HTTP，仅允许官方 CLI 只读沙盒运行）"}
-            </span>
+            <span className="truncate">{headline}</span>
           </span>
           <span className="pl-5 text-[10px] opacity-90">
-            点击一键免 Node.js 安装官方二进制（SHA-512 校验），自动配置隔离沙盒环境
+            {isIncompatible
+              ? "将免 Node.js 自动下载最新官方独立二进制至 Mote 工具目录（SHA-512 校验，安全排空在途任务后原子切换，不改动系统全局环境）"
+              : "点击一键免 Node.js 安装官方二进制（SHA-512 校验），自动配置隔离沙盒环境"}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <MoteButton
             size="sm"
             variant="primary"
-            data-testid="codex-degrade-install-cli-btn"
-            icon={<Download size={12} />}
+            data-testid={`${testIdPrefix}-install-cli-btn`}
+            icon={isIncompatible ? <ArrowUpCircle size={12} /> : <Download size={12} />}
             onClick={onInstallCli}
           >
-            {cliStatus.installPhase === "failed" ? "重试安装" : "一键安装 CLI"}
+            {actionLabel}
           </MoteButton>
           <button
             type="button"
@@ -132,9 +183,10 @@ export const CodexDegradeCliBanner: React.FC<CodexDegradeCliBannerProps> = ({
     );
   }
 
+  // CLI 已就绪且协议兼容：保持安静克制，零打扰，仅在右侧提供低调的手动检查/升级入口。
   return (
     <div
-      data-testid="codex-degrade-cli-ready"
+      data-testid={`${testIdPrefix}-cli-ready`}
       className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11px]"
       style={{
         backgroundColor: "var(--mote-surface-subtle)",
@@ -148,9 +200,9 @@ export const CodexDegradeCliBanner: React.FC<CodexDegradeCliBannerProps> = ({
           <ShieldCheck size={14} className="shrink-0" style={{ color: "var(--mote-success)" }} />
         )}
         <span className="truncate font-medium" style={{ color: "var(--mote-text-primary)" }}>
-          纯官方 Codex CLI 只读沙盒隔离 · 零直连 HTTP 请求
+          {readyTitle}
         </span>
-        {available && (
+        {compatible && (
           <MoteBadge tone="success">
             <span className="inline-flex items-center gap-1">
               <CheckCircle2 size={10} />
@@ -159,9 +211,33 @@ export const CodexDegradeCliBanner: React.FC<CodexDegradeCliBannerProps> = ({
           </MoteBadge>
         )}
       </div>
-      <span className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
-        --sandbox read-only · 账号独立代理 + Fail-Closed · Token 自动回采
-      </span>
+      <div className="flex shrink-0 items-center gap-2.5 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="hidden sm:inline">{readyHint}</span>
+        {compatible && cliStatus?.updateAvailable && cliStatus.latestVersion ? (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-upgrade-cli-btn`}
+            onClick={onInstallCli}
+            className="inline-flex cursor-pointer items-center gap-1 font-medium underline"
+            style={{ color: "var(--mote-accent)" }}
+          >
+            <ArrowUpCircle size={11} />
+            升级至 v{cliStatus.latestVersion}
+          </button>
+        ) : compatible && onCheckUpdate ? (
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            data-testid={`${testIdPrefix}-check-update-btn`}
+            onClick={onCheckUpdate}
+            className="inline-flex cursor-pointer items-center gap-1 hover:underline disabled:opacity-50"
+            style={{ color: "var(--mote-text-secondary)" }}
+          >
+            <RefreshCw size={10} className={checkingUpdate ? "animate-spin" : ""} />
+            {checkingUpdate ? "检查中..." : "检查 CLI 更新"}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 };

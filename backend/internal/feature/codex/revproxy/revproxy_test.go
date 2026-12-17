@@ -27,6 +27,7 @@ import (
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/revproxy/meter"
+	"mote/backend/internal/feature/codex/revproxy/policy"
 )
 
 type fakeHost struct {
@@ -519,7 +520,7 @@ func TestProxyURLPropagatedToConfigYAMLAndPerAccountAuthFiles(t *testing.T) {
 		t.Fatalf("expected requests.proxy-url in yaml, got:\n%s", string(rawYAML))
 	}
 
-	cfg := defaultConfig()
+	cfg := gateway.DefaultConfig()
 	cfg.WhitelistAccountIDs = []string{"acc-us", "acc-direct"}
 	refs, count, err := mgr.syncWhitelistAuthFiles(context.Background(), cfg)
 	if err != nil || count != 2 {
@@ -562,11 +563,11 @@ func TestUninstallEngineCleansManagedDirRestoresActiveAndKeepsCustomFile(t *test
 	defer mgr.store.log.Close()
 
 	// 1. 安装托管引擎并写入配置与活性标记
-	engDir := managedEngineDir(mgr.store.RootDir())
+	engDir := gateway.ManagedEngineDir(mgr.store.RootDir())
 	if err := os.MkdirAll(engDir, 0o700); err != nil {
 		t.Fatalf("mkdir engine dir failed: %v", err)
 	}
-	binPath := filepath.Join(engDir, managedBinaryName(runtime.GOOS))
+	binPath := filepath.Join(engDir, gateway.ManagedBinaryName(runtime.GOOS))
 	if err := os.WriteFile(binPath, []byte("managed-bin"), 0o755); err != nil {
 		t.Fatalf("write binary failed: %v", err)
 	}
@@ -748,9 +749,9 @@ func TestRevProxyBindOAuthValidationAndSnapshotProjection(t *testing.T) {
 	})
 	defer mgr.store.log.Close()
 	// 放一个占位二进制让引擎检测通过，再校验未绑定 OAuth 时启动被阻断
-	engDir := managedEngineDir(mgr.store.RootDir())
+	engDir := gateway.ManagedEngineDir(mgr.store.RootDir())
 	_ = os.MkdirAll(engDir, 0o700)
-	_ = os.WriteFile(filepath.Join(engDir, managedBinaryName(runtime.GOOS)), []byte("bin"), 0o755)
+	_ = os.WriteFile(filepath.Join(engDir, gateway.ManagedBinaryName(runtime.GOOS)), []byte("bin"), 0o755)
 	_, _ = mgr.UpdateWhitelist(context.Background(), []string{"acc-1"})
 
 	if _, err := mgr.SwitchAndStart(context.Background(), false); err == nil || !strings.Contains(err.Error(), "OAuth") {
@@ -783,7 +784,10 @@ func TestPoolTotalsOnlyHealthyAndCooling(t *testing.T) {
 		makeCodexAccount("c", "c@example.com", "oauth", "c", "c", 77, 88),
 		makeCodexAccount("d", "d@example.com", "oauth", "d", "d", 100, 100),
 	}
-	_, q := m.buildPoolAccountsAndQuota(accounts, map[string]bool{"a": true, "b": true, "c": true, "d": true}, nil, map[string]mgmtAuthRuntime{"a": {}, "b": {Unavailable: true, CooldownUntil: time.Now().Add(time.Hour).UnixMilli()}, "c": {Unavailable: true}}, time.Now().UnixMilli())
+	decs := map[string]policy.PoolDecision{
+		"a": {InPool: true}, "b": {InPool: true}, "c": {InPool: true}, "d": {InPool: true},
+	}
+	_, q := m.buildPoolAccountsAndQuota(accounts, decs, nil, map[string]mgmtAuthRuntime{"a": {}, "b": {Unavailable: true, CooldownUntil: time.Now().Add(time.Hour).UnixMilli()}, "c": {Unavailable: true}}, nil, time.Now().UnixMilli())
 	if q.HourlyTotalPct != 195 || q.HourlyAvailable != 100 || q.HourlySamples != 2 || q.WeeklyTotalPct != 140 || q.WeeklyAvailable != 50 || q.WeeklySamples != 2 || q.AbnormalCount != 1 || q.UnknownCount != 1 {
 		t.Fatal(q)
 	}
@@ -835,5 +839,91 @@ func TestToolClientLifecycle(t *testing.T) {
 	cfg.Independent = true
 	if !keepService(cfg) {
 		t.Fatal("independent service should stay running")
+	}
+}
+
+func TestObserverBlueGreenSwapAndPolicyEndToEnd(t *testing.T) {
+	var seenModel, seenTier string
+	up1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		seenModel, _ = body["model"].(string)
+		seenTier, _ = body["service_tier"].(string)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"r1","model":"gpt-5.3-codex","usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}`))
+	}))
+	defer up1.Close()
+	up2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"r2","model":"gpt-5.4-codex","usage":{"input_tokens":8,"output_tokens":4,"total_tokens":12}}`))
+	}))
+	defer up2.Close()
+
+	obs, err := meter.StartObserver(0, up1.URL, "sk-main", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer obs.Close(context.Background())
+
+	guard := policy.NewGuard()
+	opts := gateway.Defaults()
+	opts.ModelAliases = map[string]string{"claude-sonnet-*": "gpt-5.3-codex"}
+	opts.DefaultServiceTier = "priority"
+	guard.Configure(opts, []gateway.Client{{ID: "c1", Name: "ClaudeCode", Enabled: true, AllowedModels: []string{"gpt-5*"}}})
+	obs.SetPolicy(guard)
+	obs.Watch(map[string]string{"c1": "sk-c1"}, nil)
+
+	req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/v1/responses", obs.Port()), strings.NewReader(`{"model":"claude-sonnet-4","input":"hello"}`))
+	req.Header.Set("Authorization", "Bearer sk-c1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 through observer, err=%v resp=%v", err, resp)
+	}
+	_ = resp.Body.Close()
+	if seenModel != "gpt-5.3-codex" || seenTier != "priority" {
+		t.Fatalf("expected rewritten model & tier, got model=%q tier=%q", seenModel, seenTier)
+	}
+
+	// 蓝绿原子切换上游至 up2，外端口不断流。
+	if err := obs.SwapUpstream(up2.URL); err != nil {
+		t.Fatal(err)
+	}
+	req2, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/v1/responses", obs.Port()), strings.NewReader(`{"model":"gpt-5.4-codex","input":"hi"}`))
+	req2.Header.Set("Authorization", "Bearer sk-c1")
+	resp2, err := http.DefaultClient.Do(req2)
+	if err != nil || resp2.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 after blue-green swap, err=%v resp=%v", err, resp2)
+	}
+	raw2, _ := io.ReadAll(resp2.Body)
+	_ = resp2.Body.Close()
+	if !strings.Contains(string(raw2), "gpt-5.4-codex") {
+		t.Fatalf("expected response from up2, got %s", string(raw2))
+	}
+}
+
+func TestProbeAndDoctorRPCFlow(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+
+	host := &fakeHost{dataDir: t.TempDir()}
+	acc := makeCodexAccount("p1", "probe@example.com", "oauth", "tok-1", "ref-1", 88, 92)
+	mgr := NewManager(Deps{
+		Svc:              spi.RuntimeServices{Host: host, Store: newFakePlatformStore(acc)},
+		OpenCredentials:  openTestCreds,
+		ProbeEndpointURL: srv.URL,
+	})
+	defer mgr.store.log.Close()
+
+	_, _ = mgr.UpdateWhitelist(context.Background(), []string{"p1"})
+	results, err := mgr.ProbeAccounts(context.Background(), "p1")
+	if err != nil || len(results) != 1 || !results[0].OK {
+		t.Fatalf("expected probe ok, err=%v res=%+v", err, results)
+	}
+	doc := mgr.Doctor(context.Background())
+	if len(doc.Items) != 6 || doc.Score <= 0 {
+		t.Fatalf("unexpected doctor report: %+v", doc)
 	}
 }

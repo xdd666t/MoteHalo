@@ -79,12 +79,15 @@ export interface CodexSettings {
   readonly syncHermesOnSwitch?: boolean;
 }
 
-export type CodexWakeupEngine = "cli" | "api";
-
 export interface CodexCLIStatus {
   readonly available: boolean;
+  readonly compatible: boolean;
+  readonly compatReason?: string;
   readonly binaryPath?: string;
   readonly version?: string;
+  readonly latestVersion?: string;
+  readonly updateAvailable?: boolean;
+  readonly canUpgrade?: boolean;
   readonly source?: string;
   readonly message?: string;
   readonly installDir?: string;
@@ -96,13 +99,29 @@ export interface CodexCLIStatus {
   readonly installError?: string;
 }
 
+export interface CodexModelOption {
+  readonly id: string;
+  readonly displayName: string;
+  readonly description?: string;
+  readonly defaultEffort: string;
+  readonly supportedEfforts: readonly string[];
+  readonly isDefault?: boolean;
+  readonly hidden?: boolean;
+}
+
+export interface CodexModelCatalog {
+  readonly models: readonly CodexModelOption[];
+  readonly defaultModel: string;
+  readonly source: string;
+  readonly updatedAt?: number;
+}
+
 export interface CodexWakeupRecord {
   readonly accountId: string;
   readonly email: string;
   readonly workspaceName?: string;
-  readonly engine: CodexWakeupEngine;
+  readonly engine: string;
   readonly success: boolean;
-  readonly httpStatus?: number;
   readonly model: string;
   readonly reasoningEffort: string;
   readonly reply?: string;
@@ -116,7 +135,7 @@ export interface CodexWakeupBatchResult {
   readonly successCount: number;
   readonly failureCount: number;
   readonly cancelled?: boolean;
-  readonly engine: CodexWakeupEngine;
+  readonly engine: string;
   readonly model: string;
   readonly prompt: string;
   readonly durationMs: number;
@@ -160,6 +179,8 @@ export interface CodexDegradeItem {
   readonly workspaceName?: string;
   readonly planType?: string;
   readonly status: CodexDegradeItemStatus;
+  readonly stage?: string;
+  readonly streamChars?: number;
   readonly startedAt?: number;
   readonly finishedAt?: number;
   readonly roundIndex?: number;
@@ -168,6 +189,7 @@ export interface CodexDegradeItem {
   readonly hasHtml: boolean;
   readonly error?: string;
   readonly responseModel?: string;
+  readonly reroutedFrom?: string;
   readonly usage?: CodexDegradeTokenUsage;
   readonly quota?: CodexDegradeQuotaSnapshot;
 }

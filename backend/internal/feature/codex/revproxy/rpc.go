@@ -14,9 +14,11 @@ import (
 	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"mote/backend/internal/feature/codex/revproxy/meter"
+	"mote/backend/internal/feature/codex/revproxy/policy"
+	"mote/backend/internal/feature/codex/revproxy/probe"
 )
 
-// StatusSnapshot 聚合实时进程态、白名单号池、5h/7d 聚合配额、调用统计与模型明细。
+// StatusSnapshot 聚合实时进程态、号池策略与动态权重、5h/7d 聚合配额、调用统计与模型明细。
 func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 	nowMs := time.Now().UnixMilli()
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
@@ -45,23 +47,17 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 	obs := m.obs
 	eng := m.inspectEngineLocked(cfg)
 	mgmtCopy := m.runtimeHealthLocked(running)
+	probesCopy := maps.Clone(m.probeCache)
 	procLogs := make([]string, len(m.procLogs))
 	copy(procLogs, m.procLogs)
 	m.mu.Unlock()
 
-	whitelist := make(map[string]bool, len(cfg.WhitelistAccountIDs))
-	for _, id := range cfg.WhitelistAccountIDs {
-		whitelist[id] = true
-	}
-
-	poolAccounts, poolQuota := m.buildPoolAccountsAndQuota(accs, whitelist, accAggs, mgmtCopy, nowMs)
-	boundOAuth := m.buildBoundOAuthInfo(cfg.BoundOAuthAccountID, accs, whitelist)
+	decisions := policy.EvaluatePool(m.buildPoolCandidates(accs, nowMs), cfg.WhitelistAccountIDs, cfg.PoolPolicy, cfg.Options)
+	poolAccounts, poolQuota := m.buildPoolAccountsAndQuota(accs, decisions, accAggs, mgmtCopy, probesCopy, nowMs)
+	boundOAuth := m.buildBoundOAuthInfo(cfg.BoundOAuthAccountID, accs, decisions, nowMs)
 	uptime := int64(0)
 	if running && startedAt > 0 {
-		uptime = (nowMs - startedAt) / 1000
-		if uptime < 0 {
-			uptime = 0
-		}
+		uptime = max(0, (nowMs-startedAt)/1000)
 	}
 	plainKey := openWithHost(m.deps.Svc.Host, cfg.APIKeySealed)
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d/v1", cfg.Port)
@@ -74,8 +70,10 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 		BaseURL:     baseURL,
 		PID:         pid,
 		LastError:   lastErr,
+		Watchdog:    m.watchdog.Snapshot(),
 		Config: PublicConfig{
-			Clients: publicClients(cfg), Options: cfg.Options, Advanced: supportsAdvanced(eng), Independent: cfg.Independent,
+			Clients: m.publicClients(cfg), Options: cfg.Options, PoolPolicy: cfg.PoolPolicy,
+			Advanced: supportsAdvanced(eng), Independent: cfg.Independent,
 			Port:                cfg.Port,
 			RoutingStrategy:     cfg.RoutingStrategy,
 			WhitelistAccountIDs: cfg.WhitelistAccountIDs,
@@ -97,7 +95,6 @@ func (m *Manager) StatusSnapshot(ctx context.Context) StatusSnapshot {
 	}
 }
 
-// 停机时按本地账号状态展示；运行中须等引擎确认入池账号的状态。
 func (m *Manager) runtimeHealthLocked(running bool) map[string]mgmtAuthRuntime {
 	if !running {
 		return nil
@@ -107,9 +104,10 @@ func (m *Manager) runtimeHealthLocked(running bool) map[string]mgmtAuthRuntime {
 
 func (m *Manager) buildSinglePoolAccountItem(
 	acc spi.StoredAccount,
-	inPool bool,
+	dec policy.PoolDecision,
 	ag *accountAgg,
 	mgmt map[string]mgmtAuthRuntime,
+	probes map[string]probe.AccountProbeResult,
 	nowMs int64,
 ) PoolAccountItem {
 	pl := proto.DecodePayload(acc)
@@ -125,11 +123,15 @@ func (m *Manager) buildSinglePoolAccountItem(
 	hasH, hPct, hasW, wPct := proto.EffectiveQuota(q, nowMs)
 
 	health, detail, cooldownUntil := "healthy", "", int64(0)
-	if !eligible {
+	switch {
+	case !eligible:
 		health, detail = "abnormal", reason
-	} else if rt, ok := mgmt[acc.ID]; inPool && mgmt != nil && (!ok || rt.Unknown) {
+	case dec.HardProtected:
+		health, detail = "protected", "低于配额保护阈值，已暂停路由"
+	case dec.InPool && mgmt != nil && (!hasMgmt(mgmt, acc.ID) || mgmt[acc.ID].Unknown):
 		health, detail = "unknown", "等待引擎确认"
-	} else if ok && rt.Unavailable {
+	case hasMgmt(mgmt, acc.ID) && mgmt[acc.ID].Unavailable:
+		rt := mgmt[acc.ID]
 		health = "cooldown"
 		detail = spi.NonEmptyOr(rt.StatusDetail, "限流冷却中")
 		cooldownUntil = rt.CooldownUntil
@@ -139,43 +141,59 @@ func (m *Manager) buildSinglePoolAccountItem(
 		}
 	}
 
+	var lastProbe *probe.AccountProbeResult
+	if p, ok := probes[acc.ID]; ok {
+		cp := p
+		lastProbe = &cp
+	}
 	item := PoolAccountItem{
-		AccountID:        acc.ID,
-		Email:            spi.NonEmptyOr(acc.Identity, acc.DisplayName),
-		WorkspaceName:    pl.AccountName,
-		PlanType:         strings.ToUpper(strings.TrimSpace(pl.PlanType)),
-		GroupID:          acc.GroupID,
-		Whitelisted:      inPool,
-		Eligible:         eligible,
-		IneligibleReason: reason,
-		Health:           health,
-		CooldownUntil:    cooldownUntil,
-		StatusDetail:     detail,
-		HasHourly:        hasH,
-		HourlyPct:        hPct,
-		HourlyResetAt:    q.HourlyResetAt,
-		HasWeekly:        hasW,
-		WeeklyPct:        wPct,
-		WeeklyResetAt:    q.WeeklyResetAt,
+		AccountID:         acc.ID,
+		Email:             spi.NonEmptyOr(acc.Identity, acc.DisplayName),
+		WorkspaceName:     pl.AccountName,
+		PlanType:          strings.ToUpper(strings.TrimSpace(pl.PlanType)),
+		GroupID:           acc.GroupID,
+		Whitelisted:       dec.InPool,
+		AutoIncluded:      dec.AutoIncluded,
+		Eligible:          eligible,
+		IneligibleReason:  reason,
+		Health:            health,
+		CooldownUntil:     cooldownUntil,
+		StatusDetail:      detail,
+		EffectiveWeight:   dec.EffectiveWeight,
+		EffectivePriority: dec.EffectivePriority,
+		LowQuota:          dec.LowQuota,
+		HardProtected:     dec.HardProtected,
+		LastProbe:         lastProbe,
+		HasHourly:         hasH,
+		HourlyPct:         hPct,
+		HourlyResetAt:     q.HourlyResetAt,
+		HasWeekly:         hasW,
+		WeeklyPct:         wPct,
+		WeeklyResetAt:     q.WeeklyResetAt,
 	}
 	if ag != nil {
-		item.Requests = ag.requests
-		item.Errors = ag.errors
-		item.TotalTokens = ag.totalTokens
-		item.InputTokens = ag.inputTokens
-		item.OutputTokens = ag.outputTokens
-		item.CachedTokens = ag.cachedTokens
-		item.EstimatedCostUSD = ag.costUSD
-		item.LastRequestAt = ag.lastRequestAt
+		item.Requests, item.Errors = ag.requests, ag.errors
+		item.TotalTokens, item.InputTokens = ag.totalTokens, ag.inputTokens
+		item.OutputTokens, item.CachedTokens = ag.outputTokens, ag.cachedTokens
+		item.EstimatedCostUSD, item.LastRequestAt = ag.costUSD, ag.lastRequestAt
 	}
 	return item
 }
 
+func hasMgmt(mgmt map[string]mgmtAuthRuntime, id string) bool {
+	if mgmt == nil {
+		return false
+	}
+	_, ok := mgmt[id]
+	return ok
+}
+
 func (m *Manager) buildPoolAccountsAndQuota(
 	accs []spi.StoredAccount,
-	whitelist map[string]bool,
+	decisions map[string]policy.PoolDecision,
 	accAggs map[string]*accountAgg,
 	mgmt map[string]mgmtAuthRuntime,
+	probes map[string]probe.AccountProbeResult,
 	nowMs int64,
 ) ([]PoolAccountItem, PoolQuotaSummary) {
 	items := make([]PoolAccountItem, 0, len(accs))
@@ -183,14 +201,14 @@ func (m *Manager) buildPoolAccountsAndQuota(
 	var sumH, cntH, sumW, cntW int
 
 	for _, acc := range accs {
-		inPool := whitelist[acc.ID]
-		item := m.buildSinglePoolAccountItem(acc, inPool, accAggs[acc.ID], mgmt, nowMs)
+		dec := decisions[acc.ID]
+		item := m.buildSinglePoolAccountItem(acc, dec, accAggs[acc.ID], mgmt, probes, nowMs)
 		items = append(items, item)
-		if !inPool {
+		if !dec.InPool {
 			continue
 		}
 		pq.TotalCount++
-		countable := item.Health == "healthy" || item.Health == "cooldown"
+		countable := item.Health == "healthy" || item.Health == "cooldown" || item.Health == "protected"
 		if countable && item.HasHourly {
 			sumH += item.HourlyPct
 			cntH++
@@ -210,6 +228,8 @@ func (m *Manager) buildPoolAccountsAndQuota(
 			}
 		case "cooldown":
 			pq.CooldownCount++
+		case "protected":
+			pq.ProtectedCount++
 		case "unknown":
 			pq.UnknownCount++
 		default:
@@ -227,12 +247,10 @@ func (m *Manager) buildPoolAccountsAndQuota(
 		return items[i].HourlyPct > items[j].HourlyPct
 	})
 	if cntH > 0 {
-		pq.HourlySamples = cntH
-		pq.HasHourly, pq.HourlyTotalPct = true, sumH
+		pq.HourlySamples, pq.HasHourly, pq.HourlyTotalPct = cntH, true, sumH
 	}
 	if cntW > 0 {
-		pq.WeeklySamples = cntW
-		pq.HasWeekly, pq.WeeklyTotalPct = true, sumW
+		pq.WeeklySamples, pq.HasWeekly, pq.WeeklyTotalPct = cntW, true, sumW
 	}
 	return items, pq
 }
@@ -243,16 +261,13 @@ func (m *Manager) ProjectActivePoolSummary(accs []spi.StoredAccount, nowMs int64
 	if !cfg.ActiveMode {
 		return spi.AccountProjection{}, false
 	}
-	whitelist := make(map[string]bool, len(cfg.WhitelistAccountIDs))
-	for _, id := range cfg.WhitelistAccountIDs {
-		whitelist[id] = true
-	}
 	m.mu.Lock()
 	running := m.obs != nil && m.proc != nil && m.proc.IsRunning()
 	mgmtCopy := m.runtimeHealthLocked(running)
 	m.mu.Unlock()
 
-	_, pq := m.buildPoolAccountsAndQuota(accs, whitelist, nil, mgmtCopy, nowMs)
+	decisions := policy.EvaluatePool(m.buildPoolCandidates(accs, nowMs), cfg.WhitelistAccountIDs, cfg.PoolPolicy, cfg.Options)
+	_, pq := m.buildPoolAccountsAndQuota(accs, decisions, nil, mgmtCopy, nil, nowMs)
 	title := fmt.Sprintf("反代池 · %d/%d号", pq.HealthyCount, pq.TotalCount)
 	health := "healthy"
 	if !running || pq.HealthyCount == 0 {
@@ -260,8 +275,7 @@ func (m *Manager) ProjectActivePoolSummary(accs []spi.StoredAccount, nowMs int64
 	}
 	chips := make([]spi.QuotaChip, 0, 2)
 	var remPct *int
-	primary := "--"
-	secondary := ""
+	primary, secondary := "--", ""
 	if pq.HasHourly {
 		v := pq.HourlyTotalPct / max(1, pq.HourlySamples)
 		remPct = &v
@@ -287,11 +301,12 @@ func (m *Manager) ProjectActivePoolSummary(accs []spi.StoredAccount, nowMs int64
 	}, true
 }
 
-func (m *Manager) buildBoundOAuthInfo(boundID string, accs []spi.StoredAccount, whitelist map[string]bool) *BoundOAuthInfo {
+func (m *Manager) buildBoundOAuthInfo(boundID string, accs []spi.StoredAccount, decisions map[string]policy.PoolDecision, nowMs int64) *BoundOAuthInfo {
 	id := strings.TrimSpace(boundID)
 	if id == "" {
 		return nil
 	}
+	suggested := m.suggestReplacementOAuth(accs, id)
 	for _, acc := range accs {
 		if acc.ID != id {
 			continue
@@ -305,75 +320,51 @@ func (m *Manager) buildBoundOAuthInfo(boundID string, accs []spi.StoredAccount, 
 		status, detail := "healthy", ""
 		if !eligible {
 			status, detail = "warning", reason
+		} else if exp, expDetail := policy.EvaluateBoundOAuthExpiry(creds.AccessToken, time.UnixMilli(nowMs)); exp {
+			status, detail = "expiring", expDetail
 		}
 		return &BoundOAuthInfo{
-			AccountID:     acc.ID,
-			Email:         spi.NonEmptyOr(acc.Identity, acc.DisplayName),
-			WorkspaceName: pl.AccountName,
-			PlanType:      strings.ToUpper(strings.TrimSpace(pl.PlanType)),
-			Status:        status,
-			StatusDetail:  detail,
-			InPool:        whitelist[acc.ID],
+			AccountID:          acc.ID,
+			Email:              spi.NonEmptyOr(acc.Identity, acc.DisplayName),
+			WorkspaceName:      pl.AccountName,
+			PlanType:           strings.ToUpper(strings.TrimSpace(pl.PlanType)),
+			Status:             status,
+			StatusDetail:       detail,
+			InPool:             decisions[acc.ID].InPool,
+			SuggestedAccountID: suggested,
 		}
 	}
 	return &BoundOAuthInfo{
-		AccountID:    id,
-		Email:        "已删除账号",
-		Status:       "missing",
-		StatusDetail: "原绑定 OAuth 账号已不存在，请重新选择",
+		AccountID:          id,
+		Email:              "已删除账号",
+		Status:             "missing",
+		StatusDetail:       "原绑定 OAuth 账号已不存在，请重新选择",
+		SuggestedAccountID: suggested,
 	}
 }
 
-func RPCSchemas() []contract.RPCSchemaEntry {
-	const logTS = "{ id: string; timestampMs: number; method: string; path: string; model: string; accountId?: string; accountLabel?: string; statusCode: number; outcome: string; latencyMs: number; inputTokens: number; outputTokens: number; cachedTokens: number; totalTokens: number; estimatedCostUsd: number; stream: boolean; errorMessage?: string; clientId?: string; requestModel?: string; responseModel?: string; reasoning?: string; tier?: string; reasoningTokens?: number; ttftMs?: number; savedUsd?: number }"
-
-	const optsTS = "{ affinity: boolean; minutes: number; inherit: boolean; retries: number; wait: number; sse: number; keepAlive: number; tls: number; weights: Record<string, number>; priorities: Record<string, number> }"
-	const totals = "{ n: number; errors: number; canceled: number; tokens: number; input: number; cached: number; output: number; latency: number; cost: number; saved: number; last: number; p50: number; p95: number; totalP50: number; totalP95: number }"
-	const keyed = "Record<string, " + totals + ">"
-	const pubCfgTS = "{ independent: boolean; advanced: boolean; clients: Array<{ id: string; name: string; enabled: boolean }>; options: " + optsTS + "; port: number; routingStrategy: string; whitelistAccountIds: string[]; boundOAuthAccountId?: string; autoRestartCodex: boolean; syncWsl: boolean; customBinaryPath?: string; apiKeyMasked: string; baseUrl: string }"
-	const boundOAuthTS = "{ accountId: string; email: string; workspaceName?: string; planType?: string; status: string; statusDetail?: string; inPool: boolean }"
-	const engTS = "{ installed: boolean; binaryPath?: string; source: string; version?: string; latestVersion?: string; updateAvailable: boolean; downloading: boolean; downloadPercent: number; downloadStage?: string; downloadError?: string; assetName?: string; checkedAt?: number }"
-	const pqTS = "{ totalCount: number; healthyCount: number; cooldownCount: number; abnormalCount: number; unknownCount: number; hourlySamples: number; weeklySamples: number; hourlyAvailable: number; weeklyAvailable: number; hasHourly: boolean; hourlyTotalPct: number; hasWeekly: boolean; weeklyTotalPct: number }"
-	const statsTS = "{ totalRequests: number; successRequests: number; errorRequests: number; canceledRequests: number; successRatePct: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; cacheHitRatePct: number; estimatedCostUsd: number; avgLatencyMs: number; todayRequests: number; todayTokens: number; todayCostUsd: number }"
-	const accTS = "{ accountId: string; email: string; workspaceName?: string; planType?: string; groupId?: string; whitelisted: boolean; eligible: boolean; ineligibleReason?: string; health: string; cooldownUntil?: number; statusDetail?: string; hasHourly: boolean; hourlyPct: number; hourlyResetAt?: number; hasWeekly: boolean; weeklyPct: number; weeklyResetAt?: number; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; lastRequestAt?: number }"
-	const modTS = "{ model: string; requests: number; errors: number; totalTokens: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimatedCostUsd: number; avgLatencyMs: number }"
-	const snapTS = "{ active: Array<" + logTS + ">; meterError?: string; running: boolean; activeMode: boolean; startedAtMs?: number; uptimeSec: number; listenAddr: string; baseUrl: string; pid?: number; lastError?: string; config: " + pubCfgTS + "; boundOAuth?: " + boundOAuthTS + "; engine: " + engTS + "; poolQuota: " + pqTS + "; stats: " + statsTS + "; poolAccounts: Array<" + accTS + ">; modelStats: Array<" + modTS + ">; recentProcessLogs: string[]; updatedAtMs: number }"
-	return []contract.RPCSchemaEntry{
-		{Method: "codex.revproxyStartService", ReqTS: "Record<string, never>", RespTS: snapTS},
-		{Method: "codex.revproxyCheck", ReqTS: "{ model?: string }", RespTS: "{ models: string[]; latency: number }"},
-		{Method: "codex.revproxyClient", ReqTS: "{ action: string; id?: string; name?: string; enabled?: boolean }", RespTS: snapTS},
-		{Method: "codex.revproxyReport", ReqTS: "{ from: number; to?: number; accountId?: string; clientId?: string; model?: string }", RespTS: "{ total: " + totals + "; today: " + totals + "; series: " + keyed + "; clients: " + keyed + "; accounts: " + keyed + "; models: " + keyed + "; outcomes: " + keyed + "; since: number; bytes: number; step: number }"},
-		{Method: "codex.revproxyStatus", ReqTS: "Record<string, never>", RespTS: snapTS},
-		{Method: "codex.revproxyLogs", ReqTS: "{ outcome?: string; model?: string; accountId?: string; search?: string; before?: number; beforeId?: string; clientId?: string; from?: number; to?: number; minLatency?: number; missOnly?: boolean; limit?: number }", RespTS: "{ items: Array<" + logTS + ">; total: number; hasMore: boolean }"},
-		{Method: "codex.revproxyClearLogs", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean }"},
-		{Method: "codex.revproxyUpdateConfig", ReqTS: "{ options?: " + optsTS + "; force?: boolean; port?: number; routingStrategy?: string; boundOAuthAccountId?: string; autoRestartCodex?: boolean; syncWsl?: boolean; customBinaryPath?: string; regenerateApiKey?: boolean }", RespTS: snapTS},
-		{Method: "codex.revproxyBindOAuth", ReqTS: "{ accountId: string; taskId?: string }", RespTS: snapTS},
-		{Method: "codex.revproxyUpdateWhitelist", ReqTS: "{ accountIds: string[] }", RespTS: snapTS},
-		{Method: "codex.revproxySwitchAndStart", ReqTS: "{ launchCodex?: boolean; taskId?: string }", RespTS: snapTS},
-		{Method: "codex.revproxyStop", ReqTS: "{ all?: boolean; restoreCodex?: boolean; taskId?: string }", RespTS: snapTS},
-		{Method: "codex.revproxyOpenCodex", ReqTS: "Record<string, never>", RespTS: "{ ok: boolean }"},
-		{Method: "codex.revproxyCheckEngine", ReqTS: "Record<string, never>", RespTS: engTS},
-		{Method: "codex.revproxyDownloadEngine", ReqTS: "Record<string, never>", RespTS: engTS},
-		{Method: "codex.revproxyUninstallEngine", ReqTS: "Record<string, never>", RespTS: engTS},
-		{Method: "codex.revproxyRevealKey", ReqTS: "{ id?: string }", RespTS: "{ apiKey: string; baseUrl: string }"},
+func (m *Manager) suggestReplacementOAuth(accs []spi.StoredAccount, excludeID string) string {
+	for _, acc := range accs {
+		if acc.ID == excludeID {
+			continue
+		}
+		pl := proto.DecodePayload(acc)
+		creds := proto.Credentials{}
+		if m.deps.OpenCredentials != nil {
+			creds = m.deps.OpenCredentials(acc)
+		}
+		if ok, _ := isEligibleForProxy(acc, pl, creds); ok {
+			if exp, _ := policy.EvaluateBoundOAuthExpiry(creds.AccessToken, time.Now()); !exp {
+				return acc.ID
+			}
+		}
 	}
+	return ""
 }
 
-func MergeTraceDefaults(dst map[string]string) map[string]string {
-	dst["codex.revproxy_pool_search"] = ""
-	dst["codex.revproxy_pool_filter"] = "all"
-	dst["codex.revproxy_pool_group"] = ""
-	dst["codex.revproxy_filters"] = "{}"
-	dst["codex.revproxy_range"] = "1h"
-	dst["codex.revproxy_metric"] = "n"
-	dst["codex.revproxy_access_tab"] = "clients"
-	dst["codex.revproxy_advanced"] = "false"
-	dst["codex.revproxy_columns"] = "default"
-	dst[TraceModalTabKey] = "overview"
-	dst[TraceRiskNoticeReadKey] = "false"
-	dst[TraceCardHiddenKey] = "false"
-	return dst
-}
+func RPCSchemas() []contract.RPCSchemaEntry { return gateway.RPCSchemas() }
+
+func MergeTraceDefaults(dst map[string]string) map[string]string { return gateway.MergeTraceDefaults(dst) }
 
 func (m *Manager) RegisterRPC(reg contract.RPCRegistrar) {
 	contract.HandleNoParams(reg, "codex.revproxyStartService", m.startService)
@@ -384,6 +375,20 @@ func (m *Manager) RegisterRPC(reg contract.RPCRegistrar) {
 		}
 		return gateway.Check(ctx, m.store.GetConfig(m.deps.Svc.Host).Port, m.PlainAPIKey(), p.Model)
 	})
+	contract.Handle(reg, "codex.revproxyProbeAccount", func(ctx context.Context, in struct {
+		AccountID string `json:"accountId"`
+	}) (struct {
+		Results []probe.AccountProbeResult `json:"results"`
+	}, error) {
+		res, err := m.ProbeAccounts(ctx, strings.TrimSpace(in.AccountID))
+		return struct {
+			Results []probe.AccountProbeResult `json:"results"`
+		}{Results: res}, err
+	})
+	contract.HandleNoParams(reg, "codex.revproxyDoctor", func(ctx context.Context) (probe.DoctorReport, error) {
+		return m.Doctor(ctx), nil
+	})
+	contract.HandleNoParams(reg, "codex.revproxyReload", m.BlueGreenReload)
 	m.registerCoreRPC(reg)
 	m.registerEngineAndLogRPC(reg)
 }
@@ -454,6 +459,7 @@ func (m *Manager) registerEngineAndLogRPC(reg contract.RPCRegistrar) {
 		if err := m.store.log.Clear(); err != nil {
 			return nil, err
 		}
+		m.guard.ResetSpend()
 		m.usageChanged()
 		return map[string]any{"ok": true}, nil
 	})

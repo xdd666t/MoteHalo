@@ -19,6 +19,7 @@ export interface CodexRevProxySettingsTabProps {
   readonly busyAction: string | null;
   readonly onUpdateConfig: (patch: RevProxyConfigPatch) => Promise<void>;
   readonly onOpenOAuthBind: () => void;
+  readonly onQuickRebindOAuth?: (accountId: string) => Promise<unknown>;
   readonly onCheckEngine: () => Promise<unknown>;
   readonly onDownloadEngine: () => Promise<unknown>;
   readonly onUninstallEngine: () => Promise<unknown>;
@@ -106,6 +107,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   busyAction,
   onUpdateConfig,
   onOpenOAuthBind,
+  onQuickRebindOAuth,
   onCheckEngine,
   onDownloadEngine,
   onUninstallEngine,
@@ -157,7 +159,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             className="inline-flex items-center gap-1.5 text-xs font-semibold"
             style={{ color: "var(--mote-text-primary)" }}
           >
-            <Server size={13} style={{ color: "#10A37F" }} />
+            <Server size={13} className="text-accent-ink" />
             本机回环网关配置
           </span>
           <MoteBadge tone="success">仅 127.0.0.1</MoteBadge>
@@ -191,7 +193,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
                 ? "unbound"
                 : snapshot.boundOAuth.status === "missing"
                   ? "missing"
-                  : snapshot.boundOAuth.status === "warning"
+                  : snapshot.boundOAuth.status === "warning" || snapshot.boundOAuth.status === "expiring"
                     ? "warning"
                     : "healthy"
             }
@@ -203,6 +205,22 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             buttonTestId="codex-revproxy-settings-oauth-bind-btn"
             onBindClick={onOpenOAuthBind}
           />
+          {snapshot.boundOAuth &&
+            snapshot.boundOAuth.status !== "healthy" &&
+            snapshot.boundOAuth.suggestedAccountId &&
+            onQuickRebindOAuth && (
+              <div className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}>
+                <span className="truncate">{snapshot.boundOAuth.statusDetail || "当前绑定 OAuth 存在风险"}</span>
+                <MoteButton
+                  size="sm"
+                  variant="secondary"
+                  disabled={busyAction !== null}
+                  onClick={() => void onQuickRebindOAuth(snapshot.boundOAuth!.suggestedAccountId!)}
+                >
+                  一键切绑健康号
+                </MoteButton>
+              </div>
+            )}
         </div>
 
         <div

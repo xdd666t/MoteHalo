@@ -5,247 +5,275 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/proxy"
 	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
 const codexDegradeDeliveryInstructions = "Follow the output format requested by the user. For HTML or SVG creation tasks, return a complete standalone HTML document without Markdown fences or external dependencies. For other tasks, answer directly in the requested format; do not wrap plain text or JSON in HTML. Do not use external tools or search."
 
-func defaultDegradeCLIRunner(ctx context.Context, binary string, args []string, workDir string, stdin []byte, extraEnv, removeEnv []string) (process.CaptureResult, error) {
-	execBin, execArgs := binary, args
-	if runtime.GOOS == "windows" {
-		low := strings.ToLower(binary)
-		if strings.HasSuffix(low, ".cmd") || strings.HasSuffix(low, ".bat") {
-			comspec := spi.NonEmptyOr(strings.TrimSpace(os.Getenv("COMSPEC")), "cmd.exe")
-			execBin = comspec
-			execArgs = append([]string{"/d", "/c", binary}, args...)
+type degradeExecOutcome struct {
+	artifact      DegradeArtifact
+	usage         *DegradeTokenUsage
+	quota         *DegradeQuotaSnapshot
+	responseModel string
+	reroutedFrom  string
+	errMsg        string
+	cancelled     bool
+}
+
+func (e *Engine) runAccountSessionDegrade(
+	jobCtx context.Context,
+	job *degradeActiveJob,
+	itemIdx int,
+	acc spi.StoredAccount,
+	snap DegradeBatch,
+	beforeQuota *proto.Quota,
+) degradeExecOutcome {
+	itemCtx, cancelItem := context.WithTimeout(jobCtx, codexDegradeTotalTimeout)
+	defer cancelItem()
+
+	opened, err := e.deps.AppServer.OpenAccountSession(itemCtx, acc, appserver.AccountSessionOptions{})
+	if err != nil {
+		if jobCtx.Err() != nil {
+			return degradeExecOutcome{cancelled: true}
 		}
+		return degradeExecOutcome{errMsg: e.formatDegradeError(jobCtx, acc, proto.DecodePayload(acc), proto.Credentials{}, "", err)}
 	}
-	return process.RunCaptured(ctx, process.CaptureOptions{
-		Name: "codex-degrade-cli", Executable: execBin, Args: execArgs, WorkDir: workDir,
-		ExtraEnv: extraEnv, RemoveEnvKeys: removeEnv, Stdin: stdin,
-		MaxOutputBytes: MaxDegradeArtifactBytes, IdleTimeout: codexDegradeCLIIdleTimeout,
+	reconcileCtx, cancelReconcile := e.reconcileContext(jobCtx)
+	defer func() {
+		opened.Close(reconcileCtx)
+		cancelReconcile()
+	}()
+
+	var out degradeExecOutcome
+	var latestRL *appserver.RateLimitsResult
+	if snap.BenchmarkID == "modeltrace" {
+		out, latestRL = e.runModelTraceInSession(itemCtx, jobCtx, job, itemIdx, opened, snap)
+	} else {
+		out, latestRL = e.runSinglePromptInSession(itemCtx, jobCtx, job, itemIdx, opened, snap)
+	}
+	if out.cancelled || out.errMsg != "" {
+		return out
+	}
+	out.quota = e.resolvePostRunQuota(itemCtx, opened, beforeQuota, latestRL, snap.RefreshAfter)
+	return out
+}
+
+func (e *Engine) runSinglePromptInSession(
+	itemCtx, jobCtx context.Context,
+	job *degradeActiveJob,
+	itemIdx int,
+	opened *appserver.OpenedAccountSession,
+	snap DegradeBatch,
+) (degradeExecOutcome, *appserver.RateLimitsResult) {
+	progressFn := makeThrottledProgressEmitter(job, itemIdx)
+	res, err := opened.Session.RunTurn(itemCtx, appserver.TurnRequest{
+		Prompt:                snap.Prompt,
+		Model:                 snap.Model,
+		Effort:                snap.Effort,
+		DeveloperInstructions: codexDegradeDeliveryInstructions,
+		WorkspaceDir:          opened.WorkspaceDir,
+		IdleTimeout:           appserver.DefaultTurnIdleTimeout,
+		OnProgress:            progressFn,
 	})
-}
-
-func (e *Engine) getCLIRunner() DegradeCLIRunnerFunc {
-	if e.DegradeCLIRunner != nil {
-		return e.DegradeCLIRunner
+	usage := convertTokenUsage(res.Usage)
+	if jobCtx.Err() != nil {
+		return degradeExecOutcome{usage: usage, responseModel: res.ResponseModel, reroutedFrom: res.ReroutedFrom, cancelled: true}, res.RateLimits
 	}
-	return defaultDegradeCLIRunner
-}
-
-func (e *Engine) probeCLICapabilities(ctx context.Context, binary string) DegradeCLICapabilities {
-	if e.DegradeCLICapsOverride != nil {
-		return *e.DegradeCLICapsOverride
-	}
-	if e.DegradeCLIRunner != nil {
-		return DegradeCLICapabilities{Ephemeral: true, IgnoreUserConfig: true, IgnoreRules: true, JSON: true}
-	}
-	e.capsMu.Lock()
-	if cached, ok := e.capsCache[binary]; ok {
-		e.capsMu.Unlock()
-		return cached
-	}
-	e.capsMu.Unlock()
-
-	helpCtx, cancel := context.WithTimeout(ctx, proto.CLIVersionTimeout)
-	defer cancel()
-	res, err := defaultDegradeCLIRunner(helpCtx, binary, []string{"exec", "--help"}, "", nil, []string{"NO_COLOR=1"}, nil)
-	caps := DegradeCLICapabilities{}
-	if err == nil && res.ExitCode == 0 {
-		txt := string(res.Stdout) + "\n" + string(res.Stderr)
-		caps.Ephemeral = strings.Contains(txt, "--ephemeral")
-		caps.IgnoreUserConfig = strings.Contains(txt, "--ignore-user-config")
-		caps.IgnoreRules = strings.Contains(txt, "--ignore-rules")
-		caps.JSON = strings.Contains(txt, "--json")
-	}
-	e.capsMu.Lock()
-	if e.capsCache == nil {
-		e.capsCache = make(map[string]DegradeCLICapabilities)
-	}
-	e.capsCache[binary] = caps
-	e.capsMu.Unlock()
-	return caps
-}
-
-func (e *Engine) managedHomeDir(accountID string) (string, bool, error) {
-	safeID := proto.SafeAccountDirKey(accountID)
-	if e.deps.Svc.Host != nil && strings.TrimSpace(e.deps.Svc.Host.Paths().DataDir) != "" {
-		dir := filepath.Join(e.deps.Svc.Host.Paths().DataDir, "codex_degrade_homes", safeID)
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return "", false, fmt.Errorf("创建隔离检测目录失败: %w", err)
-		}
-		return dir, false, nil
-	}
-	tmp, err := os.MkdirTemp("", "mote-codex-degrade-"+safeID+"-*")
 	if err != nil {
-		return "", false, fmt.Errorf("创建临时检测目录失败: %w", err)
+		errMsg := e.formatDegradeError(itemCtx, opened.Account, opened.Payload, opened.Creds, opened.CLI.BinaryPath, err)
+		return degradeExecOutcome{usage: usage, responseModel: res.ResponseModel, reroutedFrom: res.ReroutedFrom, errMsg: errMsg}, res.RateLimits
 	}
-	return tmp, true, nil
+	return degradeExecOutcome{
+		artifact:      DegradeArtifact{RawReply: res.Reply, HTML: ExtractDegradeHTML(res.Reply)},
+		usage:         usage,
+		responseModel: res.ResponseModel,
+		reroutedFrom:  res.ReroutedFrom,
+	}, res.RateLimits
 }
 
-type degradeCLISingleRun struct {
-	Reply         string
-	ResponseModel string
-	Usage         *DegradeTokenUsage
-	DeviceLimited bool
-	Error         string
+func (e *Engine) runModelTraceInSession(
+	itemCtx, jobCtx context.Context,
+	job *degradeActiveJob,
+	itemIdx int,
+	opened *appserver.OpenedAccountSession,
+	snap DegradeBatch,
+) (degradeExecOutcome, *appserver.RateLimitsResult) {
+	challenges := BuildModelTraceChallenges()
+	artifact := DegradeArtifact{
+		SubReplies:        make([]string, len(challenges)),
+		SubExpectedCounts: make([]int, len(challenges)),
+	}
+	var combined strings.Builder
+	var totalUsage *DegradeTokenUsage
+	var responseModel, reroutedFrom string
+	var latestRL *appserver.RateLimitsResult
+
+	for rIdx, ch := range challenges {
+		if jobCtx.Err() != nil {
+			return degradeExecOutcome{artifact: artifact, usage: totalUsage, responseModel: responseModel, reroutedFrom: reroutedFrom, cancelled: true}, latestRL
+		}
+		if rIdx > 0 && !e.DegradeSkipJitter && e.deps.Svc.Host != nil && !e.deps.Svc.Host.SleepWithJitter(jobCtx, 500, 1200) {
+			return degradeExecOutcome{artifact: artifact, usage: totalUsage, responseModel: responseModel, reroutedFrom: reroutedFrom, cancelled: true}, latestRL
+		}
+		upd := job.update(func(b *DegradeBatch) {
+			b.Items[itemIdx].RoundIndex = rIdx + 1
+			b.Items[itemIdx].TotalRounds = len(challenges)
+			b.Items[itemIdx].Stage = "thinking"
+		})
+		_ = e.getStore().SaveBatch(&upd)
+
+		roundCtx, cancelRound := context.WithTimeout(itemCtx, codexDegradeModelTraceRoundTimeout)
+		res, err := opened.Session.RunTurn(roundCtx, appserver.TurnRequest{
+			Prompt:                ch.PromptText,
+			Model:                 snap.Model,
+			Effort:                snap.Effort,
+			DeveloperInstructions: codexDegradeDeliveryInstructions,
+			WorkspaceDir:          opened.WorkspaceDir,
+			IdleTimeout:           appserver.DefaultTurnIdleTimeout,
+			OnProgress:            makeThrottledProgressEmitter(job, itemIdx),
+		})
+		cancelRound()
+
+		totalUsage = mergeTokenUsage(totalUsage, convertTokenUsage(res.Usage))
+		if res.ResponseModel != "" {
+			responseModel = res.ResponseModel
+		}
+		if res.ReroutedFrom != "" {
+			reroutedFrom = res.ReroutedFrom
+		}
+		if res.RateLimits != nil {
+			latestRL = res.RateLimits
+		}
+		if jobCtx.Err() != nil {
+			return degradeExecOutcome{artifact: artifact, usage: totalUsage, responseModel: responseModel, reroutedFrom: reroutedFrom, cancelled: true}, latestRL
+		}
+		if err != nil {
+			detail := e.formatDegradeError(itemCtx, opened.Account, opened.Payload, opened.Creds, opened.CLI.BinaryPath, err)
+			return degradeExecOutcome{
+				artifact: artifact, usage: totalUsage, responseModel: responseModel, reroutedFrom: reroutedFrom,
+				errMsg: fmt.Sprintf("第 %d/%d 轮失败：%s", rIdx+1, len(challenges), detail),
+			}, latestRL
+		}
+		artifact.SubReplies[rIdx], artifact.SubExpectedCounts[rIdx] = res.Reply, ch.ExpectedCount
+		if combined.Len() > 0 {
+			combined.WriteString("\n\n---\n\n")
+		}
+		combined.WriteString(fmt.Sprintf("[Round %d/%d · expect %d]\n%s", rIdx+1, len(challenges), ch.ExpectedCount, res.Reply))
+	}
+	artifact.RawReply = combined.String()
+	return degradeExecOutcome{artifact: artifact, usage: totalUsage, responseModel: responseModel, reroutedFrom: reroutedFrom}, latestRL
 }
 
-func (e *Engine) runDegradeCLISinglePrompt(ctx context.Context, cli proto.CodexCLIStatus, caps DegradeCLICapabilities, acc spi.StoredAccount, model, effort, prompt string) degradeCLISingleRun {
-	if e.deps.Svc.Host != nil {
-		lk := e.deps.Svc.Host.LockForAccount(proto.PlatformID, acc.ID)
-		lk.Lock()
-		defer lk.Unlock()
+func makeThrottledProgressEmitter(job *degradeActiveJob, itemIdx int) func(appserver.TurnProgress) {
+	var mu sync.Mutex
+	var lastEmit time.Time
+	var lastStage string
+	return func(p appserver.TurnProgress) {
+		mu.Lock()
+		now := time.Now()
+		if p.Stage == lastStage && now.Sub(lastEmit) < 250*time.Millisecond {
+			mu.Unlock()
+			return
+		}
+		lastEmit = now
+		lastStage = p.Stage
+		mu.Unlock()
+
+		job.update(func(b *DegradeBatch) {
+			it := &b.Items[itemIdx]
+			if it.Status != DegradeItemRunning {
+				return
+			}
+			it.Stage = p.Stage
+			if p.AccumulatedChars > 0 {
+				it.StreamChars = p.AccumulatedChars
+			}
+			if p.Preview != "" {
+				it.ReplyPreview = p.Preview
+			}
+		})
 	}
-	if e.deps.SyncFromLocal != nil {
-		if synced, changed := e.deps.SyncFromLocal(ctx, acc); changed {
-			acc = synced
+}
+
+func (e *Engine) resolvePostRunQuota(
+	ctx context.Context,
+	opened *appserver.OpenedAccountSession,
+	beforeQuota *proto.Quota,
+	streamedRL *appserver.RateLimitsResult,
+	refreshAfter bool,
+) *DegradeQuotaSnapshot {
+	if !refreshAfter && streamedRL == nil {
+		return buildDegradeQuotaSnapshot(beforeQuota, nil)
+	}
+	rl := streamedRL
+	if refreshAfter {
+		readCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		fresh, err := opened.Session.ReadRateLimits(readCtx)
+		cancel()
+		if err == nil && (fresh.Primary != nil || fresh.Secondary != nil) {
+			rl = &fresh
 		}
 	}
-	pl, creds, preErr := e.validateDegradeAccount(acc)
-	if preErr != "" {
-		return degradeCLISingleRun{Error: preErr}
+	if rl == nil {
+		return buildDegradeQuotaSnapshot(beforeQuota, nil)
 	}
-	managedHome, workspaceDir, lastMsgPath, cleanupHome, prepErr := e.prepareDegradeSandbox(acc.ID, pl, creds)
-	if prepErr != "" {
-		return degradeCLISingleRun{Error: prepErr}
-	}
-	defer cleanupHome()
-
-	extraEnv, removeEnv, closeBridge, envErr := e.buildDegradeCLIEnv(acc.ID, managedHome, creds)
-	if envErr != "" {
-		return degradeCLISingleRun{Error: envErr}
-	}
-	defer closeBridge()
-
-	args := buildDegradeCLIArgs(workspaceDir, lastMsgPath, caps, model, effort)
-	runRes, runErr := e.getCLIRunner()(ctx, cli.BinaryPath, args, workspaceDir, []byte(prompt), extraEnv, removeEnv)
-	reconcileCtx, cancelReconcile := e.reconcileContext(ctx)
-	defer cancelReconcile()
-	if e.deps.ReconcileWriteback != nil {
-		_ = e.deps.ReconcileWriteback(reconcileCtx, managedHome, acc)
-	}
-	return e.interpretDegradeCLIResult(ctx, reconcileCtx, acc, pl, creds, caps, lastMsgPath, runRes, runErr)
-}
-
-func (e *Engine) validateDegradeAccount(acc spi.StoredAccount) (proto.Payload, proto.Credentials, string) {
-	pl := proto.DecodePayload(acc)
-	if pl.AuthMode == "apikey" {
-		return pl, proto.Credentials{}, "降智检测仅支持 OAuth 账号（API Key 账号不参与）"
-	}
-	if acc.RequiresReauth || acc.Status == "disabled" || acc.Status == "banned" || pl.DeviceRestricted || pl.TokenRevoked {
-		return pl, proto.Credentials{}, "账号当前状态不可检测，请先检查或重新授权"
-	}
-	var creds proto.Credentials
-	if e.deps.OpenCredentials != nil {
-		creds = e.deps.OpenCredentials(acc)
-	}
-	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
-		return pl, creds, mismatchMsg
-	}
-	if strings.TrimSpace(creds.AccessToken) == "" && strings.TrimSpace(creds.RefreshToken) == "" {
-		return pl, creds, "账号缺少有效 OAuth 凭据，请先重新授权"
-	}
-	return pl, creds, ""
-}
-
-func (e *Engine) prepareDegradeSandbox(accID string, pl proto.Payload, creds proto.Credentials) (managedHome, workspaceDir, lastMsgPath string, cleanup func(), errMsg string) {
-	authPayload, err := proto.BuildAuthPayload(pl, creds)
-	if err != nil {
-		return "", "", "", func() {}, redactDegradeError(creds, "构建隔离 auth.json 失败: "+err.Error())
-	}
-	managedHome, shouldRemove, err := e.managedHomeDir(accID)
-	if err != nil {
-		return "", "", "", func() {}, redactDegradeError(creds, err.Error())
-	}
-	workspaceDir = filepath.Join(managedHome, "workspace")
-	if err = os.MkdirAll(workspaceDir, 0o700); err != nil {
-		if shouldRemove {
-			_ = os.RemoveAll(managedHome)
-		}
-		return "", "", "", func() {}, redactDegradeError(creds, "创建只读沙盒工作区失败: "+err.Error())
-	}
-	authPath := filepath.Join(managedHome, "auth.json")
-	merged := proto.MergeAuthJSON(authPath, authPayload)
-	enc, _ := json.MarshalIndent(merged, "", "  ")
-	if err = persistence.AtomicWriteFile(authPath, append(enc, '\n'), 0o600); err != nil {
-		if shouldRemove {
-			_ = os.RemoveAll(managedHome)
-		}
-		return "", "", "", func() {}, redactDegradeError(creds, "写入隔离 auth.json 失败: "+err.Error())
-	}
-	lastMsgPath = filepath.Join(managedHome, "last_degrade_message.txt")
-	_ = os.Remove(lastMsgPath)
-	cleanup = func() {
-		_ = os.Remove(lastMsgPath)
-		if shouldRemove {
-			_ = os.RemoveAll(managedHome)
+	var afterQuota *proto.Quota
+	if e.deps.SaveRateLimits != nil {
+		if saved, err := e.deps.SaveRateLimits(ctx, opened.Account, *rl); err == nil && saved != nil {
+			afterQuota = saved
 		}
 	}
-	return managedHome, workspaceDir, lastMsgPath, cleanup, ""
+	if afterQuota == nil {
+		afterQuota = rl.ToQuota()
+	}
+	return buildDegradeQuotaSnapshot(beforeQuota, afterQuota)
 }
 
-func (e *Engine) buildDegradeCLIEnv(accID, managedHome string, creds proto.Credentials) (extraEnv, removeEnv []string, closeBridge func(), errMsg string) {
-	extraEnv = []string{"CODEX_HOME=" + managedHome, "NO_COLOR=1"}
-	removeEnv = []string{"OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_ORG_ID", "OPENAI_PROJECT_ID"}
-	closeBridge = func() {}
-	if e.deps.Svc.Proxy == nil {
-		return extraEnv, removeEnv, closeBridge, ""
+func (e *Engine) formatDegradeError(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, creds proto.Credentials, binaryPath string, err error) string {
+	if errors.Is(err, context.Canceled) {
+		return "已终止检测"
 	}
-	proxySpec := e.deps.Svc.Proxy.ResolveEffectiveForAccount(proto.PlatformID, accID)
-	if proxySpec.FailClosed && proxySpec.Mode == spi.ProxyModeProfile && proxySpec.Host == "" {
-		return nil, nil, closeBridge, "已开启 Fail-Closed 但绑定代理档案不存在"
+	if binaryPath != "" && e.deps.AppServer != nil {
+		e.deps.AppServer.MarkIncompatibleIfMethodNotFound(binaryPath, err)
 	}
-	bridgeURL := ""
-	if proxySpec.NeedsLocalBridge() {
-		br, brErr := proxy.StartLocalProxyBridge(proxySpec)
-		if brErr != nil {
-			return nil, nil, closeBridge, redactDegradeError(creds, "启动本地代理桥失败: "+brErr.Error())
+	var rpcErr *appserver.RPCError
+	if errors.As(err, &rpcErr) {
+		if rpcErr.IsDeviceLimited {
+			e.markDeviceLimited(ctx, acc.ID, pl)
+			return proto.DeviceLimitMsg
 		}
-		closeBridge = br.Close
-		bridgeURL = br.ProxyURL()
+		if rpcErr.IsRateLimited && e.deps.Svc.Host != nil {
+			e.deps.Svc.Host.RecordRateLimit(proto.PlatformID, acc.ID, 0, "codex_degrade_429", false)
+		}
+		if rpcErr.IsMethodNotFound {
+			return "当前本机 Codex CLI 版本过低，不支持 app-server 协议，请点击「一键升级 CLI」后重试"
+		}
 	}
-	_, proxyEnv, proxyRemoveEnv := proxy.BuildLaunchArtifacts(proxySpec, bridgeURL)
-	return append(extraEnv, proxyEnv...), append(removeEnv, proxyRemoveEnv...), closeBridge, ""
+	if proto.IsDeviceLimitMessage([]byte(err.Error())) {
+		e.markDeviceLimited(ctx, acc.ID, pl)
+		return proto.DeviceLimitMsg
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "官方 Codex CLI app-server 执行总超时，请检查网络代理或切换低思考强度后重试"
+	}
+	return appserver.RedactError(creds, err.Error())
 }
 
-func buildDegradeCLIArgs(workspaceDir, lastMsgPath string, caps DegradeCLICapabilities, model, effort string) []string {
-	args := []string{
-		"exec", "--sandbox", "read-only", "--skip-git-repo-check",
-		"--color", "never", "--output-last-message", lastMsgPath, "-C", workspaceDir,
+func (e *Engine) markDeviceLimited(ctx context.Context, accID string, pl proto.Payload) {
+	pl.DeviceRestricted = true
+	pl.DeviceRestrictedReason = proto.DeviceLimitMsg
+	if e.deps.Svc.Store != nil {
+		_, _ = e.deps.Svc.Store.ApplyAccountMutation(ctx, accID, spi.AccountMutation{
+			Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg),
+		})
 	}
-	if caps.Ephemeral {
-		args = append(args, "--ephemeral")
-	}
-	if caps.IgnoreUserConfig {
-		args = append(args, "--ignore-user-config")
-	}
-	if caps.IgnoreRules {
-		args = append(args, "--ignore-rules")
-	}
-	if caps.JSON {
-		args = append(args, "--json")
-	}
-	args = append(args, "-c", `web_search="disabled"`, "-c", fmt.Sprintf(`developer_instructions=%q`, codexDegradeDeliveryInstructions))
-	if model != "" {
-		args = append(args, "-c", fmt.Sprintf(`model=%q`, model))
-	}
-	if effort != "" {
-		args = append(args, "-c", fmt.Sprintf(`model_reasoning_effort=%q`, effort))
-	}
-	return append(args, "-")
 }
 
 func (e *Engine) reconcileContext(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -255,52 +283,14 @@ func (e *Engine) reconcileContext(ctx context.Context) (context.Context, context
 	return context.WithTimeout(e.backgroundContext(), 5*time.Second)
 }
 
-func (e *Engine) interpretDegradeCLIResult(ctx, reconcileCtx context.Context, acc spi.StoredAccount, pl proto.Payload, creds proto.Credentials, caps DegradeCLICapabilities, lastMsgPath string, runRes process.CaptureResult, runErr error) degradeCLISingleRun {
-	if errors.Is(runErr, context.Canceled) {
-		return degradeCLISingleRun{Error: "已取消检测"}
+func convertTokenUsage(u *appserver.TokenUsage) *DegradeTokenUsage {
+	if u == nil {
+		return nil
 	}
-	if errors.Is(runErr, context.DeadlineExceeded) || errors.Is(runErr, process.ErrIdleTimeout) {
-		if e.markDeviceLimitedIfMatched(reconcileCtx, acc.ID, pl, runRes) {
-			return degradeCLISingleRun{DeviceLimited: true, Error: proto.DeviceLimitMsg}
-		}
-		summary := SummarizeDegradeCLITimeout(runRes.Stdout, runRes.Stderr, errors.Is(runErr, process.ErrIdleTimeout))
-		return degradeCLISingleRun{Error: redactDegradeError(creds, summary)}
+	return &DegradeTokenUsage{
+		InputTokens: u.InputTokens, CachedInputTokens: u.CachedInputTokens,
+		OutputTokens: u.OutputTokens, TotalTokens: u.TotalTokens,
 	}
-	lastMsg := ""
-	if raw, rErr := os.ReadFile(lastMsgPath); rErr == nil {
-		lastMsg = strings.TrimSpace(string(raw))
-	}
-	jsonReply, respModel, usage := ParseDegradeCLIJSONL(runRes.Stdout)
-	if runErr != nil || runRes.ExitCode != 0 {
-		if e.markDeviceLimitedIfMatched(ctx, acc.ID, pl, runRes) {
-			return degradeCLISingleRun{DeviceLimited: true, Error: proto.DeviceLimitMsg}
-		}
-		detail := proto.SummarizeCLIError(runRes.Stderr, runRes.Stdout, runErr, runRes.ExitCode)
-		return degradeCLISingleRun{Error: redactDegradeError(creds, "Codex CLI 执行失败: "+detail)}
-	}
-	reply := spi.NonEmptyOr(lastMsg, jsonReply)
-	if reply == "" && !caps.JSON {
-		reply = strings.TrimSpace(string(runRes.Stdout))
-	}
-	if reply == "" {
-		return degradeCLISingleRun{ResponseModel: respModel, Usage: usage, Error: "官方 Codex CLI 未返回有效正文"}
-	}
-	return degradeCLISingleRun{Reply: reply, ResponseModel: respModel, Usage: usage}
-}
-
-func (e *Engine) markDeviceLimitedIfMatched(ctx context.Context, accID string, pl proto.Payload, runRes process.CaptureResult) bool {
-	combined := strings.TrimSpace(string(runRes.Stderr) + "\n" + string(runRes.Stdout))
-	if !proto.IsDeviceLimitMessage([]byte(combined)) {
-		return false
-	}
-	pl.DeviceRestricted = true
-	pl.DeviceRestrictedReason = proto.DeviceLimitMsg
-	if e.deps.Svc.Store != nil {
-		_, _ = e.deps.Svc.Store.ApplyAccountMutation(ctx, accID, spi.AccountMutation{
-			Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg),
-		})
-	}
-	return true
 }
 
 func decodeAccountQuota(acc spi.StoredAccount) *proto.Quota {
@@ -312,22 +302,4 @@ func decodeAccountQuota(acc spi.StoredAccount) *proto.Quota {
 		return nil
 	}
 	return &q
-}
-
-func (e *Engine) snapshotItemQuotaAfterRun(ctx context.Context, acc spi.StoredAccount, before *proto.Quota) *DegradeQuotaSnapshot {
-	refreshCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	if e.deps.Svc.Events != nil {
-		_ = e.deps.Svc.Events.TriggerRefreshAccount(refreshCtx, proto.PlatformID, acc.ID, true)
-	} else if e.deps.RefreshAccount != nil {
-		_, _ = e.deps.RefreshAccount(refreshCtx, acc, true)
-	}
-	if e.deps.Svc.Store == nil {
-		return buildDegradeQuotaSnapshot(before, nil)
-	}
-	latest, ok, err := e.deps.Svc.Store.GetAccount(ctx, acc.ID)
-	if err != nil || !ok {
-		return buildDegradeQuotaSnapshot(before, nil)
-	}
-	return buildDegradeQuotaSnapshot(before, decodeAccountQuota(latest))
 }

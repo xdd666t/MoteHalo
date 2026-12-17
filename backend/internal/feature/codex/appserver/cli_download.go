@@ -1,4 +1,4 @@
-package wakeup
+package appserver
 
 import (
 	"archive/tar"
@@ -22,7 +22,7 @@ import (
 	"mote/backend/internal/feature/codex/proto"
 )
 
-func (m *Manager) downloadCodexArchiveWithResume(ctx context.Context, client *http.Client, job *codexCLIInstallJob, downloadURL, destPath string) (string, bool) {
+func (m *Manager) downloadCodexArchiveWithResume(ctx context.Context, client *http.Client, job *cliInstallJob, downloadURL, destPath string) (string, bool) {
 	var lastErr string
 	for attempt := 1; attempt <= codexDownloadMaxRetries; attempt++ {
 		if ctx.Err() != nil {
@@ -58,7 +58,7 @@ func waitCodexRetryDelay(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-func (m *Manager) downloadCodexChunk(ctx context.Context, client *http.Client, job *codexCLIInstallJob, downloadURL, destPath string, offset int64) (string, bool) {
+func (m *Manager) downloadCodexChunk(ctx context.Context, client *http.Client, job *cliInstallJob, downloadURL, destPath string, offset int64) (string, bool) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return err.Error(), false
@@ -140,7 +140,7 @@ func readCodexChunkIdle(ctx context.Context, body io.ReadCloser, buf []byte) (in
 	}
 }
 
-func (m *Manager) streamCodexDownloadBody(ctx context.Context, body io.ReadCloser, f *os.File, job *codexCLIInstallJob, received int64) (string, bool) {
+func (m *Manager) streamCodexDownloadBody(ctx context.Context, body io.ReadCloser, f *os.File, job *cliInstallJob, received int64) (string, bool) {
 	buf := make([]byte, 64*1024)
 	lastReported := received
 	for {

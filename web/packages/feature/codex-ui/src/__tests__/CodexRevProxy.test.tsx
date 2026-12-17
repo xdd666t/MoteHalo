@@ -28,9 +28,10 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
     listenAddr: "127.0.0.1:8317",
     baseUrl: "http://127.0.0.1:8317/v1",
     active: [],
+    watchdog: { crashCount: 0, restartCount: 0, reloadCount: 0, circuitOpen: false },
     config: {
-      clients: [],
-      advanced: false,
+      clients: [{ id: "default", name: "Codex · 默认", enabled: true }],
+      advanced: true,
       independent: false,
       options: {
         affinity: false,
@@ -43,7 +44,13 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
         tls: 0,
         weights: {},
         priorities: {},
+        quotaAware: true,
+        lowQuotaThreshold: 10,
+        hardProtectLowQuota: false,
+        upstreamWebSockets: false,
+        modelAliases: {},
       },
+      poolPolicy: { mode: "manual", autoIsolateAbnormal: true },
       port: 8317,
       routingStrategy: "fill-first",
       whitelistAccountIds: ["acc-1"],
@@ -77,6 +84,7 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
       cooldownCount: 0,
       abnormalCount: 0,
       unknownCount: 0,
+      protectedCount: 0,
       hasHourly: true,
       hourlyTotalPct: 86,
       hourlySamples: 1,
@@ -421,7 +429,7 @@ describe("CodexRevProxy UI", () => {
     const card = await screen.findByTestId("codex-revproxy-leading-card");
     fireEvent.click(card);
     const consoleModal = await screen.findByTestId("codex-revproxy-console-modal");
-    expect(consoleModal.textContent).toContain("Codex 本地反代控制台");
+    expect(consoleModal.textContent).toContain("Codex 反代控制台");
     expect(consoleModal.textContent).toContain("145.0K");
     expect(consoleModal.textContent).toContain("$1.42");
 
@@ -639,7 +647,6 @@ describe("CodexRevProxy UI", () => {
     await screen.findByTestId("codex-revproxy-console-modal");
 
     fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
-    fireEvent.click(await screen.findByText("网关与引擎"));
     const settingsTab = await screen.findByTestId("codex-revproxy-tab-settings");
     expect(settingsTab.textContent).toContain("引擎尚未启动或暂无控制台输出");
 
@@ -669,12 +676,16 @@ describe("CodexRevProxy UI", () => {
       </AppEnvironmentProvider>,
     );
 
-    await screen.findByTestId("codex-revproxy-leading-card");
+    const card = await screen.findByTestId("codex-revproxy-leading-card");
+    expect(card.textContent).not.toContain("最早查额");
+    expect(card.textContent).not.toContain("部分账号尚无查额记录");
     expect(screen.queryByLabelText("管理白名单号池")).toBeNull();
-    expect(screen.getByLabelText("复制本地反代端点")).toBeTruthy();
-    expect(screen.getByLabelText("刷新号池额度")).toBeTruthy();
-
+    const refreshBtn = screen.getByLabelText("刷新号池额度");
+    const copyBtn = screen.getByLabelText("复制本地反代端点");
     const consoleBtn = screen.getByTestId("codex-revproxy-card-console");
+    expect(refreshBtn.parentElement).toBe(copyBtn.parentElement);
+    expect(copyBtn.parentElement).toBe(consoleBtn.parentElement);
+    expect(Array.from(consoleBtn.parentElement?.children ?? [])).toEqual([refreshBtn, copyBtn, consoleBtn]);
     expect(consoleBtn.getAttribute("title")).toBe("反代控制台");
     expect(consoleBtn.getAttribute("aria-label")).toBe("反代控制台");
 
@@ -767,7 +778,6 @@ describe("CodexRevProxy UI", () => {
     expect(overview.textContent).toContain("CLIProxyAPI（MIT）本地托管");
 
     fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
-    fireEvent.click(await screen.findByText("网关与引擎"));
     await screen.findByTestId("codex-revproxy-tab-settings");
     expect(modal.textContent).not.toContain("PID 25964");
     expect(modal.textContent).not.toContain("白名单聚合与实时监控");
@@ -1061,6 +1071,73 @@ describe("CodexRevProxy UI", () => {
         "codex.bindApiKeyOAuth",
         expect.objectContaining({ accountId: "acc-relay-1", oauthAccountId: "acc-oauth-2" }),
       );
+    });
+  });
+
+  it("supports collapsible B-type sidebar rail, flat routing tab with Claude preset, pool probe, and doctor check", async () => {
+    const snap = makeMockRevProxySnapshot({ running: true, activeMode: true });
+    const { env, callSpy, traceManager } = makeEnv(snap);
+    const origImpl = callSpy.getMockImplementation()!;
+    callSpy.mockImplementation(async (method: string) => {
+      if (method === "codex.revproxyProbeAccount") {
+        return { results: [{ accountId: "acc-1", ok: true, statusCode: 200, latencyMs: 68, detail: "连通正常", checkedAtMs: Date.now() }] };
+      }
+      if (method === "codex.revproxyDoctor") {
+        return {
+          checkedAtMs: Date.now(),
+          overall: "ok",
+          score: 100,
+          items: [{ key: "engine", title: "CLIProxyAPI 引擎", status: "ok", summary: "托管引擎已就绪" }],
+        };
+      }
+      if (method === "codex.revproxyUpdateConfig") return snap;
+      return origImpl(method);
+    });
+
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyHost standalone />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    await screen.findByTestId("codex-revproxy-console-window");
+
+    // 侧轨折叠态持久化到 OperationTrace
+    fireEvent.click(await screen.findByRole("button", { name: "收起侧栏" }));
+    expect(traceManager.get("codex.revproxy_sidebar_collapsed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "展开侧栏" }));
+    expect(traceManager.get("codex.revproxy_sidebar_collapsed")).toBe("false");
+
+    // 进入扁平「调度」页，一键填入 Claude -> Codex 映射并提交
+    fireEvent.click(screen.getByTestId("codex-revproxy-nav-routing"));
+    const routingTab = await screen.findByTestId("codex-revproxy-tab-routing");
+    expect(routingTab.textContent).toContain("配额感知智能调度");
+    fireEvent.click(screen.getByRole("button", { name: "一键预设 Claude → Codex" }));
+    expect(routingTab.textContent).toContain("claude-sonnet-*");
+    fireEvent.click(screen.getByRole("button", { name: "应用调度配置" }));
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyUpdateConfig", expect.anything());
+    });
+
+    // 进入「号池」页触发全池拨测
+    fireEvent.click(screen.getByTestId("codex-revproxy-nav-pool"));
+    await screen.findByTestId("codex-revproxy-tab-pool");
+    fireEvent.click(screen.getByRole("button", { name: "全池拨测" }));
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyProbeAccount", { accountId: undefined });
+    });
+
+    // 进入「接入」页切换配方工具并执行全链路体检
+    fireEvent.click(screen.getByTestId("codex-revproxy-nav-settings"));
+    const accessTab = await screen.findByTestId("codex-revproxy-tab-access");
+    expect(accessTab.textContent).toContain("主流工具一键接入配方");
+    fireEvent.click(screen.getByRole("button", { name: "Claude Code" }));
+    expect(accessTab.textContent).toContain("ANTHROPIC_BASE_URL");
+    fireEvent.click(screen.getByRole("button", { name: "一键全链路体检" }));
+    await waitFor(() => {
+      expect(accessTab.textContent).toContain("健康评分 100");
     });
   });
 });

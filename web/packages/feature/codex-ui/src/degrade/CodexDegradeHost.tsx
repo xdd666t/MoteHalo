@@ -3,7 +3,8 @@ import { Loader2, Minus, ShieldCheck, X } from "lucide-react";
 import { useAppEnvironment, useTraceBool, useTraceString } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
 import { useAIStore, usePlatformSnapshot } from "@mote/ai-sdk";
-import { isCliInstallBusy } from "../wakeup/CodexWakeupEngineSection";
+import { isCliInstallBusy, isCliReadyAndCompatible } from "../cli/CodexCliBanner";
+import { DEFAULT_CODEX_MODEL, useCodexModelCatalog } from "../cli/useCodexModelCatalog";
 import { isCodexWakeupEligible } from "../wakeup/CodexWakeupDialog";
 import { CODEXTraceKeys } from "../generated/traceKeys";
 import {
@@ -54,6 +55,8 @@ export const CodexDegradeHost: React.FC = () => {
 
   const [cliStatus, setCliStatus] = useState<CodexCLIStatus | null>(null);
   const [checkingCli, setCheckingCli] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const catalog = useCodexModelCatalog(visible);
 
   const accounts = snapshot?.accounts ?? [];
   const privacyMode = snapshot?.globalSettings.privacyMode ?? false;
@@ -66,10 +69,28 @@ export const CodexDegradeHost: React.FC = () => {
     } catch {
       setCliStatus({
         available: false,
+        compatible: false,
         message: "探测本机官方 Codex CLI 失败，请重试",
       });
     } finally {
       setCheckingCli(false);
+    }
+  }, [env.backend]);
+
+  const handleCheckUpdate = useCallback(async () => {
+    setCheckingUpdate(true);
+    try {
+      const next = await env.backend.call("codex.checkCliUpdate", {});
+      setCliStatus(next);
+      if (next.updateAvailable && next.latestVersion) {
+        showMoteToast(`发现新版本官方 Codex CLI v${next.latestVersion}，可点击升级`);
+      } else {
+        showMoteToast(`已是最新官方 Codex CLI${next.version ? `（v${next.version}）` : ""}`);
+      }
+    } catch (err) {
+      showMoteToast(err instanceof Error ? err.message : "检查 Codex CLI 更新失败");
+    } finally {
+      setCheckingUpdate(false);
     }
   }, [env.backend]);
 
@@ -110,8 +131,8 @@ export const CodexDegradeHost: React.FC = () => {
         .then((next) => {
           if (!alive) return;
           setCliStatus(next);
-          if (!isCliInstallBusy(next) && next.available) {
-            showMoteToast(`官方 Codex CLI 安装完成${next.version ? `（v${next.version}）` : ""}`);
+          if (!isCliInstallBusy(next) && isCliReadyAndCompatible(next)) {
+            showMoteToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
           }
         })
         .catch(() => {});
@@ -150,11 +171,11 @@ export const CodexDegradeHost: React.FC = () => {
 
   const activeRunning = isCodexDegradeRunning(active);
   const setupDisabled = starting || activeRunning;
-  const cliUnavailable = !checkingCli && !cliInstalling && cliStatus !== null && !cliStatus.available;
+  const cliUnavailable = !checkingCli && !cliInstalling && cliStatus !== null && !isCliReadyAndCompatible(cliStatus);
 
   const handleStart = async () => {
     if (cliUnavailable || cliInstalling) {
-      showMoteToast("请先完成本机官方 Codex CLI 安装");
+      showMoteToast("请先完成本机官方 Codex CLI 安装或升级");
       return;
     }
     if (selectedIds.length === 0) {
@@ -175,7 +196,7 @@ export const CodexDegradeHost: React.FC = () => {
         accountIds: selectedIds,
         benchmarkId: benchId,
         prompt: benchId === "modeltrace" ? undefined : effectivePrompt,
-        model: modelRaw.trim() || "gpt-5.6-luna",
+        model: modelRaw.trim() || catalog.defaultModel || DEFAULT_CODEX_MODEL,
         reasoningEffort: effortRaw || "medium",
         concurrency: conc,
         refreshAfter,
@@ -305,7 +326,7 @@ export const CodexDegradeHost: React.FC = () => {
     view === "setup" ? (
       <div className="flex w-full items-center justify-between gap-2">
         <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-          已选 {selectedIds.length} 个 OAuth 账号 · --sandbox read-only · 零直连 HTTP
+          已选 {selectedIds.length} 个 OAuth 账号 · app-server 只读沙盒 · 实时流式反馈
         </span>
         <div className="flex items-center gap-2">
           <MoteButton variant="secondary" onClick={minimizeDegradeDialog}>
@@ -349,12 +370,18 @@ export const CodexDegradeHost: React.FC = () => {
             customPrompt={customPrompt}
             starting={setupDisabled}
             checkingCli={checkingCli}
+            checkingUpdate={checkingUpdate}
             cliStatus={cliStatus}
+            models={catalog.models}
+            defaultModel={catalog.defaultModel}
+            loadingModels={catalog.loading}
+            onRefreshModels={() => void catalog.refresh()}
             onChangeSelectedIds={setDegradeSelectedAccounts}
             onChangeCustomPrompt={setDegradeCustomPrompt}
             onProbeCli={() => void probeCliStatus()}
             onInstallCli={() => void handleInstallCli()}
             onCancelInstallCli={() => void handleCancelInstallCli()}
+            onCheckCliUpdate={() => void handleCheckUpdate()}
           />
         )}
 

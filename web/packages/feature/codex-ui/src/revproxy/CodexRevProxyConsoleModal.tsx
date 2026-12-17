@@ -1,7 +1,4 @@
 import "./tabs/console.css";
-import { useAppEnvironment, useTraceString } from "@mote/app-desktop-ipc";
-import { CODEXTraceKeys as K } from "../generated/traceKeys";
-import { Access } from "./tabs/Access";
 import React from "react";
 import {
   Activity,
@@ -11,19 +8,26 @@ import {
   Layers,
   Loader2,
   Network,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
+  Route,
   ScrollText,
   Settings2,
   Square,
   X,
 } from "lucide-react";
+import { useAppEnvironment, useTraceBool, useTraceString } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteButton, MoteDialogFrame, WindowControls } from "@mote/core-design-system";
-import type { CodexRevProxyController } from "./useCodexRevProxy";
+import { CODEXTraceKeys as K } from "../generated/traceKeys";
+import { CodexRevProxyAccessTab } from "./tabs/CodexRevProxyAccessTab";
+import { CodexRevProxyAnalysisTab } from "./tabs/CodexRevProxyAnalysisTab";
 import { CodexRevProxyLogsTab } from "./tabs/CodexRevProxyLogsTab";
 import { CodexRevProxyOverviewTab } from "./tabs/CodexRevProxyOverviewTab";
 import { CodexRevProxyPoolTab } from "./tabs/CodexRevProxyPoolTab";
-import { CodexRevProxySettingsTab } from "./tabs/CodexRevProxySettingsTab";
+import { CodexRevProxyRoutingTab } from "./tabs/CodexRevProxyRoutingTab";
 import type { CodexRevProxyModalTab, CodexRevProxySnapshot } from "./types";
+import type { CodexRevProxyController } from "./useCodexRevProxy";
 
 export interface CodexRevProxyConsoleModalProps {
   readonly open: boolean;
@@ -36,16 +40,17 @@ export interface CodexRevProxyConsoleModalProps {
   readonly onOpenOAuthBind: () => void;
 }
 
-const MODAL_TABS: readonly {
+const RAIL_TABS: readonly {
   readonly id: CodexRevProxyModalTab;
   readonly label: string;
   readonly icon: React.ReactNode;
 }[] = [
-  { id: "overview", label: "概览", icon: <Activity size={13} /> },
-  { id: "pool", label: "号池", icon: <Layers size={13} /> },
-  { id: "logs", label: "请求", icon: <ScrollText size={13} /> },
-  { id: "analysis", label: "分析", icon: <BarChart3 size={14} /> },
-  { id: "settings", label: "接入", icon: <Settings2 size={13} /> },
+  { id: "overview", label: "概览", icon: <Activity size={15} /> },
+  { id: "pool", label: "号池", icon: <Layers size={15} /> },
+  { id: "routing", label: "调度", icon: <Route size={15} /> },
+  { id: "logs", label: "请求", icon: <ScrollText size={15} /> },
+  { id: "analysis", label: "分析", icon: <BarChart3 size={15} /> },
+  { id: "settings", label: "接入", icon: <Settings2 size={15} /> },
 ];
 
 const ConsoleHeaderEndpointPill: React.FC<{
@@ -56,10 +61,7 @@ const ConsoleHeaderEndpointPill: React.FC<{
 }> = ({ baseUrl, apiKeyMasked, onCopyEndpoint, onCopyApiKey }) => (
   <div
     className="inline-flex max-[1050px]:hidden h-8 shrink-0 items-center overflow-hidden rounded-[9px]"
-    style={{
-      backgroundColor: "var(--mote-surface-subtle)",
-      border: "1px solid var(--mote-border)",
-    }}
+    style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
   >
     <button
       type="button"
@@ -89,7 +91,7 @@ const ConsoleHeaderEndpointPill: React.FC<{
 
 const ConsoleWindowControls: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { backend } = useAppEnvironment();
-  // @ephemeral-state: 镜像当前原生窗口状态，窗口尺寸由宿主保存。
+  // @ephemeral-state: 镜像当前原生窗口最大化状态
   const [maximized, setMaximized] = React.useState(false);
   const syncMaximized = React.useCallback(async () => {
     const current = await window.mygo?.call<boolean>("mygo:window.IsMaximized");
@@ -131,8 +133,8 @@ const ConsoleCustomHeader: React.FC<{
       style={{
         borderBottom: "1px solid var(--mote-border)",
         background: running
-          ? "linear-gradient(135deg, color-mix(in srgb, var(--mote-accent) 7%, var(--mote-surface)) 0%, var(--mote-surface) 60%)"
-          : undefined,
+          ? "linear-gradient(135deg, color-mix(in srgb, var(--mote-accent) 6%, var(--mote-surface)) 0%, var(--mote-surface) 60%)"
+          : "var(--mote-surface)",
       }}
     >
       <div
@@ -143,20 +145,25 @@ const ConsoleCustomHeader: React.FC<{
           <Network size={15} />
         </span>
         <h2 className="truncate text-sm font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
-          Codex 本地反代控制台
+          Codex 反代控制台
         </h2>
         <MoteBadge tone={running ? "success" : activeMode ? "warning" : "neutral"} dot>
           {running ? (activeMode ? "已接管" : "运行中") : activeMode ? "待修复" : "待机"}
         </MoteBadge>
+        {snapshot && snapshot.active.length > 0 && (
+          <MoteBadge tone="accent" dot>
+            {snapshot.active.length} 活跃
+          </MoteBadge>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
         {snapshot && (
           <>
             {!running && (
-              <button className="rp-pill" disabled={!!busyAction} onClick={onService}>
+              <MoteButton size="sm" variant="secondary" disabled={Boolean(busyAction)} onClick={onService}>
                 {activeMode ? "修复服务" : "仅启动服务"}
-              </button>
+              </MoteButton>
             )}
             {activeMode ? (
               <MoteButton
@@ -219,12 +226,14 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
   onOpenOAuthBind,
 }) => {
   const { snapshot, busyAction, modalTab, setModalTab } = controller;
-
+  const [collapsed, setCollapsed] = useTraceBool(K.codexRevproxySidebarCollapsed);
   const [, setPoolFilter] = useTraceString(K.codexRevproxyPoolFilter);
   const [, setGroup] = useTraceString(K.codexRevproxyPoolGroup);
   const [, setSearch] = useTraceString(K.codexRevproxyPoolSearch);
   const [, setFilters] = useTraceString(K.codexRevproxyFilters);
+
   if (!open) return null;
+
   const header = (
     <ConsoleCustomHeader
       snapshot={snapshot}
@@ -232,12 +241,18 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
       onClose={onClose}
       onRequestStart={onRequestStart}
       onStopProxy={() => void controller.stopProxy(true)}
-      onCopyEndpoint={controller.copyEndpoint}
-      onCopyApiKey={controller.copyApiKey}
+      onCopyEndpoint={() => void controller.copyEndpoint()}
+      onCopyApiKey={() => void controller.copyApiKey()}
       onService={onService}
       standalone={standalone}
     />
   );
+
+  const openLogsWith = (q: Record<string, unknown>) => {
+    setFilters(JSON.stringify(q));
+    setModalTab("logs");
+  };
+
   const content = (
     <div className="rp-console flex min-h-0 flex-1 flex-col">
       {!snapshot ? (
@@ -245,93 +260,144 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
           正在读取反代网关状态...
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-3">
-          {(snapshot.lastError || snapshot.meterError) && (
-            <div
-              className="max-h-20 overflow-y-auto break-words rounded-[10px] px-3 py-2 text-xs"
-              style={{
-                backgroundColor: "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))",
-                border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
-                color: "var(--mote-danger)",
-              }}
-            >
-              {snapshot.lastError || "计量中断 · " + snapshot.meterError}
-            </div>
-          )}
-
-          <div className="flex shrink-0 items-center justify-between">
-            <nav className="rp-nav" aria-label="控制台页面">
-              {MODAL_TABS.map((t) => (
-                <button
-                  key={t.id}
-                  data-testid={`codex-revproxy-nav-${t.id}`}
-                  aria-pressed={modalTab === t.id}
-                  onClick={() => setModalTab(t.id)}
-                >
-                  {t.icon}
-                  {t.label}
-                </button>
-              ))}
+        <div className="rp-shell">
+          <aside className="rp-rail" data-collapsed={collapsed ? "true" : "false"} aria-label="控制台侧边导航">
+            <nav className="rp-rail-list flex flex-col gap-1" aria-label="控制台页面">
+              {RAIL_TABS.map((t) => {
+                const active = modalTab === t.id;
+                const badge =
+                  t.id === "pool"
+                    ? `${snapshot.poolQuota.healthyCount}/${snapshot.poolQuota.totalCount}`
+                    : t.id === "logs" && snapshot.active.length > 0
+                      ? String(snapshot.active.length)
+                      : undefined;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    data-testid={`codex-revproxy-nav-${t.id}`}
+                    aria-current={active ? "page" : undefined}
+                    aria-pressed={active}
+                    title={collapsed ? t.label : undefined}
+                    onClick={() => setModalTab(t.id)}
+                    className="rp-rail-item"
+                  >
+                    <span className="shrink-0">{t.icon}</span>
+                    {!collapsed && <span className="truncate">{t.label}</span>}
+                    {!collapsed && badge && (
+                      <span
+                        className="ml-auto rounded-full px-1.5 py-0.5 font-mono text-[10px]"
+                        style={{
+                          backgroundColor: active ? "var(--mote-surface)" : "var(--mote-surface-subtle)",
+                          color: active ? "var(--mote-accent)" : "var(--mote-text-tertiary)",
+                        }}
+                      >
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </nav>
-          </div>
-          {(modalTab === "overview" || modalTab === "analysis") && (
-            <CodexRevProxyOverviewTab
-              snapshot={snapshot}
-              privacyMode={privacyMode}
-              analysis={modalTab === "analysis"}
-              onGoPool={(filter) => {
-                setPoolFilter(filter);
-                setGroup("");
-                setSearch("");
-                setModalTab("pool");
-              }}
-              open={(q) => {
-                setFilters(JSON.stringify(q));
-                setModalTab("logs");
-              }}
-            />
-          )}
-          {modalTab === "pool" && (
-            <CodexRevProxyPoolTab
-              snapshot={snapshot}
-              privacyMode={privacyMode}
-              busy={busyAction !== null}
-              onUpdateWhitelist={controller.updateWhitelist}
-            />
-          )}
-          {modalTab === "logs" && (
-            <CodexRevProxyLogsTab
-              snapshot={snapshot}
-              privacyMode={privacyMode}
-              onQueryLogs={controller.queryLogs}
-              onClearLogs={controller.clearLogs}
-            />
-          )}
-          {modalTab === "settings" && (
-            <Access snapshot={snapshot} refresh={controller.refresh} update={controller.updateConfig} privacy={privacyMode}>
-              <CodexRevProxySettingsTab
+
+            <div className="rp-rail-footer flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--mote-border)" }}>
+              {!collapsed && (
+                <div className="px-2 text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <div className="truncate font-mono">{snapshot.engine.version || (snapshot.engine.installed ? "已就绪" : "未安装引擎")}</div>
+                  <div className="truncate">
+                    {snapshot.config.options.quotaAware ? "配额感知已开" : "静态路由模式"}
+                  </div>
+                </div>
+              )}
+              <button
+                type="button"
+                aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
+                title={collapsed ? "展开侧栏" : "收起侧栏"}
+                onClick={() => setCollapsed(!collapsed)}
+                className="rp-rail-item"
+              >
+                {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+                {!collapsed && <span>收起侧栏</span>}
+              </button>
+            </div>
+          </aside>
+
+          <div className="rp-canvas">
+            {(snapshot.lastError || snapshot.meterError) && (
+              <div
+                className="max-h-20 shrink-0 overflow-y-auto break-words rounded-[10px] px-3 py-2 text-xs"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))",
+                  border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
+                  color: "var(--mote-danger)",
+                }}
+              >
+                {snapshot.lastError || `计量中断 · ${snapshot.meterError}`}
+              </div>
+            )}
+
+            {modalTab === "overview" && (
+              <CodexRevProxyOverviewTab
                 snapshot={snapshot}
                 privacyMode={privacyMode}
-                busyAction={busyAction}
-                onUpdateConfig={controller.updateConfig}
-                onOpenOAuthBind={onOpenOAuthBind}
-                onCheckEngine={controller.checkEngine}
-                onDownloadEngine={controller.downloadEngine}
-                onUninstallEngine={controller.uninstallEngine}
-                onCopyEndpoint={controller.copyEndpoint}
-                onCopyApiKey={controller.copyApiKey}
+                onGoPool={(filter) => {
+                  setPoolFilter(filter);
+                  setGroup("");
+                  setSearch("");
+                  setModalTab("pool");
+                }}
+                open={openLogsWith}
               />
-            </Access>
-          )}
+            )}
+            {modalTab === "pool" && (
+              <CodexRevProxyPoolTab
+                snapshot={snapshot}
+                privacyMode={privacyMode}
+                busy={busyAction !== null}
+                onUpdateWhitelist={controller.updateWhitelist}
+                onUpdateConfig={controller.updateConfig}
+                onProbeAccount={controller.probeAccount}
+                onRefresh={controller.refresh}
+              />
+            )}
+            {modalTab === "routing" && (
+              <CodexRevProxyRoutingTab
+                snapshot={snapshot}
+                busy={busyAction !== null}
+                onUpdateConfig={controller.updateConfig}
+              />
+            )}
+            {modalTab === "logs" && (
+              <CodexRevProxyLogsTab
+                snapshot={snapshot}
+                privacyMode={privacyMode}
+                onQueryLogs={controller.queryLogs}
+                onClearLogs={controller.clearLogs}
+              />
+            )}
+            {modalTab === "analysis" && (
+              <CodexRevProxyAnalysisTab
+                snapshot={snapshot}
+                privacyMode={privacyMode}
+                open={openLogsWith}
+              />
+            )}
+            {modalTab === "settings" && (
+              <CodexRevProxyAccessTab
+                snapshot={snapshot}
+                privacyMode={privacyMode}
+                controller={controller}
+                onOpenOAuthBind={onOpenOAuthBind}
+              />
+            )}
+          </div>
         </div>
       )}
     </div>
   );
+
   return standalone ? (
-    <main
-      className="rp-console flex h-screen flex-col overflow-hidden bg-[var(--mote-bg)]"
-      data-testid="codex-revproxy-console-window"
-    >
+    <main className="rp-console flex h-screen flex-col overflow-hidden bg-[var(--mote-bg)]" data-testid="codex-revproxy-console-window">
       {header}
       {content}
     </main>
@@ -340,12 +406,12 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
       open={open}
       onClose={onClose}
       size="lg"
-      maxWidth="1160px"
+      maxWidth="1180px"
       fixedHeight="min(90vh, 780px)"
       scrollable={false}
       bodyClassName="!p-0"
       testId="codex-revproxy-console-modal"
-      title="Codex 本地反代控制台"
+      title="Codex 反代控制台"
       customHeader={header}
     >
       {content}

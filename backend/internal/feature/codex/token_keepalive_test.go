@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
@@ -69,27 +69,25 @@ func TestCodexRefreshPreservesRotatedTokenWhenUsageFailsAndWritesBackIdleLocalAu
 		},
 	})
 
-	var gotClientID string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/oauth/token":
-			var body map[string]string
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			gotClientID = body["client_id"]
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"access_token":  freshAT,
-				"refresh_token": "rt-rotated-2",
-			})
-		case "/usage":
-			w.WriteHeader(http.StatusTooManyRequests)
-			_, _ = w.Write([]byte(`{"error":{"code":"rate_limit_exceeded"}}`))
-		default:
-			w.WriteHeader(http.StatusNotFound)
-		}
-	}))
-	defer srv.Close()
-	plug.AuthBaseURL = srv.URL
-	plug.UsageURL = srv.URL + "/usage"
+	var refreshCalled atomic.Int32
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, cfg appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, refreshToken bool) (appserver.AccountReadResult, error) {
+				if refreshToken {
+					refreshCalled.Add(1)
+					rotAuth := fmt.Sprintf(`{"auth_mode":"chatgpt","last_refresh":%q,"tokens":{"access_token":%q,"refresh_token":"rt-rotated-2","account_id":"acc-rot-1"}}`,
+						time.Now().Add(time.Minute).UTC().Format(time.RFC3339), freshAT)
+					_ = persistence.AtomicWriteFile(filepath.Join(cfg.CodexHome, "auth.json"), []byte(rotAuth), 0o600)
+				}
+				return appserver.AccountReadResult{AccountType: "chatgpt", Email: "rotate@example.com"}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				return appserver.RateLimitsResult{}, &appserver.RPCError{
+					HTTPStatus: 429, IsRateLimited: true, CodexErrorInfo: "rate_limit_exceeded", Message: "429 Too Many Requests",
+				}
+			},
+		}, nil
+	})
 
 	// 写入本机默认 ~/.codex/auth.json（模拟客户端未运行但默认 auth.json 是该账号）
 	codexDir := filepath.Join(home, ".codex")
@@ -118,10 +116,10 @@ func TestCodexRefreshPreservesRotatedTokenWhenUsageFailsAndWritesBackIdleLocalAu
 
 	mut, refErr := plug.RefreshAccount(ctx, acc, true)
 	if refErr == nil {
-		t.Fatalf("expected fetchUsage 429 error")
+		t.Fatalf("expected ReadRateLimits 429 error")
 	}
-	if gotClientID != defaultCodexPublicClientID {
-		t.Fatalf("expected fallback client_id %q, got %q", defaultCodexPublicClientID, gotClientID)
+	if refreshCalled.Load() != 1 {
+		t.Fatalf("expected ReadAccount(refreshToken=true) called once, got %d", refreshCalled.Load())
 	}
 	if mut.CredentialsSealed == nil {
 		t.Fatalf("expected rotated CredentialsSealed returned on error mutation")
@@ -168,15 +166,19 @@ func TestCodexTokenKeepaliveDefersDefaultProfileAndRefreshesStaleStandby(t *test
 	})
 
 	var tokenCalls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tokenCalls.Add(1)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"access_token":  newAT,
-			"refresh_token": "rt-standby-new",
-		})
-	}))
-	defer srv.Close()
-	plug.AuthBaseURL = srv.URL
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, cfg appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, refreshToken bool) (appserver.AccountReadResult, error) {
+				if refreshToken {
+					tokenCalls.Add(1)
+					rotAuth := fmt.Sprintf(`{"auth_mode":"chatgpt","last_refresh":%q,"tokens":{"access_token":%q,"refresh_token":"rt-standby-new"}}`,
+						time.Now().Add(time.Minute).UTC().Format(time.RFC3339), newAT)
+					_ = persistence.AtomicWriteFile(filepath.Join(cfg.CodexHome, "auth.json"), []byte(rotAuth), 0o600)
+				}
+				return appserver.AccountReadResult{AccountType: "chatgpt", Email: "standby@example.com"}, nil
+			},
+		}, nil
+	})
 
 	// 1. 本机默认 auth.json 持有 rt-default，后台保活必须让权跳过
 	codexDir := filepath.Join(home, ".codex")

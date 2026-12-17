@@ -1,6 +1,7 @@
 package revproxy
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,11 +16,13 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/policy"
 )
 
 type cliProxyCodexAuthFile struct {
 	Weight       int    `json:"weight,omitempty"`
 	Priority     int    `json:"priority,omitempty"`
+	WebSockets   bool   `json:"websockets,omitempty"`
 	Type         string `json:"type"`
 	IDToken      string `json:"id_token"`
 	AccessToken  string `json:"access_token"`
@@ -88,8 +91,36 @@ func isEligibleForProxy(acc spi.StoredAccount, pl proto.Payload, creds proto.Cre
 	return true, ""
 }
 
-// syncWhitelistAuthFiles 将白名单内健康的 Codex OAuth 账号同步到 CLIProxyAPI auth-dir，
-// 并清理已移出白名单的旧凭据文件，返回 filename -> syncedAuthRef 映射。
+func (m *Manager) buildPoolCandidates(accs []spi.StoredAccount, nowMs int64) []policy.PoolCandidate {
+	out := make([]policy.PoolCandidate, 0, len(accs))
+	for _, acc := range accs {
+		pl := proto.DecodePayload(acc)
+		creds := proto.Credentials{}
+		if m.deps.OpenCredentials != nil {
+			creds = m.deps.OpenCredentials(acc)
+		}
+		ok, _ := isEligibleForProxy(acc, pl, creds)
+		q := proto.DecodeQuota(acc)
+		if q == nil {
+			q = &proto.Quota{}
+		}
+		hasH, hPct, hasW, wPct := proto.EffectiveQuota(q, nowMs)
+		out = append(out, policy.PoolCandidate{
+			AccountID: acc.ID,
+			GroupID:   acc.GroupID,
+			PlanType:  pl.PlanType,
+			Eligible:  ok,
+			HasHourly: hasH,
+			HourlyPct: hPct,
+			HasWeekly: hasW,
+			WeeklyPct: wPct,
+		})
+	}
+	return out
+}
+
+// syncWhitelistAuthFiles 按手动白名单或智能自动号池规则及实时配额动态权重，
+// 将有效健康的 Codex OAuth 账号热同步到 CLIProxyAPI auth-dir，仅重写变更文件以减少无谓重载。
 func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[string]syncedAuthRef, int, error) {
 	root := m.store.RootDir()
 	if root == "" {
@@ -106,15 +137,13 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 	if err != nil {
 		return nil, 0, err
 	}
-	whitelist := make(map[string]bool, len(cfg.WhitelistAccountIDs))
-	for _, id := range cfg.WhitelistAccountIDs {
-		whitelist[id] = true
-	}
+	decisions := policy.EvaluatePool(m.buildPoolCandidates(accs, time.Now().UnixMilli()), cfg.WhitelistAccountIDs, cfg.PoolPolicy, cfg.Options)
 
 	refs := make(map[string]syncedAuthRef)
 	keptFiles := make(map[string]bool)
 	for _, acc := range accs {
-		if !whitelist[acc.ID] {
+		dec := decisions[acc.ID]
+		if !dec.InPool || dec.HardProtected {
 			continue
 		}
 		pl := proto.DecodePayload(acc)
@@ -129,13 +158,14 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 		if expUnix > 0 {
 			expStr = time.Unix(expUnix, 0).UTC().Format(time.RFC3339)
 		}
-		lastRef := ""
+		lastRef := time.Now().UTC().Format(time.RFC3339)
 		if pl.TokenUpdatedAt > 0 {
 			lastRef = time.Unix(pl.TokenUpdatedAt, 0).UTC().Format(time.RFC3339)
-		} else {
-			lastRef = time.Now().UTC().Format(time.RFC3339)
 		}
-		payload := cliProxyCodexAuthFile{Weight: cfg.Options.Weights[acc.ID], Priority: cfg.Options.Priorities[acc.ID],
+		payload := cliProxyCodexAuthFile{
+			Weight:       dec.EffectiveWeight,
+			Priority:     dec.EffectivePriority,
+			WebSockets:   cfg.Options.UpstreamWebSockets,
 			Type:         "codex",
 			IDToken:      strings.TrimSpace(creds.IDToken),
 			AccessToken:  strings.TrimSpace(creds.AccessToken),
@@ -151,8 +181,11 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 		if mErr != nil {
 			continue
 		}
-		if wErr := persistence.AtomicWriteFile(filepath.Join(authDir, fileName), raw, 0o600); wErr != nil {
-			return nil, 0, wErr
+		targetPath := filepath.Join(authDir, fileName)
+		if prevRaw, rErr := os.ReadFile(targetPath); rErr != nil || !bytes.Equal(prevRaw, raw) {
+			if wErr := persistence.AtomicWriteFile(targetPath, raw, 0o600); wErr != nil {
+				return nil, 0, wErr
+			}
 		}
 		keptFiles[fileName] = true
 		refs[fileName] = syncedAuthRef{

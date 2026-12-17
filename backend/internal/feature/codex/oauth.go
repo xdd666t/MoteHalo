@@ -2,7 +2,6 @@ package codex
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,8 +29,6 @@ const (
 	oauthScopes           = "openid profile email offline_access api.connectors.read api.connectors.invoke"
 	oauthOriginator       = "Codex Desktop"
 	defaultClientVer      = "26.1.0"
-	webReferer            = "https://chatgpt.com/"
-	webUserAgent          = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36"
 	oauthCallbackPort     = 1455
 	oauthFallbackPort     = 1457
 	oauthScanChunkBytes   = 1024 * 1024
@@ -267,55 +264,6 @@ func (p *Plugin) exchangeCode(ctx context.Context, code, verifier, redirectURI s
 		return tokenBundle{}, errors.New("Codex Token 响应无效")
 	}
 	return tokenBundle{IDToken: strings.TrimSpace(tok.IDToken), AccessToken: strings.TrimSpace(tok.AccessToken), RefreshToken: strings.TrimSpace(tok.RefreshToken)}, nil
-}
-
-func (p *Plugin) refreshToken(ctx context.Context, refreshToken, currentIDToken string, extraJWTHints ...string) (tokenBundle, string, error) {
-	hints := make([]string, 0, 1+len(extraJWTHints))
-	if currentIDToken != "" {
-		hints = append(hints, currentIDToken)
-	}
-	hints = append(hints, extraJWTHints...)
-	clientID, err := p.resolveOAuthClientID(ctx, hints...)
-	if err != nil {
-		return tokenBundle{}, "missing_oauth_config", err
-	}
-	payload, _ := json.Marshal(map[string]string{
-		"client_id": clientID, "grant_type": "refresh_token", "refresh_token": refreshToken,
-	})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(p.AuthBaseURL, "/")+"/oauth/token", bytes.NewReader(payload))
-	if err != nil {
-		return tokenBundle{}, "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	p.applyAuthHeaders(ctx, req)
-	resp, err := p.svc.Host.HTTPClient().Do(req)
-	if err != nil {
-		return tokenBundle{}, "", err
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		errCode := oauth.ExtractJSONErrorCode(body)
-		return tokenBundle{}, errCode, fmt.Errorf("Codex Token 刷新失败 (HTTP %d, code=%s)", resp.StatusCode, errCode)
-	}
-	var tok struct {
-		IDToken      string `json:"id_token"`
-		AccessToken  string `json:"access_token"`
-		RefreshToken string `json:"refresh_token"`
-	}
-	if err = json.Unmarshal(body, &tok); err != nil || strings.TrimSpace(tok.AccessToken) == "" {
-		return tokenBundle{}, "", errors.New("刷新响应缺少 access_token")
-	}
-	return tokenBundle{
-		IDToken:      spi.NonEmptyOr(strings.TrimSpace(tok.IDToken), currentIDToken),
-		AccessToken:  strings.TrimSpace(tok.AccessToken),
-		RefreshToken: spi.NonEmptyOr(strings.TrimSpace(tok.RefreshToken), refreshToken),
-	}, "", nil
-}
-
-func (p *Plugin) refreshTokenProto(ctx context.Context, refreshToken, currentIDToken, currentAccessToken string) (proto.RefreshedToken, string, error) {
-	tb, errCode, err := p.refreshToken(ctx, refreshToken, currentIDToken, currentAccessToken)
-	return proto.RefreshedToken{IDToken: tb.IDToken, AccessToken: tb.AccessToken, RefreshToken: tb.RefreshToken}, errCode, err
 }
 
 func extractClientIDFromJWT(token string) string {

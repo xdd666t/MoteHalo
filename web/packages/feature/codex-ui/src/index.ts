@@ -5,7 +5,7 @@ export * from "./codexHelpers";
 export { CodexIcon } from "./CodexIcon";
 export { CodexAccountCard } from "./components/CodexAccountCard";
 export { CodexDetailBody } from "./components/CodexDetailBody";
-export { CodexWakeupDialog, CODEX_WAKEUP_MODEL_PRESETS } from "./wakeup/CodexWakeupDialog";
+export { CodexWakeupDialog } from "./wakeup/CodexWakeupDialog";
 export { CodexWakeupToolbarExtra } from "./wakeup/CodexWakeupToolbarExtra";
 export { CodexDegradeHost } from "./degrade/CodexDegradeHost";
 export { CodexDegradeToolbarButton } from "./degrade/CodexDegradeToolbarButton";

@@ -45,7 +45,16 @@ function createTestEnv(customHandler?: (method: string, params: unknown) => unkn
     }
     switch (method) {
       case "codex.wakeupCliStatus":
-        return { available: true, version: "0.172.0", source: "mote_managed" };
+        return { available: true, compatible: true, version: "0.172.0", source: "mote_managed" };
+      case "codex.listModels":
+        return {
+          models: [
+            { id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra（推荐）", defaultEffort: "medium", supportedEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"], isDefault: true },
+            { id: "gpt-6.2-sol", displayName: "GPT-6.2 Sol", defaultEffort: "low", supportedEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"] },
+          ],
+          defaultModel: "gpt-6.3-astra",
+          source: "live",
+        };
       case "codex.degradeActive":
         return { batch: null };
       case "codex.degradeCleanupExpired":
@@ -273,9 +282,9 @@ describe("Codex 降智检测与浮窗交互", () => {
 
     // 2. 选择「牛奶遗传推理」并勾选账号，点击开始检测
     const modelSelect = screen.getByTestId("codex-degrade-model-select") as HTMLSelectElement;
-    expect(modelSelect.value).toBe("gpt-5.6-luna");
-    fireEvent.change(modelSelect, { target: { value: "gpt-6.3-astra" } });
     expect(modelSelect.value).toBe("gpt-6.3-astra");
+    fireEvent.change(modelSelect, { target: { value: "gpt-6.2-sol" } });
+    expect(modelSelect.value).toBe("gpt-6.2-sol");
     fireEvent.click(screen.getByTestId("codex-degrade-bench-milk"));
     fireEvent.click(screen.getByTestId("codex-degrade-acc-acc-deg-1"));
     fireEvent.click(screen.getByTestId("codex-degrade-start-btn"));
@@ -286,7 +295,7 @@ describe("Codex 降智检测与浮窗交互", () => {
         expect.objectContaining({
           accountIds: ["acc-deg-1"],
           benchmarkId: "milk",
-          model: "gpt-6.3-astra",
+          model: "gpt-6.2-sol",
         }),
       );
       expect(screen.getByTestId("codex-degrade-card-acc-deg-1")).toBeTruthy();
@@ -613,5 +622,77 @@ describe("Codex 降智检测与浮窗交互", () => {
     await waitFor(() => {
       expect(screen.getByTestId("codex-card-acc-bad")).toBeTruthy();
     });
+  });
+
+  it("shows live streaming stage, preview, and rerouted badge on degrade cards and prompts upgrade for incompatible CLI", async () => {
+    const snap = makeTestSnapshot();
+    const runningBatch: CodexDegradeBatch = {
+      id: "77777777-7777-4777-8777-777777777777",
+      revision: 1,
+      createdAt: Date.now() - 2000,
+      status: "running",
+      benchmarkId: "animation",
+      prompt: "pelican",
+      model: "gpt-6.3-astra",
+      effort: "medium",
+      concurrency: 1,
+      refreshAfter: false,
+      transport: "app-server",
+      items: [
+        {
+          id: "88888888-8888-4888-8888-888888888888",
+          accountId: "acc-deg-1",
+          accountEmail: "tester@example.com",
+          planType: "team",
+          status: "running",
+          stage: "streaming",
+          streamChars: 128,
+          replyPreview: "<!doctype html><html><svg>",
+          responseModel: "gpt-6.2-sol",
+          reroutedFrom: "gpt-6.3-astra",
+          hasHtml: false,
+          startedAt: Date.now() - 1500,
+        },
+      ],
+    };
+    const { backend, traceManager } = createTestEnv((method) => {
+      if (method === "codex.wakeupCliStatus") {
+        return {
+          available: true,
+          compatible: false,
+          version: "0.140.0",
+          compatReason: "当前 CLI 版本 0.140.0 过低，需 >= 0.160.0",
+        };
+      }
+      if (method === "codex.degradeActive") return { batch: runningBatch };
+      return undefined;
+    });
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <div className="relative h-full w-full">
+            <CodexWakeupToolbarExtra
+              ctx={{
+                snapshot: snap,
+                visibleAccounts: snap.accounts,
+                partitionKey: "all",
+                refresh: vi.fn(async () => {}),
+              }}
+            />
+            <CodexDegradeHost />
+          </div>
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const pill = await waitFor(() => screen.getByTestId("codex-degrade-floating-pill"));
+    fireEvent.click(pill);
+
+    const card = await waitFor(() => screen.getByTestId("codex-degrade-card-acc-deg-1"));
+    expect(card.textContent).toContain("生成中");
+    expect(card.textContent).toContain("128");
+    expect(card.textContent).toContain("重路由 gpt-6.3-astra→gpt-6.2-sol");
+    expect(card.textContent).toContain("<!doctype html>");
   });
 });

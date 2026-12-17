@@ -15,16 +15,11 @@ import (
 const (
 	codexDegradeTotalTimeout           = 15 * time.Minute
 	codexDegradeModelTraceRoundTimeout = 5 * time.Minute
-	codexDegradeCLIIdleTimeout         = 5 * time.Minute
 )
-
-type degradeCLIStatus = proto.CodexCLIStatus
 
 type degradeActiveJob struct {
 	mu            sync.Mutex
 	batch         DegradeBatch
-	cli           degradeCLIStatus
-	caps          DegradeCLICapabilities
 	ctx           context.Context
 	cancel        context.CancelFunc
 	sem           chan struct{}
@@ -79,13 +74,6 @@ func (e *Engine) getStore() *degradeStore {
 
 func (e *Engine) Store() *degradeStore { return e.getStore() }
 
-func (e *Engine) detectCLI(ctx context.Context) proto.CodexCLIStatus {
-	if e.deps.DetectCLI != nil {
-		return e.deps.DetectCLI(ctx)
-	}
-	return proto.CodexCLIStatus{}
-}
-
 func (e *Engine) backgroundContext() context.Context {
 	if e.deps.Svc.Events != nil && e.deps.Svc.Events.BackgroundContext() != nil {
 		return e.deps.Svc.Events.BackgroundContext()
@@ -105,17 +93,18 @@ func (e *Engine) trackBGDone() {
 	}
 }
 
-// StartDegradeCheck 启动一次纯官方 Codex CLI 只读沙盒隔离降智检测批次。
+// StartDegradeCheck 启动一次纯官方 Codex CLI app-server 隔离降智检测批次。
 func (e *Engine) StartDegradeCheck(ctx context.Context, in DegradeStartInput) (DegradeBatch, error) {
 	benchmarkID, model, effort, concurrency, prompt, err := validateDegradeStartInput(in)
 	if err != nil {
 		return DegradeBatch{}, err
 	}
-	cli := e.detectCLI(ctx)
-	if !cli.Available {
-		return DegradeBatch{}, errors.New("未检测到本机官方 Codex CLI，请先在弹窗内点击「一键安装 CLI」后再执行安全检测")
+	if e.deps.AppServer == nil {
+		return DegradeBatch{}, errors.New("Codex app-server 引擎未就绪")
 	}
-	caps := e.probeCLICapabilities(ctx, cli.BinaryPath)
+	if _, err := e.deps.AppServer.RequireCompatibleCLI(ctx); err != nil {
+		return DegradeBatch{}, err
+	}
 
 	targets, err := e.resolveDegradeTargetAccounts(ctx, in.AccountIDs)
 	if err != nil {
@@ -124,8 +113,8 @@ func (e *Engine) StartDegradeCheck(ctx context.Context, in DegradeStartInput) (D
 	batch := buildInitialDegradeBatch(targets, benchmarkID, prompt, model, effort, concurrency, in.RefreshAfter)
 	jobCtx, cancel := context.WithCancel(e.backgroundContext())
 	job := &degradeActiveJob{
-		batch: cloneDegradeBatch(batch), cli: cli, caps: caps,
-		ctx: jobCtx, cancel: cancel, sem: make(chan struct{}, concurrency), activeWorkers: len(batch.Items),
+		batch: cloneDegradeBatch(batch), ctx: jobCtx, cancel: cancel,
+		sem: make(chan struct{}, concurrency), activeWorkers: len(batch.Items),
 	}
 	if err := e.activateDegradeJob(job, &batch, cancel); err != nil {
 		return DegradeBatch{}, err
@@ -254,6 +243,7 @@ func (e *Engine) waitDegradeWorkerSlot(jobCtx context.Context, job *degradeActiv
 	markCancelled := func() bool {
 		snap := job.update(func(b *DegradeBatch) {
 			b.Items[itemIdx].Status = DegradeItemCancelled
+			b.Items[itemIdx].Stage = ""
 			b.Items[itemIdx].FinishedAt = time.Now().UnixMilli()
 			b.Items[itemIdx].Error = "已终止检测"
 		})
@@ -269,7 +259,7 @@ func (e *Engine) waitDegradeWorkerSlot(jobCtx context.Context, job *degradeActiv
 		return markCancelled()
 	}
 	if staggerIdx > 0 && !e.DegradeSkipJitter && e.deps.Svc.Host != nil {
-		if !e.deps.Svc.Host.SleepWithJitter(jobCtx, 2000, 4500) {
+		if !e.deps.Svc.Host.SleepWithJitter(jobCtx, 1500, 3500) {
 			<-job.sem
 			return markCancelled()
 		}
@@ -321,126 +311,57 @@ func anyItemCancelled(items []DegradeItem) bool {
 
 func (e *Engine) executeDegradeItem(jobCtx context.Context, job *degradeActiveJob, itemIdx int) {
 	snap := job.update(func(b *DegradeBatch) {
-		b.Items[itemIdx].Status = DegradeItemRunning
-		b.Items[itemIdx].StartedAt = time.Now().UnixMilli()
-		b.Items[itemIdx].FinishedAt = 0
-		b.Items[itemIdx].Error = ""
-		b.Items[itemIdx].RoundIndex = 1
+		it := &b.Items[itemIdx]
+		it.Status, it.Stage, it.StreamChars = DegradeItemRunning, "connecting", 0
+		it.StartedAt, it.FinishedAt, it.Error, it.RoundIndex = time.Now().UnixMilli(), 0, "", 1
+		it.ReroutedFrom = ""
 	})
 	_ = e.getStore().SaveBatch(&snap)
 
 	item := snap.Items[itemIdx]
 	acc, found, err := e.deps.Svc.Store.GetAccount(jobCtx, item.AccountID)
 	if err != nil || !found {
-		e.finishDegradeItemFailure(job, itemIdx, "", nil, "未找到对应 Codex 账号", false)
+		e.finishDegradeItemFailure(job, itemIdx, "", "", nil, "未找到对应 Codex 账号", false)
 		return
 	}
 	beforeQuota := decodeAccountQuota(acc)
-	var artifact DegradeArtifact
-	var totalUsage *DegradeTokenUsage
-	var responseModel, runErrMsg string
-	var cancelled bool
-	if snap.BenchmarkID == "modeltrace" {
-		artifact, totalUsage, responseModel, runErrMsg, cancelled = e.runModelTraceItem(jobCtx, job, itemIdx, acc, snap)
-	} else {
-		artifact, totalUsage, responseModel, runErrMsg, cancelled = e.runSinglePromptItem(jobCtx, job, acc, snap)
-	}
-	if cancelled {
-		e.finishDegradeItemFailure(job, itemIdx, "", nil, "已终止检测", true)
+	res := e.runAccountSessionDegrade(jobCtx, job, itemIdx, acc, snap, beforeQuota)
+	if res.cancelled {
+		e.finishDegradeItemFailure(job, itemIdx, "", "", nil, "已终止检测", true)
 		return
 	}
-	if runErrMsg != "" {
-		e.finishDegradeItemFailure(job, itemIdx, responseModel, totalUsage, runErrMsg, false)
+	if res.errMsg != "" {
+		e.finishDegradeItemFailure(job, itemIdx, res.responseModel, res.reroutedFrom, res.usage, res.errMsg, false)
 		return
 	}
-	if err := e.getStore().SaveArtifact(snap.ID, item.ID, artifact); err != nil {
-		e.finishDegradeItemFailure(job, itemIdx, "", nil, err.Error(), false)
+	if err := e.getStore().SaveArtifact(snap.ID, item.ID, res.artifact); err != nil {
+		e.finishDegradeItemFailure(job, itemIdx, "", "", nil, err.Error(), false)
 		return
-	}
-	quotaSnap := buildDegradeQuotaSnapshot(beforeQuota, nil)
-	if snap.RefreshAfter {
-		quotaSnap = e.snapshotItemQuotaAfterRun(jobCtx, acc, beforeQuota)
 	}
 	doneSnap := job.update(func(b *DegradeBatch) {
 		it := &b.Items[itemIdx]
-		it.Status, it.FinishedAt = DegradeItemCompleted, time.Now().UnixMilli()
-		it.ReplyPreview = proto.TruncateRunes(artifact.RawReply, DegradePreviewRunes)
-		it.HasHTML, it.ResponseModel, it.Usage, it.Quota, it.Error = artifact.HTML != "", responseModel, totalUsage, quotaSnap, ""
+		it.Status, it.Stage, it.FinishedAt = DegradeItemCompleted, "", time.Now().UnixMilli()
+		it.ReplyPreview = proto.TruncateRunes(res.artifact.RawReply, DegradePreviewRunes)
+		it.StreamChars = len([]rune(res.artifact.RawReply))
+		it.HasHTML, it.ResponseModel, it.ReroutedFrom = res.artifact.HTML != "", res.responseModel, res.reroutedFrom
+		it.Usage, it.Quota, it.Error = res.usage, res.quota, ""
 	})
 	_ = e.getStore().SaveBatch(&doneSnap)
 }
 
-func (e *Engine) runModelTraceItem(jobCtx context.Context, job *degradeActiveJob, itemIdx int, acc spi.StoredAccount, snap DegradeBatch) (DegradeArtifact, *DegradeTokenUsage, string, string, bool) {
-	challenges := BuildModelTraceChallenges()
-	artifact := DegradeArtifact{
-		SubReplies:        make([]string, len(challenges)),
-		SubExpectedCounts: make([]int, len(challenges)),
-	}
-	var combined strings.Builder
-	var totalUsage *DegradeTokenUsage
-	var responseModel string
-
-	itemCtx, cancelItem := context.WithTimeout(jobCtx, codexDegradeTotalTimeout)
-	defer cancelItem()
-	for rIdx, ch := range challenges {
-		if jobCtx.Err() != nil {
-			return artifact, totalUsage, responseModel, "", true
-		}
-		if rIdx > 0 && !e.DegradeSkipJitter && e.deps.Svc.Host != nil && !e.deps.Svc.Host.SleepWithJitter(jobCtx, 600, 1400) {
-			return artifact, totalUsage, responseModel, "", true
-		}
-		upd := job.update(func(b *DegradeBatch) {
-			b.Items[itemIdx].RoundIndex = rIdx + 1
-			b.Items[itemIdx].TotalRounds = len(challenges)
-		})
-		_ = e.getStore().SaveBatch(&upd)
-
-		roundCtx, cancelRound := context.WithTimeout(itemCtx, codexDegradeModelTraceRoundTimeout)
-		res := e.runDegradeCLISinglePrompt(roundCtx, job.cli, job.caps, acc, snap.Model, snap.Effort, ch.PromptText)
-		cancelRound()
-		totalUsage = mergeTokenUsage(totalUsage, res.Usage)
-		if res.ResponseModel != "" {
-			responseModel = res.ResponseModel
-		}
-		if jobCtx.Err() != nil {
-			return artifact, totalUsage, responseModel, "", true
-		}
-		if res.Error != "" {
-			return artifact, totalUsage, responseModel, fmt.Sprintf("第 %d/%d 轮失败：%s", rIdx+1, len(challenges), res.Error), false
-		}
-		artifact.SubReplies[rIdx], artifact.SubExpectedCounts[rIdx] = res.Reply, ch.ExpectedCount
-		if combined.Len() > 0 {
-			combined.WriteString("\n\n---\n\n")
-		}
-		combined.WriteString(fmt.Sprintf("[Round %d/%d · expect %d]\n%s", rIdx+1, len(challenges), ch.ExpectedCount, res.Reply))
-	}
-	artifact.RawReply = combined.String()
-	return artifact, totalUsage, responseModel, "", false
-}
-
-func (e *Engine) runSinglePromptItem(jobCtx context.Context, job *degradeActiveJob, acc spi.StoredAccount, snap DegradeBatch) (DegradeArtifact, *DegradeTokenUsage, string, string, bool) {
-	itemCtx, cancelItem := context.WithTimeout(jobCtx, codexDegradeTotalTimeout)
-	res := e.runDegradeCLISinglePrompt(itemCtx, job.cli, job.caps, acc, snap.Model, snap.Effort, snap.Prompt)
-	cancelItem()
-	if jobCtx.Err() != nil {
-		return DegradeArtifact{}, res.Usage, res.ResponseModel, "", true
-	}
-	if res.Error != "" {
-		return DegradeArtifact{}, res.Usage, res.ResponseModel, res.Error, false
-	}
-	return DegradeArtifact{RawReply: res.Reply, HTML: ExtractDegradeHTML(res.Reply)}, res.Usage, res.ResponseModel, "", false
-}
-
-func (e *Engine) finishDegradeItemFailure(job *degradeActiveJob, itemIdx int, responseModel string, totalUsage *DegradeTokenUsage, errMsg string, cancelled bool) {
+func (e *Engine) finishDegradeItemFailure(job *degradeActiveJob, itemIdx int, responseModel, reroutedFrom string, totalUsage *DegradeTokenUsage, errMsg string, cancelled bool) {
 	status := DegradeItemFailed
 	if cancelled {
 		status = DegradeItemCancelled
 	}
 	snap := job.update(func(b *DegradeBatch) {
 		it := &b.Items[itemIdx]
-		it.Status, it.FinishedAt, it.Error = status, time.Now().UnixMilli(), errMsg
+		it.Status, it.Stage, it.FinishedAt, it.Error = status, "", time.Now().UnixMilli(), errMsg
 		if responseModel != "" {
 			it.ResponseModel = responseModel
+		}
+		if reroutedFrom != "" {
+			it.ReroutedFrom = reroutedFrom
 		}
 		if totalUsage != nil {
 			it.Usage = totalUsage

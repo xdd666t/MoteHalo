@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +16,7 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
 )
 
@@ -59,27 +58,34 @@ func TestCodexSharedTeamWorkspaceIsolationReconcileAndSwitch(t *testing.T) {
 
 	var tokenRefreshHits atomic.Int32
 	var usageHits atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/oauth/token":
-			tokenRefreshHits.Add(1)
-			http.Error(w, `{"error":"should_not_refresh"}`, http.StatusBadRequest)
-		case "/usage":
-			usageHits.Add(1)
-			auth := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			ident := ExtractIdentity("", auth)
-			_, _ = w.Write([]byte(`{"account_id":"ws-team-shared","user_id":"` + ident.UserID + `","plan_type":"team","rate_limit":{"primary_window":{"used_percent":20,"limit_window_seconds":18000},"secondary_window":{"used_percent":10,"limit_window_seconds":604800}}}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
 	plug := New()
-	plug.UsageURL = srv.URL + "/usage"
-	plug.AuthBaseURL = srv.URL
-	plug.CheckURL = ""
-	plug.SubscriptionsURL = ""
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, cfg appserver.LaunchConfig) (appserver.Session, error) {
+		rawAuth, _ := os.ReadFile(filepath.Join(cfg.CodexHome, "auth.json"))
+		var af proto.AuthFile
+		_ = json.Unmarshal(rawAuth, &af)
+		accessTok := ""
+		if af.Tokens != nil {
+			accessTok = af.Tokens.AccessToken
+		}
+		ident := ExtractIdentity("", accessTok)
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, refreshToken bool) (appserver.AccountReadResult, error) {
+				if refreshToken {
+					tokenRefreshHits.Add(1)
+					return appserver.AccountReadResult{}, errors.New("should_not_refresh")
+				}
+				return appserver.AccountReadResult{AccountType: "chatgpt", UserID: ident.UserID, PlanType: "team"}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				usageHits.Add(1)
+				return appserver.RateLimitsResult{
+					AccountID: "ws-team-shared", PlanType: "team",
+					Primary:   &appserver.RateLimitWindow{UsedPercent: 20, WindowDurationMins: 300},
+					Secondary: &appserver.RateLimitWindow{UsedPercent: 10, WindowDurationMins: 10080},
+				}, nil
+			},
+		}, nil
+	})
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
 		t.Fatalf("runtime: %v", err)
@@ -228,17 +234,29 @@ func TestCodexSharedTeamWorkspaceLocalSyncDoesNotCrossContaminate(t *testing.T) 
 		t.Fatalf("vault: %v", err)
 	}
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auth := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		ident := ExtractIdentity("", auth)
-		_, _ = w.Write([]byte(`{"account_id":"ws-team-shared","user_id":"` + ident.UserID + `","plan_type":"team","rate_limit":{"primary_window":{"used_percent":15,"limit_window_seconds":18000},"secondary_window":{"used_percent":5,"limit_window_seconds":604800}}}`))
-	}))
-	defer srv.Close()
-
 	plug := New()
-	plug.UsageURL = srv.URL + "/usage"
-	plug.CheckURL = ""
-	plug.SubscriptionsURL = ""
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, cfg appserver.LaunchConfig) (appserver.Session, error) {
+		rawAuth, _ := os.ReadFile(filepath.Join(cfg.CodexHome, "auth.json"))
+		var af proto.AuthFile
+		_ = json.Unmarshal(rawAuth, &af)
+		accessTok := ""
+		if af.Tokens != nil {
+			accessTok = af.Tokens.AccessToken
+		}
+		ident := ExtractIdentity("", accessTok)
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, _ bool) (appserver.AccountReadResult, error) {
+				return appserver.AccountReadResult{AccountType: "chatgpt", UserID: ident.UserID, PlanType: "team"}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				return appserver.RateLimitsResult{
+					AccountID: "ws-team-shared", PlanType: "team",
+					Primary:   &appserver.RateLimitWindow{UsedPercent: 15, WindowDurationMins: 300},
+					Secondary: &appserver.RateLimitWindow{UsedPercent: 5, WindowDurationMins: 10080},
+				}, nil
+			},
+		}, nil
+	})
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
 		t.Fatalf("runtime: %v", err)
@@ -318,18 +336,23 @@ func TestCodexExtractIdentityPrefersChatGPTUserIDAndHandlesLegacySub(t *testing.
 		t.Fatalf("expected chatgpt_user_id from idToken to win over accessToken sub, got %q", ident.UserID)
 	}
 
-	// 历史账号 payload 存了 auth0|65f001，/usage 返回 user-canonical-99 时应兼容并自动升级为 canonical user_id
+	// 历史账号 payload 存了 auth0|65f001，app-server 返回 user-canonical-99 时应兼容并自动升级为 canonical user_id
 	dir := t.TempDir()
 	vault, _ := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"account_id":"ws-legacy-1","user_id":"user-canonical-99","plan_type":"team","rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}}}`))
-	}))
-	defer srv.Close()
-
 	plug := New()
-	plug.UsageURL = srv.URL + "/usage"
-	plug.CheckURL = ""
-	plug.SubscriptionsURL = ""
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, _ bool) (appserver.AccountReadResult, error) {
+				return appserver.AccountReadResult{AccountType: "chatgpt", UserID: "user-canonical-99", PlanType: "team"}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				return appserver.RateLimitsResult{
+					AccountID: "ws-legacy-1", PlanType: "team",
+					Primary: &appserver.RateLimitWindow{UsedPercent: 10, WindowDurationMins: 300},
+				}, nil
+			},
+		}, nil
+	})
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
 		t.Fatalf("runtime: %v", err)

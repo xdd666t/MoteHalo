@@ -13,7 +13,6 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
 )
 
 func TestCodexAutoGuardFEFOResetRecoveryAndPreGuardBoundary(t *testing.T) {
@@ -129,10 +128,7 @@ func TestCodexTaskAutoResumeCaptureAndDualModeDispatch(t *testing.T) {
 	}
 
 	// 2. 验证 account_scoped=true 在 auto 模式下自动走 handoff_relay（codex exec --cd ...）
-	plug.CodexCLIBinaryOverride = "codex.exe"
-	plug.CodexCLIRunner = func(_ context.Context, _ string, args []string, _ string, _ []string, _ []string) (process.CaptureResult, error) {
-		return process.CaptureResult{ExitCode: 0, Stdout: []byte("codex-cli 0.174.0\n")}, nil
-	}
+	attachFakeCodexCLI(plug, "0.174.0", nil)
 	var gotArgs []string
 	var gotDetached bool
 	plug.TaskResumeRunner = func(_ context.Context, _ string, args []string, _ string, detached bool) (string, error) {

@@ -10,6 +10,7 @@ import (
 	"mote/backend/internal/ai/hostenv"
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/degrade"
 	"mote/backend/internal/feature/codex/proto"
 	"mote/backend/internal/feature/codex/reset"
@@ -25,8 +26,6 @@ const (
 	codexAccountCheckTTL            = proto.AccountCheckTTL
 	MinCodexSmartRefreshCooldownSec = proto.MinCodexSmartRefreshCooldownSec
 	WakeupEngineCLI                 = proto.WakeupEngineCLI
-	WakeupEngineAPI                 = proto.WakeupEngineAPI
-	DefaultResponsesURL             = proto.DefaultResponsesURL
 	DefaultWakeupPrompt             = proto.DefaultWakeupPrompt
 	DefaultWakeupModel              = proto.DefaultWakeupModel
 	DefaultWakeupReasoningEffort    = proto.DefaultWakeupReasoningEffort
@@ -59,12 +58,15 @@ type (
 	Identity                  = proto.Identity
 	ResetCreditTime           = proto.ResetCreditTime
 	CodexCLIStatus            = proto.CodexCLIStatus
+	CodexModelOption          = proto.CodexModelOption
+	CodexModelCatalog         = proto.CodexModelCatalog
+	AppServerSession          = appserver.Session
+	AppServerSessionFactory   = appserver.SessionFactory
+	AppServerLaunchConfig     = appserver.LaunchConfig
+	AppServerCommandRunner    = appserver.CommandRunnerFunc
 	WakeupAccountsInput       = wakeup.WakeupAccountsInput
 	WakeupAccountResult       = wakeup.WakeupAccountResult
 	WakeupAccountsResult      = wakeup.WakeupAccountsResult
-	CodexCLIRunnerFunc        = wakeup.CodexCLIRunnerFunc
-	DegradeCLIRunnerFunc      = degrade.DegradeCLIRunnerFunc
-	DegradeCLICapabilities    = degrade.DegradeCLICapabilities
 	DegradeStartInput         = degrade.DegradeStartInput
 	DegradeTokenUsage         = degrade.DegradeTokenUsage
 	DegradeQuotaSnapshot      = degrade.DegradeQuotaSnapshot

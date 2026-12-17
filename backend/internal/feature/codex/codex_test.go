@@ -25,8 +25,8 @@ import (
 	"mote/backend/internal/core/foundation"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/core/process"
+	"mote/backend/internal/feature/codex/appserver"
 	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/wakeup"
 )
 
 func TestCodexLiveProjectionSmartRefreshPlanFilterAndWindowBudgets(t *testing.T) {
@@ -266,33 +266,31 @@ func TestCodexSubscriptionResolutionAndJWTExtraction(t *testing.T) {
 		t.Fatalf("vault: %v", err)
 	}
 
-	var gotSubAccountQuery string
-	var gotSubTargetPath string
 	subMode := "paid"
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/usage":
-			_, _ = w.Write([]byte(`{"plan_type":"team","rate_limit":{"primary_window":{"used_percent":11,"limit_window_seconds":18000},"secondary_window":{"used_percent":29,"limit_window_seconds":604800}}}`))
-		case "/check":
-			if subMode == "free" {
-				_, _ = w.Write([]byte(`{"accounts":{"ws-team-1":{"account":{"account_id":"ws-team-1","plan_type":"free","name":"个人"},"entitlement":{"subscription_plan":"free"}}}}`))
-				return
-			}
-			_, _ = w.Write([]byte(`{"accounts":{"ws-team-1":{"account":{"account_id":"ws-team-1","plan_type":"team","name":"工作空间"},"entitlement":{"subscription_plan":"team","expires_at":"2027-01-10T00:00:00Z"}}}}`))
-		case "/subscriptions":
-			gotSubAccountQuery = r.URL.Query().Get("account_id")
-			gotSubTargetPath = r.Header.Get("x-openai-target-path")
-			_, _ = w.Write([]byte(`{"plan_type":"team","active_until":"2027-01-02T12:29:00Z"}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
 	plug := New()
-	plug.UsageURL = srv.URL + "/usage"
-	plug.CheckURL = srv.URL + "/check"
-	plug.SubscriptionsURL = srv.URL + "/subscriptions"
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			readAccFn: func(_ context.Context, _ bool) (appserver.AccountReadResult, error) {
+				if subMode == "free" {
+					return appserver.AccountReadResult{AccountType: "chatgpt", PlanType: "free", WorkspaceName: "个人"}, nil
+				}
+				return appserver.AccountReadResult{AccountType: "chatgpt", PlanType: "team", WorkspaceName: "工作空间"}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				if subMode == "free" {
+					return appserver.RateLimitsResult{
+						AccountID: "ws-team-1", PlanType: "free",
+						Primary: &appserver.RateLimitWindow{UsedPercent: 0, WindowDurationMins: 300},
+					}, nil
+				}
+				return appserver.RateLimitsResult{
+					AccountID: "ws-team-1", PlanType: "team",
+					Primary:   &appserver.RateLimitWindow{UsedPercent: 11, WindowDurationMins: 300},
+					Secondary: &appserver.RateLimitWindow{UsedPercent: 29, WindowDurationMins: 10080},
+				}, nil
+			},
+		}, nil
+	})
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
 		t.Fatalf("runtime: %v", err)
@@ -313,18 +311,17 @@ func TestCodexSubscriptionResolutionAndJWTExtraction(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RefreshAccount paid: %v", err)
 	}
-	if gotSubAccountQuery != "ws-team-1" || gotSubTargetPath != "/backend-api/subscriptions" {
-		t.Fatalf("expected subscriptions query account_id=ws-team-1 and web headers, got query=%q path=%q", gotSubAccountQuery, gotSubTargetPath)
-	}
 	var plOut Payload
 	_ = json.Unmarshal(mut.Payload, &plOut)
-	if plOut.SubscriptionActiveUntil != "2027-01-02T12:29:00Z" {
-		t.Fatalf("expected subscriptions active_until to take precedence over accounts/check entitlement, got %q", plOut.SubscriptionActiveUntil)
+	if plOut.SubscriptionActiveUntil != "2027-01-02T04:29:00Z" || plOut.AccountName != "工作空间" {
+		t.Fatalf("expected JWT subscription expiry and app-server workspaceName, got %+v", plOut)
 	}
 
-	// 降级为确认 Free 且无有效订阅时应清除旧到期时间
+	// 降级为确认 Free 且 JWT 无订阅到期时应清除旧到期时间
 	subMode = "free"
+	freeJWT := makeTestCodexJWT("team@example.com", "ws-team-1", "free")
 	acc.Payload = mut.Payload
+	acc.CredentialsSealed = hostenv.SealJSONMap(plug.svc.Host, map[string]any{"accessToken": freeJWT, "idToken": freeJWT})
 	mutFree, err := plug.RefreshAccount(ctx, acc, true)
 	if err != nil {
 		t.Fatalf("RefreshAccount free: %v", err)
@@ -353,119 +350,7 @@ func TestCodexProjectAccountEmailFirstAndWorkspaceSubtitle(t *testing.T) {
 	}
 }
 
-func TestCodexWakeupAccountsDirectAPIAndSSE(t *testing.T) {
-	dir := t.TempDir()
-	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
-	if err != nil {
-		t.Fatalf("vault: %v", err)
-	}
-
-	jwtPayload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf(`{"email":"wake@example.com","exp":%d,"https://api.openai.com/auth":{"chatgpt_account_id":"ws-wake-1","chatgpt_plan_type":"team"}}`, time.Now().Add(2*time.Hour).Unix())))
-	jwtTok := "eyJhbGciOiJub25lIn0." + jwtPayload + ".sig"
-
-	var gotAuth, gotAccountHdr, gotOriginator, gotModel, gotEffort, gotPrompt string
-	var usageHits int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/responses":
-			gotAuth = r.Header.Get("Authorization")
-			gotAccountHdr = r.Header.Get("ChatGPT-Account-Id")
-			gotOriginator = r.Header.Get("Originator")
-			var reqBody struct {
-				Model     string `json:"model"`
-				Reasoning struct {
-					Effort string `json:"effort"`
-				} `json:"reasoning"`
-				Input []struct {
-					Content []struct {
-						Text string `json:"text"`
-					} `json:"content"`
-				} `json:"input"`
-			}
-			_ = json.NewDecoder(r.Body).Decode(&reqBody)
-			gotModel = reqBody.Model
-			gotEffort = reqBody.Reasoning.Effort
-			if len(reqBody.Input) > 0 && len(reqBody.Input[0].Content) > 0 {
-				gotPrompt = reqBody.Input[0].Content[0].Text
-			}
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = w.Write([]byte("event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Hello\"}\n\n" +
-				"event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"!\"}\n\n" +
-				"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"))
-		case "/usage":
-			usageHits++
-			_, _ = w.Write([]byte(`{"plan_type":"team","rate_limit":{"primary_window":{"used_percent":1,"limit_window_seconds":18000,"reset_after_seconds":17990},"secondary_window":{"used_percent":5,"limit_window_seconds":604800}}}`))
-		case "/check":
-			_, _ = w.Write([]byte(`{"accounts":{"ws-wake-1":{"account":{"account_id":"ws-wake-1","plan_type":"team","name":"工作空间"}}}}`))
-		case "/subscriptions":
-			_, _ = w.Write([]byte(`{"plan_type":"team","active_until":"2027-01-02T12:29:00Z"}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	plug := New()
-	plug.UsageURL = srv.URL + "/usage"
-	plug.CheckURL = srv.URL + "/check"
-	plug.SubscriptionsURL = srv.URL + "/subscriptions"
-	plug.ResponsesURL = srv.URL + "/responses"
-	plug.WakeupSkipJitter = true
-	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
-	if err != nil {
-		t.Fatalf("runtime: %v", err)
-	}
-	defer rt.Close()
-
-	ctx := context.Background()
-	oauthAcc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
-		Platform: PlatformID, Identity: "wake@example.com", DisplayName: "工作空间",
-		Payload:           hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: "ws-wake-1", AccountName: "工作空间", PlanType: "team"}),
-		CredentialsSealed: hostenv.SealJSONMap(plug.svc.Host, map[string]any{"accessToken": jwtTok, "idToken": jwtTok}),
-	})
-	if err != nil {
-		t.Fatalf("upsert oauth: %v", err)
-	}
-	apiKeyAcc, err := plug.UpsertAPIKey(ctx, APIKeyInput{Name: "Key Only", APIKey: "sk-test-wakeup-key"})
-	if err != nil {
-		t.Fatalf("upsert apikey: %v", err)
-	}
-
-	res, err := plug.WakeupAccounts(ctx, WakeupAccountsInput{
-		AccountIDs:      []string{oauthAcc.ID, apiKeyAcc.ID},
-		Engine:          WakeupEngineAPI,
-		Model:           "gpt-6.3-astra",
-		ReasoningEffort: "low",
-		Prompt:          "ping",
-	})
-	if err != nil {
-		t.Fatalf("WakeupAccounts: %v", err)
-	}
-	if res.Engine != WakeupEngineAPI || res.Total != 2 || res.SuccessCount != 1 || res.FailureCount != 1 {
-		t.Fatalf("unexpected batch counts: %+v", res)
-	}
-	if !res.Records[0].Success || res.Records[0].Reply != "Hello!" || res.Records[0].Email != "wake@example.com" {
-		t.Fatalf("unexpected oauth wakeup record: %+v", res.Records[0])
-	}
-	if res.Records[1].Success {
-		t.Fatalf("expected apikey account to fail wakeup, got %+v", res.Records[1])
-	}
-	if gotAuth != "Bearer "+jwtTok || gotAccountHdr != "ws-wake-1" || gotOriginator != wakeup.WakeupOriginator {
-		t.Fatalf("unexpected wakeup headers: auth=%q account=%q originator=%q", gotAuth, gotAccountHdr, gotOriginator)
-	}
-	if gotModel != "gpt-6.3-astra" || gotEffort != "low" || gotPrompt != "ping" {
-		t.Fatalf("unexpected wakeup body: model=%q effort=%q prompt=%q", gotModel, gotEffort, gotPrompt)
-	}
-	if usageHits == 0 {
-		t.Fatalf("expected quota refresh triggered after successful wakeup")
-	}
-
-	if err := plug.WakeupAccount(ctx, oauthAcc, ""); err != nil {
-		t.Fatalf("WakeupAccount SPI: %v", err)
-	}
-}
-
-func TestCodexWakeupAccountsOfficialCLIEngine(t *testing.T) {
+func TestCodexWakeupAccountsOfficialAppServerSingleTrack(t *testing.T) {
 	dir := t.TempDir()
 	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
 	if err != nil {
@@ -475,47 +360,28 @@ func TestCodexWakeupAccountsOfficialCLIEngine(t *testing.T) {
 	jwtPayload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf(`{"email":"cli@example.com","exp":%d,"https://api.openai.com/auth":{"chatgpt_account_id":"ws-cli-1","chatgpt_plan_type":"pro"}}`, time.Now().Add(2*time.Hour).Unix())))
 	jwtTok := "eyJhbGciOiJub25lIn0." + jwtPayload + ".sig"
 
-	usageHits := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/usage":
-			usageHits++
-			_, _ = w.Write([]byte(`{"plan_type":"pro","rate_limit":{"primary_window":{"used_percent":2,"limit_window_seconds":18000,"reset_after_seconds":17995},"secondary_window":{"used_percent":4,"limit_window_seconds":604800}}}`))
-		case "/check":
-			_, _ = w.Write([]byte(`{"accounts":{"ws-cli-1":{"account":{"account_id":"ws-cli-1","plan_type":"pro","name":"CLI Space"}}}}`))
-		case "/subscriptions":
-			_, _ = w.Write([]byte(`{"plan_type":"pro","active_until":"2027-02-01T00:00:00Z"}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	var capturedArgs []string
 	var capturedCodexHome string
+	var gotModel, gotEffort, gotPrompt string
+	rateLimitsReads := 0
 	plug := New()
-	plug.UsageURL = srv.URL + "/usage"
-	plug.CheckURL = srv.URL + "/check"
-	plug.SubscriptionsURL = srv.URL + "/subscriptions"
 	plug.WakeupSkipJitter = true
-	plug.CodexCLIBinaryOverride = "/fake/bin/codex.exe"
-	plug.CodexCLIRunner = func(_ context.Context, _ string, args []string, _ string, extraEnv, _ []string) (process.CaptureResult, error) {
-		if len(args) == 1 && args[0] == "--version" {
-			return process.CaptureResult{Stdout: []byte("codex-cli 0.153.4\n"), ExitCode: 0}, nil
-		}
-		capturedArgs = append([]string(nil), args...)
-		for _, kv := range extraEnv {
-			if rest, ok := strings.CutPrefix(kv, "CODEX_HOME="); ok {
-				capturedCodexHome = rest
-			}
-		}
-		for i := 0; i+1 < len(args); i++ {
-			if args[i] == "--output-last-message" {
-				_ = os.WriteFile(args[i+1], []byte("CLI pong!\n"), 0o600)
-			}
-		}
-		return process.CaptureResult{Stdout: []byte("ok"), ExitCode: 0}, nil
-	}
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, cfg appserver.LaunchConfig) (appserver.Session, error) {
+		capturedCodexHome = cfg.CodexHome
+		return &fakeAppServerSession{
+			runTurnFn: func(_ context.Context, req appserver.TurnRequest) (appserver.TurnResult, error) {
+				gotModel, gotEffort, gotPrompt = req.Model, req.Effort, req.Prompt
+				return appserver.TurnResult{Reply: "CLI pong!", ResponseModel: req.Model}, nil
+			},
+			readLimitsFn: func(_ context.Context) (appserver.RateLimitsResult, error) {
+				rateLimitsReads++
+				return appserver.RateLimitsResult{
+					AccountID: "ws-cli-1", PlanType: "pro",
+					Primary:   &appserver.RateLimitWindow{UsedPercent: 2, WindowDurationMins: 300, ResetsAtSec: time.Now().Add(5 * time.Hour).Unix()},
+					Secondary: &appserver.RateLimitWindow{UsedPercent: 4, WindowDurationMins: 10080},
+				}, nil
+			},
+		}, nil
+	})
 
 	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
 	if err != nil {
@@ -524,9 +390,9 @@ func TestCodexWakeupAccountsOfficialCLIEngine(t *testing.T) {
 	defer rt.Close()
 
 	ctx := context.Background()
-	status := plug.DetectCodexCLI(ctx)
-	if !status.Available || status.Version != "0.153.4" {
-		t.Fatalf("expected fake Codex CLI detected, got %+v", status)
+	status := plug.AppServer.DetectCLI(ctx)
+	if !status.Available || !status.Compatible || status.Version != "0.172.0" {
+		t.Fatalf("expected compatible Codex CLI detected, got %+v", status)
 	}
 
 	acc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
@@ -537,10 +403,13 @@ func TestCodexWakeupAccountsOfficialCLIEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upsert cli acc: %v", err)
 	}
+	apiKeyAcc, err := plug.UpsertAPIKey(ctx, APIKeyInput{Name: "Key Only", APIKey: "sk-test-wakeup-key"})
+	if err != nil {
+		t.Fatalf("upsert apikey: %v", err)
+	}
 
-	// 默认引擎应走官方 CLI 真机唤醒
 	res, err := plug.WakeupAccounts(ctx, WakeupAccountsInput{
-		AccountIDs:      []string{acc.ID},
+		AccountIDs:      []string{acc.ID, apiKeyAcc.ID},
 		Model:           "gpt-6.3-astra",
 		ReasoningEffort: "low",
 		Prompt:          "hi",
@@ -548,17 +417,36 @@ func TestCodexWakeupAccountsOfficialCLIEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WakeupAccounts CLI: %v", err)
 	}
-	if res.Engine != WakeupEngineCLI || res.SuccessCount != 1 || res.Records[0].Reply != "CLI pong!" {
-		t.Fatalf("unexpected CLI wakeup result: %+v", res)
+	if res.Engine != WakeupEngineCLI || res.Total != 2 || res.SuccessCount != 1 || res.FailureCount != 1 {
+		t.Fatalf("unexpected batch counts: %+v", res)
+	}
+	if !res.Records[0].Success || res.Records[0].Reply != "CLI pong!" {
+		t.Fatalf("unexpected CLI wakeup record: %+v", res.Records[0])
+	}
+	if res.Records[1].Success {
+		t.Fatalf("expected apikey account to fail wakeup, got %+v", res.Records[1])
+	}
+	if gotModel != "gpt-6.3-astra" || gotEffort != "low" || gotPrompt != "hi" {
+		t.Fatalf("unexpected wakeup turn params: model=%q effort=%q prompt=%q", gotModel, gotEffort, gotPrompt)
 	}
 	if capturedCodexHome == "" || !hostenv.FileExistsRegular(filepath.Join(capturedCodexHome, "auth.json")) {
 		t.Fatalf("expected isolated CODEX_HOME auth.json written, got %q", capturedCodexHome)
 	}
-	if len(capturedArgs) == 0 || capturedArgs[0] != "exec" || !strings.Contains(strings.Join(capturedArgs, " "), `model="gpt-6.3-astra"`) {
-		t.Fatalf("expected codex exec invocation, got args=%v", capturedArgs)
+	if rateLimitsReads == 0 {
+		t.Fatalf("expected same-session ReadRateLimits after wakeup")
 	}
-	if usageHits == 0 {
-		t.Fatalf("expected quota refresh triggered after CLI wakeup")
+	if err := plug.WakeupAccount(ctx, acc, ""); err != nil {
+		t.Fatalf("WakeupAccount SPI: %v", err)
+	}
+
+	// 验证动态模型列表拉取与本地缓存
+	cat := plug.AppServer.GetModelCatalog(ctx, acc.ID, true)
+	if cat.Source != "live" || len(cat.Models) == 0 || cat.DefaultModel == "" {
+		t.Fatalf("expected live model catalog, got %+v", cat)
+	}
+	cat2 := plug.AppServer.GetModelCatalog(ctx, acc.ID, false)
+	if cat2.Source != "cache" {
+		t.Fatalf("expected cached model catalog, got %+v", cat2)
 	}
 }
 
@@ -590,7 +478,7 @@ func TestCodexCLIOneClickInstallWithSHA512AndProbe(t *testing.T) {
 	sum512 := sha512.Sum512(archiveBytes)
 	integrity := "sha512-" + base64.StdEncoding.EncodeToString(sum512[:])
 
-	suffix := wakeup.NpmPlatformSuffix()
+	suffix := appserver.NpmPlatformSuffix()
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -608,11 +496,14 @@ func TestCodexCLIOneClickInstallWithSHA512AndProbe(t *testing.T) {
 	defer srv.Close()
 
 	plug := New()
-	plug.CodexNpmRegistryBaseURL = srv.URL
-	plug.CodexInstallAllowLoopback = true
-	plug.CodexCLIRunner = func(_ context.Context, binary string, args []string, _ string, _, _ []string) (process.CaptureResult, error) {
+	plug.AppServer.CodexNpmRegistryBaseURL = srv.URL
+	plug.AppServer.CodexInstallAllowLoopback = true
+	plug.AppServer.CommandRunner = func(_ context.Context, binary string, args []string, _ string, _, _ []string) (process.CaptureResult, error) {
 		if len(args) == 1 && args[0] == "--version" && hostenv.FileExistsRegular(binary) {
 			return process.CaptureResult{Stdout: []byte("codex-cli 0.174.0\n"), ExitCode: 0}, nil
+		}
+		if len(args) >= 2 && args[0] == "app-server" && strings.Contains(args[1], "help") {
+			return process.CaptureResult{Stdout: []byte("Run Codex app-server --listen stdio://\n"), ExitCode: 0}, nil
 		}
 		return process.CaptureResult{ExitCode: 1}, fmt.Errorf("unexpected cli call: %s %v", binary, args)
 	}
@@ -624,58 +515,48 @@ func TestCodexCLIOneClickInstallWithSHA512AndProbe(t *testing.T) {
 	defer rt.Close()
 
 	ctx := context.Background()
-	if st := plug.GetCLIStatus(ctx); st.Available {
+	if st := plug.AppServer.GetCLIStatus(ctx); st.Available {
 		t.Fatalf("expected CLI unavailable before install, got %+v", st)
 	}
 
-	if _, err := plug.StartCLIInstall(); err != nil {
+	if _, err := plug.AppServer.StartCLIInstall(); err != nil {
 		t.Fatalf("StartCLIInstall: %v", err)
 	}
 
 	deadline := time.Now().Add(10 * time.Second)
 	var final CodexCLIStatus
 	for time.Now().Before(deadline) {
-		final = plug.GetCLIStatus(ctx)
+		final = plug.AppServer.GetCLIStatus(ctx)
 		if !final.Installing && final.InstallPhase != "checking" && final.InstallPhase != "downloading" && final.InstallPhase != "verifying" && final.InstallPhase != "installing" {
 			break
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
-	if !final.Available || final.Version != "0.174.0" || final.Source != "mote_managed" {
-		t.Fatalf("expected managed Codex CLI installed, got %+v", final)
+	if !final.Available || !final.Compatible || final.Version != "0.174.0" || final.Source != "mote_managed" {
+		t.Fatalf("expected managed Codex CLI installed and compatible, got %+v", final)
 	}
 	if !hostenv.FileExistsRegular(final.BinaryPath) {
 		t.Fatalf("expected installed binary on disk at %q", final.BinaryPath)
 	}
-	if probed := plug.DetectCodexCLI(ctx); !probed.Available || probed.Version != "0.174.0" {
-		t.Fatalf("expected DetectCodexCLI to discover managed binary, got %+v", probed)
+	if probed := plug.AppServer.DetectCLI(ctx); !probed.Available || !probed.Compatible || probed.Version != "0.174.0" {
+		t.Fatalf("expected DetectCLI to discover managed binary, got %+v", probed)
 	}
 }
 
 func TestCodexRemainingPctValidationAndOfficialUsing401Error(t *testing.T) {
 	// 1. Missing / NaN / negative used_percent must NOT fabricate HourlyPresent=true with 100%
-	nan := math.NaN()
-	neg := -5.0
-	valid := 24.4
-	over := 115.0
-	qBad := normalizeQuota(&usageResponse{
-		RateLimit: &rateLimitInfo{
-			PrimaryWindow:   &windowInfo{UsedPercent: nil},
-			SecondaryWindow: &windowInfo{UsedPercent: &nan},
-		},
-		CodeReviewRateLimit: &rateLimitInfo{
-			PrimaryWindow: &windowInfo{UsedPercent: &neg},
-		},
-	})
+	qBad := (&appserver.RateLimitsResult{
+		Primary:    nil,
+		Secondary:  &appserver.RateLimitWindow{UsedPercent: math.NaN()},
+		CodeReview: &appserver.RateLimitWindow{UsedPercent: -5.0},
+	}).ToQuota()
 	if qBad.HourlyPresent || qBad.WeeklyPresent || qBad.CodeReviewPresent {
 		t.Fatalf("expected invalid/missing used_percent to stay non-present, got %+v", qBad)
 	}
-	qGood := normalizeQuota(&usageResponse{
-		RateLimit: &rateLimitInfo{
-			PrimaryWindow:   &windowInfo{UsedPercent: &valid},
-			SecondaryWindow: &windowInfo{UsedPercent: &over},
-		},
-	})
+	qGood := (&appserver.RateLimitsResult{
+		Primary:   &appserver.RateLimitWindow{UsedPercent: 24.4},
+		Secondary: &appserver.RateLimitWindow{UsedPercent: 115.0},
+	}).ToQuota()
 	if !qGood.HourlyPresent || qGood.HourlyPercentage != 76 || !qGood.WeeklyPresent || qGood.WeeklyPercentage != 0 {
 		t.Fatalf("unexpected valid quota calculation: %+v", qGood)
 	}

@@ -1,4 +1,4 @@
-package wakeup
+package appserver
 
 import (
 	"context"
@@ -38,11 +38,6 @@ var codexAllowedInstallHosts = []string{
 	"github.com",
 	"objects.githubusercontent.com",
 	"release-assets.githubusercontent.com",
-}
-
-type codexCLIInstallJob struct {
-	status proto.CodexCLIStatus
-	cancel context.CancelFunc
 }
 
 type codexCLIReleaseAsset struct {
@@ -108,7 +103,7 @@ func codexGitHubAssetName() string {
 	}
 }
 
-// GetCLIStatus 返回当前官方 Codex CLI 可用状态及后台安装进度快照。
+// GetCLIStatus 返回当前官方 Codex CLI 可用状态、协议兼容性及后台安装/升级进度快照。
 func (m *Manager) GetCLIStatus(ctx context.Context) proto.CodexCLIStatus {
 	m.cliInstallMu.Lock()
 	if m.cliInstallJob != nil && isCodexInstallBusyPhase(m.cliInstallJob.status.InstallPhase) {
@@ -118,15 +113,15 @@ func (m *Manager) GetCLIStatus(ctx context.Context) proto.CodexCLIStatus {
 	}
 	m.cliInstallMu.Unlock()
 
-	base := m.DetectCodexCLI(ctx)
+	base := m.DetectCLI(ctx)
 	if mp := m.managedCodexCLIPath(); mp != "" {
 		base.InstallDir = filepath.Dir(mp)
 	}
 	if base.Available {
 		base.InstallPhase = "installed"
-		return base
+	} else {
+		base.InstallPhase = "idle"
 	}
-	base.InstallPhase = "idle"
 
 	m.cliInstallMu.Lock()
 	defer m.cliInstallMu.Unlock()
@@ -144,10 +139,10 @@ func (m *Manager) GetCLIStatus(ctx context.Context) proto.CodexCLIStatus {
 	return base
 }
 
-// StartCLIInstall 启动官方 Codex CLI 一键下载安装（直连 npm 官方源，失败自动回退 GitHub Releases，无需本机 Node/npm）。
+// StartCLIInstall 启动官方 Codex CLI 一键安装或优雅升级（免 Node.js，SHA-512 校验，先排空在途子进程再原子替换）。
 func (m *Manager) StartCLIInstall() (proto.CodexCLIStatus, error) {
 	if codexNpmPlatformSuffix() == "" {
-		return proto.CodexCLIStatus{}, errors.New("当前操作系统/架构暂不支持自动安装 Codex CLI")
+		return proto.CodexCLIStatus{}, errors.New("当前操作系统/架构暂不支持自动安装或升级 Codex CLI")
 	}
 	targetPath := m.managedCodexCLIPath()
 	if targetPath == "" {
@@ -166,10 +161,11 @@ func (m *Manager) StartCLIInstall() (proto.CodexCLIStatus, error) {
 	}
 	jobCtx, cancel := context.WithTimeout(bgCtx, codexInstallTotalTimeout)
 	initial := proto.CodexCLIStatus{
-		Available: false, InstallDir: filepath.Dir(targetPath), Installing: true,
+		Available: false, Compatible: false, CanUpgrade: true,
+		InstallDir: filepath.Dir(targetPath), Installing: true,
 		InstallPhase: "checking", Message: "正在查询官方 Codex CLI 最新版本...",
 	}
-	job := &codexCLIInstallJob{status: initial, cancel: cancel}
+	job := &cliInstallJob{status: initial, cancel: cancel}
 	m.cliInstallJob = job
 	m.cliInstallMu.Unlock()
 
@@ -186,7 +182,7 @@ func (m *Manager) StartCLIInstall() (proto.CodexCLIStatus, error) {
 	return initial, nil
 }
 
-// CancelCLIInstall 中止正在进行的官方 Codex CLI 下载安装任务。
+// CancelCLIInstall 中止正在进行的官方 Codex CLI 下载安装/升级任务。
 func (m *Manager) CancelCLIInstall(ctx context.Context) proto.CodexCLIStatus {
 	m.cliInstallMu.Lock()
 	var cancelFn context.CancelFunc
@@ -200,7 +196,7 @@ func (m *Manager) CancelCLIInstall(ctx context.Context) proto.CodexCLIStatus {
 	return m.GetCLIStatus(ctx)
 }
 
-func (m *Manager) updateCLIInstallJob(job *codexCLIInstallJob, mutate func(s *proto.CodexCLIStatus)) {
+func (m *Manager) updateCLIInstallJob(job *cliInstallJob, mutate func(s *proto.CodexCLIStatus)) {
 	m.cliInstallMu.Lock()
 	var snap *proto.CodexCLIStatus
 	if m.cliInstallJob == job {
@@ -235,12 +231,18 @@ func (m *Manager) updateCLIInstallJob(job *codexCLIInstallJob, mutate func(s *pr
 	}
 }
 
-func (m *Manager) runCodexCLIInstallJob(ctx context.Context, job *codexCLIInstallJob, targetPath string) {
+func (m *Manager) runCodexCLIInstallJob(ctx context.Context, job *cliInstallJob, targetPath string) {
 	ver, errMsg, cancelled := m.executeCodexCLIInstall(ctx, job, targetPath)
 	if errMsg == "" && !cancelled {
+		m.clearCompatCache()
+		m.mu.Lock()
+		m.latestVerCache = ver
+		m.latestCheckedAt = time.Now()
+		m.mu.Unlock()
 		m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
-			s.Available, s.BinaryPath, s.Version, s.Source = true, targetPath, ver, "mote_managed"
-			s.Installing, s.InstallPhase, s.InstallError, s.Message = false, "installed", "", "官方 Codex CLI 安装完成"
+			s.Available, s.Compatible, s.CompatReason = true, true, ""
+			s.BinaryPath, s.Version, s.LatestVersion, s.UpdateAvailable, s.Source = targetPath, ver, ver, false, "mote_managed"
+			s.Installing, s.InstallPhase, s.InstallError, s.Message = false, "installed", "", "官方 Codex CLI 已就绪"
 		})
 		if m.deps.Svc.Events != nil {
 			m.deps.Svc.Events.NotifyPlatformChanged(proto.PlatformID)
@@ -257,7 +259,7 @@ func (m *Manager) runCodexCLIInstallJob(ctx context.Context, job *codexCLIInstal
 	})
 }
 
-func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *codexCLIInstallJob, targetPath string) (version, errMsg string, cancelled bool) {
+func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *cliInstallJob, targetPath string) (version, errMsg string, cancelled bool) {
 	client := m.buildCodexInstallHTTPClient()
 	asset, err := m.resolveCodexCLIReleaseAsset(ctx, client)
 	if err != nil {
@@ -267,7 +269,7 @@ func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *codexCLIInsta
 		return "", err.Error(), false
 	}
 	m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
-		s.TargetVersion, s.InstallPhase = asset.Version, "downloading"
+		s.TargetVersion, s.LatestVersion, s.InstallPhase = asset.Version, asset.Version, "downloading"
 		s.Message = fmt.Sprintf("正在从 %s 下载官方 Codex CLI v%s...", asset.SourceName, asset.Version)
 	})
 
@@ -288,7 +290,7 @@ func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *codexCLIInsta
 		return "", err.Error(), false
 	}
 	m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
-		s.InstallPhase, s.Message = "installing", "正在解压并验证 codex --version..."
+		s.InstallPhase, s.Message = "installing", "正在验证新版本并优雅替换二进制..."
 	})
 	return m.stageAndPublishCodexBinary(ctx, archivePath, asset.Version, targetPath)
 }
@@ -313,8 +315,9 @@ func (m *Manager) stageAndPublishCodexBinary(ctx context.Context, archivePath, a
 		return "", err.Error(), false
 	}
 	_ = os.Chmod(stagedPath, 0o755)
+
 	verCtx, verCancel := context.WithTimeout(ctx, 15*time.Second)
-	verRes, verErr := m.getCodexCLIRunner()(verCtx, stagedPath, []string{"--version"}, "", []string{"NO_COLOR=1"}, nil)
+	verRes, verErr := m.commandRunner()(verCtx, stagedPath, []string{"--version"}, "", []string{"NO_COLOR=1"}, nil)
 	verCancel()
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return "", "", true
@@ -324,9 +327,12 @@ func (m *Manager) stageAndPublishCodexBinary(ctx context.Context, archivePath, a
 	}
 	verifiedVer := assetVersion
 	combined := strings.TrimSpace(string(verRes.Stdout) + "\n" + string(verRes.Stderr))
-	if match := reCodexCLIVersion.FindStringSubmatch(combined); len(match) >= 2 {
+	if match := reCLIVersion.FindStringSubmatch(combined); len(match) >= 2 {
 		verifiedVer = match[1]
 	}
+
+	// 优雅排空在途 Mote app-server 子进程，避免 Windows 替换二进制时触发文件占用锁。
+	m.DrainActiveSessions(4 * time.Second)
 	if err := atomicPublishCodexBinary(stagedPath, targetPath); err != nil {
 		return "", "写入目标目录失败（请确认没有旧版 codex.exe 正在占用）: " + err.Error(), false
 	}

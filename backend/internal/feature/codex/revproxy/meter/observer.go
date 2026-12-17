@@ -15,9 +15,11 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"mote/backend/internal/core/logging"
+	"mote/backend/internal/feature/codex/revproxy/policy"
 )
 
 const (
@@ -61,9 +63,10 @@ type Observer struct {
 	server   *http.Server
 	listener net.Listener
 	port     int
-	target   *url.URL
+	target   atomic.Pointer[url.URL]
 	apiKey   string
 	clients  map[string]string
+	guard    *policy.Guard
 	active   map[string]RequestLogRecord
 	changed  func()
 	onRecord func(rec RequestLogRecord)
@@ -89,15 +92,17 @@ func StartObserver(
 	obs := &Observer{
 		listener: ln,
 		port:     ln.Addr().(*net.TCPAddr).Port,
-		target:   parsed,
 		apiKey:   apiKey,
 		onRecord: onRecord,
 		estCost:  estCost,
 	}
+	obs.target.Store(parsed)
 	rp := &httputil.ReverseProxy{
+		Transport: newLoopbackTransport(),
 		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(parsed)
-			pr.Out.Host = parsed.Host
+			cur := obs.target.Load()
+			pr.SetURL(cur)
+			pr.Out.Host = cur.Host
 		},
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, pErr error) {
@@ -183,21 +188,35 @@ func (o *Observer) handleRequest(rp *httputil.ReverseProxy, w http.ResponseWrite
 		return
 	}
 
-	reqModel, isStream := peekRequestMeta(r)
+	origModel, effModel, isStream, deny := o.inspectAndGuardRequest(clientID, r)
+	if deny != nil {
+		writePolicyDeny(w, deny)
+		return
+	}
 	isTracked := isTrackedAPIPath(r.URL.Path)
 	start := time.Now()
 	if isTracked {
-		defer o.track(RequestLogRecord{ClientID: clientID, TimestampMs: start.UnixMilli(), Method: r.Method, Path: r.URL.Path, Model: reqModel, Stream: isStream, Outcome: "active"})()
+		defer o.track(RequestLogRecord{
+			ClientID:     clientID,
+			TimestampMs:  start.UnixMilli(),
+			Method:       r.Method,
+			Path:         r.URL.Path,
+			Model:        effModel,
+			RequestModel: origModel,
+			Stream:       isStream,
+			Outcome:      "active",
+		})()
 	}
 	rw := &inspectResponseWriter{
 		ResponseWriter: w,
 		statusCode:     http.StatusOK,
 		capture:        isTracked,
+		startAt:        start,
 	}
 	// 升级连接由引擎按轮上报。普通流即使因断开而被 ReverseProxy 中止也保留记录。
 	if isTracked && o.onRecord != nil && !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 		defer func() {
-			rec := buildRequestLogRecord(r, rw, reqModel, isStream, time.Since(start), o.estCost)
+			rec := buildRequestLogRecord(r, rw, origModel, effModel, isStream, time.Since(start), o.estCost)
 			rec.ClientID = clientID
 			o.onRecord(rec)
 		}()
@@ -259,6 +278,8 @@ type inspectResponseWriter struct {
 	wroteHeader bool
 	capture     bool
 	isSSE       bool
+	startAt     time.Time
+	ttftMs      int64
 	bodyBuf     bytes.Buffer
 	sseCarry    string
 	terminal    bool
@@ -287,6 +308,9 @@ func (w *inspectResponseWriter) WriteHeader(code int) {
 func (w *inspectResponseWriter) Write(p []byte) (int, error) {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
+	}
+	if w.ttftMs == 0 && len(p) > 0 && !w.startAt.IsZero() {
+		w.ttftMs = max(1, time.Since(w.startAt).Milliseconds())
 	}
 	if w.capture && len(p) > 0 {
 		if w.isSSE {
@@ -428,7 +452,7 @@ func responseTraceID(header string) string {
 func buildRequestLogRecord(
 	r *http.Request,
 	rw *inspectResponseWriter,
-	reqModel string,
+	origModel, effModel string,
 	isStream bool,
 	elapsed time.Duration,
 	estCost func(model string, inTok, cachedTok, outTok int64) float64,
@@ -443,7 +467,10 @@ func buildRequestLogRecord(
 
 	model := strings.TrimSpace(rw.respModel)
 	if model == "" {
-		model = strings.TrimSpace(reqModel)
+		model = strings.TrimSpace(effModel)
+	}
+	if model == "" {
+		model = strings.TrimSpace(origModel)
 	}
 	if model == "" {
 		model = "codex"
@@ -471,11 +498,12 @@ func buildRequestLogRecord(
 		TimestampMs: time.Now().UnixMilli(),
 		Method:      r.Method,
 		Path:        r.URL.Path,
-		Model:       model, RequestModel: reqModel, ResponseModel: rw.respModel,
+		Model:       model, RequestModel: origModel, ResponseModel: rw.respModel,
 		AccountLabel:     acctHint,
 		StatusCode:       status,
 		Outcome:          outcome,
 		LatencyMs:        elapsed.Milliseconds(),
+		TTFTMs:           rw.ttftMs,
 		InputTokens:      rw.usage.inputTokens,
 		OutputTokens:     rw.usage.outputTokens,
 		CachedTokens:     rw.usage.cachedTokens,

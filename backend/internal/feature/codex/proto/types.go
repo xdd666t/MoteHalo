@@ -20,13 +20,11 @@ const (
 	SevenDaysMs                     = 7 * 24 * 60 * 60 * 1000
 
 	WakeupEngineCLI              = "cli"
-	WakeupEngineAPI              = "api"
-	DefaultResponsesURL          = "https://chatgpt.com/backend-api/codex/responses"
 	DefaultWakeupPrompt          = "hi"
-	DefaultWakeupModel           = "gpt-5.6-luna"
+	DefaultWakeupModel           = "gpt-6.3-astra"
 	DefaultWakeupReasoningEffort = "medium"
 	CLIVersionTimeout            = 8 * time.Second
-	CLIAccountTimeout            = 75 * time.Second
+	CLIAccountTimeout            = 90 * time.Second
 )
 
 var (
@@ -176,20 +174,43 @@ type Identity struct {
 	SubscriptionActiveUntil string
 }
 
-// CodexCLIStatus 描述本机官方 Codex CLI 探测状态与一键安装进度，供前端双引擎唤醒弹窗展示。
+// CodexCLIStatus 描述本机官方 Codex CLI 探测状态、app-server 协议兼容性及一键安装/升级进度。
 type CodexCLIStatus struct {
-	Available     bool   `json:"available"`
-	BinaryPath    string `json:"binaryPath,omitempty"`
-	Version       string `json:"version,omitempty"`
-	Source        string `json:"source,omitempty"`
-	Message       string `json:"message,omitempty"`
-	InstallDir    string `json:"installDir,omitempty"`
-	Installing    bool   `json:"installing,omitempty"`
-	InstallPhase  string `json:"installPhase,omitempty"`
-	TargetVersion string `json:"targetVersion,omitempty"`
-	ReceivedBytes int64  `json:"receivedBytes,omitempty"`
-	TotalBytes    int64  `json:"totalBytes,omitempty"`
-	InstallError  string `json:"installError,omitempty"`
+	Available       bool   `json:"available"`
+	Compatible      bool   `json:"compatible"`
+	CompatReason    string `json:"compatReason,omitempty"`
+	BinaryPath      string `json:"binaryPath,omitempty"`
+	Version         string `json:"version,omitempty"`
+	LatestVersion   string `json:"latestVersion,omitempty"`
+	UpdateAvailable bool   `json:"updateAvailable,omitempty"`
+	CanUpgrade      bool   `json:"canUpgrade,omitempty"`
+	Source          string `json:"source,omitempty"`
+	Message         string `json:"message,omitempty"`
+	InstallDir      string `json:"installDir,omitempty"`
+	Installing      bool   `json:"installing,omitempty"`
+	InstallPhase    string `json:"installPhase,omitempty"`
+	TargetVersion   string `json:"targetVersion,omitempty"`
+	ReceivedBytes   int64  `json:"receivedBytes,omitempty"`
+	TotalBytes      int64  `json:"totalBytes,omitempty"`
+	InstallError    string `json:"installError,omitempty"`
+}
+
+// CodexModelOption 描述官方 Codex app-server 返回的单个模型及其支持的思考强度。
+type CodexModelOption struct {
+	ID               string   `json:"id"`
+	DisplayName      string   `json:"displayName"`
+	Description      string   `json:"description,omitempty"`
+	DefaultEffort    string   `json:"defaultEffort"`
+	SupportedEfforts []string `json:"supportedEfforts"`
+	IsDefault        bool     `json:"isDefault,omitempty"`
+}
+
+// CodexModelCatalog 描述通过 codex app-server model/list 拉取（或回退）的可用模型目录。
+type CodexModelCatalog struct {
+	Models       []CodexModelOption `json:"models"`
+	DefaultModel string             `json:"defaultModel"`
+	Source       string             `json:"source"` // live | cache | fallback
+	UpdatedAt    int64              `json:"updatedAt,omitempty"`
 }
 
 type RefreshedToken struct {

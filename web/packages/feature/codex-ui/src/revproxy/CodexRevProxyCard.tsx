@@ -180,22 +180,29 @@ const PoolQuotaRefresh: React.FC<{
     }
   };
   return (
-    <span className="inline-flex items-center gap-1 text-[10.5px] text-ink-muted">
-      {ids.length > 0 && label}
-      <MoteIconButton size="sm" variant="ghost" title="刷新号池额度" aria-label="刷新号池额度"
-        disabled={busy || ids.length === 0} onClick={(e) => { e.stopPropagation(); void refreshPool(); }}>
-        <RefreshCw size={13} className={busy ? "animate-spin" : undefined} />
-      </MoteIconButton>
-    </span>
+    <MoteIconButton
+      size="sm"
+      variant="ghost"
+      title={ids.length > 0 ? `刷新号池额度（${label}）` : "刷新号池额度"}
+      aria-label="刷新号池额度"
+      disabled={busy || ids.length === 0}
+      onClick={(e) => {
+        e.stopPropagation();
+        void refreshPool();
+      }}
+    >
+      <RefreshCw size={13} className={busy ? "animate-spin" : undefined} />
+    </MoteIconButton>
   );
 };
 const ProxyCardFooter: React.FC<{
   readonly running: boolean;
   readonly activeMode: boolean;
   readonly rev: CodexRevProxyController;
+  readonly quotaRefresh?: React.ReactNode;
   readonly onPrimary: (e: React.MouseEvent) => void;
   readonly onOpenTab: (tab?: CodexRevProxyModalTab) => void;
-}> = ({ running, activeMode, rev, onPrimary, onOpenTab }) => {
+}> = ({ running, activeMode, rev, quotaRefresh, onPrimary, onOpenTab }) => {
   // @ephemeral-state: 卡片左下角快捷启动下拉菜单开关
   const [menuOpen, setMenuOpen] = useState(false);
   const isBusy = rev.busyAction === "start" || rev.busyAction === "open" || rev.busyAction === "stop";
@@ -311,6 +318,7 @@ const ProxyCardFooter: React.FC<{
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 opacity-80 transition-opacity duration-150 group-hover:opacity-100">
+        {quotaRefresh}
         <MoteIconButton
           size="sm"
           variant="ghost"
@@ -392,9 +400,11 @@ export const CodexRevProxyCard: React.FC<{
     ? "unbound"
     : boundOAuth.status === "missing"
       ? "missing"
-      : boundOAuth.status === "warning"
+      : boundOAuth.status === "warning" || boundOAuth.status === "expiring"
         ? "warning"
         : "healthy";
+  const activeCount = snap?.active?.length ?? 0;
+  const quotaAwareOn = Boolean(snap?.config?.options?.quotaAware);
 
   const openConsole = (tab?: CodexRevProxyModalTab) => dispatchOpenCodexRevProxyConsole(tab);
 
@@ -556,10 +566,12 @@ export const CodexRevProxyCard: React.FC<{
               {running && activeMode ? "已启动" : "启动"}
             </button>
           </div>
-          {quotaRefresh}
-          <MoteIconButton size="sm" variant="ghost" title="反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
-            <SlidersHorizontal size={12} />
-          </MoteIconButton>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {quotaRefresh}
+            <MoteIconButton size="sm" variant="ghost" title="反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
+              <SlidersHorizontal size={12} />
+            </MoteIconButton>
+          </div>
         </div>
       </div>
     );
@@ -609,10 +621,18 @@ export const CodexRevProxyCard: React.FC<{
                 </MoteBadge>
               )}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-muted">
-              {engineInstalling && snap?.engine.downloadStage
-                ? snap.engine.downloadStage
-                : `CLIProxyAPI · ${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}`}
+            <div className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[10.5px] text-ink-muted">
+              <span className="truncate">
+                {engineInstalling && snap?.engine.downloadStage
+                  ? snap.engine.downloadStage
+                  : `${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}${quotaAwareOn ? " · 配额感知" : ""}`}
+              </span>
+              {running && activeCount > 0 && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--mote-accent-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold text-accent-ink">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--mote-accent)]" />
+                  {activeCount} 活跃
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -691,11 +711,11 @@ export const CodexRevProxyCard: React.FC<{
         <span className="shrink-0 text-[10.5px] font-medium text-accent-ink">详情 →</span>
       </div>
 
-      {quotaRefresh}
       <ProxyCardFooter
         running={running}
         activeMode={activeMode}
         rev={rev}
+        quotaRefresh={quotaRefresh}
         onPrimary={handlePrimaryAction}
         onOpenTab={openConsole}
       />
