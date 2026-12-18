@@ -174,20 +174,75 @@ func ClassifyAuthError(errCode, errMsg string) (AuthErrorClass, bool, bool, stri
 	if strings.Contains(lower, "unsupported_country_region") {
 		return AuthErrTransient, false, false, "当前网络地区不支持刷新 Codex 授权，请切换代理/网络地区后重试"
 	}
-	if strings.Contains(lower, "refresh_token_reused") {
+	if strings.Contains(lower, "refresh_token_reused") || strings.Contains(lower, "refresh token has been reused") {
 		return AuthErrReused, false, false, "检测到官方客户端或其他实例已轮换 refresh_token（refresh_token_reused），请等待本地同步或重新登录"
 	}
-	for _, kw := range []string{"refresh_token_invalidated", "token_revoked", "token_invalidated", "account_suspended", "account_deactivated", "authentication token has been invalidated"} {
+	for _, kw := range []string{
+		"refresh_token_invalidated",
+		"token_revoked",
+		"token_invalidated",
+		"account_suspended",
+		"account_deactivated",
+		"authentication token has been invalidated",
+	} {
 		if strings.Contains(lower, kw) {
 			return AuthErrRevoked, true, true, "Codex 授权已被服务端撤销或失效（" + kw + "），请重新 OAuth 登录"
 		}
 	}
-	for _, kw := range []string{"refresh_token_expired", "invalid_grant", "invalid_refresh_token", "invalid_client"} {
+	for _, kw := range []string{
+		"refresh_token_expired",
+		"invalid_grant",
+		"invalid_refresh_token",
+		"invalid_client",
+		"invalid refresh token",
+	} {
 		if strings.Contains(lower, kw) {
 			return AuthErrRefreshInvalid, true, false, "Codex 刷新授权已失效（" + kw + "），请重新 OAuth 登录"
 		}
 	}
+	if code := matchExpiredAuthSignal(lower); code != "" {
+		return AuthErrExpired, true, false, "Codex 授权已过期（" + code + "），请重新 OAuth 登录"
+	}
+	if strings.Contains(lower, "invalid_token") {
+		return AuthErrRefreshInvalid, true, false, "Codex 授权已失效（invalid_token），请重新 OAuth 登录"
+	}
 	return AuthErrTransient, false, false, errMsg
+}
+
+func matchExpiredAuthSignal(lower string) string {
+	switch {
+	case strings.Contains(lower, "token_expired"):
+		return "token_expired"
+	case strings.Contains(lower, "session_expired"):
+		return "session_expired"
+	case strings.Contains(lower, "provided authentication token is expired"),
+		strings.Contains(lower, "authentication token is expired"),
+		strings.Contains(lower, "please try signing in again"),
+		strings.Contains(lower, "log out and sign in again"):
+		return "token_expired"
+	default:
+		return ""
+	}
+}
+
+// EffectiveAuthIssue 综合账号持久化标记与存量配额错误，判断是否存在明确的授权撤销/过期/需重登状态。
+func EffectiveAuthIssue(acc spi.StoredAccount, pl Payload) (reauth bool, revoked bool, reason string) {
+	if strings.EqualFold(pl.AuthMode, "apikey") {
+		return false, false, ""
+	}
+	if pl.TokenRevoked {
+		return true, true, spi.NonEmptyOr(acc.ReauthReason, "Codex 授权已被服务端撤销或失效，请重新 OAuth 登录")
+	}
+	if acc.RequiresReauth {
+		return true, false, spi.NonEmptyOr(acc.ReauthReason, "授权失效，请重新登录")
+	}
+	if strings.TrimSpace(acc.QuotaError) != "" {
+		_, qReauth, qRevoked, friendly := ClassifyAuthError("", acc.QuotaError)
+		if qReauth || qRevoked {
+			return true, qRevoked, friendly
+		}
+	}
+	return false, false, ""
 }
 
 func IsDeviceLimitMessage(body []byte) bool {

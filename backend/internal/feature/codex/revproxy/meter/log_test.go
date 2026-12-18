@@ -20,6 +20,14 @@ func TestPoolHealthDetails(t *testing.T) {
 	if detail, until, cooling := f.Health(); detail != "需重新登录" || until != 0 || cooling {
 		t.Fatal(detail, until, cooling)
 	}
+	f.StatusMessage = `{"detail":{"code":"token_expired","message":"Provided authentication token is expired. Please try signing in again."}}`
+	if detail, until, cooling := f.Health(); detail != "需重新登录" || until != 0 || cooling {
+		t.Fatal(detail, until, cooling)
+	}
+	f = AuthFile{StatusMessage: `{"error":{"code":"refresh_token_reused"}}`}
+	if detail, _, cooling := f.Health(); detail == "需重新登录" || cooling {
+		t.Fatal(detail, cooling)
+	}
 	f = AuthFile{StatusMessage: "arbitrary upstream error"}
 	if detail, _, cooling := f.Health(); detail != "暂不可用" || cooling {
 		t.Fatal(detail)

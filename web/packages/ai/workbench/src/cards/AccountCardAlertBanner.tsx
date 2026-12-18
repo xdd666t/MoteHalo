@@ -5,6 +5,7 @@ import { CardSelectionContext } from "./CardSelectionSupport";
 
 export interface AccountCardAlertBannerProps {
   readonly message: string;
+  readonly detail?: string;
   readonly variant?: "alert" | "banned";
   readonly actions?: React.ReactNode;
   readonly testId?: string;
@@ -16,6 +17,7 @@ export interface AccountCardAlertBannerProps {
  */
 export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
   message,
+  detail,
   variant = "alert",
   actions,
   testId,
@@ -24,6 +26,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
   const cardCtx = React.useContext(CardSelectionContext);
   const handleOpen = onOpenRiskTimeline ?? cardCtx.onOpenRiskTimeline;
   const Icon = variant === "banned" ? Ban : AlertTriangle;
+  const tooltipDetail = detail && detail.trim() ? detail : message;
 
   const tooltipContent = (
     <div className="flex max-w-[320px] flex-col gap-1">
@@ -41,7 +44,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
         className="text-[11.5px] leading-[1.45] break-words whitespace-pre-wrap"
         style={{ color: "var(--mote-text-primary)" }}
       >
-        {message}
+        {tooltipDetail}
       </div>
       {handleOpen && (
         <div className="pt-0.5 text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>

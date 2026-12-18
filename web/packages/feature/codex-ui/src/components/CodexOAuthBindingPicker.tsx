@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Link2, Loader2, Search, Unlink } from "lucide-react";
 import { MoteBadge, MoteButton, MoteDialogFrame, MoteProgressBar } from "@mote/core-design-system";
-import { maskIdentity, quotaTone, type PublicAccountEnvelope } from "@mote/ai-sdk";
+import { maskIdentity, quotaTone, resolveAccountAuthAlert, type PublicAccountEnvelope } from "@mote/ai-sdk";
 import { isCodexDisabled } from "../codexHelpers";
 import type { CodexPayload, CodexQuota } from "../types";
 
@@ -37,9 +37,18 @@ export function buildCodexOAuthCandidates(
     const pl = readCodexPayload(acc.payload);
     if (pl.authMode === "apikey") continue;
     const disabled = isCodexDisabled({ ...acc, payload: pl, quota: undefined });
+    const authAlert = !pl.deviceRestricted
+      ? resolveAccountAuthAlert({
+          requiresReauth: acc.requiresReauth,
+          reauthReason: acc.reauthReason,
+          quotaError: acc.quotaError,
+          tokenRevoked: pl.tokenRevoked,
+          platformLabel: "Codex",
+        })
+      : null;
     let reason: string | undefined;
-    if (acc.requiresReauth || pl.tokenRevoked) {
-      reason = acc.reauthReason || "授权已失效，需重新授权";
+    if (authAlert) {
+      reason = authAlert.summary;
     } else if (disabled) {
       reason = pl.disabledReason || "账号已被停用";
     } else if (pl.deviceRestricted) {

@@ -6,6 +6,7 @@ import {
   maskIdentity,
   planBadgeTone,
   quotaTone,
+  resolveAccountAuthAlert,
   type EffectiveWindowQuota,
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
@@ -112,17 +113,27 @@ export const CodexAccountCard: React.FC<{
 
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
   const isSwitching = Boolean(ctx.busySwitch);
-  const hasReauthAction = Boolean(
-    (account.requiresReauth || p.tokenRevoked || disabled) && !isApiKey && ctx.onReauth,
-  );
-  const alertMessage =
-    account.requiresReauth || p.tokenRevoked || disabled || p.deviceRestricted || account.quotaError
-      ? p.deviceRestrictedReason ||
-        p.disabledReason ||
-        account.reauthReason ||
-        account.quotaError ||
-        (p.tokenRevoked ? "Codex 授权已被撤销，请重新授权" : undefined)
-      : undefined;
+  const authAlert =
+    !isApiKey && !p.deviceRestricted
+      ? resolveAccountAuthAlert({
+          requiresReauth: account.requiresReauth,
+          reauthReason: account.reauthReason,
+          quotaError: account.quotaError,
+          tokenRevoked: p.tokenRevoked,
+          platformLabel: "Codex",
+        })
+      : null;
+  const hasReauthAction = Boolean((authAlert || disabled) && !isApiKey && ctx.onReauth);
+  const alertMessage = p.deviceRestricted
+    ? p.deviceRestrictedReason || account.quotaError
+    : disabled
+      ? p.disabledReason || authAlert?.summary || account.reauthReason || account.quotaError
+      : authAlert
+        ? authAlert.summary
+        : account.quotaError || undefined;
+  const alertDetail =
+    authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
+  const switchBlockedByAuth = !isApiKey && Boolean(p.deviceRestricted || authAlert);
 
   return (
     <SortableCardShell
@@ -144,7 +155,7 @@ export const CodexAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {p.tokenRevoked && <MoteBadge tone="danger">已撤销</MoteBadge>}
+            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
             <MoteBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteBadge>
             {ctx.isActive && (
               <MoteBadge tone="success" dot>
@@ -273,6 +284,8 @@ export const CodexAccountCard: React.FC<{
       {alertMessage && hasReauthAction && (
         <AccountCardAlertBanner
           message={alertMessage}
+          detail={alertDetail}
+          testId={`codex-alert-banner-${account.id}`}
           onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
           actions={
             <button
@@ -321,16 +334,13 @@ export const CodexAccountCard: React.FC<{
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
         switchTitle={
-          !isApiKey && (p.deviceRestricted || p.tokenRevoked || account.requiresReauth)
+          switchBlockedByAuth
             ? "账号受限或授权已失效，请先重新授权后再切号"
             : ctx.isActive
               ? "当前已是此账号，点击可再次切号并重启客户端"
               : "切到此账号并重启客户端"
         }
-        switchDisabled={
-          isSwitching ||
-          (!isApiKey && Boolean(p.deviceRestricted || p.tokenRevoked || account.requiresReauth))
-        }
+        switchDisabled={isSwitching || switchBlockedByAuth}
         onSwitch={ctx.onSwitch}
         launchOptionsTitle="切号与启动选项"
         launchOptionsAriaLabel="切号与启动选项"

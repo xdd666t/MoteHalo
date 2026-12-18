@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Clock, Coins } from "lucide-react";
+import { Clock, Coins } from "lucide-react";
 import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
 import {
   formatCredits,
@@ -7,10 +7,11 @@ import {
   maskIdentity,
   planBadgeTone,
   quotaTone,
+  resolveAccountAuthAlert,
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
 import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
 import {
   formatWorkBuddyPartitionLabel,
   isWorkBuddyCN,
@@ -40,11 +41,16 @@ export const WorkBuddyAccountCard: React.FC<{
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
   const isSwitching = Boolean(ctx.busySwitch);
   const isCheckingIn = Boolean(ctx.busyCheckin);
-  const hasReauthAction = Boolean(account.requiresReauth && ctx.onReauth);
-  const alertMessage =
-    account.requiresReauth || account.quotaError
-      ? account.quotaError || account.reauthReason
-      : undefined;
+  const authAlert = resolveAccountAuthAlert({
+    requiresReauth: account.requiresReauth,
+    reauthReason: account.reauthReason,
+    quotaError: account.quotaError,
+    platformLabel: "WorkBuddy",
+  });
+  const hasReauthAction = Boolean(authAlert && ctx.onReauth);
+  const alertMessage = authAlert ? authAlert.summary : account.quotaError || undefined;
+  const alertDetail =
+    authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
 
   return (
     <SortableCardShell
@@ -66,6 +72,7 @@ export const WorkBuddyAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(copyId)}
         badges={
           <>
+            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
             {!isCN && <MoteBadge tone="neutral">AI 国际版</MoteBadge>}
             <MoteBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteBadge>
             {ctx.isActive && (
@@ -173,23 +180,21 @@ export const WorkBuddyAccountCard: React.FC<{
 
       {/* 异常 / 重授权提示（仅含可点击恢复操作时展示；纯异常改在顶栏红感叹号悬停展示） */}
       {alertMessage && hasReauthAction && (
-        <div
-          className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-        >
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            <AlertTriangle size={12} className="shrink-0" />
-            <span className="truncate">{alertMessage}</span>
-          </span>
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={ctx.onReauth}
-            className="shrink-0 font-semibold underline cursor-pointer"
-          >
-            重新登录
-          </button>
-        </div>
+        <AccountCardAlertBanner
+          message={alertMessage}
+          detail={alertDetail}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          actions={
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={ctx.onReauth}
+              className="shrink-0 font-semibold underline cursor-pointer"
+            >
+              重新登录
+            </button>
+          }
+        />
       )}
 
       <PlatformUsageStrip

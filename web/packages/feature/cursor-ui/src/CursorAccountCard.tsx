@@ -7,6 +7,7 @@ import {
   maskIdentity,
   planBadgeTone,
   quotaTone,
+  resolveAccountAuthAlert,
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
 import { PlatformUsageStrip } from "@mote/ai-usage";
@@ -43,11 +44,21 @@ export const CursorAccountCard: React.FC<{
 
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
   const isSwitching = Boolean(ctx.busySwitch);
-  const hasReauthAction = Boolean(account.requiresReauth && ctx.onReauth);
+  const authAlert = !isBanned
+    ? resolveAccountAuthAlert({
+        requiresReauth: account.requiresReauth,
+        reauthReason: account.reauthReason,
+        quotaError: account.quotaError,
+        platformLabel: "Cursor",
+      })
+    : null;
+  const hasReauthAction = Boolean(authAlert && ctx.onReauth);
   const alertMessage =
-    !isBanned && (account.requiresReauth || account.quotaError)
-      ? account.quotaError || account.reauthReason
+    !isBanned && (authAlert || account.quotaError)
+      ? authAlert?.summary || account.quotaError
       : undefined;
+  const alertDetail =
+    authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
 
   return (
     <SortableCardShell
@@ -70,6 +81,7 @@ export const CursorAccountCard: React.FC<{
         badges={
           <>
             {isBanned && <MoteBadge tone="danger">受限</MoteBadge>}
+            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
             <MoteBadge tone={planBadgeTone(planBadge)}>{planLabel}</MoteBadge>
             {ctx.isActive && (
               <MoteBadge tone="success" dot>
@@ -198,6 +210,7 @@ export const CursorAccountCard: React.FC<{
       {alertMessage && hasReauthAction && (
         <AccountCardAlertBanner
           message={alertMessage}
+          detail={alertDetail}
           onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
           actions={
             <button

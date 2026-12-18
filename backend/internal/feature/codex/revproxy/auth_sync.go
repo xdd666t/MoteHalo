@@ -48,8 +48,8 @@ func isEligibleForProxy(acc spi.StoredAccount, pl proto.Payload, creds proto.Cre
 	if strings.EqualFold(pl.AuthMode, "apikey") {
 		return false, "API Key 账号不支持 OAuth 反代池"
 	}
-	if acc.RequiresReauth || pl.TokenRevoked {
-		return false, spi.NonEmptyOr(acc.ReauthReason, "授权已失效，需重新授权")
+	if reauth, revoked, reason := proto.EffectiveAuthIssue(acc, pl); reauth || revoked {
+		return false, spi.NonEmptyOr(reason, "授权已失效，需重新授权")
 	}
 	if pl.DeviceRestricted {
 		return false, spi.NonEmptyOr(pl.DeviceRestrictedReason, "触发设备限制")

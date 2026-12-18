@@ -47,6 +47,7 @@ const (
 	AuthErrReused         AuthErrorClass = "reused"
 	AuthErrRevoked        AuthErrorClass = "revoked"
 	AuthErrRefreshInvalid AuthErrorClass = "refresh_invalid"
+	AuthErrExpired        AuthErrorClass = "expired"
 )
 
 // ResetCreditTime 只保留展示用时间戳，不保存可用于兑换的标识。
@@ -421,7 +422,10 @@ func ValidateSwitchPreconditions(acc spi.StoredAccount, pl Payload) error {
 	if pl.TokenRevoked {
 		return errors.New("该 Codex 账号授权已被撤销或失效，请重新登录后再切换")
 	}
-	if acc.RequiresReauth {
+	if reauth, revoked, _ := EffectiveAuthIssue(acc, pl); reauth || revoked {
+		if revoked {
+			return errors.New("该 Codex 账号授权已被撤销或失效，请重新登录后再切换")
+		}
 		return errors.New("该 Codex 账号需要重新授权后再切换")
 	}
 	return nil

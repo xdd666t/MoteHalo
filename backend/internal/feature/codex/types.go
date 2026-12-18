@@ -184,13 +184,15 @@ func buildBaseProjection(acc spi.StoredAccount, pl Payload) spi.AccountProjectio
 	if pl.AuthMode == "apikey" {
 		plan = "API_KEY"
 	}
+	effReauth, effRevoked, _ := proto.EffectiveAuthIssue(acc, pl)
+	authBlocked := effReauth || effRevoked
 	return spi.AccountProjection{
 		ID: acc.ID, Platform: PlatformID, Title: title, Subtitle: subtitle,
 		PlanLabel: plan, TierKey: spi.NormalizeTierKey(plan), Health: "healthy", Score: 50, PrimaryMetric: "--",
 		SearchHaystack:  strings.ToLower(strings.Join([]string{acc.Identity, acc.DisplayName, pl.AccountName, pl.PlanType, pl.APIModel, acc.Notes, strings.Join(acc.Tags, " ")}, " ")),
 		CanRefresh:      pl.AuthMode != "apikey" && !pl.DeviceRestricted,
-		CanSwitch:       !pl.DeviceRestricted && !pl.TokenRevoked && !acc.RequiresReauth,
-		EligibleForAuto: pl.AuthMode != "apikey" && !pl.DeviceRestricted && !pl.TokenRevoked && !acc.RequiresReauth && acc.Status != "disabled" && acc.Status != "banned",
+		CanSwitch:       !pl.DeviceRestricted && !authBlocked,
+		EligibleForAuto: pl.AuthMode != "apikey" && !pl.DeviceRestricted && !authBlocked && acc.Status != "disabled" && acc.Status != "banned",
 	}
 }
 
@@ -201,9 +203,9 @@ func applyHealthToProjection(proj *spi.AccountProjection, acc spi.StoredAccount,
 		proj.Score = -100
 		return
 	}
-	if acc.RequiresReauth || pl.TokenRevoked {
+	if reauth, revoked, reason := proto.EffectiveAuthIssue(acc, pl); reauth || revoked {
 		proj.Health = "abnormal"
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "授权失效，请重新登录")
+		proj.StatusWarning = reason
 		proj.Score = -100
 		return
 	}

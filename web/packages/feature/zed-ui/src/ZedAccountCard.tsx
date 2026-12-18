@@ -1,14 +1,15 @@
 import React from "react";
-import { AlertTriangle, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
   planBadgeTone,
   quotaTone,
+  resolveAccountAuthAlert,
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
-import { AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
 import type { ZedPayload, ZedQuota } from "./types";
 
 function formatCents(cents?: number): string {
@@ -35,9 +36,16 @@ export const ZedAccountCard: React.FC<{
 
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
   const isSwitching = Boolean(ctx.busySwitch);
-  const hasReauthAction = Boolean(account.requiresReauth && ctx.onReauth);
-  const alertMessage =
-    account.requiresReauth || account.quotaError ? account.quotaError || account.reauthReason : undefined;
+  const authAlert = resolveAccountAuthAlert({
+    requiresReauth: account.requiresReauth,
+    reauthReason: account.reauthReason,
+    quotaError: account.quotaError,
+    platformLabel: "Zed",
+  });
+  const hasReauthAction = Boolean(authAlert && ctx.onReauth);
+  const alertMessage = authAlert ? authAlert.summary : account.quotaError || undefined;
+  const alertDetail =
+    authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
 
   return (
     <SortableCardShell
@@ -59,6 +67,7 @@ export const ZedAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
+            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
             <MoteBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
             {ctx.isActive && (
               <MoteBadge tone="success" dot>
@@ -124,23 +133,21 @@ export const ZedAccountCard: React.FC<{
       </div>
 
       {alertMessage && hasReauthAction && (
-        <div
-          className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-        >
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            <AlertTriangle size={12} className="shrink-0" />
-            <span className="truncate">{alertMessage}</span>
-          </span>
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={ctx.onReauth}
-            className="shrink-0 font-semibold underline cursor-pointer"
-          >
-            重新授权
-          </button>
-        </div>
+        <AccountCardAlertBanner
+          message={alertMessage}
+          detail={alertDetail}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          actions={
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={ctx.onReauth}
+              className="shrink-0 font-semibold underline cursor-pointer"
+            >
+              重新授权
+            </button>
+          }
+        />
       )}
 
       <AccountCardFooter

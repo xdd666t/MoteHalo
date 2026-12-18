@@ -153,13 +153,25 @@ func (u Usage) Record(estimate func(string, int64, int64, int64) float64) (Reque
 func (f AuthFile) Health() (string, int64, bool) {
 	var body struct {
 		Error struct {
-			Type   string
-			Code   string
-			Resets int64 `json:"resets_at"`
+			Type    string
+			Code    string
+			Message string
+			Resets  int64 `json:"resets_at"`
+		}
+		Detail struct {
+			Code    string
+			Message string
 		}
 	}
 	_ = json.Unmarshal([]byte(f.StatusMessage), &body)
-	reason := strings.ToLower(body.Error.Type + " " + body.Error.Code + " " + f.StatusMessage)
+	reason := strings.ToLower(strings.Join([]string{
+		body.Error.Type,
+		body.Error.Code,
+		body.Error.Message,
+		body.Detail.Code,
+		body.Detail.Message,
+		f.StatusMessage,
+	}, " "))
 	until := max(0, f.NextRetry.UnixMilli())
 	if untilMs := body.Error.Resets; untilMs > 0 {
 		until = untilMs
@@ -175,10 +187,38 @@ func (f AuthFile) Health() (string, int64, bool) {
 		return "额度用尽", until, true
 	case strings.Contains(reason, "rate_limit") || strings.Contains(reason, "429"):
 		return "请求限流", until, true
-	case strings.Contains(reason, "401") || strings.Contains(reason, "invalid_token") || strings.Contains(reason, "unauthorized"):
+	case isReauthStatusReason(reason):
 		return "需重新登录", 0, false
 	case until > 0:
 		return "冷却中", until, true
 	}
 	return "暂不可用", 0, false
+}
+
+func isReauthStatusReason(reason string) bool {
+	if strings.Contains(reason, "unsupported_country_region") || strings.Contains(reason, "refresh_token_reused") {
+		return false
+	}
+	for _, kw := range []string{
+		"401",
+		"unauthorized",
+		"invalid_token",
+		"token_expired",
+		"refresh_token_expired",
+		"refresh_token_invalidated",
+		"token_revoked",
+		"token_invalidated",
+		"invalid_grant",
+		"invalid_refresh_token",
+		"session_expired",
+		"authentication token is expired",
+		"authentication token has been invalidated",
+		"signing in again",
+		"reauth",
+	} {
+		if strings.Contains(reason, kw) {
+			return true
+		}
+	}
+	return false
 }

@@ -6,9 +6,10 @@ import {
   maskIdentity,
   planBadgeTone,
   quotaTone,
+  resolveAccountAuthAlert,
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
-import { AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
 import {
   formatCodeBuddyPartitionLabel,
   isCodeBuddyCN,
@@ -42,9 +43,16 @@ export const CodeBuddyAccountCard: React.FC<{
   const tone = q?.isUnlimited ? "success" : quotaTone(pct);
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
   const isSwitching = Boolean(ctx.busySwitch);
-  const hasReauthAction = Boolean(account.requiresReauth && ctx.onReauth);
-  const alertMessage =
-    account.requiresReauth || account.quotaError ? account.quotaError || account.reauthReason : undefined;
+  const authAlert = resolveAccountAuthAlert({
+    requiresReauth: account.requiresReauth,
+    reauthReason: account.reauthReason,
+    quotaError: account.quotaError,
+    platformLabel: "CodeBuddy",
+  });
+  const hasReauthAction = Boolean(authAlert && ctx.onReauth);
+  const alertMessage = authAlert ? authAlert.summary : account.quotaError || undefined;
+  const alertDetail =
+    authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
 
   return (
     <SortableCardShell
@@ -66,6 +74,7 @@ export const CodeBuddyAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(p.email || rawIdentity)}
         badges={
           <>
+            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
             <MoteBadge tone="neutral">{partLabel}</MoteBadge>
             <MoteBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
             {q?.expiring24h && q.expiring24h > 0 ? (
@@ -128,23 +137,21 @@ export const CodeBuddyAccountCard: React.FC<{
       ) : null}
 
       {alertMessage && hasReauthAction && (
-        <div
-          className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
-        >
-          <span className="flex min-w-0 items-center gap-1.5 truncate">
-            <AlertTriangle size={12} className="shrink-0" />
-            <span className="truncate">{alertMessage}</span>
-          </span>
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={ctx.onReauth}
-            className="shrink-0 font-semibold underline cursor-pointer"
-          >
-            重新授权
-          </button>
-        </div>
+        <AccountCardAlertBanner
+          message={alertMessage}
+          detail={alertDetail}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          actions={
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={ctx.onReauth}
+              className="shrink-0 font-semibold underline cursor-pointer"
+            >
+              重新授权
+            </button>
+          }
+        />
       )}
 
       <AccountCardFooter

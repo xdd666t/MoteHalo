@@ -6,6 +6,7 @@ import {
   maskIdentity,
   planBadgeTone,
   quotaTone,
+  resolveAccountAuthAlert,
   type PlatformCardRenderContext,
 } from "@mote/ai-sdk";
 import { PlatformUsageStrip } from "@mote/ai-usage";
@@ -60,14 +61,26 @@ export const AntigravityAccountCard: React.FC<{
     alertAction?.kind === "install_cli" || alertAction?.kind === "refresh",
   );
   const hasReauthAction = Boolean(alertAction?.kind === "reauth" && ctx.onReauth);
+  const authAlert =
+    hasReauthAction && !p.pendingOAuth
+      ? resolveAccountAuthAlert({
+          requiresReauth: account.requiresReauth,
+          reauthReason: account.reauthReason,
+          quotaError: account.quotaError,
+          platformLabel: "Antigravity",
+        })
+      : null;
   const hasInlineAlertActions = hasValidationActions || hasCliAction || hasReauthAction;
   const alertMessage =
     account.requiresReauth || disabled || q?.isForbidden || p.pendingOAuth || account.quotaError
-      ? account.quotaError ||
+      ? (authAlert?.summary ??
+          account.quotaError) ||
         p.disabledReason ||
         account.reauthReason ||
         (p.pendingOAuth ? "该账号尚未绑定 OAuth 凭据" : "账号需重新验证或授权")
       : undefined;
+  const alertDetail =
+    authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
 
   return (
     <SortableCardShell
@@ -90,6 +103,7 @@ export const AntigravityAccountCard: React.FC<{
         badges={
           <>
             {p.pendingOAuth && <MoteBadge tone="warning">待授权</MoteBadge>}
+            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
             <MoteBadge tone={planBadgeTone(tier)}>{tier}</MoteBadge>
             {ctx.isActive && (
               <MoteBadge tone="success" dot>
@@ -205,6 +219,7 @@ export const AntigravityAccountCard: React.FC<{
       {alertMessage && hasInlineAlertActions && (
         <AccountCardAlertBanner
           message={alertMessage}
+          detail={alertDetail}
           testId={`ag-alert-banner-${account.id}`}
           onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
           actions={

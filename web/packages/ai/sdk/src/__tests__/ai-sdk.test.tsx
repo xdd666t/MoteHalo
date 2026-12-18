@@ -16,6 +16,7 @@ import {
   persistAICurrentFirst,
   persistAIViewMode,
   registerAIPlatformPlugin,
+  resolveAccountAuthAlert,
   resolveEffectiveWindow,
   resolvePlatformDisplayCurrency,
   serializePinnedPlatforms,
@@ -507,5 +508,28 @@ describe("@mote/ai-sdk", () => {
     expect(untouched.percentage).toBe(100);
     expect(untouched.expiredReset).toBe(false);
     expect(untouched.resetLabel).toBe("正常");
+  });
+
+  it("classifies explicit token expiration and revocation into readable alerts while ignoring transient noise", () => {
+    const rawExpired = `failed to fetch usage: GET https://example.com/usage failed: 401 Unauthorized; body={"error":{"message":"Provided authentication token is expired. Please try signing in again.","code":"token_expired"}}`;
+    const expired = resolveAccountAuthAlert({ quotaError: rawExpired, platformLabel: "Demo" });
+    expect(expired).not.toBeNull();
+    expect(expired?.kind).toBe("expired");
+    expect(expired?.badgeLabel).toBe("已过期");
+    expect(expired?.errorCode).toBe("token_expired");
+    expect(expired?.summary).toBe("Demo 授权已过期（token_expired），请重新授权");
+    expect(expired?.rawDetail).toBe(rawExpired);
+
+    const revoked = resolveAccountAuthAlert({
+      tokenRevoked: true,
+      reauthReason: "授权已被服务端撤销或失效（token_invalidated），请重新 OAuth 登录",
+    });
+    expect(revoked?.kind).toBe("revoked");
+    expect(revoked?.badgeLabel).toBe("已撤销");
+    expect(revoked?.summary).toBe("授权已被服务端撤销或失效（token_invalidated），请重新 OAuth 登录");
+
+    expect(resolveAccountAuthAlert({ quotaError: "HTTP 401 refresh_token_reused" })).toBeNull();
+    expect(resolveAccountAuthAlert({ quotaError: "unsupported_country_region_territory" })).toBeNull();
+    expect(resolveAccountAuthAlert({ quotaError: "context deadline exceeded" })).toBeNull();
   });
 });

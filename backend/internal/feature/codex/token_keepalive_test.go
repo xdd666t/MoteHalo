@@ -255,4 +255,30 @@ func TestCodexClassifyAuthErrorDoesNotPermanentlyLockReused(t *testing.T) {
 	if class != proto.AuthErrTransient || reauth || revoked {
 		t.Fatalf("region error should be transient: class=%s reauth=%v revoked=%v", class, reauth, revoked)
 	}
+	expiredBody := `failed to fetch codex rate limits: GET https://chatgpt.com/backend-api/wham/usage failed: 401 Unauthorized; content-type=text/plain; body={"error":{"message":"Provided authentication token is expired. Please try signing in again.","type":"invalid_request_error","code":"token_expired","param":null},"status":401,"detail":{"code":"token_expired","message":"Provided authentication token is expired. Please try signing in again."}}`
+	class, reauth, revoked, friendly := proto.ClassifyAuthError("", expiredBody)
+	if class != proto.AuthErrExpired || !reauth || revoked {
+		t.Fatalf("token_expired should mark reauth without revoked: class=%s reauth=%v revoked=%v", class, reauth, revoked)
+	}
+	if !strings.Contains(friendly, "Codex 授权已过期（token_expired）") {
+		t.Fatalf("expected clean Chinese expired message, got %q", friendly)
+	}
+
+	p := New()
+	legacyAcc := spi.StoredAccount{
+		ID:         "legacy-expired",
+		Identity:   "expired@example.com",
+		QuotaError: expiredBody,
+		Payload:    hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", PlanType: "team"}),
+	}
+	proj := p.ProjectAccount(legacyAcc, time.Now().UnixMilli())
+	if proj.Health != "abnormal" || proj.CanSwitch || proj.EligibleForAuto {
+		t.Fatalf("legacy token_expired account should project abnormal and block switch: %+v", proj)
+	}
+	if !strings.Contains(proj.StatusWarning, "Codex 授权已过期（token_expired）") {
+		t.Fatalf("expected friendly projection StatusWarning, got %q", proj.StatusWarning)
+	}
+	if err := proto.ValidateSwitchPreconditions(legacyAcc, proto.DecodePayload(legacyAcc)); err == nil {
+		t.Fatal("expected ValidateSwitchPreconditions to reject legacy token_expired account")
+	}
 }

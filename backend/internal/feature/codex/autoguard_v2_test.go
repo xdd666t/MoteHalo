@@ -173,6 +173,7 @@ func TestSwitchRequiresPermanentAuthEvidence(t *testing.T) {
 		{&appserver.RPCError{HTTPStatus: 429, IsRateLimited: true, Message: "HTTP 429"}, false},
 		{errors.New("context deadline exceeded"), false},
 		{&appserver.RPCError{HTTPStatus: 401, IsUnauthorized: true, CodexErrorInfo: "token_revoked", Message: "token_revoked"}, true},
+		{&appserver.RPCError{HTTPStatus: 401, IsUnauthorized: true, Message: `401 Unauthorized; body={"error":{"code":"token_expired","message":"Provided authentication token is expired. Please try signing in again."}}`}, true},
 	} {
 		mut, _ := p.handleQuotaAppServerError(context.Background(), spi.StoredAccount{ID: "a1"}, Payload{}, "", tc.err)
 		if mut.QuotaError == nil || (mut.RequiresReauth != nil && *mut.RequiresReauth) != tc.permanent {

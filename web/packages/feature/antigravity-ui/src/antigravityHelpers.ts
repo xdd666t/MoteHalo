@@ -1,4 +1,5 @@
 import {
+  resolveAccountAuthAlert,
   resolveEffectiveWindow,
   type EffectiveWindowQuota,
   type PublicAccountEnvelope,
@@ -311,7 +312,15 @@ export function resolveAntigravityAlertAction(
     acc.requiresReauth ||
     errLower.includes("please sign in") ||
     errLower.includes("you are not logged into antigravity") ||
-    errLower.includes("invalid_grant")
+    errLower.includes("invalid_grant") ||
+    Boolean(
+      resolveAccountAuthAlert({
+        requiresReauth: acc.requiresReauth,
+        reauthReason: acc.reauthReason,
+        quotaError: acc.quotaError,
+        platformLabel: "Antigravity",
+      }),
+    )
   ) {
     return { kind: "reauth", label: "重新授权" };
   }

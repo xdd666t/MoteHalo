@@ -737,6 +737,73 @@ describe("@mote/feature-codex-ui", () => {
     expect(onReauth).toHaveBeenCalledTimes(1);
   });
 
+  it("renders expired badge and inline reauth banner instead of a lone exclamation icon for explicit token_expired quotaError", () => {
+    const nowMs = Date.now();
+    const onReauth = vi.fn();
+    const rawExpired = `failed to fetch codex rate limits: GET https://chatgpt.com/backend-api/wham/usage failed: 401 Unauthorized; content-type=text/plain; body={"error":{"message":"Provided authentication token is expired. Please try signing in again.","type":"invalid_request_error","code":"token_expired","param":null},"status":401,"detail":{"code":"token_expired","message":"Provided authentication token is expired. Please try signing in again."}}`;
+    render(
+      <CodexAccountCard
+        ctx={{
+          account: {
+            id: "expired-team",
+            platform: "codex",
+            identity: "fiddle-saggy-turf@duck.com",
+            displayName: "Team Workspace",
+            status: "active",
+            priority: 0,
+            requiresReauth: false,
+            quotaError: rawExpired,
+            tags: [],
+            hasCredentials: true,
+            projection: {
+              id: "expired-team",
+              platform: "codex",
+              title: "fiddle-saggy-turf@duck.com",
+              planLabel: "TEAM",
+              tierKey: "ENTERPRISE",
+              health: "abnormal",
+              score: -100,
+              primaryMetric: "100%/100%",
+              searchHaystack: "fiddle-saggy-turf@duck.com",
+              canRefresh: true,
+              canSwitch: false,
+              canCheckin: false,
+              eligibleForAuto: false,
+            },
+            payload: { authMode: "oauth", planType: "team" },
+            quota: { hourlyPercentage: 100, hourlyPresent: true, weeklyPercentage: 100, weeklyPresent: true, updatedAt: nowMs },
+            createdAt: nowMs,
+            lastUsedAt: nowMs,
+            lastRefreshedAt: nowMs,
+          },
+          nowMs,
+          isActive: false,
+          isSelected: false,
+          isRecommended: false,
+          isBusy: false,
+          privacyMode: false,
+          onToggleSelect: vi.fn(),
+          onSwitch: vi.fn(),
+          onRefresh: vi.fn(),
+          onReauth,
+          onDelete: vi.fn(),
+          onOpenDetail: vi.fn(),
+          onOpenMeta: vi.fn(),
+          onOpenLaunch: vi.fn(),
+        }}
+      />,
+    );
+
+    const card = screen.getByTestId("codex-card-expired-team");
+    expect(screen.queryByTestId("codex-error-icon-expired-team")).toBeNull();
+    expect(card.textContent).toContain("已过期");
+    expect(screen.getByTestId("codex-alert-banner-expired-team").textContent).toContain(
+      "Codex 授权已过期（token_expired），请重新授权",
+    );
+    fireEvent.click(screen.getByText("重新授权"));
+    expect(onReauth).toHaveBeenCalledTimes(1);
+  });
+
   it("previews mismatched Codex session providers and triggers close-and-repair RPC", async () => {
     const callMock = vi.fn(async (method: string, params?: unknown) => {
       if (method === "codex.repairSessionProviders") {

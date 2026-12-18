@@ -1,5 +1,5 @@
 import type { AIPlatformClientPlugin, CompactQuotaChip } from "@mote/ai-sdk";
-import { formatLiveQuotaTooltip, maskIdentity } from "@mote/ai-sdk";
+import { formatLiveQuotaTooltip, maskIdentity, resolveAccountAuthAlert } from "@mote/ai-sdk";
 import { CodexAccountCard } from "./components/CodexAccountCard";
 import { CodexDetailBody } from "./components/CodexDetailBody";
 import { CodexIcon } from "./CodexIcon";
@@ -97,6 +97,16 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       });
     }
     const rawIdentity = acc.identity || acc.displayName || acc.id;
+    const authAlert =
+      !isApiKey && !p.deviceRestricted
+        ? resolveAccountAuthAlert({
+            requiresReauth: acc.requiresReauth,
+            reauthReason: acc.reauthReason,
+            quotaError: acc.quotaError,
+            tokenRevoked: p.tokenRevoked,
+            platformLabel: "Codex",
+          })
+        : null;
     return {
       platform: "codex",
       id: acc.id,
@@ -108,8 +118,8 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       creditsText: isApiKey ? `API Key ${p.apiKeyMasked || ""}` : undefined,
       warning: disabled
         ? p.disabledReason || "已失效"
-        : acc.requiresReauth
-          ? acc.reauthReason || "需授权"
+        : authAlert
+          ? authAlert.summary
           : acc.quotaError,
       canRefresh: !isApiKey,
     };
@@ -132,6 +142,16 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       .filter((s) => s.length > 4)
       .join("\n");
     const rawIdentity = acc.identity || acc.displayName || acc.id;
+    const authAlert =
+      !isApiKey && !p.deviceRestricted
+        ? resolveAccountAuthAlert({
+            requiresReauth: acc.requiresReauth,
+            reauthReason: acc.reauthReason,
+            quotaError: acc.quotaError,
+            tokenRevoked: p.tokenRevoked,
+            platformLabel: "Codex",
+          })
+        : null;
     return {
       platform: "codex",
       id: acc.id,
@@ -146,8 +166,8 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       resetHint: eff?.hourly?.resetLabel || eff?.weekly?.resetLabel,
       statusWarn: disabled
         ? p.disabledReason || "已失效"
-        : acc.requiresReauth
-          ? acc.reauthReason || "需重新授权"
+        : authAlert
+          ? authAlert.summary
           : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: !isApiKey,

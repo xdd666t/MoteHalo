@@ -115,6 +115,8 @@ func (p *Plugin) readAppServerAccountAndLimits(
 		if info2, rErr := opened.Session.ReadAccount(readCtx, true); rErr == nil {
 			accInfo = info2
 			rl, rlErr = opened.Session.ReadRateLimits(readCtx)
+		} else if class, _, _, _ := proto.ClassifyAuthError(extractAuthErrCodeFromErr(rErr), rErr.Error()); class != proto.AuthErrTransient {
+			rlErr = rErr
 		}
 	}
 	return accInfo, accErr, rl, rlErr
@@ -267,7 +269,7 @@ func (p *Plugin) handleQuotaAppServerError(ctx context.Context, acc spi.StoredAc
 		msg := "当前本机 Codex CLI 版本过低，不支持 app-server 查额度，请点击「一键升级 CLI」"
 		return spi.AccountMutation{QuotaError: &msg, TouchedRefreshed: true}, errors.New(msg)
 	}
-	_, reauth, revoked, friendly := proto.ClassifyAuthError("", err.Error())
+	_, reauth, revoked, friendly := proto.ClassifyAuthError(extractAuthErrCodeFromErr(err), err.Error())
 	if errors.Is(err, proto.ErrIdentityMismatch) {
 		reauth = true
 	}

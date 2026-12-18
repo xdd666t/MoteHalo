@@ -415,7 +415,7 @@ func classifyErrorMessage(method string, code int, msg, info, details string) *R
 	if strings.Contains(combined, "429") || strings.Contains(combined, "ratelimitexceeded") || strings.Contains(combined, "usagelimitexceeded") || strings.Contains(combined, "too many requests") {
 		err.IsRateLimited = true
 	}
-	if strings.Contains(combined, "401") || strings.Contains(combined, "unauthorized") || strings.Contains(combined, "invalid_grant") || strings.Contains(combined, "token_revoked") || strings.Contains(combined, "token_invalidated") || strings.Contains(combined, "refresh_token_reused") {
+	if strings.Contains(combined, "401") || strings.Contains(combined, "unauthorized") || strings.Contains(combined, "invalid_grant") || strings.Contains(combined, "token_revoked") || strings.Contains(combined, "token_invalidated") || strings.Contains(combined, "token_expired") || strings.Contains(combined, "invalid_token") || strings.Contains(combined, "refresh_token_expired") || strings.Contains(combined, "refresh_token_invalidated") || strings.Contains(combined, "refresh_token_reused") {
 		err.IsUnauthorized = true
 	}
 	return err
