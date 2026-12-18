@@ -21,8 +21,14 @@ import (
 	"github.com/egoist/mygo/netproxy"
 
 	"mote/backend/internal/core/contract"
+	"mote/backend/internal/core/foundation"
 	netutil "mote/backend/internal/core/http"
+	"mote/backend/internal/core/persistence"
 )
+
+// updatePublicKey 由构建阶段通过 -ldflags -X 与 github.com/egoist/mygo.packageUpdateKey 同步注入，
+// 供 Windows 退出后安全替换兜底通道严格复用同一套 Ed25519 验签。
+var updatePublicKey string
 
 const (
 	publicFeedURLTemplate = "https://github.com/xdd666t/mote/releases/latest/download/update-%s-%s.json"
@@ -31,15 +37,22 @@ const (
 )
 
 type mygoUpdateProvider struct {
-	checkMu       sync.Mutex
-	installMu     sync.Mutex
-	enabledOnce   sync.Once
-	enabled       bool
-	stagedMacOS   atomic.Bool
-	goos          string
-	cleanupFn     func() int
-	mirrorPrefix  func() string
-	beforeInstall func()
+	checkMu          sync.Mutex
+	installMu        sync.Mutex
+	stagedMu         sync.Mutex
+	enabledOnce      sync.Once
+	enabled          bool
+	nativeEnabled    bool
+	stagedMacOS      atomic.Bool
+	stagedWindows    *windowsStagedSession
+	goos             string
+	cleanupFn        func() int
+	cleanupExclFn    func(excludeDir string) int
+	mirrorPrefix     func() string
+	beforeInstall    func()
+	launchHelperFn   func(helperExe, jobPath string, elevated bool) error
+	quitAppFn        func()
+	needsElevationFn func(targetDir, exePath string) bool
 }
 
 // InstallDesktopNetworkHooks 将 Windows 系统代理（WinHTTP/WinINET/PAC）与环境变量代理统一注入 core/http，
@@ -51,15 +64,28 @@ func InstallDesktopNetworkHooks() {
 // NewMyGoUpdateProvider 提供公开仓库免 Token 的 Windows 桌面端 MyGo 原生自更新器桥接实现。
 // 可选传入 beforeInstall 钩子，在原地热替换磁盘目录前冻结当前运行版本的前端静态快照。
 func NewMyGoUpdateProvider(mirrorPrefixGetter func() string, beforeInstall ...func()) contract.DesktopUpdateProvider {
+	return NewMyGoUpdateProviderWithQuit(mirrorPrefixGetter, nil, beforeInstall...)
+}
+
+// NewMyGoUpdateProviderWithQuit 与 NewMyGoUpdateProvider 相同，但允许桌面组合根注入优雅退出回调，
+// 使 Windows 退出后替换助手启动后能立即按「卸载 UI/WebView -> 后台刷盘 -> 结束主循环」顺序退出。
+func NewMyGoUpdateProviderWithQuit(mirrorPrefixGetter func() string, quitFn func(), beforeInstall ...func()) contract.DesktopUpdateProvider {
 	var hook func()
 	if len(beforeInstall) > 0 {
 		hook = beforeInstall[0]
 	}
+	if quitFn == nil {
+		quitFn = mygo.App.Quit
+	}
 	return &mygoUpdateProvider{
-		goos:          runtime.GOOS,
-		cleanupFn:     CleanupStaleUpdateDirs,
-		mirrorPrefix:  mirrorPrefixGetter,
-		beforeInstall: hook,
+		goos:             runtime.GOOS,
+		cleanupFn:        CleanupStaleUpdateDirs,
+		cleanupExclFn:    cleanupStaleUpdateDirsExcluding,
+		mirrorPrefix:     mirrorPrefixGetter,
+		beforeInstall:    hook,
+		launchHelperFn:   launchStagedHelper,
+		quitAppFn:        quitFn,
+		needsElevationFn: needsElevationForTarget,
 	}
 }
 
@@ -71,11 +97,41 @@ func (p *mygoUpdateProvider) currentGOOS() string {
 }
 
 func (p *mygoUpdateProvider) runCleanup() {
+	excludeDir := p.activeWindowsStagedDir()
+	if excludeDir != "" {
+		if p.cleanupExclFn != nil {
+			p.cleanupExclFn(excludeDir)
+			return
+		}
+		if p.cleanupFn == nil {
+			cleanupStaleUpdateDirsExcluding(excludeDir)
+		}
+		return
+	}
 	if p.cleanupFn != nil {
 		p.cleanupFn()
 		return
 	}
 	CleanupStaleUpdateDirs()
+}
+
+func (p *mygoUpdateProvider) activeWindowsStagedDir() string {
+	p.stagedMu.Lock()
+	defer p.stagedMu.Unlock()
+	if p.stagedWindows == nil {
+		return ""
+	}
+	return p.stagedWindows.workDir
+}
+
+func (p *mygoUpdateProvider) replaceWindowsStaged(next *windowsStagedSession) {
+	p.stagedMu.Lock()
+	prev := p.stagedWindows
+	p.stagedWindows = next
+	p.stagedMu.Unlock()
+	if prev != nil && (next == nil || prev.workDir != next.workDir) {
+		_ = removeAllWithRetry(prev.workDir, 3)
+	}
 }
 
 func (p *mygoUpdateProvider) handleInstallResult(installErr error) {
@@ -134,7 +190,18 @@ func (p *mygoUpdateProvider) Enabled() bool {
 			p.enabled = false
 			return
 		}
-		p.enabled = mygo.Updater.Enabled()
+		p.nativeEnabled = mygo.Updater.Enabled()
+		if p.nativeEnabled {
+			p.enabled = true
+			return
+		}
+		// Windows 生产版本安装在受保护目录（如 Program Files）导致父目录不可写时，
+		// 只要具备编译期 Ed25519 公钥且当前用户缓存目录可写，仍启用退出后暂存 + 按需 UAC 更新。
+		if p.currentGOOS() == "windows" && !mygo.IsDev() && strings.TrimSpace(updatePublicKey) != "" {
+			if _, err := stagedUpdateRootDir(); err == nil {
+				p.enabled = true
+			}
+		}
 	})
 	return p.enabled
 }
@@ -153,17 +220,31 @@ func (p *mygoUpdateProvider) resolveMirrorPrefix() string {
 	return strings.TrimRight(strings.TrimSpace(p.mirrorPrefix()), "/")
 }
 
-func (p *mygoUpdateProvider) Check(ctx context.Context) (*contract.DesktopReleaseInfo, error) {
-	if !p.Enabled() {
-		return nil, nil
+func (p *mygoUpdateProvider) newPublicSource() *publicUpdateSource {
+	cacheDir := ""
+	if p.currentGOOS() == "windows" && strings.TrimSpace(updatePublicKey) != "" {
+		if root, err := stagedUpdateRootDir(); err == nil {
+			cacheDir = root
+		}
 	}
-	p.checkMu.Lock()
-	src := &publicUpdateSource{
+	return &publicUpdateSource{
 		feedURL:      p.resolveFeedURL(),
 		mirrorPrefix: p.resolveMirrorPrefix(),
 		client:       &http.Client{Transport: netproxy.Transport(), Timeout: 30 * time.Second},
 		dlClient:     &http.Client{Transport: netproxy.Transport()},
+		cacheDir:     cacheDir,
 	}
+}
+
+func (p *mygoUpdateProvider) Check(ctx context.Context) (*contract.DesktopReleaseInfo, error) {
+	if !p.Enabled() {
+		return nil, nil
+	}
+	src := p.newPublicSource()
+	if !p.nativeEnabled {
+		return p.checkWindowsStagedOnly(ctx, src)
+	}
+	p.checkMu.Lock()
 	mygo.Updater.SetSource(src)
 	up, err := mygo.Updater.Check(ctx)
 	p.checkMu.Unlock()
@@ -181,10 +262,25 @@ func (p *mygoUpdateProvider) Check(ctx context.Context) (*contract.DesktopReleas
 	installFn := func(installCtx context.Context, onProgress func(downloaded, total int64)) error {
 		p.installMu.Lock()
 		defer p.installMu.Unlock()
+		defer src.discardCachedArchive()
 		if p.beforeInstall != nil {
 			p.beforeInstall()
 		}
 		installErr := origInstall(installCtx, onProgress)
+		if installErr == nil {
+			p.replaceWindowsStaged(nil)
+			p.handleInstallResult(nil)
+			return nil
+		}
+		if p.currentGOOS() == "windows" && isReplaceLockOrPermissionError(installErr) {
+			stageErr := p.stageWindowsUpdateFallback(installCtx, src, onProgress)
+			if stageErr == nil {
+				p.handleInstallResult(nil)
+				return nil
+			}
+			p.handleInstallResult(installErr)
+			return fmt.Errorf("%w（退出后暂存替换兜底失败: %v）", installErr, stageErr)
+		}
 		p.handleInstallResult(installErr)
 		return installErr
 	}
@@ -196,10 +292,81 @@ func (p *mygoUpdateProvider) Check(ctx context.Context) (*contract.DesktopReleas
 	}, nil
 }
 
-func (p *mygoUpdateProvider) Relaunch() {
-	if p.Enabled() {
-		mygo.App.Relaunch()
+func (p *mygoUpdateProvider) checkWindowsStagedOnly(ctx context.Context, src *publicUpdateSource) (*contract.DesktopReleaseInfo, error) {
+	rc, err := src.Manifest(ctx, false)
+	if err != nil {
+		return nil, err
 	}
+	_ = rc.Close()
+
+	m := src.lastManifestSnapshot()
+	if strings.TrimSpace(m.Version) == "" || strings.TrimSpace(m.URL) == "" || strings.TrimSpace(m.Signature) == "" {
+		return nil, fmt.Errorf("更新清单不完整")
+	}
+	if compareUpdateSemver(m.Version, foundation.AppVersion()) <= 0 {
+		return nil, nil
+	}
+	installFn := func(installCtx context.Context, onProgress func(downloaded, total int64)) error {
+		p.installMu.Lock()
+		defer p.installMu.Unlock()
+		defer src.discardCachedArchive()
+		if p.beforeInstall != nil {
+			p.beforeInstall()
+		}
+		err := p.stageWindowsUpdateFallback(installCtx, src, onProgress)
+		p.handleInstallResult(err)
+		return err
+	}
+	return &contract.DesktopReleaseInfo{
+		Version:     m.Version,
+		Notes:       strings.TrimSpace(m.Notes),
+		ForceUpdate: m.ForceUpdate,
+		Install:     installFn,
+	}, nil
+}
+
+func (p *mygoUpdateProvider) Relaunch() {
+	_ = p.RelaunchWithError()
+}
+
+func (p *mygoUpdateProvider) RelaunchWithError() error {
+	if !p.Enabled() {
+		return nil
+	}
+	p.stagedMu.Lock()
+	sess := p.stagedWindows
+	p.stagedMu.Unlock()
+	if sess == nil {
+		mygo.App.Relaunch()
+		return nil
+	}
+	elevated := false
+	if p.needsElevationFn != nil {
+		elevated = p.needsElevationFn(sess.job.TargetDir, sess.job.RelaunchExe)
+	}
+	job := sess.job
+	job.ParentPID = os.Getpid()
+	job.Elevated = elevated
+	rawJob, err := json.Marshal(job)
+	if err != nil {
+		return err
+	}
+	if err := persistence.AtomicWriteFile(sess.jobPath, rawJob, 0o600); err != nil {
+		return err
+	}
+	launchFn := p.launchHelperFn
+	if launchFn == nil {
+		launchFn = launchStagedHelper
+	}
+	if err := launchFn(sess.helperExe, sess.jobPath, elevated); err != nil {
+		return err
+	}
+	quitFn := p.quitAppFn
+	if quitFn == nil {
+		quitFn = mygo.App.Quit
+	}
+	quitFn()
+	return nil
 }
 
 func (p *mygoUpdateProvider) CleanupLeftovers() {
@@ -212,25 +379,56 @@ func (p *mygoUpdateProvider) CleanupLeftovers() {
 // publicUpdateSource 实现 mygo.UpdateSource：零 Token 访问公开 GitHub Release 清单与签名归档，
 // 支持复用用户配置的下载镜像前缀并在失败时自动回退至 GitHub 官方源，同时透传扩展字段 forceUpdate。
 type publicUpdateSource struct {
-	mu           sync.RWMutex
-	feedURL      string
-	mirrorPrefix string
-	client       *http.Client
-	dlClient     *http.Client
-	forceUpdate  bool
-	releaseNotes string
+	mu                sync.RWMutex
+	feedURL           string
+	mirrorPrefix      string
+	client            *http.Client
+	dlClient          *http.Client
+	cacheDir          string
+	cachedArchivePath string
+	manifest          updateManifest
 }
 
 func (s *publicUpdateSource) lastForceUpdate() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.forceUpdate
+	return s.manifest.ForceUpdate
 }
 
 func (s *publicUpdateSource) lastNotes() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.releaseNotes
+	return strings.TrimSpace(s.manifest.Notes)
+}
+
+func (s *publicUpdateSource) lastManifestSnapshot() updateManifest {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.manifest
+}
+
+func (s *publicUpdateSource) setCachedArchive(path string) {
+	s.mu.Lock()
+	old := s.cachedArchivePath
+	s.cachedArchivePath = path
+	s.mu.Unlock()
+	if old != "" && old != path {
+		_ = os.Remove(old)
+	}
+}
+
+func (s *publicUpdateSource) takeCachedArchive() string {
+	s.mu.Lock()
+	path := s.cachedArchivePath
+	s.cachedArchivePath = ""
+	s.mu.Unlock()
+	return path
+}
+
+func (s *publicUpdateSource) discardCachedArchive() {
+	if path := s.takeCachedArchive(); path != "" {
+		_ = os.Remove(path)
+	}
 }
 
 func (s *publicUpdateSource) Manifest(ctx context.Context, _ bool) (io.ReadCloser, error) {
@@ -245,21 +443,34 @@ func (s *publicUpdateSource) Manifest(ctx context.Context, _ bool) (io.ReadClose
 		return nil, fmt.Errorf("读取更新清单失败: %w", err)
 	}
 
-	var meta struct {
-		Notes       string `json:"notes"`
-		ForceUpdate bool   `json:"forceUpdate"`
-	}
+	var meta updateManifest
 	if json.Unmarshal(raw, &meta) == nil {
+		meta.Notes = strings.TrimSpace(meta.Notes)
 		s.mu.Lock()
-		s.forceUpdate = meta.ForceUpdate
-		s.releaseNotes = strings.TrimSpace(meta.Notes)
+		s.manifest = meta
 		s.mu.Unlock()
 	}
 	return io.NopCloser(bytes.NewReader(raw)), nil
 }
 
-func (s *publicUpdateSource) Open(ctx context.Context, rawURL string) (io.ReadCloser, error) {
+func (s *publicUpdateSource) openDirect(ctx context.Context, rawURL string) (io.ReadCloser, error) {
 	return s.fetchWithFallback(ctx, s.dlClient, rawURL)
+}
+
+func (s *publicUpdateSource) Open(ctx context.Context, rawURL string) (io.ReadCloser, error) {
+	rc, err := s.openDirect(ctx, rawURL)
+	if err != nil {
+		return nil, err
+	}
+	m := s.lastManifestSnapshot()
+	if s.cacheDir != "" && strings.TrimSpace(rawURL) == strings.TrimSpace(m.URL) && m.Size > 0 {
+		return newCachingArchiveReadCloser(rc, s.cacheDir, m.Size, func(cachePath string, ok bool) {
+			if ok && cachePath != "" {
+				s.setCachedArchive(cachePath)
+			}
+		}), nil
+	}
+	return rc, nil
 }
 
 func (s *publicUpdateSource) candidateURLs(rawURL string) []string {

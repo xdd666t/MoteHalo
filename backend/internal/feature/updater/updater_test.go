@@ -230,6 +230,69 @@ func TestCompareSemver(t *testing.T) {
 	}
 }
 
+type mockRelaunchErrProvider struct {
+	mockDesktopProvider
+	relaunchErr error
+}
+
+func (m *mockRelaunchErrProvider) RelaunchWithError() error {
+	m.relaunchCnt.Add(1)
+	if m.relaunchDone != nil {
+		select {
+		case m.relaunchDone <- struct{}{}:
+		default:
+		}
+	}
+	return m.relaunchErr
+}
+
+func TestUpdaterRelaunchWithErrorReportsFailure(t *testing.T) {
+	rt := NewRuntime("0.2.31", nil, nil, nil)
+	rt.relaunchDelay = 5 * time.Millisecond
+
+	provider := &mockRelaunchErrProvider{
+		mockDesktopProvider: mockDesktopProvider{
+			enabled:      true,
+			relaunchDone: make(chan struct{}, 1),
+			checkFn: func(ctx context.Context) (*contract.DesktopReleaseInfo, error) {
+				return &contract.DesktopReleaseInfo{
+					Version: "0.2.38",
+					Install: func(ctx context.Context, onProgress func(downloaded, total int64)) error {
+						return nil
+					},
+				}, nil
+			},
+		},
+		relaunchErr: errors.New("已取消管理员授权"),
+	}
+	rt.SetDesktopUpdateProvider(provider)
+
+	st, err := rt.CheckAndPrepareUpdate(context.Background(), true)
+	if err != nil || !st.ReadyToInstall {
+		t.Fatalf("expected ready status, got st=%+v err=%v", st, err)
+	}
+
+	rt.InstallAndRestart()
+	select {
+	case <-provider.relaunchDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected RelaunchWithError to be invoked")
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		snap := rt.StatusSnapshot()
+		if snap.Phase == "Failed" {
+			if snap.ReadyToInstall {
+				t.Fatalf("expected ReadyToInstall=false after relaunch failure, got %+v", snap)
+			}
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("expected Failed status after RelaunchWithError, got %+v", rt.StatusSnapshot())
+}
+
 func TestUpdaterMacOSPreservesStagedUpdateOnRelaunchAndShutdown(t *testing.T) {
 	rt := NewRuntime("0.1.88", nil, nil, nil)
 	rt.goos = "darwin"

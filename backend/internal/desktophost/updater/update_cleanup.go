@@ -12,14 +12,51 @@ const (
 	mygoOldEntryMarker = ".old-"
 )
 
-// CleanupStaleUpdateDirs 清理当前桌面可执行文件所在目录及其父目录中遗留的 MyGo 自更新临时目录与旧文件。
+// CleanupStaleUpdateDirs 清理当前桌面可执行文件所在目录及其父目录中遗留的 MyGo 自更新临时目录与旧文件，
+// 同时清理用户缓存目录中已完成或异常中断遗留的暂存更新目录。
 // 应在进程取得单实例锁后启动阶段、每次热更新结束以及应用退出收尾时调用，避免异常中断或 Windows 文件锁留下残留目录。
 func CleanupStaleUpdateDirs() int {
-	exePath, err := os.Executable()
-	if err != nil || strings.TrimSpace(exePath) == "" {
+	return cleanupStaleUpdateDirsExcluding("")
+}
+
+func cleanupStaleUpdateDirsExcluding(excludeStagedDir string) int {
+	removed := 0
+	if exePath, err := os.Executable(); err == nil && strings.TrimSpace(exePath) != "" {
+		removed += cleanupStaleUpdateDirsForExe(exePath)
+	}
+	if rootDir, err := stagedUpdateRootDir(); err == nil && strings.TrimSpace(rootDir) != "" {
+		removed += cleanupStagedUpdateEntries(rootDir, excludeStagedDir)
+	}
+	return removed
+}
+
+func cleanupStagedUpdateEntries(rootDir, excludeWorkDir string) int {
+	entries, err := os.ReadDir(rootDir)
+	if err != nil {
 		return 0
 	}
-	return cleanupStaleUpdateDirsForExe(exePath)
+	cleanExclude := ""
+	if strings.TrimSpace(excludeWorkDir) != "" {
+		cleanExclude = filepath.Clean(excludeWorkDir)
+	}
+	removed := 0
+	for _, entry := range entries {
+		if entry.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		name := entry.Name()
+		if !strings.HasPrefix(name, stagedApplyPrefix) && !strings.HasPrefix(name, stagedDownloadPrefix) {
+			continue
+		}
+		fullPath := filepath.Join(rootDir, name)
+		if cleanExclude != "" && strings.EqualFold(filepath.Clean(fullPath), cleanExclude) {
+			continue
+		}
+		if removeAllWithRetry(fullPath, 3) == nil {
+			removed++
+		}
+	}
+	return removed
 }
 
 // resolveUpdateTargetDir 归一化 MyGo 热更新的安装根目录：

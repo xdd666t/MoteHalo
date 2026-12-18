@@ -134,7 +134,7 @@ func MygoUpdateLdflagsForTarget(repoRoot, target string) string {
 	}
 	feed := fmt.Sprintf("https://github.com/%s/releases/latest/download/update-%s.json", gh, cleanTarget)
 	return fmt.Sprintf(
-		" -X %sproduction=1 -X %spackageName=%s -X %spackageVersion=%s -X %spackageIdentifier=%s -X %spackageURLSchemes=%s -X %spackageUpdateFeed=%s -X %spackageUpdateKey=%s",
+		" -X %sproduction=1 -X %spackageName=%s -X %spackageVersion=%s -X %spackageIdentifier=%s -X %spackageURLSchemes=%s -X %spackageUpdateFeed=%s -X %spackageUpdateKey=%s -X mote/backend/internal/desktophost/updater.updatePublicKey=%s",
 		mygoPackagePrefix,
 		mygoPackagePrefix, mygoAppName,
 		mygoPackagePrefix, ver,
@@ -142,6 +142,7 @@ func MygoUpdateLdflagsForTarget(repoRoot, target string) string {
 		mygoPackagePrefix, mygoAppURLSchemes,
 		mygoPackagePrefix, feed,
 		mygoPackagePrefix, pub,
+		pub,
 	)
 }
 

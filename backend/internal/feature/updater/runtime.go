@@ -440,6 +440,15 @@ func (r *Runtime) finishInstallAndRelaunch(provider contract.DesktopUpdateProvid
 		time.Sleep(delay)
 	}
 	if !r.isClosing() && provider.Enabled() {
+		if rl, ok := provider.(contract.DesktopUpdateRelauncher); ok {
+			if err := rl.RelaunchWithError(); err != nil && !r.isClosing() {
+				if r.logger != nil {
+					r.logger.Error("updater", "启动更新重启替换失败: %v", err)
+				}
+				r.failWith(fmt.Sprintf("启动更新替换失败: %s", strings.TrimSpace(err.Error())))
+			}
+			return
+		}
 		provider.Relaunch()
 	}
 }

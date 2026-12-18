@@ -62,6 +62,13 @@ type DesktopUpdateReasonProvider interface {
 	DisabledReason() string
 }
 
+// DesktopUpdateRelauncher 为可选扩展接口，允许桌面宿主在重启应用以完成更新前
+// 启动退出后替换助手（含 Windows 按需 UAC 提权）；当用户取消授权或助手启动失败时返回错误，
+// 阻止当前进程退出并向前端反馈失败原因。
+type DesktopUpdateRelauncher interface {
+	RelaunchWithError() error
+}
+
 // PlatformUsageWindowTarget 描述独立 AI 用量统计弹窗的初始与动态切换上下文。
 type PlatformUsageWindowTarget struct {
 	Platform   string `json:"platform"`

@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -38,6 +39,7 @@ type desktopFlags struct {
 	devOpenIPC         bool
 	unlockTarget       string
 	elevatedUnlockerOp string
+	applyStagedUpdate  string
 }
 
 type desktopHosts struct {
@@ -62,6 +64,7 @@ func parseDesktopFlags() desktopFlags {
 	flag.BoolVar(&f.devOpenIPC, "dev-no-token", false, "本地浏览器开发联调模式（免会话 Token）")
 	flag.StringVar(&f.unlockTarget, "unlock", "", "直接打开独立文件解除占用弹窗并扫描指定路径")
 	flag.StringVar(&f.elevatedUnlockerOp, "elevated-unlocker-op", "", "按需单次 UAC 提权执行受控解锁任务文件后立即退出")
+	flag.StringVar(&f.applyStagedUpdate, "apply-staged-update", "", "执行退出后暂存热更新替换任务并拉起新版本")
 	flag.Parse()
 	return f
 }
@@ -212,45 +215,47 @@ func buildRuntimeGraph(
 	trayCtrl *atomic.Pointer[desktophost.TrayController],
 	exitCoord *atomic.Pointer[desktophost.ExitCoordinator],
 	gracefulExitTimeout time.Duration,
+	requestQuit func(),
 ) (*background.RuntimeGraph, error) {
-	graph, err := background.NewRuntimeGraph(background.Config{
-		CustomDataRoot:     flags.dataRoot,
-		ListenAddr:         flags.listenAddr,
-		SessionToken:       desktopipc.GenerateSessionToken(),
-		RequireToken:       !flags.smokeVerify && !flags.devOpenIPC,
-		StaticFS:           staticFS,
-		WindowHost:         hosts.wv,
-		TaskbarMonitorHost: hosts.taskbar,
-		TaskbarPopoverHost: hosts.popover,
-		FileUnlockerHost:   hosts.unlocker,
-		ServiceWindowHost:  hosts.service,
-		UsageWindowHost:    hosts.usage,
-		OAuthWebViewHost:   hosts.oauth,
-		OnTrayUpdated: func(contrib contract.TrayContribution) {
-			if tc := trayCtrl.Load(); tc != nil {
-				tc.ScheduleUpdate(contrib)
-			}
-		},
-		OnRequestQuit: func() {
-			if ec := exitCoord.Load(); ec != nil {
-				go ec.BeginExit(gracefulExitTimeout)
-				return
-			}
-			app.Quit()
-		},
-	})
-	if err != nil {
-		return nil, err
-	}
+	var graphRef atomic.Pointer[background.RuntimeGraph]
+	var desktopUpdateProvider contract.DesktopUpdateProvider
 	if !flags.smokeVerify {
 		var beforeUpdateInstall func()
 		if pinnedStaticFS != nil {
 			beforeUpdateInstall = func() { _ = pinnedStaticFS.Freeze() }
 		}
-		graph.UpdaterRuntime.SetDesktopUpdateProvider(desktopupdater.NewMyGoUpdateProvider(func() string {
-			return graph.SettingsRuntime.Snapshot().Settings.Behavior.DownloadMirrorPrefix
-		}, beforeUpdateInstall))
+		desktopUpdateProvider = desktopupdater.NewMyGoUpdateProviderWithQuit(func() string {
+			if g := graphRef.Load(); g != nil && g.SettingsRuntime != nil {
+				return g.SettingsRuntime.Snapshot().Settings.Behavior.DownloadMirrorPrefix
+			}
+			return ""
+		}, requestQuit, beforeUpdateInstall)
 	}
+	graph, err := background.NewRuntimeGraph(background.Config{
+		CustomDataRoot:        flags.dataRoot,
+		ListenAddr:            flags.listenAddr,
+		SessionToken:          desktopipc.GenerateSessionToken(),
+		RequireToken:          !flags.smokeVerify && !flags.devOpenIPC,
+		StaticFS:              staticFS,
+		WindowHost:            hosts.wv,
+		TaskbarMonitorHost:    hosts.taskbar,
+		TaskbarPopoverHost:    hosts.popover,
+		FileUnlockerHost:      hosts.unlocker,
+		ServiceWindowHost:     hosts.service,
+		UsageWindowHost:       hosts.usage,
+		OAuthWebViewHost:      hosts.oauth,
+		DesktopUpdateProvider: desktopUpdateProvider,
+		OnTrayUpdated: func(contrib contract.TrayContribution) {
+			if tc := trayCtrl.Load(); tc != nil {
+				tc.ScheduleUpdate(contrib)
+			}
+		},
+		OnRequestQuit: requestQuit,
+	})
+	if err != nil {
+		return nil, err
+	}
+	graphRef.Store(graph)
 	return graph, nil
 }
 
@@ -292,14 +297,28 @@ func registerDesktopAppCallbacks(
 	app.OnWillQuit(func(_ *mygo.QuitEvent) { coordinator.OnWillQuit(gracefulExitTimeout) })
 }
 
-func main() {
-	platform.ApplyProcessRuntimeHygiene()
-	flags := parseDesktopFlags()
+func dispatchHelperMode(flags desktopFlags) bool {
+	if flags.applyStagedUpdate != "" {
+		if err := desktopupdater.ExecuteStagedUpdateJobFile(flags.applyStagedUpdate); err != nil {
+			fmt.Fprintf(os.Stderr, "执行暂存更新替换任务失败: %v\n", err)
+			os.Exit(1)
+		}
+		return true
+	}
 	if flags.elevatedUnlockerOp != "" {
 		if err := background.ExecuteElevatedUnlockerJobFile(flags.elevatedUnlockerOp); err != nil {
 			fmt.Fprintf(os.Stderr, "执行按需提权解锁任务失败: %v\n", err)
 			os.Exit(1)
 		}
+		return true
+	}
+	return false
+}
+
+func main() {
+	platform.ApplyProcessRuntimeHygiene()
+	flags := parseDesktopFlags()
+	if dispatchHelperMode(flags) {
 		return
 	}
 	debug.SetGCPercent(50)
@@ -339,14 +358,32 @@ func main() {
 		staticFS = pinnedStaticFS
 	}
 
-	graph, err := buildRuntimeGraph(app, flags, staticFS, pinnedStaticFS, hosts, &trayCtrl, &exitCoord, gracefulExitTimeout)
+	headlessQuitCh := make(chan struct{})
+	var headlessQuitOnce sync.Once
+	requestQuit := func() {
+		if flags.noWindow && !flags.smokeVerify {
+			headlessQuitOnce.Do(func() { close(headlessQuitCh) })
+			return
+		}
+		if ec := exitCoord.Load(); ec != nil {
+			go ec.BeginExit(gracefulExitTimeout)
+			return
+		}
+		app.Quit()
+	}
+
+	graph, err := buildRuntimeGraph(app, flags, staticFS, pinnedStaticFS, hosts, &trayCtrl, &exitCoord, gracefulExitTimeout, requestQuit)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "启动 Mote 运行时失败: %v\n", err)
 		os.Exit(1)
 	}
 	if flags.noWindow && !flags.smokeVerify {
 		fmt.Printf("Mote Headless Backend running at %s (PID=%d)\n", graph.RPCServer.BaseURL(), os.Getpid())
-		select {}
+		<-headlessQuitCh
+		ctx, cancel := context.WithTimeout(context.Background(), gracefulExitTimeout)
+		defer cancel()
+		_ = graph.Shutdown(ctx)
+		return
 	}
 
 	embeddedReady, unsubMyGo := desktophost.BindMyGoIPC(graph.RPCServer, staticFS)
