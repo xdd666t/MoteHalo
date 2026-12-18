@@ -17,9 +17,9 @@ const (
 
 	DefaultDegradeBenchmarkID = "animation"
 	DefaultDegradeModel       = proto.DefaultWakeupModel
-	DefaultDegradeEffort      = "medium"
+	DefaultDegradeEffort      = "high"
 	DefaultDegradeConcurrency = 1
-	MaxDegradeConcurrency     = 3
+	MaxDegradeConcurrency     = 5
 	MaxDegradeAccounts        = 200
 	MaxDegradePromptBytes     = 100 * 1024
 	MaxDegradeArtifactBytes   = 4 * 1024 * 1024
@@ -219,11 +219,12 @@ func normalizeDegradeBenchmarkID(raw string) string {
 }
 
 func normalizeDegradeConcurrency(v int) (int, error) {
-	if v == 0 {
+	switch v {
+	case 0:
 		return DefaultDegradeConcurrency, nil
+	case 1, 2, 3, MaxDegradeConcurrency:
+		return v, nil
+	default:
+		return 0, fmt.Errorf("并发数仅支持 1、2、3 或 %d", MaxDegradeConcurrency)
 	}
-	if v < 1 || v > MaxDegradeConcurrency {
-		return 0, fmt.Errorf("并发数必须在 1 到 %d 之间", MaxDegradeConcurrency)
-	}
-	return v, nil
 }

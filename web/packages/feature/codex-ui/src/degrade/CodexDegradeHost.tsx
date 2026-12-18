@@ -4,11 +4,12 @@ import { useAppEnvironment, useTraceBool, useTraceString } from "@mote/app-deskt
 import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
 import { useAIStore, usePlatformSnapshot } from "@mote/ai-sdk";
 import { isCliInstallBusy, isCliReadyAndCompatible } from "../cli/CodexCliBanner";
-import { DEFAULT_CODEX_MODEL, useCodexModelCatalog } from "../cli/useCodexModelCatalog";
+import { useCodexModelCatalog } from "../cli/useCodexModelCatalog";
 import { isCodexWakeupEligible } from "../wakeup/CodexWakeupDialog";
 import { CODEXTraceKeys } from "../generated/traceKeys";
 import {
   isCodexDegradeRunning,
+  normalizeCodexDegradeConcurrency,
   type CodexCLIStatus,
   type CodexDegradeBatch,
   type CodexPayload,
@@ -19,7 +20,7 @@ import { findDegradeBenchmark } from "./engine/benchmarks";
 import { CodexDegradeFloatingPill } from "./CodexDegradeFloatingPill";
 import { CodexDegradeHistoryTab } from "./tabs/CodexDegradeHistoryTab";
 import { CodexDegradeResultsTab } from "./tabs/CodexDegradeResultsTab";
-import { CodexDegradeSetupTab } from "./tabs/CodexDegradeSetupTab";
+import { CodexDegradeSetupTab, resolveDegradeSelection } from "./tabs/CodexDegradeSetupTab";
 import {
   cancelDegradeBatch,
   dismissDegradeBatch,
@@ -187,18 +188,15 @@ export const CodexDegradeHost: React.FC = () => {
       showMoteToast("检测提示词不能为空");
       return;
     }
-    const conc = (() => {
-      const n = Number(concurrencyRaw);
-      return Number.isInteger(n) && n >= 1 && n <= 3 ? n : 1;
-    })();
+    const { model, effort } = resolveDegradeSelection(catalog.models, modelRaw, effortRaw);
     try {
       await startDegradeBatch(env.backend, {
         accountIds: selectedIds,
         benchmarkId: benchId,
         prompt: benchId === "modeltrace" ? undefined : effectivePrompt,
-        model: modelRaw.trim() || catalog.defaultModel || DEFAULT_CODEX_MODEL,
-        reasoningEffort: effortRaw || "medium",
-        concurrency: conc,
+        model,
+        reasoningEffort: effort,
+        concurrency: normalizeCodexDegradeConcurrency(concurrencyRaw),
         refreshAfter,
       });
     } catch (err) {
@@ -373,7 +371,6 @@ export const CodexDegradeHost: React.FC = () => {
             checkingUpdate={checkingUpdate}
             cliStatus={cliStatus}
             models={catalog.models}
-            defaultModel={catalog.defaultModel}
             loadingModels={catalog.loading}
             onRefreshModels={() => void catalog.refresh()}
             onChangeSelectedIds={setDegradeSelectedAccounts}

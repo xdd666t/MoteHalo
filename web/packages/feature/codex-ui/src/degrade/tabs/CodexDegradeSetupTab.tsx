@@ -4,11 +4,17 @@ import { useTraceBool, useTraceString } from "@mote/app-desktop-ipc";
 import { MoteBadge, MoteInput, MoteSwitch } from "@mote/core-design-system";
 import type { PublicAccountEnvelope } from "@mote/ai-sdk";
 import { CodexCliBanner } from "../../cli/CodexCliBanner";
-import { DEFAULT_CODEX_MODEL } from "../../cli/useCodexModelCatalog";
 import { isCodexWakeupEligible } from "../../wakeup/CodexWakeupDialog";
 import { resolveHourlyPct } from "../../wakeup/CodexWakeupParts";
-import { CODEXTraceKeys } from "../../generated/traceKeys";
-import type { CodexCLIStatus, CodexModelOption, CodexPayload, CodexQuota } from "../../types";
+import { CODEXTraceDefaults, CODEXTraceKeys } from "../../generated/traceKeys";
+import {
+  CODEX_DEGRADE_CONCURRENCY_OPTIONS,
+  normalizeCodexDegradeConcurrency,
+  type CodexCLIStatus,
+  type CodexModelOption,
+  type CodexPayload,
+  type CodexQuota,
+} from "../../types";
 import {
   CODEX_DEGRADE_BENCHMARKS,
   findDegradeBenchmark,
@@ -27,6 +33,16 @@ const EFFORT_LABELS: Record<string, string> = {
   max: "最大 (max)",
   ultra: "极致 (ultra)",
 };
+
+export function resolveDegradeSelection(models: readonly CodexModelOption[], modelRaw: string, effortRaw: string) {
+  const model = modelRaw.trim() || CODEXTraceDefaults[CODEXTraceKeys.codexDegradeModel];
+  const preset = models.find((item) => item.id === model);
+  const availableEfforts = preset?.supportedEfforts.length ? preset.supportedEfforts : Object.keys(EFFORT_LABELS);
+  const preferred = effortRaw.trim() || CODEXTraceDefaults[CODEXTraceKeys.codexDegradeReasoningEffort];
+  const effort = [preferred, preset?.defaultEffort].find((value) => value && availableEfforts.includes(value))
+    ?? availableEfforts[0] ?? preferred;
+  return { model, effort, availableEfforts };
+}
 
 const CATEGORY_TABS: readonly { id: "all" | DegradeBenchmarkCategory; label: string }[] = [
   { id: "all", label: "全部题库" },
@@ -47,7 +63,6 @@ export interface CodexDegradeSetupTabProps {
   readonly checkingUpdate: boolean;
   readonly cliStatus: CodexCLIStatus | null;
   readonly models: readonly CodexModelOption[];
-  readonly defaultModel: string;
   readonly loadingModels: boolean;
   readonly onRefreshModels: () => void;
   readonly onChangeSelectedIds: (next: readonly string[]) => void;
@@ -69,7 +84,6 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   checkingUpdate,
   cliStatus,
   models,
-  defaultModel,
   loadingModels,
   onRefreshModels,
   onChangeSelectedIds,
@@ -94,20 +108,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   const [animationEdited, setAnimationEdited] = useState(false);
 
   const activeBenchmark = findDegradeBenchmark(benchmarkIdRaw) ?? CODEX_DEGRADE_BENCHMARKS[0]!;
-  const model = modelRaw.trim() || defaultModel || DEFAULT_CODEX_MODEL;
-  const activePreset = useMemo(
-    () => models.find((p) => p.id === model) ?? models[0],
-    [models, model],
-  );
-  const availableEfforts =
-    activePreset && models.some((p) => p.id === model) && activePreset.supportedEfforts.length > 0
-      ? activePreset.supportedEfforts
-      : (["low", "medium", "high", "xhigh", "max", "ultra"] as const);
-  const effort = availableEfforts.includes(effortRaw) ? effortRaw : activePreset?.defaultEffort || "medium";
-  const concurrency = (() => {
-    const n = Number(concurrencyRaw);
-    return Number.isInteger(n) && n >= 1 && n <= 3 ? n : 1;
-  })();
+  const { model, effort, availableEfforts } = resolveDegradeSelection(models, modelRaw, effortRaw);
+  const concurrency = normalizeCodexDegradeConcurrency(concurrencyRaw);
 
   const nowMs = Date.now();
 
@@ -283,8 +285,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
             </details>
           )}
 
-          <div className="grid grid-cols-1 gap-2 rounded-[10px] p-2.5 sm:grid-cols-3" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
-            <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2 rounded-[10px] p-2.5 sm:flex-row sm:flex-wrap" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
+            <label className="flex flex-col gap-1 sm:min-w-[7rem] sm:flex-1">
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>测试模型</span>
                 <div className="flex items-center gap-2">
@@ -314,10 +316,9 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                   value={model}
                   disabled={starting}
                   onChange={(e) => {
-                    const next = e.target.value;
-                    setModelRaw(next);
-                    const preset = models.find((p) => p.id === next);
-                    if (preset && !preset.supportedEfforts.includes(effortRaw)) setEffortRaw(preset.defaultEffort || "medium");
+                    const next = resolveDegradeSelection(models, e.target.value, effortRaw);
+                    setModelRaw(next.model);
+                    if (next.effort !== effortRaw) setEffortRaw(next.effort);
                   }}
                   className="h-8 rounded-[8px] px-2 text-xs outline-none"
                   style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
@@ -328,7 +329,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
               )}
             </label>
 
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 sm:min-w-[7rem] sm:flex-1">
               <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>思考强度</span>
               <select
                 data-testid="codex-degrade-effort-select"
@@ -342,8 +343,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
               </select>
             </label>
 
-            <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>并发安全档位</span>
+            <label className="flex flex-col gap-1 sm:min-w-max sm:flex-1">
+              <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>同时检测账号数</span>
               <select
                 data-testid="codex-degrade-concurrency-select"
                 value={String(concurrency)}
@@ -352,9 +353,9 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                 className="h-8 rounded-[8px] px-2 text-xs outline-none"
                 style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
               >
-                <option value="1">1 · 串行抖动（推荐最稳）</option>
-                <option value="2">2 · 低并发</option>
-                <option value="3">3 · 较高并发</option>
+                {CODEX_DEGRADE_CONCURRENCY_OPTIONS.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
               </select>
             </label>
           </div>
@@ -367,7 +368,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
             {concurrency > 1 && (
               <span className="inline-flex items-center gap-1 text-[10.5px]" style={{ color: "var(--mote-warning)" }}>
                 <AlertTriangle size={11} />
-                多账号并发若共用同一出口 IP，建议改回 1 或绑定独立代理
+                多个账号共用同一出口 IP 时，建议每次检测 1 个账号或绑定独立代理
               </span>
             )}
           </div>

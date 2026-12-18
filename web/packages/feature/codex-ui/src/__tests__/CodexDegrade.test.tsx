@@ -13,7 +13,7 @@ import { CodexWakeupToolbarExtra } from "../wakeup/CodexWakeupToolbarExtra";
 import { gradeDegradeReply } from "../degrade/engine/scoring";
 import { analyzeModelTraceOutputs, loadModelTraceBank } from "../degrade/engine/modeltraceCore";
 import { buildDegradeSandboxDocument } from "../degrade/engine/previewSandbox";
-import { resetCodexDegradeStoreForTest } from "../degrade/useCodexDegradeStore";
+import { openDegradeFromToolbar, resetCodexDegradeStoreForTest } from "../degrade/useCodexDegradeStore";
 import { codexAIPlugin } from "../plugin";
 import type { CodexDegradeBatch, CodexPayload, CodexQuota, CodexSettings } from "../types";
 
@@ -209,13 +209,55 @@ describe("Codex 降智检测与浮窗交互", () => {
     expect(Boolean(degradeBtn.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
+  it.each([
+    { scenario: "首次检测", savedEffort: "", model: "gpt-6.3-astra", effort: "high" },
+    { scenario: "已有手动选择", savedEffort: "medium", model: "gpt-6.2-sol", effort: "medium" },
+    { scenario: "所选模型不再支持高强度", savedEffort: "high", model: "gpt-6.2-sol", effort: "low" },
+  ])("$scenario 时模型和思考强度与提交参数一致", async ({ savedEffort, model, effort }) => {
+    const { backend, traceManager, callMock } = createTestEnv((method) => {
+      if (method === "codex.listModels") {
+        return {
+          defaultModel: "gpt-6.2-sol",
+          models: [
+            { id: "gpt-6.3-astra", displayName: "GPT-6.3-Astra", supportedEfforts: ["medium", "high"], defaultEffort: "medium" },
+            { id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", supportedEfforts: ["low", "medium"], defaultEffort: "low" },
+          ],
+        };
+      }
+      if (method === "codex.degradeStart") {
+        return { id: "test-batch", status: "completed", items: [], model, effort, createdAt: Date.now() };
+      }
+      return undefined;
+    });
+    if (savedEffort) {
+      traceManager.set("codex.degrade_model", model);
+      traceManager.set("codex.degrade_reasoning_effort", savedEffort);
+    }
+    openDegradeFromToolbar(["acc-deg-1"]);
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <CodexDegradeHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    await screen.findByTestId("codex-degrade-cli-ready");
+    await screen.findByRole("option", { name: "GPT-6.2-Sol" });
+    expect(screen.getByTestId<HTMLSelectElement>("codex-degrade-model-select").value).toBe(model);
+    expect(screen.getByTestId<HTMLSelectElement>("codex-degrade-effort-select").value).toBe(effort);
+    fireEvent.click(screen.getByTestId("codex-degrade-start-btn"));
+    await waitFor(() => {
+      expect(callMock).toHaveBeenCalledWith("codex.degradeStart", expect.objectContaining({ model, reasoningEffort: effort }));
+    });
+  });
+
   it("opens modal, starts CLI-sandbox check, docks to bottom-left floating pill on close, restores and dismisses cleanly", async () => {
     const snap = makeTestSnapshot();
     let activeBatch: CodexDegradeBatch | null = null;
     const { backend, traceManager, callMock } = createTestEnv((method, params) => {
       if (method === "codex.degradeActive") return { batch: activeBatch };
       if (method === "codex.degradeStart") {
-        const req = params as { accountIds: string[]; benchmarkId: string; model: string };
+        const req = params as { accountIds: string[]; benchmarkId: string; model: string; reasoningEffort: string; concurrency: number };
         activeBatch = {
           id: "11111111-1111-4111-8111-111111111111",
           revision: 1,
@@ -225,8 +267,8 @@ describe("Codex 降智检测与浮窗交互", () => {
           benchmarkId: req.benchmarkId,
           prompt: "milk",
           model: req.model,
-          effort: "medium",
-          concurrency: 1,
+          effort: req.reasoningEffort,
+          concurrency: req.concurrency,
           refreshAfter: false,
           transport: "cli-sandbox",
           items: [
@@ -285,6 +327,17 @@ describe("Codex 降智检测与浮窗交互", () => {
     expect(modelSelect.value).toBe("gpt-6.3-astra");
     fireEvent.change(modelSelect, { target: { value: "gpt-6.2-sol" } });
     expect(modelSelect.value).toBe("gpt-6.2-sol");
+    const concurrency = screen.getByRole<HTMLSelectElement>("combobox", { name: "同时检测账号数" });
+    expect(concurrency.value).toBe("1");
+    expect(Array.from(concurrency.options, (option) => [option.value, option.label])).toEqual([
+      ["1", "每次检测 1 个账号（推荐）"],
+      ["2", "最多同时检测 2 个账号"],
+      ["3", "最多同时检测 3 个账号"],
+      ["5", "最多同时检测 5 个账号"],
+    ]);
+    fireEvent.change(concurrency, { target: { value: "5" } });
+    expect(concurrency.selectedOptions[0]?.label).toBe("最多同时检测 5 个账号");
+    expect(traceManager.get("codex.degrade_concurrency")).toBe("5");
     fireEvent.click(screen.getByTestId("codex-degrade-bench-milk"));
     fireEvent.click(screen.getByTestId("codex-degrade-acc-acc-deg-1"));
     fireEvent.click(screen.getByTestId("codex-degrade-start-btn"));
@@ -296,6 +349,8 @@ describe("Codex 降智检测与浮窗交互", () => {
           accountIds: ["acc-deg-1"],
           benchmarkId: "milk",
           model: "gpt-6.2-sol",
+          reasoningEffort: "high",
+          concurrency: 5,
         }),
       );
       expect(screen.getByTestId("codex-degrade-card-acc-deg-1")).toBeTruthy();

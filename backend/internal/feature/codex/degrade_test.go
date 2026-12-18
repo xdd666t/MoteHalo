@@ -30,6 +30,98 @@ func makeTestCodexJWT(email, accountID, plan string) string {
 	return "eyJhbGciOiJub25lIn0." + payload + ".sig"
 }
 
+func TestDegradeCheckFiveConcurrentAccounts(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plug := New()
+	plug.DegradeSkipJitter = true
+	entered, release := make(chan struct{}, 6), make(chan struct{}, 6)
+	attachFakeCodexCLI(plug, "0.172.0", func(context.Context, appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			runTurnFn: func(ctx context.Context, _ appserver.TurnRequest) (appserver.TurnResult, error) {
+				entered <- struct{}{}
+				select {
+				case <-release:
+					return appserver.TurnResult{Reply: "ok"}, nil
+				case <-ctx.Done():
+					return appserver.TurnResult{}, ctx.Err()
+				}
+			},
+		}, nil
+	})
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	defer close(release)
+
+	ctx := t.Context()
+	in := DegradeStartInput{BenchmarkID: "milk", Prompt: "测试并发", Model: "gpt-6.3-astra"}
+	for i := range 6 {
+		email, workspace := fmt.Sprintf("test%d@example.com", i), fmt.Sprintf("ws-%d", i)
+		token := makeTestCodexJWT(email, workspace, "team")
+		acc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+			Platform: PlatformID, Identity: email, DisplayName: workspace,
+			Payload:           hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: workspace, PlanType: "team"}),
+			CredentialsSealed: hostenv.SealJSONMap(plug.svc.Host, map[string]any{"accessToken": token, "idToken": token}),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in.AccountIDs = append(in.AccountIDs, acc.ID)
+	}
+	for _, n := range []int{4, 6} {
+		in.Concurrency = n
+		if _, err := plug.StartDegradeCheck(ctx, in); err == nil {
+			t.Fatalf("应拒绝未提供的并发档位 %d", n)
+		}
+	}
+	in.Concurrency = 5
+	if _, err := plug.StartDegradeCheck(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+
+	// 先阻塞五次模拟调用，再释放一个名额，验证排队的账号补位。账号启动顺序不固定。
+	for i := 1; i <= 6; i++ {
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("等待第 %d 个账号开始检测超时", i)
+		}
+		if i == 5 {
+			counts := make(map[string]int)
+			for _, item := range plug.ActiveDegradeBatch().Items {
+				counts[item.Status]++
+			}
+			if counts[DegradeItemRunning] != 5 || counts[DegradeItemQueued] != 1 {
+				t.Fatalf("预期五个运行、一个排队，实际为 %v", counts)
+			}
+			release <- struct{}{}
+		}
+	}
+	for range 5 {
+		release <- struct{}{}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		batch := plug.ActiveDegradeBatch()
+		if batch.Status == DegradeStatusCompleted {
+			for _, item := range batch.Items {
+				if item.Status != DegradeItemCompleted {
+					t.Fatalf("账号检测未成功：%s %s", item.Status, item.Error)
+				}
+			}
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("等待检测结束超时")
+}
+
 func TestDegradeCheckAppServerSandboxStreamingAndHTMLArtifact(t *testing.T) {
 	dir := t.TempDir()
 	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
@@ -88,7 +180,7 @@ func TestDegradeCheckAppServerSandboxStreamingAndHTMLArtifact(t *testing.T) {
 		BenchmarkID:     "animation",
 		Prompt:          "draw pelican svg",
 		Model:           "gpt-6.2-sol",
-		ReasoningEffort: "high",
+		ReasoningEffort: "medium",
 		Concurrency:     1,
 	})
 	if err != nil {
@@ -120,6 +212,9 @@ func TestDegradeCheckAppServerSandboxStreamingAndHTMLArtifact(t *testing.T) {
 	}
 	if capturedTurnReq.Prompt != "draw pelican svg" || !strings.Contains(capturedTurnReq.DeveloperInstructions, "Do not use external tools") {
 		t.Fatalf("unexpected turn request: %+v", capturedTurnReq)
+	}
+	if capturedTurnReq.Model != "gpt-6.2-sol" || capturedTurnReq.Effort != "medium" {
+		t.Fatalf("手动选择未生效：%s / %s", capturedTurnReq.Model, capturedTurnReq.Effort)
 	}
 	if !strings.Contains(capturedCfg.CodexHome, "codex_cli_homes") {
 		t.Fatalf("expected unified isolated CODEX_HOME, got %q", capturedCfg.CodexHome)
@@ -157,7 +252,10 @@ func TestDegradeModelTraceSingleSessionReuseAndRetryAndRefresh(t *testing.T) {
 	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
 		n := sessionsOpened.Add(1)
 		return &fakeAppServerSession{
-			runTurnFn: func(_ context.Context, _ appserver.TurnRequest) (appserver.TurnResult, error) {
+			runTurnFn: func(_ context.Context, req appserver.TurnRequest) (appserver.TurnResult, error) {
+				if req.Model != "gpt-6.3-astra" || req.Effort != "high" {
+					t.Errorf("默认检测请求参数错误：%s / %s", req.Model, req.Effort)
+				}
 				if n == 1 {
 					return appserver.TurnResult{}, errors.New("Bearer secret-access-tok-xyz999 failed")
 				}
@@ -201,7 +299,6 @@ func TestDegradeModelTraceSingleSessionReuseAndRetryAndRefresh(t *testing.T) {
 	batch, err := plug.StartDegradeCheck(ctx, DegradeStartInput{
 		AccountIDs:   []string{acc.ID},
 		BenchmarkID:  "modeltrace",
-		Model:        "gpt-6.3-astra",
 		RefreshAfter: true,
 	})
 	if err != nil {
