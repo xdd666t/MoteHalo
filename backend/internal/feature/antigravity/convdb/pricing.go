@@ -59,6 +59,11 @@ func DefaultPricingRates() []spi.PricingRate {
 			Source: agOfficialPricingURL, VerifiedAt: agPricingVerifiedAt,
 		},
 		{
+			Model: "gemini-helium", Input: 1.5, Cache: 0.075, Output: 7.5,
+			Until: "2027-01-12", NextInput: 1.5, NextCache: 0.075, NextOutput: 7.5, NextCacheWrite: 1.875,
+			Source: agOfficialPricingURL, VerifiedAt: "2026-12-19",
+		},
+		{
 			Model: "gemini-3.8-flash", Input: 0.75, Cache: 0.075, Output: 3.75,
 			Until: "2027-01-01", NextInput: 1.5, NextCache: 0.15, NextOutput: 7.5,
 			Source: agOfficialPricingURL, VerifiedAt: agPricingVerifiedAt,
@@ -130,6 +135,8 @@ func ResolvePricingKey(ev spi.UsageEvent) string {
 		return fmt.Sprintf("gemini-%s-flash", m[1])
 	}
 	switch {
+	case strings.Contains(lower, "helium"):
+		return "gemini-helium"
 	case strings.Contains(lower, "hydrogen"):
 		return "gemini-4-hydrogen"
 	case strings.Contains(lower, "neon"):
