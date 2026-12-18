@@ -992,3 +992,136 @@ func TestSyncBackRotatedTokensUpdatesSubscriptionActiveUntil(t *testing.T) {
 		t.Fatalf("expected revproxy sync-back to update SubscriptionActiveUntil=%q, got %q", newSub, got)
 	}
 }
+
+func TestSingleRefreshOwnerStripsAndHotPushesBoundToken(t *testing.T) {
+	host := &fakeHost{dataDir: t.TempDir()}
+	makeJWT := func(email string, exp time.Time) string {
+		raw, _ := json.Marshal(map[string]any{"email": email, "exp": exp.Unix()})
+		return "eyJhbGciOiJub25lIn0." + base64.RawURLEncoding.EncodeToString(raw) + ".sig"
+	}
+	atBound1 := makeJWT("bound@example.com", time.Now().Add(12*time.Hour))
+	atBound2 := makeJWT("bound@example.com", time.Now().Add(48*time.Hour))
+	atPool := makeJWT("pool@example.com", time.Now().Add(24*time.Hour))
+
+	accBound := makeCodexAccount("acc-bound", "bound@example.com", "oauth", atBound1, "rt-bound-1", 80, 80)
+	accPool := makeCodexAccount("acc-pool", "pool@example.com", "oauth", atPool, "rt-pool-1", 90, 90)
+	store := newFakePlatformStore(accBound, accPool)
+
+	localOwnedRT := ""
+	localSyncCalled := 0
+	var localSyncReturn bool
+	mgr := NewManager(Deps{
+		Svc:             spi.RuntimeServices{Host: host, Store: store},
+		OpenCredentials: openTestCreds,
+		SealCredentials: sealTestCreds,
+		IsRefreshTokenOwnedByLocal: func(rt string) bool {
+			return localOwnedRT != "" && rt == localOwnedRT
+		},
+		SyncLocalAuthority: func(ctx context.Context) bool {
+			localSyncCalled++
+			return localSyncReturn
+		},
+	})
+	defer mgr.store.log.Close()
+
+	cfg, err := mgr.store.MutateConfig(host, func(c *Config) error {
+		c.WhitelistAccountIDs = []string{"acc-bound", "acc-pool"}
+		c.BoundOAuthAccountID = "acc-bound"
+		c.ActiveMode = true
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. ActiveMode 下同步：绑定号必须剥离 refresh_token，普通号池账号保留 refresh_token。
+	refs, count, err := mgr.syncWhitelistAuthFiles(context.Background(), cfg)
+	if err != nil || count != 2 {
+		t.Fatalf("syncWhitelistAuthFiles failed: count=%d err=%v", count, err)
+	}
+	readDisk := func(accountID string) (cliProxyCodexAuthFile, syncedAuthRef) {
+		t.Helper()
+		for fileName, ref := range refs {
+			if ref.AccountID == accountID {
+				raw, rErr := os.ReadFile(filepath.Join(authDirForRoot(mgr.store.RootDir()), fileName))
+				if rErr != nil {
+					t.Fatalf("read %s: %v", fileName, rErr)
+				}
+				var f cliProxyCodexAuthFile
+				if uErr := json.Unmarshal(raw, &f); uErr != nil {
+					t.Fatalf("unmarshal %s: %v", fileName, uErr)
+				}
+				return f, ref
+			}
+		}
+		t.Fatalf("account %s not found in refs", accountID)
+		return cliProxyCodexAuthFile{}, syncedAuthRef{}
+	}
+
+	boundDisk, boundRef := readDisk("acc-bound")
+	if boundDisk.RefreshToken != "" || boundDisk.AccessToken != atBound1 || !boundRef.LocalAuthManaged {
+		t.Fatalf("expected bound account stripped refresh_token, got disk=%+v ref=%+v", boundDisk, boundRef)
+	}
+	poolDisk, poolRef := readDisk("acc-pool")
+	if poolDisk.RefreshToken != "rt-pool-1" || poolRef.LocalAuthManaged {
+		t.Fatalf("expected normal pool account kept refresh_token, got disk=%+v ref=%+v", poolDisk, poolRef)
+	}
+
+	// 2. syncBackRotatedTokens 不应触碰本机托管的绑定号。
+	if updated := mgr.syncBackRotatedTokens(context.Background()); updated != 0 {
+		t.Fatalf("expected 0 rotated updates for local-managed auth, got %d", updated)
+	}
+
+	// 3. 模拟本机官方客户端刷新了绑定号并回写进库：hasStaleLocalManagedAuth 应检测到并单向热推新 access_token（仍无 refresh_token）。
+	pl := proto.DecodePayload(accBound)
+	pl.TokenUpdatedAt = time.Now().Add(time.Minute).Unix()
+	sealed := sealTestCreds(proto.Credentials{AccessToken: atBound2, RefreshToken: "rt-bound-2"})
+	plRaw, _ := json.Marshal(pl)
+	_, _ = store.ApplyAccountMutation(context.Background(), "acc-bound", spi.AccountMutation{
+		CredentialsSealed: &sealed,
+		Payload:           plRaw,
+	})
+	if !mgr.hasStaleLocalManagedAuth(context.Background()) {
+		t.Fatal("expected hasStaleLocalManagedAuth=true after store access_token rotated")
+	}
+	refs, _, err = mgr.syncWhitelistAuthFiles(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundDisk, _ = readDisk("acc-bound")
+	if boundDisk.AccessToken != atBound2 || boundDisk.RefreshToken != "" {
+		t.Fatalf("expected hot-pushed new access_token without refresh_token, got %+v", boundDisk)
+	}
+	if mgr.hasStaleLocalManagedAuth(context.Background()) {
+		t.Fatal("expected hasStaleLocalManagedAuth=false after hot push")
+	}
+	storedBound, _, _ := store.GetAccount(context.Background(), "acc-bound")
+	if openTestCreds(storedBound).RefreshToken != "rt-bound-2" {
+		t.Fatalf("expected store to preserve rotated refresh_token, got %q", openTestCreds(storedBound).RefreshToken)
+	}
+
+	// 4. 退出 ActiveMode 且本机改为持有 acc-pool：acc-bound 自动恢复 refresh_token，acc-pool 自动剥离 refresh_token。
+	cfg, err = mgr.store.MutateConfig(host, func(c *Config) error {
+		c.ActiveMode = false
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	localOwnedRT = "rt-pool-1"
+	refs, _, err = mgr.syncWhitelistAuthFiles(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundDisk, boundRef = readDisk("acc-bound")
+	if boundDisk.RefreshToken != "rt-bound-2" || boundRef.LocalAuthManaged {
+		t.Fatalf("expected acc-bound restored refresh_token after leaving ActiveMode, got disk=%+v ref=%+v", boundDisk, boundRef)
+	}
+	poolDisk, poolRef = readDisk("acc-pool")
+	if poolDisk.RefreshToken != "" || !poolRef.LocalAuthManaged {
+		t.Fatalf("expected local-owned acc-pool stripped refresh_token, got disk=%+v ref=%+v", poolDisk, poolRef)
+	}
+	if localSyncCalled == 0 {
+		t.Fatal("expected SyncLocalAuthority hook to be invoked during sync")
+	}
+}

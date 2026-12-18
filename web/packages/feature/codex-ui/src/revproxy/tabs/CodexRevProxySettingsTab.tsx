@@ -198,7 +198,6 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
                     : "healthy"
             }
             statusDetail={snapshot.boundOAuth?.statusDetail}
-            inPool={snapshot.boundOAuth?.inPool}
             privacyMode={privacyMode}
             busy={busyAction === "bindOAuth"}
             testId="codex-revproxy-settings-oauth-row"

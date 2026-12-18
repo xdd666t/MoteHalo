@@ -83,12 +83,11 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 	m.emitProgressPhase(opID, "start_proxy", progressLabel, "正在同步白名单号池并拉起 CLIProxyAPI 回环网关")
 	wasRunning := m.IsRunning()
 	if !wasRunning {
-		if err := m.startRuntimeLockedWrap(ctx); err != nil {
+		if err := m.startRuntimeLocked(ctx, true); err != nil {
 			m.recordLastError(err.Error())
 			finalErr = err
 			return m.StatusSnapshot(ctx), finalErr
 		}
-
 	}
 	var applyRes ApplyProxyResult
 	if m.deps.ApplyProxyConfigToCodex != nil {
@@ -113,7 +112,7 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 	}
 
 	m.emitProgressPhase(opID, "verify", progressLabel, "正在核验本地反代端口与状态就绪")
-	_, finalErr = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+	nextCfg, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.ActiveMode = true
 		c.Resume = true
 		if prevNormal != "" {
@@ -124,9 +123,13 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 		}
 		return nil
 	})
+	finalErr = err
 	if finalErr != nil {
 		finalErr = m.undoSwitch(ctx, applyRes, wasRunning || cfg.ActiveMode, finalErr)
 		return m.StatusSnapshot(ctx), finalErr
+	}
+	if wasRunning {
+		_, _, _ = m.syncWhitelistAuthFiles(ctx, nextCfg)
 	}
 	if launchCodex {
 		finalMsg = "已切入 Codex 反代池并启动客户端"
@@ -188,16 +191,19 @@ func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID st
 	if keep {
 		finalMsg = "已恢复直连，其他客户端服务继续运行"
 	}
-	_, finalErr = m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+	nextCfg, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.ActiveMode = false
 		c.Resume = keep
 		c.Independent = keep && cfg.Independent
 		return nil
 	})
+	finalErr = err
 	if finalErr != nil {
 		return m.StatusSnapshot(ctx), finalErr
 	}
-	if !keep {
+	if keep {
+		_, _, _ = m.syncWhitelistAuthFiles(ctx, nextCfg)
+	} else {
 		finalErr = m.stopProcessesOnly()
 		if finalErr != nil {
 			return m.StatusSnapshot(ctx), finalErr
@@ -245,6 +251,9 @@ func (m *Manager) BindOAuthAccount(ctx context.Context, accountID, taskID string
 			err = errors.Join(err, m.restoreConfig(cfg))
 			return m.StatusSnapshot(ctx), err
 		}
+		_, _, _ = m.syncWhitelistAuthFiles(ctx, next)
+	} else if m.IsRunning() {
+		_, _, _ = m.syncWhitelistAuthFiles(ctx, next)
 	}
 	m.notifyAllChanged()
 	return m.StatusSnapshot(ctx), nil

@@ -136,7 +136,7 @@ func (m *Manager) OnSwitchToNormalAccount(nextAccountID string) error {
 	defer m.op.Unlock()
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
 	resume := keepService(cfg) && m.IsRunning()
-	_, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
+	next, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.ActiveMode = false
 		c.Resume = resume
 		if strings.TrimSpace(nextAccountID) != "" {
@@ -147,13 +147,21 @@ func (m *Manager) OnSwitchToNormalAccount(nextAccountID string) error {
 	if err != nil {
 		return err
 	}
-	if !resume {
-		if err := m.stopProcessesOnly(); err != nil {
-			m.recordLastError(err.Error())
-		}
+	if resume {
+		_, _, _ = m.syncWhitelistAuthFiles(context.Background(), next)
+	} else if err := m.stopProcessesOnly(); err != nil {
+		m.recordLastError(err.Error())
 	}
 	m.emitUpdated()
 	return nil
+}
+
+// SyncPoolAuthFiles 在反代运行中按最新本机凭据归属热同步号池文件。
+func (m *Manager) SyncPoolAuthFiles(ctx context.Context) {
+	if !m.IsRunning() {
+		return
+	}
+	_, _, _ = m.syncWhitelistAuthFiles(ctx, m.store.GetConfig(m.deps.Svc.Host))
 }
 
 // OpenCodex 直接拉起本机 Codex 客户端。
@@ -289,6 +297,10 @@ func (m *Manager) UpdateWhitelist(ctx context.Context, accountIDs []string) (Sta
 
 // startRuntimeLockedWrap 优先采用蓝绿热切：外部 Observer 端口不变时零断流替换内部 CLIProxyAPI 引擎。
 func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
+	return m.startRuntimeLocked(ctx, false)
+}
+
+func (m *Manager) startRuntimeLocked(ctx context.Context, activatingBound bool) error {
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
 	m.mu.Lock()
 	eng := m.inspectEngineLocked(cfg)
@@ -297,7 +309,7 @@ func (m *Manager) startRuntimeLockedWrap(ctx context.Context) error {
 	if !eng.Installed {
 		return errors.New("CLIProxyAPI 可执行文件未就绪")
 	}
-	if _, count, err := m.syncWhitelistAuthFiles(ctx, cfg); err != nil {
+	if _, count, err := m.syncWhitelistAuthFilesWithOptions(ctx, cfg, activatingBound); err != nil {
 		return fmt.Errorf("同步号池失败: %w", err)
 	} else if count == 0 {
 		return errors.New("号池内没有可用的健康 Codex OAuth 账号")

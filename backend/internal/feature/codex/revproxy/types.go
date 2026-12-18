@@ -152,9 +152,11 @@ type RestoreOfficialRequest struct {
 type Deps struct {
 	Svc                     spi.RuntimeServices
 	CodexHomeDir            func() string
-	OpenCredentials         func(spi.StoredAccount) proto.Credentials
-	SealCredentials         func(proto.Credentials) string
-	ResolveBoundOAuth       func(ctx context.Context, accountID string) (proto.Payload, proto.Credentials, string, error)
+	OpenCredentials            func(spi.StoredAccount) proto.Credentials
+	SealCredentials            func(proto.Credentials) string
+	SyncLocalAuthority         func(ctx context.Context) bool
+	IsRefreshTokenOwnedByLocal func(refreshToken string) bool
+	ResolveBoundOAuth          func(ctx context.Context, accountID string) (proto.Payload, proto.Credentials, string, error)
 	ApplyProxyConfigToCodex func(ctx context.Context, req ApplyProxyRequest) (ApplyProxyResult, error)
 	RestoreCodexOfficial    func(ctx context.Context, req RestoreOfficialRequest) (string, error)
 	LaunchCodexClient       func(ctx context.Context) error

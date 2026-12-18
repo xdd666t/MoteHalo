@@ -3,8 +3,6 @@ package revproxy
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -17,63 +15,33 @@ import (
 	"mote/backend/internal/ai/spi"
 	"mote/backend/internal/core/persistence"
 	"mote/backend/internal/feature/codex/proto"
+	"mote/backend/internal/feature/codex/revproxy/gateway"
 	"mote/backend/internal/feature/codex/revproxy/policy"
 )
 
-type cliProxyCodexAuthFile struct {
-	Weight       int    `json:"weight,omitempty"`
-	Priority     int    `json:"priority,omitempty"`
-	WebSockets   bool   `json:"websockets,omitempty"`
-	Type         string `json:"type"`
-	IDToken      string `json:"id_token"`
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	AccountID    string `json:"account_id"`
-	Email        string `json:"email"`
-	Expired      string `json:"expired"`
-	LastRefresh  string `json:"last_refresh"`
-	PlanType     string `json:"plan_type,omitempty"`
-	ProxyURL     string `json:"proxy_url,omitempty"`
-}
+type cliProxyCodexAuthFile = gateway.CodexAuthFile
 
 type syncedAuthRef struct {
-	AccountID    string
-	AccountLabel string
-	FileName     string
+	AccountID        string
+	AccountLabel     string
+	FileName         string
+	LocalAuthManaged bool
+	AccessTokenHash  string
+}
+
+func (m *Manager) shouldStripProxyRefreshToken(cfg Config, acc spi.StoredAccount, creds proto.Credentials, activatingBound bool) bool {
+	boundID := strings.TrimSpace(cfg.BoundOAuthAccountID)
+	if (cfg.ActiveMode || activatingBound) && boundID != "" && acc.ID == boundID {
+		return true
+	}
+	if m.deps.IsRefreshTokenOwnedByLocal != nil && strings.TrimSpace(creds.RefreshToken) != "" {
+		return m.deps.IsRefreshTokenOwnedByLocal(creds.RefreshToken)
+	}
+	return false
 }
 
 func authDirForRoot(rootDir string) string {
 	return filepath.Join(rootDir, "auth")
-}
-
-func sanitizeAuthFileToken(raw string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(strings.TrimSpace(raw)) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' || r == '@' {
-			b.WriteRune(r)
-		} else {
-			b.WriteByte('_')
-		}
-	}
-	out := strings.Trim(b.String(), "._-")
-	if out == "" {
-		return "account"
-	}
-	if len(out) > 48 {
-		return out[:48]
-	}
-	return out
-}
-
-func authFileNameForAccount(acc spi.StoredAccount, pl proto.Payload) string {
-	sum := sha256.Sum256([]byte(acc.ID))
-	shortHash := hex.EncodeToString(sum[:4])
-	email := sanitizeAuthFileToken(spi.NonEmptyOr(acc.Identity, acc.DisplayName))
-	plan := sanitizeAuthFileToken(pl.PlanType)
-	if plan != "" && plan != "account" {
-		return fmt.Sprintf("codex-%s-%s-%s.json", shortHash, email, plan)
-	}
-	return fmt.Sprintf("codex-%s-%s.json", shortHash, email)
 }
 
 func isEligibleForProxy(acc spi.StoredAccount, pl proto.Payload, creds proto.Credentials) (bool, string) {
@@ -123,6 +91,10 @@ func (m *Manager) buildPoolCandidates(accs []spi.StoredAccount, nowMs int64) []p
 // syncWhitelistAuthFiles 按手动白名单或智能自动号池规则及实时配额动态权重，
 // 将有效健康的 Codex OAuth 账号热同步到 CLIProxyAPI auth-dir，仅重写变更文件以减少无谓重载。
 func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[string]syncedAuthRef, int, error) {
+	return m.syncWhitelistAuthFilesWithOptions(ctx, cfg, false)
+}
+
+func (m *Manager) syncWhitelistAuthFilesWithOptions(ctx context.Context, cfg Config, activatingBound bool) (map[string]syncedAuthRef, int, error) {
 	root := m.store.RootDir()
 	if root == "" {
 		return nil, 0, fmt.Errorf("未配置反代数据目录")
@@ -131,8 +103,11 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 	if err := os.MkdirAll(authDir, 0o700); err != nil {
 		return nil, 0, err
 	}
-	// 先回采 CLIProxyAPI 可能已轮转的最新 Token，防止覆盖掉更新的 refresh_token。
+	// 先回采 CLIProxyAPI 已轮转的最新 Token 与本机官方 auth.json，防止覆盖掉更新的凭据。
 	m.syncBackRotatedTokens(ctx)
+	if m.deps.SyncLocalAuthority != nil {
+		m.deps.SyncLocalAuthority(ctx)
+	}
 
 	accs, err := m.deps.Svc.Store.ListAccounts(ctx)
 	if err != nil {
@@ -147,39 +122,8 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 		if !dec.InPool || dec.HardProtected {
 			continue
 		}
-		pl := proto.DecodePayload(acc)
-		creds := m.deps.OpenCredentials(acc)
-		ok, _ := isEligibleForProxy(acc, pl, creds)
+		fileName, ref, raw, ok := m.buildSyncedAuthEntry(cfg, acc, dec, activatingBound)
 		if !ok {
-			continue
-		}
-		fileName := authFileNameForAccount(acc, pl)
-		expUnix := hostenv.JWTExpUnix(creds.AccessToken)
-		expStr := ""
-		if expUnix > 0 {
-			expStr = time.Unix(expUnix, 0).UTC().Format(time.RFC3339)
-		}
-		lastRef := time.Now().UTC().Format(time.RFC3339)
-		if pl.TokenUpdatedAt > 0 {
-			lastRef = time.Unix(pl.TokenUpdatedAt, 0).UTC().Format(time.RFC3339)
-		}
-		payload := cliProxyCodexAuthFile{
-			Weight:       dec.EffectiveWeight,
-			Priority:     dec.EffectivePriority,
-			WebSockets:   cfg.Options.UpstreamWebSockets,
-			Type:         "codex",
-			IDToken:      strings.TrimSpace(creds.IDToken),
-			AccessToken:  strings.TrimSpace(creds.AccessToken),
-			RefreshToken: strings.TrimSpace(creds.RefreshToken),
-			AccountID:    strings.TrimSpace(pl.AccountID),
-			Email:        strings.TrimSpace(acc.Identity),
-			Expired:      expStr,
-			LastRefresh:  lastRef,
-			PlanType:     strings.ToLower(strings.TrimSpace(pl.PlanType)),
-			ProxyURL:     m.resolveEffectiveProxyURL(acc.ID),
-		}
-		raw, mErr := json.MarshalIndent(payload, "", "  ")
-		if mErr != nil {
 			continue
 		}
 		targetPath := filepath.Join(authDir, fileName)
@@ -189,32 +133,85 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 			}
 		}
 		keptFiles[fileName] = true
-		refs[fileName] = syncedAuthRef{
-			AccountID:    acc.ID,
-			AccountLabel: spi.NonEmptyOr(acc.Identity, acc.DisplayName),
-			FileName:     fileName,
-		}
+		refs[fileName] = ref
 	}
-
-	entries, err := os.ReadDir(authDir)
-	if err != nil {
+	if err := gateway.PruneRemovedAuthFiles(authDir, keptFiles); err != nil {
 		return nil, 0, err
-	}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".json") {
-			continue
-		}
-		if !keptFiles[entry.Name()] {
-			if err := os.Remove(filepath.Join(authDir, entry.Name())); err != nil {
-				return nil, 0, err
-			}
-		}
 	}
 
 	m.mu.Lock()
 	m.syncedAuthRefs = refs
 	m.mu.Unlock()
 	return refs, len(refs), nil
+}
+
+func (m *Manager) buildSyncedAuthEntry(
+	cfg Config,
+	acc spi.StoredAccount,
+	dec policy.PoolDecision,
+	activatingBound bool,
+) (string, syncedAuthRef, []byte, bool) {
+	pl, creds := proto.DecodePayload(acc), m.deps.OpenCredentials(acc)
+	if ok, _ := isEligibleForProxy(acc, pl, creds); !ok {
+		return "", syncedAuthRef{}, nil, false
+	}
+	fileName := gateway.AuthFileNameForAccount(acc.ID, spi.NonEmptyOr(acc.Identity, acc.DisplayName), pl.PlanType)
+	stripRT := m.shouldStripProxyRefreshToken(cfg, acc, creds, activatingBound)
+	refreshToken := strings.TrimSpace(creds.RefreshToken)
+	if stripRT {
+		// 本机官方 Codex 客户端正持有该账号，由官方客户端作为唯一刷新源，反代侧仅消费 access_token。
+		refreshToken = ""
+	}
+	raw, err := gateway.MarshalCodexAuthFile(gateway.CodexAuthFileInput{
+		Weight: dec.EffectiveWeight, Priority: dec.EffectivePriority, WebSockets: cfg.Options.UpstreamWebSockets,
+		IDToken: creds.IDToken, AccessToken: creds.AccessToken, RefreshToken: refreshToken,
+		AccountID: pl.AccountID, Email: acc.Identity, ExpUnix: hostenv.JWTExpUnix(creds.AccessToken),
+		TokenUpdatedAt: pl.TokenUpdatedAt, PlanType: pl.PlanType, ProxyURL: m.resolveEffectiveProxyURL(acc.ID),
+	})
+	if err != nil {
+		return "", syncedAuthRef{}, nil, false
+	}
+	return fileName, syncedAuthRef{
+		AccountID: acc.ID, AccountLabel: spi.NonEmptyOr(acc.Identity, acc.DisplayName),
+		FileName: fileName, LocalAuthManaged: stripRT, AccessTokenHash: gateway.HashAccessToken(creds.AccessToken),
+	}, raw, true
+}
+
+// syncLocalAuthorityToPool 将本机官方 auth.json 更新后的 access_token 单向热推给已剥离 refresh_token 的号池副本。
+func (m *Manager) syncLocalAuthorityToPool(ctx context.Context) {
+	if !m.IsRunning() || m.deps.Svc.Store == nil {
+		return
+	}
+	localUpdated := false
+	if m.deps.SyncLocalAuthority != nil {
+		localUpdated = m.deps.SyncLocalAuthority(ctx)
+	}
+	if !localUpdated && !m.hasStaleLocalManagedAuth(ctx) {
+		return
+	}
+	_, _, _ = m.syncWhitelistAuthFiles(ctx, m.store.GetConfig(m.deps.Svc.Host))
+}
+
+func (m *Manager) hasStaleLocalManagedAuth(ctx context.Context) bool {
+	if m.deps.Svc.Store == nil || m.deps.OpenCredentials == nil {
+		return false
+	}
+	m.mu.Lock()
+	refs := maps.Clone(m.syncedAuthRefs)
+	m.mu.Unlock()
+	for _, ref := range refs {
+		if !ref.LocalAuthManaged {
+			continue
+		}
+		acc, found, err := m.deps.Svc.Store.GetAccount(ctx, ref.AccountID)
+		if err != nil || !found {
+			continue
+		}
+		if gateway.HashAccessToken(m.deps.OpenCredentials(acc).AccessToken) != ref.AccessTokenHash {
+			return true
+		}
+	}
+	return false
 }
 
 // syncBackRotatedTokens 将 CLIProxyAPI 运行期间自动刷新的 OpenAI Token 回写到 Mote 加密账号库。
@@ -231,6 +228,9 @@ func (m *Manager) syncBackRotatedTokens(ctx context.Context) int {
 	}
 	authDir, updatedCount := authDirForRoot(root), 0
 	for fileName, ref := range refs {
+		if ref.LocalAuthManaged {
+			continue
+		}
 		raw, err := os.ReadFile(filepath.Join(authDir, fileName))
 		var disk cliProxyCodexAuthFile
 		if err != nil || len(raw) == 0 || json.Unmarshal(raw, &disk) != nil || strings.TrimSpace(disk.AccessToken) == "" {

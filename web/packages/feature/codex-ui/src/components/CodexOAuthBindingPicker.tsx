@@ -86,7 +86,6 @@ export interface CodexOAuthBindingRowProps {
   readonly boundEmail?: string;
   readonly status?: "healthy" | "warning" | "missing" | "unbound";
   readonly statusDetail?: string;
-  readonly inPool?: boolean;
   readonly privacyMode?: boolean;
   readonly busy?: boolean;
   readonly compact?: boolean;
@@ -100,7 +99,6 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
   boundEmail,
   status = boundEmail ? "healthy" : "unbound",
   statusDetail,
-  inPool = false,
   privacyMode = false,
   busy = false,
   compact = false,
@@ -144,18 +142,6 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
         </span>
         {isWarning && (
           <AlertTriangle size={11} className="shrink-0" style={{ color: "var(--mote-warning)" }} />
-        )}
-        {inPool && !isWarning && !compact && (
-          <span
-            className="shrink-0 rounded px-1 py-[1px] text-[9.5px] font-medium"
-            title="该账号同时在反代白名单号池中，建议优先绑定独立 OAuth 账号以防 refresh_token 并发轮转"
-            style={{
-              backgroundColor: "var(--mote-warning-soft)",
-              color: "var(--mote-warning)",
-            }}
-          >
-            号池共用
-          </span>
         )}
       </div>
 
@@ -218,7 +204,7 @@ const CandidateRow: React.FC<{
           </span>
           {item.planType && <MoteBadge tone="neutral">{item.planType}</MoteBadge>}
           {isCurrentBound && <MoteBadge tone="success">当前已绑</MoteBadge>}
-          {item.inPool && <MoteBadge tone="warning">在号池中</MoteBadge>}
+          {item.inPool && <MoteBadge tone="neutral">在号池中</MoteBadge>}
           {!item.eligible && <MoteBadge tone="danger">{item.ineligibleReason || "不可用"}</MoteBadge>}
         </div>
         {item.workspaceName && (
@@ -415,23 +401,6 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
             </div>
           )}
         </div>
-
-        {selectedCandidate?.inPool && (
-          <div
-            className="flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px] leading-relaxed"
-            style={{
-              backgroundColor: "var(--mote-warning-soft)",
-              border: "1px solid color-mix(in srgb, var(--mote-warning) 35%, transparent)",
-              color: "var(--mote-warning)",
-            }}
-          >
-            <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-            <span>
-              当前所选账号同时在反代「白名单号池」中：Codex 客户端与 CLIProxyAPI 可能并发轮转同一个{" "}
-              <code>refresh_token</code>，建议优先选择未入池的独立 OAuth 账号。
-            </span>
-          </div>
-        )}
 
         {hotApplyNotice && (
           <div

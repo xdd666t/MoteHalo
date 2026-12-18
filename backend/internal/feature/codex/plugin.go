@@ -238,7 +238,9 @@ func (p *Plugin) revproxyDeps() revproxy.Deps {
 	return revproxy.Deps{
 		Svc: p.svc, CodexHomeDir: p.codexHomeDir,
 		OpenCredentials: p.openCredentials, SealCredentials: p.sealCredentials,
-		LaunchCodexClient: func(ctx context.Context) error { return p.LaunchClient(ctx, "") },
+		SyncLocalAuthority:         p.syncActiveLocalAuthority,
+		IsRefreshTokenOwnedByLocal: p.defaultProfileOwnsRefreshToken,
+		LaunchCodexClient:          func(ctx context.Context) error { return p.LaunchClient(ctx, "") },
 		EstimateModelCost: p.Telemetry().ProxyCostEstimator(),
 		InvalidateUsage:   p.Telemetry().InvalidateUsageIndex,
 		ResolveBoundOAuth: func(ctx context.Context, accountID string) (proto.Payload, proto.Credentials, string, error) {

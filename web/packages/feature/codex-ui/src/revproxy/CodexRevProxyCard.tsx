@@ -448,7 +448,6 @@ export const CodexRevProxyCard: React.FC<{
                 boundEmail={boundOAuth?.email}
                 status={boundStatus}
                 statusDetail={boundOAuth?.statusDetail}
-                inPool={boundOAuth?.inPool}
                 privacyMode={ctx.privacyMode}
                 busy={rev.busyAction === "bindOAuth"}
                 onBindClick={handleOpenOAuthBind}
@@ -654,7 +653,6 @@ export const CodexRevProxyCard: React.FC<{
         boundEmail={boundOAuth?.email}
         status={boundStatus}
         statusDetail={boundOAuth?.statusDetail}
-        inPool={boundOAuth?.inPool}
         privacyMode={ctx.privacyMode}
         busy={rev.busyAction === "bindOAuth"}
         testId="codex-revproxy-oauth-row"

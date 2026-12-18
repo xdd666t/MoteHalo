@@ -53,19 +53,25 @@ func (p *Plugin) mergeActiveAuthJSON(authPath string, next map[string]any) map[s
 }
 
 func (p *Plugin) syncActiveLocalBeforeSwitch(ctx context.Context) {
+	_ = p.syncActiveLocalAuthority(ctx)
+}
+
+func (p *Plugin) syncActiveLocalAuthority(ctx context.Context) bool {
 	raw, err := p.readLocalAuthRaw()
 	if err != nil {
-		return
+		return false
 	}
 	accs, err := p.svc.Store.ListAccounts(ctx)
 	if err != nil {
-		return
+		return false
 	}
 	if matched, ok := proto.MatchBestAccount(raw, accs, p.openCredentials); ok {
 		if proto.DecodePayload(matched).AuthMode != "apikey" {
-			_, _ = p.syncAccountFromLocalAuthority(ctx, matched)
+			_, changed := p.syncAccountFromLocalAuthority(ctx, matched)
+			return changed
 		}
 	}
+	return false
 }
 
 func (p *Plugin) syncAccountFromLocalAuthority(ctx context.Context, acc spi.StoredAccount) (spi.StoredAccount, bool) {
@@ -266,10 +272,8 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		warns = append(warns, spWarns...)
 	}
 
-	if p.revProxy != nil && p.revProxy.IsActiveMode() && !revproxy.Restoring(ctx) {
-		if err := p.revProxy.OnSwitchToNormalAccount(acc.ID); err != nil {
-			return failed, fmt.Errorf("保存直连状态失败: %w", err)
-		}
+	if err := p.syncRevProxyAfterSwitch(ctx, acc.ID); err != nil {
+		return failed, fmt.Errorf("保存直连状态失败: %w", err)
 	}
 	extTargets, extWarns := p.syncExternalToolsOnSwitch(ctx, acc, pl, creds, cfg, label, nextPayload, bearerToken, wslAuthPath, wslCfgPath)
 	writtenTargets = append(writtenTargets, extTargets...)
@@ -288,6 +292,19 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label,
 		SnapshotID: snapID, WrittenTarget: writtenStr, Restarted: restarted, RestartWarn: warnText,
 	}, nil
+}
+
+func (p *Plugin) syncRevProxyAfterSwitch(ctx context.Context, nextAccountID string) error {
+	if p.revProxy == nil || revproxy.Restoring(ctx) {
+		return nil
+	}
+	if p.revProxy.IsActiveMode() {
+		return p.revProxy.OnSwitchToNormalAccount(nextAccountID)
+	}
+	if p.revProxy.IsRunning() {
+		p.revProxy.SyncPoolAuthFiles(ctx)
+	}
+	return nil
 }
 
 func (p *Plugin) emitSwitchStage(taskID string, stage int, label, msg string) {

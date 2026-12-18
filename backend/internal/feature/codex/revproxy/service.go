@@ -351,6 +351,7 @@ func (m *Manager) pollLoop(ctx context.Context, internalPort int, mgmtKey string
 			}
 			m.pollManagementAuthFiles(ctx, internalPort, mgmtKey)
 			m.syncBackRotatedTokens(ctx)
+			m.syncLocalAuthorityToPool(ctx)
 		}
 	}
 }
