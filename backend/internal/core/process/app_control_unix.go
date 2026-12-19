@@ -128,7 +128,7 @@ func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubst
 	}
 
 	startedAt := time.Now()
-	roots, all := collectTargets()
+	_, all := collectTargets()
 	if len(all) == 0 {
 		return nil
 	}
@@ -139,7 +139,7 @@ func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubst
 		return nil
 	}
 
-	roots, all = collectTargets()
+	roots, all := collectTargets()
 	if len(all) == 0 {
 		reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt)})
 		return nil
