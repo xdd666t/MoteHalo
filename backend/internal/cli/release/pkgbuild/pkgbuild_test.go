@@ -121,7 +121,10 @@ func TestBuildUpdateBundleCommandFallsBackToChangelogNotes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"MoteHalo\",\n  version: \"0.1.79\",\n});\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "CHANGELOG.md"), []byte("# CHANGELOG\n\n## v0.1.80 (2026-12-09)\n- 新增：待发条目\n\n## v0.1.79 (2026-12-08)\n- 优化：三端热更新说明同步\n"), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "docs", "changelog"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "changelog", "CHANGELOG.md"), []byte("# CHANGELOG\n\n## v0.1.80 (2026-12-09)\n- 新增：待发条目\n\n## v0.1.79 (2026-12-08)\n- 优化：三端热更新说明同步\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code := GenerateMygoUpdateKeypair(root, false); code != 0 {

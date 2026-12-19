@@ -11,7 +11,16 @@ import (
 	"strings"
 )
 
-const rootChangelogMaxSections = 10
+const (
+	rootChangelogMaxSections = 10
+	// ActiveChangelogRelPath 为活动更新日志相对于仓库根目录的路径。
+	ActiveChangelogRelPath = "docs/changelog/CHANGELOG.md"
+)
+
+// ActiveChangelogPath 返回活动更新日志的绝对路径。
+func ActiveChangelogPath(repoRoot string) string {
+	return filepath.Join(repoRoot, filepath.FromSlash(ActiveChangelogRelPath))
+}
 
 var (
 	semverHeaderRegex   = regexp.MustCompile(`(?m)^##\s+v(\d+\.\d+\.\d+)\b`)
@@ -217,12 +226,12 @@ func archiveFileName(v SemVer) string {
 }
 
 func defaultRootPreamble() string {
-	return "# Changelog\n\n根目录 `CHANGELOG.md` 仅保留最新 10 个版本记录；更早版本按 `v<major>.<minor>` 分卷归档在 `docs/changelog/` 目录。"
+	return "# Changelog\n\n`docs/changelog/CHANGELOG.md` 仅保留最新 10 个版本记录；更早版本按 `v<major>.<minor>` 分卷归档在同目录（`docs/changelog/`）。"
 }
 
-// NormalizeAndArchiveRootChangelog 整理根 CHANGELOG.md 并将超出 10 个的旧章节分卷归档到 docs/changelog/。
+// NormalizeAndArchiveRootChangelog 整理活动 CHANGELOG.md 并将超出 10 个的旧章节分卷归档到 docs/changelog/。
 func NormalizeAndArchiveRootChangelog(repoRoot string) error {
-	changelogPath := filepath.Join(repoRoot, "CHANGELOG.md")
+	changelogPath := ActiveChangelogPath(repoRoot)
 	rawBytes, err := os.ReadFile(changelogPath)
 	if err != nil {
 		return err

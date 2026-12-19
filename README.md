@@ -1,6 +1,6 @@
 <div align="center">
 
-<p><strong>简体中文</strong> · <a href="./README_EN.md">English</a> · <a href="https://xdd666t.github.io/MoteHalo/">项目主页</a> · <a href="./SECURITY.md">安全架构与审计</a> · <a href="https://github.com/xdd666t/MoteHalo/discussions">社区讨论</a></p>
+<p><strong>简体中文</strong> · <a href="./docs/i18n/README_EN.md">English</a> · <a href="https://xdd666t.github.io/MoteHalo/">项目主页</a> · <a href="./docs/SECURITY.md">安全架构与审计</a> · <a href="https://github.com/xdd666t/MoteHalo/discussions">社区讨论</a></p>
 
 <img src="./docs/assets/readme/01-hero-cockpit.png" alt="MoteHalo — 把主流 AI 编程平台额度原生融合进系统状态栏" width="100%" />
 
@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-0EA5E9?style=flat-square" alt="Windows macOS Linux" />
   <img src="https://img.shields.io/badge/Core-Go%20Zero--CGO-10B981?style=flat-square" alt="Go Zero-CGO" />
   <a href="#安全架构与可审计防线"><img src="https://img.shields.io/badge/Vault-OS%20Keyring%20%2B%20AES--256--GCM-8B5CF6?style=flat-square" alt="OS Keyring + AES-256-GCM" /></a>
-  <a href="./SECURITY.md"><img src="https://img.shields.io/badge/Supply%20Chain-SLSA%20%2B%20Ed25519-0F766E?style=flat-square" alt="SLSA Provenance + Ed25519" /></a>
+  <a href="./docs/SECURITY.md"><img src="https://img.shields.io/badge/Supply%20Chain-SLSA%20%2B%20Ed25519-0F766E?style=flat-square" alt="SLSA Provenance + Ed25519" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/xdd666t/MoteHalo?style=flat-square&color=475569&label=License" alt="MIT License" /></a>
 </p>
 
@@ -236,7 +236,7 @@ flowchart LR
 | **透明供应链与更新防篡改** | 跨平台发行包全部由 GitHub Actions 公开源码编译，附带 `SHA256SUMS.txt` 与 **SLSA Build Provenance** 溯源证明；应用内热更新内置 **Ed25519 公钥强制验签**，拒绝任何未签名或被篡改的归档。 | [release.yml](./.github/workflows/release.yml) · [mygo_updater_bridge.go](./backend/internal/desktophost/mygo_updater_bridge.go) |
 
 > [!NOTE]
-> 完整的威胁模型、设计边界（含 Windows 开源未签名产物的 SmartScreen 提示说明与 [ADR-001](./docs/architecture/adr/ADR-001-unsigned-windows-desktop.md)）、安全审计自检步骤与漏洞披露渠道，请查阅独立安全文档 **[SECURITY.md](./SECURITY.md)**。
+> 完整的威胁模型、设计边界（含 Windows 开源未签名产物的 SmartScreen 提示说明与 [ADR-001](./docs/architecture/adr/ADR-001-unsigned-windows-desktop.md)）、安全审计自检步骤与漏洞披露渠道，请查阅独立安全文档 **[SECURITY.md](./docs/SECURITY.md)**。
 
 ---
 
@@ -283,9 +283,9 @@ go -C backend run ./cmd/motehalo-cli windows build-exe    # 零 CGO 打包桌面
 
 <div align="center">
   <a href="https://xdd666t.github.io/MoteHalo/">项目主页</a> ·
-  <a href="./SECURITY.md">安全文档</a> ·
-  <a href="./CONTRIBUTING.md">参与贡献</a> ·
-  <a href="./CHANGELOG.md">更新日志</a> ·
+  <a href="./docs/SECURITY.md">安全文档</a> ·
+  <a href="./docs/CONTRIBUTING.md">参与贡献</a> ·
+  <a href="./docs/changelog/CHANGELOG.md">更新日志</a> ·
   <a href="./AGENTS.md">架构与协作规范</a> ·
   <a href="./LICENSE">MIT License</a> © 2026 xdd666t
 </div>

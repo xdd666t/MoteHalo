@@ -44,7 +44,10 @@ func TestChangelogRecordAccumulatesPendingAndBumpArchives(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "web", "package.json"), []byte("{\n  \"name\": \"motehalo-web\",\n  \"version\": \"0.1.0\",\n  \"dependencies\": { \"foo\": \"1.0.0\" }\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "CHANGELOG.md"), []byte("# Changelog\n\n## v0.1.0 (2026-12-05)\n- 初始版本\n"), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "docs", "changelog"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ActiveChangelogPath(root), []byte("# Changelog\n\n## v0.1.0 (2026-12-05)\n- 初始版本\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,7 +126,7 @@ func TestChangelogRecordAccumulatesPendingAndBumpArchives(t *testing.T) {
 		t.Fatalf("web/package.json not synced to %s: %s", ver, string(pkgRaw))
 	}
 
-	rootRaw, _ := os.ReadFile(filepath.Join(root, "CHANGELOG.md"))
+	rootRaw, _ := os.ReadFile(ActiveChangelogPath(root))
 	_, rootSecs := SplitChangelogSections(string(rootRaw))
 	if len(rootSecs) != rootChangelogMaxSections {
 		t.Fatalf("expected %d root changelog sections, got %d", rootChangelogMaxSections, len(rootSecs))
@@ -149,7 +152,10 @@ func TestValidateChangelogConsistencyRejectsBrokenStructureAndDrift(t *testing.T
 		if err := os.WriteFile(filepath.Join(root, "web", "package.json"), []byte(fmt.Sprintf("{\n  \"name\": \"motehalo-web\",\n  \"version\": \"%s\"\n}\n", webVer)), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "CHANGELOG.md"), []byte(changelog), 0o644); err != nil {
+		if err := os.MkdirAll(filepath.Join(root, "docs", "changelog"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(ActiveChangelogPath(root), []byte(changelog), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return root

@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/xdd666t/MoteHalo/discussions
     about: 账号接入、代理配置、额度口径疑问或新平台许愿，请优先前往 Discussions 交流
   - name: 🔒 安全漏洞私密披露（Security）
-    url: https://github.com/xdd666t/MoteHalo/blob/main/SECURITY.md
-    about: 发现凭据泄露、提权或加密相关安全隐患时，请按 SECURITY.md 流程私密反馈，切勿公开提交 Issue
+    url: https://github.com/xdd666t/MoteHalo/blob/main/docs/SECURITY.md
+    about: 发现凭据泄露、提权或加密相关安全隐患时，请按 docs/SECURITY.md 流程私密反馈，切勿公开提交 Issue

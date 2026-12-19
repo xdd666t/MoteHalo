@@ -30,7 +30,8 @@ func TestResolveCrossCompileTargetsDefaultAndSubset(t *testing.T) {
 func TestPrepareReleaseValidatesTagAndWritesGitHubOutput(t *testing.T) {
 	root := t.TempDir()
 	_ = os.WriteFile(filepath.Join(root, "version.properties"), []byte("version=0.1.83\nforceUpdate=false\n"), 0o644)
-	_ = os.WriteFile(filepath.Join(root, "CHANGELOG.md"), []byte("# CHANGELOG\n\n## v0.1.83 (2026-12-08)\n- 新增：原子发布\n"), 0o644)
+	_ = os.MkdirAll(filepath.Join(root, "docs", "changelog"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "docs", "changelog", "CHANGELOG.md"), []byte("# CHANGELOG\n\n## v0.1.83 (2026-12-08)\n- 新增：原子发布\n"), 0o644)
 
 	// Tag 与 version.properties 不匹配时必须立即失败
 	if code := PrepareReleaseCommand(root, PrepareReleaseOptions{

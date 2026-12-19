@@ -13,7 +13,6 @@ var releaseBumpPaths = []string{
 	"version.properties",
 	"mygo.config.ts",
 	"web/package.json",
-	"CHANGELOG.md",
 	"docs/changelog",
 }
 

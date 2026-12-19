@@ -1,8 +1,8 @@
 <div align="center">
 
-<p><a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="https://xdd666t.github.io/MoteHalo/">Website</a> · <a href="./SECURITY.md">Security &amp; Audit</a> · <a href="https://github.com/xdd666t/MoteHalo/discussions">Discussions</a></p>
+<p><a href="../../README.md">简体中文</a> · <strong>English</strong> · <a href="https://xdd666t.github.io/MoteHalo/">Website</a> · <a href="../SECURITY.md">Security &amp; Audit</a> · <a href="https://github.com/xdd666t/MoteHalo/discussions">Discussions</a></p>
 
-<img src="./docs/assets/readme/01-hero-cockpit.png" alt="MoteHalo — Pin Major AI Coding Platform Quotas to Your OS Status Bar" width="100%" />
+<img src="../assets/readme/01-hero-cockpit.png" alt="MoteHalo — Pin Major AI Coding Platform Quotas to Your OS Status Bar" width="100%" />
 
 <br /><br />
 
@@ -16,8 +16,8 @@
   <img src="https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-0EA5E9?style=flat-square" alt="Windows macOS Linux" />
   <img src="https://img.shields.io/badge/Core-Go%20Zero--CGO-10B981?style=flat-square" alt="Go Zero-CGO" />
   <a href="#security-architecture--verifiable-guards"><img src="https://img.shields.io/badge/Vault-OS%20Keyring%20%2B%20AES--256--GCM-8B5CF6?style=flat-square" alt="OS Keyring + AES-256-GCM" /></a>
-  <a href="./SECURITY.md"><img src="https://img.shields.io/badge/Supply%20Chain-SLSA%20%2B%20Ed25519-0F766E?style=flat-square" alt="SLSA Provenance + Ed25519" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/github/license/xdd666t/MoteHalo?style=flat-square&color=475569&label=License" alt="MIT License" /></a>
+  <a href="../SECURITY.md"><img src="https://img.shields.io/badge/Supply%20Chain-SLSA%20%2B%20Ed25519-0F766E?style=flat-square" alt="SLSA Provenance + Ed25519" /></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/xdd666t/MoteHalo?style=flat-square&color=475569&label=License" alt="MIT License" /></a>
 </p>
 
 <p>
@@ -64,7 +64,7 @@
 
 Stay inside your editor. Live throughput, CPU/RAM, and your active AI quota windows sit natively on your OS status bar.
 
-<img src="./docs/assets/readme/02-taskbar-fusion.png" alt="Native Windows Taskbar, macOS Menu Bar, and Linux Tray Integration" width="100%" />
+<img src="../assets/readme/02-taskbar-fusion.png" alt="Native Windows Taskbar, macOS Menu Bar, and Linux Tray Integration" width="100%" />
 
 <table>
   <tr>
@@ -95,7 +95,7 @@ Stay inside your editor. Live throughput, CPU/RAM, and your active AI quota wind
 
 Normal quota tracking connects directly to official APIs with zero transparent traffic hijacking and no aggressive polling that triggers `429` limits—projecting real-time usage from read-only local session logs and hard-reconciling against low-frequency authoritative snapshots. For multi-account pooling on Codex, an optional loopback reverse proxy can be enabled manually after explicit risk confirmation.
 
-<img src="./docs/assets/readme/03-local-quota-engine.png" alt="Read-Only Local Telemetry, Cache Savings, and Remote-Gap Calibration" width="100%" />
+<img src="../assets/readme/03-local-quota-engine.png" alt="Read-Only Local Telemetry, Cache Savings, and Remote-Gap Calibration" width="100%" />
 
 - **Per-Platform Isolated Policies & Default-Off Polling**: Configure `Local / Hybrid / Remote-First` strategies, pricing rules, and pacing independently per platform; **periodic active-account refresh and full-pool background scans stay off by default**, with explicit risk confirmation before enabling high-frequency remote checks.
 - **Local Extrapolation + Hard Reconcile**: Silently scans local session logs to project live `5h / 7d` depletion, auto-continues past reset boundaries with a safety floor, and unconditionally hard-reconciles when authoritative remote snapshots arrive.
@@ -108,7 +108,7 @@ Normal quota tracking connects directly to official APIs with zero transparent t
 
 Built on a zero-hardcoded SPI microkernel that continuously scales to major AI coding platforms via autonomous plugins—unifying account management, toolchain sync, multi-instance isolation, and automation.
 
-<img src="./docs/assets/readme/04-platforms-ecosystem.png" alt="Autonomous AI Coding Platforms Ecosystem and Multi-Instance Workspace" width="100%" />
+<img src="../assets/readme/04-platforms-ecosystem.png" alt="Autonomous AI Coding Platforms Ecosystem and Multi-Instance Workspace" width="100%" />
 
 <table>
   <tr>
@@ -187,7 +187,7 @@ MCP exposes `check_connection`, `list_platforms`, `list_accounts`, `get_quota`, 
 
 High-frequency utilities distilled into a lightweight native workbench—tucked away in the toolbox until you choose to pin them.
 
-<img src="./docs/assets/readme/05-freebies-and-systools.png" alt="Freebies Radar Protocol Check-in and Zero-Admin SysTools" width="100%" />
+<img src="../assets/readme/05-freebies-and-systools.png" alt="Freebies Radar Protocol Check-in and Zero-Admin SysTools" width="100%" />
 
 <table>
   <tr>
@@ -208,7 +208,7 @@ High-frequency utilities distilled into a lightweight native workbench—tucked 
 
 Handling multi-platform AI accounts and local credentials demands verifiable engineering, not vague promises. Every defense in MoteHalo lives in auditable Go source code and public CI pipelines.
 
-<img src="./docs/assets/readme/06-engineered-restraint.png" alt="Engineered Restraint & Defense-in-Depth Security: Zero-Bloat Daemon, Default-Direct Anti-Risk, Opt-In Loopback Proxy Isolation, OS Keyring Vault, and SLSA CI" width="100%" />
+<img src="../assets/readme/06-engineered-restraint.png" alt="Engineered Restraint & Defense-in-Depth Security: Zero-Bloat Daemon, Default-Direct Anti-Risk, Opt-In Loopback Proxy Isolation, OS Keyring Vault, and SLSA CI" width="100%" />
 
 ```mermaid
 flowchart LR
@@ -228,15 +228,15 @@ flowchart LR
 
 | Defense Dimension | Mechanism & Restraint Principle | Auditable Source Entry |
 | :--- | :--- | :--- |
-| **At-Rest Encrypted Vault** | Random 256-bit master key sealed by Windows DPAPI (CurrentUser + dedicated entropy), macOS Keychain, or Linux Secret Service; credentials stored as `AES-256-GCM` ciphertext in SQLite WAL with domain-separated 128-bit `HMAC-SHA256` fingerprints for zero-decrypt reconciliation. | [crypto.go](./backend/internal/core/persistence/crypto.go) |
-| **Default-Direct Anti-Risk & Opt-In Loopback Proxy** | Normal tracking stays direct to official endpoints with zero transparent traffic hijacking, zero telemetry, `singleflight` deduplication, `429` exponential backoff, and background polling off by default. Codex's optional loopback reverse-proxy pool (on-demand SHA-256 verified open-source `CLIProxyAPI`) stays off by default, binds strictly to `127.0.0.1`, routes only a manual whitelist after mandatory risk confirmation, and captures pre-change encrypted snapshots for instant rollback to direct mode. | [risk_guard.go](./backend/internal/ai/hostenv/risk_guard.go) · [switch_safety.go](./backend/internal/ai/automation/switch_safety.go) · [revproxy/manager.go](./backend/internal/feature/codex/revproxy/manager.go) |
-| **Least Privilege & Loopback Isolation** | Desktop UI uses in-process native IPC; CLI/MCP binds strictly to `127.0.0.1` and validates a per-launch 256-bit random `SessionToken`; MCP never returns raw tokens; installs in user space with on-demand single-op UAC only for elevated handles or Hosts writes. | [server.go](./backend/internal/app/desktopipc/server.go) · [mcp_server.go](./backend/internal/cli/mcp_server.go) · [unlocker_action_windows.go](./backend/internal/feature/systools/unlocker_action_windows.go) |
-| **Isolated Instances & Local Proxy Bridge** | Sticky device fingerprints are written strictly inside isolated instance `UserDataDir` folders (never touching host registries); the pure-Go local proxy bridge binds `127.0.0.1:<ephemeral>` for zero-plaintext-credential upstream HTTP/SOCKS5H forwarding and Fail-Closed exit country checks. | [apply.go](./backend/internal/ai/fingerprint/apply.go) · [bridge.go](./backend/internal/ai/proxy/bridge.go) |
-| **E2EE Sync & Offline Escape Hatch** | WebDAV sync and local exports compress and encrypt via `gzip` + `PBKDF2-SHA256` + `AES-256-GCM` before leaving your machine while stripping machine-local paths, NIC names, and screen coordinates; ships a **zero-CDN single-file `.html` offline decryptor** powered by browser WebCrypto. | [archive.go](./backend/internal/feature/webdav/archive.go) · [transfer/crypto.go](./backend/internal/ai/transfer/crypto.go) · [decryptor.go](./backend/internal/core/persistence/decryptor.go) |
-| **Transparent Supply Chain & Signed Updates** | Cross-platform binaries are compiled from public source on GitHub Actions with `SHA256SUMS.txt` and **SLSA Build Provenance**; in-app hot updates enforce embedded **Ed25519 public-key verification** and reject any unsigned or tampered archive. | [release.yml](./.github/workflows/release.yml) · [mygo_updater_bridge.go](./backend/internal/desktophost/mygo_updater_bridge.go) |
+| **At-Rest Encrypted Vault** | Random 256-bit master key sealed by Windows DPAPI (CurrentUser + dedicated entropy), macOS Keychain, or Linux Secret Service; credentials stored as `AES-256-GCM` ciphertext in SQLite WAL with domain-separated 128-bit `HMAC-SHA256` fingerprints for zero-decrypt reconciliation. | [crypto.go](../../backend/internal/core/persistence/crypto.go) |
+| **Default-Direct Anti-Risk & Opt-In Loopback Proxy** | Normal tracking stays direct to official endpoints with zero transparent traffic hijacking, zero telemetry, `singleflight` deduplication, `429` exponential backoff, and background polling off by default. Codex's optional loopback reverse-proxy pool (on-demand SHA-256 verified open-source `CLIProxyAPI`) stays off by default, binds strictly to `127.0.0.1`, routes only a manual whitelist after mandatory risk confirmation, and captures pre-change encrypted snapshots for instant rollback to direct mode. | [risk_guard.go](../../backend/internal/ai/hostenv/risk_guard.go) · [switch_safety.go](../../backend/internal/ai/automation/switch_safety.go) · [revproxy/manager.go](../../backend/internal/feature/codex/revproxy/manager.go) |
+| **Least Privilege & Loopback Isolation** | Desktop UI uses in-process native IPC; CLI/MCP binds strictly to `127.0.0.1` and validates a per-launch 256-bit random `SessionToken`; MCP never returns raw tokens; installs in user space with on-demand single-op UAC only for elevated handles or Hosts writes. | [server.go](../../backend/internal/app/desktopipc/server.go) · [mcp_server.go](../../backend/internal/cli/mcp_server.go) · [unlocker_action_windows.go](../../backend/internal/feature/systools/unlocker_action_windows.go) |
+| **Isolated Instances & Local Proxy Bridge** | Sticky device fingerprints are written strictly inside isolated instance `UserDataDir` folders (never touching host registries); the pure-Go local proxy bridge binds `127.0.0.1:<ephemeral>` for zero-plaintext-credential upstream HTTP/SOCKS5H forwarding and Fail-Closed exit country checks. | [apply.go](../../backend/internal/ai/fingerprint/apply.go) · [bridge.go](../../backend/internal/ai/proxy/bridge.go) |
+| **E2EE Sync & Offline Escape Hatch** | WebDAV sync and local exports compress and encrypt via `gzip` + `PBKDF2-SHA256` + `AES-256-GCM` before leaving your machine while stripping machine-local paths, NIC names, and screen coordinates; ships a **zero-CDN single-file `.html` offline decryptor** powered by browser WebCrypto. | [archive.go](../../backend/internal/feature/webdav/archive.go) · [transfer/crypto.go](../../backend/internal/ai/transfer/crypto.go) · [decryptor.go](../../backend/internal/core/persistence/decryptor.go) |
+| **Transparent Supply Chain & Signed Updates** | Cross-platform binaries are compiled from public source on GitHub Actions with `SHA256SUMS.txt` and **SLSA Build Provenance**; in-app hot updates enforce embedded **Ed25519 public-key verification** and reject any unsigned or tampered archive. | [release.yml](../../.github/workflows/release.yml) · [mygo_updater_bridge.go](../../backend/internal/desktophost/mygo_updater_bridge.go) |
 
 > [!NOTE]
-> For the complete threat model, design boundaries (including Windows unsigned open-source build notes / [ADR-001](./docs/architecture/adr/ADR-001-unsigned-windows-desktop.md)), self-audit checklist, and vulnerability reporting, see **[SECURITY.md](./SECURITY.md)**.
+> For the complete threat model, design boundaries (including Windows unsigned open-source build notes / [ADR-001](../architecture/adr/ADR-001-unsigned-windows-desktop.md)), self-audit checklist, and vulnerability reporting, see **[SECURITY.md](../SECURITY.md)**.
 
 ---
 
@@ -283,9 +283,9 @@ go -C backend run ./cmd/motehalo-cli windows build-exe    # Zero-CGO desktop pac
 
 <div align="center">
   <a href="https://xdd666t.github.io/MoteHalo/">Website</a> ·
-  <a href="./SECURITY.md">Security</a> ·
-  <a href="./CONTRIBUTING.md">Contributing</a> ·
-  <a href="./CHANGELOG.md">Changelog</a> ·
-  <a href="./AGENTS.md">Architecture</a> ·
-  <a href="./LICENSE">MIT License</a> © 2026 xdd666t
+  <a href="../SECURITY.md">Security</a> ·
+  <a href="../CONTRIBUTING.md">Contributing</a> ·
+  <a href="../changelog/CHANGELOG.md">Changelog</a> ·
+  <a href="../../AGENTS.md">Architecture</a> ·
+  <a href="../../LICENSE">MIT License</a> © 2026 xdd666t
 </div>

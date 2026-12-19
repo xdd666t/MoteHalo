@@ -4,13 +4,13 @@
 
 ## 开发环境要求
 
-- **Go**：与 [`backend/go.mod`](./backend/go.mod) 中声明的工具链版本一致（零 CGO 编译发行包，本地跑 `-race` 竞态测试需具备 C 编译器如 MinGW / Clang / GCC）
+- **Go**：与 [`backend/go.mod`](../backend/go.mod) 中声明的工具链版本一致（零 CGO 编译发行包，本地跑 `-race` 竞态测试需具备 C 编译器如 MinGW / Clang / GCC）
 - **Node.js**：22+
-- **pnpm**：12.x（详见 [`web/package.json`](./web/package.json) `packageManager`）
+- **pnpm**：12.x（详见 [`web/package.json`](../web/package.json) `packageManager`）
 
 ## 架构边界与开发规范
 
-仓库采用严格的**单向 DAG 分层 + 零平台硬编码 SPI 微内核**架构，完整规则请参阅 [`AGENTS.md`](./AGENTS.md)。
+仓库采用严格的**单向 DAG 分层 + 零平台硬编码 SPI 微内核**架构，完整规则请参阅 [`AGENTS.md`](../AGENTS.md)。
 
 - 新增或调整后端 RPC、SSE 事件或 `OperationTrace` 键后，必须执行契约同步：
   ```bash

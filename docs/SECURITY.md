@@ -18,7 +18,7 @@
 所有安全机制均落在仓内公开 Go 源码与 CI 流水线中，你可以直接按以下入口逐文件审计：
 
 ### 1. 本机静态加密金库（At-Rest Vault）
-- **实现源码**：[backend/internal/core/persistence/crypto.go](./backend/internal/core/persistence/crypto.go)
+- **实现源码**：[backend/internal/core/persistence/crypto.go](../backend/internal/core/persistence/crypto.go)
 - **密钥封装**：首次初始化生成随机 256-bit 主密钥，并由操作系统原生凭据库密封：
   - **Windows**：DPAPI（`CurrentUser` + 应用独立熵 `motehalo:secret-vault:v1`）
   - **macOS**：系统 Keychain
@@ -27,11 +27,11 @@
 
 ### 2. 本机通信隔离与最小权限（IPC / MCP / Least Privilege）
 - **实现源码**：
-  - [backend/internal/desktophost/mygo_ipc.go](./backend/internal/desktophost/mygo_ipc.go)
-  - [backend/internal/app/desktopipc/server.go](./backend/internal/app/desktopipc/server.go)
-  - [backend/internal/app/desktopipc/client.go](./backend/internal/app/desktopipc/client.go)
-  - [backend/internal/cli/mcp_server.go](./backend/internal/cli/mcp_server.go)
-  - [backend/internal/feature/systools/unlocker_action_windows.go](./backend/internal/feature/systools/unlocker_action_windows.go)
+  - [backend/internal/desktophost/mygo_ipc.go](../backend/internal/desktophost/mygo_ipc.go)
+  - [backend/internal/app/desktopipc/server.go](../backend/internal/app/desktopipc/server.go)
+  - [backend/internal/app/desktopipc/client.go](../backend/internal/app/desktopipc/client.go)
+  - [backend/internal/cli/mcp_server.go](../backend/internal/cli/mcp_server.go)
+  - [backend/internal/feature/systools/unlocker_action_windows.go](../backend/internal/feature/systools/unlocker_action_windows.go)
 - **通信边界**：
   - 桌面端 UI 与 Go 核心通过 MyGo 进程内 IPC 交互，不对外暴露公网监听端口。
   - `motehalo-cli` 与本机 `stdio MCP` 连接后台守护进程时，客户端严格校验目标地址仅允许本机回环（`127.0.0.1` / `::1` / `localhost`），并校验每次启动随机生成的 256-bit `SessionToken`（常量时间比对 `subtle.ConstantTimeCompare`）。
@@ -43,13 +43,13 @@
 
 ### 3. 防风控、多开隔离与切号原子回滚（Anti-Risk & Isolation）
 - **实现源码**：
-  - [backend/internal/ai/hostenv/risk_guard.go](./backend/internal/ai/hostenv/risk_guard.go)
-  - [backend/internal/ai/automation/switch_safety.go](./backend/internal/ai/automation/switch_safety.go)
-  - [backend/internal/ai/fingerprint/apply.go](./backend/internal/ai/fingerprint/apply.go)
-  - [backend/internal/ai/proxy/bridge.go](./backend/internal/ai/proxy/bridge.go)
-  - [backend/internal/feature/codex/revproxy/manager.go](./backend/internal/feature/codex/revproxy/manager.go)
-  - [backend/internal/feature/codex/revproxy/engine.go](./backend/internal/feature/codex/revproxy/engine.go)
-  - [backend/internal/feature/codex/revproxy/observer.go](./backend/internal/feature/codex/revproxy/observer.go)
+  - [backend/internal/ai/hostenv/risk_guard.go](../backend/internal/ai/hostenv/risk_guard.go)
+  - [backend/internal/ai/automation/switch_safety.go](../backend/internal/ai/automation/switch_safety.go)
+  - [backend/internal/ai/fingerprint/apply.go](../backend/internal/ai/fingerprint/apply.go)
+  - [backend/internal/ai/proxy/bridge.go](../backend/internal/ai/proxy/bridge.go)
+  - [backend/internal/feature/codex/revproxy/manager.go](../backend/internal/feature/codex/revproxy/manager.go)
+  - [backend/internal/feature/codex/revproxy/engine.go](../backend/internal/feature/codex/revproxy/engine.go)
+  - [backend/internal/feature/codex/revproxy/observer.go](../backend/internal/feature/codex/revproxy/observer.go)
 - **防风控护栏**：
   - 常规使用默认直连官方并采用本地只读日志外推或保守混合策略，**默认关闭活跃账号后台定时刷新与全池后台巡检**；开启高频远端策略前弹出明确风险警告。
   - 统一经 `singleflight` 合并重复请求并由 `RiskGuardState` 强制执行平台级/账号级 `429` 指数退避。
@@ -66,18 +66,18 @@
 
 ### 4. 端到端加密备份与离线逃生舱（E2EE Sync & Offline Decryptor）
 - **实现源码**：
-  - [backend/internal/feature/webdav/archive.go](./backend/internal/feature/webdav/archive.go)
-  - [backend/internal/ai/transfer/crypto.go](./backend/internal/ai/transfer/crypto.go)
-  - [backend/internal/core/persistence/decryptor.go](./backend/internal/core/persistence/decryptor.go)
+  - [backend/internal/feature/webdav/archive.go](../backend/internal/feature/webdav/archive.go)
+  - [backend/internal/ai/transfer/crypto.go](../backend/internal/ai/transfer/crypto.go)
+  - [backend/internal/core/persistence/decryptor.go](../backend/internal/core/persistence/decryptor.go)
 - **端到端加密**：WebDAV 云端同步归档与本地加密导出均先经 `gzip` 压缩，再由用户主密码通过 `PBKDF2-SHA256`（≥ 200,000 次迭代）派生 256-bit 密钥并执行 `AES-256-GCM` 认证加密；云端存储方与网络链路均无法读取明文。
 - **本机私有态剥离**：本机磁盘路径、硬件网卡名、悬浮窗屏幕坐标等非便携项由架构门禁强制标记为非便携，导出/同步时自动剥离、跨机恢复时保留目标机本机值。
 - **零依赖逃生舱**：支持将加密信封导出为**零 CDN 单文件 `.html` 离线解密器**，完全依赖浏览器原生 WebCrypto 在 `file://` 下脱机解密，确保任何情况下都不被软件锁定。
 
 ### 5. 供应链透明与更新防篡改（Supply Chain & Updater）
 - **实现源码**：
-  - [.github/workflows/release.yml](./.github/workflows/release.yml)
-  - [backend/internal/desktophost/mygo_updater_bridge.go](./backend/internal/desktophost/mygo_updater_bridge.go)
-  - [docs/architecture/updater-release-pipeline.md](./docs/architecture/updater-release-pipeline.md)
+  - [.github/workflows/release.yml](../.github/workflows/release.yml)
+  - [backend/internal/desktophost/mygo_updater_bridge.go](../backend/internal/desktophost/mygo_updater_bridge.go)
+  - [docs/architecture/updater-release-pipeline.md](./architecture/updater-release-pipeline.md)
 - **公开构建与溯源**：所有正式 Release 产物均由 GitHub Actions 托管环境从公开源码交叉编译，并附带 `SHA256SUMS.txt` 与 Sigstore OIDC 签发的 **SLSA Build Provenance**。
 - **热更新强验签**：应用内自动更新内置 Ed25519 公钥校验归档签名，任何未签名、签名不匹配或被篡改的归档均会被直接拒绝；在 macOS `AppTranslocation` 临时隔离卷、Linux `AppImage` 或系统只读包管理目录下自动禁用原地覆盖升级。
 
@@ -87,7 +87,7 @@
 
 ### Windows 未签名交付说明（SmartScreen / ADR-001）
 
-详见架构决策记录 [ADR-001-unsigned-windows-desktop.md](./docs/architecture/adr/ADR-001-unsigned-windows-desktop.md)：
+详见架构决策记录 [ADR-001-unsigned-windows-desktop.md](./architecture/adr/ADR-001-unsigned-windows-desktop.md)：
 
 - MoteHalo 作为开源本地工具，目前未购置商业 Windows Authenticode 代码签名证书，因此首次运行 `MoteHalo-Setup-*.exe` 时，Windows SmartScreen 可能弹出「未知发布者」提示。
 - MoteHalo **绝不会**修改系统安全策略或绕过 SmartScreen；作为替代，所有正式产物均提供公开 CI 源码构建溯源（SLSA Provenance）与应用内 Ed25519 更新验签，用户安装前可独立验真。

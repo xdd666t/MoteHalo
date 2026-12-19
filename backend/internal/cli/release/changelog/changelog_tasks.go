@@ -98,13 +98,13 @@ func writeChangelogSections(changelogPath string, preamble string, sections []Ch
 	return os.WriteFile(changelogPath, []byte(buf.String()), 0o644)
 }
 
-// FindChangelogSectionBody 查找指定版本在 CHANGELOG.md 中的正文条目。
+// FindChangelogSectionBody 查找指定版本在 docs/changelog/CHANGELOG.md 中的正文条目。
 func FindChangelogSectionBody(repoRoot string, version string) (string, bool) {
 	target, err := ParseSemVer(version)
 	if err != nil {
 		return "", false
 	}
-	rawBytes, err := os.ReadFile(filepath.Join(repoRoot, "CHANGELOG.md"))
+	rawBytes, err := os.ReadFile(ActiveChangelogPath(repoRoot))
 	if err != nil {
 		return "", false
 	}
@@ -155,7 +155,7 @@ func RecordChangelogEntries(repoRoot string, rawEntries []string) int {
 		return 1
 	}
 
-	changelogPath := filepath.Join(repoRoot, "CHANGELOG.md")
+	changelogPath := ActiveChangelogPath(repoRoot)
 	var preamble string
 	var sections []ChangelogSection
 	if rawBytes, readErr := os.ReadFile(changelogPath); readErr == nil {
@@ -183,8 +183,12 @@ func RecordChangelogEntries(repoRoot string, rawEntries []string) int {
 		sections = append([]ChangelogSection{{Version: targetSemVer, RawText: newSectionRaw}}, sections...)
 	}
 
+	if err := os.MkdirAll(filepath.Dir(changelogPath), 0o755); err != nil {
+		fmt.Fprintf(os.Stderr, "[changelog] 创建目录失败: %v\n", err)
+		return 1
+	}
 	if err := writeChangelogSections(changelogPath, preamble, sections); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 写入 CHANGELOG.md 失败: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[changelog] 写入 %s 失败: %v\n", ActiveChangelogRelPath, err)
 		return 1
 	}
 	if err := NormalizeAndArchiveRootChangelog(repoRoot); err != nil {
@@ -196,7 +200,7 @@ func RecordChangelogEntries(repoRoot string, rawEntries []string) int {
 }
 
 // BumpReleaseVersion 将版本正式推进至下一个发布版本并同步 version.properties / mygo.config.ts / web/package.json。
-// 若 CHANGELOG.md 已有该版本的待发累积章节，则保留全部已有条目并刷新日期（显式提供 extraNotes 时一并追加）；
+// 若 docs/changelog/CHANGELOG.md 已有该版本的待发累积章节，则保留全部已有条目并刷新日期（显式提供 extraNotes 时一并追加）；
 // 若尚未创建待发章节，则写入 extraNotes（为空时回退为默认提示文案）。
 func BumpReleaseVersion(repoRoot string, extraNotes string) (string, int) {
 	current, err := ReadVersionName(repoRoot)
@@ -216,7 +220,7 @@ func BumpReleaseVersion(repoRoot string, extraNotes string) (string, int) {
 		extraBullets = []string{"- 常规体验优化与问题修复"}
 	}
 
-	changelogPath := filepath.Join(repoRoot, "CHANGELOG.md")
+	changelogPath := ActiveChangelogPath(repoRoot)
 	var preamble string
 	var sections []ChangelogSection
 	if rawBytes, readErr := os.ReadFile(changelogPath); readErr == nil {
@@ -242,8 +246,12 @@ func BumpReleaseVersion(repoRoot string, extraNotes string) (string, int) {
 		sections = append([]ChangelogSection{{Version: targetSemVer, RawText: newSectionRaw}}, sections...)
 	}
 
+	if err := os.MkdirAll(filepath.Dir(changelogPath), 0o755); err != nil {
+		fmt.Fprintf(os.Stderr, "[changelog] 创建目录失败: %v\n", err)
+		return "", 1
+	}
 	if err := writeChangelogSections(changelogPath, preamble, sections); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 写入 CHANGELOG.md 失败: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[changelog] 写入 %s 失败: %v\n", ActiveChangelogRelPath, err)
 		return "", 1
 	}
 	if err := WriteVersionName(repoRoot, nextVer); err != nil {
@@ -254,11 +262,11 @@ func BumpReleaseVersion(repoRoot string, extraNotes string) (string, int) {
 		fmt.Fprintf(os.Stderr, "[changelog] 归档整理失败: %v\n", err)
 		return "", 1
 	}
-	fmt.Printf("[changelog] 已封版推进版本 %s -> %s 并同步 version.properties / mygo.config.ts / web/package.json / CHANGELOG.md\n", current, nextVer)
+	fmt.Printf("[changelog] 已封版推进版本 %s -> %s 并同步 version.properties / mygo.config.ts / web/package.json / %s\n", current, nextVer, ActiveChangelogRelPath)
 	return nextVer, 0
 }
 
-// ValidateChangelogConsistency 校验 version.properties、副版本文件与根 CHANGELOG.md 的结构与版本一致性。
+// ValidateChangelogConsistency 校验 version.properties、副版本文件与活动 CHANGELOG.md 的结构与版本一致性。
 // 允许 CHANGELOG.md 顶部章节等于当前版本（已发版态）或下一个待发版本（日常累积态）。
 func ValidateChangelogConsistency(repoRoot string) int {
 	ver, err := ReadVersionName(repoRoot)
@@ -275,19 +283,19 @@ func ValidateChangelogConsistency(repoRoot string) int {
 		fmt.Fprintf(os.Stderr, "[changelog] 计算下一版本失败: %v\n", err)
 		return 1
 	}
-	changelogPath := filepath.Join(repoRoot, "CHANGELOG.md")
+	changelogPath := ActiveChangelogPath(repoRoot)
 	rawBytes, err := os.ReadFile(changelogPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 读取 CHANGELOG.md 失败: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[changelog] 读取 %s 失败: %v\n", ActiveChangelogRelPath, err)
 		return 1
 	}
 	_, sections := SplitChangelogSections(string(rawBytes))
 	if len(sections) == 0 {
-		fmt.Fprintln(os.Stderr, "[changelog] CHANGELOG.md 未找到任何版本章节")
+		fmt.Fprintf(os.Stderr, "[changelog] %s 未找到任何版本章节\n", ActiveChangelogRelPath)
 		return 1
 	}
 	if len(sections) > rootChangelogMaxSections {
-		fmt.Fprintf(os.Stderr, "[changelog] 根 CHANGELOG.md 版本章节数 (%d) 超过上限 %d\n", len(sections), rootChangelogMaxSections)
+		fmt.Fprintf(os.Stderr, "[changelog] %s 版本章节数 (%d) 超过上限 %d\n", ActiveChangelogRelPath, len(sections), rootChangelogMaxSections)
 		return 1
 	}
 
@@ -328,9 +336,9 @@ func ValidateChangelogConsistency(repoRoot string) int {
 		return 1
 	}
 	if topVer == nextVer {
-		fmt.Printf("[changelog] 校验通过: 当前版本 v%s，待发章节 v%s 累积中 (根 CHANGELOG 共 %d 个版本章节)\n", ver, nextVer, len(sections))
+		fmt.Printf("[changelog] 校验通过: 当前版本 v%s，待发章节 v%s 累积中 (CHANGELOG 共 %d 个版本章节)\n", ver, nextVer, len(sections))
 	} else {
-		fmt.Printf("[changelog] 校验通过: 当前版本 v%s (根 CHANGELOG 共 %d 个版本章节)\n", ver, len(sections))
+		fmt.Printf("[changelog] 校验通过: 当前版本 v%s (CHANGELOG 共 %d 个版本章节)\n", ver, len(sections))
 	}
 	return 0
 }
@@ -358,7 +366,7 @@ func validateSecondaryVersionFiles(repoRoot string, expected string) error {
 	return nil
 }
 
-// NormalizeChangelogCommand 执行根 CHANGELOG.md 整理与归档。
+// NormalizeChangelogCommand 执行 CHANGELOG.md 整理与归档。
 func NormalizeChangelogCommand(repoRoot string) int {
 	if err := NormalizeAndArchiveRootChangelog(repoRoot); err != nil {
 		fmt.Fprintf(os.Stderr, "[changelog] normalize 失败: %v\n", err)

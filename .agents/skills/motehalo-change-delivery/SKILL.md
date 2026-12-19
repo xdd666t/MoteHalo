@@ -38,9 +38,9 @@ description: 统一 MoteHalo 仓库改动的调查、实现、验证和交付闭
 
 1. 常规单分支完成实质性功能、修复、重构或配置改动后，**必须**执行：
    - `go -C backend run ./cmd/motehalo-cli changelog next-version`（查看目标待发版本，禁止手算）
-   - `go -C backend run ./cmd/motehalo-cli changelog add "<条目1>" "<条目2>" ...`（向待发版本章节追加一条或多条更新说明，**不递增 `version.properties`**，超 10 节自动归档至 `docs/changelog/`）
+   - `go -C backend run ./cmd/motehalo-cli changelog add "<条目1>" "<条目2>" ...`（向待发版本章节追加一条或多条更新说明，**不递增 `version.properties`**，超 10 节自动分卷归档至 `docs/changelog/`）
    - `go -C backend run ./cmd/motehalo-cli changelog check`（校验一致性与结构）
 2. 发版封版：本地双击 `docs/installer/a_publish_cloud_release.bat`（或执行 `go -C backend run ./cmd/motehalo-cli release ship --bump`）触发云端三端发版，或执行 `go -C backend run ./cmd/motehalo-cli changelog bump` 时，统一推进 `version.properties` / `mygo.config.ts` / `web/package.json` 并完整保留待发章节内累积的全部条目。
-3. 多 AI 并行 `--scope <id>` 隔离 worktree 分支受作用域越界门禁保护，不触碰根 `CHANGELOG.md`，在合入 `main` 时统一补录。
+3. 多 AI 并行 `--scope <id>` 隔离 worktree 分支受作用域越界门禁保护，不触碰 `docs/changelog/CHANGELOG.md`，在合入 `main` 时统一补录。
 4. 更新日志面向最终用户展示，必须用中文按功能点拆分为简洁短句（推荐 `新增：...` / `优化：...` / `修复：...`，每条 1 句话），禁止把多项改动揉成一段长文，禁止写入源码路径或内部实现细节。
 5. 仅当目标行为、测试、门禁与 `CHANGELOG` 校验全部真实通过后才宣布完成；如遇环境阻断，据实列明已验证项与未验证项。
