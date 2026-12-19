@@ -129,6 +129,9 @@ func (e *Engine) StartDegradeCheck(ctx context.Context, in DegradeStartInput) (D
 func validateDegradeStartInput(in DegradeStartInput) (benchmarkID, model, effort string, concurrency int, prompt string, err error) {
 	benchmarkID = normalizeDegradeBenchmarkID(in.BenchmarkID)
 	model = proto.NormalizeWakeupModel(in.Model)
+	if strings.TrimSpace(in.ReasoningEffort) == "" {
+		in.ReasoningEffort = DefaultDegradeEffort
+	}
 	effort = proto.NormalizeWakeupReasoningEffort(in.ReasoningEffort)
 	concurrency, err = normalizeDegradeConcurrency(in.Concurrency)
 	if err != nil {

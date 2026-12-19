@@ -231,6 +231,18 @@ export interface CodexDegradeBatchSummary {
   readonly failed: number;
 }
 
+export const CODEX_DEGRADE_CONCURRENCY_OPTIONS = [
+  { value: 1, label: "每次检测 1 个账号（推荐）" },
+  { value: 2, label: "最多同时检测 2 个账号" },
+  { value: 3, label: "最多同时检测 3 个账号" },
+  { value: 5, label: "最多同时检测 5 个账号" },
+] as const;
+
+export function normalizeCodexDegradeConcurrency(raw: string): number {
+  const n = Number(raw);
+  return CODEX_DEGRADE_CONCURRENCY_OPTIONS.some((option) => option.value === n) ? n : 1;
+}
+
 export function isCodexDegradeRunning(batch: CodexDegradeBatch | null): boolean {
   return batch?.status === "running" || batch?.status === "cancelling";
 }

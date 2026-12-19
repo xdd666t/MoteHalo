@@ -6,7 +6,7 @@ export const CODEXTraceDefaults = {
   "codex.degrade_benchmark_id": "animation",
   "codex.degrade_concurrency": "1",
   "codex.degrade_model": "gpt-6.3-astra",
-  "codex.degrade_reasoning_effort": "medium",
+  "codex.degrade_reasoning_effort": "high",
   "codex.degrade_refresh_after": "false",
   "codex.revproxy_advanced": "false",
   "codex.revproxy_card_hidden": "false",
