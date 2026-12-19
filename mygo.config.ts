@@ -3,7 +3,7 @@ import { defineConfig } from "mygo-cli";
 export default defineConfig({
   name: "Mote",
   identifier: "io.github.xdd666t.mote",
-  version: "0.2.52",
+  version: "0.2.53",
   devUrl: "http://localhost:5180",
   devCommand: "pnpm --dir web dev",
   buildCommand: "pnpm --dir web build",
