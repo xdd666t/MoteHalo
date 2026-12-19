@@ -291,6 +291,9 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 		fmt.Fprintf(os.Stderr, "[build-exe] 创建输出目录失败: %v\n", err)
 		return 1
 	}
+	for _, legacyName := range []string{"Mote.exe", "mote-cli.exe", "Mote.ico"} {
+		_ = os.Remove(filepath.Join(distDir, legacyName))
+	}
 	if ctx.Err() != nil {
 		return 0
 	}

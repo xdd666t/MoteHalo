@@ -67,6 +67,16 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; 覆盖升级自旧版 Mote 时，自动清理遗留旧主程序、旧 CLI、旧图标与旧快捷方式，避免出现双图标
+Type: files; Name: "{app}\Mote.exe"
+Type: files; Name: "{app}\mote-cli.exe"
+Type: files; Name: "{app}\Mote.ico"
+Type: files; Name: "{autoprograms}\Mote.lnk"
+Type: files; Name: "{autodesktop}\Mote.lnk"
+Type: files; Name: "{userprograms}\Mote.lnk"
+Type: files; Name: "{userdesktop}\Mote.lnk"
+
 [Files]
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -120,11 +130,48 @@ begin
   end;
 end;
 
+procedure MigrateLegacyAutoStartRegistry();
+var
+  OldCmd: string;
+begin
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'io.github.xdd666t.mote', OldCmd) then
+  begin
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'io.github.xdd666t.mote');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'io.github.xdd666t.mote');
+    RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'io.github.xdd666t.motehalo', '"' + ExpandConstant('{app}\{#MyAppExeName}') + '" --mygo-opened-at-login');
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopRunningMoteHaloProcesses();
   CleanupMyGoUpdateTempDirs();
   Result := '';
+end;
+
+procedure MigrateLegacyContextMenuRegistry();
+begin
+  if RegKeyExists(HKCU, 'Software\Classes\*\shell\MoteFileUnlocker') or
+     RegKeyExists(HKCU, 'Software\Classes\Directory\shell\MoteFileUnlocker') then
+  begin
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\*\shell\MoteFileUnlocker');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\shell\MoteFileUnlocker');
+    RegWriteStringValue(HKCU, 'Software\Classes\*\shell\MoteHaloFileUnlocker', '', '使用 MoteHalo 解除占用 / 强制删除');
+    RegWriteStringValue(HKCU, 'Software\Classes\*\shell\MoteHaloFileUnlocker', 'Icon', '"' + ExpandConstant('{app}\{#MyAppExeName}') + '",0');
+    RegWriteStringValue(HKCU, 'Software\Classes\*\shell\MoteHaloFileUnlocker\command', '', '"' + ExpandConstant('{app}\{#MyAppExeName}') + '" --unlocker-target="%1"');
+    RegWriteStringValue(HKCU, 'Software\Classes\Directory\shell\MoteHaloFileUnlocker', '', '使用 MoteHalo 解除占用 / 强制删除');
+    RegWriteStringValue(HKCU, 'Software\Classes\Directory\shell\MoteHaloFileUnlocker', 'Icon', '"' + ExpandConstant('{app}\{#MyAppExeName}') + '",0');
+    RegWriteStringValue(HKCU, 'Software\Classes\Directory\shell\MoteHaloFileUnlocker\command', '', '"' + ExpandConstant('{app}\{#MyAppExeName}') + '" --unlocker-target="%1"');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    MigrateLegacyAutoStartRegistry();
+    MigrateLegacyContextMenuRegistry();
+  end;
 end;
 
 function InitializeUninstall(): Boolean;

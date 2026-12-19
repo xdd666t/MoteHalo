@@ -236,3 +236,56 @@ func TestMigrateLegacyMoteDataDirAndDB(t *testing.T) {
 		t.Fatalf("expected vault.key preserved, err=%v", err)
 	}
 }
+
+func TestMigrateLegacyMoteDataDirMergesWhenTargetHasStagedUpdateDir(t *testing.T) {
+	cfgDir := t.TempDir()
+	legacyRoot := filepath.Join(cfgDir, "Mote")
+	newRoot := filepath.Join(cfgDir, "MoteHalo")
+	if err := os.MkdirAll(filepath.Join(legacyRoot, "backups"), 0o755); err != nil {
+		t.Fatalf("mkdir legacy backups failed: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(legacyRoot, "ai_usage"), 0o755); err != nil {
+		t.Fatalf("mkdir legacy ai_usage failed: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(legacyRoot, "WebView2"), 0o755); err != nil {
+		t.Fatalf("mkdir legacy WebView2 failed: %v", err)
+	}
+	// 模拟目标目录已预先存在 staged-update / WebView2 运行期子目录（阻止整目录 Rename）
+	if err := os.MkdirAll(filepath.Join(newRoot, "staged-update"), 0o755); err != nil {
+		t.Fatalf("mkdir new staged-update failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyRoot, "mote.db"), []byte("sqlite-main"), 0o600); err != nil {
+		t.Fatalf("write legacy db failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyRoot, "mote.db-wal"), []byte("sqlite-wal"), 0o600); err != nil {
+		t.Fatalf("write legacy wal failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyRoot, "vault.key"), []byte("dpapi:v1:legacy\n"), 0o600); err != nil {
+		t.Fatalf("write legacy key failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyRoot, "backups", "snap1.json"), []byte(`{"ok":true}`), 0o600); err != nil {
+		t.Fatalf("write legacy backup failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyRoot, "WebView2", "cache.bin"), []byte("volatile"), 0o600); err != nil {
+		t.Fatalf("write legacy cache failed: %v", err)
+	}
+
+	migrateLegacyDataDir(cfgDir, newRoot)
+	migrateLegacyDBFiles(newRoot)
+
+	if got, err := os.ReadFile(filepath.Join(newRoot, "motehalo.db")); err != nil || string(got) != "sqlite-main" {
+		t.Fatalf("expected merged motehalo.db, got %q err=%v", string(got), err)
+	}
+	if got, err := os.ReadFile(filepath.Join(newRoot, "motehalo.db-wal")); err != nil || string(got) != "sqlite-wal" {
+		t.Fatalf("expected merged motehalo.db-wal, got %q err=%v", string(got), err)
+	}
+	if got, err := os.ReadFile(filepath.Join(newRoot, "vault.key")); err != nil || string(got) != "dpapi:v1:legacy\n" {
+		t.Fatalf("expected merged vault.key, got %q err=%v", string(got), err)
+	}
+	if got, err := os.ReadFile(filepath.Join(newRoot, "backups", "snap1.json")); err != nil || string(got) != `{"ok":true}` {
+		t.Fatalf("expected merged backup file, got %q err=%v", string(got), err)
+	}
+	if _, err := os.Stat(filepath.Join(newRoot, "WebView2", "cache.bin")); !os.IsNotExist(err) {
+		t.Fatalf("volatile WebView2 cache should be skipped during merge")
+	}
+}
