@@ -138,7 +138,7 @@ func (e *Engine) recordLiveProjection(accID string, wm agProjWatermark, nowMs, v
 }
 
 func measurePoolWindowDESC(descEvents []spi.UsageEvent, pool string, startMs, endMs int64, matcher *usage.RateMatcher, mode string) (float64, int64, int, int) {
-	return usage.SumEventsWindowDESC(
+	return usage.SumEventsWindowDESCByBillingTime(
 		descEvents,
 		func(ev spi.UsageEvent) bool { return proto.EventPoolKey(ev.Model) == pool },
 		convdb.ResolvePricingKey,

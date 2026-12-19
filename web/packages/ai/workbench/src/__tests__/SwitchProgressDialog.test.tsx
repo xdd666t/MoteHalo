@@ -60,7 +60,7 @@ describe("SwitchProgressDialog", () => {
     vi.useRealTimers();
   });
 
-  it("streams 6-step switch progress, supports minimize/restore, and auto-closes after 1.8s on clean success", async () => {
+  it("streams 6-step switch progress, supports minimize/restore, and closes immediately on clean success", async () => {
     const mock = createMockBackend();
     const store = createAIStore(mock.backend);
 
@@ -116,7 +116,7 @@ describe("SwitchProgressDialog", () => {
     fireEvent.click(screen.getByLabelText("展开切号进度弹窗"));
     expect(screen.getByTestId("aihub-switch-progress-dialog")).toBeTruthy();
 
-    // 切号完成 -> 1.8s 后自动关闭
+    // 切号完成 -> 无告警时立即关闭弹窗（无需等待倒计时）
     await act(async () => {
       mock.resolveSwitch({
         platform: "demo",
@@ -131,11 +131,44 @@ describe("SwitchProgressDialog", () => {
       await pendingPromise;
     });
 
-    expect(screen.getByText("切号已完成")).toBeTruthy();
-    act(() => {
-      vi.advanceTimersByTime(1900);
-    });
     expect(store.getState().switchSession).toBeNull();
+    store.dispose?.();
+  });
+
+  it("stays open when switch completes with a restart warning", async () => {
+    const mock = createMockBackend();
+    const store = createAIStore(mock.backend);
+
+    render(
+      <AIStoreContext.Provider store={store}>
+        <SwitchProgressDialog />
+        <AIProgressBannerHost />
+      </AIStoreContext.Provider>,
+    );
+
+    let pendingPromise: Promise<SwitchResult> | null = null;
+    act(() => {
+      pendingPromise = store.getState().switchAccount({ platform: "demo", id: "acc_warn" });
+    });
+
+    await act(async () => {
+      mock.resolveSwitch({
+        platform: "demo",
+        accountId: "acc_warn",
+        accountLabel: "warn@example.com",
+        operationId: "sw_warn_1",
+        restarted: false,
+        restartWarn: "凭据已切换，但客户端未自动启动，请手动打开",
+        credentialsVerified: true,
+        clientReady: false,
+        message: "凭据已切换",
+      });
+      await pendingPromise;
+    });
+
+    expect(store.getState().switchSession).not.toBeNull();
+    expect(screen.getByText("切号已完成（有提示）")).toBeTruthy();
+    expect(screen.getByTestId("switch-progress-diagnostic").textContent).toContain("请手动打开");
     store.dispose?.();
   });
 

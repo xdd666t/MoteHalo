@@ -18,6 +18,7 @@ type (
 	ResolvedSpeed         = analytics.ResolvedSpeed
 	QuotaCheckpointInput  = calibration.QuotaCheckpointInput
 	QuotaBucketInput      = calibration.QuotaBucketInput
+	CrossWindowRef        = calibration.CrossWindowRef
 	QuotaCalibrator       = calibration.QuotaCalibrator
 	GapSegment            = calibration.GapSegment
 	WindowAnchorCandidate = calibration.WindowAnchorCandidate

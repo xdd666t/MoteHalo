@@ -63,7 +63,8 @@ func (c *QuotaCalibrator) computeEstimateLocked(
 		minStepFrac, minEmpDelta = 0.002, 0.02
 	}
 
-	startedRemotely := in.FirstLocalEventMs > 0 && cycleStartMs > 0 && in.FirstLocalEventMs-cycleStartMs > remoteStartToleranceMs
+	startToleranceMs := resolveRemoteStartToleranceMs(in)
+	startedRemotely := in.FirstLocalEventMs > 0 && cycleStartMs > 0 && in.FirstLocalEventMs-cycleStartMs > startToleranceMs
 	hasRemoteGap := remoteGapLocked ||
 		(!hasFullStart && len(pts) > 0 && pts[0].Fraction < 0.995 && pts[0].ObservedRequests == 0 && syncedOtherUsd <= 0) ||
 		(startedRemotely && syncedOtherUsd <= 0 && delta >= 0.01)
@@ -267,6 +268,11 @@ func (c *QuotaCalibrator) resolvePredictedBudgetLocked(
 	loSanity, hiSanity := creditSanityBounds(in, prior, res.totalEmpDelta, res.totalEmpReqs)
 
 	if clean.hasCurClean {
+		if cur := hist.currentCycle; !isCreditBucket(in) && cur != nil && cur.FinalBudgetUsd > 0 &&
+			cur.CleanDeltaFrac >= 0.05 && cur.CleanDeltaFrac > clean.delta*1.5 &&
+			(cur.Confidence == "high" || cur.Confidence == "medium") {
+			return resolveCurrentCycleFallback(in, cur, loSanity, hiSanity, prior, hist.cycleCount)
+		}
 		rawEmp := res.totalEmpCost / res.totalEmpDelta
 		if isCreditBucket(in) && shift.effHistDelta >= 0.03 && hist.baselineUsdPer100 > 0 {
 			// 多周期积分账号按当前总积分将历史每百积分单价折算到本周期量纲后再与本周期实测混合
@@ -288,43 +294,59 @@ func (c *QuotaCalibrator) resolvePredictedBudgetLocked(
 		res.confidence = classifyCalibratedConfidence(clean.usedWholeFallback, hasFullStart, hist.cycleCount, res.totalEmpDelta, res.totalEmpReqs)
 		return res
 	}
-	if isCreditBucket(in) && hist.baselineUsdPer100 > 0 && hist.weightDelta >= 0.03 {
-		scaled := creditScaledBudget(hist.baselineUsdPer100, in.CreditsTotal)
-		if scaled > 0 {
-			res.predicted = math.Max(loSanity, math.Min(hiSanity, scaled))
-			res.source = "ewma"
-			res.confidence = classifyEWMAConfidence(hist.weightDelta)
+	return c.resolveFallbackBudgetLocked(in, hist, prior, loSanity, hiSanity, sharedRate, hasSharedRate, res)
+}
+
+func clampSanity(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
+
+func resolveCurrentCycleFallback(in QuotaBucketInput, cur *cycleLedgerRecord, lo, hi, prior float64, pastCycles int) predictedBudgetResult {
+	pred := blendShortWithCrossWindow(in, clampSanity(cur.FinalBudgetUsd, lo, hi), cur.CleanDeltaFrac, prior)
+	return predictedBudgetResult{
+		predicted: pred, source: "ewma",
+		confidence: spi.NonEmptyOr(cur.Confidence, classifyEWMAConfidence(cur.CleanDeltaFrac)),
+		totalEmpCost: cur.CleanCostUsd, totalEmpDelta: cur.CleanDeltaFrac, totalEmpReqs: cur.CleanRequests,
+		cycleCount: max(1, pastCycles+1),
+	}
+}
+
+func (c *QuotaCalibrator) resolveFallbackBudgetLocked(in QuotaBucketInput, hist histAggregate, prior, lo, hi float64, sharedRate calibratedCreditRate, hasSharedRate bool, res predictedBudgetResult) predictedBudgetResult {
+	if isCreditBucket(in) {
+		if hist.baselineUsdPer100 > 0 && hist.weightDelta >= 0.03 {
+			if scaled := creditScaledBudget(hist.baselineUsdPer100, in.CreditsTotal); scaled > 0 {
+				res.predicted, res.source, res.confidence = clampSanity(scaled, lo, hi), "ewma", classifyEWMAConfidence(hist.weightDelta)
+				return res
+			}
+		}
+		if in.CrossCheckBudgetUsd > 0 {
+			res.predicted, res.source, res.confidence, res.ratioHintSrc = clampSanity(in.CrossCheckBudgetUsd, lo, hi), "cross_window", "medium", spi.NonEmptyOr(in.CrossCheckSource, "pair_ratio")
 			return res
 		}
+		if hasSharedRate && sharedRate.UsdPer100Credits > 0 {
+			if scaled := creditScaledBudget(sharedRate.UsdPer100Credits, in.CreditsTotal); scaled > 0 {
+				res.predicted, res.source, res.confidence = clampSanity(scaled, lo, hi), "credit_rate", spi.NonEmptyOr(sharedRate.Confidence, "medium")
+			}
+		}
+		return res
 	}
-	if !isCreditBucket(in) && hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
-		res.predicted = math.Max(loSanity, math.Min(hiSanity, hist.baselineUsd))
-		res.source = "ewma"
-		res.confidence = classifyEWMAConfidence(hist.weightDelta)
+	if hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
+		res.predicted = blendShortWithCrossWindow(in, clampSanity(hist.baselineUsd, lo, hi), hist.weightDelta, prior)
+		res.source, res.confidence = "ewma", classifyEWMAConfidence(hist.weightDelta)
+		return res
+	}
+	if hist.currentCycle != nil && hist.currentCycle.FinalBudgetUsd > 0 && hist.currentCycle.CleanDeltaFrac >= 0.03 {
+		return resolveCurrentCycleFallback(in, hist.currentCycle, lo, hi, prior, hist.cycleCount)
+	}
+	if mem, ok := c.lookupAccountMemoryLocked(scopedHistoryID(in), in.HistoryID, in.PricingMode); ok && mem.BudgetUsd > 0 {
+		res.predicted = blendShortWithCrossWindow(in, clampSanity(mem.BudgetUsd, lo, hi), mem.SampleWeight, prior)
+		res.source, res.confidence = "ewma", spi.NonEmptyOr(mem.Confidence, "medium")
 		return res
 	}
 	if in.CrossCheckBudgetUsd > 0 {
-		res.predicted = math.Max(loSanity, math.Min(hiSanity, in.CrossCheckBudgetUsd))
-		res.source = "cross_window"
-		res.confidence = "medium"
-		res.ratioHintSrc = spi.NonEmptyOr(in.CrossCheckSource, "pair_ratio")
+		res.predicted, res.source, res.confidence, res.ratioHintSrc = clampSanity(in.CrossCheckBudgetUsd, lo, hi), "cross_window", "medium", spi.NonEmptyOr(in.CrossCheckSource, "pair_ratio")
 		return res
 	}
-	if isCreditBucket(in) && hasSharedRate && sharedRate.UsdPer100Credits > 0 {
-		if scaled := creditScaledBudget(sharedRate.UsdPer100Credits, in.CreditsTotal); scaled > 0 {
-			res.predicted = math.Max(loSanity, math.Min(hiSanity, scaled))
-			res.source = "credit_rate"
-			res.confidence = spi.NonEmptyOr(sharedRate.Confidence, "medium")
-			return res
-		}
-	}
-	if !isCreditBucket(in) {
-		if tmem, ok := c.lookupTierMemoryLocked(scopedTierPoolKey(in), in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
-			res.predicted = math.Max(loSanity, math.Min(hiSanity, tmem.BudgetUsd))
-			res.source = "tier_pool"
-			res.confidence = "medium"
-			res.tierPoolSource = true
-		}
+	if tmem, ok := c.lookupTierMemoryLocked(scopedTierPoolKey(in), in.TierPoolKey, in.PricingMode); ok && tmem.BudgetUsd > 0 {
+		res.predicted, res.source, res.confidence, res.tierPoolSource = clampSanity(tmem.BudgetUsd, lo, hi), "tier_pool", "medium", true
 	}
 	return res
 }

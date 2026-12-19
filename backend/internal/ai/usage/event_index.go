@@ -27,23 +27,15 @@ func ComputeEventsSignature(events []spi.UsageEvent) EventSignature {
 	}
 	mid := n / 2
 	return EventSignature{
-		Count:  n,
-		HeadID: events[0].ID,
-		HeadTs: events[0].TimestampMs,
-		MidID:  events[mid].ID,
-		MidTs:  events[mid].TimestampMs,
-		TailID: events[n-1].ID,
-		TailTs: events[n-1].TimestampMs,
+		Count: n, HeadID: events[0].ID, HeadTs: events[0].TimestampMs,
+		MidID: events[mid].ID, MidTs: events[mid].TimestampMs,
+		TailID: events[n-1].ID, TailTs: events[n-1].TimestampMs,
 	}
 }
 
 func isEventsSortedDESC(events []spi.UsageEvent) bool {
 	for i := 1; i < len(events); i++ {
-		prev, cur := events[i-1], events[i]
-		if prev.TimestampMs < cur.TimestampMs {
-			return false
-		}
-		if prev.TimestampMs == cur.TimestampMs && prev.ID < cur.ID {
+		if prev, cur := events[i-1], events[i]; prev.TimestampMs < cur.TimestampMs || (prev.TimestampMs == cur.TimestampMs && prev.ID < cur.ID) {
 			return false
 		}
 	}
@@ -79,10 +71,8 @@ type EventIndex struct {
 func BuildEventIndex(events []spi.UsageEvent) *EventIndex {
 	desc := EnsureSortedDESC(events)
 	idx := &EventIndex{
-		Sig:           ComputeEventsSignature(desc),
-		AllDESC:       desc,
-		ByAccountDESC: make(map[string][]spi.UsageEvent, 8),
-		LatestByAccMs: make(map[string]int64, 8),
+		Sig: ComputeEventsSignature(desc), AllDESC: desc,
+		ByAccountDESC: make(map[string][]spi.UsageEvent, 8), LatestByAccMs: make(map[string]int64, 8),
 	}
 	if len(desc) > 0 {
 		idx.MaxTimestampMs = desc[0].TimestampMs
@@ -94,7 +84,7 @@ func BuildEventIndex(events []spi.UsageEvent) *EventIndex {
 			continue
 		}
 		idx.ByAccountDESC[ek] = append(idx.ByAccountDESC[ek], ev)
-		if prev := idx.LatestByAccMs[ek]; ev.TimestampMs > prev {
+		if ev.TimestampMs > idx.LatestByAccMs[ek] {
 			idx.LatestByAccMs[ek] = ev.TimestampMs
 		}
 	}
@@ -120,31 +110,50 @@ func EstimateEventCostWithMatcher(ev spi.UsageEvent, modelKeyOverride string, ma
 	return cost, true
 }
 
-// SumEventsWindowDESC 对严格按 TimestampMs DESC 排序的切片执行 O(log E + K) 二分时间窗统计 (afterMs, endMs]。
-func SumEventsWindowDESC(
-	descEvents []spi.UsageEvent,
-	matchFn func(spi.UsageEvent) bool,
-	keyFn func(spi.UsageEvent) string,
-	afterMs, endMs int64,
-	matcher *RateMatcher,
-	pricingMode string,
-) (cost float64, tokens int64, reqs, unpriced int) {
+const billingDurationCapMs = 10 * 60 * 1000
+
+// EventBillingTimestampMs 返回事件完成扣费时刻（TimestampMs + DurationMs），缺失或异常耗时回退 TimestampMs。
+func EventBillingTimestampMs(ev spi.UsageEvent) int64 {
+	if ev.TimestampMs <= 0 {
+		return 0
+	}
+	if ev.DurationMs != nil && !math.IsNaN(*ev.DurationMs) && !math.IsInf(*ev.DurationMs, 0) && *ev.DurationMs > 0 {
+		if dur := int64(math.Round(*ev.DurationMs)); dur > 0 && dur <= billingDurationCapMs {
+			return ev.TimestampMs + dur
+		}
+	}
+	return ev.TimestampMs
+}
+
+// SumEventsWindowDESC 对按 TimestampMs DESC 排序的切片执行 O(log E + K) 时间窗统计 (afterMs, endMs]。
+func SumEventsWindowDESC(descEvents []spi.UsageEvent, matchFn func(spi.UsageEvent) bool, keyFn func(spi.UsageEvent) string, afterMs, endMs int64, matcher *RateMatcher, pricingMode string) (float64, int64, int, int) {
+	return sumEventsWindowDESCCore(descEvents, matchFn, keyFn, nil, 0, afterMs, endMs, matcher, pricingMode)
+}
+
+// SumEventsWindowDESCByBillingTime 按完成扣费时刻统计时间窗（适用于 TimestampMs 为开始时刻的平台）。
+func SumEventsWindowDESCByBillingTime(descEvents []spi.UsageEvent, matchFn func(spi.UsageEvent) bool, keyFn func(spi.UsageEvent) string, afterMs, endMs int64, matcher *RateMatcher, pricingMode string) (float64, int64, int, int) {
+	return sumEventsWindowDESCCore(descEvents, matchFn, keyFn, EventBillingTimestampMs, billingDurationCapMs, afterMs, endMs, matcher, pricingMode)
+}
+
+func sumEventsWindowDESCCore(descEvents []spi.UsageEvent, matchFn func(spi.UsageEvent) bool, keyFn func(spi.UsageEvent) string, timeFn func(spi.UsageEvent) int64, lookbackMs, afterMs, endMs int64, matcher *RateMatcher, pricingMode string) (cost float64, tokens int64, reqs, unpriced int) {
 	if len(descEvents) == 0 {
 		return 0, 0, 0, 0
 	}
 	startIdx := 0
 	if endMs > 0 {
-		// 跳过 TimestampMs > endMs 的较新事件
-		startIdx = sort.Search(len(descEvents), func(i int) bool {
-			return descEvents[i].TimestampMs <= endMs
-		})
+		startIdx = sort.Search(len(descEvents), func(i int) bool { return descEvents[i].TimestampMs <= endMs })
 	}
+	stopFloor := afterMs - lookbackMs
 	for i := startIdx; i < len(descEvents); i++ {
 		ev := descEvents[i]
-		if ev.TimestampMs <= afterMs {
+		if ev.TimestampMs <= stopFloor {
 			break
 		}
-		if matchFn != nil && !matchFn(ev) {
+		ts := ev.TimestampMs
+		if timeFn != nil {
+			ts = timeFn(ev)
+		}
+		if ts <= afterMs || (endMs > 0 && ts > endMs) || (matchFn != nil && !matchFn(ev)) {
 			continue
 		}
 		tok := ev.InputTokens + ev.CacheReadTokens + ev.OutputTokens
@@ -170,17 +179,17 @@ func SumEventsWindowDESC(
 	return cost, tokens, reqs, unpriced
 }
 
-// ResolveCrossResetWindowDESC 在已知旧 ResetAt 已过期后，基于本地事件流推算当前生效周期的起算游标（用于 SumEventsWindowDESC）
-// 与下次预计重置时间（estimatedResetAtMs）。
-//   - 固定周周期（isWeekly=true）：按 ResetAt + k*winMs 对齐到首个 > nowMs 的下一次重置点；
-//   - 5h 滚动周期（isWeekly=false）：从 ResetAt 之后的首个有效请求起算 winMs，若中间某轮已过期则顺延到下一轮首个请求；
-//     若无有效请求或最新一轮也已过期，则返回 (nowMs, 0) 表示满血待命。
-func ResolveCrossResetWindowDESC(
-	descEvents []spi.UsageEvent,
-	matchFn func(spi.UsageEvent) bool,
-	resetAtMs, winMs, nowMs int64,
-	isWeekly bool,
-) (activeAfterMs int64, estimatedResetAtMs int64) {
+// ResolveCrossResetWindowDESC 在旧 ResetAt 已过期后推算当前生效周期起算游标与下次重置时间。
+func ResolveCrossResetWindowDESC(descEvents []spi.UsageEvent, matchFn func(spi.UsageEvent) bool, resetAtMs, winMs, nowMs int64, isWeekly bool) (int64, int64) {
+	return resolveCrossResetWindowDESCCore(descEvents, matchFn, nil, 0, resetAtMs, winMs, nowMs, isWeekly)
+}
+
+// ResolveCrossResetWindowDESCByBillingTime 按事件完成扣费时刻推算跨重置后的活跃周期起算游标。
+func ResolveCrossResetWindowDESCByBillingTime(descEvents []spi.UsageEvent, matchFn func(spi.UsageEvent) bool, resetAtMs, winMs, nowMs int64, isWeekly bool) (int64, int64) {
+	return resolveCrossResetWindowDESCCore(descEvents, matchFn, EventBillingTimestampMs, billingDurationCapMs, resetAtMs, winMs, nowMs, isWeekly)
+}
+
+func resolveCrossResetWindowDESCCore(descEvents []spi.UsageEvent, matchFn func(spi.UsageEvent) bool, timeFn func(spi.UsageEvent) int64, lookbackMs, resetAtMs, winMs, nowMs int64, isWeekly bool) (int64, int64) {
 	if resetAtMs <= 0 || winMs <= 0 || nowMs < resetAtMs {
 		return resetAtMs, 0
 	}
@@ -189,57 +198,43 @@ func ResolveCrossResetWindowDESC(
 		nextReset := resetAtMs + steps*winMs
 		return nextReset - winMs, nextReset
 	}
-	startIdx := sort.Search(len(descEvents), func(i int) bool {
-		return descEvents[i].TimestampMs <= nowMs
-	})
-	endIdx := sort.Search(len(descEvents), func(i int) bool {
-		return descEvents[i].TimestampMs <= resetAtMs
-	})
+	startIdx := sort.Search(len(descEvents), func(i int) bool { return descEvents[i].TimestampMs <= nowMs })
+	endIdx := sort.Search(len(descEvents), func(i int) bool { return descEvents[i].TimestampMs <= resetAtMs-lookbackMs })
 	var curStart, curEnd int64
 	for i := endIdx - 1; i >= startIdx; i-- {
 		ev := descEvents[i]
-		if matchFn != nil && !matchFn(ev) {
+		ts := ev.TimestampMs
+		if timeFn != nil {
+			ts = timeFn(ev)
+		}
+		if ts <= resetAtMs || ts > nowMs || (matchFn != nil && !matchFn(ev)) || ev.InputTokens+ev.CacheReadTokens+ev.OutputTokens <= 0 {
 			continue
 		}
-		if ev.InputTokens+ev.CacheReadTokens+ev.OutputTokens <= 0 {
-			continue
-		}
-		if curEnd == 0 || ev.TimestampMs >= curEnd {
-			curStart = ev.TimestampMs
-			curEnd = ev.TimestampMs + winMs
+		if curEnd == 0 || ts >= curEnd {
+			curStart, curEnd = ts, ts+winMs
 		}
 	}
 	if curEnd > nowMs && curStart > 0 {
-		// SumEventsWindowDESC 采用开区间 (afterMs, endMs]，减 1ms 以包含周期起点请求本身。
 		return curStart - 1, curEnd
 	}
 	return nowMs, 0
 }
 
 // HasUnattributedEventsWindowDESC 对严格降序的未归属事件切片执行 O(log U + K) 二分查找。
-func HasUnattributedEventsWindowDESC(
-	unattrDESC []spi.UsageEvent,
-	matchPoolFn func(spi.UsageEvent) bool,
-	afterMs, endMs int64,
-) bool {
+func HasUnattributedEventsWindowDESC(unattrDESC []spi.UsageEvent, matchPoolFn func(spi.UsageEvent) bool, afterMs, endMs int64) bool {
 	if len(unattrDESC) == 0 {
 		return false
 	}
 	startIdx := 0
 	if endMs > 0 {
-		startIdx = sort.Search(len(unattrDESC), func(i int) bool {
-			return unattrDESC[i].TimestampMs <= endMs
-		})
+		startIdx = sort.Search(len(unattrDESC), func(i int) bool { return unattrDESC[i].TimestampMs <= endMs })
 	}
 	for i := startIdx; i < len(unattrDESC); i++ {
 		ev := unattrDESC[i]
 		if ev.TimestampMs <= afterMs {
 			break
 		}
-		if matchPoolFn != nil && !matchPoolFn(ev) {
-			continue
-		}
-		if ev.InputTokens+ev.CacheReadTokens+ev.OutputTokens > 0 {
+		if (matchPoolFn == nil || matchPoolFn(ev)) && ev.InputTokens+ev.CacheReadTokens+ev.OutputTokens > 0 {
 			return true
 		}
 	}

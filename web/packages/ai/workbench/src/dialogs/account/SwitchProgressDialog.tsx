@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  Clock,
   FolderCog,
   History,
   Hourglass,
@@ -20,8 +19,6 @@ import {
 } from "lucide-react";
 import { MoteHaloButton, MoteHaloDialogFrame, useRetainedPresence } from "@motehalo/core-design-system";
 import { maskIdentity, useAIStore, type SwitchProgressStep, type SwitchSessionState } from "@motehalo/ai-sdk";
-
-const AUTO_CLOSE_MS = 1800;
 
 function formatDurationSec(ms: number): string {
   const safe = Math.max(0, ms);
@@ -234,29 +231,27 @@ export const SwitchProgressDialog: React.FC = () => {
   const switchAccount = useAIStore((s) => s.switchAccount);
   const openDialog = useAIStore((s) => s.openDialog);
 
-  // @ephemeral-state: 弹窗实时耗时与自动关闭倒计时心跳，仅用于当前帧显示，不持久化
+  // @ephemeral-state: 弹窗实时耗时心跳，仅用于当前帧显示，不持久化
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const open = Boolean(session && !session.minimized);
   const isRunning = session?.status === "running";
-  const isCleanSuccess = Boolean(session && session.status === "completed" && !session.warning);
+  const hasWarning = Boolean(session?.warning || session?.steps.some((st) => st.status === "warning"));
+  const isCleanSuccess = Boolean(session && session.status === "completed" && !hasWarning);
 
   useEffect(() => {
     if (!open || !session) return;
     setNowMs(Date.now());
-    if (!isRunning && !isCleanSuccess) return;
+    if (!isRunning) return;
     const timer = setInterval(() => {
       setNowMs(Date.now());
     }, 180);
     return () => clearInterval(timer);
-  }, [open, session?.startedAtMs, session?.finishedAtMs, isRunning, isCleanSuccess]);
+  }, [open, session?.startedAtMs, session?.finishedAtMs, isRunning]);
 
   useEffect(() => {
     if (!open || !isCleanSuccess || !session) return;
-    const timer = setTimeout(() => {
-      dismissSwitchSession();
-    }, AUTO_CLOSE_MS);
-    return () => clearTimeout(timer);
+    dismissSwitchSession();
   }, [open, isCleanSuccess, session?.finishedAtMs, dismissSwitchSession]);
 
   const visibleSteps = useMemo(() => {
@@ -275,8 +270,6 @@ export const SwitchProgressDialog: React.FC = () => {
         : 10;
 
   const elapsedMs = (renderedSession.finishedAtMs ?? nowMs) - renderedSession.startedAtMs;
-  const remainingAutoCloseMs =
-    isCleanSuccess && renderedSession.finishedAtMs ? Math.max(0, AUTO_CLOSE_MS - (nowMs - renderedSession.finishedAtMs)) : 0;
   const maskedAccount = maskIdentity(renderedSession.accountLabel, privacyMode);
   const header = resolveHeaderMeta(renderedSession);
   const diagnosticText = renderedSession.error || renderedSession.warning || "";
@@ -306,11 +299,6 @@ export const SwitchProgressDialog: React.FC = () => {
         {isRunning ? (
           <span className="truncate block">
             {renderedSession.customTitles?.footerHint || "遵循正常退出与自然冷却流程，防止孤儿进程与风控异常"}
-          </span>
-        ) : isCleanSuccess ? (
-          <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-            <Clock size={11} />
-            {(remainingAutoCloseMs / 1000).toFixed(1)}s 后自动关闭
           </span>
         ) : null}
       </div>
@@ -369,7 +357,7 @@ export const SwitchProgressDialog: React.FC = () => {
             data-testid="switch-progress-close"
             onClick={dismissSwitchSession}
           >
-            {isCleanSuccess ? "立即关闭" : "关闭"}
+            关闭
           </MoteHaloButton>
         )}
       </div>

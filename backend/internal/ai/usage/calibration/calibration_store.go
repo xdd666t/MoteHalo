@@ -7,27 +7,19 @@ import (
 )
 
 func normalizeTierTag(raw string) string {
-	u := strings.ToUpper(strings.TrimSpace(raw))
-	if u == "" {
-		return ""
-	}
-	u = strings.ReplaceAll(u, " ", "_")
-	return u
+	return strings.ReplaceAll(strings.ToUpper(strings.TrimSpace(raw)), " ", "_")
 }
 
 func normalizePricingTag(raw string) string {
-	p := strings.ToLower(strings.TrimSpace(raw))
-	if p == "" {
-		return "standard"
+	if p := strings.ToLower(strings.TrimSpace(raw)); p != "" {
+		return p
 	}
-	return p
+	return "standard"
 }
 
 // scopedHistoryID 在提供了套餐档位或定价口径时隔离校准记忆键，杜绝升/降级套餐或切价模式串记忆。
 func scopedHistoryID(in QuotaBucketInput) string {
-	base := strings.TrimSpace(in.HistoryID)
-	tier := normalizeTierTag(in.Tier)
-	mode := strings.ToLower(strings.TrimSpace(in.PricingMode))
+	base, tier, mode := strings.TrimSpace(in.HistoryID), normalizeTierTag(in.Tier), strings.ToLower(strings.TrimSpace(in.PricingMode))
 	if tier == "" && mode == "" {
 		return base
 	}
@@ -41,42 +33,33 @@ func scopedHistoryID(in QuotaBucketInput) string {
 }
 
 func scopedTierPoolKey(in QuotaBucketInput) string {
-	tk := strings.TrimSpace(in.TierPoolKey)
-	if tk == "" {
-		return ""
-	}
-	mode := strings.ToLower(strings.TrimSpace(in.PricingMode))
-	if mode == "" {
+	tk, mode := strings.TrimSpace(in.TierPoolKey), strings.ToLower(strings.TrimSpace(in.PricingMode))
+	if tk == "" || mode == "" {
 		return tk
 	}
 	return tk + "::m=" + mode
 }
 
-func (c *QuotaCalibrator) lookupAccountMemoryLocked(scopedID, legacyID, pricingMode string) (calibratedMemory, bool) {
-	if mem, ok := c.memories[scopedID]; ok && mem.BudgetUsd > 0 {
-		return mem, true
+func lookupMemoryMap(m map[string]calibratedMemory, scopedKey, legacyKey, pricingMode string) (calibratedMemory, bool) {
+	if scopedKey != "" {
+		if mem, ok := m[scopedKey]; ok && mem.BudgetUsd > 0 {
+			return mem, true
+		}
 	}
-	// 平滑兼容 v3 旧记忆：仅在未产生新隔离记忆且为默认标准价时借用旧键作为低权重种子。
-	if legacyID != "" && legacyID != scopedID && normalizePricingTag(pricingMode) == "standard" {
-		if mem, ok := c.memories[legacyID]; ok && mem.BudgetUsd > 0 {
+	if legacyKey != "" && legacyKey != scopedKey && normalizePricingTag(pricingMode) == "standard" {
+		if mem, ok := m[legacyKey]; ok && mem.BudgetUsd > 0 {
 			return mem, true
 		}
 	}
 	return calibratedMemory{}, false
 }
 
+func (c *QuotaCalibrator) lookupAccountMemoryLocked(scopedID, legacyID, pricingMode string) (calibratedMemory, bool) {
+	return lookupMemoryMap(c.memories, scopedID, legacyID, pricingMode)
+}
+
 func (c *QuotaCalibrator) lookupTierMemoryLocked(scopedTier, legacyTier, pricingMode string) (calibratedMemory, bool) {
-	if scopedTier != "" {
-		if mem, ok := c.tierMemories[scopedTier]; ok && mem.BudgetUsd > 0 {
-			return mem, true
-		}
-	}
-	if legacyTier != "" && legacyTier != scopedTier && normalizePricingTag(pricingMode) == "standard" {
-		if mem, ok := c.tierMemories[legacyTier]; ok && mem.BudgetUsd > 0 {
-			return mem, true
-		}
-	}
-	return calibratedMemory{}, false
+	return lookupMemoryMap(c.tierMemories, scopedTier, legacyTier, pricingMode)
 }
 
 func isIdleCheckpoint(cp quotaCheckpoint) bool {
@@ -84,13 +67,7 @@ func isIdleCheckpoint(cp quotaCheckpoint) bool {
 }
 
 func isIdleSample(s quotaSample) bool {
-	if s.RemoteGapLocked {
-		return false
-	}
-	if len(s.Checkpoints) == 0 {
-		return true
-	}
-	return len(s.Checkpoints) == 1 && isIdleCheckpoint(s.Checkpoints[0])
+	return !s.RemoteGapLocked && (len(s.Checkpoints) == 0 || (len(s.Checkpoints) == 1 && isIdleCheckpoint(s.Checkpoints[0])))
 }
 
 func sampleLastActivityMs(s quotaSample) int64 {
@@ -235,7 +212,7 @@ func (c *QuotaCalibrator) trimSamplesLocked(limit int, nowMs int64) {
 // RecordWindowPairRatio 记录同一消费区间内短窗（如 5h）与长窗（如 7d）的同步跌幅比例 R = dFracShort / dFracLong。
 func (c *QuotaCalibrator) RecordWindowPairRatio(pairKey string, dFracShort, dFracLong float64, nowMs int64) {
 	pk := strings.TrimSpace(pairKey)
-	if c == nil || pk == "" || dFracShort < 0.01 || dFracLong < 0.002 {
+	if c == nil || pk == "" || dFracShort < 0.01 || dFracLong < 0.004 {
 		return
 	}
 	rawRatio := dFracShort / dFracLong
@@ -248,6 +225,10 @@ func (c *QuotaCalibrator) RecordWindowPairRatio(pairKey string, dFracShort, dFra
 		c.pairRatios = make(map[string]calibratedRatio)
 	}
 	prev := c.pairRatios[pk]
+	if prev.Ratio > 0 && prev.SampleWeight >= 0.30 && dFracLong < 0.015 &&
+		(rawRatio < prev.Ratio*0.72 || rawRatio > prev.Ratio*1.35) {
+		return
+	}
 	nextRatio := rawRatio
 	nextW := dFracShort
 	if prev.Ratio > 0 {
@@ -267,6 +248,14 @@ func (c *QuotaCalibrator) RecordWindowPairRatio(pairKey string, dFracShort, dFra
 	c.scheduleSaveLocked()
 }
 
+// CrossWindowRef 描述伴随窗口经双窗比例映射后的交叉校验参考预算及其证据权重。
+type CrossWindowRef struct {
+	BudgetUsd    float64
+	Source       string
+	Weight       float64
+	AccountOwned bool
+}
+
 // ResolveCrossWindowBudget 结合伴随窗口的实测记忆与同步跌幅比例，推导出目标窗口的交叉校验参考预算。
 func (c *QuotaCalibrator) ResolveCrossWindowBudget(companionHistoryID, companionTierPoolKey, pairKey string, isShortTarget bool) (float64, string, bool) {
 	return c.ResolveCrossWindowBudgetScoped(companionHistoryID, "", "", companionTierPoolKey, pairKey, isShortTarget)
@@ -274,8 +263,14 @@ func (c *QuotaCalibrator) ResolveCrossWindowBudget(companionHistoryID, companion
 
 // ResolveCrossWindowBudgetScoped 按套餐与定价模式隔离查找伴随窗口实测记忆。
 func (c *QuotaCalibrator) ResolveCrossWindowBudgetScoped(companionHistoryID, tier, pricingMode, companionTierPoolKey, pairKey string, isShortTarget bool) (float64, string, bool) {
+	ref, ok := c.ResolveCrossWindowRefScoped(companionHistoryID, tier, pricingMode, companionTierPoolKey, pairKey, isShortTarget)
+	return ref.BudgetUsd, ref.Source, ok
+}
+
+// ResolveCrossWindowRefScoped 按套餐与定价模式隔离查找伴随窗口实测记忆，并返回证据权重与归属标记。
+func (c *QuotaCalibrator) ResolveCrossWindowRefScoped(companionHistoryID, tier, pricingMode, companionTierPoolKey, pairKey string, isShortTarget bool) (CrossWindowRef, bool) {
 	if c == nil || strings.TrimSpace(pairKey) == "" {
-		return 0, "", false
+		return CrossWindowRef{}, false
 	}
 	scopedComp := scopedHistoryID(QuotaBucketInput{HistoryID: companionHistoryID, Tier: tier, PricingMode: pricingMode})
 	scopedTier := scopedTierPoolKey(QuotaBucketInput{TierPoolKey: companionTierPoolKey, PricingMode: pricingMode})
@@ -283,29 +278,34 @@ func (c *QuotaCalibrator) ResolveCrossWindowBudgetScoped(companionHistoryID, tie
 	c.mu.RLock()
 	ratioRec, okR := c.pairRatios[strings.TrimSpace(pairKey)]
 	compMem, okM := c.lookupAccountMemoryLocked(scopedComp, companionHistoryID, pricingMode)
-	compTier := calibratedMemory{}
-	okT := false
+	var compTier calibratedMemory
+	var okT bool
 	if !okM {
 		compTier, okT = c.lookupTierMemoryLocked(scopedTier, companionTierPoolKey, pricingMode)
 	}
 	c.mu.RUnlock()
 
 	if !okR || ratioRec.Ratio < 1.2 || ratioRec.Ratio > 20.0 {
-		return 0, "", false
+		return CrossWindowRef{}, false
 	}
-	compBud := 0.0
+	compBud, effWeight, accountOwned := 0.0, 0.0, false
 	if okM && compMem.BudgetUsd > 0 {
-		compBud = compMem.BudgetUsd
+		compBud, accountOwned = compMem.BudgetUsd, true
+		compW := compMem.CleanDeltaFrac
+		if compW <= 0 {
+			compW = compMem.SampleWeight
+		}
+		effWeight = round4(compW * ratioRec.Ratio * math.Min(1.0, math.Max(0, ratioRec.SampleWeight)/4.0))
 	} else if okT && compTier.BudgetUsd > 0 {
 		compBud = compTier.BudgetUsd
 	}
 	if compBud <= 0 {
-		return 0, "", false
+		return CrossWindowRef{}, false
 	}
 	if isShortTarget {
-		return round2(compBud / ratioRec.Ratio), "long_to_short_ratio", true
+		return CrossWindowRef{BudgetUsd: round2(compBud / ratioRec.Ratio), Source: "long_to_short_ratio", Weight: effWeight, AccountOwned: accountOwned}, true
 	}
-	return round2(compBud * ratioRec.Ratio), "short_to_long_ratio", true
+	return CrossWindowRef{BudgetUsd: round2(compBud * ratioRec.Ratio), Source: "short_to_long_ratio", Weight: effWeight, AccountOwned: accountOwned}, true
 }
 
 // 历史查询与跨机便携同步打包/合入见 calibration_portable.go。

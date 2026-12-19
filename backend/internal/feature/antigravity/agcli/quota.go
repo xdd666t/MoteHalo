@@ -424,7 +424,7 @@ func decodeUsageBucket(b usageEnvelopeBucket) (proto.QuotaBucket, bool) {
 	fracCopy := frac
 	return proto.QuotaBucket{
 		Key: canonicalKey, Group: groupKey, Period: period, Label: proto.FormatBucketLabel(groupKey, period),
-		Percentage: int(frac * 100), RemainingFraction: &fracCopy,
+		Percentage: int(frac*100 + 0.5), RemainingFraction: &fracCopy,
 		ResetAt: hostenv.ParseTimestampMs(resetRaw), ResetRaw: resetRaw, Exhausted: frac == 0,
 	}, true
 }

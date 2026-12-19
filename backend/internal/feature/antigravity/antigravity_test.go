@@ -1386,6 +1386,30 @@ func TestMatchesDarwinTargetProcHandlesCustomBundleAndExcludesIsolatedInstances(
 	}
 }
 
+func TestParseAgyCLIUsageOutputRoundsPercentageHalfUp(t *testing.T) {
+	raw := []byte(`{
+		"status": "SUCCESS",
+		"command": {
+			"name": "/usage",
+			"data": {
+				"groups": [{
+					"buckets": [
+						{"id": "gemini-carbon-5h", "window": "5h", "remaining_fraction": 0.1666, "reset_time": "2099-01-01T00:00:00Z"},
+						{"id": "gemini-carbon-weekly", "window": "weekly", "remaining_fraction": 0.478, "reset_time": "2099-01-07T00:00:00Z"}
+					]
+				}]
+			}
+		}
+	}`)
+	q, qErr := parseAgyCLIUsageOutput(raw, nil, true)
+	if qErr != nil || q == nil || len(q.Buckets) != 2 {
+		t.Fatalf("parseAgyCLIUsageOutput failed: q=%+v err=%+v", q, qErr)
+	}
+	if q.Buckets[0].Percentage != 17 || q.Buckets[1].Percentage != 48 {
+		t.Fatalf("expected half-up rounded percentages 17%%/48%%, got %d%%/%d%%", q.Buckets[0].Percentage, q.Buckets[1].Percentage)
+	}
+}
+
 type agContractAdapter struct {
 	inner *agTestRPCReg
 }

@@ -96,11 +96,12 @@ type histAggregate struct {
 	weightCredits        float64
 	baselineUsdPer100    float64
 	olderBaselineUsd100  float64
-	cycleCount           int
-	totalReqs            int
-	latestPrev           *cycleLedgerRecord
-	olderBaseline        float64
-	prevShiftEvent       bool
+	cycleCount          int
+	totalReqs           int
+	latestPrev          *cycleLedgerRecord
+	currentCycle        *cycleLedgerRecord
+	olderBaseline       float64
+	prevShiftEvent      bool
 }
 
 func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, pricingMode string, currentResetMs int64) histAggregate {
@@ -109,6 +110,10 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 	var past []cycleLedgerRecord
 	for _, r := range records {
 		if currentResetMs > 0 && absInt64(r.ResetTimeMs-currentResetMs) <= 10*60*1000 {
+			if r.CleanDeltaFrac >= 0.02 && r.CleanCostUsd > 0 && r.FinalBudgetUsd > 0 {
+				cp := r
+				agg.currentCycle = &cp
+			}
 			continue
 		}
 		if r.CleanDeltaFrac < 0.02 || r.CleanCostUsd <= 0 {
@@ -206,6 +211,9 @@ func (c *QuotaCalibrator) resolveEmpiricalRefLocked(in QuotaBucketInput, scopedI
 	}
 	if !isCreditBucket(in) && hist.baselineUsd > 0 && hist.weightDelta >= 0.03 {
 		return math.Max(lo, math.Min(hi, hist.baselineUsd)), true
+	}
+	if !isCreditBucket(in) && hist.currentCycle != nil && hist.currentCycle.FinalBudgetUsd > 0 && hist.currentCycle.CleanDeltaFrac >= 0.03 {
+		return math.Max(lo, math.Min(hi, hist.currentCycle.FinalBudgetUsd)), true
 	}
 	if in.CrossCheckBudgetUsd > 0 {
 		return math.Max(lo, math.Min(hi, in.CrossCheckBudgetUsd)), true

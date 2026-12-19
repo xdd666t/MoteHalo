@@ -65,6 +65,8 @@ export function mergeSwitchProgressEvent(
   const nextSteps = ev.steps && ev.steps.length > 0 ? ev.steps : cur.steps;
   const nextStatus: SwitchSessionState["status"] =
     ev.status === "completed" ? "completed" : ev.status === "failed" ? "failed" : cur.status;
+  const warnStep = nextSteps.find((st) => st.status === "warning");
+  const nextWarning = warnStep ? (warnStep.detail || ev.detail || ev.message || cur.warning) : cur.warning;
   return {
     ...cur,
     taskId: ev.taskId || cur.taskId,
@@ -76,6 +78,7 @@ export function mergeSwitchProgressEvent(
     cooldownMs: ev.cooldownMs ?? cur.cooldownMs,
     steps: nextSteps,
     finishedAtMs: nextStatus !== "running" ? (cur.finishedAtMs ?? Date.now()) : cur.finishedAtMs,
+    warning: nextWarning,
     error: nextStatus === "failed" ? (ev.message || cur.error) : cur.error,
   };
 }

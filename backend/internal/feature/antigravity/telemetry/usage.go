@@ -286,14 +286,16 @@ func (e *Engine) estimateSingleSummaryBucket(b proto.QuotaBucket, key, tier, nor
 		return proto.EventPoolKey(ev.Model) == pool
 	}, cycStart, anchorAt)
 	_, rFrac := proto.RemoteBucketAnchor(b)
-	crossBud, crossSrc := resolveAGCrossWindow(e.Calibrator, key, normTier, pricingMode, pool, period)
+	cross := resolveAGCrossWindow(e.Calibrator, key, normTier, pricingMode, pool, period)
 	est := e.Calibrator.EstimateOnly(usage.QuotaBucketInput{
 		HistoryID: key + "::" + b.Key, Platform: proto.PlatformID, AccountKey: key,
 		Tier: normTier, PricingMode: pricingMode, TierPoolKey: agTierPoolKey(tier, period, pool),
 		BucketKey: b.Key, PoolKey: pool, Period: period, Label: b.Label,
 		RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs,
 		PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
-		FirstLocalEventMs: firstEv, CrossCheckBudgetUsd: crossBud, CrossCheckSource: crossSrc,
+		FirstLocalEventMs: firstEv,
+		CrossCheckBudgetUsd: cross.BudgetUsd, CrossCheckSource: cross.Source,
+		CrossCheckWeight: cross.Weight, CrossCheckAccountOwned: cross.AccountOwned,
 	}, obsCost, obsTok, obsReqs, unp, anchorAt)
 	nowCost, nowTok, nowReqs := obsCost, obsTok, obsReqs
 	if anchorAt < nowMs {
@@ -486,14 +488,19 @@ func applyFiveHPoolSummary(sum *spi.AccountUsageSummary, fiveHBuckets []spi.Buck
 func agFirstPoolEventMs(events []spi.UsageEvent, pool string, startMs, endMs int64) int64 {
 	var first int64
 	for _, ev := range events {
-		if ev.TimestampMs <= startMs || (endMs > 0 && ev.TimestampMs > endMs) || proto.EventPoolKey(ev.Model) != pool {
+		billTs := usage.EventBillingTimestampMs(ev)
+		if billTs <= startMs || (endMs > 0 && billTs > endMs) || proto.EventPoolKey(ev.Model) != pool {
 			continue
 		}
 		if ev.InputTokens+ev.CacheReadTokens+ev.OutputTokens <= 0 {
 			continue
 		}
-		if first == 0 || ev.TimestampMs < first {
-			first = ev.TimestampMs
+		effTs := ev.TimestampMs
+		if effTs < startMs {
+			effTs = startMs
+		}
+		if first == 0 || effTs < first {
+			first = effTs
 		}
 	}
 	return first
@@ -505,7 +512,8 @@ func measurePoolWindow(events []spi.UsageEvent, pool string, startMs, endMs int6
 	}
 	matcher := usage.NewRateMatcher(rates)
 	for _, ev := range events {
-		if ev.TimestampMs <= startMs || ev.TimestampMs > endMs || proto.EventPoolKey(ev.Model) != pool {
+		billTs := usage.EventBillingTimestampMs(ev)
+		if billTs <= startMs || billTs > endMs || proto.EventPoolKey(ev.Model) != pool {
 			continue
 		}
 		if c, ok := usage.EstimateEventCostWithMatcher(ev, convdb.ResolvePricingKey(ev), matcher, mode); ok {

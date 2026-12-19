@@ -376,3 +376,36 @@ func TestUsageEngineInvalidateScanCacheAndGetEventsBroadcast(t *testing.T) {
 			err, page.Total, beforeBroadcasts, host.broadcasts)
 	}
 }
+
+func TestSumEventsWindowDESCByBillingTimeHandlesBoundaryStraddlingRequests(t *testing.T) {
+	nowMs := int64(1_800_000_000_000)
+	cycStart := nowMs - 60_000
+	dur5s := 5000.0
+	cost1 := 1.25
+	cost2 := 2.50
+	// e1 创建于 cycStart 前 1s，但耗时 5s 于 cycStart 后 4s 才完成（典型 5h 触发首请求）
+	eventsDesc := []spi.UsageEvent{
+		{ID: "e2", TimestampMs: cycStart + 20_000, DurationMs: &dur5s, InputTokens: 1000, OutputTokens: 200, CostUsd: &cost2},
+		{ID: "e1", TimestampMs: cycStart - 1_000, DurationMs: &dur5s, InputTokens: 1000, OutputTokens: 200, CostUsd: &cost1},
+	}
+
+	// 默认 SumEventsWindowDESC 按 TimestampMs 严格切窗（兼容 Codex 等 TimestampMs 已是完成时刻的平台）
+	cDef, _, rDef, _ := SumEventsWindowDESC(eventsDesc, nil, nil, cycStart, nowMs, nil, "standard")
+	if rDef != 1 || cDef != 2.50 {
+		t.Fatalf("expected default SumEventsWindowDESC to count only e2 ($2.50), got reqs=%d cost=%.2f", rDef, cDef)
+	}
+
+	// SumEventsWindowDESCByBillingTime 按完成时刻归窗，正确纳入跨边界首请求 e1
+	cBill, _, rBill, _ := SumEventsWindowDESCByBillingTime(eventsDesc, nil, nil, cycStart, nowMs, nil, "standard")
+	if rBill != 2 || cBill != 3.75 {
+		t.Fatalf("expected billing-time window to include straddling e1 ($3.75), got reqs=%d cost=%.2f", rBill, cBill)
+	}
+
+	// ResolveCrossResetWindowDESCByBillingTime 同样以完成时刻作为跨重置首请求起点
+	fiveH := int64(5 * 3600_000)
+	afterMs, estReset := ResolveCrossResetWindowDESCByBillingTime(eventsDesc, nil, cycStart, fiveH, nowMs, false)
+	wantStart := cycStart + 4_000
+	if afterMs != wantStart-1 || estReset != wantStart+fiveH {
+		t.Fatalf("expected cross-reset billing start=%d, got after=%d estReset=%d", wantStart, afterMs, estReset)
+	}
+}

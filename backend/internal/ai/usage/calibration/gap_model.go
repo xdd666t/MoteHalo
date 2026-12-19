@@ -17,10 +17,11 @@ const (
 	outlierHighFactor        = 3.5
 	sanityMinFactor          = 0.10
 	sanityMaxFactor          = 12.0
-	strongSanityMinFactor    = 0.05
-	strongSanityMaxFactor    = 25.0
-	remoteStartToleranceMs   = 15 * 60 * 1000
-	cycleDecayHalfLifeWeeks  = 6.0
+	strongSanityMinFactor       = 0.05
+	strongSanityMaxFactor       = 25.0
+	remoteStartToleranceLongMs  = 15 * 60 * 1000
+	remoteStartToleranceShortMs = 90 * 1000
+	cycleDecayHalfLifeWeeks     = 6.0
 	singleCycleShiftDeltaMin = 0.15
 	singleCycleShiftReqsMin  = 15
 	singleCycleShiftRatio    = 0.35
@@ -36,6 +37,31 @@ type GapSegment struct {
 	EndMs     int64   `json:"endMs"`
 	DeltaFrac float64 `json:"deltaFrac"`
 	Kind      string  `json:"kind"` // remote_gap | suspected_remote_gap
+}
+
+func isShortWindowBucket(in QuotaBucketInput) bool {
+	return strings.EqualFold(strings.TrimSpace(in.Period), "5h") || (in.WindowMs > 0 && in.WindowMs <= 6*3600*1000)
+}
+
+func resolveRemoteStartToleranceMs(in QuotaBucketInput) int64 {
+	if isShortWindowBucket(in) {
+		return remoteStartToleranceShortMs
+	}
+	return remoteStartToleranceLongMs
+}
+
+// blendShortWithCrossWindow 利用本账号高置信长窗（经双窗比例折算）反校低权重或偏斜的短窗记忆。
+func blendShortWithCrossWindow(in QuotaBucketInput, selfUsd, selfWeight, prior float64) float64 {
+	if isCreditBucket(in) || !isShortWindowBucket(in) || !in.CrossCheckAccountOwned ||
+		in.CrossCheckBudgetUsd <= 0 || in.CrossCheckWeight < 0.35 || selfUsd <= 0 {
+		return selfUsd
+	}
+	cross := math.Max(prior*sanityMinFactor, math.Min(prior*sanityMaxFactor, in.CrossCheckBudgetUsd))
+	if cross < selfUsd*0.75 || cross > selfUsd*1.35 {
+		return selfUsd
+	}
+	alpha := math.Min(0.65, in.CrossCheckWeight/(in.CrossCheckWeight+math.Max(0.15, selfWeight)))
+	return round2((1.0-alpha)*selfUsd + alpha*cross)
 }
 
 // PresetShortLabel 返回账号卡片底部用量条的前置时段短标签。

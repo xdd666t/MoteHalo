@@ -103,3 +103,81 @@ func TestTruncatedHistoryAndMidCycleSingleCheckpointAntiPollution(t *testing.T) 
 		t.Fatalf("expected differential segment calibration to converge near $150 despite earlier truncation, got %+v", estSeg)
 	}
 }
+
+func TestCurrentCycleFallbackShortWindowToleranceAndCrossWindowBlend(t *testing.T) {
+	cal := NewQuotaCalibrator(t.TempDir())
+	now := time.Now().UnixMilli()
+	fiveH := int64(5 * 3600 * 1000)
+	sevenD := int64(7 * 24 * 3600 * 1000)
+	resetWk := now + 24*3600*1000
+	reset5h := now + 3*3600*1000
+
+	// 1. 当前周周期已在 cycleLedger 落盘高置信实测（如他机同步的 $118.82，52% 覆盖），
+	// 本机仅观测到局部断层消费时，EstimateOnly 必须保住本周期高置信记录而非跌落到偏低 cross_window。
+	wkIn := QuotaBucketInput{
+		HistoryID: "acc@test::gemini:weekly", Platform: "antigravity", AccountKey: "acc@test",
+		Tier: "PRO", PricingMode: "standard", TierPoolKey: "antigravity::PRO::gemini::weekly",
+		BucketKey: "gemini:weekly", PoolKey: "gemini", Period: "weekly", Label: "Gemini · Weekly",
+		RemainingFraction: 0.48, ResetTimeMs: resetWk, WindowMs: sevenD,
+		PriorBudgetUsd: 120, CrossCheckBudgetUsd: 113.18, CrossCheckSource: "short_to_long_ratio",
+	}
+	scopedWk := scopedHistoryID(wkIn)
+	cal.mu.Lock()
+	cal.cycleLedger[scopedWk] = []cycleLedgerRecord{{
+		HistoryID: scopedWk, Platform: "antigravity", AccountKey: "acc@test", BucketKey: "gemini:weekly",
+		Tier: "PRO", PricingMode: "standard", CycleStartMs: resetWk - sevenD, ResetTimeMs: resetWk,
+		CleanCostUsd: 62.02, CleanDeltaFrac: 0.522, CleanRequests: 701, CleanSegments: 4,
+		ImpliedBudgetUsd: 118.82, FinalBudgetUsd: 118.82, Confidence: "high", UpdatedAt: now - 3600_000,
+	}}
+	cal.memories[scopedWk] = calibratedMemory{
+		BudgetUsd: 118.82, UpdatedAt: now - 3600_000, Confidence: "high",
+		SampleWeight: 0.522, CleanCostUsd: 62.02, CleanDeltaFrac: 0.522, CleanRequests: 701, CycleCount: 1,
+	}
+	cal.mu.Unlock()
+
+	estWk := cal.EstimateOnly(wkIn, 10.21, 30_000_000, 199, 0, now)
+	if estWk.Source != "ewma" || estWk.PredictedTotalUsd < 118.5 || estWk.PredictedTotalUsd > 119.2 {
+		t.Fatalf("expected currentCycle high-confidence $118.82 preserved, got %+v", estWk)
+	}
+
+	// 2. 5h 短窗收紧开窗容忍至 90s：首事件滞后 7 分钟（420s）必须判为 startedRemotely，阻断单点整周期除法拉低记忆。
+	cyc5hStart := reset5h - fiveH
+	in5hLag := QuotaBucketInput{
+		HistoryID: "lag@test::gemini:5h", Platform: "antigravity", AccountKey: "lag@test",
+		Tier: "PRO", PricingMode: "standard", TierPoolKey: "antigravity::PRO::gemini::5h",
+		BucketKey: "gemini:5h", PoolKey: "gemini", Period: "5h", Label: "Gemini · 5h",
+		RemainingFraction: 0.70, ResetTimeMs: reset5h, WindowMs: fiveH,
+		PriorBudgetUsd: 30, FirstLocalEventMs: cyc5hStart + 7*60*1000,
+	}
+	estLag := cal.ObserveAndEstimate(in5hLag, 7.2, 20_000_000, 60, 0, cyc5hStart+30*60*1000)
+	if !estLag.HasRemoteGap || estLag.Source == "calibrated" {
+		t.Fatalf("expected 5h 7m start lag blocked as startedRemotely, got %+v", estLag)
+	}
+
+	// 3. 稳定双窗倍率 + 本账号高置信周额 ($118.82 / 4.0 = $29.71) 应平滑反校略偏低的 5h 记忆 ($28.26)，
+	// 但绝不覆盖跨账号 tier_pool 或半额特例账号。
+	cal.RecordWindowPairRatio("antigravity::PRO::gemini", 0.40, 0.10, now-1000)
+	cal.RecordWindowPairRatio("antigravity::PRO::gemini", 0.40, 0.10, now)
+	ref, ok := cal.ResolveCrossWindowRefScoped("acc@test::gemini:weekly", "PRO", "standard", "antigravity::PRO::gemini::weekly", "antigravity::PRO::gemini", true)
+	if !ok || !ref.AccountOwned || ref.BudgetUsd < 29.5 || ref.BudgetUsd > 29.9 || ref.Weight <= 0.35 {
+		t.Fatalf("expected account-owned high-weight cross ref ~$29.71, got ok=%v ref=%+v", ok, ref)
+	}
+	in5hBlend := QuotaBucketInput{
+		HistoryID: "acc@test::gemini:5h", Platform: "antigravity", AccountKey: "acc@test",
+		Tier: "PRO", PricingMode: "standard", TierPoolKey: "antigravity::PRO::gemini::5h",
+		BucketKey: "gemini:5h", PoolKey: "gemini", Period: "5h", Label: "Gemini · 5h",
+		RemainingFraction: 1.0, ResetTimeMs: reset5h, WindowMs: fiveH, PriorBudgetUsd: 30,
+		CrossCheckBudgetUsd: ref.BudgetUsd, CrossCheckSource: ref.Source,
+		CrossCheckWeight: ref.Weight, CrossCheckAccountOwned: ref.AccountOwned,
+	}
+	scoped5h := scopedHistoryID(in5hBlend)
+	cal.mu.Lock()
+	cal.memories[scoped5h] = calibratedMemory{
+		BudgetUsd: 28.26, UpdatedAt: now - 3600_000, Confidence: "high", SampleWeight: 0.74,
+	}
+	cal.mu.Unlock()
+	bud5h, src5h, _ := cal.ResolveBudgetForMode(in5hBlend, 0, 0, 0, 0, now, "ewma_prior")
+	if src5h != "ewma" || bud5h <= 28.6 || bud5h >= 29.8 {
+		t.Fatalf("expected 5h memory $28.26 blended toward weekly-implied $29.71, got $%.2f (%s)", bud5h, src5h)
+	}
+}

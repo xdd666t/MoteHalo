@@ -82,21 +82,21 @@ func (e *Engine) ResolveActiveQuotaCycle(_ context.Context, acc spi.StoredAccoun
 	return startMs, nowMs, q.WeeklyResetAt, true
 }
 
-func resolveCodexCrossWindow(cal *usage.QuotaCalibrator, key, tier, pricingMode, period string) (float64, string) {
+func resolveCodexCrossWindow(cal *usage.QuotaCalibrator, key, tier, pricingMode, period string) usage.CrossWindowRef {
 	if cal == nil {
-		return 0, ""
+		return usage.CrossWindowRef{}
 	}
 	pairKey := CodexTierPoolKey(tier, "pair")
 	if strings.EqualFold(period, "5h") {
-		if bud, src, ok := cal.ResolveCrossWindowBudgetScoped("codex:7d:"+key, tier, pricingMode, CodexTierPoolKey(tier, "weekly"), pairKey, true); ok {
-			return bud, src
+		if ref, ok := cal.ResolveCrossWindowRefScoped("codex:7d:"+key, tier, pricingMode, CodexTierPoolKey(tier, "weekly"), pairKey, true); ok {
+			return ref
 		}
-		return 0, ""
+		return usage.CrossWindowRef{}
 	}
-	if bud, src, ok := cal.ResolveCrossWindowBudgetScoped("codex:5h:"+key, tier, pricingMode, CodexTierPoolKey(tier, "5h"), pairKey, false); ok {
-		return bud, src
+	if ref, ok := cal.ResolveCrossWindowRefScoped("codex:5h:"+key, tier, pricingMode, CodexTierPoolKey(tier, "5h"), pairKey, false); ok {
+		return ref
 	}
-	return 0, ""
+	return usage.CrossWindowRef{}
 }
 
 type observeWindowSpec struct {

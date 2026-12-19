@@ -50,10 +50,12 @@ type QuotaBucketInput struct {
 	WindowMs            int64
 	PriorBudgetUsd      float64
 	HistoryTruncated    bool
-	FirstLocalEventMs   int64
-	CrossCheckBudgetUsd float64
-	CrossCheckSource    string
-	ExtraCheckpoints    []QuotaCheckpointInput
+	FirstLocalEventMs      int64
+	CrossCheckBudgetUsd    float64
+	CrossCheckSource       string
+	CrossCheckWeight       float64
+	CrossCheckAccountOwned bool
+	ExtraCheckpoints       []QuotaCheckpointInput
 }
 
 type quotaCheckpoint struct {
@@ -223,32 +225,32 @@ func (c *QuotaCalibrator) load() {
 		return
 	}
 	var d calibratorDisk
-	if json.Unmarshal(raw, &d) == nil {
-		c.localDeviceID = strings.TrimSpace(d.LocalDeviceID)
-		c.samples = d.Samples
-		if d.Memories != nil {
-			c.memories = d.Memories
-		}
-		if d.TierMemories != nil {
-			c.tierMemories = d.TierMemories
-		}
-		if d.CreditRates != nil {
-			c.creditRates = d.CreditRates
-		}
-		if d.PairRatios != nil {
-			c.pairRatios = d.PairRatios
-		}
-		if d.CycleLedger != nil {
-			c.cycleLedger = d.CycleLedger
-		}
-		if d.DeviceLedgers != nil {
-			c.deviceLedgers = d.DeviceLedgers
-		}
-		if len(d.OfficialShifts) > 0 {
-			c.officialShifts = d.OfficialShifts
-		}
-		c.compactSamplesLocked(0)
+	if json.Unmarshal(raw, &d) != nil {
+		return
 	}
+	c.localDeviceID, c.samples = strings.TrimSpace(d.LocalDeviceID), d.Samples
+	if d.Memories != nil {
+		c.memories = d.Memories
+	}
+	if d.TierMemories != nil {
+		c.tierMemories = d.TierMemories
+	}
+	if d.CreditRates != nil {
+		c.creditRates = d.CreditRates
+	}
+	if d.PairRatios != nil {
+		c.pairRatios = d.PairRatios
+	}
+	if d.CycleLedger != nil {
+		c.cycleLedger = d.CycleLedger
+	}
+	if d.DeviceLedgers != nil {
+		c.deviceLedgers = d.DeviceLedgers
+	}
+	if len(d.OfficialShifts) > 0 {
+		c.officialShifts = d.OfficialShifts
+	}
+	c.compactSamplesLocked(0)
 }
 
 const calibratorFlushDelay = 150 * time.Millisecond
@@ -259,9 +261,7 @@ func (c *QuotaCalibrator) scheduleSaveLocked() {
 	}
 	c.dirty = true
 	if c.flushTimer == nil {
-		c.flushTimer = time.AfterFunc(calibratorFlushDelay, func() {
-			c.Flush()
-		})
+		c.flushTimer = time.AfterFunc(calibratorFlushDelay, c.Flush)
 	}
 }
 
@@ -287,43 +287,58 @@ func (c *QuotaCalibrator) saveLocked() {
 		c.flushTimer = nil
 	}
 	b, err := json.Marshal(calibratorDisk{
-		Version:        4,
-		LocalDeviceID:  c.localDeviceID,
-		Samples:        c.samples,
-		Memories:       c.memories,
-		TierMemories:   c.tierMemories,
-		CreditRates:    c.creditRates,
-		PairRatios:     c.pairRatios,
-		CycleLedger:    c.cycleLedger,
-		DeviceLedgers:  c.deviceLedgers,
-		OfficialShifts: c.officialShifts,
+		Version: 4, LocalDeviceID: c.localDeviceID, Samples: c.samples, Memories: c.memories,
+		TierMemories: c.tierMemories, CreditRates: c.creditRates, PairRatios: c.pairRatios,
+		CycleLedger: c.cycleLedger, DeviceLedgers: c.deviceLedgers, OfficialShifts: c.officialShifts,
 	})
-	if err != nil {
-		return
-	}
-	if os.MkdirAll(filepath.Dir(c.path), 0o700) == nil && persistence.AtomicWriteFile(c.path, b, 0o600) == nil {
+	if err == nil && os.MkdirAll(filepath.Dir(c.path), 0o700) == nil && persistence.AtomicWriteFile(c.path, b, 0o600) == nil {
 		c.dirty = false
 	}
 }
 
-func clamp01(v float64) float64 {
-	if v < 0 {
-		return 0
-	}
-	if v > 1 {
-		return 1
-	}
-	return v
-}
-
-func round4(v float64) float64 { return math.Round(v*10000) / 10000 }
-func round2(v float64) float64 { return math.Round(v*100) / 100 }
+func clamp01(v float64) float64 { return math.Max(0, math.Min(1, v)) }
+func round4(v float64) float64  { return math.Round(v*10000) / 10000 }
+func round2(v float64) float64  { return math.Round(v*100) / 100 }
 
 // ResetAccountCalibration、RecordLocalCycleSummary 与设备周期账本辅助方法位于 calibration_device.go。
 
 // ObserveAndEstimate 记录桶配额快照并估算本周期总美元预算，写回多周期统计记忆。
 func (c *QuotaCalibrator) ObserveAndEstimate(in QuotaBucketInput, obsCost float64, obsTokens int64, obsReqs, unpriced int, nowMs int64) spi.BucketEstimate {
 	return c.ObserveAndEstimateWithOpts(in, obsCost, obsTokens, obsReqs, unpriced, nowMs, false)
+}
+
+func (c *QuotaCalibrator) findOrCreateSampleLocked(in QuotaBucketInput, scopedID string, cycleStart, nowMs int64, cp quotaCheckpoint) *quotaSample {
+	idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs)
+	if idx < 0 && isIdleCheckpoint(cp) {
+		for i := range c.samples {
+			if (c.samples[i].HistoryID == scopedID || c.samples[i].HistoryID == in.HistoryID) && isIdleSample(c.samples[i]) {
+				idx = i
+				c.samples[i].HistoryID, c.samples[i].CycleStartMs, c.samples[i].ResetTimeMs = scopedID, cycleStart, in.ResetTimeMs
+				break
+			}
+		}
+	}
+	if idx < 0 {
+		if len(c.samples) >= maxQuotaSamples {
+			c.trimSamplesLocked(maxQuotaSamples-1, nowMs)
+		}
+		c.samples = append(c.samples, quotaSample{HistoryID: scopedID, CycleStartMs: cycleStart, ResetTimeMs: in.ResetTimeMs})
+		idx = len(c.samples) - 1
+	}
+	s := &c.samples[idx]
+	s.HistoryID = scopedID
+	return s
+}
+
+func appendSampleCheckpoint(s *quotaSample, cp quotaCheckpoint) {
+	if len(s.Checkpoints) == 0 ||
+		math.Abs(s.Checkpoints[len(s.Checkpoints)-1].Fraction-cp.Fraction) > 1e-6 ||
+		s.Checkpoints[len(s.Checkpoints)-1].ObservedRequests != cp.ObservedRequests {
+		s.Checkpoints = append(s.Checkpoints, cp)
+		if len(s.Checkpoints) > maxCheckpoints {
+			s.Checkpoints = compactCheckpoints(s.Checkpoints, maxCheckpoints)
+		}
+	}
 }
 
 // ObserveAndEstimateWithOpts 记录桶配额快照，支持在检测到跨端消费断层时阻断写入统计记忆。
@@ -335,36 +350,13 @@ func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCos
 	cp := quotaCheckpoint{
 		AtMs: nowMs, Fraction: clamp01(in.RemainingFraction),
 		CreditsUsed: round2(in.CreditsUsed), CreditsTotal: round2(in.CreditsTotal),
-		ObservedCost: obsCost, ObservedTokens: obsTokens,
-		ObservedRequests: obsReqs, UnpricedRequests: unpriced,
+		ObservedCost: obsCost, ObservedTokens: obsTokens, ObservedRequests: obsReqs, UnpricedRequests: unpriced,
 	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	scopedID := scopedHistoryID(in)
-	idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs)
-	if idx < 0 && isIdleCheckpoint(cp) {
-		for i := range c.samples {
-			if (c.samples[i].HistoryID == scopedID || c.samples[i].HistoryID == in.HistoryID) && isIdleSample(c.samples[i]) {
-				idx = i
-				c.samples[i].HistoryID = scopedID
-				c.samples[i].CycleStartMs = cycleStart
-				c.samples[i].ResetTimeMs = in.ResetTimeMs
-				break
-			}
-		}
-	}
-	if idx < 0 {
-		if len(c.samples) >= maxQuotaSamples {
-			c.trimSamplesLocked(maxQuotaSamples-1, nowMs)
-		}
-		c.samples = append(c.samples, quotaSample{
-			HistoryID: scopedID, CycleStartMs: cycleStart, ResetTimeMs: in.ResetTimeMs,
-		})
-		idx = len(c.samples) - 1
-	}
-	s := &c.samples[idx]
-	s.HistoryID = scopedID
+	s := c.findOrCreateSampleLocked(in, scopedID, cycleStart, nowMs, cp)
 	otherUsd, otherDevs := c.sumOtherDeviceSpendLocked(in, nowMs)
 	est, hasGap, gapSegs := c.computeEstimateLocked(in, scopedID, s.CycleStartMs, nowMs, cp, s.Checkpoints, s.RemoteGapLocked, otherUsd, otherDevs, !suppressMemoryWrite)
 	s.RemoteGapLocked = s.RemoteGapLocked || hasGap || suppressMemoryWrite
@@ -372,16 +364,9 @@ func (c *QuotaCalibrator) ObserveAndEstimateWithOpts(in QuotaBucketInput, obsCos
 		s.GapSegments = gapSegs
 	}
 	if isIdleSample(*s) && isIdleCheckpoint(cp) {
-		s.CycleStartMs = cycleStart
-		s.ResetTimeMs = in.ResetTimeMs
-		s.Checkpoints = []quotaCheckpoint{cp}
-	} else if len(s.Checkpoints) == 0 ||
-		math.Abs(s.Checkpoints[len(s.Checkpoints)-1].Fraction-cp.Fraction) > 1e-6 ||
-		s.Checkpoints[len(s.Checkpoints)-1].ObservedRequests != cp.ObservedRequests {
-		s.Checkpoints = append(s.Checkpoints, cp)
-		if len(s.Checkpoints) > maxCheckpoints {
-			s.Checkpoints = compactCheckpoints(s.Checkpoints, maxCheckpoints)
-		}
+		s.CycleStartMs, s.ResetTimeMs, s.Checkpoints = cycleStart, in.ResetTimeMs, []quotaCheckpoint{cp}
+	} else {
+		appendSampleCheckpoint(s, cp)
 	}
 	if in.ResetTimeMs > 0 && (obsCost > 0 || obsReqs > 0) && strings.TrimSpace(in.Platform) != "" && strings.TrimSpace(in.AccountKey) != "" {
 		c.upsertLocalDeviceLedgerLocked(in, obsCost, obsTokens, obsReqs, nowMs)
@@ -405,63 +390,28 @@ func (c *QuotaCalibrator) ReevaluateCycleCheckpoints(
 	curCP := quotaCheckpoint{
 		AtMs: nowMs, Fraction: clamp01(in.RemainingFraction),
 		CreditsUsed: round2(in.CreditsUsed), CreditsTotal: round2(in.CreditsTotal),
-		ObservedCost: curCost, ObservedTokens: curTok,
-		ObservedRequests: curReqs, UnpricedRequests: curUnp,
+		ObservedCost: curCost, ObservedTokens: curTok, ObservedRequests: curReqs, UnpricedRequests: curUnp,
 	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	scopedID := scopedHistoryID(in)
-	idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs)
-	if idx < 0 && isIdleCheckpoint(curCP) {
-		for i := range c.samples {
-			if (c.samples[i].HistoryID == scopedID || c.samples[i].HistoryID == in.HistoryID) && isIdleSample(c.samples[i]) {
-				idx = i
-				c.samples[i].HistoryID = scopedID
-				c.samples[i].CycleStartMs = cycleStart
-				c.samples[i].ResetTimeMs = in.ResetTimeMs
-				break
-			}
-		}
-	}
-	if idx < 0 {
-		if len(c.samples) >= maxQuotaSamples {
-			c.trimSamplesLocked(maxQuotaSamples-1, nowMs)
-		}
-		c.samples = append(c.samples, quotaSample{
-			HistoryID: scopedID, CycleStartMs: cycleStart, ResetTimeMs: in.ResetTimeMs,
-		})
-		idx = len(c.samples) - 1
-	}
-	s := &c.samples[idx]
-	s.HistoryID = scopedID
+	s := c.findOrCreateSampleLocked(in, scopedID, cycleStart, nowMs, curCP)
 	if s.CycleStartMs <= 0 {
 		s.CycleStartMs = cycleStart
 	}
 	for i := range s.Checkpoints {
-		at := s.Checkpoints[i].AtMs
-		if at <= s.CycleStartMs {
-			continue
+		if at := s.Checkpoints[i].AtMs; at > s.CycleStartMs {
+			cc, ct, cr, cu := measureFn(s.CycleStartMs, at)
+			s.Checkpoints[i].ObservedCost, s.Checkpoints[i].ObservedTokens = cc, ct
+			s.Checkpoints[i].ObservedRequests, s.Checkpoints[i].UnpricedRequests = cr, cu
 		}
-		cc, ct, cr, cu := measureFn(s.CycleStartMs, at)
-		s.Checkpoints[i].ObservedCost = cc
-		s.Checkpoints[i].ObservedTokens = ct
-		s.Checkpoints[i].ObservedRequests = cr
-		s.Checkpoints[i].UnpricedRequests = cu
 	}
 	s.RemoteGapLocked = false
 	otherUsd, otherDevs := c.sumOtherDeviceSpendLocked(in, nowMs)
 	est, hasGap, gapSegs := c.computeEstimateLocked(in, scopedID, s.CycleStartMs, nowMs, curCP, s.Checkpoints, false, otherUsd, otherDevs, true)
-	s.RemoteGapLocked = hasGap
-	s.GapSegments = gapSegs
-	if len(s.Checkpoints) == 0 ||
-		math.Abs(s.Checkpoints[len(s.Checkpoints)-1].Fraction-curCP.Fraction) > 1e-6 ||
-		s.Checkpoints[len(s.Checkpoints)-1].ObservedRequests != curCP.ObservedRequests {
-		s.Checkpoints = append(s.Checkpoints, curCP)
-		if len(s.Checkpoints) > maxCheckpoints {
-			s.Checkpoints = compactCheckpoints(s.Checkpoints, maxCheckpoints)
-		}
-	}
+	s.RemoteGapLocked, s.GapSegments = hasGap, gapSegs
+	appendSampleCheckpoint(s, curCP)
 	if in.ResetTimeMs > 0 && (curCost > 0 || curReqs > 0) && strings.TrimSpace(in.Platform) != "" && strings.TrimSpace(in.AccountKey) != "" {
 		c.upsertLocalDeviceLedgerLocked(in, curCost, curTok, curReqs, nowMs)
 	}
@@ -476,36 +426,28 @@ func (c *QuotaCalibrator) ResolveBudgetForMode(in QuotaBucketInput, obsCost floa
 		prior = 50.0
 	}
 	mode := strings.ToLower(strings.TrimSpace(budgetSourceMode))
-	if mode == "prior_only" {
+	if mode == "prior_only" || c == nil {
 		return round2(prior), "prior", "prior"
 	}
 	if mode == "ewma_prior" {
-		if c != nil {
-			scopedID := scopedHistoryID(in)
-			scopedTier := scopedTierPoolKey(in)
-			c.mu.RLock()
-			mem, ok := c.lookupAccountMemoryLocked(scopedID, in.HistoryID, in.PricingMode)
-			tmem, tok := calibratedMemory{}, false
-			if !ok {
-				tmem, tok = c.lookupTierMemoryLocked(scopedTier, in.TierPoolKey, in.PricingMode)
-			}
-			c.mu.RUnlock()
-			if ok && mem.BudgetUsd > 0 {
-				clamped := math.Max(prior*sanityMinFactor, math.Min(prior*sanityMaxFactor, mem.BudgetUsd))
-				return round2(clamped), "ewma", spi.NonEmptyOr(mem.Confidence, "medium")
-			}
-			if in.CrossCheckBudgetUsd > 0 {
-				clamped := math.Max(prior*sanityMinFactor, math.Min(prior*sanityMaxFactor, in.CrossCheckBudgetUsd))
-				return round2(clamped), "cross_window", "medium"
-			}
-			if tok && tmem.BudgetUsd > 0 {
-				clamped := math.Max(prior*sanityMinFactor, math.Min(prior*sanityMaxFactor, tmem.BudgetUsd))
-				return round2(clamped), "tier_pool", "medium"
-			}
+		lo, hi := prior*sanityMinFactor, prior*sanityMaxFactor
+		scopedID, scopedTier := scopedHistoryID(in), scopedTierPoolKey(in)
+		c.mu.RLock()
+		mem, ok := c.lookupAccountMemoryLocked(scopedID, in.HistoryID, in.PricingMode)
+		tmem, tok := calibratedMemory{}, false
+		if !ok {
+			tmem, tok = c.lookupTierMemoryLocked(scopedTier, in.TierPoolKey, in.PricingMode)
 		}
-		return round2(prior), "prior", "prior"
-	}
-	if c == nil {
+		c.mu.RUnlock()
+		if ok && mem.BudgetUsd > 0 {
+			return round2(blendShortWithCrossWindow(in, clampSanity(mem.BudgetUsd, lo, hi), mem.SampleWeight, prior)), "ewma", spi.NonEmptyOr(mem.Confidence, "medium")
+		}
+		if in.CrossCheckBudgetUsd > 0 {
+			return round2(clampSanity(in.CrossCheckBudgetUsd, lo, hi)), "cross_window", "medium"
+		}
+		if tok && tmem.BudgetUsd > 0 {
+			return round2(clampSanity(tmem.BudgetUsd, lo, hi)), "tier_pool", "medium"
+		}
 		return round2(prior), "prior", "prior"
 	}
 	est := c.EstimateOnly(in, obsCost, obsTokens, obsReqs, unpriced, nowMs)
@@ -524,19 +466,16 @@ func (c *QuotaCalibrator) EstimateOnly(in QuotaBucketInput, obsCost float64, obs
 	cp := quotaCheckpoint{
 		AtMs: nowMs, Fraction: clamp01(in.RemainingFraction),
 		CreditsUsed: round2(in.CreditsUsed), CreditsTotal: round2(in.CreditsTotal),
-		ObservedCost: obsCost, ObservedTokens: obsTokens,
-		ObservedRequests: obsReqs, UnpricedRequests: unpriced,
+		ObservedCost: obsCost, ObservedTokens: obsTokens, ObservedRequests: obsReqs, UnpricedRequests: unpriced,
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	scopedID := scopedHistoryID(in)
 	var cps []quotaCheckpoint
-	locked := false
+	var locked bool
 	if idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs); idx >= 0 {
 		s := c.samples[idx]
-		cps = s.Checkpoints
-		locked = s.RemoteGapLocked
-		cycleStart = s.CycleStartMs
+		cps, locked, cycleStart = s.Checkpoints, s.RemoteGapLocked, s.CycleStartMs
 	}
 	otherUsd, otherDevs := c.sumOtherDeviceSpendLocked(in, nowMs)
 	est, _, _ := c.computeEstimateLocked(in, scopedID, cycleStart, nowMs, cp, cps, locked, otherUsd, otherDevs, false)
