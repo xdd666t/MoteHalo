@@ -56,37 +56,22 @@ func (s *revproxyStore) ensureInitLocked(host spi.HostServices) {
 }
 
 func (s *revproxyStore) ensureSecretsLocked(host spi.HostServices) bool {
-	changed := false
-	if strings.TrimSpace(s.cfg.APIKeySealed) == "" {
-		s.cfg.APIKeySealed = sealWithHost(host, generateRandomSecret("sk-motehalo-codex-", 20))
-		changed = true
+	return gateway.EnsureSecrets(&s.cfg, secretCodec(host))
+}
+
+func secretCodec(host spi.HostServices) gateway.SecretCodec {
+	if host == nil {
+		return nil
 	}
-	if strings.TrimSpace(s.cfg.MgmtKeySealed) == "" {
-		s.cfg.MgmtKeySealed = sealWithHost(host, generateRandomSecret("motehalo-mgmt-", 20))
-		changed = true
-	}
-	return changed
+	return host
 }
 
 func sealWithHost(host spi.HostServices, plain string) string {
-	if host != nil {
-		if sealed, err := host.SealSecret(plain); err == nil && sealed != "" {
-			return sealed
-		}
-	}
-	return plain
+	return gateway.SealSecret(secretCodec(host), plain)
 }
 
 func openWithHost(host spi.HostServices, sealed string) string {
-	if strings.TrimSpace(sealed) == "" {
-		return ""
-	}
-	if host != nil {
-		if plain := host.OpenSecret(sealed); plain != "" {
-			return plain
-		}
-	}
-	return sealed
+	return gateway.OpenSecret(secretCodec(host), sealed)
 }
 
 func (s *revproxyStore) loadConfigLocked() {
@@ -118,6 +103,9 @@ func (s *revproxyStore) GetConfig(host spi.HostServices) Config {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureInitLocked(host)
+	if host != nil && s.ensureSecretsLocked(host) {
+		_ = s.saveConfigLocked()
+	}
 	return gateway.CloneConfig(s.cfg)
 }
 

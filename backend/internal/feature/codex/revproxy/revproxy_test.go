@@ -1125,3 +1125,141 @@ func TestSingleRefreshOwnerStripsAndHotPushesBoundToken(t *testing.T) {
 		t.Fatal("expected SyncLocalAuthority hook to be invoked during sync")
 	}
 }
+
+type realVaultHost struct {
+	spi.HostServices
+	dataDir string
+	vault   *persistence.SecretVault
+}
+
+func (h *realVaultHost) Paths() foundation.AppPaths { return foundation.AppPaths{DataDir: h.dataDir} }
+func (h *realVaultHost) SealSecret(plain string) (string, error) {
+	if plain == "" || h.vault == nil {
+		return plain, nil
+	}
+	return h.vault.Seal(plain)
+}
+func (h *realVaultHost) OpenSecret(sealed string) string {
+	if sealed == "" || h.vault == nil {
+		return sealed
+	}
+	plain, err := h.vault.Open(sealed)
+	if err != nil {
+		return ""
+	}
+	return plain
+}
+func (h *realVaultHost) HTTPClient() *http.Client { return http.DefaultClient }
+func (h *realVaultHost) Logger() *logging.Logger  { return nil }
+
+func TestRevproxySecretsSelfHealOnVaultMismatchAndTooLongMgmtKey(t *testing.T) {
+	dirOld := t.TempDir()
+	vaultOld, err := persistence.OpenSecretVault(dirOld)
+	if err != nil {
+		t.Fatalf("OpenSecretVault(old): %v", err)
+	}
+	staleAPI, err := vaultOld.Seal(generateRandomSecret("sk-motehalo-codex-", 20))
+	if err != nil {
+		t.Fatalf("Seal stale api: %v", err)
+	}
+	staleMgmt, err := vaultOld.Seal(generateRandomSecret("motehalo-mgmt-", 20))
+	if err != nil {
+		t.Fatalf("Seal stale mgmt: %v", err)
+	}
+	staleClient, err := vaultOld.Seal(generateRandomSecret("sk-motehalo-client-", 24))
+	if err != nil {
+		t.Fatalf("Seal stale client: %v", err)
+	}
+
+	dirNew := t.TempDir()
+	vaultNew, err := persistence.OpenSecretVault(dirNew)
+	if err != nil {
+		t.Fatalf("OpenSecretVault(new): %v", err)
+	}
+	revDir := filepath.Join(dirNew, "codex_revproxy")
+	if err := os.MkdirAll(revDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	seedCfg := gateway.DefaultConfig()
+	seedCfg.APIKeySealed = staleAPI
+	seedCfg.MgmtKeySealed = staleMgmt
+	seedCfg.Clients = []gateway.Client{{ID: "tool-stale", Name: "Stale", Enabled: true, Sealed: staleClient}}
+	rawSeed, err := json.MarshalIndent(seedCfg, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(revDir, "config.json"), rawSeed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	hostNew := &realVaultHost{dataDir: dirNew, vault: vaultNew}
+	mgr := NewManager(Deps{Svc: spi.RuntimeServices{Host: hostNew}})
+	defer mgr.store.log.Close()
+
+	cfg := mgr.store.GetConfig(hostNew)
+	apiPlain := openWithHost(hostNew, cfg.APIKeySealed)
+	mgmtPlain := openWithHost(hostNew, cfg.MgmtKeySealed)
+	if !strings.HasPrefix(apiPlain, "sk-motehalo-codex-") || gateway.IsSealedCiphertext(apiPlain) {
+		t.Fatalf("expected healed apiKey plaintext, got %q", apiPlain)
+	}
+	if !strings.HasPrefix(mgmtPlain, "motehalo-mgmt-") || gateway.IsSealedCiphertext(mgmtPlain) || len(mgmtPlain) > gateway.MaxMgmtKeyBytes {
+		t.Fatalf("expected healed mgmtKey <= %d bytes, got len=%d val=%q", gateway.MaxMgmtKeyBytes, len(mgmtPlain), mgmtPlain)
+	}
+	if keys := mgr.clientKeys(cfg); len(keys) != 0 {
+		t.Fatalf("expected undecryptable client key to be skipped, got %+v", keys)
+	}
+
+	cfgPath, err := mgr.writeCLIProxyConfigYAML(18317, apiPlain, mgmtPlain, StrategyRoundRobin, "")
+	if err != nil {
+		t.Fatalf("writeCLIProxyConfigYAML after self-heal failed: %v", err)
+	}
+	yamlBytes, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(yamlBytes, []byte(gateway.VaultCipherPrefix)) {
+		t.Fatalf("cliproxy.config.yaml must never contain sealed ciphertext:\n%s", string(yamlBytes))
+	}
+
+	// 验证落盘持久化：重启后应复用到同一对修复后的密钥，而非再次轮换。
+	mgr2 := NewManager(Deps{Svc: spi.RuntimeServices{Host: hostNew}})
+	defer mgr2.store.log.Close()
+	cfg2 := mgr2.store.GetConfig(hostNew)
+	if cfg2.APIKeySealed != cfg.APIKeySealed || cfg2.MgmtKeySealed != cfg.MgmtKeySealed {
+		t.Fatalf("expected healed secrets to persist across reload")
+	}
+
+	// 验证过长（>72 字节）管理密钥也能自动轮换修复。
+	tooLongMgmt, err := vaultNew.Seal(strings.Repeat("a", 80))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = mgr2.store.MutateConfig(hostNew, func(c *Config) error {
+		c.MgmtKeySealed = tooLongMgmt
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	healedLong := openWithHost(hostNew, mgr2.store.GetConfig(hostNew).MgmtKeySealed)
+	if healedLong == "" || len(healedLong) > gateway.MaxMgmtKeyBytes {
+		t.Fatalf("expected >72-byte mgmtKey to self-heal, got len=%d", len(healedLong))
+	}
+
+	// 验证防御性校验：严禁把密文或超长管理密钥写入 YAML。
+	if openWithHost(nil, staleMgmt) != "" || openWithHost(hostNew, staleMgmt) != "" {
+		t.Fatal("openWithHost must never fall back to raw enc:v1 ciphertext")
+	}
+	if openWithHost(nil, "sk-plain-test") != "sk-plain-test" {
+		t.Fatal("openWithHost should preserve plaintext when host is nil")
+	}
+	if _, err := mgr2.writeCLIProxyConfigYAML(18317, staleAPI, mgmtPlain, StrategyRoundRobin, ""); err == nil {
+		t.Fatal("expected writeCLIProxyConfigYAML to reject sealed apiKey ciphertext")
+	}
+	if _, err := mgr2.writeCLIProxyConfigYAML(18317, apiPlain, staleMgmt, StrategyRoundRobin, ""); err == nil {
+		t.Fatal("expected writeCLIProxyConfigYAML to reject sealed mgmtKey ciphertext")
+	}
+	if _, err := mgr2.writeCLIProxyConfigYAML(18317, apiPlain, strings.Repeat("x", gateway.MaxMgmtKeyBytes+1), StrategyRoundRobin, ""); err == nil {
+		t.Fatal("expected writeCLIProxyConfigYAML to reject >72-byte mgmtKey")
+	}
+}

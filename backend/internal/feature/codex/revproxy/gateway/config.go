@@ -166,6 +166,9 @@ func Advanced(version string) bool {
 func YAML(port int, keys []string, mgmt, strategy, proxy, dir string, o Options, advanced bool) string {
 	var access strings.Builder
 	for _, key := range keys {
+		if strings.TrimSpace(key) == "" {
+			continue
+		}
 		fmt.Fprintf(&access, "    - %q\n", key)
 	}
 	affinity := ""

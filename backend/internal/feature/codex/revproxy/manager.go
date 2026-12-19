@@ -452,6 +452,10 @@ func (m *Manager) resolveEffectiveProxyURL(accountID string) string {
 }
 
 func (m *Manager) writeCLIProxyConfigYAML(internalPort int, apiKey, mgmtKey, strategy, globalProxyURL string) (string, error) {
+	apiKey, mgmtKey, err := gateway.ValidateEngineKeys(apiKey, mgmtKey)
+	if err != nil {
+		return "", err
+	}
 	root := m.store.RootDir()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", err

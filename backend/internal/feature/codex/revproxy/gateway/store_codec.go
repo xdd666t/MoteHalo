@@ -3,6 +3,7 @@ package gateway
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -13,7 +14,15 @@ const (
 	DefaultPort        = 8317
 	StrategyFillFirst  = "fill-first"
 	StrategyRoundRobin = "round-robin"
+	MaxMgmtKeyBytes    = 72 // CLIProxyAPI 使用 bcrypt 哈希 management.secret-key，上限 72 字节。
+	VaultCipherPrefix  = "enc:v1:"
 )
+
+// SecretCodec 抽象密钥库加解密能力，避免 gateway 子包反向依赖宿主实现。
+type SecretCodec interface {
+	SealSecret(plain string) (string, error)
+	OpenSecret(sealed string) string
+}
 
 type Config struct {
 	Independent         bool       `json:"independent"`
@@ -102,4 +111,77 @@ func GenerateRandomSecret(prefix string, byteLen int) string {
 		return prefix + hex.EncodeToString([]byte(time.Now().Format("20060102150405.000000000")))
 	}
 	return prefix + hex.EncodeToString(buf)
+}
+
+func IsSealedCiphertext(v string) bool {
+	return strings.HasPrefix(strings.TrimSpace(v), VaultCipherPrefix)
+}
+
+func SealSecret(codec SecretCodec, plain string) string {
+	if codec != nil {
+		if sealed, err := codec.SealSecret(plain); err == nil && sealed != "" {
+			return sealed
+		}
+	}
+	return plain
+}
+
+func OpenSecret(codec SecretCodec, sealed string) string {
+	trimmed := strings.TrimSpace(sealed)
+	if trimmed == "" {
+		return ""
+	}
+	if codec != nil {
+		plain := strings.TrimSpace(codec.OpenSecret(trimmed))
+		if plain == "" || IsSealedCiphertext(plain) {
+			return ""
+		}
+		return plain
+	}
+	if IsSealedCiphertext(trimmed) {
+		return ""
+	}
+	return trimmed
+}
+
+func needRegenerateSecret(codec SecretCodec, sealed string, maxBytes int) bool {
+	trimmed := strings.TrimSpace(sealed)
+	if trimmed == "" {
+		return true
+	}
+	if codec == nil && IsSealedCiphertext(trimmed) {
+		return false
+	}
+	plain := OpenSecret(codec, trimmed)
+	if plain == "" {
+		return true
+	}
+	return maxBytes > 0 && len(plain) > maxBytes
+}
+
+// EnsureSecrets 补齐或自愈无法解密及超长的本地反代密钥，防止密文泄露进引擎配置导致启动失败。
+func EnsureSecrets(cfg *Config, codec SecretCodec) bool {
+	changed := false
+	if needRegenerateSecret(codec, cfg.APIKeySealed, 0) {
+		cfg.APIKeySealed = SealSecret(codec, GenerateRandomSecret("sk-motehalo-codex-", 20))
+		changed = true
+	}
+	if needRegenerateSecret(codec, cfg.MgmtKeySealed, MaxMgmtKeyBytes) {
+		cfg.MgmtKeySealed = SealSecret(codec, GenerateRandomSecret("motehalo-mgmt-", 20))
+		changed = true
+	}
+	return changed
+}
+
+// ValidateEngineKeys 校验写入 CLIProxyAPI 配置前的明文密钥，拒绝密文或超出 bcrypt 72 字节上限的管理密钥。
+func ValidateEngineKeys(apiKey, mgmtKey string) (string, string, error) {
+	apiKey = strings.TrimSpace(apiKey)
+	mgmtKey = strings.TrimSpace(mgmtKey)
+	if apiKey == "" || IsSealedCiphertext(apiKey) {
+		return "", "", errors.New("本地反代 API Key 无法解密或无效，请重新生成后重试")
+	}
+	if mgmtKey == "" || IsSealedCiphertext(mgmtKey) || len(mgmtKey) > MaxMgmtKeyBytes {
+		return "", "", errors.New("本地反代管理密钥无效或超出长度限制")
+	}
+	return apiKey, mgmtKey, nil
 }

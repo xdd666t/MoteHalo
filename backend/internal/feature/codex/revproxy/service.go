@@ -60,8 +60,11 @@ func (m *Manager) publicClients(c Config) []PublicClient {
 func (m *Manager) clientKeys(c Config) map[string]string {
 	out := map[string]string{}
 	for _, v := range c.Clients {
-		if v.Enabled {
-			out[v.ID] = m.deps.Svc.Host.OpenSecret(v.Sealed)
+		if !v.Enabled {
+			continue
+		}
+		if plain := openWithHost(m.deps.Svc.Host, v.Sealed); plain != "" {
+			out[v.ID] = plain
 		}
 	}
 	return out
