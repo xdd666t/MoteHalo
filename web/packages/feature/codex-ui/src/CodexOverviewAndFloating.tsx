@@ -25,6 +25,7 @@ import { AutoGuardNumberField } from "@motehalo/ai-workbench";
 import {
   codexPlanLabel,
   getCodexSubscriptionInfo,
+  getCodexWindowLabels,
   getEffectiveCodexQuota,
   isCodexPaidAccountActive,
 } from "./codexHelpers";
@@ -87,6 +88,7 @@ export const ActiveCodexSummary: React.FC<{
   const isApiKey = p.authMode === "apikey";
   const plan = codexPlanLabel(account);
   const eff = getEffectiveCodexQuota(account.quota, nowMs);
+  const winLabels = getCodexWindowLabels(account.quota, nowMs);
   const subInfo = !isApiKey
     ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs, isCodexPaidAccountActive(account))
     : null;
@@ -122,10 +124,10 @@ export const ActiveCodexSummary: React.FC<{
           API Key · {p.apiKeyMasked || "sk-••••"}
         </div>
       ) : eff ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className={eff.hourly && eff.weekly ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-2"}>
           {eff.hourly && (
             <MiniQuotaCell
-              label="5h 主窗口"
+              label={winLabels.hourlyFull}
               pct={eff.hourly.percentage}
               hint={eff.hourly.resetLabel}
               tooltip={formatLiveQuotaTooltip(eff.hourly.live)}
@@ -133,7 +135,7 @@ export const ActiveCodexSummary: React.FC<{
           )}
           {eff.weekly && (
             <MiniQuotaCell
-              label="7d 周窗口"
+              label={winLabels.weeklyFull}
               pct={eff.weekly.percentage}
               hint={eff.weekly.resetLabel}
               tooltip={formatLiveQuotaTooltip(eff.weekly.live)}
@@ -155,6 +157,7 @@ export const FloatingCodexBody: React.FC<{
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const eff = getEffectiveCodexQuota(account.quota, nowMs);
+  const winLabels = getCodexWindowLabels(account.quota, nowMs);
   const plan = codexPlanLabel(account);
   const subInfo =
     p.authMode !== "apikey"
@@ -198,10 +201,10 @@ export const FloatingCodexBody: React.FC<{
         </div>
       </div>
       {eff ? (
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className={eff.hourly && eff.weekly ? "grid grid-cols-2 gap-1.5" : "grid grid-cols-1 gap-1.5"}>
           {eff.hourly && (
             <MiniQuotaCell
-              label="5h"
+              label={winLabels.hourlyShort}
               pct={eff.hourly.percentage}
               hint={eff.hourly.resetLabel}
               tooltip={formatLiveQuotaTooltip(eff.hourly.live)}
@@ -210,7 +213,7 @@ export const FloatingCodexBody: React.FC<{
           )}
           {eff.weekly && (
             <MiniQuotaCell
-              label="7d"
+              label={winLabels.weeklyShort}
               pct={eff.weekly.percentage}
               hint={eff.weekly.resetLabel}
               tooltip={formatLiveQuotaTooltip(eff.weekly.live)}

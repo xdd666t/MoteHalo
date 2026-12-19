@@ -56,3 +56,77 @@ func TestProxyUsageProjectsBothWindowsOnlyForRoutedAccount(t *testing.T) {
 		t.Fatalf("billed previous direct account: %s", raw)
 	}
 }
+
+func TestProxyUsageIsolatesSameEmailTeamAndFreeAccounts(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now().UnixMilli()
+	log := meter.NewLog(filepath.Join(dir, "codex_revproxy"))
+	defer log.Close()
+	rec := meter.RequestLogRecord{
+		ID: "team-req", TimestampMs: now - 2000, AccountID: "codex_team", AccountLabel: "xsa@example.com",
+		Model: "gpt-5.3-codex", Outcome: "ok", InputTokens: 10000, CachedTokens: 5000, OutputTokens: 1_500_000, TotalTokens: 1_510_000,
+	}
+	if _, err := log.Merge([]meter.RequestLogRecord{rec}, true); err != nil {
+		t.Fatal(err)
+	}
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plug := New()
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	ctx := t.Context()
+	teamAcc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "codex_team", Platform: PlatformID, Identity: "xsa@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: "cacdb6a8-1cd7-4200-0000-000000000001", PlanType: "team"}),
+		Quota: hostenv.MustMarshalJSON(Quota{
+			HourlyPresent: true, HourlyPercentage: 80, HourlyResetAt: now + 3600000,
+			WeeklyPresent: true, WeeklyPercentage: 80, WeeklyResetAt: now + 4*86400000, UpdatedAt: now - 60000,
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	freeAcc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "codex_free", Platform: PlatformID, Identity: "xsa@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: "5c7c3a31-4aa9-4b00-0000-000000000002", PlanType: "free"}),
+		Quota: hostenv.MustMarshalJSON(Quota{
+			HourlyPresent: true, HourlyPercentage: 100, HourlyResetAt: now + 3600000,
+			WeeklyPresent: true, WeeklyPercentage: 100, WeeklyResetAt: now + 4*86400000, UpdatedAt: now - 60000,
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plug.Telemetry().InvalidateUsageIndex()
+	teamKey := plug.UsageAccountKey(teamAcc)
+	freeKey := plug.UsageAccountKey(freeAcc)
+	if teamKey == freeKey || teamKey != "xsa@example.com#cacdb6a8" || freeKey != "xsa@example.com#5c7c3a31" {
+		t.Fatalf("expected distinct disambiguated keys, got team=%q free=%q", teamKey, freeKey)
+	}
+	if _, changed := plug.ProjectLiveQuota(ctx, freeAcc, now); changed {
+		t.Fatal("unused FREE account with same email must not be drained by TEAM revproxy traffic")
+	}
+	rawTeam, changed := plug.ProjectLiveQuota(ctx, teamAcc, now)
+	var qTeam Quota
+	if !changed || json.Unmarshal(rawTeam, &qTeam) != nil || qTeam.HourlyLive == nil || qTeam.HourlyLive.DeltaRequests != 1 {
+		t.Fatalf("expected TEAM account to reflect its revproxy request: changed=%v raw=%s", changed, rawTeam)
+	}
+	res, err := plug.ScanOrFetchEvents(ctx, spi.UsageScanReq{BypassThrottle: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rates := plug.PricingRates()
+	freeSum := plug.BuildAccountUsageSummary(ctx, freeAcc, res.Events, rates, "standard", now)
+	teamSum := plug.BuildAccountUsageSummary(ctx, teamAcc, res.Events, rates, "standard", now)
+	if freeSum.RequestCount != 0 || freeSum.TotalTokens != 0 || freeSum.CostUsd != 0 {
+		t.Fatalf("expected zero usage on unused FREE account, got %+v", freeSum)
+	}
+	if teamSum.RequestCount != 1 || teamSum.TotalTokens != 1_510_000 {
+		t.Fatalf("expected TEAM account to own the revproxy request, got %+v", teamSum)
+	}
+}

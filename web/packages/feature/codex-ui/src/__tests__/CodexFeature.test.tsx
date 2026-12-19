@@ -6,10 +6,13 @@ import type { PlatformCardRenderContext, PlatformSnapshot } from "@motehalo/ai-s
 import { AIStoreBoundary } from "@motehalo/ai-workbench";
 import { codexAIPlugin, codexFeatureManifest } from "../index";
 import { CodexAccountCard } from "../components/CodexAccountCard";
+import { CodexDetailBody } from "../components/CodexDetailBody";
+import { ActiveCodexSummary, FloatingCodexBody } from "../CodexOverviewAndFloating";
+import { buildCodexOAuthCandidates } from "../components/CodexOAuthBindingPicker";
 import { CodexSessionRepairModal } from "../components/CodexSessionRepairModal";
 import { CodexRefreshStrategyExtra } from "../CodexRefreshStrategyExtra";
 import { CodexWakeupToolbarExtra } from "../wakeup/CodexWakeupToolbarExtra";
-import { getCodexSubscriptionInfo } from "../codexHelpers";
+import { getCodexSubscriptionInfo, getCodexWindowLabels } from "../codexHelpers";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 
 afterEach(() => {
@@ -886,5 +889,148 @@ describe("@motehalo/feature-codex-ui", () => {
     await waitFor(() => {
       expect(screen.getByTestId("codex-session-repair-result").textContent).toContain("更新 6 条主库、6 条目录、6 个会话文件");
     });
+  });
+
+  it("renders dynamic window labels and single-window full width for free monthly accounts instead of 5h", () => {
+    const nowMs = Date.parse("2026-12-19T08:00:00Z");
+    const freeResetAt = nowMs + 29 * 86_400_000 + 23 * 3_600_000;
+
+    expect(
+      getCodexWindowLabels({
+        hourlyPresent: true,
+        hourlyPercentage: 100,
+        hourlyWindowMinutes: 43200,
+        hourlyResetAt: freeResetAt,
+        updatedAt: nowMs,
+      }),
+    ).toEqual({
+      hourlyShort: "30d",
+      hourlyFull: "30d 月窗口",
+      weeklyShort: "7d",
+      weeklyFull: "7d 周窗口",
+    });
+
+    // 缺失 windowMinutes 且缺失 updatedAt 时，按 nowMs 保守推断 29d23h -> 30d 月窗口
+    expect(
+      getCodexWindowLabels(
+        {
+          hourlyPresent: true,
+          hourlyPercentage: 100,
+          hourlyResetAt: freeResetAt,
+          updatedAt: 0,
+        },
+        nowMs,
+      ).hourlyFull,
+    ).toBe("30d 月窗口");
+
+    expect(
+      getCodexWindowLabels({
+        hourlyPresent: true,
+        hourlyPercentage: 100,
+        hourlyWindowMinutes: 10080,
+        updatedAt: nowMs,
+      }).hourlyFull,
+    ).toBe("7d 周窗口");
+
+    const freeAcc = {
+      id: "free-30d",
+      platform: "codex",
+      identity: "free@example.com",
+      displayName: "Codex",
+      status: "active",
+      priority: 0,
+      requiresReauth: false,
+      hasCredentials: true,
+      projection: {
+        id: "free-30d",
+        platform: "codex",
+        title: "free@example.com",
+        planLabel: "FREE",
+        tierKey: "FREE",
+        health: "healthy" as const,
+        score: 100,
+        primaryMetric: "30d 100%",
+        searchHaystack: "free",
+        canRefresh: true,
+        canSwitch: true,
+        canCheckin: false,
+        eligibleForAuto: true,
+      },
+      payload: { authMode: "oauth" as const, planType: "free" },
+      quota: {
+        hourlyPercentage: 100,
+        hourlyPresent: true,
+        hourlyResetAt: freeResetAt,
+        hourlyWindowMinutes: 43200,
+        weeklyPercentage: 0,
+        weeklyPresent: false,
+        updatedAt: nowMs,
+      },
+      createdAt: nowMs,
+      lastUsedAt: nowMs,
+      lastRefreshedAt: nowMs,
+    };
+
+    const cardCtx: PlatformCardRenderContext<CodexPayload, CodexQuota> = {
+      account: freeAcc,
+      nowMs,
+      isActive: false,
+      isSelected: false,
+      isRecommended: false,
+      isBusy: false,
+      privacyMode: false,
+      onToggleSelect: vi.fn(),
+      onSwitch: vi.fn(),
+      onRefresh: vi.fn(),
+      onDelete: vi.fn(),
+      onOpenDetail: vi.fn(),
+      onOpenMeta: vi.fn(),
+      onOpenLaunch: vi.fn(),
+    };
+
+    const { rerender } = render(<CodexAccountCard ctx={cardCtx} />);
+    const cardEl = screen.getByTestId("codex-card-free-30d");
+    expect(cardEl.textContent).toContain("30d 月窗口");
+    expect(cardEl.textContent).not.toContain("5h");
+    expect(cardEl.textContent).not.toContain("7d");
+    expect(cardEl.innerHTML).toContain("grid-cols-1");
+
+    const compact = codexAIPlugin.toCompactItem?.(freeAcc, { isActive: false, privacyMode: false, nowMs, refreshing: false });
+    expect(compact?.chips.map((c) => c.label)).toEqual(["30d"]);
+
+    const row = codexAIPlugin.toTableRow?.(freeAcc, { isActive: false, privacyMode: false, nowMs, refreshing: false });
+    expect(row?.quotaSummary).toBe("30d 100%");
+    expect(row?.quotaSummary).not.toContain("7d");
+
+    const candidates = buildCodexOAuthCandidates([freeAcc]);
+    expect(candidates[0]?.hourlyLabel).toBe("30d");
+    expect(candidates[0]?.hasWeekly).toBe(false);
+
+    rerender(
+      <CodexDetailBody
+        ctx={{
+          account: freeAcc,
+          nowMs,
+          privacyMode: false,
+        }}
+      />,
+    );
+    expect(screen.getByText("30d 月窗口")).toBeTruthy();
+
+    rerender(
+      <ActiveCodexSummary
+        ctx={{ account: freeAcc, nowMs, privacyMode: false, refreshing: false }}
+      />,
+    );
+    expect(screen.getByText("30d 月窗口")).toBeTruthy();
+
+    rerender(
+      <FloatingCodexBody
+        ctx={{ account: freeAcc, nowMs, privacyMode: false, refreshing: false }}
+      />,
+    );
+    expect(screen.getByText("30d")).toBeTruthy();
+    expect(screen.queryByText("5h")).toBeNull();
+    expect(screen.queryByText("7d")).toBeNull();
   });
 });

@@ -347,6 +347,82 @@ func EffectiveQuota(q *Quota, nowMs int64) (hasH bool, hPct int, hasW bool, wPct
 	return hasH, hPct, hasW, wPct
 }
 
+// ResolveWindowMinutes 解析配额窗口真实时长（分钟），旧快照缺少时长时按重置跨度保守推断。
+func ResolveWindowMinutes(windowMinutes, resetAtMs, updatedAtMs, fallbackMinutes int64) int64 {
+	if windowMinutes > 0 {
+		return windowMinutes
+	}
+	if resetAtMs <= 0 || updatedAtMs <= 0 || resetAtMs <= updatedAtMs {
+		return fallbackMinutes
+	}
+	spanMins := (resetAtMs - updatedAtMs) / 60_000
+	if spanMins <= fallbackMinutes+60 {
+		return fallbackMinutes
+	}
+	switch {
+	case spanMins >= 27*1440 && spanMins <= 32*1440:
+		return 30 * 1440
+	case spanMins >= 6*1440 && spanMins <= 8*1440:
+		return 7 * 1440
+	case spanMins >= 22*60 && spanMins <= 26*60:
+		return 1440
+	case spanMins >= 1440:
+		return int64(math.Round(float64(spanMins)/1440)) * 1440
+	default:
+		return int64(math.Round(float64(spanMins)/60)) * 60
+	}
+}
+
+// FormatWindowShortLabel 将窗口时长（分钟）格式化为紧凑标签（如 5h / 7d / 30d）。
+func FormatWindowShortLabel(minutes int64) string {
+	if minutes <= 0 {
+		return "5h"
+	}
+	if minutes >= 1440 {
+		if minutes%1440 == 0 {
+			return itoa64(minutes/1440) + "d"
+		}
+		if minutes < 48*60 && minutes%60 == 0 {
+			return itoa64(minutes/60) + "h"
+		}
+		return itoa64(int64(math.Round(float64(minutes)/1440))) + "d"
+	}
+	if minutes >= 60 && minutes%60 == 0 {
+		return itoa64(minutes/60) + "h"
+	}
+	return itoa64(minutes) + "m"
+}
+
+func itoa64(v int64) string {
+	if v == 0 {
+		return "0"
+	}
+	var buf [20]byte
+	i := len(buf)
+	for v > 0 {
+		i--
+		buf[i] = byte('0' + v%10)
+		v /= 10
+	}
+	return string(buf[i:])
+}
+
+// HourlyWindowShortLabel 返回主配额窗口的实际短标签（如 5h / 7d / 30d）。
+func HourlyWindowShortLabel(q *Quota) string {
+	if q == nil {
+		return "5h"
+	}
+	return FormatWindowShortLabel(ResolveWindowMinutes(q.HourlyWindowMinutes, q.HourlyResetAt, q.UpdatedAt, 300))
+}
+
+// WeeklyWindowShortLabel 返回次配额窗口的实际短标签（默认 7d）。
+func WeeklyWindowShortLabel(q *Quota) string {
+	if q == nil {
+		return "7d"
+	}
+	return FormatWindowShortLabel(ResolveWindowMinutes(q.WeeklyWindowMinutes, q.WeeklyResetAt, q.UpdatedAt, 10080))
+}
+
 func ParseSubscriptionUntilMs(raw string) int64 {
 	s := strings.TrimSpace(raw)
 	if s == "" {

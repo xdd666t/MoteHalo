@@ -244,11 +244,15 @@ var KnownModelEnums = map[int64]string{
 	342: "GPT-OSS 120B (Medium)", 1016: "Gemini 3.1 Pro (High)",
 	1026: "Claude Opus 4.6 (Thinking)", 1035: "Claude Sonnet 4.6 (Thinking)",
 	1071: "Gemini 3.6 Flash (High)", 1132: "Gemini 3.5 Flash (High)",
-	1298: "Gemini 3.7 Flash", 1318: "Gemini 3.8 Flash", 1319: "Gemini 3.8 Flash (Medium)", 1320: "Gemini 3.8 Flash",
+	1298: "Gemini 3.7 Flash", 1318: "Gemini 3.8 Flash", 1319: "Gemini 3.8 Flash (Medium)", 1320: "Gemini 3.8 Flash", 1322: "Gemini 3.8 Flash",
 	1401: "Claude Opus 5.5 (Medium)", 1402: "Claude Opus 5.5 (High)",
+	1404: "Claude Sonnet 5.5 (Medium)", 1405: "Claude Sonnet 5.5 (High)",
+	1417: "Gemini 4 Argon (High)", 1418: "Gemini 4 Argon (Medium)",
 	1427: "Gemini 4 Carbon (High)", 1437: "Gemini 4 Carbon (Medium)",
-	1525: "Gemini 4 Hydrogen (High)", 1526: "Gemini 4 Hydrogen (Medium)", 1528: "Gemini 4 Hydrogen (XHigh)",
+	1525: "Gemini 4 Hydrogen (High)", 1526: "Gemini 4 Hydrogen (Medium)", 1527: "Gemini 4 Hydrogen (Low)", 1528: "Gemini 4 Hydrogen (XHigh)", 1530: "Gemini 4 Hydrogen (High)",
 	1532: "Gemini 4 Neon (High)", 1533: "Gemini 4 Neon (Medium)", 1535: "Gemini 4 Neon (XHigh)",
+	1556: "Gemini Helium (High)", 1557: "Gemini Helium (Medium)", 1559: "Gemini Helium (XHigh)",
+	1667: "Orchestrator (Carbon)", 1668: "Orchestrator (Argon)", 1669: "Gemini 4 Hydrogen (Orchestrator)",
 }
 
 type FieldVal struct {

@@ -3,7 +3,7 @@ import { AlertTriangle, ChevronRight, Clock3, LoaderCircle, RotateCcw, Ticket } 
 import { formatRemainingDuration, formatShortDateTime } from "@motehalo/ai-sdk";
 import { useAppEnvironment, useQueryClient, useRpcQuery } from "@motehalo/app-desktop-ipc";
 import { MoteHaloButton, MoteHaloConfirmDialog, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
-import { isCodexDisabled, type CodexEnvelope } from "../codexHelpers";
+import { getCodexWindowLabels, isCodexDisabled, type CodexEnvelope } from "../codexHelpers";
 import type { CodexQuota } from "../types";
 
 interface ResetProps {
@@ -195,6 +195,7 @@ export const CodexResetDetails: React.FC<ResetProps> = ({ account, title, quota,
   const [open, setOpen] = useState(false);
   const client = useQueryClient();
   const p = account.payload;
+  const winLabels = getCodexWindowLabels(quota, nowMs);
   const queryKey = ["codex.getResetCreditTimes", account.id, p?.accountId, p?.userId] as const;
   const handleClose = () => {
     if (client.getQueryState(queryKey)?.status === "error") {
@@ -231,8 +232,8 @@ export const CodexResetDetails: React.FC<ResetProps> = ({ account, title, quota,
           <section>
             <h3 className="mb-2 text-[13px] font-semibold">额度自动重置</h3>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
-              <ResetWindow label="5h 主窗口" at={quota.hourlyPresent ? quota.hourlyResetAt : undefined} nowMs={nowMs} />
-              <ResetWindow label="7d 周窗口" at={quota.weeklyPresent ? quota.weeklyResetAt : undefined} nowMs={nowMs} />
+              <ResetWindow label={winLabels.hourlyFull} at={quota.hourlyPresent ? quota.hourlyResetAt : undefined} nowMs={nowMs} />
+              <ResetWindow label={winLabels.weeklyFull} at={quota.weeklyPresent ? quota.weeklyResetAt : undefined} nowMs={nowMs} />
             </div>
           </section>
           <p className="text-[11px] text-[var(--motehalo-text-secondary)]">

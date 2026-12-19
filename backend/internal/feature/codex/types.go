@@ -219,6 +219,8 @@ func applyQuotaToProjection(proj *spi.AccountProjection, q *Quota, nowMs int64) 
 	if !hasH && !hasW {
 		return
 	}
+	hLabel := proto.HourlyWindowShortLabel(q)
+	wLabel := proto.WeeklyWindowShortLabel(q)
 	minPct := 100
 	if hasH {
 		minPct = hPct
@@ -228,7 +230,7 @@ func applyQuotaToProjection(proj *spi.AccountProjection, q *Quota, nowMs int64) 
 			proj.ResetAtMs, proj.ResetHint = q.HourlyResetAt, hint
 		}
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "5h", Label: "5h", Percentage: hPct, ValueText: fmt.Sprintf("%d%%", hPct),
+			Key: hLabel, Label: hLabel, Percentage: hPct, ValueText: fmt.Sprintf("%d%%", hPct),
 			ResetAtMs: q.HourlyResetAt, ResetHint: hint, Tone: toneForPct(hPct), Live: q.HourlyLive,
 		})
 	}
@@ -244,7 +246,7 @@ func applyQuotaToProjection(proj *spi.AccountProjection, q *Quota, nowMs int64) 
 			}
 		}
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "7d", Label: "7d", Percentage: wPct, ValueText: fmt.Sprintf("%d%%", wPct),
+			Key: wLabel, Label: wLabel, Percentage: wPct, ValueText: fmt.Sprintf("%d%%", wPct),
 			ResetAtMs: q.WeeklyResetAt, ResetHint: hint, Tone: toneForPct(wPct), Live: q.WeeklyLive,
 		})
 	}
@@ -254,15 +256,15 @@ func applyQuotaToProjection(proj *spi.AccountProjection, q *Quota, nowMs int64) 
 		proj.PrimaryMetric = fmt.Sprintf("%d%%/%d%%", hPct, wPct)
 		proj.Score = float64(hPct)*0.65 + float64(wPct)*0.35
 		proj.SecondaryScore = float64(wPct)
-		proj.RecommendReason = fmt.Sprintf("5h %d%% · 7d %d%%", hPct, wPct)
+		proj.RecommendReason = fmt.Sprintf("%s %d%% · %s %d%%", hLabel, hPct, wLabel, wPct)
 	case hasH:
-		proj.PrimaryMetric = fmt.Sprintf("5h %d%%", hPct)
+		proj.PrimaryMetric = fmt.Sprintf("%s %d%%", hLabel, hPct)
 		proj.Score, proj.SecondaryScore = float64(hPct), float64(hPct)
-		proj.RecommendReason = fmt.Sprintf("5h %d%%", hPct)
+		proj.RecommendReason = fmt.Sprintf("%s %d%%", hLabel, hPct)
 	case hasW:
-		proj.PrimaryMetric = fmt.Sprintf("7d %d%%", wPct)
+		proj.PrimaryMetric = fmt.Sprintf("%s %d%%", wLabel, wPct)
 		proj.Score, proj.SecondaryScore = float64(wPct), float64(wPct)
-		proj.RecommendReason = fmt.Sprintf("7d %d%%", wPct)
+		proj.RecommendReason = fmt.Sprintf("%s %d%%", wLabel, wPct)
 	}
 }
 

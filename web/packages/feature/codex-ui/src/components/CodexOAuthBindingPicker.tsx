@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Link2, Loader2, Search, Unlink } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import { maskIdentity, quotaTone, resolveAccountAuthAlert, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
-import { isCodexDisabled } from "../codexHelpers";
+import { getCodexWindowLabels, isCodexDisabled } from "../codexHelpers";
 import type { CodexPayload, CodexQuota } from "../types";
 
 export interface CodexOAuthCandidate {
@@ -13,8 +13,10 @@ export interface CodexOAuthCandidate {
   readonly eligible: boolean;
   readonly ineligibleReason?: string;
   readonly hasHourly: boolean;
+  readonly hourlyLabel?: string;
   readonly hourlyPct: number;
   readonly hasWeekly: boolean;
+  readonly weeklyLabel?: string;
   readonly weeklyPct: number;
   readonly inPool: boolean;
 }
@@ -28,7 +30,7 @@ function readCodexQuota(raw: Record<string, unknown> | CodexQuota | undefined): 
 }
 
 export function buildCodexOAuthCandidates(
-  accounts: readonly PublicAccountEnvelope<Record<string, unknown>, Record<string, unknown>>[],
+  accounts: readonly PublicAccountEnvelope<CodexPayload | Record<string, unknown>, CodexQuota | Record<string, unknown>>[],
   poolIds?: readonly string[],
 ): CodexOAuthCandidate[] {
   const poolSet = new Set(poolIds ?? []);
@@ -55,6 +57,7 @@ export function buildCodexOAuthCandidates(
       reason = pl.deviceRestrictedReason || "触发设备限制";
     }
     const q = readCodexQuota(acc.quota);
+    const winLabels = getCodexWindowLabels(q);
     out.push({
       accountId: acc.id,
       email: acc.identity || acc.displayName || acc.id,
@@ -63,8 +66,10 @@ export function buildCodexOAuthCandidates(
       eligible: !reason,
       ineligibleReason: reason,
       hasHourly: Boolean(q.hourlyPresent),
+      hourlyLabel: winLabels.hourlyShort,
       hourlyPct: typeof q.hourlyPercentage === "number" ? q.hourlyPercentage : 0,
       hasWeekly: Boolean(q.weeklyPresent),
+      weeklyLabel: winLabels.weeklyShort,
       weeklyPct: typeof q.weeklyPercentage === "number" ? q.weeklyPercentage : 0,
       inPool: poolSet.has(acc.id),
     });
@@ -224,21 +229,25 @@ const CandidateRow: React.FC<{
       </div>
     </div>
 
-    <div className="grid w-[144px] shrink-0 grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums">
-      <div className="flex flex-col gap-1">
-        <div className="flex justify-between">
-          <span style={{ color: "var(--motehalo-text-tertiary)" }}>5h</span>
-          <span style={{ color: "var(--motehalo-text-primary)" }}>{item.hasHourly ? `${item.hourlyPct}%` : "--"}</span>
+    <div className={`grid w-[144px] shrink-0 gap-2 font-mono text-[10.5px] tabular-nums ${item.hasHourly !== item.hasWeekly ? "grid-cols-1" : "grid-cols-2"}`}>
+      {(item.hasHourly || !item.hasWeekly) && (
+        <div className="flex flex-col gap-1">
+          <div className="flex justify-between">
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>{item.hourlyLabel || "5h"}</span>
+            <span style={{ color: "var(--motehalo-text-primary)" }}>{item.hasHourly ? `${item.hourlyPct}%` : "--"}</span>
+          </div>
+          <MoteHaloProgressBar percent={item.hasHourly ? item.hourlyPct : 0} tone={quotaTone(item.hourlyPct)} height={3} />
         </div>
-        <MoteHaloProgressBar percent={item.hasHourly ? item.hourlyPct : 0} tone={quotaTone(item.hourlyPct)} height={3} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="flex justify-between">
-          <span style={{ color: "var(--motehalo-text-tertiary)" }}>7d</span>
-          <span style={{ color: "var(--motehalo-text-primary)" }}>{item.hasWeekly ? `${item.weeklyPct}%` : "--"}</span>
+      )}
+      {(item.hasWeekly || !item.hasHourly) && (
+        <div className="flex flex-col gap-1">
+          <div className="flex justify-between">
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>{item.weeklyLabel || "7d"}</span>
+            <span style={{ color: "var(--motehalo-text-primary)" }}>{item.hasWeekly ? `${item.weeklyPct}%` : "--"}</span>
+          </div>
+          <MoteHaloProgressBar percent={item.hasWeekly ? item.weeklyPct : 0} tone={quotaTone(item.weeklyPct)} height={3} />
         </div>
-        <MoteHaloProgressBar percent={item.hasWeekly ? item.weeklyPct : 0} tone={quotaTone(item.weeklyPct)} height={3} />
-      </div>
+      )}
     </div>
   </button>
 );

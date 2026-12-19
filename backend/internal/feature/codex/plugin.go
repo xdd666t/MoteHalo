@@ -207,8 +207,8 @@ func (p *Plugin) resumeDeps() rollout.ResumeDeps {
 
 func (p *Plugin) telemetryDeps() telemetry.Deps {
 	return telemetry.Deps{
-		MergeProxyUsage: func(events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
-			return p.RevProxy().MergeUsage(events, manual)
+		MergeProxyUsage: func(events []spi.UsageEvent, manual map[string]string, resolveKey func(accountID, accountLabel string) string) []spi.UsageEvent {
+			return p.RevProxy().MergeUsage(events, manual, resolveKey)
 		},
 		Svc:               p.svc,
 		CodexHomeDir:      p.codexHomeDir,

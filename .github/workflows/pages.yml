@@ -1,0 +1,52 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/site/**"
+      - "docs/assets/readme/social-preview.png"
+      - "docs/installer/assets/MoteHalo.png"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Assemble static site bundle
+        run: |
+          mkdir -p _site
+          cp docs/site/index.html _site/index.html
+          cp docs/site/robots.txt _site/robots.txt
+          cp docs/site/sitemap.xml _site/sitemap.xml
+          cp docs/installer/assets/MoteHalo.png _site/icon.png
+          cp docs/assets/readme/social-preview.png _site/og-image.png
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

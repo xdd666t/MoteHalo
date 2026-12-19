@@ -9,6 +9,7 @@ import {
 import { DetailMetaRow } from "@motehalo/ai-workbench";
 import {
   getCodexSubscriptionInfo,
+  getCodexWindowLabels,
   getEffectiveCodexQuota,
   isCodexPaidAccountActive,
 } from "../codexHelpers";
@@ -21,6 +22,7 @@ export const CodexDetailBody: React.FC<{
   const p = account.payload ?? {};
   const q = account.quota;
   const eff = getEffectiveCodexQuota(q, nowMs);
+  const winLabels = getCodexWindowLabels(q, nowMs);
   const subInfo = getCodexSubscriptionInfo(
     p.subscriptionActiveUntil,
     nowMs,
@@ -66,14 +68,14 @@ export const CodexDetailBody: React.FC<{
       </div>
 
       {q && eff && (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className={eff.hourly && eff.weekly ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-1 gap-2.5"}>
           {eff.hourly && (
             <div
               className="rounded-[10px] p-3"
               style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <div className="flex justify-between text-xs font-semibold">
-                <span>5h 主窗口</span>
+                <span>{winLabels.hourlyFull}</span>
                 <span className="font-mono tabular-nums">{eff.hourly.percentage}%</span>
               </div>
               <div className="my-1.5">
@@ -102,7 +104,7 @@ export const CodexDetailBody: React.FC<{
               style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <div className="flex justify-between text-xs font-semibold">
-                <span>7d 周窗口</span>
+                <span>{winLabels.weeklyFull}</span>
                 <span className="font-mono tabular-nums">{eff.weekly.percentage}%</span>
               </div>
               <div className="my-1.5">

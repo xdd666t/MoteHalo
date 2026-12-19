@@ -51,6 +51,7 @@ func (e *Engine) WatchTargets(ctx context.Context) []spi.WatchDirSpec {
 
 // InvalidateUsageIndex 同一条会话事件补齐路由归属时，事件 ID 与时间不变，也需要重建账号索引。
 func (e *Engine) InvalidateUsageIndex() {
+	e.invalidateAccountKeyCache()
 	e.liveCache.mu.Lock()
 	e.liveCache.lastBuiltAt = time.Time{}
 	e.liveCache.mu.Unlock()

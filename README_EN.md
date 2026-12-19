@@ -1,6 +1,6 @@
 <div align="center">
 
-<p><a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="./SECURITY.md">Security &amp; Audit</a></p>
+<p><a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="https://xdd666t.github.io/MoteHalo/">Website</a> · <a href="./SECURITY.md">Security &amp; Audit</a> · <a href="https://github.com/xdd666t/MoteHalo/discussions">Discussions</a></p>
 
 <img src="./docs/assets/readme/01-hero-cockpit.png" alt="MoteHalo — Pin Major AI Coding Platform Quotas to Your OS Status Bar" width="100%" />
 
@@ -246,11 +246,18 @@ Download native binaries from [GitHub Releases](https://github.com/xdd666t/MoteH
 
 | OS | Package Formats | Notes |
 | :--- | :--- | :--- |
-| **Windows 10 / 11** | `MoteHalo-Setup-*.exe` / `portable.zip` | User-space install (`%LOCALAPPDATA%\Programs\MoteHalo`), UAC-free in-place updates |
-| **macOS (Apple Silicon / Intel)** | `MoteHalo-*-darwin-*.dmg` / Homebrew Cask (`motehalo.rb`) | Native Menu Bar presence & macOS Keychain integration |
+| **Windows 10 / 11** | `MoteHalo-Setup-*.exe` / `portable.zip` / Scoop | User-space install (`%LOCALAPPDATA%\Programs\MoteHalo`), UAC-free in-place updates |
+| **macOS (Apple Silicon / Intel)** | `MoteHalo-*-darwin-*.dmg` / Homebrew Tap | Native Menu Bar presence & macOS Keychain integration |
 | **Linux (amd64 / arm64)** | `.AppImage` / `.deb` / `.rpm` / `.tar.gz` | Secret Service keyring support & system tray switcher |
 
 ```powershell
+# Windows (Scoop)
+scoop bucket add motehalo https://github.com/xdd666t/scoop-bucket
+scoop install motehalo
+
+# macOS (Homebrew Tap)
+brew install --cask xdd666t/tap/motehalo
+
 # Verify build provenance directly against public GitHub Actions source
 gh attestation verify MoteHalo-Setup-<version>.exe --repo xdd666t/MoteHalo
 ```
@@ -275,7 +282,9 @@ go -C backend run ./cmd/motehalo-cli windows build-exe    # Zero-CGO desktop pac
 ---
 
 <div align="center">
+  <a href="https://xdd666t.github.io/MoteHalo/">Website</a> ·
   <a href="./SECURITY.md">Security</a> ·
+  <a href="./CONTRIBUTING.md">Contributing</a> ·
   <a href="./CHANGELOG.md">Changelog</a> ·
   <a href="./AGENTS.md">Architecture</a> ·
   <a href="./LICENSE">MIT License</a> © 2026 xdd666t

@@ -2,7 +2,7 @@ import React from "react";
 import { Search, Shield } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
-import { codexPlanLabel } from "../codexHelpers";
+import { codexPlanLabel, getCodexWindowLabels } from "../codexHelpers";
 import { resolveHourlyPct, resolveWeeklyPct } from "../wakeup/CodexWakeupParts";
 import type { CodexPayload, CodexQuota } from "../types";
 import { CODEX_DEGRADE_TAG, hasCodexDegradeTag } from "./engine/degradeTagHelper";
@@ -118,6 +118,7 @@ export const CodexDegradeAccountPicker: React.FC<{
           const plan = codexPlanLabel(acc);
           const hPct = resolveHourlyPct(acc, nowMs);
           const wPct = resolveWeeklyPct(acc, nowMs);
+          const winLabels = getCodexWindowLabels(acc.quota, nowMs);
           return (
             <label
               key={acc.id}
@@ -148,8 +149,15 @@ export const CodexDegradeAccountPicker: React.FC<{
               <div className="flex shrink-0 items-center gap-1 font-mono text-[10px] tabular-nums">
                 {hasCodexDegradeTag(acc.tags) && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
                 <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
-                <MoteHaloBadge tone={hPct >= 0 ? quotaTone(hPct) : "neutral"}>5h {hPct >= 0 ? `${hPct}%` : "--"}</MoteHaloBadge>
-                <MoteHaloBadge tone={wPct >= 0 ? quotaTone(wPct) : "neutral"}>7d {wPct >= 0 ? `${wPct}%` : "--"}</MoteHaloBadge>
+                {hPct >= 0 && (
+                  <MoteHaloBadge tone={quotaTone(hPct)}>{winLabels.hourlyShort} {hPct}%</MoteHaloBadge>
+                )}
+                {wPct >= 0 && (
+                  <MoteHaloBadge tone={quotaTone(wPct)}>{winLabels.weeklyShort} {wPct}%</MoteHaloBadge>
+                )}
+                {hPct < 0 && wPct < 0 && (
+                  <MoteHaloBadge tone="neutral">待刷新</MoteHaloBadge>
+                )}
               </div>
             </label>
           );

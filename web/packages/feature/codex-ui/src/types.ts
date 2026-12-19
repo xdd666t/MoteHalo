@@ -25,9 +25,11 @@ export interface CodexQuota {
   readonly hourlyPercentage: number;
   readonly hourlyPresent: boolean;
   readonly hourlyResetAt?: number;
+  readonly hourlyWindowMinutes?: number;
   readonly weeklyPercentage: number;
   readonly weeklyPresent: boolean;
   readonly weeklyResetAt?: number;
+  readonly weeklyWindowMinutes?: number;
   readonly codeReviewPercentage?: number;
   readonly codeReviewPresent?: boolean;
   readonly resetCreditsAvailable?: number;

@@ -1,0 +1,24 @@
+name: 🔌 新 AI 平台适配申请 / Platform Adapter Request
+description: 提议在 MoteHalo 中新增对某个 AI 编程工具或平台的配额监控与切号支持
+title: "[Platform]: "
+labels: ["enhancement", "platform"]
+body:
+  - type: input
+    id: platform_name
+    attributes:
+      label: 平台名称与官网 / Platform Name & Website
+      placeholder: 例如 Claude Code / https://...
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: 期望支持的能力 / Desired Capabilities
+      placeholder: 例如：本机登录态捕获、5h/周额度查看、一键切号、独立目录多开、每日签到等
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: 补充线索（可选）/ References (Optional)
+      description: 如已知官方 CLI/IDE 本地配置路径、日志目录或公开 API 说明，可附在下方加快适配

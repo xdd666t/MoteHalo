@@ -18,6 +18,7 @@ func (e *Engine) BoundInstanceRoots(ctx context.Context) []rollout.BoundRolloutR
 	if e.deps.Svc.Store == nil {
 		return nil
 	}
+	e.refreshAccountKeyCache(ctx)
 	insts, err := e.deps.Svc.Store.ListInstances(ctx)
 	if err != nil || len(insts) == 0 {
 		return nil
@@ -194,10 +195,11 @@ func credMtimeHint(codexHome, activeKey string, nowMs int64) (spi.UsageTimelineH
 }
 
 // RebuildUsageCalibration 回算 Codex 账号 5h/7d 检查点，解除误锁并更新套餐群体校准记忆。
-func (e *Engine) RebuildUsageCalibration(_ context.Context, accs []spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) int {
+func (e *Engine) RebuildUsageCalibration(ctx context.Context, accs []spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) int {
 	if e.Calibrator == nil || len(accs) == 0 {
 		return 0
 	}
+	e.refreshAccountKeyCache(ctx)
 	calibrated := 0
 	for _, acc := range accs {
 		if e.rebuildSingleAccountCalibration(acc, events, rates, pricingMode, nowMs) {

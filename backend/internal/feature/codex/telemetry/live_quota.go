@@ -131,6 +131,7 @@ func (e *Engine) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, prev
 		return
 	}
 	prevQ, prevAnchorMs := decodePrevQuota(prevQuotaRaw, prevAnchorMs)
+	e.refreshAccountKeyCache(ctx)
 	key := e.UsageAccountKey(acc)
 	tier := spi.NonEmptyOr(pl.PlanType, "FREE")
 	rates := usage.MergePricingRates(e.PricingRates(), usage.DefaultStandardLLMRates())
@@ -301,15 +302,16 @@ func (e *Engine) ProjectLiveQuota(ctx context.Context, acc spi.StoredAccount, no
 	if err != nil {
 		return nil, false
 	}
+	e.refreshAccountKeyCache(ctx)
+	key := e.UsageAccountKey(acc)
 	wm := projWatermark{
-		indexEpoch: e.liveCache.epoch.Load(), evSig: idx.Sig, anchorAt: anchorAt,
+		indexEpoch: e.liveCache.epoch.Load(), evSig: idx.Sig, accountKey: key, anchorAt: anchorAt,
 		quotaHash: hashCodexBytes(acc.Quota), pricingMode: pricingMode,
 		budgetMode: strat.BudgetSourceMode, floorClamp: strat.FloorClampPct, crossReset: strat.CrossResetVirtualAnchor,
 	}
 	if e.shouldSkipLiveProjection(acc.ID, wm, nowMs) {
 		return nil, false
 	}
-	key := e.UsageAccountKey(acc)
 	mine := idx.ByAccountDESC[normalizeCodexAccountKey(key)]
 	tier := spi.NonEmptyOr(pl.PlanType, "FREE")
 	nextResetAt := initialNextResetAt(q, nowMs)

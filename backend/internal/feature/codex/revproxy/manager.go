@@ -490,8 +490,8 @@ func (m *Manager) appendProcessLogLine(line string) {
 	m.mu.Unlock()
 }
 
-func (m *Manager) MergeUsage(events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
-	return m.store.log.MergeEvents(events, manual)
+func (m *Manager) MergeUsage(events []spi.UsageEvent, manual map[string]string, resolveKey func(accountID, accountLabel string) string) []spi.UsageEvent {
+	return m.store.log.MergeEvents(events, manual, resolveKey)
 }
 
 func (m *Manager) handleObservedRequest(rec RequestLogRecord) {

@@ -23,7 +23,7 @@ import (
 )
 
 type Deps struct {
-	MergeProxyUsage   func([]spi.UsageEvent, map[string]string) []spi.UsageEvent
+	MergeProxyUsage   func([]spi.UsageEvent, map[string]string, func(accountID, accountLabel string) string) []spi.UsageEvent
 	Svc               spi.RuntimeServices
 	CodexHomeDir      func() string
 	LoadSettings      func(ctx context.Context) proto.Settings
@@ -43,6 +43,10 @@ type Engine struct {
 	LiveLog    *usage.LiveQuotaDebugLogger
 
 	liveCache    liveQuotaCache
+	keyMu        sync.RWMutex
+	keyLoaded    bool
+	keyByID      map[string]string
+	dupEmails    map[string]bool
 	reconcileMu  sync.RWMutex
 	reconciles   map[string]usage.LiveReconcileRecord
 	smartMu      sync.Mutex
@@ -259,8 +263,11 @@ func (e *Engine) PricingRates() []spi.PricingRate {
 		{Model: "gpt-6.2-astra", Input: 8, Cache: 0.40, Output: 40, CacheWrite: 10, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
 		{Model: "gpt-6.2-sol", Input: 2, Cache: 0.10, Output: 10, CacheWrite: 2.50, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
 		{Model: "gpt-6.1-terra", Input: 1, Cache: 0.05, Output: 5, CacheWrite: 1.25, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-6.1-sol", Input: 2, Cache: 0.10, Output: 10, CacheWrite: 2.50, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-19"},
+		{Model: "gpt-6-sol", Input: 2, Cache: 0.20, Output: 10, CacheWrite: 2.50, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-19"},
 		{Model: "gpt-6-luna", Input: 0.10, Cache: 0.01, Output: 0.50, CacheWrite: 0.125, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
 		{Model: "gpt-6-astra", Input: 10, Cache: 1, Output: 50, CacheWrite: 12.50, CacheWriteTTL: "30m", Source: "openai", VerifiedAt: "2026-12-12"},
+		{Model: "gpt-5.6-luna", Input: 0.20, Cache: 0.02, Output: 1.20, Source: "openai", VerifiedAt: "2026-12-19"},
 		{Model: "gpt-5.3-codex", Input: 2.00, Cache: 0.20, Output: 12.00, Source: "openai", VerifiedAt: "2026-12-01"},
 		{Model: "gpt-5.2-codex", Input: 1.75, Cache: 0.175, Output: 14.00, Source: "openai", VerifiedAt: "2026-12-01"},
 		{Model: "gpt-5.1-codex", Input: 1.50, Cache: 0.15, Output: 10.00, Source: "openai", VerifiedAt: "2026-12-01"},
@@ -269,12 +276,8 @@ func (e *Engine) PricingRates() []spi.PricingRate {
 	}
 }
 
-func (e *Engine) UsageAccountKey(acc spi.StoredAccount) string {
-	pl := proto.DecodePayload(acc)
-	return strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(pl.AccountID, acc.ID))))
-}
-
 func (e *Engine) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (spi.UsageScanResult, error) {
+	e.refreshAccountKeyCache(ctx)
 	roots := []string{e.deps.CodexHomeDir()}
 	if cfg := e.deps.LoadSettings(ctx); cfg.SyncWSL && cfg.WSLConfigDir != "" {
 		roots = append(roots, cfg.WSLConfigDir)
@@ -291,7 +294,7 @@ func (e *Engine) ScanOrFetchEvents(ctx context.Context, req spi.UsageScanReq) (s
 		lookupTimeline = e.deps.Svc.Events.LookupUsageTimelineBatch(proto.PlatformID)
 	}
 	if e.deps.MergeProxyUsage != nil {
-		events = e.deps.MergeProxyUsage(events, manualMap)
+		events = e.deps.MergeProxyUsage(events, manualMap, e.ResolveRevProxyAccountKey)
 	}
 	e.enrichScannedEvents(events, req.PricingMode, manualMap, lookupTimeline, singleFallback)
 	return spi.UsageScanResult{Events: events, FoundLocal: len(events) > 0, SyncStatus: "ok"}, nil
@@ -319,7 +322,7 @@ func (e *Engine) enrichScannedEvents(
 		ev := &events[i]
 		if ev.CostUsd == nil && isLongContext(*ev) {
 			if matcher == nil {
-				matcher = usage.NewRateMatcher(e.PricingRates())
+				matcher = usage.NewRateMatcher(usage.MergePricingRates(e.PricingRates(), usage.DefaultStandardLLMRates()))
 			}
 			applyLongContextCost(ev, matcher, pricingMode)
 		}
@@ -373,7 +376,8 @@ func resolveEventAccountEmail(
 	return singleFallback
 }
 
-func (e *Engine) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
+func (e *Engine) BuildAccountUsageSummary(ctx context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
+	e.refreshAccountKeyCache(ctx)
 	key := e.UsageAccountKey(acc)
 	pl := proto.DecodePayload(acc)
 	q := proto.DecodeQuota(acc)

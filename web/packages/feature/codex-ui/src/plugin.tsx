@@ -18,6 +18,7 @@ import {
 import {
   codexPlanLabel,
   codexPriorBudgetFallback,
+  getCodexWindowLabels,
   getEffectiveCodexQuota,
   isCodexDisabled,
 } from "./codexHelpers";
@@ -78,10 +79,11 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
     const isApiKey = p.authMode === "apikey";
     const disabled = isCodexDisabled(acc);
     const eff = getEffectiveCodexQuota(acc.quota, ctx.nowMs);
+    const winLabels = getCodexWindowLabels(acc.quota, ctx.nowMs);
     const chips: CompactQuotaChip[] = [];
     if (eff?.hourly) {
       chips.push({
-        label: "5h",
+        label: winLabels.hourlyShort,
         pct: eff.hourly.percentage,
         hint: eff.hourly.resetLabel,
         tooltip: formatLiveQuotaTooltip(eff.hourly.live),
@@ -89,7 +91,7 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
     }
     if (eff?.weekly) {
       chips.push({
-        label: "7d",
+        label: winLabels.weeklyShort,
         pct: eff.weekly.percentage,
         hint: eff.weekly.resetLabel,
         tooltip: formatLiveQuotaTooltip(eff.weekly.live),
@@ -129,16 +131,22 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
     const isApiKey = p.authMode === "apikey";
     const disabled = isCodexDisabled(acc);
     const eff = getEffectiveCodexQuota(q, ctx.nowMs);
+    const winLabels = getCodexWindowLabels(q, ctx.nowMs);
+    const summaryParts: string[] = [];
+    if (eff?.hourly) summaryParts.push(`${winLabels.hourlyShort} ${eff.hourly.percentage}%`);
+    if (eff?.weekly) summaryParts.push(`${winLabels.weeklyShort} ${eff.weekly.percentage}%`);
     const summary = isApiKey
       ? `API Key ${p.apiKeyMasked || ""}`
-      : eff
-        ? `5h ${eff.hourly?.percentage ?? q?.hourlyPercentage ?? 0}% · 7d ${eff.weekly?.percentage ?? q?.weeklyPercentage ?? 0}%`
+      : summaryParts.length > 0
+        ? summaryParts.join(" · ")
         : "待刷新";
+    const hTip = eff?.hourly?.live ? formatLiveQuotaTooltip(eff.hourly.live) : "";
+    const wTip = eff?.weekly?.live ? formatLiveQuotaTooltip(eff.weekly.live) : "";
     const codexTips = [
-      eff?.hourly?.live ? `5h: ${formatLiveQuotaTooltip(eff.hourly.live) ?? ""}` : "",
-      eff?.weekly?.live ? `7d: ${formatLiveQuotaTooltip(eff.weekly.live) ?? ""}` : "",
+      hTip ? `${winLabels.hourlyShort}: ${hTip}` : "",
+      wTip ? `${winLabels.weeklyShort}: ${wTip}` : "",
     ]
-      .filter((s) => s.length > 4)
+      .filter(Boolean)
       .join("\n");
     const rawIdentity = acc.identity || acc.displayName || acc.id;
     const authAlert =

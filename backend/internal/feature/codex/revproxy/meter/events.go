@@ -13,7 +13,7 @@ import (
 
 // 同一轮可能同时出现在本机 rollout 和网关。按模型、输入/输出与完成时间一对一配对，
 // 保留会话、项目、时延与人工归属，只有缺失的轮次才补成独立事件。
-func (l *Log) MergeEvents(events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
+func (l *Log) MergeEvents(events []spi.UsageEvent, manual map[string]string, resolveKey func(accountID, accountLabel string) string) []spi.UsageEvent {
 	db, err := l.open()
 	if err != nil {
 		return events
@@ -35,9 +35,17 @@ func (l *Log) MergeEvents(events []spi.UsageEvent, manual map[string]string) []s
 	if rs.Err() != nil {
 		return events
 	}
-	return mergeRows(rows, events, manual)
+	return mergeRows(rows, events, manual, resolveKey)
 }
-func mergeRows(rows []RequestLogRecord, events []spi.UsageEvent, manual map[string]string) []spi.UsageEvent {
+
+func resolveRowAccountKey(r RequestLogRecord, resolveKey func(accountID, accountLabel string) string) string {
+	if resolveKey != nil {
+		return strings.ToLower(strings.TrimSpace(resolveKey(r.AccountID, r.AccountLabel)))
+	}
+	return strings.ToLower(strings.TrimSpace(r.AccountLabel))
+}
+
+func mergeRows(rows []RequestLogRecord, events []spi.UsageEvent, manual map[string]string, resolveKey func(accountID, accountLabel string) string) []spi.UsageEvent {
 	if len(rows) == 0 {
 		return events
 	}
@@ -46,11 +54,17 @@ func mergeRows(rows []RequestLogRecord, events []spi.UsageEvent, manual map[stri
 		input, output int64
 	}
 	candidates := make(map[tokenKey][]int)
+	rowKeys := make([]string, len(rows))
 	var oldest int64
 	for i, r := range rows {
 		if r.AccountID == "" || r.AccountLabel == "" || r.InputTokens+r.OutputTokens == 0 || r.Outcome != "ok" {
 			continue
 		}
+		key := resolveRowAccountKey(r, resolveKey)
+		if key == "" {
+			continue
+		}
+		rowKeys[i] = key
 		k := tokenKey{usage.NormalizeModelID(r.Model), r.InputTokens, r.OutputTokens}
 		candidates[k] = append(candidates[k], i)
 		if oldest == 0 || r.TimestampMs < oldest {
@@ -81,15 +95,16 @@ func mergeRows(rows []RequestLogRecord, events []spi.UsageEvent, manual map[stri
 			continue
 		}
 		matched[best] = true
-		if manual[e.ConversationID] == "" && e.AccountEmail == "" {
-			e.AccountEmail = strings.ToLower(rows[best].AccountLabel)
+		bare := strings.ToLower(strings.TrimSpace(rows[best].AccountLabel))
+		if manual[e.ConversationID] == "" && (e.AccountEmail == "" || (rowKeys[best] != bare && strings.EqualFold(e.AccountEmail, bare))) {
+			e.AccountEmail = rowKeys[best]
 		}
 	}
 	from := len(events)
 	for _, indexes := range candidates {
 		for _, i := range indexes {
 			if !matched[i] {
-				events = append(events, rows[i].usageEvent())
+				events = append(events, rows[i].usageEvent(rowKeys[i]))
 			}
 		}
 	}
@@ -101,11 +116,11 @@ func mergeRows(rows []RequestLogRecord, events []spi.UsageEvent, manual map[stri
 	return events
 }
 
-func (r RequestLogRecord) usageEvent() spi.UsageEvent {
+func (r RequestLogRecord) usageEvent(accountKey string) spi.UsageEvent {
 	id := "codex:proxy:" + r.ID
 	duration := float64(r.LatencyMs)
 	ev := spi.UsageEvent{ID: id, ConversationID: id, TimestampMs: r.TimestampMs, Model: r.Model,
-		AccountEmail: strings.ToLower(r.AccountLabel), Kind: "revproxy", Status: "success",
+		AccountEmail: accountKey, Kind: "revproxy", Status: "success",
 		InputTokens: max(0, r.InputTokens-r.CachedTokens), CacheReadTokens: r.CachedTokens,
 		OutputTokens: r.OutputTokens, DurationMs: &duration}
 	if r.InputTokens > 0 {

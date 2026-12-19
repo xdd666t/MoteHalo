@@ -1,0 +1,19 @@
+name: ✨ 功能建议 / Feature Request
+description: 提出新功能构想或现有交互体验优化建议
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点 / Problem or Use Case
+      placeholder: 描述你在什么使用场景下遇到了不便...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案 / Proposed Solution
+      placeholder: 你希望 MoteHalo 如何处理或展示...
+    validations:
+      required: true

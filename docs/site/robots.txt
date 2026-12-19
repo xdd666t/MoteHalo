@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://xdd666t.github.io/MoteHalo/sitemap.xml

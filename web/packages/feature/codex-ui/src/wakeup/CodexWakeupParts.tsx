@@ -2,7 +2,7 @@ import React from "react";
 import { AlertCircle, CheckCircle2, RefreshCw, Search } from "lucide-react";
 import { MoteHaloBadge, MoteHaloInput } from "@motehalo/core-design-system";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
-import { codexPlanLabel, getEffectiveCodexQuota } from "../codexHelpers";
+import { codexPlanLabel, getCodexWindowLabels, getEffectiveCodexQuota } from "../codexHelpers";
 import type { CodexModelOption, CodexPayload, CodexQuota, CodexWakeupRecord } from "../types";
 
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
@@ -236,6 +236,7 @@ export const CodexWakeupAccountSection: React.FC<{
           const plan = codexPlanLabel(acc);
           const hPct = resolveHourlyPct(acc, nowMs);
           const wPct = resolveWeeklyPct(acc, nowMs);
+          const winLabels = getCodexWindowLabels(acc.quota, nowMs);
           const rec = recordByAccountId.get(acc.id);
 
           return (
@@ -265,8 +266,15 @@ export const CodexWakeupAccountSection: React.FC<{
 
                 <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
                   <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
-                  <MoteHaloBadge tone={hPct >= 0 ? quotaTone(hPct) : "neutral"}>5h {hPct >= 0 ? `${hPct}%` : "--"}</MoteHaloBadge>
-                  <MoteHaloBadge tone={wPct >= 0 ? quotaTone(wPct) : "neutral"}>7d {wPct >= 0 ? `${wPct}%` : "--"}</MoteHaloBadge>
+                  {hPct >= 0 && (
+                    <MoteHaloBadge tone={quotaTone(hPct)}>{winLabels.hourlyShort} {hPct}%</MoteHaloBadge>
+                  )}
+                  {wPct >= 0 && (
+                    <MoteHaloBadge tone={quotaTone(wPct)}>{winLabels.weeklyShort} {wPct}%</MoteHaloBadge>
+                  )}
+                  {hPct < 0 && wPct < 0 && (
+                    <MoteHaloBadge tone="neutral">待刷新</MoteHaloBadge>
+                  )}
                 </div>
               </div>
 

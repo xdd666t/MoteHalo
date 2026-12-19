@@ -1,6 +1,6 @@
 <div align="center">
 
-<p><strong>简体中文</strong> · <a href="./README_EN.md">English</a> · <a href="./SECURITY.md">安全架构与审计</a></p>
+<p><strong>简体中文</strong> · <a href="./README_EN.md">English</a> · <a href="https://xdd666t.github.io/MoteHalo/">项目主页</a> · <a href="./SECURITY.md">安全架构与审计</a> · <a href="https://github.com/xdd666t/MoteHalo/discussions">社区讨论</a></p>
 
 <img src="./docs/assets/readme/01-hero-cockpit.png" alt="MoteHalo — 把主流 AI 编程平台额度原生融合进系统状态栏" width="100%" />
 
@@ -246,11 +246,18 @@ flowchart LR
 
 | 平台 | 发行格式 | 备注 |
 | :--- | :--- | :--- |
-| **Windows 10 / 11** | `MoteHalo-Setup-*.exe` / `portable.zip` | 默认用户态安装至 `%LOCALAPPDATA%\Programs\MoteHalo`，免 UAC 支持原地热更 |
-| **macOS (Apple Silicon / Intel)** | `MoteHalo-*-darwin-*.dmg` / Homebrew Cask (`motehalo.rb`) | 原生菜单栏常驻与 macOS Keychain 集成 |
+| **Windows 10 / 11** | `MoteHalo-Setup-*.exe` / `portable.zip` / Scoop | 默认用户态安装至 `%LOCALAPPDATA%\Programs\MoteHalo`，免 UAC 支持原地热更 |
+| **macOS (Apple Silicon / Intel)** | `MoteHalo-*-darwin-*.dmg` / Homebrew Tap | 原生菜单栏常驻与 macOS Keychain 集成 |
 | **Linux (amd64 / arm64)** | `.AppImage` / `.deb` / `.rpm` / `.tar.gz` | 支持 Secret Service 密钥环与系统托盘浮窗 |
 
 ```powershell
+# Windows 一键安装（Scoop）
+scoop bucket add motehalo https://github.com/xdd666t/scoop-bucket
+scoop install motehalo
+
+# macOS 一键安装（Homebrew Tap）
+brew install --cask xdd666t/tap/motehalo
+
 # 安装前一键验明 GitHub Actions 公开源码构建来源（SLSA Build Provenance）
 gh attestation verify MoteHalo-Setup-<version>.exe --repo xdd666t/MoteHalo
 ```
@@ -275,7 +282,9 @@ go -C backend run ./cmd/motehalo-cli windows build-exe    # 零 CGO 打包桌面
 ---
 
 <div align="center">
+  <a href="https://xdd666t.github.io/MoteHalo/">项目主页</a> ·
   <a href="./SECURITY.md">安全文档</a> ·
+  <a href="./CONTRIBUTING.md">参与贡献</a> ·
   <a href="./CHANGELOG.md">更新日志</a> ·
   <a href="./AGENTS.md">架构与协作规范</a> ·
   <a href="./LICENSE">MIT License</a> © 2026 xdd666t

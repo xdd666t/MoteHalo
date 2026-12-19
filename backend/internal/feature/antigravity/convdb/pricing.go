@@ -31,6 +31,7 @@ const (
 var (
 	reAGOrchClaude      = regexp.MustCompile(`(?i)claude[\s-]*(opus|sonnet|haiku)[\s-]*(\d+)[.-](\d+)`)
 	reAGOrchGeminiFlash = regexp.MustCompile(`(?i)gemini[\s-]*(\d+(?:\.\d+)?)[\s-]*flash`)
+	reAGGeminiElement   = regexp.MustCompile(`^gemini-(?:4-)?(helium|hydrogen|neon|argon|carbon)(?:-|$)`)
 	reAGOfficialModelID = regexp.MustCompile(`(?i)id="(gemini-[^"]+)"`)
 	reAGPriceDollar     = regexp.MustCompile(`\$([\d.]+)`)
 	reAGFutureStart     = regexp.MustCompile(`(?i)starting ([A-Z][a-z]+ \d{1,2}, \d{4})`)
@@ -67,6 +68,11 @@ func DefaultPricingRates() []spi.PricingRate {
 			Model: "gemini-3.8-flash", Input: 0.75, Cache: 0.075, Output: 3.75,
 			Until: "2027-01-01", NextInput: 1.5, NextCache: 0.15, NextOutput: 7.5,
 			Source: agOfficialPricingURL, VerifiedAt: agPricingVerifiedAt,
+		},
+		{
+			Model: "gemini-3.6-flash", Input: 0.75, Cache: 0.075, Output: 3.75,
+			Until: "2027-01-01", NextInput: 1.5, NextCache: 0.15, NextOutput: 7.5,
+			Source: agOfficialPricingURL, VerifiedAt: "2026-12-06",
 		},
 		{
 			Model: "gemini-3.1-pro", Input: 2.0, Cache: 0.2, Output: 12.0,
@@ -119,11 +125,94 @@ func DefaultPricingRates() []spi.PricingRate {
 	}
 }
 
+func canonicalAGPricingModelID(raw string) string {
+	norm := usage.NormalizeModelID(raw)
+	if norm == "" {
+		return ""
+	}
+	if m := reAGGeminiElement.FindStringSubmatch(norm); len(m) == 2 {
+		if m[1] == "helium" {
+			return "gemini-helium"
+		}
+		return "gemini-4-" + m[1]
+	}
+	if norm == "gemini-flash" || strings.HasPrefix(norm, "gemini-flash-worker") {
+		return "gemini-4-hydrogen"
+	}
+	return ""
+}
+
+func pricingDateKey(raw string) string {
+	s := strings.TrimSpace(raw)
+	if len(s) >= 10 {
+		return s[:10]
+	}
+	return s
+}
+
+func fillMissingCacheWriteFields(dst *spi.PricingRate, src spi.PricingRate) {
+	if dst.CacheWrite == 0 && src.CacheWrite > 0 {
+		dst.CacheWrite = src.CacheWrite
+	}
+	if dst.CacheWriteTTL == "" && src.CacheWriteTTL != "" {
+		dst.CacheWriteTTL = src.CacheWriteTTL
+	}
+	if dst.NextCacheWrite == 0 && src.NextCacheWrite > 0 {
+		dst.NextCacheWrite = src.NextCacheWrite
+	}
+}
+
+func mergeAGPricingRates(primary, defaults []spi.PricingRate) []spi.PricingRate {
+	defByKey := make(map[string]spi.PricingRate, len(defaults))
+	for _, r := range defaults {
+		if k := strings.ToLower(strings.TrimSpace(r.Model)); k != "" {
+			defByKey[k] = r
+		}
+	}
+	out := make([]spi.PricingRate, 0, len(primary)+len(defaults))
+	idxByKey := make(map[string]int, len(primary)+len(defaults))
+	for _, r := range primary {
+		if canon := canonicalAGPricingModelID(r.Model); canon != "" {
+			r.Model = canon
+		}
+		k := strings.ToLower(strings.TrimSpace(r.Model))
+		if k == "" {
+			continue
+		}
+		if def, hasDef := defByKey[k]; hasDef {
+			if pricingDateKey(def.VerifiedAt) > pricingDateKey(r.VerifiedAt) {
+				r = def
+			} else {
+				fillMissingCacheWriteFields(&r, def)
+			}
+		}
+		if prevIdx, dup := idxByKey[k]; dup {
+			if pricingDateKey(r.VerifiedAt) >= pricingDateKey(out[prevIdx].VerifiedAt) {
+				out[prevIdx] = r
+			}
+			continue
+		}
+		idxByKey[k] = len(out)
+		out = append(out, r)
+	}
+	for _, r := range defaults {
+		k := strings.ToLower(strings.TrimSpace(r.Model))
+		if k == "" {
+			continue
+		}
+		if _, dup := idxByKey[k]; !dup {
+			idxByKey[k] = len(out)
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 func ResolvePricingKey(ev spi.UsageEvent) string {
 	raw := strings.TrimSpace(ev.Model)
 	lower := strings.ToLower(raw)
 	if !strings.Contains(lower, "orchestrator") {
-		return ""
+		return canonicalAGPricingModelID(raw)
 	}
 	if ev.Role == "execution" && strings.HasPrefix(lower, "orchestrator") {
 		return "gemini-4-hydrogen"
@@ -185,7 +274,7 @@ func NewPricingStore(dir string) *PricingStore {
 	}
 	var rec pricingDiskRecord
 	if json.Unmarshal(raw, &rec) == nil && len(rec.Rates) > 0 {
-		s.rates = usage.MergePricingRates(rec.Rates, DefaultPricingRates())
+		s.rates = mergeAGPricingRates(rec.Rates, DefaultPricingRates())
 		s.checkedAt = spi.NonEmptyOr(rec.CheckedAt, s.checkedAt)
 		s.source = spi.NonEmptyOr(rec.Source, s.source)
 		s.status = spi.NonEmptyOr(rec.Status, s.status)
@@ -244,7 +333,7 @@ func (s *PricingStore) Refresh(ctx context.Context, client *http.Client) ([]spi.
 	if len(parsed) == 0 {
 		return s.Rates(), nil
 	}
-	merged := usage.MergePricingRates(parsed, DefaultPricingRates())
+	merged := mergeAGPricingRates(parsed, DefaultPricingRates())
 	checkedAt := time.Now().UTC().Format(time.RFC3339)
 	s.mu.Lock()
 	s.rates, s.checkedAt, s.source, s.status = merged, checkedAt, agOfficialPricingURL, "live"
@@ -279,6 +368,9 @@ func parseOfficialPricingSection(sec, verifiedDate string) (spi.PricingRate, boo
 		return spi.PricingRate{}, false
 	}
 	id := strings.ToLower(strings.TrimSpace(mID[1]))
+	if canon := canonicalAGPricingModelID(id); canon != "" {
+		id = canon
+	}
 	for _, skip := range []string{"image", "live", "tts", "embedding", "robotics"} {
 		if strings.Contains(id, skip) {
 			return spi.PricingRate{}, false

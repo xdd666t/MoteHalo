@@ -23,6 +23,7 @@ import {
   type CodexDegradeBatch,
   type CodexDegradeItem,
 } from "../../types";
+import { formatCodexWindowShortLabel } from "../../codexHelpers";
 import { resolveDegradeBenchmarkForBatch } from "../engine/benchmarks";
 import { CodexDegradeDetailModal } from "../CodexDegradeDetailModal";
 import {
@@ -250,7 +251,7 @@ const DegradeItemCard: React.FC<{
           </span>
         ) : null}
         {item.quota?.consumedPercent != null && (
-          <span>5h -{item.quota.consumedPercent.toFixed(1)}%</span>
+          <span>{formatCodexWindowShortLabel(item.quota.windowMinutes || 300)} -{item.quota.consumedPercent.toFixed(1)}%</span>
         )}
       </div>
 

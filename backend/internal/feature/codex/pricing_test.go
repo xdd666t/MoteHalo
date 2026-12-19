@@ -89,3 +89,24 @@ func TestCodexWeeklyEstimate(t *testing.T) {
 		t.Errorf("weekly estimate did not follow increased local usage: %v", s.PredictedWeeklyUsd)
 	}
 }
+
+func TestCodexMissingCatalogModelsPriced(t *testing.T) {
+	p := New()
+	rates := p.PricingRates()
+	now := time.Now().UnixMilli()
+	const tok = 1_000_000
+	for _, tc := range []struct {
+		model string
+		want  float64
+	}{
+		{model: "gpt-6.1-sol", want: 2.0 + 0.10 + 10.0},
+		{model: "gpt-6-sol", want: 2.0 + 0.20 + 10.0},
+		{model: "gpt-5.6-luna", want: 0.20 + 0.02 + 1.20},
+	} {
+		ev := spi.UsageEvent{Model: tc.model, TimestampMs: now, InputTokens: tok, CacheReadTokens: tok, OutputTokens: tok}
+		got, ok := usage.EstimateEventCost(ev, rates, "standard")
+		if !ok || math.Abs(got-tc.want) > 1e-9 {
+			t.Fatalf("model=%q got=(%v, %v), want (%v, true)", tc.model, got, ok, tc.want)
+		}
+	}
+}

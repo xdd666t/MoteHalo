@@ -22,6 +22,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/runtime"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/process"
@@ -813,4 +814,63 @@ func TestCodexReadOnlySubscriptionLookupNoRTRotationAndLocalSync(t *testing.T) {
 		t.Fatalf("expected local sync to update SubscriptionActiveUntil to %q, got %q", renewedSub, got)
 	}
 	_ = newJWT
+}
+
+func TestCodexWindowLabelsForFreeMonthlyAndStandardPlans(t *testing.T) {
+	nowMs := time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC).UnixMilli()
+	plug := New()
+
+	freeMonthly := spi.StoredAccount{
+		ID: "free_30d", Platform: PlatformID, Identity: "free@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", PlanType: "free"}),
+		Quota: hostenv.MustMarshalJSON(Quota{
+			HourlyPresent: true, HourlyPercentage: 100, HourlyWindowMinutes: 43200,
+			HourlyResetAt: nowMs + 30*24*3600*1000 - 3600*1000, UpdatedAt: nowMs,
+		}),
+	}
+	projFree := plug.ProjectAccount(freeMonthly, nowMs)
+	if projFree.PrimaryMetric != "30d 100%" || projFree.RecommendReason != "30d 100%" {
+		t.Fatalf("expected 30d label for free monthly window, got primary=%q reason=%q", projFree.PrimaryMetric, projFree.RecommendReason)
+	}
+	if len(projFree.QuotaChips) != 1 || projFree.QuotaChips[0].Label != "30d" || projFree.QuotaChips[0].Key != "30d" {
+		t.Fatalf("expected single 30d chip, got %+v", projFree.QuotaChips)
+	}
+	tbFree := plug.FormatTaskbarQuota(contract.TaskbarAIPlatformQuota{Platform: PlatformID}, freeMonthly, projFree, nowMs)
+	if tbFree.PrimaryLabel != "30d" || tbFree.PrimaryText != "100%" || tbFree.SecondaryLabel != "RST" {
+		t.Fatalf("expected taskbar 30d 100%% + RST for free monthly window, got %+v", tbFree)
+	}
+
+	// 旧快照缺失 HourlyWindowMinutes 时，按重置跨度推断 29d23h -> 30d，避免误标 5h
+	legacyFree := spi.StoredAccount{
+		ID: "free_legacy", Platform: PlatformID, Identity: "legacy@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", PlanType: "free"}),
+		Quota: hostenv.MustMarshalJSON(Quota{
+			HourlyPresent: true, HourlyPercentage: 92, HourlyWindowMinutes: 0,
+			HourlyResetAt: nowMs + 29*24*3600*1000 + 23*3600*1000, UpdatedAt: nowMs,
+		}),
+	}
+	if got := plug.ProjectAccount(legacyFree, nowMs).PrimaryMetric; got != "30d 92%" {
+		t.Fatalf("expected inferred 30d metric for legacy snapshot, got %q", got)
+	}
+
+	// 标准 Team/Plus 账号仍保持 5h / 7d 标签
+	paidAcc := spi.StoredAccount{
+		ID: "team_std", Platform: PlatformID, Identity: "team@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", PlanType: "team"}),
+		Quota: hostenv.MustMarshalJSON(Quota{
+			HourlyPresent: true, HourlyPercentage: 66, HourlyWindowMinutes: 300,
+			WeeklyPresent: true, WeeklyPercentage: 76, WeeklyWindowMinutes: 10080,
+			UpdatedAt: nowMs,
+		}),
+	}
+	projPaid := plug.ProjectAccount(paidAcc, nowMs)
+	if projPaid.RecommendReason != "5h 66% · 7d 76%" {
+		t.Fatalf("expected 5h/7d for standard team account, got %q", projPaid.RecommendReason)
+	}
+	if got := proto.FormatWindowShortLabel(10080); got != "7d" {
+		t.Fatalf("expected 7d, got %q", got)
+	}
+	if got := proto.FormatWindowShortLabel(1440); got != "1d" {
+		t.Fatalf("expected 1d, got %q", got)
+	}
 }

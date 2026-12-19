@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoteHalo — AI 编程额度状态栏原生融合与即时切号工具 | AI Coding Quota Monitor</title>
+  <meta name="description" content="MoteHalo 把 Codex、Antigravity、Cursor、GitHub Copilot、Windsurf、Kiro、Zed 等 15+ 主流 AI 编程平台额度原生融合进 Windows 任务栏、macOS 菜单栏与 Linux 托盘：抬眼看额、秒切满血号、本地只读算额、零 CGO 纯 Go 轻量常驻、OS 密钥环本地加密金库与零凭据 MCP。" />
+  <meta name="keywords" content="MoteHalo, AI coding quota monitor, Codex, Antigravity, Cursor, GitHub Copilot, Windsurf, Kiro, Zed, taskbar widget, menu bar app, account switcher, MCP, Go zero-CGO" />
+  <link rel="canonical" href="https://xdd666t.github.io/MoteHalo/" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MoteHalo" />
+  <meta property="og:title" content="MoteHalo — Native Taskbar & Menu Bar AI Coding Quota Monitor" />
+  <meta property="og:description" content="Track 15+ AI coding quotas in your OS taskbar/menu bar, switch full-quota accounts in one click, read-only local metering, isolated multi-instance & zero-credential MCP." />
+  <meta property="og:url" content="https://xdd666t.github.io/MoteHalo/" />
+  <meta property="og:image" content="https://xdd666t.github.io/MoteHalo/og-image.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MoteHalo — Native AI Coding Quota Monitor & Switcher" />
+  <meta name="twitter:description" content="Native taskbar & menu bar AI quota monitor, 1-click switcher, local read-only tracker & zero-credential MCP for Windows, macOS & Linux." />
+  <meta name="twitter:image" content="https://xdd666t.github.io/MoteHalo/og-image.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "MoteHalo",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows 10, Windows 11, macOS, Linux",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://xdd666t.github.io/MoteHalo/",
+    "downloadUrl": "https://github.com/xdd666t/MoteHalo/releases/latest",
+    "codeRepository": "https://github.com/xdd666t/MoteHalo",
+    "description": "Native taskbar and menu bar AI coding quota monitor, instant account switcher, local read-only tracker, isolated multi-instance workspace, and zero-credential stdio MCP server.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.08);
+      --accent-hover: #1d4ed8;
+      --cyan: #0ea5e9;
+      --green: #10b981;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -12px rgba(15, 23, 42, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --subtle: #1e293b;
+        --border: #1f2937;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #3b82f6;
+        --accent-soft: rgba(59, 130, 246, 0.14);
+        --accent-hover: #60a5fa;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 16px 40px -12px rgba(0, 0, 0, 0.55);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+    .brand img { width: 30px; height: 30px; border-radius: 7px; }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .lang-btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    }
+    .hero { padding: 72px 0 48px; text-align: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 13px; font-weight: 600; margin-bottom: 20px;
+    }
+    .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    h1 {
+      margin: 0 auto 18px; max-width: 820px;
+      font-size: clamp(32px, 5vw, 52px); line-height: 1.15; letter-spacing: -0.03em;
+    }
+    .lead {
+      margin: 0 auto 32px; max-width: 720px; font-size: 17px; color: var(--muted);
+    }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 24px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px; border-radius: 10px; font-size: 15px; font-weight: 600;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .quick-install {
+      max-width: 760px; margin: 0 auto 44px; text-align: left;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 20px; box-shadow: var(--shadow);
+    }
+    .cmd-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .cmd-tab {
+      border: 1px solid var(--border); background: var(--subtle); color: var(--muted);
+      padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .cmd-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .cmd-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--subtle); border-radius: 10px; padding: 11px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px;
+      overflow-x: auto;
+    }
+    .copy-btn {
+      flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 5px 10px; border-radius: 7px; font-size: 12px; cursor: pointer;
+    }
+    .hero-preview {
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      box-shadow: var(--shadow); background: var(--surface);
+    }
+    .hero-preview img { width: 100%; display: block; }
+    section { padding: 48px 0; }
+    h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 12px; }
+    .section-sub { color: var(--muted); margin: 0 0 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 22px; box-shadow: var(--shadow);
+    }
+    .card h3 { margin: 0 0 8px; font-size: 17px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .pill-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .pill {
+      padding: 8px 14px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--border); font-size: 13px; font-weight: 600;
+    }
+    footer {
+      border-top: 1px solid var(--border); padding: 32px 0 48px;
+      font-size: 14px; color: var(--muted); text-align: center;
+    }
+    footer a { text-decoration: underline; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="./">
+        <img src="./icon.png" alt="MoteHalo Logo" />
+        <span>MoteHalo</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features" data-i18n="navFeatures">核心特性</a>
+        <a href="#platforms" data-i18n="navPlatforms">支持平台</a>
+        <a href="#security" data-i18n="navSecurity">安全防线</a>
+        <a href="https://github.com/xdd666t/MoteHalo/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/xdd666t/MoteHalo" target="_blank" rel="noopener">GitHub</a>
+        <button class="lang-btn" id="langToggle" type="button">EN</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="badge">
+        <span class="dot"></span>
+        <span id="releaseBadge">Pure Go Zero-CGO · Windows / macOS / Linux</span>
+      </div>
+      <h1 data-i18n="heroTitle">把主流 AI 编程平台额度原生融合进系统状态栏</h1>
+      <p class="lead" data-i18n="heroLead">
+        抬眼看额、即时切换满血备号、默认直连本地只读实时算账、多开目录与粘性指纹隔离、OS 密钥环加密金库与零凭据本机 stdio MCP。
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="primaryDownload" href="https://github.com/xdd666t/MoteHalo/releases/latest" target="_blank" rel="noopener" data-i18n="ctaDownload">
+          下载最新版本
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/xdd666t/MoteHalo" target="_blank" rel="noopener" data-i18n="ctaGitHub">
+          访问 GitHub 仓库
+        </a>
+      </div>
+
+      <div class="quick-install">
+        <div class="cmd-tabs" role="tablist">
+          <button class="cmd-tab active" data-cmd="scoop" type="button">Windows (Scoop)</button>
+          <button class="cmd-tab" data-cmd="brew" type="button">macOS (Homebrew)</button>
+          <button class="cmd-tab" data-cmd="verify" type="button">SLSA Verify</button>
+        </div>
+        <div class="cmd-box">
+          <code id="cmdText">scoop bucket add motehalo https://github.com/xdd666t/scoop-bucket && scoop install motehalo</code>
+          <button class="copy-btn" id="copyBtn" type="button" data-i18n="copy">复制</button>
+        </div>
+      </div>
+
+      <div class="hero-preview">
+        <img src="./og-image.png" alt="MoteHalo — Native Taskbar & Menu Bar AI Coding Quota Monitor" />
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 data-i18n="featHeading">为什么选择 MoteHalo</h2>
+      <p class="section-sub" data-i18n="featSub">极简驻留、默认直连不劫持流量、全链路开源可审计。</p>
+      <div class="grid">
+        <div class="card">
+          <h3 data-i18n="f1Title">状态栏原生融合与秒切</h3>
+          <p data-i18n="f1Desc">Windows 10/11 无闪烁 Win32 任务栏胶囊、macOS 菜单栏仪表与 Linux 托盘浮窗，不切出编辑器即可监控网速、CPU/内存与 AI 5h/7d 额度并秒切满血号。</p>
+        </div>
+        <div class="card">
+          <h3 data-i18n="f2Title">本地只读算额与防风控</h3>
+          <p data-i18n="f2Desc">常规场景默认直连官方、零透明流量劫持、默认关闭后台高频轮询；通过只读本机日志实时外推消费，并支持跨端断层隔离与缓存省钱分析。</p>
+        </div>
+        <div class="card">
+          <h3 data-i18n="f3Title">隔离多开与本机零凭据 MCP</h3>
+          <p data-i18n="f3Desc">独立 UserDataDir 多开、目录内粘性设备指纹与纯 Go 回环代理桥；内置 motehalo-cli 与 stdio MCP 服务，AI Agent 可安全查额切号且永不暴露 Token。</p>
+        </div>
+        <div class="card">
+          <h3 data-i18n="f4Title">纯 Go 零 CGO 轻量常驻</h3>
+          <p data-i18n="f4Desc">关闭主窗口后自动卸载前台渲染层，仅留轻量 Go 守护与状态栏静默驻留，内置羊毛雷达协议签到与零管理员系统工具箱。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="platforms">
+      <h2 data-i18n="platHeading">统一纳管 15+ 主流 AI 编程平台</h2>
+      <p class="section-sub" data-i18n="platSub">基于零平台硬编码 SPI 微内核构建，持续插件化扩展。</p>
+      <div class="pill-grid">
+        <span class="pill">Antigravity</span>
+        <span class="pill">Codex</span>
+        <span class="pill">Cursor</span>
+        <span class="pill">GitHub Copilot</span>
+        <span class="pill">Windsurf</span>
+        <span class="pill">Kiro</span>
+        <span class="pill">Zed</span>
+        <span class="pill">Grok CLI</span>
+        <span class="pill">WorkBuddy</span>
+        <span class="pill">Trae</span>
+        <span class="pill">Qoder</span>
+        <span class="pill">CodeBuddy</span>
+        <span class="pill">ZCode</span>
+        <span class="pill">MiniMax Code</span>
+        <span class="pill">T3 Code</span>
+      </div>
+    </section>
+
+    <section id="security">
+      <h2 data-i18n="secHeading">纵深本地安全与可审计供应链</h2>
+      <p class="section-sub" data-i18n="secSub">零遥测、零云端中转，每一道防线均可在公开源码与 CI 流水线逐行核验。</p>
+      <div class="grid">
+        <div class="card">
+          <h3 data-i18n="s1Title">OS 密钥环 + AES-256-GCM 金库</h3>
+          <p data-i18n="s1Desc">主密钥由 Windows DPAPI / macOS Keychain / Linux Secret Service 密封，凭据密文落盘 SQLite WAL，切号前自动生成加密快照支持一键原子回滚。</p>
+        </div>
+        <div class="card">
+          <h3 data-i18n="s2Title">端到端加密备份 + 离线逃生舱</h3>
+          <p data-i18n="s2Desc">WebDAV 同步与本地导出均采用 PBKDF2-SHA256 + AES-256-GCM 加密，并内置零 CDN 单文件 HTML 离线解密器，摆脱软件绑定。</p>
+        </div>
+        <div class="card">
+          <h3 data-i18n="s3Title">SLSA Build Provenance + Ed25519</h3>
+          <p data-i18n="s3Desc">所有三端发行包均由 GitHub Actions 公开源码编译并附带 SHA256SUMS 与 SLSA 溯源证明，应用内热更新强制校验 Ed25519 公钥签名。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>
+        <strong>MoteHalo</strong> · MIT License © 2026 xdd666t ·
+        <a href="https://github.com/xdd666t/MoteHalo" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="https://github.com/xdd666t/MoteHalo/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a> ·
+        <a href="https://github.com/xdd666t/MoteHalo/discussions" target="_blank" rel="noopener">Discussions</a>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    const CMDS = {
+      scoop: "scoop bucket add motehalo https://github.com/xdd666t/scoop-bucket && scoop install motehalo",
+      brew: "brew install --cask xdd666t/tap/motehalo",
+      verify: "gh attestation verify MoteHalo-Setup-<version>.exe --repo xdd666t/MoteHalo"
+    };
+    const I18N = {
+      zh: {
+        navFeatures: "核心特性", navPlatforms: "支持平台", navSecurity: "安全防线",
+        heroTitle: "把主流 AI 编程平台额度原生融合进系统状态栏",
+        heroLead: "抬眼看额、即时切换满血备号、默认直连本地只读实时算账、多开目录与粘性指纹隔离、OS 密钥环加密金库与零凭据本机 stdio MCP。",
+        ctaDownload: "下载最新版本", ctaGitHub: "访问 GitHub 仓库", copy: "复制", copied: "已复制",
+        featHeading: "为什么选择 MoteHalo", featSub: "极简驻留、默认直连不劫持流量、全链路开源可审计。",
+        f1Title: "状态栏原生融合与秒切", f1Desc: "Windows 10/11 无闪烁 Win32 任务栏胶囊、macOS 菜单栏仪表与 Linux 托盘浮窗，不切出编辑器即可监控网速、CPU/内存与 AI 5h/7d 额度并秒切满血号。",
+        f2Title: "本地只读算额与防风控", f2Desc: "常规场景默认直连官方、零透明流量劫持、默认关闭后台高频轮询；通过只读本机日志实时外推消费，并支持跨端断层隔离与缓存省钱分析。",
+        f3Title: "隔离多开与本机零凭据 MCP", f3Desc: "独立 UserDataDir 多开、目录内粘性设备指纹与纯 Go 回环代理桥；内置 motehalo-cli 与 stdio MCP 服务，AI Agent 可安全查额切号且永不暴露 Token。",
+        f4Title: "纯 Go 零 CGO 轻量常驻", f4Desc: "关闭主窗口后自动卸载前台渲染层，仅留轻量 Go 守护与状态栏静默驻留，内置羊毛雷达协议签到与零管理员系统工具箱。",
+        platHeading: "统一纳管 15+ 主流 AI 编程平台", platSub: "基于零平台硬编码 SPI 微内核构建，持续插件化扩展。",
+        secHeading: "纵深本地安全与可审计供应链", secSub: "零遥测、零云端中转，每一道防线均可在公开源码与 CI 流水线逐行核验。",
+        s1Title: "OS 密钥环 + AES-256-GCM 金库", s1Desc: "主密钥由 Windows DPAPI / macOS Keychain / Linux Secret Service 密封，凭据密文落盘 SQLite WAL，切号前自动生成加密快照支持一键原子回滚。",
+        s2Title: "端到端加密备份 + 离线逃生舱", s2Desc: "WebDAV 同步与本地导出均采用 PBKDF2-SHA256 + AES-256-GCM 加密，并内置零 CDN 单文件 HTML 离线解密器，摆脱软件绑定。",
+        s3Title: "SLSA Build Provenance + Ed25519", s3Desc: "所有三端发行包均由 GitHub Actions 公开源码编译并附带 SHA256SUMS 与 SLSA 溯源证明，应用内热更新强制校验 Ed25519 公钥签名。"
+      },
+      en: {
+        navFeatures: "Features", navPlatforms: "Platforms", navSecurity: "Security",
+        heroTitle: "Native Taskbar & Menu Bar AI Coding Quota Monitor",
+        heroLead: "Monitor 15+ AI coding quotas at a glance, switch to full-quota accounts in one click, estimate consumption locally from read-only logs, and expose zero-credential stdio MCP — built with Pure Go Zero-CGO.",
+        ctaDownload: "Download Latest Release", ctaGitHub: "View on GitHub", copy: "Copy", copied: "Copied",
+        featHeading: "Built for Daily AI Coding", featSub: "Lightweight resident daemon, direct-by-default anti-risk policy, fully auditable open-source code.",
+        f1Title: "Native OS Status Bar Fusion", f1Desc: "Flicker-free Win32 taskbar pill on Windows 10/11, native macOS menu bar meter, and Linux tray popover for live network speed, CPU/RAM, and AI 5h/7d quota switching.",
+        f2Title: "Local Read-Only Metering", f2Desc: "Direct official requests with zero transparent traffic interception and background polling off by default. Reads local logs to project usage with cross-device gap isolation.",
+        f3Title: "Isolated Multi-Instance & Zero-Secret MCP", f3Desc: "Isolated UserDataDir profiles, per-instance sticky fingerprints, pure Go loopback proxy bridge, and a local stdio MCP server that never leaks tokens to agents.",
+        f4Title: "Pure Go Zero-CGO Footprint", f4Desc: "Unloads the frontend WebView when the main window closes, leaving only the minimal Go daemon and status bar running quietly in the background.",
+        platHeading: "15+ AI Coding Platforms Unified", platSub: "Powered by a zero-hardcoded SPI microkernel for clean plugin expansion.",
+        secHeading: "Defense-in-Depth Local Security", secSub: "Zero telemetry, zero cloud relay — every security layer is verifiable directly in source and public CI.",
+        s1Title: "OS Keyring + AES-256-GCM Vault", s1Desc: "Master key sealed by Windows DPAPI, macOS Keychain, or Linux Secret Service. Credentials rest encrypted in SQLite WAL with atomic pre-switch snapshots.",
+        s2Title: "E2EE Sync + Offline HTML Decryptor", s2Desc: "WebDAV sync and local exports use PBKDF2-SHA256 + AES-256-GCM before leaving your device, paired with a zero-CDN standalone browser decryptor.",
+        s3Title: "SLSA Provenance + Ed25519 Updates", s3Desc: "Public GitHub Actions builds ship with SHA256SUMS and SLSA Build Provenance attestations; in-app updates enforce Ed25519 public key verification."
+      }
+    };
+
+    let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+    let activeCmd = "scoop";
+    function applyLang() {
+      const dict = I18N[lang];
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.getAttribute("data-i18n");
+        if (dict[k]) el.textContent = dict[k];
+      });
+      document.getElementById("langToggle").textContent = lang === "zh" ? "EN" : "中文";
+    }
+    document.getElementById("langToggle").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      applyLang();
+    });
+    document.querySelectorAll(".cmd-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cmd-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCmd = btn.getAttribute("data-cmd");
+        document.getElementById("cmdText").textContent = CMDS[activeCmd];
+      });
+    });
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      navigator.clipboard?.writeText(CMDS[activeCmd]).then(() => {
+        const b = document.getElementById("copyBtn");
+        b.textContent = I18N[lang].copied;
+        setTimeout(() => { b.textContent = I18N[lang].copy; }, 1500);
+      });
+    });
+    applyLang();
+
+    fetch("https://api.github.com/repos/xdd666t/MoteHalo/releases/latest")
+      .then((r) => r.ok ? r.json() : null)
+      .then((rel) => {
+        if (!rel || !rel.tag_name) return;
+        const tag = rel.tag_name;
+        const ver = tag.replace(/^v/, "");
+        document.getElementById("releaseBadge").textContent = `Latest ${tag} · Pure Go Zero-CGO · Windows / macOS / Linux`;
+        CMDS.verify = `gh attestation verify MoteHalo-Setup-${ver}.exe --repo xdd666t/MoteHalo`;
+        if (activeCmd === "verify") document.getElementById("cmdText").textContent = CMDS.verify;
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

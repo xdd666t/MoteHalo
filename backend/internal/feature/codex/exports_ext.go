@@ -157,14 +157,16 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 	if !hasH && !hasW {
 		return item
 	}
+	hLabel := proto.HourlyWindowShortLabel(q)
+	wLabel := proto.WeeklyWindowShortLabel(q)
 	if hasH {
-		item.PrimaryLabel, item.PrimaryPct, item.PrimaryText = "5h", hPct, fmt.Sprintf("%d%%", hPct)
+		item.PrimaryLabel, item.PrimaryPct, item.PrimaryText = hLabel, hPct, fmt.Sprintf("%d%%", hPct)
 		if hPct < 20 {
 			item.HasAlert = true
 		}
 	}
 	if hasW {
-		item.SecondaryLabel, item.SecondaryPct, item.SecondaryText = "7d", wPct, fmt.Sprintf("%d%%", wPct)
+		item.SecondaryLabel, item.SecondaryPct, item.SecondaryText = wLabel, wPct, fmt.Sprintf("%d%%", wPct)
 		if wPct < 20 {
 			item.HasAlert = true
 		}
@@ -173,7 +175,7 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 		item.SecondaryText = hostenv.FormatShortResetDuration(q.HourlyResetAt - nowMs)
 	}
 	if !hasH && hasW {
-		item.PrimaryLabel, item.PrimaryPct, item.PrimaryText = "7d", wPct, fmt.Sprintf("%d%%", wPct)
+		item.PrimaryLabel, item.PrimaryPct, item.PrimaryText = wLabel, wPct, fmt.Sprintf("%d%%", wPct)
 		item.SecondaryLabel, item.SecondaryPct, item.SecondaryText = "", -1, spi.NonEmptyOr(item.PlanBadge, item.AccountLabel)
 	}
 	return item

@@ -1,0 +1,51 @@
+name: 🐛 Bug 反馈 / Bug Report
+description: 反馈异常行为、界面错位、额度计算偏差或切号失败
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **安全提醒**：请务必在截图与日志中隐藏或打码 **Token、Cookie、API Key、真实邮箱与代理密码**，严禁直接粘贴明文凭据。
+  - type: input
+    id: version
+    attributes:
+      label: MoteHalo 版本 / App Version
+      placeholder: 例如 v0.2.55
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统 / OS
+      options:
+        - Windows 11 (x64)
+        - Windows 10 (x64)
+        - macOS (Apple Silicon / arm64)
+        - macOS (Intel / amd64)
+        - Linux (amd64)
+        - Linux (arm64)
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: 涉及的 AI 平台或模块 / Affected Platform or Module
+      placeholder: 例如 Codex / Antigravity / Cursor / 状态栏 / WebDAV / 系统工具
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与复现步骤 / Description & Steps to Reproduce
+      placeholder: |
+        1. 点击...
+        2. 出现...
+        3. 预期行为...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志或截图 / Sanitized Logs or Screenshots
+      description: 可附上脱敏后的关键日志片段或截图（请确认不含任何 Token/密码）

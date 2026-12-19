@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"hash/fnv"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,6 +18,7 @@ import (
 type projWatermark struct {
 	indexEpoch  uint64
 	evSig       usage.EventSignature
+	accountKey  string
 	anchorAt    int64
 	quotaHash   uint64
 	pricingMode string
@@ -36,8 +38,8 @@ type liveQuotaCache struct {
 	lastRawSig   usage.EventSignature
 	lastBuiltAt  time.Time
 	index        *usage.EventIndex
+	rates        []spi.PricingRate
 	matcher      *usage.RateMatcher
-	matcherCount int
 	projMarks    map[string]projCacheEntry
 }
 
@@ -65,10 +67,11 @@ func (e *Engine) getLiveQuotaIndex(ctx context.Context, pricingMode string) (*us
 	rates := usage.MergePricingRates(e.PricingRates(), usage.DefaultStandardLLMRates())
 	e.liveCache.mu.Lock()
 	matcher := e.liveCache.matcher
-	if matcher == nil || e.liveCache.matcherCount != len(rates) {
+	if matcher == nil || !slices.Equal(e.liveCache.rates, rates) {
 		matcher = usage.NewRateMatcher(rates)
 		e.liveCache.matcher = matcher
-		e.liveCache.matcherCount = len(rates)
+		e.liveCache.rates = rates
+		e.liveCache.epoch.Add(1)
 	}
 	e.liveCache.lastRawSig = sig
 	e.liveCache.lastBuiltAt = time.Now()

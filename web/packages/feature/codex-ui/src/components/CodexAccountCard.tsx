@@ -15,6 +15,7 @@ import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableC
 import {
   codexPlanLabel,
   getCodexSubscriptionInfo,
+  getCodexWindowLabels,
   getEffectiveCodexQuota,
   isCodexDisabled,
   isCodexPaidAccountActive,
@@ -96,6 +97,7 @@ export const CodexAccountCard: React.FC<{
   const primaryTitle = maskIdentity(rawIdentity, ctx.privacyMode);
   const planLabel = codexPlanLabel(account);
   const eff = getEffectiveCodexQuota(q, nowMs);
+  const winLabels = getCodexWindowLabels(q, nowMs);
   const subInfo = !isApiKey
     ? getCodexSubscriptionInfo(p.subscriptionActiveUntil, nowMs, isCodexPaidAccountActive(account))
     : null;
@@ -236,10 +238,10 @@ export const CodexAccountCard: React.FC<{
         </div>
       ) : q && eff ? (
         <div className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-2 gap-2">
+          <div className={eff.hourly && eff.weekly ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-2"}>
             {eff.hourly && (
               <CodexWindowTile
-                label="5h 主窗口"
+                label={winLabels.hourlyFull}
                 window={eff.hourly}
                 currency={ctx.usageCurrency}
                 fxRate={ctx.usageFxRate}
@@ -247,7 +249,7 @@ export const CodexAccountCard: React.FC<{
             )}
             {eff.weekly && (
               <CodexWindowTile
-                label="7d 周窗口"
+                label={winLabels.weeklyFull}
                 window={eff.weekly}
                 currency={ctx.usageCurrency}
                 fxRate={ctx.usageFxRate}
@@ -276,7 +278,7 @@ export const CodexAccountCard: React.FC<{
             color: "var(--motehalo-text-tertiary)",
           }}
         >
-          尚未拉取真实配额窗口，点击右侧刷新获取 5h / 7d 剩余比例。
+          尚未拉取真实配额窗口，点击右侧刷新获取配额剩余比例。
         </div>
       )}
 
