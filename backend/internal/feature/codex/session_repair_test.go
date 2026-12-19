@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy"
 )
 
 func seedCodexSQLiteSessions(t *testing.T, codexDir, provider string) (string, string) {
@@ -83,22 +83,22 @@ func TestSwitchAccountAndRevProxyAutoAlignSessionProviders(t *testing.T) {
 	codexDir := filepath.Join(dir, ".codex")
 	stateDB, catalogDB := seedCodexSQLiteSessions(t, codexDir, proto.DefaultModelProviderID)
 
-	// 1. 切入反代 -> 原有 openai 会话自动对齐为 mote_custom
+	// 1. 切入反代 -> 原有 openai 会话自动对齐为 motehalo_custom
 	_, err = revproxy.ApplyProxySwitchOrchestration(ctx, plug.svc.Host, codexDir, "", revproxy.ApplyProxyRequest{
 		BaseURL: "http://127.0.0.1:18317/v1",
-		APIKey:  "sk-mote-codex-test",
+		APIKey:  "sk-motehalo-codex-test",
 	}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("ApplyProxySwitchOrchestration: %v", err)
 	}
-	if got := countProviderRows(t, stateDB, "SELECT COUNT(*) FROM threads WHERE model_provider = 'mote_custom'"); got != 2 {
-		t.Fatalf("expected 2 mote_custom threads after proxy start, got %d", got)
+	if got := countProviderRows(t, stateDB, "SELECT COUNT(*) FROM threads WHERE model_provider = 'motehalo_custom'"); got != 2 {
+		t.Fatalf("expected 2 motehalo_custom threads after proxy start, got %d", got)
 	}
-	if got := countProviderRows(t, catalogDB, "SELECT COUNT(*) FROM local_thread_catalog WHERE model_provider = 'mote_custom'"); got != 1 {
-		t.Fatalf("expected 1 mote_custom catalog row after proxy start, got %d", got)
+	if got := countProviderRows(t, catalogDB, "SELECT COUNT(*) FROM local_thread_catalog WHERE model_provider = 'motehalo_custom'"); got != 1 {
+		t.Fatalf("expected 1 motehalo_custom catalog row after proxy start, got %d", got)
 	}
 
-	// 2. 切回正常 OAuth 账号 -> mote_custom 会话自动对齐回 openai，且远端 NULL 行保留
+	// 2. 切回正常 OAuth 账号 -> motehalo_custom 会话自动对齐回 openai，且远端 NULL 行保留
 	jwtTok := makeTestJWT("normal@example.com", "acc-normal-1", "plus")
 	oauthAcc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
 		Platform: PlatformID, Identity: "normal@example.com", DisplayName: "Normal Plus",
@@ -142,7 +142,7 @@ func TestManualRepairSessionProvidersRPC(t *testing.T) {
 	ctx := context.Background()
 
 	codexDir := filepath.Join(dir, ".codex")
-	stateDB, _ := seedCodexSQLiteSessions(t, codexDir, proto.MoteCustomProviderID)
+	stateDB, _ := seedCodexSQLiteSessions(t, codexDir, proto.MoteHaloCustomProviderID)
 
 	preview, err := plug.RepairSessionProviders(ctx, RepairSessionProvidersInput{DryRun: true})
 	if err != nil {

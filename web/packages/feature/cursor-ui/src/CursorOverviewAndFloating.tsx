@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCentsUSD,
   formatRemainingDuration,
@@ -8,7 +8,7 @@ import {
   planBadgeTone,
   quotaTone,
   type PlatformOverviewBodyContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { CursorPayload, CursorQuota } from "./types";
 
 const MiniCell: React.FC<{
@@ -20,10 +20,10 @@ const MiniCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       className={
@@ -32,23 +32,23 @@ const MiniCell: React.FC<{
           : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"
       }
       style={{
-        backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)",
+        backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)",
       }}
     >
       <div
         className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}
       >
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -73,11 +73,11 @@ export const ActiveCursorSummary: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(account.identity || p.name || p.authId, privacyMode)}
         </span>
-        <MoteBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniCell
@@ -91,7 +91,7 @@ export const ActiveCursorSummary: React.FC<{
           }
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {walletHint || "尚未拉取配额，点击右上角刷新"}
         </div>
       )}
@@ -125,11 +125,11 @@ export const FloatingCursorBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniCell
@@ -144,7 +144,7 @@ export const FloatingCursorBody: React.FC<{
           compact
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {walletHint || "待刷新配额"}
         </div>
       )}

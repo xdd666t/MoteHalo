@@ -168,7 +168,7 @@ func (rt *Runtime) TestProxy(ctx context.Context, id string, probeURL string) (P
 	if err != nil {
 		return toProxyView(rec), err
 	}
-	req.Header.Set("User-Agent", "Mote-FreebiesProxyProbe/1.0")
+	req.Header.Set("User-Agent", "MoteHalo-FreebiesProxyProbe/1.0")
 	resp, err := client.Do(req)
 	rec.LastTestAt = time.Now().UnixMilli()
 	if err != nil {

@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 func (m *Manager) downloadCodexArchiveWithResume(ctx context.Context, client *http.Client, job *cliInstallJob, downloadURL, destPath string) (string, bool) {
@@ -63,7 +63,7 @@ func (m *Manager) downloadCodexChunk(ctx context.Context, client *http.Client, j
 	if err != nil {
 		return err.Error(), false
 	}
-	req.Header.Set("User-Agent", "Mote-Codex-Installer/1.0")
+	req.Header.Set("User-Agent", "MoteHalo-Codex-Installer/1.0")
 	if offset > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
 	}

@@ -1,4 +1,4 @@
-import type { RpcMethodMap } from "@mote/app-desktop-ipc";
+import type { RpcMethodMap } from "@motehalo/app-desktop-ipc";
 
 export type Report = RpcMethodMap["codex.revproxyReport"]["resp"];
 export type Routing = RpcMethodMap["codex.revproxyStatus"]["resp"]["config"]["options"];
@@ -14,7 +14,7 @@ export type CodexRevProxyLogRecord = RpcMethodMap["codex.revproxyLogs"]["resp"][
 
 export type CodexRevProxyModalTab = "overview" | "pool" | "routing" | "logs" | "analysis" | "settings";
 
-declare module "@mote/app-desktop-ipc" {
+declare module "@motehalo/app-desktop-ipc" {
   interface BackendEventTopicMap {
     "codex.revproxy.activity": { active: CodexRevProxyLogRecord[] };
     "codex.revproxy.updated": {

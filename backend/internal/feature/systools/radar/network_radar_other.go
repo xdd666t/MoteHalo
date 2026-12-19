@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/systools/metrics"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/systools/metrics"
 )
 
 func ReadActiveAdapterDetail(selectedName string, adapters []metrics.NetworkAdapterInfo) ActiveAdapterDetail {

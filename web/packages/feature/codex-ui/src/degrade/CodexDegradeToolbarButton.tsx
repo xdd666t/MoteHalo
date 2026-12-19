@@ -1,6 +1,6 @@
 import React from "react";
 import { Loader2, ShieldCheck } from "lucide-react";
-import { useAIStore, type PlatformToolbarRenderContext } from "@mote/ai-sdk";
+import { useAIStore, type PlatformToolbarRenderContext } from "@motehalo/ai-sdk";
 import { isCodexDegradeRunning, type CodexPayload, type CodexQuota, type CodexSettings } from "../types";
 import { openDegradeFromToolbar, useCodexDegradeStore } from "./useCodexDegradeStore";
 
@@ -25,11 +25,11 @@ export const CodexDegradeToolbarButton: React.FC<{
       data-testid="codex-degrade-toolbar-btn"
       title="降智检测（纯本机官方 Codex CLI 只读沙盒隔离 · 融合 Magpie 指纹与 Cockpit 基准）"
       onClick={handleOpen}
-      className="mote-focus-ring inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap transition-colors hover:bg-[var(--mote-surface-subtle)]"
+      className="motehalo-focus-ring inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
       style={{
-        backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-        color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-        border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+        backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+        color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+        border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
       }}
     >
       {running ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}

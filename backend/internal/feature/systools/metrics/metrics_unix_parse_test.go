@@ -30,8 +30,8 @@ func TestUnixMetricsAndPortsParsers(t *testing.T) {
 		t.Fatalf("parseDarwinNetstatIBN mismatch: %+v", macNics)
 	}
 
-	ports := ParseLinuxSSListeningPorts(`tcp   LISTEN 0 128 127.0.0.1:18180 0.0.0.0:* users:(("mote-desktop",pid=4321,fd=9))`)
-	if len(ports) != 1 || ports[0].Port != 18180 || ports[0].PID != 4321 || ports[0].ProcessName != "mote-desktop" {
+	ports := ParseLinuxSSListeningPorts(`tcp   LISTEN 0 128 127.0.0.1:18180 0.0.0.0:* users:(("motehalo-desktop",pid=4321,fd=9))`)
+	if len(ports) != 1 || ports[0].Port != 18180 || ports[0].PID != 4321 || ports[0].ProcessName != "motehalo-desktop" {
 		t.Fatalf("ParseLinuxSSListeningPorts mismatch: %+v", ports)
 	}
 }

@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
-	"mote/backend/internal/feature/codex/revproxy/meter"
-	"mote/backend/internal/feature/codex/revproxy/policy"
-	"mote/backend/internal/feature/codex/revproxy/probe"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/meter"
+	"motehalo/backend/internal/feature/codex/revproxy/policy"
+	"motehalo/backend/internal/feature/codex/revproxy/probe"
 )
 
 type restoringKey struct{}
@@ -183,7 +183,7 @@ func (m *Manager) updateClient(ctx context.Context, in clientPatch) (StatusSnaps
 	}
 	next, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		if in.Action == "create" {
-			sealed, err := m.deps.Svc.Host.SealSecret(generateRandomSecret("sk-mote-client-", 24))
+			sealed, err := m.deps.Svc.Host.SealSecret(generateRandomSecret("sk-motehalo-client-", 24))
 			if err != nil || sealed == "" {
 				return errors.New("无法加密客户端配置")
 			}

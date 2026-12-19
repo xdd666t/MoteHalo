@@ -1,7 +1,7 @@
 import React from "react";
 import { RefreshCw } from "lucide-react";
-import { MoteButton } from "@mote/core-design-system";
-import type { PricingState } from "@mote/ai-sdk";
+import { MoteHaloButton } from "@motehalo/core-design-system";
+import type { PricingState } from "@motehalo/ai-sdk";
 
 export interface UsageModelPricingCardProps {
   readonly pricing: PricingState | null;
@@ -23,20 +23,20 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
   <div
     className="overflow-hidden rounded-[14px]"
     style={{
-      backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-      border: "1px solid var(--usage-card-border, var(--mote-border))",
+      backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+      border: "1px solid var(--usage-card-border, var(--motehalo-border))",
     }}
   >
     <div
       className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
-      style={{ borderBottom: "1px solid var(--usage-card-border, var(--mote-border))" }}
+      style={{ borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))" }}
     >
       <div className="flex items-center gap-2">
-        <span className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
+        <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
           模型参考单价（每百万 Token / USD）
         </span>
         {pricing && (
-          <span className="text-[11px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {pricing.status === "live" ? "实时同步" : "内置快照"} · {pricing.checkedAt.slice(0, 10)}
           </span>
         )}
@@ -47,8 +47,8 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
           <div
             className="inline-flex items-center gap-0.5 rounded-full p-[2px]"
             style={{
-              backgroundColor: "var(--usage-pill-track, var(--mote-surface-subtle))",
-              border: "1px solid var(--usage-card-border, var(--mote-border))",
+              backgroundColor: "var(--usage-pill-track, var(--motehalo-surface-subtle))",
+              border: "1px solid var(--usage-card-border, var(--motehalo-border))",
             }}
           >
             {(
@@ -66,9 +66,9 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
                   className="h-[24px] rounded-full px-2.5 text-[11.5px] cursor-pointer transition-colors"
                   style={{
                     fontWeight: active ? 500 : 400,
-                    backgroundColor: active ? "var(--usage-pill-active, var(--mote-surface))" : "transparent",
-                    color: active ? "var(--mote-text-primary)" : "var(--mote-text-secondary)",
-                    boxShadow: active ? "var(--mote-shadow-pill)" : "none",
+                    backgroundColor: active ? "var(--usage-pill-active, var(--motehalo-surface))" : "transparent",
+                    color: active ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)",
+                    boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
                   }}
                 >
                   {opt.label}
@@ -77,7 +77,7 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
             })}
           </div>
         )}
-        <MoteButton
+        <MoteHaloButton
           size="sm"
           variant="secondary"
           disabled={refreshingPricing}
@@ -85,7 +85,7 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
           onClick={onRefreshPricing}
         >
           同步价格/汇率
-        </MoteButton>
+        </MoteHaloButton>
       </div>
     </div>
 
@@ -95,8 +95,8 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
           <tr
             className="h-9 text-[12px]"
             style={{
-              color: "var(--mote-text-tertiary)",
-              borderBottom: "1px solid var(--usage-card-border, var(--mote-border))",
+              color: "var(--motehalo-text-tertiary)",
+              borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))",
             }}
           >
             <th className="px-4 font-normal">模型标识</th>
@@ -115,25 +115,25 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
             return (
               <tr
                 key={r.model}
-                className="h-11 border-b transition-colors last:border-b-0 hover:bg-[var(--mote-surface-subtle)]"
-                style={{ borderColor: "var(--usage-card-border, var(--mote-border))" }}
+                className="h-11 border-b transition-colors last:border-b-0 hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ borderColor: "var(--usage-card-border, var(--motehalo-border))" }}
               >
-                <td className="px-4 font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                <td className="px-4 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                   {r.model}
                 </td>
-                <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                <td className="px-3 text-right" style={{ color: "var(--motehalo-text-secondary)" }}>
                   ${inp.toFixed(2)}
                 </td>
                 <td
                   className="px-3 text-right"
-                  style={{ color: "var(--usage-success-text, var(--mote-success))" }}
+                  style={{ color: "var(--usage-success-text, var(--motehalo-success))" }}
                 >
                   ${cache.toFixed(3)}
                 </td>
-                <td className="px-3 text-right" style={{ color: "var(--mote-text-primary)" }}>
+                <td className="px-3 text-right" style={{ color: "var(--motehalo-text-primary)" }}>
                   ${out.toFixed(2)}
                 </td>
-                <td className="px-4 text-right text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <td className="px-4 text-right text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {r.until ? `促销期至 ${r.until}` : r.cacheWrite ? `缓存写入 $${r.cacheWrite}` : "标准计费"}
                 </td>
               </tr>

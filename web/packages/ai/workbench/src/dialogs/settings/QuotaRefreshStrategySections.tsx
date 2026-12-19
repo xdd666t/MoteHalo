@@ -1,13 +1,13 @@
 import React from "react";
 import { Info, ShieldCheck } from "lucide-react";
-import { MoteInput } from "@mote/core-design-system";
+import { MoteHaloInput } from "@motehalo/core-design-system";
 import {
   getAIPlatformPlugin,
   isPlatformAutoRefreshEnabled,
   isTokenKeepaliveEnabled,
   type PlatformDescriptor,
   type QuotaRefreshStrategySettings,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { PillRow, ToggleRow } from "../../panels/QuotaRefreshLocalSection";
 
 export const PlatformScheduleSection: React.FC<{
@@ -25,7 +25,7 @@ export const PlatformScheduleSection: React.FC<{
     <div className="flex flex-col gap-3" data-testid="qrs-tab-schedule">
       <div
         className="flex flex-col gap-3 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <ToggleRow
           title={`${descriptor.displayName} 参与前台与后台自动刷新`}
@@ -98,7 +98,7 @@ export const PlatformScheduleSection: React.FC<{
         )}
         <div
           className={`flex flex-col gap-2 pt-2 ${dimWhenPaused}`}
-          style={{ borderTop: "1px solid var(--mote-border)" }}
+          style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           <ToggleRow
             title="后台远端刷新静默时段（免打扰）"
@@ -109,9 +109,9 @@ export const PlatformScheduleSection: React.FC<{
           />
           {strategy.quietHoursEnabled && (
             <div className="flex flex-wrap items-center gap-2 pl-0.5 text-xs">
-              <span style={{ color: "var(--mote-text-secondary)" }}>静默时间：</span>
+              <span style={{ color: "var(--motehalo-text-secondary)" }}>静默时间：</span>
               <div className="w-[104px]">
-                <MoteInput
+                <MoteHaloInput
                   type="time"
                   aria-label="静默时段开始"
                   data-testid="qrs-quiet-start"
@@ -119,9 +119,9 @@ export const PlatformScheduleSection: React.FC<{
                   onChange={(e) => onPatchStrategy({ quietHoursStart: e.target.value }, true)}
                 />
               </div>
-              <span style={{ color: "var(--mote-text-tertiary)" }}>至</span>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>至</span>
               <div className="w-[104px]">
-                <MoteInput
+                <MoteHaloInput
                   type="time"
                   aria-label="静默时段结束"
                   data-testid="qrs-quiet-end"
@@ -135,9 +135,9 @@ export const PlatformScheduleSection: React.FC<{
       </div>
       <div
         className="flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px] leading-relaxed"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
       >
-        <Info size={13} className="mt-0.5 shrink-0" style={{ color: "var(--mote-accent)" }} />
+        <Info size={13} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
         <div className="flex flex-col gap-1">
           <span>{plugin?.refreshTransportDesc ?? "按此平台的调度策略同步远端额度。"}</span>
           <span>{plugin?.refreshSkipRuleDesc ?? "自动刷新会跳过禁用或需要重新登录的账号。手动刷新随时可用。"}</span>
@@ -156,7 +156,7 @@ export const PlatformScheduleSection: React.FC<{
       {descriptor.supportsLive && (
         <div
           className="flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px]"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
         >
           <ShieldCheck size={13} className="mt-0.5 shrink-0" />
           <span>消费驱动刷新受此平台的自动刷新开关、静默时段、冷却和限流保护约束。</span>

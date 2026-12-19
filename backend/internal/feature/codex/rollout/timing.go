@@ -5,9 +5,9 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
 )
 
 const (

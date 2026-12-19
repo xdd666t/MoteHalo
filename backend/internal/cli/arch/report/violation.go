@@ -66,19 +66,19 @@ var legacyRuleHints = []legacyRuleHint{
 	{"core/persistence 禁止硬编码", "core-persistence-pure", "业务 OperationTrace 键应由各模块通过 Contract 声明注册，禁止写死在 core/persistence。"},
 	{"core/ 禁止向上依赖", "go-core-layer", "core/* 为最底层无业务基础层，将高层协作抽象为接口下沉或改由上层注入。"},
 	{"desktophost/ 禁止直接依赖", "go-desktophost-layer", "桌面壳层仅通过 core/contract 倒置接口与后台交互，禁止直连 feature/* 或 ai/*。"},
-	{"禁止相对路径越狱跨包导入", "web-no-relative-escape", "跨包统一通过 @mote/<pkg> 公开出口导入，禁止用 ../ 越出当前包根目录。"},
-	{"禁止绕过 index.ts 深层穿透", "web-public-facade", "改为从 @mote/<pkg> 根入口导入；若符号未导出，审慎评估后在该包 index.ts 暴露稳定 Public Facade。"},
-	{"禁止绕过 @mote/core-design-system", "web-design-system", "浮层与提示统一使用 @mote/core-design-system 暴露的组件与 showMoteToast，禁止业务包直连 @radix-ui/* 或 sonner。"},
-	{"禁止前端 feature 跨包直连", "web-feature-isolation", "跨模块共享能力下沉至 @mote/domain 或 @mote/ai-*，禁止 feature/*-ui 互相导入。"},
+	{"禁止相对路径越狱跨包导入", "web-no-relative-escape", "跨包统一通过 @motehalo/<pkg> 公开出口导入，禁止用 ../ 越出当前包根目录。"},
+	{"禁止绕过 index.ts 深层穿透", "web-public-facade", "改为从 @motehalo/<pkg> 根入口导入；若符号未导出，审慎评估后在该包 index.ts 暴露稳定 Public Facade。"},
+	{"禁止绕过 @motehalo/core-design-system", "web-design-system", "浮层与提示统一使用 @motehalo/core-design-system 暴露的组件与 showMoteHaloToast，禁止业务包直连 @radix-ui/* 或 sonner。"},
+	{"禁止前端 feature 跨包直连", "web-feature-isolation", "跨模块共享能力下沉至 @motehalo/domain 或 @motehalo/ai-*，禁止 feature/*-ui 互相导入。"},
 	{"禁止渲染层导入 node:", "web-no-node-builtin", "Web 渲染层运行在浏览器/WebView 环境，禁止导入 node:* 原生模块；系统能力请经 RPC 委托 Go 后端。"},
 	{"禁止幽灵依赖", "web-no-ghost-dep", "在对应包的 package.json dependencies/peerDependencies 中显式声明该依赖，避免隐式提升失效。"},
 	{"tailwind.config.ts 的 content 未覆盖", "web-tailwind-content", "将缺失组件包路径补充到 web/tailwind.config.ts 的 content 数组中，避免生产构建丢样式。"},
 	{"跨模块调用", "web-rpc-isolation", "仅允许调用本模块或公共平台（host/trace/diagnostics）RPC 与事件，跨模块协同请由后端聚合或事件解耦。"},
-	{"OperationTrace", "operation-trace", "用户可切换交互态必须注册 Go OperationTrace 键并执行 `mote-cli arch gen-contracts`；瞬态 UI 勾选才允许加 `// @ephemeral-state: <原因>`。"},
+	{"OperationTrace", "operation-trace", "用户可切换交互态必须注册 Go OperationTrace 键并执行 `motehalo-cli arch gen-contracts`；瞬态 UI 勾选才允许加 `// @ephemeral-state: <原因>`。"},
 	{"裸 useState", "operation-trace-state", "可持久交互态改用 useTraceState/useTraceString/useTraceBool；确属纯瞬态表单/弹窗状态请在上一行显式标注 `// @ephemeral-state: <原因>`。"},
 	{"localStorage", "no-browser-storage", "严禁业务代码直读写 localStorage/sessionStorage，统一走 OperationTrace 或领域 SQLite 持久化。"},
 	{"sessionStorage", "no-browser-storage", "严禁业务代码直读写 localStorage/sessionStorage，统一走 OperationTrace 或领域 SQLite 持久化。"},
-	{"漂移", "contract-drift", "运行 `go -C backend run ./cmd/mote-cli arch gen-contracts` 同步最新生成物，禁止手改 src/generated/ 文件。"},
+	{"漂移", "contract-drift", "运行 `go -C backend run ./cmd/motehalo-cli arch gen-contracts` 同步最新生成物，禁止手改 src/generated/ 文件。"},
 	{"platforms.manifest.json", "manifest-ssot", "以 config/platforms.manifest.json 为单一真相源，同步补齐前后端目录、feature_contracts.go、featureRegistry.ts、web/tsconfig.json 与 desktop-app/package.json。"},
 	{"作用域越界", "scope-boundary", "当前 --scope 分支仅允许修改所属模块目录；底座或共享文件改动请切独立 --scope platform 通道合入。"},
 }
@@ -98,6 +98,6 @@ func EnrichLegacy(raw string) Violation {
 	return Violation{
 		Rule:        "arch-boundary",
 		Message:     msg,
-		Remediation: "参照仓根 AGENTS.md 架构分层与契约约束修正后重新执行 `go -C backend run ./cmd/mote-cli arch check`。",
+		Remediation: "参照仓根 AGENTS.md 架构分层与契约约束修正后重新执行 `go -C backend run ./cmd/motehalo-cli arch check`。",
 	}
 }

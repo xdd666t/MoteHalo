@@ -1,4 +1,4 @@
-module mote/backend
+module motehalo/backend
 
 go 1.27.3
 

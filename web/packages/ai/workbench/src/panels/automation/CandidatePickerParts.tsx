@@ -1,12 +1,12 @@
 import React from "react";
 import { Check, RotateCcw, Search } from "lucide-react";
-import { MoteBadge, MoteInput } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloInput } from "@motehalo/core-design-system";
 import {
   maskIdentity,
   type AutoSwitchCandidateView,
   type AutoSwitchSkippedAccount,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   getAccountGroupId,
   getAccountTags,
@@ -27,11 +27,11 @@ const PickerFilterChip: React.FC<{
     data-testid={testId}
     aria-pressed={active}
     onClick={onClick}
-    className="mote-focus-ring inline-flex h-6 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
+    className="motehalo-focus-ring inline-flex h-6 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
     style={{
-      backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-      color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-      border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+      backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+      border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
     }}
   >
     <span className="max-w-[140px] truncate">{label}</span>
@@ -96,9 +96,9 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
         <Search
           size={13}
           className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         />
-        <MoteInput
+        <MoteHaloInput
           data-testid="candidate-picker-search"
           value={searchText}
           placeholder="搜索邮箱、名称、套餐、分组、标签或备注..."
@@ -112,11 +112,11 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           type="button"
           data-testid="candidate-picker-reset-filters"
           onClick={onResetFilters}
-          className="mote-focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[8px] px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
+          className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[8px] px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-secondary)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-secondary)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <RotateCcw size={11} />
@@ -136,11 +136,11 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
               data-testid={`candidate-picker-tab-${tab.id}`}
               aria-pressed={active}
               onClick={() => onFilterTabChange(tab.id)}
-              className="mote-focus-ring inline-flex h-7 items-center rounded-[8px] px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
+              className="motehalo-focus-ring inline-flex h-7 items-center rounded-[8px] px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
               style={{
-                backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
               }}
             >
               {tab.label}
@@ -154,8 +154,8 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           type="button"
           data-testid="candidate-picker-select-filtered"
           onClick={onSelectAllFiltered}
-          className="mote-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
-          style={{ color: "var(--mote-accent)" }}
+          className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
+          style={{ color: "var(--motehalo-accent)" }}
         >
           全选当前
         </button>
@@ -164,8 +164,8 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           data-testid="candidate-picker-select-healthy"
           title="仅勾选健康且非 FREE 的可切换账号"
           onClick={onSelectOnlyHealthy}
-          className="mote-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
-          style={{ color: "var(--mote-text-secondary)" }}
+          className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           仅选付费健康
         </button>
@@ -173,8 +173,8 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           type="button"
           data-testid="candidate-picker-invert"
           onClick={onInvertFiltered}
-          className="mote-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
-          style={{ color: "var(--mote-text-secondary)" }}
+          className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           反选
         </button>
@@ -182,8 +182,8 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           type="button"
           data-testid="candidate-picker-clear"
           onClick={onClearSelection}
-          className="mote-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           清空
         </button>
@@ -194,11 +194,11 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
       <div
         data-testid="candidate-picker-detail-filters"
         className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         {tierOptions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="candidate-picker-tier-filters">
-            <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
               套餐
             </span>
             <PickerFilterChip
@@ -223,7 +223,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
 
         {groupOptions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="candidate-picker-group-filters">
-            <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
               分组
             </span>
             <PickerFilterChip
@@ -257,7 +257,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
 
         {tagOptions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="candidate-picker-tag-filters">
-            <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
               标签
             </span>
             <PickerFilterChip
@@ -325,19 +325,19 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
       onClick={() => {
         if (!disabled) onToggle(acc.id);
       }}
-      className="mote-focus-ring flex w-full items-start gap-3 rounded-[10px] px-3 py-2.5 text-left transition-colors"
+      className="motehalo-focus-ring flex w-full items-start gap-3 rounded-[10px] px-3 py-2.5 text-left transition-colors"
       style={{
         cursor: disabled ? "not-allowed" : "pointer",
         opacity: disabled ? 0.55 : 1,
-        backgroundColor: checked ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-        border: checked ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+        backgroundColor: checked ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+        border: checked ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
       }}
     >
       <span
         className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] transition-colors"
         style={{
-          backgroundColor: checked ? "var(--mote-accent)" : "var(--mote-surface)",
-          border: checked ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border-strong, var(--mote-border))",
+          backgroundColor: checked ? "var(--motehalo-accent)" : "var(--motehalo-surface)",
+          border: checked ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border-strong, var(--motehalo-border))",
           color: "#FFFFFF",
         }}
       >
@@ -347,26 +347,26 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="max-w-[260px] truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="max-w-[260px] truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {displayTitle}
             </span>
-            {isActive && <MoteBadge tone="accent">当前值守</MoteBadge>}
+            {isActive && <MoteHaloBadge tone="accent">当前值守</MoteHaloBadge>}
             {rankMeta && (
-              <MoteBadge tone="success">
+              <MoteHaloBadge tone="success">
                 {rankMeta.idx === 0 ? "下一棒 #1" : `顺位 #${rankMeta.idx + 1}`}
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
-            {acc.projection.planLabel && <MoteBadge tone="neutral">{acc.projection.planLabel}</MoteBadge>}
-            {acc.projection.partitionLabel && <MoteBadge tone="neutral">{acc.projection.partitionLabel}</MoteBadge>}
-            {groupName && <MoteBadge tone="neutral">{groupName}</MoteBadge>}
+            {acc.projection.planLabel && <MoteHaloBadge tone="neutral">{acc.projection.planLabel}</MoteHaloBadge>}
+            {acc.projection.partitionLabel && <MoteHaloBadge tone="neutral">{acc.projection.partitionLabel}</MoteHaloBadge>}
+            {groupName && <MoteHaloBadge tone="neutral">{groupName}</MoteHaloBadge>}
             {accTags.slice(0, 3).map((tag) => (
               <span
                 key={tag}
                 className="rounded px-1.5 py-0.5 text-[10px]"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
-                  color: "var(--mote-text-tertiary)",
-                  border: "1px solid var(--mote-border)",
+                  backgroundColor: "var(--motehalo-surface)",
+                  color: "var(--motehalo-text-tertiary)",
+                  border: "1px solid var(--motehalo-border)",
                 }}
               >
                 #{tag}
@@ -375,11 +375,11 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-mono tabular-nums">
-            <span className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {acc.projection.primaryMetric || "--"}
             </span>
             {acc.projection.resetHint && (
-              <span style={{ color: "var(--mote-text-tertiary)" }}>{acc.projection.resetHint}</span>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>{acc.projection.resetHint}</span>
             )}
           </div>
         </div>
@@ -412,22 +412,22 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
         {(skippedMeta || acc.projection.statusWarning || rankMeta?.item.reasonTag || showSubtitle || acc.notes) && (
           <div
             className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             {skippedMeta && (
               <span
                 style={{
                   color:
                     skippedMeta.reason === "abnormal"
-                      ? "var(--mote-danger, #EF4444)"
-                      : "var(--mote-warning, #D97706)",
+                      ? "var(--motehalo-danger, #EF4444)"
+                      : "var(--motehalo-warning, #D97706)",
                 }}
               >
                 当前跳过：{skippedMeta.detail || skippedMeta.reason}
               </span>
             )}
             {!skippedMeta && acc.projection.statusWarning && (
-              <span style={{ color: "var(--mote-danger, #EF4444)" }}>{acc.projection.statusWarning}</span>
+              <span style={{ color: "var(--motehalo-danger, #EF4444)" }}>{acc.projection.statusWarning}</span>
             )}
             {rankMeta?.item.reasonTag && <span>策略理由：{rankMeta.item.reasonTag}</span>}
             {showSubtitle && <span>{maskIdentity(acc.projection.subtitle || "", privacyMode)}</span>}

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
 // PoolCandidate 描述参与号池策略评估的单个账号只读视图。

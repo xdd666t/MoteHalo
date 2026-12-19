@@ -3,7 +3,7 @@ package spi
 import (
 	"encoding/json"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 const GlobalSettingsPlatformKey = "_global"

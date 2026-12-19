@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import type { AccountUsagePref, AccountUsagePrefPatch } from "@mote/ai-sdk";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import type { AccountUsagePref, AccountUsagePrefPatch } from "@motehalo/ai-sdk";
 
 type UsageTraceKey = Parameters<AppEnvironment["traceManager"]["get"]>[0];
 import type { HeatmapMetric } from "./components/UsageCharts";
 import type { UsageDatePreset } from "./tabs/UsageOverviewTab";
 
-const STORAGE_PREFIX = "mote.ai.usage_pref.v1:";
+const STORAGE_PREFIX = "motehalo.ai.usage_pref.v1:";
 
 export function normalizeUsageTab(raw: string | undefined): string {
   const clean = (raw ?? "").trim().toLowerCase();

@@ -10,16 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/tray"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/tray"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestTraceWriteBatchRefreshesTrayOnAITabFilterUpdate(t *testing.T) {
 	dir := t.TempDir()
 	var trayUpdateCount atomic.Int32
 	g, err := NewRuntimeGraph(Config{
-		CustomDataRoot: filepath.Join(dir, "mote-data"),
+		CustomDataRoot: filepath.Join(dir, "motehalo-data"),
 		ListenAddr:     "127.0.0.1:0",
 		SessionToken:   "tray-trace-token",
 		RequireToken:   true,
@@ -46,7 +46,7 @@ func TestTraceWriteBatchRefreshesTrayOnAITabFilterUpdate(t *testing.T) {
 	callTraceWrite := func(body string) {
 		t.Helper()
 		req, _ := http.NewRequest(http.MethodPost, rpcURL, bytes.NewBufferString(body))
-		req.Header.Set("X-Mote-Token", "tray-trace-token")
+		req.Header.Set("X-MoteHalo-Token", "tray-trace-token")
 		resp, reqErr := client.Do(req)
 		if reqErr != nil {
 			t.Fatalf("rpc call failed: %v", reqErr)
@@ -101,7 +101,7 @@ func (m *mockTaskbarMonitorHost) SetOpenPopoverCallback(func(contract.TaskbarAnc
 func (m *mockTaskbarMonitorHost) Close() {}
 
 func TestTaskbarActivePlatformPersistenceColdRestartAndWebdavReplace(t *testing.T) {
-	dataRoot := filepath.Join(t.TempDir(), "mote-data")
+	dataRoot := filepath.Join(t.TempDir(), "motehalo-data")
 	host1 := &mockTaskbarMonitorHost{}
 	g1, err := NewRuntimeGraph(Config{
 		CustomDataRoot:     dataRoot,
@@ -119,7 +119,7 @@ func TestTaskbarActivePlatformPersistenceColdRestartAndWebdavReplace(t *testing.
 	postRPC := func(baseURL, token, body string) {
 		t.Helper()
 		req, _ := http.NewRequest(http.MethodPost, baseURL+"/api/rpc", bytes.NewBufferString(body))
-		req.Header.Set("X-Mote-Token", token)
+		req.Header.Set("X-MoteHalo-Token", token)
 		resp, reqErr := client.Do(req)
 		if reqErr != nil {
 			t.Fatalf("rpc call failed: %v", reqErr)

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const (
@@ -46,7 +46,7 @@ func (p *Plugin) callCheckinAPI(ctx context.Context, path, accessTok, deviceID s
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "https://www.trae.cn")
 	req.Header.Set("Referer", "https://www.trae.cn/")
-	req.Header.Set("User-Agent", "Trae/1.0.0 mote-ai")
+	req.Header.Set("User-Agent", "Trae/1.0.0 motehalo-ai")
 	req.Header.Set("x-app-type", "trae")
 	req.Header.Set("x-user-region", "cn")
 	req.Header.Set("Authorization", "Cloud-IDE-JWT "+accessTok)

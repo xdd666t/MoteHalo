@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/core/platform"
 )
 
 const (
@@ -30,14 +30,20 @@ const (
 	vaultKeyLen              = 32
 	vaultPBKDF2Iters         = 210_000
 	vaultSaltLen             = 16
-	vaultDPAPIDescription    = "Mote SecretVault Master Key"
+	vaultDPAPIDescription    = "MoteHalo SecretVault Master Key"
 	vaultProtectionDPAPI     = "windows-dpapi"
 	vaultProtectionKeychain  = "macos-keychain"
 	vaultProtectionLibsecret = "linux-libsecret"
 	vaultProtectionFileOnly  = "file-0600"
 )
 
-var vaultDPAPIEntropy = []byte("mote:secret-vault:v1")
+var (
+	vaultDPAPIEntropy       = []byte("motehalo:secret-vault:v1")
+	legacyVaultDPAPIEntropy = []byte("mote:secret-vault:v1")
+)
+
+// v1 持久化账号去重指纹协议固定域盐（不可变更，确保旧版 SQLite 既有指纹完全兼容）。
+const vaultFingerprintDomainSalt = "mote:vault-fp:v1:"
 
 // SecretVault 使用本机 256-bit 随机主密钥对敏感 API Key / OAuth Token 进行 AES-256-GCM 静态加密。
 // 在 Windows 上，主密钥文件 vault.key 通过 Windows DPAPI（CurrentUser + 应用独立熵）加密保护。
@@ -57,7 +63,7 @@ func newSecretVault(key []byte, protectionMode string) (*SecretVault, error) {
 	if err != nil {
 		return nil, err
 	}
-	fpSum := sha256.Sum256(append([]byte("mote:vault-fp:v1:"), key...))
+	fpSum := sha256.Sum256(append([]byte(vaultFingerprintDomainSalt), key...))
 	fpKey := make([]byte, len(fpSum))
 	copy(fpKey, fpSum[:])
 	return &SecretVault{
@@ -89,7 +95,7 @@ func (v *SecretVault) Fingerprint(parts ...string) string {
 	}
 	k := v.fpKey
 	if len(k) == 0 {
-		sum := sha256.Sum256(append([]byte("mote:vault-fp:v1:"), v.key...))
+		sum := sha256.Sum256(append([]byte(vaultFingerprintDomainSalt), v.key...))
 		k = sum[:]
 	}
 	mac := hmac.New(sha256.New, k)
@@ -130,19 +136,30 @@ func vaultKeyringSlotID(keyPath string) string {
 	if err != nil {
 		clean = filepath.Clean(keyPath)
 	}
-	sum := sha256.Sum256([]byte("mote:vault-slot:v1:" + clean))
+	sum := sha256.Sum256([]byte("motehalo:vault-slot:v1:" + clean))
 	return hex.EncodeToString(sum[:12])
 }
 
 func vaultKeyringTarget(prefix, slotID string) string {
+	if prefix == vaultKeychainKeyPrefix {
+		return "MoteHalo SecretVault:" + slotID
+	}
+	return "motehalo-secret-vault:" + slotID
+}
+
+func legacyVaultKeyringTarget(prefix, slotID string) string {
 	if prefix == vaultKeychainKeyPrefix {
 		return "Mote SecretVault:" + slotID
 	}
 	return "mote-secret-vault:" + slotID
 }
 
+func isOSKeyringDisabledByEnv() bool {
+	return os.Getenv("MOTEHALO_DISABLE_OS_KEYRING") == "1" || os.Getenv("MOTE_DISABLE_OS_KEYRING") == "1"
+}
+
 func tryWriteVaultKeyOSKeyring(keyPath string, key []byte) (string, bool) {
-	if !platform.SupportsOSKeyring() || os.Getenv("MOTE_DISABLE_OS_KEYRING") == "1" {
+	if !platform.SupportsOSKeyring() || isOSKeyringDisabledByEnv() {
 		return "", false
 	}
 	mode := platform.OSKeyringMode()
@@ -159,7 +176,7 @@ func tryWriteVaultKeyOSKeyring(keyPath string, key []byte) (string, bool) {
 	target := vaultKeyringTarget(prefix, slotID)
 	credSpec := platform.CredentialSpec{
 		Service:       target,
-		Account:       "mote-vault",
+		Account:       "motehalo-vault",
 		WindowsTarget: target,
 	}
 	encoded := base64.StdEncoding.EncodeToString(key)
@@ -221,9 +238,20 @@ func loadVaultKeyFromOSKeyring(prefix, mode, slotID string) (*SecretVault, error
 	target := vaultKeyringTarget(prefix, cleanSlot)
 	secret, found, err := platform.ReadCredential(platform.CredentialSpec{
 		Service:       target,
-		Account:       "mote-vault",
+		Account:       "motehalo-vault",
 		WindowsTarget: target,
 	})
+	if err != nil || !found || len(secret) == 0 {
+		legacyTarget := legacyVaultKeyringTarget(prefix, cleanSlot)
+		legacySecret, legacyFound, legacyErr := platform.ReadCredential(platform.CredentialSpec{
+			Service:       legacyTarget,
+			Account:       "mote-vault",
+			WindowsTarget: legacyTarget,
+		})
+		if legacyErr == nil && legacyFound && len(legacySecret) > 0 {
+			secret, found, err = legacySecret, true, nil
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("读取 %s vault.key 失败（已拒绝覆盖以防凭据丢失）: %w", mode, err)
 	}
@@ -249,7 +277,12 @@ func loadOrMigrateVaultKey(keyPath string, raw []byte) (*SecretVault, error) {
 		}
 		key, unprotErr := platform.DPAPIUnprotectWithEntropy(blob, vaultDPAPIEntropy)
 		if unprotErr != nil {
-			return nil, fmt.Errorf("Windows DPAPI 解密 vault.key 失败（可能属于其他 Windows 用户或机器，已拒绝覆盖以防凭据丢失）: %w", unprotErr)
+			legacyKey, legacyErr := platform.DPAPIUnprotectWithEntropy(blob, legacyVaultDPAPIEntropy)
+			if legacyErr != nil {
+				return nil, fmt.Errorf("Windows DPAPI 解密 vault.key 失败（可能属于其他 Windows 用户或机器，已拒绝覆盖以防凭据丢失）: %w", unprotErr)
+			}
+			key = legacyKey
+			_ = writeVaultKeyDPAPI(keyPath, key)
 		}
 		if len(key) != vaultKeyLen {
 			clear(key)

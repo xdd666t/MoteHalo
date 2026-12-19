@@ -95,7 +95,7 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
       <div
         ref={wrapRef}
         className="grid h-[182px] place-items-center rounded-[10px] text-xs text-ink-muted"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         {report.total.n ? "该统计区间暂无此指标数据" : "当前时间范围暂无反代请求"}
       </div>
@@ -127,23 +127,23 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
     <div ref={wrapRef} className="relative select-none" onMouseLeave={() => setHoverIdx(null)}>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block w-full overflow-visible">
         <defs>
-          <linearGradient id="mote-rp-trend-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--mote-accent)" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="var(--mote-accent)" stopOpacity="0.01" />
+          <linearGradient id="motehalo-rp-trend-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--motehalo-accent)" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="var(--motehalo-accent)" stopOpacity="0.01" />
           </linearGradient>
         </defs>
         {yTicks.map((ratio) => {
           const y = padT + plotH * (1 - ratio);
           return (
             <g key={ratio}>
-              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="var(--mote-border)" strokeDasharray={ratio === 0 ? undefined : "3 4"} />
-              <text x={padL - 6} y={y + 3.5} textAnchor="end" fill="var(--mote-text-tertiary)" fontSize="10" fontFamily="var(--mote-font-mono, monospace)">
+              <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="var(--motehalo-border)" strokeDasharray={ratio === 0 ? undefined : "3 4"} />
+              <text x={padL - 6} y={y + 3.5} textAnchor="end" fill="var(--motehalo-text-tertiary)" fontSize="10" fontFamily="var(--motehalo-font-mono, monospace)">
                 {formatValue(metric, peak * ratio)}
               </text>
             </g>
           );
         })}
-        <path d={areaPath} fill="url(#mote-rp-trend-fill)" />
+        <path d={areaPath} fill="url(#motehalo-rp-trend-fill)" />
         {metric !== "errors" &&
           points.map((p, i) => {
             if (p.errors <= 0) return null;
@@ -157,23 +157,23 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
                 width={barW}
                 height={h}
                 rx={1.5}
-                fill="var(--mote-danger)"
+                fill="var(--motehalo-danger)"
                 fillOpacity={0.55}
               />
             );
           })}
-        <path d={linePath} fill="none" stroke="var(--mote-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={linePath} fill="none" stroke="var(--motehalo-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {activeCoord && (
           <g>
-            <line x1={activeCoord.x} y1={padT} x2={activeCoord.x} y2={padT + plotH} stroke="var(--mote-accent)" strokeOpacity="0.45" strokeDasharray="3 3" />
-            <circle cx={activeCoord.x} cy={activeCoord.y} r="5.5" fill="var(--mote-accent)" fillOpacity="0.18" />
-            <circle cx={activeCoord.x} cy={activeCoord.y} r="3" fill="var(--mote-surface)" stroke="var(--mote-accent)" strokeWidth="2" />
+            <line x1={activeCoord.x} y1={padT} x2={activeCoord.x} y2={padT + plotH} stroke="var(--motehalo-accent)" strokeOpacity="0.45" strokeDasharray="3 3" />
+            <circle cx={activeCoord.x} cy={activeCoord.y} r="5.5" fill="var(--motehalo-accent)" fillOpacity="0.18" />
+            <circle cx={activeCoord.x} cy={activeCoord.y} r="3" fill="var(--motehalo-surface)" stroke="var(--motehalo-accent)" strokeWidth="2" />
           </g>
         )}
-        <text x={padL} y={height - 4} fill="var(--mote-text-tertiary)" fontSize="10" fontFamily="var(--mote-font-mono, monospace)">
+        <text x={padL} y={height - 4} fill="var(--motehalo-text-tertiary)" fontSize="10" fontFamily="var(--motehalo-font-mono, monospace)">
           {formatTime(from)}
         </text>
-        <text x={width - padR} y={height - 4} textAnchor="end" fill="var(--mote-text-tertiary)" fontSize="10" fontFamily="var(--mote-font-mono, monospace)">
+        <text x={width - padR} y={height - 4} textAnchor="end" fill="var(--motehalo-text-tertiary)" fontSize="10" fontFamily="var(--motehalo-font-mono, monospace)">
           {formatTime(to)}
         </text>
       </svg>
@@ -204,21 +204,21 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
           style={{
             top: 4,
             left: Math.max(padL, Math.min(width - 178, activeCoord.x - 80)),
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
-            boxShadow: "var(--mote-shadow-float)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "1px solid var(--motehalo-border)",
+            boxShadow: "var(--motehalo-shadow-float)",
           }}
         >
-          <div className="font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {formatTime(activePt.ts)}
           </div>
-          <div className="mt-0.5 flex items-center gap-2 font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="mt-0.5 flex items-center gap-2 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             <span>{metricLabel}</span>
             <span className="font-mono font-semibold text-accent-ink">{formatValue(metric, activePt.value)}</span>
           </div>
-          <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px]" style={{ color: "var(--mote-text-secondary)" }}>
+          <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             <span>请求 {activePt.n}</span>
-            {activePt.errors > 0 && <span style={{ color: "var(--mote-danger)" }}>失败 {activePt.errors}</span>}
+            {activePt.errors > 0 && <span style={{ color: "var(--motehalo-danger)" }}>失败 {activePt.errors}</span>}
           </div>
         </div>
       )}

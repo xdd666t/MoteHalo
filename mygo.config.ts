@@ -1,8 +1,8 @@
 import { defineConfig } from "mygo-cli";
 
 export default defineConfig({
-  name: "Mote",
-  identifier: "io.github.xdd666t.mote",
+  name: "MoteHalo",
+  identifier: "io.github.xdd666t.motehalo",
   version: "0.2.53",
   devUrl: "http://localhost:5180",
   devCommand: "pnpm --dir web dev",
@@ -10,6 +10,6 @@ export default defineConfig({
   frontendDist: "web/dist",
   updates: {
     publicKey: "rSB3JocicMPxXRCkFQHBkwEpj/HimjuaxzILOyetyG4=",
-    github: "xdd666t/mote",
+    github: "xdd666t/MoteHalo",
   },
 });

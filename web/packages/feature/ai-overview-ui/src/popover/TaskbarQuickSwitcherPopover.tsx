@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { useScopedStore, useShallow, useStore } from "@mote/core-foundation";
-import { MoteButton, showMoteToast } from "@mote/core-design-system";
-import { OperationTraceKeys } from "@mote/core-persistence";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { useScopedStore, useShallow, useStore } from "@motehalo/core-foundation";
+import { MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
 import {
   AITraceKeys,
   createAIStore,
@@ -19,8 +19,8 @@ import {
   togglePinnedAIPlatformInTrace,
   useTraceSyncOnWindowActivate,
   type PlatformDescriptor,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip, openPlatformUsageWindow, usePlatformUsage } from "@mote/ai-usage";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip, openPlatformUsageWindow, usePlatformUsage } from "@motehalo/ai-usage";
 import { PopoverPlatformHeader } from "./PopoverPlatformHeader";
 import { TaskbarPopoverSkeleton } from "./TaskbarPopoverSkeleton";
 import {
@@ -244,9 +244,9 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
   const handleSwitch = async (accountId: string) => {
     try {
       const res = await store.getState().switchAccount({ platform: effectivePlatform, id: accountId, trigger: "floating" });
-      showMoteToast(res.message || `已切换至 ${res.accountLabel}`);
+      showMoteHaloToast(res.message || `已切换至 ${res.accountLabel}`);
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "切号失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "切号失败");
     }
   };
 
@@ -256,7 +256,7 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
     <div
       data-testid="taskbar-quick-switcher-popover"
       className="flex h-screen w-screen flex-col overflow-hidden select-none"
-      style={{ backgroundColor: "var(--mote-app-bg)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-app-bg)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
     >
       <PopoverPlatformHeader
         catalog={catalog}
@@ -284,7 +284,7 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
         }}
         onRefresh={() => {
           void store.getState().refreshAll(effectivePlatform, quickView.visibleKeys).catch((err) => {
-            showMoteToast(err instanceof Error ? err.message : "刷新失败");
+            showMoteHaloToast(err instanceof Error ? err.message : "刷新失败");
           });
           void platformUsage.refreshPlatform(effectivePlatform, true);
         }}
@@ -295,17 +295,17 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
       {initialLoading ? (
         <TaskbarPopoverSkeleton />
       ) : loadFailed ? (
-        <div data-testid="popover-load-error" className="mote-animate-fade flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center">
-          <p className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>未能加载账号配额信息</p>
-          <MoteButton size="sm" variant="secondary" data-testid="popover-retry-load" icon={<RefreshCw size={12} />} onClick={() => void store.getState().loadOverview()}>
+        <div data-testid="popover-load-error" className="motehalo-animate-fade flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center">
+          <p className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>未能加载账号配额信息</p>
+          <MoteHaloButton size="sm" variant="secondary" data-testid="popover-retry-load" icon={<RefreshCw size={12} />} onClick={() => void store.getState().loadOverview()}>
             重新加载
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       ) : (
-        <div className="mote-animate-fade flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3">
+        <div className="motehalo-animate-fade flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3">
           <div
             className="flex flex-col gap-2 rounded-[12px] p-2.5"
-            style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-card)" }}
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
           >
             {activeEnvelope && activePlugin?.renderTaskbarFloatingBody ? (
               activePlugin.renderTaskbarFloatingBody({ account: activeEnvelope, privacyMode: privacy, nowMs, refreshing: activeCardRefreshing })

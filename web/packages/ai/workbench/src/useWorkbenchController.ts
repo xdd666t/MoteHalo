@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAppEnvironment, type AppEnvironment } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
-import { useOptionalMoteNavigation } from "@mote/core-navigation";
+import { useAppEnvironment, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { useOptionalMoteHaloNavigation } from "@motehalo/core-navigation";
 import {
   DefaultGlobalAISettings,
   effectiveGroupFilters,
@@ -24,8 +24,8 @@ import {
   type PlatformSnapshot,
   type PlatformSubTab,
   type UnifiedTableRow,
-} from "@mote/ai-sdk";
-import { usePlatformUsage, type PlatformUsageController } from "@mote/ai-usage";
+} from "@motehalo/ai-sdk";
+import { usePlatformUsage, type PlatformUsageController } from "@motehalo/ai-usage";
 import {
   defaultToCompactItem,
   defaultToTableRow,
@@ -204,12 +204,12 @@ function buildWorkbenchActions(args: {
   const copyText = (text: string, label = "内容") => {
     void env.backend
       .call("host.writeClipboard", { text })
-      .then(() => showMoteToast(`已复制${label}`))
-      .catch(() => showMoteToast("复制失败"));
+      .then(() => showMoteHaloToast(`已复制${label}`))
+      .catch(() => showMoteHaloToast("复制失败"));
   };
   const openExternal = (url: string) => {
     void env.backend.call("host.openExternal", { url }).catch(() => {
-      showMoteToast("无法打开外部链接");
+      showMoteHaloToast("无法打开外部链接");
     });
   };
   const handleToggleCurrentFirst = (next: boolean) => {
@@ -224,7 +224,7 @@ function buildWorkbenchActions(args: {
         extra: { useBuiltinWindow: false },
       })
       .catch((err) => {
-        showMoteToast(err instanceof Error ? err.message : "启动重新授权失败");
+        showMoteHaloToast(err instanceof Error ? err.message : "启动重新授权失败");
       });
   };
   const handleSwitch = async (id: string) => {
@@ -234,11 +234,11 @@ function buildWorkbenchActions(args: {
       if (store.switchSessionMinimized()) {
         const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
         const text = res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg;
-        showMoteToast(text);
+        showMoteHaloToast(text);
       }
     } catch (err) {
       if (store.switchSessionMinimized()) {
-        showMoteToast(err instanceof Error ? err.message : "切号失败");
+        showMoteHaloToast(err instanceof Error ? err.message : "切号失败");
       }
     }
   };
@@ -248,34 +248,34 @@ function buildWorkbenchActions(args: {
       if (snapshot?.descriptor.supportsUsage) {
         void platformUsage.refreshPlatform(cleanPlatform, true);
       }
-      showMoteToast("配额已刷新");
+      showMoteHaloToast("配额已刷新");
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "刷新配额失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "刷新配额失败");
     }
   };
   const handleImportLocal = async () => {
     try {
       await store.importLocal(cleanPlatform);
-      showMoteToast("已从本机客户端导入账号");
+      showMoteHaloToast("已从本机客户端导入账号");
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "本机导入失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "本机导入失败");
     }
   };
   const handleReconcile = async () => {
     try {
       await store.reconcileAll();
       await store.loadPlatform(cleanPlatform);
-      showMoteToast("已完成本机登录态校准");
+      showMoteHaloToast("已完成本机登录态校准");
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "校准失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "校准失败");
     }
   };
   const handleCheckinOne = async (id: string) => {
     try {
       const res = await store.performCheckin(cleanPlatform, id);
-      showMoteToast(res.lastMessage || (res.checkedInToday ? "今日签到已完成" : "签到已提交"));
+      showMoteHaloToast(res.lastMessage || (res.checkedInToday ? "今日签到已完成" : "签到已提交"));
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "签到失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "签到失败");
     }
   };
   const handleReorder = (reorderedVisibleIds: string[]) => {
@@ -291,7 +291,7 @@ function buildWorkbenchActions(args: {
       reorderedVisibleIds[0] !== activeAccountId
     ) {
       handleToggleCurrentFirst(false);
-      showMoteToast("已取消当前号置顶以应用手动排序");
+      showMoteHaloToast("已取消当前号置顶以应用手动排序");
     }
     void store.reorderAccounts(cleanPlatform, mergeVisibleReorder(allSortedIds, reorderedVisibleIds));
   };
@@ -362,7 +362,7 @@ export function useWorkbenchController(
 ) {
   const cleanPlatform = platform.trim().toLowerCase();
   const env = useAppEnvironment();
-  const nav = useOptionalMoteNavigation();
+  const nav = useOptionalMoteHaloNavigation();
   const plugin = useAIPlatformPlugin(cleanPlatform);
   const snapshot = usePlatformSnapshot(cleanPlatform);
   const store = useWorkbenchStoreBindings(cleanPlatform);

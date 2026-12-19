@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestAccountUsagePrefsNormalizationAndRoundTrip(t *testing.T) {

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Plus, ShieldCheck } from "lucide-react";
-import { MoteButton } from "@mote/core-design-system";
-import type { AccountRiskEvent, AccountRiskEventKind, AccountRiskSummary } from "@mote/ai-sdk";
+import { MoteHaloButton } from "@motehalo/core-design-system";
+import type { AccountRiskEvent, AccountRiskEventKind, AccountRiskSummary } from "@motehalo/ai-sdk";
 import {
   formatDurationZh,
   formatFullDateTime,
@@ -116,10 +116,10 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           自动捕获真实状态跃迁（过滤纯网络超时噪音）· WebDAV 克制同步精简节点（单账号 ≤ 50 条）
         </span>
-        <MoteButton
+        <MoteHaloButton
           size="sm"
           variant={composerOpen ? "ghost" : "secondary"}
           icon={<Plus size={12} />}
@@ -127,7 +127,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
           onClick={() => setComposerOpen((v) => !v)}
         >
           {composerOpen ? "收起补录" : "手动补录"}
-        </MoteButton>
+        </MoteHaloButton>
       </div>
 
       {composerOpen && (
@@ -136,8 +136,8 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
           data-testid="risk-manual-form"
           className="flex flex-col gap-2.5 rounded-[11px] p-3.5"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex flex-wrap items-center gap-1.5">
@@ -148,13 +148,13 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
                   key={opt.value}
                   type="button"
                   onClick={() => setDraftKind(opt.value)}
-                  className="mote-focus-ring rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer"
+                  className="motehalo-focus-ring rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer"
                   style={{
-                    backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-                    color: selected ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                    backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+                    color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                     border: selected
-                      ? "1px solid var(--mote-accent)"
-                      : "1px solid var(--mote-border)",
+                      ? "1px solid var(--motehalo-accent)"
+                      : "1px solid var(--motehalo-border)",
                   }}
                 >
                   {opt.label}
@@ -168,11 +168,11 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
             onChange={(e) => setDraftSummary(e.target.value)}
             placeholder="事件说明（例如：网页端提交官方申诉 / 人工确认已解封）"
             data-testid="risk-manual-summary-input"
-            className="mote-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
+            className="motehalo-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              color: "var(--mote-text-primary)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface)",
+              color: "var(--motehalo-text-primary)",
+              border: "1px solid var(--motehalo-border)",
             }}
           />
           <input
@@ -181,18 +181,18 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
             onChange={(e) => setDraftNote(e.target.value)}
             placeholder="可选备注（申诉单号、使用代理节点、操作经过等）"
             data-testid="risk-manual-note-input"
-            className="mote-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
+            className="motehalo-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              color: "var(--mote-text-primary)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface)",
+              color: "var(--motehalo-text-primary)",
+              border: "1px solid var(--motehalo-border)",
             }}
           />
           <div className="flex items-center justify-end gap-2">
-            <MoteButton size="sm" variant="ghost" type="button" onClick={() => setComposerOpen(false)}>
+            <MoteHaloButton size="sm" variant="ghost" type="button" onClick={() => setComposerOpen(false)}>
               取消
-            </MoteButton>
-            <MoteButton
+            </MoteHaloButton>
+            <MoteHaloButton
               size="sm"
               variant="primary"
               type="submit"
@@ -200,7 +200,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
               data-testid="risk-manual-submit"
             >
               保存节点
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </form>
       )}
@@ -208,25 +208,25 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
       {loading && events.length === 0 ? (
         <div
           className="flex flex-col gap-2.5 rounded-[11px] p-4"
-          style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
-          <div className="h-4 w-44 animate-pulse rounded" style={{ backgroundColor: "var(--mote-border)" }} />
-          <div className="h-12 w-full animate-pulse rounded" style={{ backgroundColor: "var(--mote-border)" }} />
+          <div className="h-4 w-44 animate-pulse rounded" style={{ backgroundColor: "var(--motehalo-border)" }} />
+          <div className="h-12 w-full animate-pulse rounded" style={{ backgroundColor: "var(--motehalo-border)" }} />
         </div>
       ) : events.length === 0 ? (
         <div
           data-testid="risk-timeline-empty"
           className="flex flex-col items-center justify-center gap-2 rounded-[12px] py-12 text-center"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px dashed var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px dashed var(--motehalo-border)",
           }}
         >
-          <ShieldCheck size={24} style={{ color: "var(--mote-success)" }} />
-          <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <ShieldCheck size={24} style={{ color: "var(--motehalo-success)" }} />
+          <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             暂无风控或异常记录
           </div>
-          <div className="max-w-[360px] text-[11px] leading-5" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="max-w-[360px] text-[11px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
             该账号目前运行平稳。后续一旦触发风控、需验证、封禁或解除恢复，系统会自动按时间记录完整轨迹。
           </div>
         </div>
@@ -235,7 +235,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
           <span
             aria-hidden
             className="absolute top-2 bottom-2 left-[7px] w-[2px] rounded-full"
-            style={{ backgroundColor: "var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-border)" }}
           />
           {events.map((ev) => (
             <RiskTimelineNode
@@ -272,27 +272,27 @@ const SummaryKpiCard: React.FC<{
 }> = ({ label, value, sub, tone = "neutral" }) => {
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
+        ? "var(--motehalo-warning)"
         : tone === "success"
-          ? "var(--mote-success)"
-          : "var(--mote-text-primary)";
+          ? "var(--motehalo-success)"
+          : "var(--motehalo-text-primary)";
   return (
     <div
       className="flex flex-col gap-1 rounded-[11px] px-3 py-2.5"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
-      <span className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {label}
       </span>
       <span className="truncate text-[13px] font-semibold tabular-nums" style={{ color }}>
         {value}
       </span>
-      <span className="truncate font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="truncate font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
         {sub}
       </span>
     </div>

@@ -8,10 +8,10 @@ export const DetailMetaRow: React.FC<{
   if (!value) return null;
   return (
     <div className="flex items-center justify-between gap-2 text-xs">
-      <span className="shrink-0" style={{ color: "var(--mote-text-tertiary)" }}>
+      <span className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {label}
       </span>
-      <span className="truncate font-mono text-[11px]" style={{ color: "var(--mote-text-primary)" }}>
+      <span className="truncate font-mono text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
         {value}
       </span>
     </div>

@@ -8,7 +8,7 @@ import {
   registerFeatureManifests,
   unregisterFeatureManifests,
   type FeatureManifest,
-} from "@mote/core-navigation";
+} from "@motehalo/core-navigation";
 import { DESKTOP_FEATURE_MANIFESTS } from "../featureRegistry";
 
 describe("Desktop FeatureRegistry integration", () => {

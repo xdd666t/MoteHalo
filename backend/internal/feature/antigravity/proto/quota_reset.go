@@ -3,8 +3,8 @@ package proto
 import (
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/usage"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/usage"
 )
 
 type EffectiveBucket struct {

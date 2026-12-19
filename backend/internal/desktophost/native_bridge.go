@@ -13,10 +13,10 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/app/desktopipc"
-	"mote/backend/internal/core/foundation"
-	corehttp "mote/backend/internal/core/http"
-	"mote/backend/internal/desktophost/filedialog"
+	"motehalo/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/core/foundation"
+	corehttp "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/desktophost/filedialog"
 )
 
 func init() {
@@ -140,19 +140,19 @@ type BroadcastPayload struct {
 	Timestamp int64          `json:"timestamp"`
 }
 
-type MoteIPCService struct {
+type MoteHaloIPCService struct {
 	mu     sync.RWMutex
 	server *desktopipc.Server
 }
 
-func (s *MoteIPCService) setServer(srv *desktopipc.Server) {
+func (s *MoteHaloIPCService) setServer(srv *desktopipc.Server) {
 	s.mu.Lock()
 	s.server = srv
 	s.mu.Unlock()
 }
 
-// Invoke 接收前端 window.mygo.call("Mote.Invoke", method, params) 并派发至本地 RPC 调度器。
-func (s *MoteIPCService) Invoke(ctx context.Context, method string, params jsontext.Value) (jsontext.Value, error) {
+// Invoke 接收前端 window.mygo.call("MoteHalo.Invoke", method, params) 并派发至本地 RPC 调度器。
+func (s *MoteHaloIPCService) Invoke(ctx context.Context, method string, params jsontext.Value) (jsontext.Value, error) {
 	s.mu.RLock()
 	srv := s.server
 	s.mu.RUnlock()
@@ -180,7 +180,7 @@ func (s *MoteIPCService) Invoke(ctx context.Context, method string, params jsont
 
 var (
 	bindOnce   sync.Once
-	ipcService = &MoteIPCService{}
+	ipcService = &MoteHaloIPCService{}
 	ipcEvent   *mygo.Event[BroadcastPayload]
 
 	activeWinMu      sync.Mutex
@@ -229,8 +229,8 @@ func HasEmbeddedIndex(staticFS fs.FS) bool {
 
 func BindMyGoIPC(server *desktopipc.Server, staticFS fs.FS) (embeddedReady bool, unsubscribe func()) {
 	bindOnce.Do(func() {
-		mygo.BindAs("Mote", ipcService)
-		ipcEvent = mygo.NewEvent[BroadcastPayload]("mote:event")
+		mygo.BindAs("MoteHalo", ipcService)
+		ipcEvent = mygo.NewEvent[BroadcastPayload]("motehalo:event")
 	})
 	ipcService.setServer(server)
 

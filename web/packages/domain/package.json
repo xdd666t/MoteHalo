@@ -1,5 +1,5 @@
 {
-  "name": "@mote/domain",
+  "name": "@motehalo/domain",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,6 +12,6 @@
     }
   },
   "dependencies": {
-    "@mote/app-desktop-ipc": "workspace:*"
+    "@motehalo/app-desktop-ipc": "workspace:*"
   }
 }

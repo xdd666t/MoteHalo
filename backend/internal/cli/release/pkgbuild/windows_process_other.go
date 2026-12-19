@@ -2,6 +2,6 @@
 
 package pkgbuild
 
-func stopMoteProcessesNative(_ string) int {
+func stopMoteHaloProcessesNative(_ string) int {
 	return -1
 }

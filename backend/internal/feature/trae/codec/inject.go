@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const timeFormatISO = "2006-01-02T15:04:05.000Z"

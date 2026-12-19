@@ -12,7 +12,7 @@ import (
 )
 
 func TestHelperProcessKeepStdinOpen(t *testing.T) {
-	if os.Getenv("MOTE_TEST_ACP_HELPER") != "1" {
+	if os.Getenv("MOTEHALO_TEST_ACP_HELPER") != "1" {
 		return
 	}
 	sc := bufio.NewScanner(os.Stdin)
@@ -41,7 +41,7 @@ func TestRunCapturedKeepStdinOpenAndStopWhenStdout(t *testing.T) {
 		Name:          "acp-helper",
 		Executable:    exe,
 		Args:          []string{"-test.run=^TestHelperProcessKeepStdinOpen$"},
-		ExtraEnv:      []string{"MOTE_TEST_ACP_HELPER=1"},
+		ExtraEnv:      []string{"MOTEHALO_TEST_ACP_HELPER=1"},
 		Stdin:         []byte("{\"id\":1}\n{\"id\":2}\n"),
 		KeepStdinOpen: true,
 		StopWhenStdout: func(stdout []byte) bool {

@@ -1,5 +1,5 @@
 {
-  "name": "@mote/app-desktop-ipc",
+  "name": "@motehalo/app-desktop-ipc",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     }
   },
   "dependencies": {
-    "@mote/core-foundation": "workspace:*",
-    "@mote/core-persistence": "workspace:*",
+    "@motehalo/core-foundation": "workspace:*",
+    "@motehalo/core-persistence": "workspace:*",
     "@tanstack/react-query": "^5.76.0"
   },
   "peerDependencies": {

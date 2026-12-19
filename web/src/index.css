@@ -4,54 +4,54 @@
 
 :root {
   color-scheme: light;
-  --mote-app-bg: #eef1f6;
-  --mote-rail-bg: #f5f7fb;
-  --mote-sidebar-item-hover: #eaedf5;
-  --mote-sidebar-item-selected: #ffffff;
-  --mote-sidebar-item-selected-border: rgba(197, 206, 221, 0.72);
-  --mote-sidebar-item-selected-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --mote-surface: #ffffff;
-  --mote-surface-subtle: #f6f8fb;
-  --mote-surface-hover: #ecf0f6;
-  --mote-skeleton-base: #e3e8f1;
-  --mote-skeleton-highlight: #f4f6fb;
-  --mote-border: #dce2ec;
-  --mote-border-strong: #c5cedd;
-  --mote-card-border: rgba(15, 23, 42, 0.095);
-  --mote-card-border-hover: rgba(15, 23, 42, 0.17);
-  --mote-text-primary: #111827;
-  --mote-text-secondary: #4b5563;
-  --mote-text-tertiary: #8792a2;
-  --mote-accent: #2563eb;
-  --mote-accent-hover: #1d4ed8;
-  --mote-accent-soft: rgba(37, 99, 235, 0.1);
-  --mote-accent-soft-strong: rgba(37, 99, 235, 0.16);
-  --mote-accent-ring: rgba(37, 99, 235, 0.28);
-  --mote-on-accent: #ffffff;
-  --mote-success: #16a34a;
-  --mote-success-soft: rgba(22, 163, 74, 0.11);
-  --mote-warning: #d97706;
-  --mote-warning-soft: rgba(217, 119, 6, 0.12);
-  --mote-danger: #e11d48;
-  --mote-danger-soft: rgba(225, 29, 72, 0.09);
-  --mote-purple: #7c3aed;
-  --mote-purple-soft: rgba(124, 58, 237, 0.1);
-  --mote-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.055), 0 4px 12px -4px rgba(15, 23, 42, 0.065);
-  --mote-shadow-card-hover: 0 3px 8px -2px rgba(15, 23, 42, 0.08), 0 12px 24px -8px rgba(15, 23, 42, 0.11);
-  --mote-shadow-pill: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.03);
-  --mote-shadow-float: 0 18px 42px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
-  --mote-tooltip-bg: rgba(20, 26, 38, 0.96);
-  --mote-tooltip-border: rgba(255, 255, 255, 0.1);
-  --mote-tooltip-text: #f8fafc;
-  --mote-tooltip-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.24), 0 4px 10px -2px rgba(15, 23, 42, 0.12);
-  --mote-tooltip-card-bg: rgba(255, 255, 255, 0.985);
-  --mote-tooltip-card-border: #dce2ec;
-  --mote-tooltip-card-shadow: 0 16px 38px -10px rgba(15, 23, 42, 0.18), 0 4px 12px -3px rgba(15, 23, 42, 0.08);
-  --mote-backdrop: rgba(14, 18, 27, 0.46);
-  --mote-backdrop-lightbox: rgba(8, 11, 18, 0.82);
-  --mote-radius-ctrl: 0.625rem;
-  --mote-radius-card: 1rem;
-  --mote-font-size-base: 14px;
+  --motehalo-app-bg: #eef1f6;
+  --motehalo-rail-bg: #f5f7fb;
+  --motehalo-sidebar-item-hover: #eaedf5;
+  --motehalo-sidebar-item-selected: #ffffff;
+  --motehalo-sidebar-item-selected-border: rgba(197, 206, 221, 0.72);
+  --motehalo-sidebar-item-selected-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --motehalo-surface: #ffffff;
+  --motehalo-surface-subtle: #f6f8fb;
+  --motehalo-surface-hover: #ecf0f6;
+  --motehalo-skeleton-base: #e3e8f1;
+  --motehalo-skeleton-highlight: #f4f6fb;
+  --motehalo-border: #dce2ec;
+  --motehalo-border-strong: #c5cedd;
+  --motehalo-card-border: rgba(15, 23, 42, 0.095);
+  --motehalo-card-border-hover: rgba(15, 23, 42, 0.17);
+  --motehalo-text-primary: #111827;
+  --motehalo-text-secondary: #4b5563;
+  --motehalo-text-tertiary: #8792a2;
+  --motehalo-accent: #2563eb;
+  --motehalo-accent-hover: #1d4ed8;
+  --motehalo-accent-soft: rgba(37, 99, 235, 0.1);
+  --motehalo-accent-soft-strong: rgba(37, 99, 235, 0.16);
+  --motehalo-accent-ring: rgba(37, 99, 235, 0.28);
+  --motehalo-on-accent: #ffffff;
+  --motehalo-success: #16a34a;
+  --motehalo-success-soft: rgba(22, 163, 74, 0.11);
+  --motehalo-warning: #d97706;
+  --motehalo-warning-soft: rgba(217, 119, 6, 0.12);
+  --motehalo-danger: #e11d48;
+  --motehalo-danger-soft: rgba(225, 29, 72, 0.09);
+  --motehalo-purple: #7c3aed;
+  --motehalo-purple-soft: rgba(124, 58, 237, 0.1);
+  --motehalo-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.055), 0 4px 12px -4px rgba(15, 23, 42, 0.065);
+  --motehalo-shadow-card-hover: 0 3px 8px -2px rgba(15, 23, 42, 0.08), 0 12px 24px -8px rgba(15, 23, 42, 0.11);
+  --motehalo-shadow-pill: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.03);
+  --motehalo-shadow-float: 0 18px 42px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+  --motehalo-tooltip-bg: rgba(20, 26, 38, 0.96);
+  --motehalo-tooltip-border: rgba(255, 255, 255, 0.1);
+  --motehalo-tooltip-text: #f8fafc;
+  --motehalo-tooltip-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.24), 0 4px 10px -2px rgba(15, 23, 42, 0.12);
+  --motehalo-tooltip-card-bg: rgba(255, 255, 255, 0.985);
+  --motehalo-tooltip-card-border: #dce2ec;
+  --motehalo-tooltip-card-shadow: 0 16px 38px -10px rgba(15, 23, 42, 0.18), 0 4px 12px -3px rgba(15, 23, 42, 0.08);
+  --motehalo-backdrop: rgba(14, 18, 27, 0.46);
+  --motehalo-backdrop-lightbox: rgba(8, 11, 18, 0.82);
+  --motehalo-radius-ctrl: 0.625rem;
+  --motehalo-radius-card: 1rem;
+  --motehalo-font-size-base: 14px;
   --color-sidebar: 245 247 251;
   --color-canvas: 238 241 246;
   --color-surface: 255 255 255;
@@ -70,53 +70,53 @@
   --color-success: 22 163 74;
   --color-warning: 217 119 6;
   --color-danger: 225 29 72;
-  accent-color: var(--mote-accent);
+  accent-color: var(--motehalo-accent);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --mote-app-bg: #0c1018;
-  --mote-rail-bg: #111622;
-  --mote-sidebar-item-hover: #1b2232;
-  --mote-sidebar-item-selected: #1f293c;
-  --mote-sidebar-item-selected-border: rgba(55, 70, 97, 0.58);
-  --mote-sidebar-item-selected-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-  --mote-surface: #161d2b;
-  --mote-surface-subtle: #1d2638;
-  --mote-surface-hover: #253046;
-  --mote-skeleton-base: #212a3d;
-  --mote-skeleton-highlight: #2d3a52;
-  --mote-border: #263248;
-  --mote-border-strong: #394a68;
-  --mote-card-border: rgba(148, 163, 184, 0.14);
-  --mote-card-border-hover: rgba(148, 163, 184, 0.26);
-  --mote-text-primary: #f1f5f9;
-  --mote-text-secondary: #9fb0c8;
-  --mote-text-tertiary: #6a7c96;
-  --mote-accent-soft: rgba(59, 130, 246, 0.18);
-  --mote-accent-soft-strong: rgba(59, 130, 246, 0.28);
-  --mote-accent-ring: rgba(59, 130, 246, 0.42);
-  --mote-success: #22c55e;
-  --mote-success-soft: rgba(34, 197, 94, 0.16);
-  --mote-warning: #f59e0b;
-  --mote-warning-soft: rgba(245, 158, 11, 0.18);
-  --mote-danger: #fb7185;
-  --mote-danger-soft: rgba(251, 113, 133, 0.16);
-  --mote-purple: #a78bfa;
-  --mote-purple-soft: rgba(167, 139, 250, 0.18);
-  --mote-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 16px -6px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  --mote-shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.42), 0 14px 28px -8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.075);
-  --mote-shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.32);
-  --mote-shadow-float: 0 22px 48px -12px rgba(0, 0, 0, 0.62), 0 6px 16px -4px rgba(0, 0, 0, 0.35);
-  --mote-tooltip-bg: rgba(31, 40, 58, 0.97);
-  --mote-tooltip-border: #384764;
-  --mote-tooltip-text: #f1f5f9;
-  --mote-tooltip-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.56), 0 4px 10px -2px rgba(0, 0, 0, 0.34);
-  --mote-tooltip-card-bg: rgba(27, 34, 49, 0.985);
-  --mote-tooltip-card-border: #35445e;
-  --mote-tooltip-card-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.64), 0 6px 16px -4px rgba(0, 0, 0, 0.4);
-  --mote-backdrop: rgba(6, 10, 18, 0.64);
-  --mote-backdrop-lightbox: rgba(4, 6, 12, 0.86);
+  --motehalo-app-bg: #0c1018;
+  --motehalo-rail-bg: #111622;
+  --motehalo-sidebar-item-hover: #1b2232;
+  --motehalo-sidebar-item-selected: #1f293c;
+  --motehalo-sidebar-item-selected-border: rgba(55, 70, 97, 0.58);
+  --motehalo-sidebar-item-selected-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --motehalo-surface: #161d2b;
+  --motehalo-surface-subtle: #1d2638;
+  --motehalo-surface-hover: #253046;
+  --motehalo-skeleton-base: #212a3d;
+  --motehalo-skeleton-highlight: #2d3a52;
+  --motehalo-border: #263248;
+  --motehalo-border-strong: #394a68;
+  --motehalo-card-border: rgba(148, 163, 184, 0.14);
+  --motehalo-card-border-hover: rgba(148, 163, 184, 0.26);
+  --motehalo-text-primary: #f1f5f9;
+  --motehalo-text-secondary: #9fb0c8;
+  --motehalo-text-tertiary: #6a7c96;
+  --motehalo-accent-soft: rgba(59, 130, 246, 0.18);
+  --motehalo-accent-soft-strong: rgba(59, 130, 246, 0.28);
+  --motehalo-accent-ring: rgba(59, 130, 246, 0.42);
+  --motehalo-success: #22c55e;
+  --motehalo-success-soft: rgba(34, 197, 94, 0.16);
+  --motehalo-warning: #f59e0b;
+  --motehalo-warning-soft: rgba(245, 158, 11, 0.18);
+  --motehalo-danger: #fb7185;
+  --motehalo-danger-soft: rgba(251, 113, 133, 0.16);
+  --motehalo-purple: #a78bfa;
+  --motehalo-purple-soft: rgba(167, 139, 250, 0.18);
+  --motehalo-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 16px -6px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --motehalo-shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.42), 0 14px 28px -8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.075);
+  --motehalo-shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.32);
+  --motehalo-shadow-float: 0 22px 48px -12px rgba(0, 0, 0, 0.62), 0 6px 16px -4px rgba(0, 0, 0, 0.35);
+  --motehalo-tooltip-bg: rgba(31, 40, 58, 0.97);
+  --motehalo-tooltip-border: #384764;
+  --motehalo-tooltip-text: #f1f5f9;
+  --motehalo-tooltip-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.56), 0 4px 10px -2px rgba(0, 0, 0, 0.34);
+  --motehalo-tooltip-card-bg: rgba(27, 34, 49, 0.985);
+  --motehalo-tooltip-card-border: #35445e;
+  --motehalo-tooltip-card-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.64), 0 6px 16px -4px rgba(0, 0, 0, 0.4);
+  --motehalo-backdrop: rgba(6, 10, 18, 0.64);
+  --motehalo-backdrop-lightbox: rgba(4, 6, 12, 0.86);
   --color-sidebar: 17 22 34;
   --color-canvas: 12 16 24;
   --color-surface: 22 29 43;
@@ -145,9 +145,9 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: var(--mote-app-bg);
-  color: var(--mote-text-primary);
-  font-size: var(--mote-font-size-base);
+  background-color: var(--motehalo-app-bg);
+  color: var(--motehalo-text-primary);
+  font-size: var(--motehalo-font-size-base);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -166,254 +166,254 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--mote-border-strong);
+  background: var(--motehalo-border-strong);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--mote-text-tertiary);
+  background: var(--motehalo-text-tertiary);
 }
 
 /* 激活聚焦内描边防父容器裁切 */
-.mote-focus-ring:focus-visible {
+.motehalo-focus-ring:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--mote-accent);
+  box-shadow: inset 0 0 0 2px var(--motehalo-accent);
 }
 
 /* 卡片优雅微升质感 */
-.mote-card-interactive {
-  box-shadow: var(--mote-shadow-card);
+.motehalo-card-interactive {
+  box-shadow: var(--motehalo-shadow-card);
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
-.mote-card-interactive:hover {
-  box-shadow: var(--mote-shadow-card-hover);
-  border-color: var(--mote-border-strong);
+.motehalo-card-interactive:hover {
+  box-shadow: var(--motehalo-shadow-card-hover);
+  border-color: var(--motehalo-border-strong);
 }
 
 /* 多账号卡片四层景深与交互态（统一覆盖全部 AI 平台标准卡与紧凑卡） */
-.mote-account-card {
-  background: var(--mote-surface);
-  border: 1px solid var(--mote-card-border);
-  box-shadow: var(--mote-shadow-card);
+.motehalo-account-card {
+  background: var(--motehalo-surface);
+  border: 1px solid var(--motehalo-card-border);
+  box-shadow: var(--motehalo-shadow-card);
   transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
-.mote-account-card:hover {
-  border-color: var(--mote-card-border-hover);
-  box-shadow: var(--mote-shadow-card-hover);
+.motehalo-account-card:hover {
+  border-color: var(--motehalo-card-border-hover);
+  box-shadow: var(--motehalo-shadow-card-hover);
 }
-.mote-account-card-selected {
-  border: 1.5px solid var(--mote-accent-ring);
-  box-shadow: 0 0 0 2px var(--mote-accent-soft), var(--mote-shadow-card);
+.motehalo-account-card-selected {
+  border: 1.5px solid var(--motehalo-accent-ring);
+  box-shadow: 0 0 0 2px var(--motehalo-accent-soft), var(--motehalo-shadow-card);
 }
-.mote-account-card-selected:hover {
-  border-color: var(--mote-accent);
-  box-shadow: 0 0 0 2px var(--mote-accent-soft), var(--mote-shadow-card-hover);
+.motehalo-account-card-selected:hover {
+  border-color: var(--motehalo-accent);
+  box-shadow: 0 0 0 2px var(--motehalo-accent-soft), var(--motehalo-shadow-card-hover);
 }
-.mote-account-card-active {
+.motehalo-account-card-active {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--mote-accent) 4.8%, var(--mote-surface)) 0%,
-    var(--mote-surface) 52%
+    color-mix(in srgb, var(--motehalo-accent) 4.8%, var(--motehalo-surface)) 0%,
+    var(--motehalo-surface) 52%
   );
-  border: 1.5px solid var(--mote-accent);
-  box-shadow: 0 0 0 3px var(--mote-accent-soft), var(--mote-shadow-card);
+  border: 1.5px solid var(--motehalo-accent);
+  box-shadow: 0 0 0 3px var(--motehalo-accent-soft), var(--motehalo-shadow-card);
 }
-:root[data-theme="dark"] .mote-account-card-active {
+:root[data-theme="dark"] .motehalo-account-card-active {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--mote-accent) 11%, var(--mote-surface)) 0%,
-    var(--mote-surface) 56%
+    color-mix(in srgb, var(--motehalo-accent) 11%, var(--motehalo-surface)) 0%,
+    var(--motehalo-surface) 56%
   );
 }
-.mote-account-card-active:hover {
-  border-color: var(--mote-accent);
-  box-shadow: 0 0 0 3px var(--mote-accent-soft-strong), var(--mote-shadow-card-hover);
+.motehalo-account-card-active:hover {
+  border-color: var(--motehalo-accent);
+  box-shadow: 0 0 0 3px var(--motehalo-accent-soft-strong), var(--motehalo-shadow-card-hover);
 }
-.mote-account-card-active.mote-account-card-selected {
-  box-shadow: 0 0 0 3px var(--mote-accent-soft-strong), var(--mote-shadow-card-hover);
-  outline: 2px solid var(--mote-accent-ring);
+.motehalo-account-card-active.motehalo-account-card-selected {
+  box-shadow: 0 0 0 3px var(--motehalo-accent-soft-strong), var(--motehalo-shadow-card-hover);
+  outline: 2px solid var(--motehalo-accent-ring);
   outline-offset: 1px;
 }
 /* 多选态：未勾选卡片不显示亮蓝框（含当前活跃号），已勾卡片用实心主题蓝框与淡底清晰区隔 */
-.mote-account-card[data-selection-mode="true"]:not(.mote-account-card-selected) {
-  border: 1px solid var(--mote-card-border);
-  box-shadow: var(--mote-shadow-card);
+.motehalo-account-card[data-selection-mode="true"]:not(.motehalo-account-card-selected) {
+  border: 1px solid var(--motehalo-card-border);
+  box-shadow: var(--motehalo-shadow-card);
 }
-.mote-account-card[data-selection-mode="true"]:not(.mote-account-card-selected):hover {
-  border-color: var(--mote-accent-ring);
-  box-shadow: var(--mote-shadow-card-hover);
+.motehalo-account-card[data-selection-mode="true"]:not(.motehalo-account-card-selected):hover {
+  border-color: var(--motehalo-accent-ring);
+  box-shadow: var(--motehalo-shadow-card-hover);
 }
-.mote-account-card.mote-account-card-selected[data-selection-mode="true"] {
-  background: color-mix(in srgb, var(--mote-accent) 4.2%, var(--mote-surface));
-  border: 2px solid var(--mote-accent);
-  box-shadow: 0 0 0 3px var(--mote-accent-soft), var(--mote-shadow-card);
+.motehalo-account-card.motehalo-account-card-selected[data-selection-mode="true"] {
+  background: color-mix(in srgb, var(--motehalo-accent) 4.2%, var(--motehalo-surface));
+  border: 2px solid var(--motehalo-accent);
+  box-shadow: 0 0 0 3px var(--motehalo-accent-soft), var(--motehalo-shadow-card);
   outline: none;
 }
-:root[data-theme="dark"] .mote-account-card.mote-account-card-selected[data-selection-mode="true"] {
-  background: color-mix(in srgb, var(--mote-accent) 9.5%, var(--mote-surface));
+:root[data-theme="dark"] .motehalo-account-card.motehalo-account-card-selected[data-selection-mode="true"] {
+  background: color-mix(in srgb, var(--motehalo-accent) 9.5%, var(--motehalo-surface));
 }
-.mote-account-card.mote-account-card-selected[data-selection-mode="true"]:hover {
-  border-color: var(--mote-accent-hover);
-  box-shadow: 0 0 0 3px var(--mote-accent-soft-strong), var(--mote-shadow-card-hover);
+.motehalo-account-card.motehalo-account-card-selected[data-selection-mode="true"]:hover {
+  border-color: var(--motehalo-accent-hover);
+  box-shadow: 0 0 0 3px var(--motehalo-accent-soft-strong), var(--motehalo-shadow-card-hover);
 }
-.mote-account-card-dragging {
+.motehalo-account-card-dragging {
   opacity: 0.65;
   z-index: 30;
-  box-shadow: var(--mote-shadow-float);
+  box-shadow: var(--motehalo-shadow-float);
 }
 
 /* 卡片/列表「切号」降噪组合按钮：常态中性白底描边，悬停整卡柔和亮主题色，悬停按钮实心强调 */
-.mote-card-switch-group {
+.motehalo-card-switch-group {
   display: inline-flex;
   align-items: center;
   border-radius: 8px;
-  border: 1px solid var(--mote-border-strong);
-  background-color: var(--mote-surface);
-  color: var(--mote-text-primary);
+  border: 1px solid var(--motehalo-border-strong);
+  background-color: var(--motehalo-surface);
+  color: var(--motehalo-text-primary);
   box-shadow: 0 1px 1.5px rgba(15, 23, 42, 0.04);
   overflow: hidden;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
-:root[data-theme="dark"] .mote-card-switch-group {
-  background-color: var(--mote-surface-subtle);
+:root[data-theme="dark"] .motehalo-card-switch-group {
+  background-color: var(--motehalo-surface-subtle);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
 }
-.mote-card-switch-group-active {
-  border-color: color-mix(in srgb, var(--mote-accent) 28%, transparent);
-  background-color: var(--mote-accent-soft);
-  color: var(--mote-accent);
+.motehalo-card-switch-group-active {
+  border-color: color-mix(in srgb, var(--motehalo-accent) 28%, transparent);
+  background-color: var(--motehalo-accent-soft);
+  color: var(--motehalo-accent);
   box-shadow: none;
 }
-.mote-account-card:hover .mote-card-switch-group:not(.mote-card-switch-group-active):not([data-disabled="true"]),
-.mote-account-row:hover .mote-card-switch-group:not(.mote-card-switch-group-active):not([data-disabled="true"]) {
-  border-color: color-mix(in srgb, var(--mote-accent) 36%, transparent);
-  background-color: var(--mote-accent-soft);
-  color: var(--mote-accent);
+.motehalo-account-card:hover .motehalo-card-switch-group:not(.motehalo-card-switch-group-active):not([data-disabled="true"]),
+.motehalo-account-row:hover .motehalo-card-switch-group:not(.motehalo-card-switch-group-active):not([data-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--motehalo-accent) 36%, transparent);
+  background-color: var(--motehalo-accent-soft);
+  color: var(--motehalo-accent);
 }
-.mote-card-switch-main,
-.mote-card-switch-trigger {
+.motehalo-card-switch-main,
+.motehalo-card-switch-trigger {
   transition: background-color 140ms ease, color 140ms ease;
 }
-.mote-card-switch-trigger {
-  border-left: 1px solid color-mix(in srgb, var(--mote-border-strong) 75%, transparent);
+.motehalo-card-switch-trigger {
+  border-left: 1px solid color-mix(in srgb, var(--motehalo-border-strong) 75%, transparent);
 }
-.mote-card-switch-group-active .mote-card-switch-trigger,
-.mote-account-card:hover .mote-card-switch-group:not([data-disabled="true"]) .mote-card-switch-trigger,
-.mote-account-row:hover .mote-card-switch-group:not([data-disabled="true"]) .mote-card-switch-trigger {
-  border-left-color: color-mix(in srgb, var(--mote-accent) 24%, transparent);
+.motehalo-card-switch-group-active .motehalo-card-switch-trigger,
+.motehalo-account-card:hover .motehalo-card-switch-group:not([data-disabled="true"]) .motehalo-card-switch-trigger,
+.motehalo-account-row:hover .motehalo-card-switch-group:not([data-disabled="true"]) .motehalo-card-switch-trigger {
+  border-left-color: color-mix(in srgb, var(--motehalo-accent) 24%, transparent);
 }
-.mote-card-switch-group:not(.mote-card-switch-group-active) .mote-card-switch-main:not(:disabled):hover,
-.mote-card-switch-group:not(.mote-card-switch-group-active) .mote-card-switch-trigger:not(:disabled):hover {
-  background-color: var(--mote-accent);
-  color: var(--mote-on-accent, #ffffff);
+.motehalo-card-switch-group:not(.motehalo-card-switch-group-active) .motehalo-card-switch-main:not(:disabled):hover,
+.motehalo-card-switch-group:not(.motehalo-card-switch-group-active) .motehalo-card-switch-trigger:not(:disabled):hover {
+  background-color: var(--motehalo-accent);
+  color: var(--motehalo-on-accent, #ffffff);
 }
-.mote-card-switch-group-active .mote-card-switch-main:not(:disabled):hover,
-.mote-card-switch-group-active .mote-card-switch-trigger:not(:disabled):hover {
-  background-color: var(--mote-accent-soft-strong);
+.motehalo-card-switch-group-active .motehalo-card-switch-main:not(:disabled):hover,
+.motehalo-card-switch-group-active .motehalo-card-switch-trigger:not(:disabled):hover {
+  background-color: var(--motehalo-accent-soft-strong);
 }
 
 /* 精致原生滑块跟随主题强调色 */
 input[type="range"] {
-  accent-color: var(--mote-accent);
+  accent-color: var(--motehalo-accent);
   height: 4px;
 }
 
 /* 稳定滚动条槽位防切 Tab 抖动 */
-.mote-scroll-stable {
+.motehalo-scroll-stable {
   scrollbar-gutter: stable;
 }
 
 /* 双程平滑弹层过渡（保留轻量局部动画 + 统一 Radix Presence 双程进退场） */
-@keyframes moteFadeIn {
+@keyframes motehaloFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes moteFadeOut {
+@keyframes motehaloFadeOut {
   from { opacity: 1; }
   to { opacity: 0; }
 }
-@keyframes moteScaleIn {
+@keyframes motehaloScaleIn {
   from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.968); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes moteScaleOut {
+@keyframes motehaloScaleOut {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.972); }
 }
-@keyframes motePaletteIn {
+@keyframes motehaloPaletteIn {
   from { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.976); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes motePaletteOut {
+@keyframes motehaloPaletteOut {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.98); }
 }
-@keyframes moteSlideRight {
+@keyframes motehaloSlideRight {
   from { opacity: 0; transform: translate3d(36px, 0, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-@keyframes moteSlideRightOut {
+@keyframes motehaloSlideRightOut {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
   to { opacity: 0; transform: translate3d(36px, 0, 0); }
 }
-@keyframes moteSlideLeft {
+@keyframes motehaloSlideLeft {
   from { opacity: 0; transform: translate3d(-36px, 0, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-@keyframes moteSlideLeftOut {
+@keyframes motehaloSlideLeftOut {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
   to { opacity: 0; transform: translate3d(-36px, 0, 0); }
 }
-@keyframes moteLightboxIn {
+@keyframes motehaloLightboxIn {
   from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.972); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes moteLightboxOut {
+@keyframes motehaloLightboxOut {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.976); }
 }
-@keyframes motePresenceHoldIn {
+@keyframes motehaloPresenceHoldIn {
   from { opacity: 0.999; }
   to { opacity: 1; }
 }
-@keyframes motePresenceHoldOut {
+@keyframes motehaloPresenceHoldOut {
   from { opacity: 1; }
   to { opacity: 0.999; }
 }
 
-@keyframes motePopoverInBottom {
+@keyframes motehaloPopoverInBottom {
   from { opacity: 0; transform: translate3d(0, -5px, 0) scale(0.965); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes motePopoverOutBottom {
+@keyframes motehaloPopoverOutBottom {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); }
 }
-@keyframes motePopoverInTop {
+@keyframes motehaloPopoverInTop {
   from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.965); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes motePopoverOutTop {
+@keyframes motehaloPopoverOutTop {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.97); }
 }
-@keyframes motePopoverInLeft {
+@keyframes motehaloPopoverInLeft {
   from { opacity: 0; transform: translate3d(5px, 0, 0) scale(0.965); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes motePopoverOutLeft {
+@keyframes motehaloPopoverOutLeft {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(4px, 0, 0) scale(0.97); }
 }
-@keyframes motePopoverInRight {
+@keyframes motehaloPopoverInRight {
   from { opacity: 0; transform: translate3d(-5px, 0, 0) scale(0.965); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes motePopoverOutRight {
+@keyframes motehaloPopoverOutRight {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   to { opacity: 0; transform: translate3d(-4px, 0, 0) scale(0.97); }
 }
 
-@keyframes motePopoverStageIn {
+@keyframes motehaloPopoverStageIn {
   from {
     opacity: 0;
     transform: translate3d(0, 4px, 0);
@@ -424,299 +424,299 @@ input[type="range"] {
   }
 }
 
-.mote-animate-fade {
-  animation: moteFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+.motehalo-animate-fade {
+  animation: motehaloFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.mote-popover-stage {
-  animation: motePopoverStageIn 170ms cubic-bezier(0.22, 1, 0.36, 1);
+.motehalo-popover-stage {
+  animation: motehaloPopoverStageIn 170ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
-.mote-animate-panel {
-  animation: moteScaleIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+.motehalo-animate-panel {
+  animation: motehaloScaleIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.mote-animate-drawer {
-  animation: moteSlideRight 240ms cubic-bezier(0.16, 1, 0.3, 1);
+.motehalo-animate-drawer {
+  animation: motehaloSlideRight 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* 精致斜向柔光骨架屏（双主题自适配） */
-@keyframes moteShimmerSweep {
+@keyframes motehaloShimmerSweep {
   0% { background-position: 100% 0; }
   100% { background-position: -100% 0; }
 }
-.mote-shimmer {
+.motehalo-shimmer {
   background: linear-gradient(
     105deg,
-    var(--mote-skeleton-base) 25%,
-    var(--mote-skeleton-highlight) 48%,
-    var(--mote-skeleton-base) 72%
+    var(--motehalo-skeleton-base) 25%,
+    var(--motehalo-skeleton-highlight) 48%,
+    var(--motehalo-skeleton-base) 72%
   );
   background-size: 240% 100%;
-  animation: moteShimmerSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: motehaloShimmerSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.mote-shimmer-accent {
+.motehalo-shimmer-accent {
   background: linear-gradient(
     105deg,
-    var(--mote-accent-soft-strong) 25%,
-    var(--mote-accent-ring) 48%,
-    var(--mote-accent-soft-strong) 72%
+    var(--motehalo-accent-soft-strong) 25%,
+    var(--motehalo-accent-ring) 48%,
+    var(--motehalo-accent-soft-strong) 72%
   );
   background-size: 240% 100%;
-  animation: moteShimmerSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: motehaloShimmerSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 /* 统一顶层弹层双程 Presence 动画（单一变量源同步幕布、面板与卸载时钟，零波及底页） */
-.mote-overlay-layer {
+.motehalo-overlay-layer {
   isolation: isolate;
-  --mote-overlay-enter-ms: 260ms;
-  --mote-overlay-exit-ms: 200ms;
-  --mote-overlay-ease-in: cubic-bezier(0.16, 1, 0.3, 1);
-  --mote-overlay-ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --motehalo-overlay-enter-ms: 260ms;
+  --motehalo-overlay-exit-ms: 200ms;
+  --motehalo-overlay-ease-in: cubic-bezier(0.16, 1, 0.3, 1);
+  --motehalo-overlay-ease-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
-.mote-overlay-layer[data-overlay-motion="palette"] {
-  --mote-overlay-enter-ms: 220ms;
-  --mote-overlay-exit-ms: 170ms;
+.motehalo-overlay-layer[data-overlay-motion="palette"] {
+  --motehalo-overlay-enter-ms: 220ms;
+  --motehalo-overlay-exit-ms: 170ms;
 }
-.mote-overlay-layer[data-overlay-motion="drawer-right"],
-.mote-overlay-layer[data-overlay-motion="drawer-left"] {
-  --mote-overlay-enter-ms: 280ms;
-  --mote-overlay-exit-ms: 220ms;
+.motehalo-overlay-layer[data-overlay-motion="drawer-right"],
+.motehalo-overlay-layer[data-overlay-motion="drawer-left"] {
+  --motehalo-overlay-enter-ms: 280ms;
+  --motehalo-overlay-exit-ms: 220ms;
 }
-.mote-overlay-layer[data-overlay-motion="lightbox"] {
-  --mote-overlay-enter-ms: 250ms;
-  --mote-overlay-exit-ms: 190ms;
+.motehalo-overlay-layer[data-overlay-motion="lightbox"] {
+  --motehalo-overlay-enter-ms: 250ms;
+  --motehalo-overlay-exit-ms: 190ms;
 }
-.mote-overlay-layer[data-state="open"] {
-  animation: motePresenceHoldIn var(--mote-overlay-enter-ms) linear;
+.motehalo-overlay-layer[data-state="open"] {
+  animation: motehaloPresenceHoldIn var(--motehalo-overlay-enter-ms) linear;
 }
-.mote-overlay-layer[data-state="closed"] {
+.motehalo-overlay-layer[data-state="closed"] {
   pointer-events: none;
-  animation: motePresenceHoldOut var(--mote-overlay-exit-ms) linear forwards;
+  animation: motehaloPresenceHoldOut var(--motehalo-overlay-exit-ms) linear forwards;
 }
-.mote-overlay-backdrop {
+.motehalo-overlay-backdrop {
   will-change: opacity;
   backface-visibility: hidden;
   contain: strict;
 }
-.mote-overlay-layer[data-state="open"] > .mote-overlay-backdrop {
-  animation: moteFadeIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
+.motehalo-overlay-layer[data-state="open"] > .motehalo-overlay-backdrop {
+  animation: motehaloFadeIn var(--motehalo-overlay-enter-ms) var(--motehalo-overlay-ease-in) both;
 }
-.mote-overlay-layer[data-state="closed"] > .mote-overlay-backdrop {
-  animation: moteFadeOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
+.motehalo-overlay-layer[data-state="closed"] > .motehalo-overlay-backdrop {
+  animation: motehaloFadeOut var(--motehalo-overlay-exit-ms) var(--motehalo-overlay-ease-out) forwards;
 }
-.mote-overlay-surface {
+.motehalo-overlay-surface {
   will-change: transform, opacity;
   backface-visibility: hidden;
   contain: layout style;
 }
-.mote-overlay-layer[data-overlay-motion="modal"][data-state="open"] .mote-overlay-surface {
-  animation: moteScaleIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
+.motehalo-overlay-layer[data-overlay-motion="modal"][data-state="open"] .motehalo-overlay-surface {
+  animation: motehaloScaleIn var(--motehalo-overlay-enter-ms) var(--motehalo-overlay-ease-in) both;
 }
-.mote-overlay-layer[data-overlay-motion="modal"][data-state="closed"] .mote-overlay-surface {
-  animation: moteScaleOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
+.motehalo-overlay-layer[data-overlay-motion="modal"][data-state="closed"] .motehalo-overlay-surface {
+  animation: motehaloScaleOut var(--motehalo-overlay-exit-ms) var(--motehalo-overlay-ease-out) forwards;
 }
-.mote-overlay-layer[data-overlay-motion="palette"][data-state="open"] .mote-overlay-surface {
-  animation: motePaletteIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
+.motehalo-overlay-layer[data-overlay-motion="palette"][data-state="open"] .motehalo-overlay-surface {
+  animation: motehaloPaletteIn var(--motehalo-overlay-enter-ms) var(--motehalo-overlay-ease-in) both;
 }
-.mote-overlay-layer[data-overlay-motion="palette"][data-state="closed"] .mote-overlay-surface {
-  animation: motePaletteOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
+.motehalo-overlay-layer[data-overlay-motion="palette"][data-state="closed"] .motehalo-overlay-surface {
+  animation: motehaloPaletteOut var(--motehalo-overlay-exit-ms) var(--motehalo-overlay-ease-out) forwards;
 }
-.mote-overlay-layer[data-overlay-motion="drawer-right"][data-state="open"] .mote-overlay-surface {
-  animation: moteSlideRight var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
+.motehalo-overlay-layer[data-overlay-motion="drawer-right"][data-state="open"] .motehalo-overlay-surface {
+  animation: motehaloSlideRight var(--motehalo-overlay-enter-ms) var(--motehalo-overlay-ease-in) both;
 }
-.mote-overlay-layer[data-overlay-motion="drawer-right"][data-state="closed"] .mote-overlay-surface {
-  animation: moteSlideRightOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
+.motehalo-overlay-layer[data-overlay-motion="drawer-right"][data-state="closed"] .motehalo-overlay-surface {
+  animation: motehaloSlideRightOut var(--motehalo-overlay-exit-ms) var(--motehalo-overlay-ease-out) forwards;
 }
-.mote-overlay-layer[data-overlay-motion="drawer-left"][data-state="open"] .mote-overlay-surface {
-  animation: moteSlideLeft var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
+.motehalo-overlay-layer[data-overlay-motion="drawer-left"][data-state="open"] .motehalo-overlay-surface {
+  animation: motehaloSlideLeft var(--motehalo-overlay-enter-ms) var(--motehalo-overlay-ease-in) both;
 }
-.mote-overlay-layer[data-overlay-motion="drawer-left"][data-state="closed"] .mote-overlay-surface {
-  animation: moteSlideLeftOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
+.motehalo-overlay-layer[data-overlay-motion="drawer-left"][data-state="closed"] .motehalo-overlay-surface {
+  animation: motehaloSlideLeftOut var(--motehalo-overlay-exit-ms) var(--motehalo-overlay-ease-out) forwards;
 }
-.mote-overlay-layer[data-overlay-motion="lightbox"][data-state="open"] .mote-overlay-surface {
-  animation: moteLightboxIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
+.motehalo-overlay-layer[data-overlay-motion="lightbox"][data-state="open"] .motehalo-overlay-surface {
+  animation: motehaloLightboxIn var(--motehalo-overlay-enter-ms) var(--motehalo-overlay-ease-in) both;
 }
-.mote-overlay-layer[data-overlay-motion="lightbox"][data-state="closed"] .mote-overlay-surface {
-  animation: moteLightboxOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
+.motehalo-overlay-layer[data-overlay-motion="lightbox"][data-state="closed"] .motehalo-overlay-surface {
+  animation: motehaloLightboxOut var(--motehalo-overlay-exit-ms) var(--motehalo-overlay-ease-out) forwards;
 }
 
 /* 统一浮层（Popover / DropdownMenu / ContextMenu / Select / 锚点菜单）双程方向动效 */
-.mote-popover-surface {
-  --mote-popover-enter-ms: 180ms;
-  --mote-popover-exit-ms: 140ms;
+.motehalo-popover-surface {
+  --motehalo-popover-enter-ms: 180ms;
+  --motehalo-popover-exit-ms: 140ms;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
-.mote-popover-surface[data-state="closed"] {
+.motehalo-popover-surface[data-state="closed"] {
   pointer-events: none;
 }
-.mote-popover-surface[data-state="open"] {
-  animation: motePopoverInBottom var(--mote-popover-enter-ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+.motehalo-popover-surface[data-state="open"] {
+  animation: motehaloPopoverInBottom var(--motehalo-popover-enter-ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.mote-popover-surface[data-state="closed"] {
-  animation: motePopoverOutBottom var(--mote-popover-exit-ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.motehalo-popover-surface[data-state="closed"] {
+  animation: motehaloPopoverOutBottom var(--motehalo-popover-exit-ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
-.mote-popover-surface[data-side="top"][data-state="open"] {
-  animation-name: motePopoverInTop;
+.motehalo-popover-surface[data-side="top"][data-state="open"] {
+  animation-name: motehaloPopoverInTop;
 }
-.mote-popover-surface[data-side="top"][data-state="closed"] {
-  animation-name: motePopoverOutTop;
+.motehalo-popover-surface[data-side="top"][data-state="closed"] {
+  animation-name: motehaloPopoverOutTop;
 }
-.mote-popover-surface[data-side="left"][data-state="open"] {
-  animation-name: motePopoverInLeft;
+.motehalo-popover-surface[data-side="left"][data-state="open"] {
+  animation-name: motehaloPopoverInLeft;
 }
-.mote-popover-surface[data-side="left"][data-state="closed"] {
-  animation-name: motePopoverOutLeft;
+.motehalo-popover-surface[data-side="left"][data-state="closed"] {
+  animation-name: motehaloPopoverOutLeft;
 }
-.mote-popover-surface[data-side="right"][data-state="open"] {
-  animation-name: motePopoverInRight;
+.motehalo-popover-surface[data-side="right"][data-state="open"] {
+  animation-name: motehaloPopoverInRight;
 }
-.mote-popover-surface[data-side="right"][data-state="closed"] {
-  animation-name: motePopoverOutRight;
+.motehalo-popover-surface[data-side="right"][data-state="closed"] {
+  animation-name: motehaloPopoverOutRight;
 }
 
-@keyframes moteTooltipInTop {
+@keyframes motehaloTooltipInTop {
   from { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.985); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes moteTooltipInBottom {
+@keyframes motehaloTooltipInBottom {
   from { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.985); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-.mote-tooltip-enter[data-placement="top"] {
-  animation: moteTooltipInTop 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.motehalo-tooltip-enter[data-placement="top"] {
+  animation: motehaloTooltipInTop 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.mote-tooltip-enter[data-placement="bottom"] {
-  animation: moteTooltipInBottom 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.motehalo-tooltip-enter[data-placement="bottom"] {
+  animation: motehaloTooltipInBottom 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.mote-markdown {
+.motehalo-markdown {
   font-size: 13px;
   line-height: 1.65;
-  color: var(--mote-text-primary);
+  color: var(--motehalo-text-primary);
 }
-.mote-markdown > :first-child {
+.motehalo-markdown > :first-child {
   margin-top: 0;
 }
-.mote-markdown > :last-child {
+.motehalo-markdown > :last-child {
   margin-bottom: 0;
 }
-.mote-markdown h1,
-.mote-markdown h2,
-.mote-markdown h3,
-.mote-markdown h4 {
+.motehalo-markdown h1,
+.motehalo-markdown h2,
+.motehalo-markdown h3,
+.motehalo-markdown h4 {
   font-weight: 600;
   line-height: 1.4;
-  color: var(--mote-text-primary);
+  color: var(--motehalo-text-primary);
   margin: 0.75em 0 0.35em;
 }
-.mote-markdown h1 { font-size: 15px; }
-.mote-markdown h2 { font-size: 14px; }
-.mote-markdown h3,
-.mote-markdown h4 { font-size: 13px; }
-.mote-markdown p {
+.motehalo-markdown h1 { font-size: 15px; }
+.motehalo-markdown h2 { font-size: 14px; }
+.motehalo-markdown h3,
+.motehalo-markdown h4 { font-size: 13px; }
+.motehalo-markdown p {
   margin: 0.45em 0;
 }
-.mote-markdown ul,
-.mote-markdown ol {
+.motehalo-markdown ul,
+.motehalo-markdown ol {
   margin: 0.4em 0;
   padding-left: 1.25rem;
 }
-.mote-markdown ul {
+.motehalo-markdown ul {
   list-style-type: disc;
 }
-.mote-markdown ol {
+.motehalo-markdown ol {
   list-style-type: decimal;
 }
-.mote-markdown li {
+.motehalo-markdown li {
   margin: 0.25em 0;
 }
-.mote-markdown li > ul,
-.mote-markdown li > ol {
+.motehalo-markdown li > ul,
+.motehalo-markdown li > ol {
   margin: 0.2em 0;
 }
-.mote-markdown strong {
+.motehalo-markdown strong {
   font-weight: 600;
-  color: var(--mote-text-primary);
+  color: var(--motehalo-text-primary);
 }
-.mote-markdown code {
+.motehalo-markdown code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.85em;
   padding: 0.08rem 0.35rem;
   border-radius: 5px;
-  background-color: var(--mote-surface);
-  border: 1px solid var(--mote-border);
-  color: var(--mote-text-primary);
+  background-color: var(--motehalo-surface);
+  border: 1px solid var(--motehalo-border);
+  color: var(--motehalo-text-primary);
   word-break: break-word;
 }
-.mote-markdown pre {
+.motehalo-markdown pre {
   margin: 0.55em 0;
   padding: 0.65rem 0.75rem;
   border-radius: 8px;
-  background-color: var(--mote-surface);
-  border: 1px solid var(--mote-border);
+  background-color: var(--motehalo-surface);
+  border: 1px solid var(--motehalo-border);
   overflow-x: auto;
   line-height: 1.5;
 }
-.mote-markdown pre code {
+.motehalo-markdown pre code {
   padding: 0;
   border: none;
   background: transparent;
   font-size: 12px;
   word-break: normal;
 }
-.mote-markdown blockquote {
+.motehalo-markdown blockquote {
   margin: 0.5em 0;
   padding: 0.15rem 0.75rem;
-  border-left: 3px solid var(--mote-accent);
-  color: var(--mote-text-secondary);
+  border-left: 3px solid var(--motehalo-accent);
+  color: var(--motehalo-text-secondary);
 }
-.mote-markdown a {
-  color: var(--mote-accent);
+.motehalo-markdown a {
+  color: var(--motehalo-accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.mote-markdown a:hover {
-  color: var(--mote-accent-hover);
+.motehalo-markdown a:hover {
+  color: var(--motehalo-accent-hover);
 }
-.mote-markdown hr {
+.motehalo-markdown hr {
   margin: 0.75em 0;
   border: 0;
-  border-top: 1px solid var(--mote-border);
+  border-top: 1px solid var(--motehalo-border);
 }
-.mote-markdown table {
+.motehalo-markdown table {
   width: 100%;
   border-collapse: collapse;
   margin: 0.55em 0;
   font-size: 12px;
 }
-.mote-markdown th,
-.mote-markdown td {
-  border: 1px solid var(--mote-border);
+.motehalo-markdown th,
+.motehalo-markdown td {
+  border: 1px solid var(--motehalo-border);
   padding: 0.3rem 0.5rem;
   text-align: left;
 }
-.mote-markdown th {
+.motehalo-markdown th {
   font-weight: 600;
-  background-color: var(--mote-surface);
+  background-color: var(--motehalo-surface);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mote-overlay-layer[data-state="open"],
-  .mote-overlay-layer[data-state="closed"],
-  .mote-overlay-layer[data-state="open"] > .mote-overlay-backdrop,
-  .mote-overlay-layer[data-state="closed"] > .mote-overlay-backdrop,
-  .mote-overlay-layer[data-state="open"] .mote-overlay-surface,
-  .mote-overlay-layer[data-state="closed"] .mote-overlay-surface,
-  .mote-popover-surface[data-state="open"],
-  .mote-popover-surface[data-state="closed"],
-  .mote-animate-fade,
-  .mote-animate-panel,
-  .mote-animate-drawer,
-  .mote-popover-stage,
-  .mote-tooltip-enter[data-placement="top"],
-  .mote-tooltip-enter[data-placement="bottom"],
-  .mote-shimmer,
-  .mote-shimmer-accent {
+  .motehalo-overlay-layer[data-state="open"],
+  .motehalo-overlay-layer[data-state="closed"],
+  .motehalo-overlay-layer[data-state="open"] > .motehalo-overlay-backdrop,
+  .motehalo-overlay-layer[data-state="closed"] > .motehalo-overlay-backdrop,
+  .motehalo-overlay-layer[data-state="open"] .motehalo-overlay-surface,
+  .motehalo-overlay-layer[data-state="closed"] .motehalo-overlay-surface,
+  .motehalo-popover-surface[data-state="open"],
+  .motehalo-popover-surface[data-state="closed"],
+  .motehalo-animate-fade,
+  .motehalo-animate-panel,
+  .motehalo-animate-drawer,
+  .motehalo-popover-stage,
+  .motehalo-tooltip-enter[data-placement="top"],
+  .motehalo-tooltip-enter[data-placement="bottom"],
+  .motehalo-shimmer,
+  .motehalo-shimmer-accent {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
   }

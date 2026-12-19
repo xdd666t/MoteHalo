@@ -9,15 +9,15 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import type { AppSettings, SettingsSnapshot, StartupStatus, UpdaterStatus } from "@mote/domain";
+import type { AppSettings, SettingsSnapshot, StartupStatus, UpdaterStatus } from "@motehalo/domain";
 import {
-  MoteBadge,
-  MoteButton,
-  MoteCard,
-  MoteInput,
-  MoteProgressBar,
-  MoteSwitch,
-} from "@mote/core-design-system";
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloCard,
+  MoteHaloInput,
+  MoteHaloProgressBar,
+  MoteHaloSwitch,
+} from "@motehalo/core-design-system";
 import { McpAutomationCard } from "./McpAutomationCard";
 
 export interface GeneralSettingsSectionProps {
@@ -86,9 +86,9 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
   return (
     <div className="flex flex-col gap-3.5" data-testid="settings-general-section">
       {/* 1. 启动与驻留 */}
-      <MoteCard className="flex flex-col p-5" data-testid="settings-startup-card">
+      <MoteHaloCard className="flex flex-col p-5" data-testid="settings-startup-card">
         <div className="mb-3 flex items-center gap-2">
-          <Power size={15} style={{ color: "var(--mote-accent)" }} />
+          <Power size={15} style={{ color: "var(--motehalo-accent)" }} />
           <span className="text-[13px] font-semibold tracking-tight">启动与驻留</span>
         </div>
 
@@ -98,16 +98,16 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[14px] font-semibold">开机自启</span>
               <span data-testid="startup-status-badge" className="inline-flex">
-                <MoteBadge tone={startupBadge.tone} dot={startupBadge.dot}>
+                <MoteHaloBadge tone={startupBadge.tone} dot={startupBadge.dot}>
                   {startupBadge.label}
-                </MoteBadge>
+                </MoteHaloBadge>
               </span>
             </div>
-            <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
-              系统登录后自动启动 Mote，持续提供任务栏监控与后台守护。
+            <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
+              系统登录后自动启动 MoteHalo，持续提供任务栏监控与后台守护。
             </div>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={s.behavior.openAtLogin}
             disabled={startupUnsupported}
             ariaLabel="开机自启"
@@ -126,22 +126,22 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
             data-testid="startup-stale-banner"
             className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] px-3.5 py-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-warning-soft)",
-              color: "var(--mote-text-primary)",
+              backgroundColor: "var(--motehalo-warning-soft)",
+              color: "var(--motehalo-text-primary)",
             }}
           >
             <div className="flex min-w-0 flex-1 items-start gap-2">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: "var(--mote-warning)" }} />
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-warning)" }} />
               <div className="min-w-0">
                 <div className="font-medium">系统自启项仍指向旧安装路径</div>
                 {startup.registeredPath && (
-                  <div className="mt-0.5 truncate font-mono text-[11px]" style={{ color: "var(--mote-text-secondary)" }} title={startup.registeredPath}>
+                  <div className="mt-0.5 truncate font-mono text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }} title={startup.registeredPath}>
                     旧路径：{startup.registeredPath}
                   </div>
                 )}
               </div>
             </div>
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="primary"
               data-testid="startup-repair-btn"
@@ -154,7 +154,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
               }
             >
               修复路径
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         )}
 
@@ -163,12 +163,12 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
             data-testid="startup-blocked-banner"
             className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] px-3.5 py-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-danger-soft)",
-              color: "var(--mote-text-primary)",
+              backgroundColor: "var(--motehalo-danger-soft)",
+              color: "var(--motehalo-text-primary)",
             }}
           >
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <AlertTriangle size={14} className="shrink-0" style={{ color: "var(--mote-danger)" }} />
+              <AlertTriangle size={14} className="shrink-0" style={{ color: "var(--motehalo-danger)" }} />
               <span>
                 {snapshot.hostOs === "darwin"
                   ? "开机自启已在 macOS 系统设置「登录项」中被禁用。"
@@ -178,7 +178,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 data-testid="startup-open-system-btn"
@@ -186,8 +186,8 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
                 onClick={onOpenSystemStartupSettings}
               >
                 系统启动设置
-              </MoteButton>
-              <MoteButton
+              </MoteHaloButton>
+              <MoteHaloButton
                 size="sm"
                 variant="primary"
                 data-testid="startup-reenable-btn"
@@ -199,7 +199,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
                 }
               >
                 重新启用
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           </div>
         )}
@@ -210,19 +210,19 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
             data-testid="startup-silent-row"
             className="mt-3.5 flex items-center justify-between gap-4 rounded-[10px] px-3.5 py-3"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-semibold">启动后静默驻留托盘</div>
-              <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+              <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
                 {snapshot.hostOs === "darwin"
                   ? "开机直接驻留顶部菜单栏不弹出主窗口，随时可从菜单栏图标唤起；关闭后开机直接打开主界面。"
                   : "开机直接进入系统托盘不弹出主窗口，随时可从系统托盘图标唤起；关闭后开机直接打开主界面。"}
               </div>
             </div>
-            <MoteSwitch
+            <MoteHaloSwitch
               checked={s.behavior.startMinimizedToTray}
               ariaLabel="启动后静默驻留托盘"
               onChange={(v) =>
@@ -238,17 +238,17 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
         {/* 关闭窗口行为 */}
         <div
           className="mt-4 flex items-center justify-between gap-4 pt-4"
-          style={{ borderTop: "1px solid var(--mote-border)" }}
+          style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold">关闭窗口时驻留后台</div>
-            <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+            <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
               {snapshot.hostOs === "darwin"
                 ? "点击关闭按钮时收进菜单栏并释放界面内存，菜单栏监控与后台任务持续运行。"
                 : "点击关闭按钮时收进系统托盘并释放界面内存，状态监控与后台任务持续运行。"}
             </div>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={s.behavior.closeToTray}
             ariaLabel="关闭窗口时驻留后台"
             onChange={(v) =>
@@ -261,15 +261,15 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
           <div
             data-testid="settings-hide-dock-row"
             className="mt-4 flex items-center justify-between gap-4 pt-4"
-            style={{ borderTop: "1px solid var(--mote-border)" }}
+            style={{ borderTop: "1px solid var(--motehalo-border)" }}
           >
             <div className="min-w-0 flex-1">
               <div className="text-[14px] font-semibold">隐藏 macOS Dock 图标</div>
-              <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+              <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
                 开启后应用仅驻留顶部菜单栏，不占用程序坞空间；随时可通过顶部菜单栏图标重新打开主窗口。
               </div>
             </div>
-            <MoteSwitch
+            <MoteHaloSwitch
               checked={Boolean(s.behavior.hideDockIcon)}
               ariaLabel="隐藏 macOS Dock 图标"
               onChange={(v) =>
@@ -281,53 +281,53 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
             />
           </div>
         )}
-      </MoteCard>
+      </MoteHaloCard>
 
       {/* 2. 应用更新 */}
-      <MoteCard className="flex flex-col gap-4 p-5" data-testid="settings-updater-card">
+      <MoteHaloCard className="flex flex-col gap-4 p-5" data-testid="settings-updater-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Sparkles size={15} style={{ color: "var(--mote-accent)" }} />
+              <Sparkles size={15} style={{ color: "var(--motehalo-accent)" }} />
               <span className="text-[14px] font-semibold">应用更新</span>
-              <MoteBadge tone="neutral">v{updaterStatus.currentVersion || snapshot.appVersion}</MoteBadge>
+              <MoteHaloBadge tone="neutral">v{updaterStatus.currentVersion || snapshot.appVersion}</MoteHaloBadge>
               {updaterStatus.readyToInstall ? (
-                <MoteBadge tone="success" dot>
+                <MoteHaloBadge tone="success" dot>
                   已就绪 v{updaterStatus.latestVersion}
-                </MoteBadge>
+                </MoteHaloBadge>
               ) : updaterStatus.phase === "Downloading" ? (
-                <MoteBadge tone="accent" dot>
+                <MoteHaloBadge tone="accent" dot>
                   下载中 {updaterStatus.progressPercent}%
-                </MoteBadge>
+                </MoteHaloBadge>
               ) : updaterStatus.phase === "Failed" ? (
-                <MoteBadge tone="danger">检查失败</MoteBadge>
+                <MoteHaloBadge tone="danger">检查失败</MoteHaloBadge>
               ) : !updaterStatus.updateEnabled ? (
-                <MoteBadge tone="neutral">开发模式</MoteBadge>
+                <MoteHaloBadge tone="neutral">开发模式</MoteHaloBadge>
               ) : (
-                <MoteBadge tone="neutral">已是最新</MoteBadge>
+                <MoteHaloBadge tone="neutral">已是最新</MoteHaloBadge>
               )}
             </div>
-            <div className="mt-1 text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+            <div className="mt-1 text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
               自动校验更新签名并复用系统代理与下方下载加速源，安全完成原地升级。
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {updaterStatus.readyToInstall ? (
               <>
-                <MoteButton size="sm" variant="secondary" onClick={() => onOpenUpdaterModal(updaterStatus)}>
+                <MoteHaloButton size="sm" variant="secondary" onClick={() => onOpenUpdaterModal(updaterStatus)}>
                   查看更新内容
-                </MoteButton>
-                <MoteButton
+                </MoteHaloButton>
+                <MoteHaloButton
                   size="sm"
                   variant="primary"
                   data-testid="settings-relaunch-update-btn"
                   onClick={onInstallUpdate}
                 >
                   立即重启更新
-                </MoteButton>
+                </MoteHaloButton>
               </>
             ) : (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="primary"
                 disabled={checkingUpdate || updaterStatus.phase === "Downloading"}
@@ -340,44 +340,44 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
                   : updaterStatus.phase === "Downloading"
                     ? `下载中 ${updaterStatus.progressPercent}%`
                     : "检查更新"}
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </div>
         </div>
 
         {updaterStatus.phase === "Downloading" && (
-          <MoteProgressBar percent={updaterStatus.progressPercent} tone="accent" height={5} />
+          <MoteHaloProgressBar percent={updaterStatus.progressPercent} tone="accent" height={5} />
         )}
 
         <div
           className="flex items-center justify-between gap-4 pt-4"
-          style={{ borderTop: "1px solid var(--mote-border)" }}
+          style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold">自动检查更新</div>
-            <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+            <div className="mt-0.5 text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
               启动或回到前台时后台静默检查并预下载新版本，重启即可无缝升级。
             </div>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={autoCheckUpdate}
             ariaLabel="自动检查更新"
             onChange={onToggleAutoCheckUpdate}
           />
         </div>
-      </MoteCard>
+      </MoteHaloCard>
 
       {/* 3. 网络与下载加速 */}
-      <MoteCard className="flex flex-col gap-3 p-5" data-testid="settings-mirror-card">
+      <MoteHaloCard className="flex flex-col gap-3 p-5" data-testid="settings-mirror-card">
         <div className="flex items-center gap-2">
-          <Globe size={15} style={{ color: "var(--mote-accent)" }} />
+          <Globe size={15} style={{ color: "var(--motehalo-accent)" }} />
           <span className="text-[14px] font-semibold">GitHub 下载加速镜像（可选）</span>
         </div>
-        <div className="text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+        <div className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
           仅用于加速应用更新与组件下载；留空默认直连 GitHub 官方源，加速失败时自动回退。
         </div>
         <div className="flex items-center gap-2">
-          <MoteInput
+          <MoteHaloInput
             value={mirrorDraft}
             onChange={(e) => onChangeMirrorDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -389,7 +389,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
             placeholder="例如 https://ghfast.top（留空直连官方源）"
           />
           {(savedMirror !== "" || mirrorDraft.trim() !== "") && (
-            <MoteButton
+            <MoteHaloButton
               variant="secondary"
               icon={<X size={13} />}
               onClick={() => {
@@ -400,17 +400,17 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
               }}
             >
               清空
-            </MoteButton>
+            </MoteHaloButton>
           )}
-          <MoteButton
+          <MoteHaloButton
             variant="primary"
             disabled={!mirrorDirty}
             onClick={() => commitMirror(trimmedDraft, "已保存下载镜像配置")}
           >
             保存
-          </MoteButton>
+          </MoteHaloButton>
         </div>
-      </MoteCard>
+      </MoteHaloCard>
 
       {/* 4. CLI 与本机 MCP 接入 */}
       <McpAutomationCard />

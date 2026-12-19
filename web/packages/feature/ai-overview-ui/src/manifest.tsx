@@ -1,10 +1,10 @@
 import React, { Suspense, useEffect, useMemo } from "react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
-import { useStore } from "@mote/core-foundation";
-import type { FeatureManifest } from "@mote/core-navigation";
-import { AI_OVERVIEW_ROUTE_ID } from "@mote/ai-sdk";
-import type { PlatformUsageWindowSettingsSlotProps } from "@mote/ai-usage";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { useStore } from "@motehalo/core-foundation";
+import type { FeatureManifest } from "@motehalo/core-navigation";
+import { AI_OVERVIEW_ROUTE_ID } from "@motehalo/ai-sdk";
+import type { PlatformUsageWindowSettingsSlotProps } from "@motehalo/ai-usage";
 import { AIOverviewIcon } from "./AIOverviewIcon";
 
 const LazyAIOverviewPage = React.lazy(() =>
@@ -16,10 +16,10 @@ const LazyTaskbarQuickSwitcherPopover = React.lazy(() =>
   })),
 );
 const LazyPlatformUsageWindowApp = React.lazy(() =>
-  import("@mote/ai-usage").then((m) => ({ default: m.PlatformUsageWindowApp })),
+  import("@motehalo/ai-usage").then((m) => ({ default: m.PlatformUsageWindowApp })),
 );
 const LazyQuotaRefreshStrategyDialog = React.lazy(() =>
-  import("@mote/ai-workbench").then((m) => ({ default: m.QuotaRefreshStrategyDialog })),
+  import("@motehalo/ai-workbench").then((m) => ({ default: m.QuotaRefreshStrategyDialog })),
 );
 
 export { AI_OVERVIEW_ROUTE_ID };
@@ -77,13 +77,13 @@ const UsageWindowSettingsBridge: React.FC<PlatformUsageWindowSettingsSlotProps> 
           void store.getState().recomputeLiveQuota(platform).catch(() => {});
         }}
         onOpenPath={(path) => {
-          void env.backend.call("host.openPath", { path }).catch(() => showMoteToast("打开路径失败"));
+          void env.backend.call("host.openPath", { path }).catch(() => showMoteHaloToast("打开路径失败"));
         }}
         onCopyText={(text, label = "内容") => {
           void env.backend
             .call("host.writeClipboard", { text })
-            .then(() => showMoteToast(`已复制${label}`))
-            .catch(() => showMoteToast("复制失败"));
+            .then(() => showMoteHaloToast(`已复制${label}`))
+            .catch(() => showMoteHaloToast("复制失败"));
         }}
       />
     </Suspense>

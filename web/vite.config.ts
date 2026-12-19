@@ -6,7 +6,7 @@ import react from "@vitejs/plugin-react";
 const rootDir = __dirname;
 
 /**
- * 动态扫描 web/packages 下全部 @mote/* 工作区包，自动建立源码别名。
+ * 动态扫描 web/packages 下全部 @motehalo/* 工作区包，自动建立源码别名。
  * 新增独立平台包时无需手工修改 vite.config.ts。
  */
 function discoverWorkspaceAliases(): Record<string, string> {
@@ -19,7 +19,7 @@ function discoverWorkspaceAliases(): Record<string, string> {
     if (fs.existsSync(pkgPath) && fs.existsSync(entryPath)) {
       try {
         const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { name?: string };
-        if (pkg.name && pkg.name.startsWith("@mote/")) {
+        if (pkg.name && pkg.name.startsWith("@motehalo/")) {
           aliases[pkg.name] = entryPath;
         }
       } catch {

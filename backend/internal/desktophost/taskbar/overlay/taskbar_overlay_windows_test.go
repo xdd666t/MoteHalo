@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/image/font"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // TestTaskbarOverlayAISlotGapAndFit 校验 Windows 原生任务栏叠加层在 Segoe UI TrueType 字体下的紧凑排布与防溢出。

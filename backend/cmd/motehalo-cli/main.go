@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	"mote/backend/internal/cli/arch"
-	"mote/backend/internal/cli/cliutil"
-	"mote/backend/internal/cli/mcp"
-	"mote/backend/internal/cli/release"
-	"mote/backend/internal/cli/release/changelog"
-	"mote/backend/internal/cli/release/pkgbuild"
-	"mote/backend/internal/cli/usercmd"
+	"motehalo/backend/internal/cli/arch"
+	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/mcp"
+	"motehalo/backend/internal/cli/release"
+	"motehalo/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/cli/release/pkgbuild"
+	"motehalo/backend/internal/cli/usercmd"
 )
 
 func main() {
@@ -36,7 +36,7 @@ func execute(args []string) int {
 	}
 
 	if len(args) < 2 {
-		fmt.Fprintf(os.Stderr, "[mote-cli] 缺少子命令，当前参数: %v\n", args)
+		fmt.Fprintf(os.Stderr, "[motehalo-cli] 缺少子命令，当前参数: %v\n", args)
 		printUsage()
 		return 2
 	}
@@ -50,7 +50,7 @@ func execute(args []string) int {
 
 	repoRoot, err := cliutil.FindRepoRoot(flags.Strings["repo-root"])
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[mote-cli] %v\n", err)
+		fmt.Fprintf(os.Stderr, "[motehalo-cli] %v\n", err)
 		return 1
 	}
 
@@ -83,7 +83,7 @@ func cliValueFlags() map[string]bool {
 }
 
 func unknownCommand(group, sub string) int {
-	fmt.Fprintf(os.Stderr, "[mote-cli] 未知命令: %s %s\n", group, sub)
+	fmt.Fprintf(os.Stderr, "[motehalo-cli] 未知命令: %s %s\n", group, sub)
 	printUsage()
 	return 2
 }
@@ -192,7 +192,7 @@ func runWindowsCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 	case "generate-icon":
 		return pkgbuild.GenerateAppIcon(repoRoot)
 	case "stop-processes":
-		return pkgbuild.StopMoteProcesses(flags.Strings["root"])
+		return pkgbuild.StopMoteHaloProcesses(flags.Strings["root"])
 	case "build-exe":
 		return pkgbuild.BuildWindowsExeWithOptions(repoRoot, windowsBuildOpts(flags))
 	case "build-installer":
@@ -315,13 +315,13 @@ func runReleaseCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 }
 
 func printUsage() {
-	fmt.Println(`Mote Unified Go CLI
+	fmt.Println(`MoteHalo Unified Go CLI
 
 用法:
-  go -C backend run ./cmd/mote-cli <group> <command> [options]
+  go -C backend run ./cmd/motehalo-cli <group> <command> [options]
 
 支持的领域与命令:
-  doctor      [--data-dir <dir>] [--json]                                         检查本机 Mote 后台连通性与账号概览
+  doctor      [--data-dir <dir>] [--json]                                         检查本机 MoteHalo 后台连通性与账号概览
   account     platforms | list <platform> | quota <platform> <id> [--refresh] | switch <platform> <id> [--target <v>]
   mcp         serve [--data-dir <dir>]                                            启动本机 stdio MCP Server（零外部依赖）
   arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] [--json] | audit [--days <n>] [--top <n>] [--json] | test-feature <id>

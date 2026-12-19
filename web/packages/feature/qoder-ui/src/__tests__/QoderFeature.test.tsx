@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { qoderAIPlugin, qoderFeatureManifest } from "../index";
 import { QoderAccountCard } from "../QoderAccountCard";
 import { QoderDetailBody } from "../QoderDetailBody";
@@ -83,7 +83,7 @@ function makeQoderCtx(
   };
 }
 
-describe("@mote/feature-qoder-ui", () => {
+describe("@motehalo/feature-qoder-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(qoderFeatureManifest.id).toBe("qoder");
     expect(qoderAIPlugin.id).toBe("qoder");

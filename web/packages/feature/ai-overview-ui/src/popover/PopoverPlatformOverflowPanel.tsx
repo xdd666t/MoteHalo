@@ -1,6 +1,6 @@
 import React from "react";
 import { Check, Pin, PinOff } from "lucide-react";
-import { PlatformBrandIcon, type PlatformDescriptor } from "@mote/ai-sdk";
+import { PlatformBrandIcon, type PlatformDescriptor } from "@motehalo/ai-sdk";
 
 export interface PopoverPlatformOverflowPanelProps {
   readonly open: boolean;
@@ -42,17 +42,17 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
     data-testid="popover-platform-overflow-panel"
     data-state={open ? "open" : "closed"}
     data-side="bottom"
-    className="mote-popover-surface absolute left-2.5 right-2.5 top-[42px] z-50 flex flex-col gap-2 rounded-[12px] p-2.5"
+    className="motehalo-popover-surface absolute left-2.5 right-2.5 top-[42px] z-50 flex flex-col gap-2 rounded-[12px] p-2.5"
     style={{
-      backgroundColor: "var(--mote-surface)",
-      border: "1px solid var(--mote-border)",
-      boxShadow: "var(--mote-shadow-float)",
+      backgroundColor: "var(--motehalo-surface)",
+      border: "1px solid var(--motehalo-border)",
+      boxShadow: "var(--motehalo-shadow-float)",
       transformOrigin: "top right",
     }}
   >
     <div className="flex items-center justify-between gap-2 px-1">
-      <span className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>侧栏与浮窗固定平台</span>
-      <span data-testid="popover-platform-count-label" className="font-mono text-[10px] font-semibold tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+      <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>侧栏与浮窗固定平台</span>
+      <span data-testid="popover-platform-count-label" className="font-mono text-[10px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {pinnedSet.size}/{allPlatformIds.length}
       </span>
     </div>
@@ -68,15 +68,15 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
           <div
             key={pid}
             data-testid={`popover-platform-menu-row-${pid}`}
-            className="flex items-center justify-between gap-1 rounded-[8px] px-1.5 py-1 transition-colors hover:bg-[var(--mote-surface-subtle)]"
-            style={{ backgroundColor: active ? "var(--mote-accent-soft)" : undefined }}
+            className="flex items-center justify-between gap-1 rounded-[8px] px-1.5 py-1 transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ backgroundColor: active ? "var(--motehalo-accent-soft)" : undefined }}
           >
             <button
               type="button"
               data-testid={`popover-platform-menu-switch-${pid}`}
               onClick={() => onSelectPlatform(pid)}
-              className="mote-focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-[6px] py-0.5 text-left text-xs font-medium cursor-pointer"
-              style={{ color: active ? "var(--mote-accent)" : "var(--mote-text-primary)" }}
+              className="motehalo-focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-[6px] py-0.5 text-left text-xs font-medium cursor-pointer"
+              style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
             >
               <span
                 className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px]"
@@ -85,13 +85,13 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
                 <PlatformBrandIcon platformId={pid} descriptor={desc} size={12} />
               </span>
               <span className="truncate">{label}</span>
-              <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {count}
               </span>
               {!pinned && (
                 <span
                   className="shrink-0 rounded px-1 py-0.5 text-[9px] leading-none font-medium"
-                  style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)", border: "1px solid var(--mote-border)" }}
+                  style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}
                 >
                   未固定
                 </span>
@@ -105,8 +105,8 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
               title={pinned ? `从侧边栏与浮窗移除 ${label}` : `固定 ${label} 到侧边栏与浮窗`}
               aria-label={pinned ? `从侧边栏移除 ${label}` : `固定 ${label} 到侧边栏`}
               onClick={() => onTogglePlatformPinned(pid)}
-              className="mote-focus-ring inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-black/5"
-              style={{ color: pinned ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+              className="motehalo-focus-ring inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-black/5"
+              style={{ color: pinned ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
             >
               {pinned ? <Pin size={12} /> : <PinOff size={12} />}
             </button>
@@ -117,11 +117,11 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
 
     <div
       className="flex items-center justify-between gap-2 pt-1.5 text-[10px]"
-      style={{ borderTop: "1px solid var(--mote-border)", color: "var(--mote-text-tertiary)" }}
+      style={{ borderTop: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-tertiary)" }}
     >
       <span>点击切换 · 图钉同步主窗侧边栏</span>
       {unpinnedCount > 0 && (
-        <button type="button" data-testid="popover-platform-show-all" onClick={onPinAllPlatforms} className="shrink-0 font-medium cursor-pointer hover:underline" style={{ color: "var(--mote-accent)" }}>
+        <button type="button" data-testid="popover-platform-show-all" onClick={onPinAllPlatforms} className="shrink-0 font-medium cursor-pointer hover:underline" style={{ color: "var(--motehalo-accent)" }}>
           全部固定
         </button>
       )}

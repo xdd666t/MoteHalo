@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/feature/workbuddy/codec"
-	"mote/backend/internal/feature/workbuddy/session"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/feature/workbuddy/codec"
+	"motehalo/backend/internal/feature/workbuddy/session"
 )
 
 func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {

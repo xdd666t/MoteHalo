@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
 )
 
 const (

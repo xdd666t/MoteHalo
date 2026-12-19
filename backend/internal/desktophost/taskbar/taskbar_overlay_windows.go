@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"unsafe"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/desktophost/taskbar/overlay"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
 var (
@@ -373,7 +373,7 @@ func (m *TaskbarOverlayManager) initOverlayWindowClassesAndSentinel() (uintptr, 
 	}
 	_, _, _ = procRegisterClassExW.Call(uintptr(unsafe.Pointer(&ovWC)))
 
-	sentTitle, _ := syscall.UTF16PtrFromString("Mote Taskbar Sentinel")
+	sentTitle, _ := syscall.UTF16PtrFromString("MoteHalo Taskbar Sentinel")
 	sentHwnd, _, err := procCreateWindowExW.Call(
 		ovEX_TOOLWINDOW|ovEX_NOACTIVATE,
 		uintptr(unsafe.Pointer(sentCls)),

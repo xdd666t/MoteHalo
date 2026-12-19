@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, Wallet } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCentsUSD,
   formatRemainingDuration,
@@ -9,9 +9,9 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip } from "@motehalo/ai-usage";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import type { CursorPayload, CursorQuota } from "./types";
 
 export const CursorAccountCard: React.FC<{
@@ -80,13 +80,13 @@ export const CursorAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {isBanned && <MoteBadge tone="danger">受限</MoteBadge>}
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(planBadge)}>{planLabel}</MoteBadge>
+            {isBanned && <MoteHaloBadge tone="danger">受限</MoteHaloBadge>}
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -102,13 +102,13 @@ export const CursorAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>{periodLabel}</span>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>{periodLabel}</span>
           <div className="flex items-center gap-1.5 font-mono tabular-nums">
             {q?.planLimitCents !== undefined && q.planLimitCents > 0 && (
-              <span style={{ color: "var(--mote-text-secondary)" }}>
+              <span style={{ color: "var(--motehalo-text-secondary)" }}>
                 {formatCentsUSD(q.planUsedCents)} / {formatCentsUSD(q.planLimitCents)}
               </span>
             )}
@@ -117,19 +117,19 @@ export const CursorAccountCard: React.FC<{
               style={{
                 color:
                   !q?.hasUsage && !q?.isUnlimited
-                    ? "var(--mote-text-tertiary)"
+                    ? "var(--motehalo-text-tertiary)"
                     : tone === "danger"
-                      ? "var(--mote-danger)"
+                      ? "var(--motehalo-danger)"
                       : tone === "warning"
-                        ? "var(--mote-warning)"
-                        : "var(--mote-success)",
+                        ? "var(--motehalo-warning)"
+                        : "var(--motehalo-success)",
               }}
             >
               {q?.isUnlimited ? "无限制" : q?.hasUsage ? `${pct}%` : "待刷新"}
             </span>
           </div>
         </div>
-        {(q?.hasUsage || q?.isUnlimited) && <MoteProgressBar percent={pct} tone={tone} height={5} />}
+        {(q?.hasUsage || q?.isUnlimited) && <MoteHaloProgressBar percent={pct} tone={tone} height={5} />}
 
         {(hasAutoOrApi || hasWallet || hasOnDemand || sandUsage) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-mono tabular-nums">
@@ -137,8 +137,8 @@ export const CursorAccountCard: React.FC<{
               <span
                 className="rounded px-1.5 py-0.5"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
-                  color: "var(--mote-text-secondary)",
+                  backgroundColor: "var(--motehalo-surface)",
+                  color: "var(--motehalo-text-secondary)",
                 }}
               >
                 Auto {Math.round(q.autoPercentUsed)}%
@@ -148,8 +148,8 @@ export const CursorAccountCard: React.FC<{
               <span
                 className="rounded px-1.5 py-0.5"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
-                  color: "var(--mote-text-secondary)",
+                  backgroundColor: "var(--motehalo-surface)",
+                  color: "var(--motehalo-text-secondary)",
                 }}
               >
                 API {Math.round(q.apiPercentUsed)}%
@@ -160,8 +160,8 @@ export const CursorAccountCard: React.FC<{
                 data-testid={`cursor-wallet-${account.id}`}
                 className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold"
                 style={{
-                  backgroundColor: "var(--mote-accent-soft)",
-                  color: "var(--mote-accent)",
+                  backgroundColor: "var(--motehalo-accent-soft)",
+                  color: "var(--motehalo-accent)",
                 }}
               >
                 <Wallet size={9} />
@@ -172,8 +172,8 @@ export const CursorAccountCard: React.FC<{
               <span
                 className="rounded px-1.5 py-0.5"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
-                  color: "var(--mote-text-secondary)",
+                  backgroundColor: "var(--motehalo-surface)",
+                  color: "var(--motehalo-text-secondary)",
                 }}
               >
                 按量 {formatCentsUSD(q?.onDemandUsedCents ?? q?.teamOnDemandUsedCents)}
@@ -186,8 +186,8 @@ export const CursorAccountCard: React.FC<{
               <span
                 className="rounded px-1.5 py-0.5"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
-                  color: "var(--mote-text-tertiary)",
+                  backgroundColor: "var(--motehalo-surface)",
+                  color: "var(--motehalo-text-tertiary)",
                 }}
               >
                 Sand {Math.round(sandUsage.percentUsed)}%{sandUsage.stale ? " (旧)" : ""}
@@ -199,7 +199,7 @@ export const CursorAccountCard: React.FC<{
         {q?.allowanceResetAt && q.allowanceResetAt > nowMs ? (
           <div
             className="flex items-center justify-end gap-1 font-mono text-[10px] tabular-nums"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
             {formatRemainingDuration(q.allowanceResetAt, nowMs)}后重置

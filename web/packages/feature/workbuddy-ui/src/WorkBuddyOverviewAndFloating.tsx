@@ -1,6 +1,6 @@
 import React from "react";
 import { Loader2 } from "lucide-react";
-import { MoteBadge, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   formatCredits,
   maskIdentity,
@@ -11,13 +11,13 @@ import {
   type PlatformOverviewBodyContext,
   type PlatformSettingsRenderContext,
   type PlatformToolbarRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   AutoGuardNumberField,
   PlatformCheckinAllButton,
   RegionFilterPill,
   type RegionFilterValue,
-} from "@mote/ai-workbench";
+} from "@motehalo/ai-workbench";
 import {
   isWorkBuddyCN,
   WORKBUDDY_PARTITION_OPTIONS,
@@ -37,22 +37,22 @@ export const ActiveWorkBuddySummary: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(p.nickname || account.identity || p.uid, privacyMode)}
         </span>
-        <MoteBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteHaloBadge>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <span
           className="font-mono text-[18px] font-bold tabular-nums"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {q?.unlimited ? "无限制" : q?.hasTotalLeft ? formatCredits(q.totalLeft) : "--"}
           {!q?.unlimited && q?.hasTotalLeft && (
             <span
               className="ml-1 text-[11px] font-normal"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               积分
             </span>
@@ -60,9 +60,9 @@ export const ActiveWorkBuddySummary: React.FC<{
         </span>
         <div className="flex items-center gap-1.5">
           {q && (q.expiring24h ?? 0) > 0 && (
-            <MoteBadge tone="warning">24h到期 {formatCredits(q.expiring24h)}</MoteBadge>
+            <MoteHaloBadge tone="warning">24h到期 {formatCredits(q.expiring24h)}</MoteHaloBadge>
           )}
-          {p.checkin?.checkedInToday && <MoteBadge tone="success">今日已签</MoteBadge>}
+          {p.checkin?.checkedInToday && <MoteHaloBadge tone="success">今日已签</MoteHaloBadge>}
         </div>
       </div>
     </div>
@@ -90,18 +90,18 @@ export const FloatingWorkBuddyBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteHaloBadge>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-[16px] font-bold tabular-nums">
           {q?.unlimited ? "无限制" : q?.hasTotalLeft ? `${formatCredits(q.totalLeft)} 积分` : "--"}
         </span>
         {q && (q.expiring24h ?? 0) > 0 && (
-          <MoteBadge tone="warning">24h到期 {formatCredits(q.expiring24h)}</MoteBadge>
+          <MoteHaloBadge tone="warning">24h到期 {formatCredits(q.expiring24h)}</MoteHaloBadge>
         )}
       </div>
     </>
@@ -168,11 +168,11 @@ export const WorkBuddyToolbarExtra: React.FC<{
         onCheckinAll: () =>
           void performCheckinAll("workbuddy", "manual")
             .then((log) =>
-              showMoteToast(
+              showMoteHaloToast(
                 `WorkBuddy 批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
               ),
             )
-            .catch((e) => showMoteToast(e instanceof Error ? e.message : "批量签到失败")),
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败")),
       }}
     />
   );
@@ -212,7 +212,7 @@ export const WorkBuddyPartitionPickerExtra: React.FC<{
   const cur = ctx.partitionKey === "workbuddy_ai" ? "workbuddy_ai" : "cn";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         WorkBuddy 版本（国内 / 国际隔离）：
       </span>
       {WORKBUDDY_PARTITION_OPTIONS.map((opt) => {
@@ -224,9 +224,9 @@ export const WorkBuddyPartitionPickerExtra: React.FC<{
             onClick={() => ctx.onChangePartitionKey(opt.id)}
             className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
             style={{
-              backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-              color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-              border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             {opt.label}
@@ -245,19 +245,19 @@ export const WorkBuddyLinkageSection: React.FC<{
     <div
       className="flex items-center justify-between gap-3 rounded-[12px] p-3.5"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
       <div>
-        <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
           切号时共享本地历史会话
         </div>
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           切号前自动备份并迁移本地 workbuddy.db 会话索引、置顶任务与历史正文至新账号
         </div>
       </div>
-      <MoteSwitch
+      <MoteHaloSwitch
         checked={Boolean(s.shareSessionsOnSwitch)}
         onChange={(v) => ctx.onChange({ ...s, shareSessionsOnSwitch: v })}
         ariaLabel="WorkBuddy 切号时共享本地历史会话"

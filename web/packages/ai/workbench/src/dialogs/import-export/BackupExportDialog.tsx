@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Archive, ShieldCheck } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteDialogFrame, MoteSegmentedTabs, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloDialogFrame, MoteHaloSegmentedTabs, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
   DefaultGlobalAISettings,
@@ -9,7 +9,7 @@ import {
   getAllAIPlatformPlugins,
   useAIStore,
   type AutoBackupEntry,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { BackupExportTab, BackupHistoryTab, type ExportMode } from "./BackupExportTabs";
 
 export interface BackupExportDialogProps {
@@ -170,7 +170,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
         const defName =
           mode === "encrypted"
-            ? `mote_ai_encrypted_${stamp}.json`
+            ? `motehalo_ai_encrypted_${stamp}.json`
             : `cockpit_${platform === "all" ? "all" : platform}_${stamp}.json`;
         const picked = await env.backend.call("host.pickSavePath", {
           title: "选择导出保存位置",
@@ -199,16 +199,16 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
           setCopied(false);
           copiedTimerRef.current = null;
         }, 2200);
-        showMoteToast(
+        showMoteHaloToast(
           mode === "encrypted"
             ? `已复制 ${res.accountCount} 个账号的加密文本到剪贴板`
             : `已复制 ${res.accountCount} 个账号导出内容到剪贴板`,
         );
       } else if (res.savedPath) {
         const decHint = res.decryptorPath ? "（已同目录生成离线解密器）" : "";
-        showMoteToast(`已导出 ${res.accountCount} 个账号至 ${res.savedPath}${decHint}`);
+        showMoteHaloToast(`已导出 ${res.accountCount} 个账号至 ${res.savedPath}${decHint}`);
       } else {
-        showMoteToast(`已导出 ${res.accountCount} 个账号`);
+        showMoteHaloToast(`已导出 ${res.accountCount} 个账号`);
       }
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "导出失败");
@@ -231,7 +231,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         passphrase: abFormat === "encrypted" ? backupPassphrase.trim() : undefined,
       });
       await loadBackups();
-      showMoteToast("加密托管备份已创建");
+      showMoteHaloToast("加密托管备份已创建");
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "创建备份失败");
     } finally {
@@ -255,7 +255,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
       await loadOverview();
       if (initialPlatform && initialPlatform !== "all") await loadPlatform(initialPlatform);
       setRestoreConfirm(null);
-      showMoteToast("已从托管备份无损还原");
+      showMoteHaloToast("已从托管备份无损还原");
       onClose();
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "还原备份失败");
@@ -268,7 +268,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     platform === "all" ? "全部平台" : (getAIPlatformPlugin(platform)?.displayName ?? platform);
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title={isSingleAccount ? "导出账号" : "备份与导出"}
@@ -278,7 +278,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
       testId="ai-backup-export-dialog"
       headerExtra={
         !isSingleAccount ? (
-          <MoteSegmentedTabs
+          <MoteHaloSegmentedTabs
             variant="subtle"
             size="sm"
             value={tab}
@@ -362,7 +362,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                 .catch(() => ({ removed: 0 }))
                 .then(async (res) => {
                   await loadBackups();
-                  showMoteToast(`已清理 ${res.removed ?? 0} 份过期备份`);
+                  showMoteHaloToast(`已清理 ${res.removed ?? 0} 份过期备份`);
                 });
             }}
             onOpenBackupDir={() => void env.backend.call("ai.openBackupDir", {})}
@@ -377,7 +377,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                   maxCount: abMaxCount,
                   format: abFormat,
                 },
-              }).then(() => showMoteToast("已保存自动备份策略"));
+              }).then(() => showMoteHaloToast("已保存自动备份策略"));
             }}
             onRequestRestore={setRestoreConfirm}
             onConfirmRestore={(b) => void handleRestoreEntry(b)}
@@ -387,6 +387,6 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
           />
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

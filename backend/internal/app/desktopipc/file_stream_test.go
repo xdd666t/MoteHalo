@@ -153,10 +153,10 @@ func TestLocalCORSAllowsMyGoWindowsOriginAndEnforcesSessionToken(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "image/webp")
-		w.Header().Set("X-Mote-Ext", "webp")
-		w.Header().Set("X-Mote-Width", "128")
-		w.Header().Set("X-Mote-Height", "128")
-		w.Header().Set("X-Mote-Degraded-To-Thumb", "0")
+		w.Header().Set("X-MoteHalo-Ext", "webp")
+		w.Header().Set("X-MoteHalo-Width", "128")
+		w.Header().Set("X-MoteHalo-Height", "128")
+		w.Header().Set("X-MoteHalo-Degraded-To-Thumb", "0")
 		_, _ = w.Write([]byte("RIFFxxxxWEBP"))
 	})
 	if err := srv.Start(); err != nil {
@@ -164,11 +164,11 @@ func TestLocalCORSAllowsMyGoWindowsOriginAndEnforcesSessionToken(t *testing.T) {
 	}
 	defer func() { _ = srv.Shutdown(context.Background()) }()
 
-	// 1. Windows WebView2 mygo 嵌入式来源预检请求必须放行且允许 X-Mote-Token
+	// 1. Windows WebView2 mygo 嵌入式来源预检请求必须放行且允许 X-MoteHalo-Token
 	preReq, _ := http.NewRequest(http.MethodOptions, srv.BaseURL()+"/api/vision/online-binary?token=tok_asset_1", nil)
 	preReq.Header.Set("Origin", "http://mygo.localhost")
 	preReq.Header.Set("Access-Control-Request-Method", "GET")
-	preReq.Header.Set("Access-Control-Request-Headers", "X-Mote-Token")
+	preReq.Header.Set("Access-Control-Request-Headers", "X-MoteHalo-Token")
 	preResp, err := http.DefaultClient.Do(preReq)
 	if err != nil {
 		t.Fatalf("preflight failed: %v", err)
@@ -180,11 +180,11 @@ func TestLocalCORSAllowsMyGoWindowsOriginAndEnforcesSessionToken(t *testing.T) {
 	if got := preResp.Header.Get("Access-Control-Allow-Origin"); got != "http://mygo.localhost" {
 		t.Fatalf("expected ACAO http://mygo.localhost, got %q", got)
 	}
-	if !strings.Contains(preResp.Header.Get("Access-Control-Allow-Headers"), "X-Mote-Token") {
-		t.Fatalf("expected X-Mote-Token in ACAH, got %q", preResp.Header.Get("Access-Control-Allow-Headers"))
+	if !strings.Contains(preResp.Header.Get("Access-Control-Allow-Headers"), "X-MoteHalo-Token") {
+		t.Fatalf("expected X-MoteHalo-Token in ACAH, got %q", preResp.Header.Get("Access-Control-Allow-Headers"))
 	}
 
-	// 2. 未携带 X-Mote-Token 时，query 中的 assetToken 不得绕过会话鉴权，应返回 401 且保留 CORS 头便于前端读取 JSON 错误
+	// 2. 未携带 X-MoteHalo-Token 时，query 中的 assetToken 不得绕过会话鉴权，应返回 401 且保留 CORS 头便于前端读取 JSON 错误
 	unauthReq, _ := http.NewRequest(http.MethodGet, srv.BaseURL()+"/api/vision/online-binary?token=tok_asset_1", nil)
 	unauthReq.Header.Set("Origin", "http://mygo.localhost")
 	unauthResp, err := http.DefaultClient.Do(unauthReq)
@@ -193,16 +193,16 @@ func TestLocalCORSAllowsMyGoWindowsOriginAndEnforcesSessionToken(t *testing.T) {
 	}
 	unauthResp.Body.Close()
 	if unauthResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401 without X-Mote-Token, got %d", unauthResp.StatusCode)
+		t.Fatalf("expected 401 without X-MoteHalo-Token, got %d", unauthResp.StatusCode)
 	}
 	if got := unauthResp.Header.Get("Access-Control-Allow-Origin"); got != "http://mygo.localhost" {
 		t.Fatalf("expected ACAO on 401 response, got %q", got)
 	}
 
-	// 3. 携带有效 X-Mote-Token 时返回 200 及自定义图像元信息响应头
+	// 3. 携带有效 X-MoteHalo-Token 时返回 200 及自定义图像元信息响应头
 	authReq, _ := http.NewRequest(http.MethodGet, srv.BaseURL()+"/api/vision/online-binary?token=tok_asset_1", nil)
 	authReq.Header.Set("Origin", "http://mygo.localhost")
-	authReq.Header.Set("X-Mote-Token", sessionToken)
+	authReq.Header.Set("X-MoteHalo-Token", sessionToken)
 	authResp, err := http.DefaultClient.Do(authReq)
 	if err != nil {
 		t.Fatalf("auth GET failed: %v", err)
@@ -216,7 +216,7 @@ func TestLocalCORSAllowsMyGoWindowsOriginAndEnforcesSessionToken(t *testing.T) {
 		t.Fatalf("expected ACAO http://mygo.localhost, got %q", got)
 	}
 
-	// 4. POST /api/stage-file 在 RequireToken=true 下必须要求 X-Mote-Token 且支持 http://mygo.localhost
+	// 4. POST /api/stage-file 在 RequireToken=true 下必须要求 X-MoteHalo-Token 且支持 http://mygo.localhost
 	stageUnauth, _ := http.NewRequest(http.MethodPost, srv.BaseURL()+"/api/stage-file", bytes.NewReader([]byte("abc")))
 	stageUnauth.Header.Set("Origin", "http://mygo.localhost")
 	stageUnauthResp, err := http.DefaultClient.Do(stageUnauth)
@@ -230,7 +230,7 @@ func TestLocalCORSAllowsMyGoWindowsOriginAndEnforcesSessionToken(t *testing.T) {
 
 	stageAuth, _ := http.NewRequest(http.MethodPost, srv.BaseURL()+"/api/stage-file", bytes.NewReader([]byte("abc")))
 	stageAuth.Header.Set("Origin", "http://mygo.localhost")
-	stageAuth.Header.Set("X-Mote-Token", sessionToken)
+	stageAuth.Header.Set("X-MoteHalo-Token", sessionToken)
 	stageAuth.Header.Set("X-File-Name", "sample.png")
 	stageAuthResp, err := http.DefaultClient.Do(stageAuth)
 	if err != nil {

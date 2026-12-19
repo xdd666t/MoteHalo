@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FolderKanban, Tags } from "lucide-react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteDialogFrame, MoteSegmentedTabs } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
   type AccountGroup,
   type AccountTag,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { GroupsManagerTab, TagsManagerTab } from "./GroupTagManagerTabs";
 
 export type GroupTagManagerTab = "groups" | "tags";
@@ -116,7 +116,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title="分组与标签"
@@ -125,7 +125,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
       scrollResetKey={tab}
       testId="group-tag-manager-dialog"
       headerExtra={
-        <MoteSegmentedTabs<GroupTagManagerTab>
+        <MoteHaloSegmentedTabs<GroupTagManagerTab>
           variant="subtle"
           size="sm"
           value={tab}
@@ -150,9 +150,9 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
               onClick={() => setPlatform(p.id)}
               className="h-7 rounded-[8px] px-2.5 text-xs font-semibold cursor-pointer transition-colors"
               style={{
-                backgroundColor: platform === p.id ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                color: platform === p.id ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                border: platform === p.id ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                backgroundColor: platform === p.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                color: platform === p.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                border: platform === p.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
               }}
             >
               {p.displayName}
@@ -237,6 +237,6 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
           />
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

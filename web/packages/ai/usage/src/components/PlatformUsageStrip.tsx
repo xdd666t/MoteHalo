@@ -1,6 +1,6 @@
 import React from "react";
 import { Activity, ChevronRight, Zap } from "lucide-react";
-import { MoteTooltip } from "@mote/core-design-system";
+import { MoteHaloTooltip } from "@motehalo/core-design-system";
 import {
   cacheHitColor,
   formatCredits,
@@ -13,7 +13,7 @@ import {
   getAIPlatformPlugin,
   predictionSourceLabel,
   type AccountUsageSummary,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   CreditsLedgerUsageStrip,
   NoLocalLogsUsageStrip,
@@ -126,28 +126,28 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
   const tooltipContent = (
     <div className="flex min-w-[248px] flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>{periodTitle}</span>
+        <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>{periodTitle}</span>
         {isCustomRange ? (
-          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium" style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-accent)", border: "1px solid var(--mote-border)" }}>
+          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}>
             {rangeShort}
           </span>
         ) : hasActiveWindow && summary?.windowResetMs ? (
-          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium tabular-nums" style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)", border: "1px solid var(--mote-border)" }}>
+          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium tabular-nums" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}>
             {formatCycleShort(summary.windowResetMs)} 重置
           </span>
         ) : (
-          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] text-[9.5px] font-medium" style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)", border: "1px solid var(--mote-border)" }}>
+          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] text-[9.5px] font-medium" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}>
             {sourceDesc}
           </span>
         )}
       </div>
 
       {isCustomRange && summary?.windowStartMs && summary?.windowEndMs ? (
-        <div className="-mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="-mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {formatCycleShort(summary.windowStartMs)} — {formatCycleShort(summary.windowEndMs)}
         </div>
       ) : hasActiveWindow && summary?.windowStartMs ? (
-        <div className="-mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="-mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {formatCycleShort(summary.windowStartMs)} — 现在
         </div>
       ) : null}
@@ -169,7 +169,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
               <TooltipMetricRow
                 label="他机同步"
                 value={formatUsageMoney(syncedOtherCostUsd, currency, fxRate)}
-                valueColor="var(--mote-accent)"
+                valueColor="var(--motehalo-accent)"
                 sub={syncedDeviceCount > 0 ? `${syncedDeviceCount} 台已同步设备` : "云端账本拼合"}
               />
             )}
@@ -177,7 +177,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
               <TooltipMetricRow
                 label="断档弥补"
                 value={formatUsageMoney(gapCostUsd, currency, fxRate)}
-                valueColor="var(--mote-warning)"
+                valueColor="var(--motehalo-warning)"
                 sub={summary.gapRatioPct ? `占 ${summary.gapRatioPct.toFixed(0)}%` : undefined}
               />
             )}
@@ -189,7 +189,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
             sub={summary.requestCount > 0 ? `${summary.requestCount} 次 · ${formatUsageTokens(summary.totalTokens)}` : "官方账单"}
           />
         ) : (
-          <TooltipMetricRow label={isCustomRange ? `${rangeShort}费用` : "本轮费用"} value="暂无消耗" valueColor="var(--mote-text-tertiary)" />
+          <TooltipMetricRow label={isCustomRange ? `${rangeShort}费用` : "本轮费用"} value="暂无消耗" valueColor="var(--motehalo-text-tertiary)" />
         )}
 
         {hasTokenUsage && summary && hitPct != null && (
@@ -229,8 +229,8 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
             }
             valueColor={
               summary.usdPer100Credits != null && summary.usdPer100Credits > 0
-                ? "var(--mote-accent)"
-                : "var(--mote-text-tertiary)"
+                ? "var(--motehalo-accent)"
+                : "var(--motehalo-text-tertiary)"
             }
             sub={`已耗 ${formatCredits(summary.creditsUsed ?? 0)} / ${formatCredits(summary.creditsTotal)}`}
           />
@@ -240,7 +240,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
       </div>
 
       {summary?.syncHint ? (
-        <div className="text-[10px] leading-[1.4]" style={{ color: "var(--mote-text-tertiary)" }}>{summary.syncHint}</div>
+        <div className="text-[10px] leading-[1.4]" style={{ color: "var(--motehalo-text-tertiary)" }}>{summary.syncHint}</div>
       ) : null}
 
       <TooltipCardFooter hint="概览、请求明细、缓存分析与价格校准" />
@@ -251,44 +251,44 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
     !hasTokenUsage && (summary?.syncStatus === "cloud_unfetched" || summary?.syncStatus === "cloud_unavailable");
 
   return (
-    <MoteTooltip variant="card" content={tooltipContent} maxWidth="min(312px, calc(100vw - 16px))" testId={`${resolvedTestId}-tooltip`}>
+    <MoteHaloTooltip variant="card" content={tooltipContent} maxWidth="min(312px, calc(100vw - 16px))" testId={`${resolvedTestId}-tooltip`}>
       <button
         type="button"
         data-testid={resolvedTestId}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); onOpenUsage?.(); }}
-        className="group mote-focus-ring flex h-7 w-full items-center justify-between gap-2 rounded-[9px] border border-[var(--mote-border)] bg-[var(--mote-surface-subtle)] px-2.5 text-left transition-colors cursor-pointer hover:border-[var(--mote-border-strong)] hover:bg-[var(--mote-surface-hover)]"
+        className="group motehalo-focus-ring flex h-7 w-full items-center justify-between gap-2 rounded-[9px] border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] px-2.5 text-left transition-colors cursor-pointer hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface-hover)]"
       >
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
-          <Activity size={11} className="shrink-0 transition-colors" style={{ color: hasUsage ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }} />
+          <Activity size={11} className="shrink-0 transition-colors" style={{ color: hasUsage ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }} />
           {isCustomRange ? (
             <>
-              <span className="font-mono text-[10.5px] font-semibold leading-none tabular-nums" style={{ color: hasUsage ? "var(--mote-text-primary)" : "var(--mote-text-secondary)" }}>
+              <span className="font-mono text-[10.5px] font-semibold leading-none tabular-nums" style={{ color: hasUsage ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)" }}>
                 {rangeShort} {formatUsageMoney(displayCostUsd, currency, fxRate)}
               </span>
               {!spentOnly && (
-                <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   · {periodLabel} {predPrefix}{formatUsageMoney(predictedBudget, currency, fxRate, true)}
                 </span>
               )}
             </>
           ) : !hasUsage ? (
-            <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {spentOnly
                 ? `${periodLabel} ${formatUsageMoney(0, currency, fxRate)}`
                 : `本轮 ${formatUsageMoney(0, currency, fxRate)} · ${periodLabel} ${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`}
             </span>
           ) : (
             <>
-              <span className="font-mono text-[11px] font-semibold leading-none tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="font-mono text-[11px] font-semibold leading-none tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {formatUsageMoney(displayCostUsd, currency, fxRate)}
               </span>
               {!spentOnly ? (
-                <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   / {predPrefix}{formatUsageMoney(predictedBudget, currency, fxRate, true)}
                 </span>
               ) : (
-                <span className="truncate font-mono text-[10px] leading-none" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="truncate font-mono text-[10px] leading-none" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   · {periodLabel}
                 </span>
               )}
@@ -304,16 +304,16 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
             </span>
           )}
           {hasTokenUsage && summary && summary.totalTokens > 0 && (
-            <span className="font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {formatUsageTokens(summary.totalTokens)}
             </span>
           )}
           {needsCloudSyncBadge && (
-            <span className="font-mono text-[10px] leading-none" style={{ color: "var(--mote-text-tertiary)" }}>同步明细</span>
+            <span className="font-mono text-[10px] leading-none" style={{ color: "var(--motehalo-text-tertiary)" }}>同步明细</span>
           )}
-          <ChevronRight size={12} className="shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" style={{ color: "var(--mote-text-secondary)" }} />
+          <ChevronRight size={12} className="shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" style={{ color: "var(--motehalo-text-secondary)" }} />
         </span>
       </button>
-    </MoteTooltip>
+    </MoteHaloTooltip>
   );
 };

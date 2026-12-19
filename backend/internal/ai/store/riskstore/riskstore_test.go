@@ -8,9 +8,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/spi/risk"
-	"mote/backend/internal/ai/store/schema"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi/risk"
+	"motehalo/backend/internal/ai/store/schema"
 )
 
 func openTestDB(t *testing.T) *sql.DB {

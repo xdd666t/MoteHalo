@@ -11,7 +11,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // Store 封装纯 Go 嵌入式 SQLite (WAL 模式) 持久化与 OperationTrace 内存投影。
@@ -53,7 +53,7 @@ func openReadOnlyPool(dbPath string) *sql.DB {
 	return rdb
 }
 
-// OpenStore 打开并初始化 Mote SQLite 数据库与全部核心表结构。
+// OpenStore 打开并初始化 MoteHalo SQLite 数据库与全部核心表结构。
 func OpenStore(dbPath string) (*Store, error) {
 	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)&_pragma=cache_size(-16000)", filepath.ToSlash(dbPath))
 	db, err := sql.Open("sqlite", dsn)

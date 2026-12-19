@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { getTraceDefaultValue, type OperationTraceKey } from "@mote/core-persistence";
+import { getTraceDefaultValue, type OperationTraceKey } from "@motehalo/core-persistence";
 import { useAppEnvironment } from "./AppEnvironmentProvider";
 
 const noopSubscribe = () => () => {};

@@ -1,14 +1,14 @@
 import React from "react";
-import { dismissMoteDialog, showMoteDialog } from "@mote/core-design-system";
+import { dismissMoteHaloDialog, showMoteHaloDialog } from "@motehalo/core-design-system";
 import {
   registerUpdaterPromptPresenter,
   type UpdatePromptCallbacks,
   type UpdatePromptDialogOptions,
   type UpdaterPromptInfo,
-} from "@mote/domain";
+} from "@motehalo/domain";
 import { UpdatePromptModalContent } from "./UpdatePromptModal";
 
-export const UPDATER_PROMPT_DIALOG_TAG = "mote-updater-prompt-modal";
+export const UPDATER_PROMPT_DIALOG_TAG = "motehalo-updater-prompt-modal";
 
 export function showUpdatePromptDialog(
   info: UpdaterPromptInfo,
@@ -19,13 +19,13 @@ export function showUpdatePromptDialog(
   const isForce = Boolean(info.forceUpdate);
   const closeDialog = () => {
     if (isForce) return;
-    void dismissMoteDialog(UPDATER_PROMPT_DIALOG_TAG);
+    void dismissMoteHaloDialog(UPDATER_PROMPT_DIALOG_TAG);
   };
 
-  // 同 tag 重复调用由 showMoteDialog 原地热更新，零动画重播与闪烁。
-  void showMoteDialog({
+  // 同 tag 重复调用由 showMoteHaloDialog 原地热更新，零动画重播与闪烁。
+  void showMoteHaloDialog({
     tag: UPDATER_PROMPT_DIALOG_TAG,
-    title: isForce ? "必须更新 Mote" : "发现 Mote 新版本",
+    title: isForce ? "必须更新 MoteHalo" : "发现 MoteHalo 新版本",
     bare: true,
     dismissible: !isForce,
     closeOnBackdrop: false,

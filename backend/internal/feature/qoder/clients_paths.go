@@ -7,9 +7,9 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/qoder/codec"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/qoder/codec"
 )
 
 func (p *Plugin) resolveIDEExecutableForChannel(ch string, customPaths map[string]string) spi.ExecutableTarget {

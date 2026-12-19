@@ -13,11 +13,11 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/fingerprint"
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/qoder/codec"
+	"motehalo/backend/internal/ai/fingerprint"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/qoder/codec"
 )
 
 // SwitchAccount 严格按渠道隔离切号（CN 只写 CN Desktop/CLI，国际只写 Global IDE/Desktop/CLI）。

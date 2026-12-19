@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   useOptionalAIStoreApi,
   type SwitchProgressStep,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { CodexSettings } from "../types";
 import {
   CodexOAuthBindingPicker,
@@ -119,7 +119,7 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
           res.warning || undefined,
         );
       } else {
-        showMoteToast(nextOAuthId ? "已为该中转站绑定 OAuth 账号" : "已解除该中转站的 OAuth 绑定");
+        showMoteHaloToast(nextOAuthId ? "已为该中转站绑定 OAuth 账号" : "已解除该中转站的 OAuth 绑定");
       }
       if (storeApi) {
         void Promise.all([storeApi.getState().loadPlatform("codex", true), storeApi.getState().loadOverview()]);
@@ -129,7 +129,7 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
       if (hotTrack && storeApi) {
         storeApi.getState().failCustomSwitchSession(msg);
       } else {
-        showMoteToast(msg);
+        showMoteHaloToast(msg);
       }
     } finally {
       setBusy(false);
@@ -201,7 +201,7 @@ export const CodexApiKeyFormOAuthField: React.FC<{
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         OAuth 绑定（可选，双轨保持 Codex 官方登录态）
       </span>
       <CodexOAuthBindingRow

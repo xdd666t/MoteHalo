@@ -14,14 +14,14 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  MoteBadge,
-  MoteButton,
-  MoteIconButton,
-  MoteInlineFeedback,
-  MoteInput,
-  MoteSwitch,
-} from "@mote/core-design-system";
-import { formatShortDateTime, type AutoBackupEntry, type AIPlatformClientPlugin } from "@mote/ai-sdk";
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloIconButton,
+  MoteHaloInlineFeedback,
+  MoteHaloInput,
+  MoteHaloSwitch,
+} from "@motehalo/core-design-system";
+import { formatShortDateTime, type AutoBackupEntry, type AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 
 export type ExportMode = "encrypted" | "cockpit_json";
 
@@ -37,8 +37,8 @@ interface ExportTrackMeta {
 const ExportTracks: readonly ExportTrackMeta[] = [
   {
     id: "encrypted",
-    title: "Mote 加密压缩备份",
-    desc: "内置 mote.ai.bundle.v2 完整结构 + gzip 压缩 + PBKDF2-SHA256 / AES-256-GCM 加密，体积小且零明文泄露。",
+    title: "MoteHalo 加密压缩备份",
+    desc: "内置 motehalo.ai.bundle.v2 完整结构 + gzip 压缩 + PBKDF2-SHA256 / AES-256-GCM 加密，体积小且零明文泄露。",
     singleDesc: "内置精简安全结构（不含个人分组/标签/备注）+ gzip 压缩与 AES-256-GCM 主密码加密，适合安全分享。",
     badge: "加密推荐",
     tone: "success",
@@ -98,22 +98,22 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
 }) => (
   <div className="flex flex-col gap-3">
     <div className="flex items-center justify-between gap-2 text-xs">
-      <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>导出范围</span>
+      <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>导出范围</span>
       {isSingleAccount ? (
-        <MoteBadge tone="accent">
+        <MoteHaloBadge tone="accent">
           {singleAccountLabel} · {singlePlatformLabel}
-        </MoteBadge>
+        </MoteHaloBadge>
       ) : scopedIds ? (
-        <MoteBadge tone="accent">已锁定勾选的 {scopedIds.length} 个账号</MoteBadge>
+        <MoteHaloBadge tone="accent">已锁定勾选的 {scopedIds.length} 个账号</MoteHaloBadge>
       ) : (
         <select
           value={platform}
           onChange={(e) => onChangePlatform(e.target.value)}
           className="h-7 rounded-[8px] px-2.5 text-xs outline-none cursor-pointer"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-primary)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-primary)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <option value="all">全部平台（{plugins.length} 大 AI 平台）</option>
@@ -135,19 +135,19 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
             type="button"
             data-testid={`export-mode-${tr.id}`}
             onClick={() => onSelectMode(tr.id)}
-            className="mote-focus-ring flex flex-col gap-1 rounded-[11px] p-3 text-left cursor-pointer transition-colors"
+            className="motehalo-focus-ring flex flex-col gap-1 rounded-[11px] p-3 text-left cursor-pointer transition-colors"
             style={{
-              backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              border: selected ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              border: selected ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             <div className="flex items-center justify-between gap-1.5">
-              <span className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {tr.title}
               </span>
-              <MoteBadge tone={tr.tone}>{tr.badge}</MoteBadge>
+              <MoteHaloBadge tone={tr.tone}>{tr.badge}</MoteHaloBadge>
             </div>
-            <p className="text-[11px] leading-4" style={{ color: "var(--mote-text-secondary)" }}>
+            <p className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-secondary)" }}>
               {isSingleAccount ? tr.singleDesc : tr.desc}
             </p>
           </button>
@@ -157,20 +157,20 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
 
     {mode === "encrypted" && (
       <div
-        className="flex min-h-[90px] flex-col justify-center gap-1.5 rounded-[11px] p-3 mote-animate-fade"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        className="flex min-h-[90px] flex-col justify-center gap-1.5 rounded-[11px] p-3 motehalo-animate-fade"
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center justify-between gap-2">
-          <label className="flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <label className="flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Lock size={11} />
             主密码 *
           </label>
-          <span className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             用于加密导出文件或剪贴板密文（至少 6 位）
           </span>
         </div>
         <div className="relative">
-          <MoteInput
+          <MoteHaloInput
             data-testid="export-passphrase-input"
             type={showPassphrase ? "text" : "password"}
             value={passphrase}
@@ -184,8 +184,8 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
             aria-label={showPassphrase ? "隐藏主密码" : "显示主密码"}
             title={showPassphrase ? "隐藏主密码" : "显示主密码"}
             onClick={onToggleShowPassphrase}
-            className="mote-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-surface)]"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            className="motehalo-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             {showPassphrase ? <EyeOff size={13} /> : <Eye size={13} />}
           </button>
@@ -196,13 +196,13 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
     {mode === "cockpit_json" && (
       <div
         data-testid="export-cockpit-warning"
-        className="flex min-h-[90px] flex-col justify-center gap-2 rounded-[11px] p-3 text-xs mote-animate-fade"
+        className="flex min-h-[90px] flex-col justify-center gap-2 rounded-[11px] p-3 text-xs motehalo-animate-fade"
         style={{
-          backgroundColor: "var(--mote-warning-soft, rgba(217, 119, 6, 0.1))",
-          border: "1px solid var(--mote-warning)",
+          backgroundColor: "var(--motehalo-warning-soft, rgba(217, 119, 6, 0.1))",
+          border: "1px solid var(--motehalo-warning)",
         }}
       >
-        <div className="flex items-start gap-2" style={{ color: "var(--mote-warning)" }}>
+        <div className="flex items-start gap-2" style={{ color: "var(--motehalo-warning)" }}>
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <span className="leading-4">
             高风险提示：Cockpit 通用迁移导出为未加密明文 JSON，包含账号 Access Token / Refresh Token 等敏感凭据。请仅在可信本机迁移时使用，并在完成后立即删除明文文件。
@@ -210,7 +210,7 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
         </div>
         <label
           className="flex cursor-pointer items-center gap-2 text-[11px] font-medium"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           <input
             type="checkbox"
@@ -225,7 +225,7 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
 
     <div className="flex items-center gap-2.5 pt-1" data-testid="export-action-row">
       <div className="flex shrink-0 items-center gap-2">
-        <MoteButton
+        <MoteHaloButton
           variant="primary"
           data-testid="export-save-file-btn"
           disabled={savingFile || (mode === "cockpit_json" && !cockpitRiskAck)}
@@ -233,8 +233,8 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
           onClick={() => onExport(true)}
         >
           导出保存到文件
-        </MoteButton>
-        <MoteButton
+        </MoteHaloButton>
+        <MoteHaloButton
           variant="secondary"
           data-testid="export-copy-btn"
           disabled={mode === "cockpit_json" && !cockpitRiskAck}
@@ -243,18 +243,18 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
           style={
             copied
               ? {
-                  border: "1px solid var(--mote-success)",
-                  color: "var(--mote-success)",
-                  backgroundColor: "var(--mote-success-soft)",
+                  border: "1px solid var(--motehalo-success)",
+                  color: "var(--motehalo-success)",
+                  backgroundColor: "var(--motehalo-success-soft)",
                 }
               : undefined
           }
           onClick={() => onExport(false)}
         >
           {copied ? "已复制" : "复制到剪贴板"}
-        </MoteButton>
+        </MoteHaloButton>
       </div>
-      <MoteInlineFeedback message={errorText} tone="danger" testId="export-inline-error" />
+      <MoteHaloInlineFeedback message={errorText} tone="danger" testId="export-inline-error" />
     </div>
   </div>
 );
@@ -319,52 +319,52 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
   <div className="flex flex-1 flex-col gap-3">
     <div
       className="flex flex-col gap-2.5 rounded-[11px] p-3"
-      style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
     >
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             后台定时自动备份
           </div>
-          <div className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             目录：{backupDir || "backups/ai"}
           </div>
         </div>
-        <MoteSwitch checked={abEnabled} onChange={onChangeAbEnabled} ariaLabel="开启定时自动备份" />
+        <MoteHaloSwitch checked={abEnabled} onChange={onChangeAbEnabled} ariaLabel="开启定时自动备份" />
       </div>
 
       <div className="grid grid-cols-4 gap-2 text-[11px]">
-        <label className="flex flex-col gap-1" style={{ color: "var(--mote-text-secondary)" }}>
+        <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
           周期 (小时)
-          <MoteInput
+          <MoteHaloInput
             type="number"
             value={String(abInterval)}
             onChange={(e) => onChangeAbInterval(Math.max(1, Number(e.target.value) || 24))}
           />
         </label>
-        <label className="flex flex-col gap-1" style={{ color: "var(--mote-text-secondary)" }}>
+        <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
           保留天数
-          <MoteInput
+          <MoteHaloInput
             type="number"
             value={String(abRetDays)}
             onChange={(e) => onChangeAbRetDays(Math.max(1, Number(e.target.value) || 15))}
           />
         </label>
-        <label className="flex flex-col gap-1" style={{ color: "var(--mote-text-secondary)" }}>
+        <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
           最多保留份数
-          <MoteInput
+          <MoteHaloInput
             type="number"
             value={String(abMaxCount)}
             onChange={(e) => onChangeAbMaxCount(Math.max(1, Number(e.target.value) || 20))}
           />
         </label>
-        <label className="flex flex-col gap-1" style={{ color: "var(--mote-text-secondary)" }}>
+        <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
           加密方式
           <select
             value={abFormat}
             onChange={(e) => onChangeAbFormat(e.target.value === "encrypted" ? "encrypted" : "vault")}
             className="h-9 rounded-[8px] px-2 text-xs outline-none"
-            style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
           >
             <option value="vault">本机密钥库</option>
             <option value="encrypted">主密码加密</option>
@@ -374,12 +374,12 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
 
       {abFormat === "encrypted" && (
         <div>
-          <label className="mb-1 flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <label className="mb-1 flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Lock size={11} />
             手动加密备份主密码（定时自动备份默认使用本机密钥库加密）
           </label>
           <div className="relative">
-            <MoteInput
+            <MoteHaloInput
               type={showBackupPassphrase ? "text" : "password"}
               value={backupPassphrase}
               onChange={(e) => onChangeBackupPassphrase(e.target.value)}
@@ -390,8 +390,8 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
               type="button"
               aria-label={showBackupPassphrase ? "隐藏备份主密码" : "显示备份主密码"}
               onClick={onToggleShowBackupPassphrase}
-              className="mote-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-surface)]"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              className="motehalo-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               {showBackupPassphrase ? <EyeOff size={13} /> : <Eye size={13} />}
             </button>
@@ -401,7 +401,7 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             disabled={activeAction === "create_backup"}
@@ -409,17 +409,17 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
             onClick={onCreateBackup}
           >
             立即加密备份
-          </MoteButton>
-          <MoteButton size="sm" variant="secondary" icon={<Sparkles size={12} />} onClick={onCleanupBackups}>
+          </MoteHaloButton>
+          <MoteHaloButton size="sm" variant="secondary" icon={<Sparkles size={12} />} onClick={onCleanupBackups}>
             清理过期
-          </MoteButton>
-          <MoteButton size="sm" variant="ghost" icon={<FolderOpen size={12} />} onClick={onOpenBackupDir}>
+          </MoteHaloButton>
+          <MoteHaloButton size="sm" variant="ghost" icon={<FolderOpen size={12} />} onClick={onOpenBackupDir}>
             打开目录
-          </MoteButton>
+          </MoteHaloButton>
         </div>
-        <MoteButton size="sm" variant="soft" onClick={onSaveAutoBackupPolicy}>
+        <MoteHaloButton size="sm" variant="soft" onClick={onSaveAutoBackupPolicy}>
           保存策略
-        </MoteButton>
+        </MoteHaloButton>
       </div>
     </div>
 
@@ -428,9 +428,9 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
         <div
           className="flex flex-1 items-center justify-center rounded-[10px] px-4 py-6 text-center text-xs"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px dashed var(--mote-border)",
-            color: "var(--mote-text-tertiary)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px dashed var(--motehalo-border)",
+            color: "var(--motehalo-text-tertiary)",
           }}
         >
           尚无本地托管备份，点击「立即加密备份」生成首份 AES-256-GCM 密文快照。
@@ -440,45 +440,45 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
           <div
             key={b.fileName}
             className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-xs"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="truncate font-mono text-[11px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                <span className="truncate font-mono text-[11px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                   {b.fileName}
                 </span>
-                <MoteBadge tone={b.trigger === "auto" ? "accent" : "neutral"}>
+                <MoteHaloBadge tone={b.trigger === "auto" ? "accent" : "neutral"}>
                   {b.trigger === "auto" ? "自动" : "手动"}
-                </MoteBadge>
-                <MoteBadge tone={b.format === "vault" || b.format === "encrypted" ? "success" : "warning"}>
+                </MoteHaloBadge>
+                <MoteHaloBadge tone={b.format === "vault" || b.format === "encrypted" ? "success" : "warning"}>
                   {b.format === "vault" ? "本机加密" : b.format === "encrypted" ? "口令加密" : "旧版文件"}
-                </MoteBadge>
+                </MoteHaloBadge>
               </div>
-              <div className="mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {formatShortDateTime(b.createdAt)} · {b.accountCount} 账号 · {(b.sizeBytes / 1024).toFixed(1)} KB
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {restoreConfirm?.fileName === b.fileName ? (
                 <>
-                  <MoteButton
+                  <MoteHaloButton
                     size="sm"
                     variant="primary"
                     disabled={activeAction === "restore_backup"}
                     onClick={() => onConfirmRestore(b)}
                   >
                     确认还原
-                  </MoteButton>
-                  <MoteButton size="sm" variant="ghost" onClick={() => onRequestRestore(null)}>
+                  </MoteHaloButton>
+                  <MoteHaloButton size="sm" variant="ghost" onClick={() => onRequestRestore(null)}>
                     取消
-                  </MoteButton>
+                  </MoteHaloButton>
                 </>
               ) : (
                 <>
-                  <MoteButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => onRequestRestore(b)}>
+                  <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => onRequestRestore(b)}>
                     还原
-                  </MoteButton>
-                  <MoteIconButton
+                  </MoteHaloButton>
+                  <MoteHaloIconButton
                     size="sm"
                     variant="danger"
                     title="删除备份"
@@ -486,7 +486,7 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
                     onClick={() => onDeleteBackup(b.fileName)}
                   >
                     <Trash2 size={12} />
-                  </MoteIconButton>
+                  </MoteHaloIconButton>
                 </>
               )}
             </div>
@@ -495,6 +495,6 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
       )}
     </div>
 
-    <MoteInlineFeedback message={errorText} tone="danger" testId="backup-inline-error" className="mt-auto shrink-0" />
+    <MoteHaloInlineFeedback message={errorText} tone="danger" testId="backup-inline-error" className="mt-auto shrink-0" />
   </div>
 );

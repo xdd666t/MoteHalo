@@ -18,8 +18,8 @@ import {
   Square,
   KeyRound,
 } from "lucide-react";
-import { MoteButton, MoteDialogFrame, useRetainedPresence } from "@mote/core-design-system";
-import { maskIdentity, useAIStore, type SwitchProgressStep, type SwitchSessionState } from "@mote/ai-sdk";
+import { MoteHaloButton, MoteHaloDialogFrame, useRetainedPresence } from "@motehalo/core-design-system";
+import { maskIdentity, useAIStore, type SwitchProgressStep, type SwitchSessionState } from "@motehalo/ai-sdk";
 
 const AUTO_CLOSE_MS = 1800;
 
@@ -59,36 +59,36 @@ function resolveStepColors(status: SwitchProgressStep["status"]): {
   switch (status) {
     case "running":
       return {
-        badgeBg: "var(--mote-accent)",
+        badgeBg: "var(--motehalo-accent)",
         badgeFg: "#FFFFFF",
-        rowBg: "var(--mote-accent-soft)",
-        rowBorder: "var(--mote-accent-ring)",
+        rowBg: "var(--motehalo-accent-soft)",
+        rowBorder: "var(--motehalo-accent-ring)",
       };
     case "done":
       return {
-        badgeBg: "var(--mote-success-soft)",
-        badgeFg: "var(--mote-success)",
+        badgeBg: "var(--motehalo-success-soft)",
+        badgeFg: "var(--motehalo-success)",
         rowBg: "transparent",
         rowBorder: "transparent",
       };
     case "warning":
       return {
-        badgeBg: "var(--mote-warning-soft)",
-        badgeFg: "var(--mote-warning)",
-        rowBg: "var(--mote-warning-soft)",
-        rowBorder: "var(--mote-warning)",
+        badgeBg: "var(--motehalo-warning-soft)",
+        badgeFg: "var(--motehalo-warning)",
+        rowBg: "var(--motehalo-warning-soft)",
+        rowBorder: "var(--motehalo-warning)",
       };
     case "failed":
       return {
-        badgeBg: "var(--mote-danger-soft)",
-        badgeFg: "var(--mote-danger)",
-        rowBg: "var(--mote-danger-soft)",
-        rowBorder: "var(--mote-danger)",
+        badgeBg: "var(--motehalo-danger-soft)",
+        badgeFg: "var(--motehalo-danger)",
+        rowBg: "var(--motehalo-danger-soft)",
+        rowBorder: "var(--motehalo-danger)",
       };
     default:
       return {
-        badgeBg: "var(--mote-surface-subtle)",
-        badgeFg: "var(--mote-text-tertiary)",
+        badgeBg: "var(--motehalo-surface-subtle)",
+        badgeFg: "var(--motehalo-text-tertiary)",
         rowBg: "transparent",
         rowBorder: "transparent",
       };
@@ -135,7 +135,7 @@ const SwitchStepRow: React.FC<{
             aria-hidden="true"
             className="mt-1 w-[1.5px] flex-1 min-h-[10px] rounded-full transition-colors duration-200"
             style={{
-              backgroundColor: step.status === "done" ? "var(--mote-success)" : "var(--mote-border)",
+              backgroundColor: step.status === "done" ? "var(--motehalo-success)" : "var(--motehalo-border)",
               opacity: step.status === "done" ? 0.45 : 0.9,
             }}
           />
@@ -147,7 +147,7 @@ const SwitchStepRow: React.FC<{
           <span
             className="truncate text-[13px] font-medium leading-5"
             style={{
-              color: isPending ? "var(--mote-text-tertiary)" : "var(--mote-text-primary)",
+              color: isPending ? "var(--motehalo-text-tertiary)" : "var(--motehalo-text-primary)",
             }}
           >
             {step.title}
@@ -155,7 +155,7 @@ const SwitchStepRow: React.FC<{
           {step.elapsedMs !== undefined && step.elapsedMs > 0 && !isRunning && (
             <span
               className="shrink-0 font-mono text-[11px] tabular-nums"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               {formatDurationSec(step.elapsedMs)}
             </span>
@@ -163,9 +163,9 @@ const SwitchStepRow: React.FC<{
           {isRunning && (
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] font-medium"
-              style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-accent)" }}
+              style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}
             >
-              <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--mote-accent)" }} />
+              <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--motehalo-accent)" }} />
               进行中
             </span>
           )}
@@ -176,10 +176,10 @@ const SwitchStepRow: React.FC<{
             style={{
               color:
                 step.status === "failed"
-                  ? "var(--mote-danger)"
+                  ? "var(--motehalo-danger)"
                   : step.status === "warning"
-                    ? "var(--mote-warning)"
-                    : "var(--mote-text-secondary)",
+                    ? "var(--motehalo-warning)"
+                    : "var(--motehalo-text-secondary)",
             }}
           >
             {step.detail}
@@ -200,7 +200,7 @@ function resolveHeaderMeta(session: SwitchSessionState): {
     return {
       title: custom?.failed || "切号未完成",
       icon: <AlertCircle size={16} strokeWidth={2.1} />,
-      barColor: "var(--mote-danger)",
+      barColor: "var(--motehalo-danger)",
     };
   }
   if (session.status === "completed") {
@@ -208,19 +208,19 @@ function resolveHeaderMeta(session: SwitchSessionState): {
       return {
         title: custom?.completedWarning || (custom?.completed ? `${custom.completed}（有提示）` : "切号已完成（有提示）"),
         icon: <AlertTriangle size={16} strokeWidth={2.1} />,
-        barColor: "var(--mote-warning)",
+        barColor: "var(--motehalo-warning)",
       };
     }
     return {
       title: custom?.completed || "切号已完成",
       icon: <CheckCircle2 size={16} strokeWidth={2.1} />,
-      barColor: "var(--mote-success)",
+      barColor: "var(--motehalo-success)",
     };
   }
   return {
     title: custom?.running || "正在安全切号",
     icon: <RefreshCw size={15} strokeWidth={2.1} className="animate-spin" />,
-    barColor: "var(--mote-accent)",
+    barColor: "var(--motehalo-accent)",
   };
 }
 
@@ -302,7 +302,7 @@ export const SwitchProgressDialog: React.FC = () => {
 
   const footer = (
     <div className="flex w-full items-center justify-between gap-2">
-      <div className="min-w-0 flex-1 text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="min-w-0 flex-1 text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {isRunning ? (
           <span className="truncate block">
             {renderedSession.customTitles?.footerHint || "遵循正常退出与自然冷却流程，防止孤儿进程与风控异常"}
@@ -317,7 +317,7 @@ export const SwitchProgressDialog: React.FC = () => {
 
       <div className="flex shrink-0 items-center gap-2">
         {isRunning && (
-          <MoteButton
+          <MoteHaloButton
             variant="secondary"
             size="sm"
             data-testid="switch-progress-minimize"
@@ -325,11 +325,11 @@ export const SwitchProgressDialog: React.FC = () => {
           >
             <Minimize2 size={13} />
             转入后台
-          </MoteButton>
+          </MoteHaloButton>
         )}
 
         {!isRunning && needsPathConfig && (
-          <MoteButton
+          <MoteHaloButton
             variant="secondary"
             size="sm"
             onClick={() => {
@@ -339,12 +339,12 @@ export const SwitchProgressDialog: React.FC = () => {
           >
             <FolderCog size={13} />
             去指定路径
-          </MoteButton>
+          </MoteHaloButton>
         )}
 
         {renderedSession.status === "failed" && (
           <>
-            <MoteButton
+            <MoteHaloButton
               variant="secondary"
               size="sm"
               onClick={() => {
@@ -354,30 +354,30 @@ export const SwitchProgressDialog: React.FC = () => {
             >
               <History size={13} />
               切号记录
-            </MoteButton>
-            <MoteButton variant="primary" size="sm" data-testid="switch-progress-retry" onClick={handleRetry}>
+            </MoteHaloButton>
+            <MoteHaloButton variant="primary" size="sm" data-testid="switch-progress-retry" onClick={handleRetry}>
               <RefreshCw size={13} />
               重试
-            </MoteButton>
+            </MoteHaloButton>
           </>
         )}
 
         {!isRunning && (
-          <MoteButton
+          <MoteHaloButton
             variant={renderedSession.status === "failed" ? "secondary" : "primary"}
             size="sm"
             data-testid="switch-progress-close"
             onClick={dismissSwitchSession}
           >
             {isCleanSuccess ? "立即关闭" : "关闭"}
-          </MoteButton>
+          </MoteHaloButton>
         )}
       </div>
     </div>
   );
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={handleCloseRequest}
       title={header.title}
@@ -393,14 +393,14 @@ export const SwitchProgressDialog: React.FC = () => {
     >
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 text-[11.5px]">
-          <span className="truncate font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="truncate font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             {renderedSession.detail || renderedSession.message || "正在执行切号流程"}
           </span>
           <span
             className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-secondary)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              color: "var(--motehalo-text-secondary)",
             }}
           >
             已用 {formatDurationSec(elapsedMs)}
@@ -414,14 +414,14 @@ export const SwitchProgressDialog: React.FC = () => {
           aria-valuemax={100}
           aria-valuenow={pct}
           className="h-[5px] w-full overflow-hidden rounded-full"
-          style={{ backgroundColor: "var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-border)" }}
         >
           <div
             className="h-full rounded-full transition-[width,background-color] duration-300 ease-out"
             style={{
               width: `${pct}%`,
               backgroundColor: header.barColor,
-              boxShadow: isRunning ? "0 0 8px var(--mote-accent-ring)" : undefined,
+              boxShadow: isRunning ? "0 0 8px var(--motehalo-accent-ring)" : undefined,
             }}
           />
         </div>
@@ -437,15 +437,15 @@ export const SwitchProgressDialog: React.FC = () => {
             data-testid="switch-progress-diagnostic"
             className="rounded-[10px] px-3 py-2 text-[12px] leading-5"
             style={{
-              backgroundColor: renderedSession.status === "failed" ? "var(--mote-danger-soft)" : "var(--mote-warning-soft)",
-              color: renderedSession.status === "failed" ? "var(--mote-danger)" : "var(--mote-warning)",
-              border: `1px solid ${renderedSession.status === "failed" ? "var(--mote-danger)" : "var(--mote-warning)"}`,
+              backgroundColor: renderedSession.status === "failed" ? "var(--motehalo-danger-soft)" : "var(--motehalo-warning-soft)",
+              color: renderedSession.status === "failed" ? "var(--motehalo-danger)" : "var(--motehalo-warning)",
+              border: `1px solid ${renderedSession.status === "failed" ? "var(--motehalo-danger)" : "var(--motehalo-warning)"}`,
             }}
           >
             {diagnosticText}
           </div>
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

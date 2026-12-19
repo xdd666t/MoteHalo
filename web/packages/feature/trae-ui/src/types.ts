@@ -1,4 +1,4 @@
-import type { PercentAutoSwitchConfig } from "@mote/ai-sdk";
+import type { PercentAutoSwitchConfig } from "@motehalo/ai-sdk";
 
 export type TraeVariant = "trae_cn" | "trae" | "trae_solo_cn" | "trae_solo";
 

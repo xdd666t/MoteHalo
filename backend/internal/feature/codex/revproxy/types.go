@@ -3,17 +3,17 @@ package revproxy
 import (
 	"context"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
-	"mote/backend/internal/feature/codex/revproxy/meter"
-	"mote/backend/internal/feature/codex/revproxy/probe"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/meter"
+	"motehalo/backend/internal/feature/codex/revproxy/probe"
 )
 
 const (
 	VirtualActiveID = "__codex_revproxy__"
-	ProviderID      = "mote_codex_proxy"
-	ProviderName    = "Mote Codex Reverse Proxy"
+	ProviderID      = "motehalo_codex_proxy"
+	ProviderName    = "MoteHalo Codex Reverse Proxy"
 	DefaultPort     = 8317
 
 	StrategyFillFirst      = "fill-first"

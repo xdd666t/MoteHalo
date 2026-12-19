@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
-import type { OperationTraceManager } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import type { OperationTraceManager } from "@motehalo/core-persistence";
 import {
   clearAIPlatformPlugins,
   DefaultGlobalAISettings,
@@ -10,7 +10,7 @@ import {
   type PlatformDescriptor,
   type PlatformSnapshot,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   AccountCardFooter,
   AIRuntimeProvider,

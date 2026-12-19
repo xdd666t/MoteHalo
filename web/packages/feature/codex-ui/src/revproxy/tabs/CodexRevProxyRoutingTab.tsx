@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Gauge, Plus, Sparkles, Trash2, Zap } from "lucide-react";
-import { useTraceBool } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteDialogFrame, MoteInput, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { useTraceBool } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import type { CodexRevProxySnapshot as Snapshot, Routing } from "../types";
 import type { RevProxyConfigPatch } from "../useCodexRevProxy";
@@ -68,7 +68,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
     const src = aliasSrc.trim();
     const dst = aliasDst.trim();
     if (!src || !dst) {
-      showMoteToast("请输入源模型名（支持 * 后缀通配）和目标模型名");
+      showMoteHaloToast("请输入源模型名（支持 * 后缀通配）和目标模型名");
       return;
     }
     setDraft({ ...draft, modelAliases: { ...aliases, [src]: dst } });
@@ -84,7 +84,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
 
   const applyClaudePreset = () => {
     setDraft({ ...draft, modelAliases: { ...aliases, ...CLAUDE_TO_CODEX_PRESET } });
-    showMoteToast("已填入 Claude → Codex 映射预设，点击右上角「应用调度配置」即刻热生效");
+    showMoteHaloToast("已填入 Claude → Codex 映射预设，点击右上角「应用调度配置」即刻热生效");
   };
 
   return (
@@ -92,20 +92,20 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
       <div className="rp-title">
         <div className="flex items-center gap-2">
           <h3 className="text-[14px]">智能调度与模型改写</h3>
-          <MoteBadge tone={c.advanced ? "success" : "warning"}>
+          <MoteHaloBadge tone={c.advanced ? "success" : "warning"}>
             {c.advanced ? "v8 蓝绿热切支持" : "需托管 v8.1.29+ 引擎"}
-          </MoteBadge>
+          </MoteHaloBadge>
         </div>
         <div className="flex items-center gap-2">
           <small>{s.running ? "模型改写与配额调权 0 断流生效；策略切换走蓝绿热切" : "配置将在下次启动生效"}</small>
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             disabled={busy || !dirty}
             onClick={() => apply(false)}
           >
             应用调度配置
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       </div>
 
@@ -137,19 +137,19 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                 style={
                   selected
                     ? {
-                        backgroundColor: "var(--mote-accent-soft)",
-                        border: "1px solid color-mix(in srgb, var(--mote-accent) 48%, transparent)",
+                        backgroundColor: "var(--motehalo-accent-soft)",
+                        border: "1px solid color-mix(in srgb, var(--motehalo-accent) 48%, transparent)",
                       }
                     : {
-                        backgroundColor: "var(--mote-surface-subtle)",
-                        border: "1px solid var(--mote-border)",
+                        backgroundColor: "var(--motehalo-surface-subtle)",
+                        border: "1px solid var(--motehalo-border)",
                       }
                 }
               >
-                <span className="text-xs font-semibold" style={{ color: selected ? "var(--mote-accent)" : "var(--mote-text-primary)" }}>
+                <span className="text-xs font-semibold" style={{ color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}>
                   {name}
                 </span>
-                <span className="text-[11px] leading-snug" style={{ color: "var(--mote-text-secondary)" }}>
+                <span className="text-[11px] leading-snug" style={{ color: "var(--motehalo-text-secondary)" }}>
                   {desc}
                 </span>
               </button>
@@ -164,19 +164,19 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
             <Gauge size={14} className="text-accent-ink" />
             <h3>配额感知智能调度（Quota-Aware）</h3>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={draft.quotaAware}
             ariaLabel="开启配额感知智能调度"
             onChange={(v) => setDraft({ ...draft, quotaAware: v })}
           />
         </div>
-        <p className="text-[11.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+        <p className="text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
           自动按各号实时 5h（70%）与 7d（30%）有效余量动态重算路由权重并热写引擎，越满的账号自动分流越多请求，告别盲撞 429。
         </p>
         {draft.quotaAware && (
           <div
             className="grid grid-cols-1 gap-3 rounded-[10px] p-3 md:grid-cols-2"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-xs">
@@ -203,7 +203,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                     : "默认关闭（软降权垫底）：优先分配给健康号，极端兜底仍可用"}
                 </small>
               </div>
-              <MoteSwitch
+              <MoteHaloSwitch
                 checked={draft.hardProtectLowQuota}
                 ariaLabel="低于阈值硬保护停用"
                 onChange={(v) => setDraft({ ...draft, hardProtectLowQuota: v })}
@@ -220,31 +220,31 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
               <Sparkles size={14} className="text-accent-ink" />
               <h3>模型别名映射</h3>
             </div>
-            <MoteButton size="sm" variant="secondary" onClick={applyClaudePreset}>
+            <MoteHaloButton size="sm" variant="secondary" onClick={applyClaudePreset}>
               一键预设 Claude → Codex
-            </MoteButton>
+            </MoteHaloButton>
           </div>
           <div className="flex items-center gap-2">
-            <MoteInput
+            <MoteHaloInput
               placeholder="源模型名（支持 claude-*）"
               value={aliasSrc}
               onChange={(e) => setAliasSrc(e.target.value)}
               className="flex-1 font-mono text-xs"
             />
             <span className="text-xs text-ink-muted">→</span>
-            <MoteInput
+            <MoteHaloInput
               placeholder="目标模型（如 gpt-5.3-codex）"
               value={aliasDst}
               onChange={(e) => setAliasDst(e.target.value)}
               className="flex-1 font-mono text-xs"
             />
-            <MoteButton size="sm" variant="secondary" icon={<Plus size={12} />} onClick={addAlias}>
+            <MoteHaloButton size="sm" variant="secondary" icon={<Plus size={12} />} onClick={addAlias}>
               添加
-            </MoteButton>
+            </MoteHaloButton>
           </div>
           <div className="flex flex-col gap-1.5">
             {Object.entries(aliases).length === 0 ? (
-              <div className="rounded-[9px] py-4 text-center text-xs text-ink-muted" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
+              <div className="rounded-[9px] py-4 text-center text-xs text-ink-muted" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
                 暂无模型别名规则（无规则时网关零拷贝直通）
               </div>
             ) : (
@@ -252,7 +252,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                 <div
                   key={src}
                   className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 font-mono text-xs"
-                  style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+                  style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
                 >
                   <span className="truncate">
                     <b>{src}</b> <span className="text-ink-muted">→</span> <span className="text-accent-ink">{dst}</span>
@@ -261,7 +261,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                     type="button"
                     aria-label={`删除别名 ${src}`}
                     onClick={() => removeAlias(src)}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-ink-muted hover:bg-[var(--mote-danger-soft)] hover:text-[var(--mote-danger)]"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-ink-muted hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -291,9 +291,9 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                 <option value="high">high（深度推理）</option>
                 <option value="xhigh">xhigh（极深推理）</option>
               </select>
-              <div className="mt-1 flex items-center justify-between text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+              <div className="mt-1 flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 <span>强制覆盖客户端自带值</span>
-                <MoteSwitch
+                <MoteHaloSwitch
                   checked={Boolean(draft.forceReasoning)}
                   ariaLabel="强制覆盖推理强度"
                   onChange={(v) => setDraft({ ...draft, forceReasoning: v })}
@@ -313,9 +313,9 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                 <option value="default">default（标准）</option>
                 <option value="priority">priority（Fast Mode 加速）</option>
               </select>
-              <div className="mt-1 flex items-center justify-between text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+              <div className="mt-1 flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 <span>强制覆盖客户端层级</span>
-                <MoteSwitch
+                <MoteHaloSwitch
                   checked={Boolean(draft.forceServiceTier)}
                   ariaLabel="强制覆盖服务层级"
                   onChange={(v) => setDraft({ ...draft, forceServiceTier: v })}
@@ -326,13 +326,13 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
 
           <div
             className="flex items-center justify-between gap-2 rounded-[9px] px-3 py-2"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             <div>
               <div className="text-xs font-medium">上游 WebSocket 持久连接加速</div>
               <small>减少多轮工具调用握手开销，大体积图文包由引擎自动回退 SSE</small>
             </div>
-            <MoteSwitch
+            <MoteHaloSwitch
               checked={Boolean(draft.upstreamWebSockets)}
               ariaLabel="启用上游 WebSocket 加速"
               onChange={(v) => setDraft({ ...draft, upstreamWebSockets: v })}
@@ -344,17 +344,17 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
       <section className="rp-panel flex flex-col gap-3">
         <div className="rp-title">
           <h3>连接保活与会话亲和高级参数</h3>
-          <MoteButton size="sm" variant="secondary" onClick={() => setAdvanced(!advanced)}>
+          <MoteHaloButton size="sm" variant="secondary" onClick={() => setAdvanced(!advanced)}>
             {advanced ? "收起高级参数" : "展开高级参数"}
-          </MoteButton>
+          </MoteHaloButton>
         </div>
         {advanced && (
           <div className="flex flex-col gap-3">
             <div className="rp-grid">
               {PROTOCOL_PARAMS.map(([key, label, min, max]) => (
                 <label key={key} className="flex items-center justify-between gap-2 text-xs">
-                  <span style={{ color: "var(--mote-text-secondary)" }}>{label}</span>
-                  <MoteInput
+                  <span style={{ color: "var(--motehalo-text-secondary)" }}>{label}</span>
+                  <MoteHaloInput
                     type="number"
                     min={min}
                     max={max}
@@ -370,7 +370,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
               <div className="flex flex-wrap items-center gap-6 pt-1 text-xs">
                 <div className="flex items-center gap-2">
                   <span>会话亲和（Sticky Session）</span>
-                  <MoteSwitch
+                  <MoteHaloSwitch
                     checked={draft.affinity}
                     ariaLabel="会话亲和"
                     onChange={(v) => setDraft({ ...draft, affinity: v })}
@@ -378,7 +378,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                 </div>
                 <div className="flex items-center gap-2">
                   <span>子代理继承主会话账号</span>
-                  <MoteSwitch
+                  <MoteHaloSwitch
                     checked={draft.inherit}
                     ariaLabel="子会话继承"
                     onChange={(v) => setDraft({ ...draft, inherit: v })}
@@ -390,20 +390,20 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
         )}
       </section>
 
-      <MoteDialogFrame
+      <MoteHaloDialogFrame
         size="sm"
         tier="confirm"
         title="确认立即应用配置"
         open={confirmForce}
         onClose={() => setConfirmForce(false)}
         footer={
-          <MoteButton size="sm" variant="primary" onClick={() => apply(true)}>
+          <MoteHaloButton size="sm" variant="primary" onClick={() => apply(true)}>
             立即应用
-          </MoteButton>
+          </MoteHaloButton>
         }
       >
         将通过蓝绿热切应用新配置，外部监听端口保持在线。
-      </MoteDialogFrame>
+      </MoteHaloDialogFrame>
     </div>
   );
 };

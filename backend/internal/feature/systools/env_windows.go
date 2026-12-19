@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/core/platform"
 )
 
 const (

@@ -240,7 +240,7 @@ func ManagedTerminalCommand(marker, exe string, args []string) string {
 	}
 	cmd := strings.Join(words, " ")
 	if win {
-		return "$env:MOTE_INSTANCE=" + quote(marker) + "; & " + cmd + "; exit $LASTEXITCODE"
+		return "$env:MOTEHALO_INSTANCE=" + quote(marker) + "; & " + cmd + "; exit $LASTEXITCODE"
 	}
-	return "MOTE_INSTANCE=" + quote(marker) + "; " + cmd + "; exit $?"
+	return "MOTEHALO_INSTANCE=" + quote(marker) + "; " + cmd + "; exit $?"
 }

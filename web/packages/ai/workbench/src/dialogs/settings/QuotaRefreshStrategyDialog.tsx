@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteConfirmDialog, MoteDialogFrame, MoteSegmentedTabs } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloConfirmDialog, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
   getAIPlatformPlugin,
@@ -13,7 +13,7 @@ import {
   type PlatformDescriptor,
   type PlatformQuotaStrategyEntry,
   type QuotaRefreshStrategySettings,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { LocalCalcStrategySection } from "../../panels/QuotaRefreshLocalSection";
 import { PlatformScheduleSection } from "./QuotaRefreshStrategySections";
 import {
@@ -284,7 +284,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
 
   return (
     <>
-      <MoteDialogFrame
+      <MoteHaloDialogFrame
         open={open}
         onClose={close}
         title="额度刷新与本地计算策略"
@@ -298,7 +298,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
         <div className="flex min-h-0 flex-1 overflow-hidden" data-testid="quota-refresh-strategy-dialog">
           <nav
             aria-label="平台策略"
-            className="mote-scroll-stable h-full w-[168px] shrink-0 space-y-0.5 overflow-y-auto border-r border-[var(--mote-border)] bg-[var(--mote-surface-subtle)] p-2 max-[580px]:w-36"
+            className="motehalo-scroll-stable h-full w-[168px] shrink-0 space-y-0.5 overflow-y-auto border-r border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-2 max-[580px]:w-36"
           >
             {catalog.map((platform) => {
               const { strategy } = getEntry(platform);
@@ -310,17 +310,17 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
                   data-testid={`qrs-plat-tab-${platform.id}`}
                   aria-current={active ? "page" : undefined}
                   onClick={() => selectPlatform(platform.id)}
-                  className="mote-focus-ring flex h-10 w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-left text-xs font-medium transition-colors hover:bg-[var(--mote-surface)]"
+                  className="motehalo-focus-ring flex h-10 w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-left text-xs font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
                   style={{
-                    backgroundColor: active ? "var(--mote-accent-soft)" : undefined,
-                    color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                    backgroundColor: active ? "var(--motehalo-accent-soft)" : undefined,
+                    color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                   }}
                 >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--mote-surface)]">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--motehalo-surface)]">
                     <PlatformBrandIcon platformId={platform.id} descriptor={platform} size={14} />
                   </span>
                   <span className="min-w-0 flex-1 truncate" title={platform.displayName}>{platform.displayName}</span>
-                  <span className="shrink-0 rounded bg-[var(--mote-surface)] px-1 py-0.5 text-[9px]">
+                  <span className="shrink-0 rounded bg-[var(--motehalo-surface)] px-1 py-0.5 text-[9px]">
                     {QuotaRefreshModeBadges[strategy.mode]}
                   </span>
                 </button>
@@ -328,21 +328,21 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
             })}
           </nav>
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden" data-testid="qrs-right-pane">
-            <div className="relative flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--mote-border)] py-2 pl-3.5 pr-12">
+            <div className="relative flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--motehalo-border)] py-2 pl-3.5 pr-12">
               <div className="flex min-w-0 items-center gap-2">
                 {descriptor && entry && (
-                  <MoteSegmentedTabs items={tabs} value={tab} onChange={selectTab} size="sm" variant="subtle" />
+                  <MoteHaloSegmentedTabs items={tabs} value={tab} onChange={selectTab} size="sm" variant="subtle" />
                 )}
                 <span
                   role="status"
                   aria-hidden={!status}
-                  className={`whitespace-nowrap rounded-full bg-[var(--mote-surface-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--mote-text-secondary)] transition-opacity duration-300 motion-reduce:transition-none ${status ? "opacity-100" : "pointer-events-none opacity-0"}`}
+                  className={`whitespace-nowrap rounded-full bg-[var(--motehalo-surface-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--motehalo-text-secondary)] transition-opacity duration-300 motion-reduce:transition-none ${status ? "opacity-100" : "pointer-events-none opacity-0"}`}
                 >
                   {status === "saving" ? "保存中..." : "已自动保存"}
                 </span>
               </div>
               {descriptor && entry && (
-                <div role="radiogroup" aria-label="刷新策略模式" className="inline-flex shrink-0 rounded-full border border-[var(--mote-border)] bg-[var(--mote-surface-subtle)] p-0.5">
+                <div role="radiogroup" aria-label="刷新策略模式" className="inline-flex shrink-0 rounded-full border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-0.5">
                   {ModeMeta.filter(
                     (mode) => mode.id !== "local_first" || descriptor.supportsLive || entry.strategy.mode === "local_first",
                   ).map((mode) => {
@@ -355,7 +355,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
                         title={mode.hint}
                         aria-checked={active}
                         data-testid={`qrs-mode-${mode.id}`}
-                        className={`mote-focus-ring h-7 cursor-pointer rounded-full px-2 text-[11px] font-medium ${active ? "bg-[var(--mote-accent-soft)] text-[var(--mote-accent)]" : "text-[var(--mote-text-secondary)] hover:bg-[var(--mote-surface)]"}`}
+                        className={`motehalo-focus-ring h-7 cursor-pointer rounded-full px-2 text-[11px] font-medium ${active ? "bg-[var(--motehalo-accent-soft)] text-[var(--motehalo-accent)]" : "text-[var(--motehalo-text-secondary)] hover:bg-[var(--motehalo-surface)]"}`}
                         onClick={() => {
                           if (active) return;
                           if (mode.id === "remote_first") setPendingRisk({ platform: descriptor, risk: { kind: "remote_first_preset" } });
@@ -371,7 +371,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
               <button
                 type="button"
                 aria-label="关闭弹窗"
-                className="mote-focus-ring absolute right-2.5 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--mote-text-secondary)] hover:bg-[var(--mote-surface-subtle)]"
+                className="motehalo-focus-ring absolute right-2.5 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--motehalo-text-secondary)] hover:bg-[var(--motehalo-surface-subtle)]"
                 onClick={close}
               >
                 <X size={16} />
@@ -380,7 +380,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
             {descriptor && entry && (
               <div
                 ref={scrollRef}
-                className="mote-scroll-stable min-h-0 flex-1 overflow-y-auto p-3.5"
+                className="motehalo-scroll-stable min-h-0 flex-1 overflow-y-auto p-3.5"
                 data-testid="qrs-platform-content-scroll"
               >
                 <div key={descriptor.id} data-testid={`qrs-platform-panel-${descriptor.id}`}>
@@ -409,8 +409,8 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
             )}
           </div>
         </div>
-      </MoteDialogFrame>
-      <MoteConfirmDialog
+      </MoteHaloDialogFrame>
+      <MoteHaloConfirmDialog
         open={Boolean(pendingRisk)}
         danger
         title={riskCopy.title}

@@ -17,7 +17,7 @@ export const SysToolsIcon: React.FC<IconProps> = ({ size = 18 }) => (
     fillRule="evenodd"
     clipRule="evenodd"
     aria-hidden="true"
-    data-mote-icon="systools"
+    data-motehalo-icon="systools"
   >
     {/* 后景：精密螺丝刀（在交叉处自然避让前景扳手） */}
     <path
@@ -65,7 +65,7 @@ export const FileUnlockerIcon: React.FC<IconProps> = ({ size = 14 }) => (
       strokeLinecap="round"
     />
     <rect x="13" y="13.5" width="8.25" height="7.5" rx="2.1" fill="currentColor" />
-    <circle cx="17.12" cy="17.25" r="1.1" fill="var(--mote-surface, #fff)" />
+    <circle cx="17.12" cy="17.25" r="1.1" fill="var(--motehalo-surface, #fff)" />
   </svg>
 );
 
@@ -99,7 +99,7 @@ export const HostsRouteIcon: React.FC<IconProps> = ({ size = 14 }) => (
     <rect x="13" y="13.5" width="8.5" height="7" rx="2.2" fill="currentColor" />
     <path
       d="M15.4 17h3.7m-1.5-1.45L19.1 17l-1.5 1.45"
-      stroke="var(--mote-surface, #fff)"
+      stroke="var(--motehalo-surface, #fff)"
       strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"

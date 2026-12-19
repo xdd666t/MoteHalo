@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FlaskConical, History, Loader2, Repeat, SlidersHorizontal, X } from "lucide-react";
-import { MoteBadge, MoteButton, MoteSwitch, showMoteToast } from "@mote/core-design-system";
-import { useTraceBool } from "@mote/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { useTraceBool } from "@motehalo/app-desktop-ipc";
 import {
   automationAdvancedOpenTraceKey,
   maskIdentity,
@@ -13,7 +13,7 @@ import {
   type AutoSwitchSelectionStrategy,
   type PercentAutoSwitchConfig,
   type PlatformSnapshot,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { DefaultPercentAutoSwitchConfig, type AutoCheckinBrief } from "../PlatformAutoGuardSection";
 import { AutoSwitchCandidatePickerModal } from "./AutoSwitchCandidatePickerModal";
 import { AutoSwitchRelayQueue } from "./AutoSwitchRelayPreview";
@@ -132,7 +132,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
       await updatePlatformSettings(platform, next);
       dirtyRef.current = false;
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "保存自动切号策略失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "保存自动切号策略失败");
     } finally {
       setSavingGuard(false);
     }
@@ -172,7 +172,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   const autoSwitchUnsupported = Boolean(snapshot.descriptor.autoSwitchUnsupported);
   const supportsTaskResume = Boolean(snapshot.descriptor.supportsTaskResume);
   const displayName = plugin?.displayName ?? snapshot.descriptor.displayName ?? platform;
-  const accent = plugin?.brandColorLight ?? snapshot.descriptor.brandColorLight ?? "var(--mote-accent)";
+  const accent = plugin?.brandColorLight ?? snapshot.descriptor.brandColorLight ?? "var(--motehalo-accent)";
   const privacy = snapshot.globalSettings.privacyMode;
   const scopedGroups = useMemo(
     () => snapshot.groups.filter((g) => g.platform.trim().toLowerCase() === platform.trim().toLowerCase()),
@@ -257,7 +257,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
     try {
       setDryRunResult(await dryRunAutoSwitch(platform));
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "演练检测失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "演练检测失败");
     } finally {
       setDryRunning(false);
     }
@@ -267,9 +267,9 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
     setResettingStorm(true);
     try {
       await resetAutoSwitchGuard(platform);
-      showMoteToast("已解除自动切号熔断并重置候选隔离");
+      showMoteHaloToast("已解除自动切号熔断并重置候选隔离");
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "解除熔断失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "解除熔断失败");
     } finally {
       setResettingStorm(false);
     }
@@ -281,15 +281,15 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
       <section
         className="flex flex-col rounded-[14px]"
         style={{
-          backgroundColor: "var(--mote-surface)",
-          border: "1px solid var(--mote-border)",
-          boxShadow: "var(--mote-shadow-card)",
+          backgroundColor: "var(--motehalo-surface)",
+          border: "1px solid var(--motehalo-border)",
+          boxShadow: "var(--motehalo-shadow-card)",
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
             {!autoSwitchUnsupported && (
-              <MoteSwitch
+              <MoteHaloSwitch
                 checked={enabled}
                 ariaLabel={`开启 ${displayName} 自动切号`}
                 onChange={(v) => patchSectionImmediate({ autoSwitchEnabled: v })}
@@ -297,26 +297,26 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
             )}
             <span
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
-              style={{ backgroundColor: "var(--mote-accent-soft)", color: accent }}
+              style={{ backgroundColor: "var(--motehalo-accent-soft)", color: accent }}
             >
               <Repeat size={14} />
             </span>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h3 className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
+              <h3 className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
                 {displayName} 自动切号
               </h3>
               {!autoSwitchUnsupported && (
-                <MoteBadge tone={statusBadge.tone} dot={statusBadge.dot}>
+                <MoteHaloBadge tone={statusBadge.tone} dot={statusBadge.dot}>
                   {statusBadge.text}
-                </MoteBadge>
+                </MoteHaloBadge>
               )}
               {enabled && etaLabel && (
-                <span className="font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="font-mono text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {etaLabel}
                 </span>
               )}
               {savingGuard && (
-                <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   <Loader2 size={11} className="animate-spin" />
                   同步中
                 </span>
@@ -326,7 +326,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
 
           {!autoSwitchUnsupported && (
             <div className="flex items-center gap-1.5">
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 disabled={dryRunning}
@@ -335,23 +335,23 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                 onClick={() => void handleDryRun()}
               >
                 演练
-              </MoteButton>
-              <MoteButton
+              </MoteHaloButton>
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 icon={<History size={12} />}
                 onClick={() => openDialog({ kind: "history", platform })}
               >
                 记录
-              </MoteButton>
-              <MoteButton
+              </MoteHaloButton>
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 icon={<SlidersHorizontal size={12} />}
                 onClick={() => openDialog({ kind: "refresh_strategy", scope: platform })}
               >
                 刷新策略
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           )}
         </div>
@@ -360,7 +360,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
           <div
             data-testid="autoguard-unsupported-notice"
             className="mx-4 mb-4 rounded-[10px] px-4 py-6 text-center text-xs"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
             {displayName} 账号不直接持有可评估的配额余额，请在账号列表中手动切换或前往关联平台配置自动切号。
           </div>
@@ -375,13 +375,13 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                     data-testid="guard-dryrun-result"
                     className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] px-3 py-2 text-xs"
                     style={{
-                      backgroundColor: "var(--mote-accent-soft)",
-                      border: "1px solid var(--mote-accent)",
-                      color: "var(--mote-text-primary)",
+                      backgroundColor: "var(--motehalo-accent-soft)",
+                      border: "1px solid var(--motehalo-accent)",
+                      color: "var(--motehalo-text-primary)",
                     }}
                   >
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <FlaskConical size={13} style={{ color: "var(--mote-accent)" }} className="shrink-0" />
+                      <FlaskConical size={13} style={{ color: "var(--motehalo-accent)" }} className="shrink-0" />
                       <span>
                         {dryRunResult.wouldTriggerNow
                           ? `当前已命中触发条件（${dryRunResult.triggerReason || "低额"}）`
@@ -398,7 +398,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                       aria-label="关闭演练结果"
                       onClick={() => setDryRunResult(null)}
                       className="cursor-pointer p-0.5"
-                      style={{ color: "var(--mote-text-secondary)" }}
+                      style={{ color: "var(--motehalo-text-secondary)" }}
                     >
                       <X size={13} />
                     </button>

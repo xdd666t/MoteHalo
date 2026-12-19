@@ -6,8 +6,8 @@ import {
   getRegisteredRoutes,
   useFeatureRegistryRevision,
   type MainRouteId,
-} from "@mote/core-navigation";
-import { MoteBadge, MoteOverlayPortal } from "@mote/core-design-system";
+} from "@motehalo/core-navigation";
+import { MoteHaloBadge, MoteHaloOverlayPortal } from "@motehalo/core-design-system";
 import { RouteGlyph } from "./sidebar/NavIcons";
 
 interface PaletteItem {
@@ -112,7 +112,7 @@ export const CommandPaletteDialog: React.FC<{
   }, [open, selectedIndex, filtered.length]);
 
   return (
-    <MoteOverlayPortal
+    <MoteHaloOverlayPortal
       open={open}
       onClose={onClose}
       ariaLabel="全局命令面板"
@@ -135,19 +135,19 @@ export const CommandPaletteDialog: React.FC<{
     >
       <div
         data-modal-surface="true"
-        className="mote-overlay-surface relative z-[1] flex w-full max-w-[560px] flex-col overflow-hidden rounded-[16px]"
+        className="motehalo-overlay-surface relative z-[1] flex w-full max-w-[560px] flex-col overflow-hidden rounded-[16px]"
         style={{
-          backgroundColor: "var(--mote-surface)",
-          border: "1px solid var(--mote-border)",
-          boxShadow: "var(--mote-shadow-float)",
+          backgroundColor: "var(--motehalo-surface)",
+          border: "1px solid var(--motehalo-border)",
+          boxShadow: "var(--motehalo-shadow-float)",
           maxHeight: "min(480px, 72vh)",
         }}
       >
         <div
           className="flex h-12 items-center gap-2.5 px-4 shrink-0"
-          style={{ borderBottom: "1px solid var(--mote-border)" }}
+          style={{ borderBottom: "1px solid var(--motehalo-border)" }}
         >
-          <Search size={16} style={{ color: "var(--mote-text-tertiary)" }} />
+          <Search size={16} style={{ color: "var(--motehalo-text-tertiary)" }} />
           <input
             ref={inputRef}
             data-autofocus="true"
@@ -155,13 +155,13 @@ export const CommandPaletteDialog: React.FC<{
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索功能、扩展或快捷动作（支持拼音）..."
             className="h-full flex-1 bg-transparent text-[14px] outline-none"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
           />
           <kbd
             className="rounded px-1.5 py-0.5 text-[11px] font-mono"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-tertiary)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              color: "var(--motehalo-text-tertiary)",
             }}
           >
             ESC
@@ -170,7 +170,7 @@ export const CommandPaletteDialog: React.FC<{
 
         <div ref={listRef} className="flex-1 overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-[13px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="py-10 text-center text-[13px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               未匹配到相关命令或功能
             </div>
           ) : (
@@ -185,15 +185,15 @@ export const CommandPaletteDialog: React.FC<{
                   onClick={item.run}
                   className="flex w-full items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-left cursor-pointer transition-colors"
                   style={{
-                    backgroundColor: active ? "var(--mote-accent-soft)" : "transparent",
+                    backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
                   }}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px]"
                       style={{
-                        backgroundColor: active ? "var(--mote-accent)" : "var(--mote-surface-subtle)",
-                        color: active ? "var(--mote-on-accent)" : "var(--mote-text-secondary)",
+                        backgroundColor: active ? "var(--motehalo-accent)" : "var(--motehalo-surface-subtle)",
+                        color: active ? "var(--motehalo-on-accent)" : "var(--motehalo-text-secondary)",
                       }}
                     >
                       {item.routeId ? (
@@ -203,17 +203,17 @@ export const CommandPaletteDialog: React.FC<{
                       )}
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-[13px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                      <div className="truncate text-[13px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                         {item.label}
                       </div>
-                      <div className="truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                      <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                         {item.description}
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <MoteBadge tone="accent">{item.category}</MoteBadge>
-                    {active && <ArrowRight size={14} style={{ color: "var(--mote-accent)" }} />}
+                    <MoteHaloBadge tone="accent">{item.category}</MoteHaloBadge>
+                    {active && <ArrowRight size={14} style={{ color: "var(--motehalo-accent)" }} />}
                   </div>
                 </button>
               );
@@ -221,6 +221,6 @@ export const CommandPaletteDialog: React.FC<{
           )}
         </div>
       </div>
-    </MoteOverlayPortal>
+    </MoteHaloOverlayPortal>
   );
 };

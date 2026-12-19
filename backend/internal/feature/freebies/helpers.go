@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func sealString(vault *persistence.SecretVault, plain string) (string, error) {

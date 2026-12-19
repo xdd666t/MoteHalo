@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff, Loader2, Lock, Sparkles } from "lucide-react";
-import { MoteButton, MoteInlineFeedback, showMoteToast } from "@mote/core-design-system";
+import { MoteHaloButton, MoteHaloInlineFeedback, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
   type ImportCommitResult,
   type ImportPlatformPreview,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { TokenImportResultCard } from "./ImportWizardTokenResultCard";
 
 export interface TokenImportOptions {
@@ -31,11 +31,11 @@ export interface ImportWizardTokenTabProps {
 
 export function detectEncryptedEnvelopeText(raw: string): boolean {
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("{") || !trimmed.includes("mote-ai-encrypted-v2")) return false;
+  if (!trimmed.startsWith("{") || !trimmed.includes("motehalo-ai-encrypted-v2")) return false;
   try {
     const parsed = JSON.parse(trimmed) as { format?: unknown; ciphertext?: unknown };
     return (
-      parsed?.format === "mote-ai-encrypted-v2" &&
+      parsed?.format === "motehalo-ai-encrypted-v2" &&
       typeof parsed.ciphertext === "string" &&
       parsed.ciphertext.length > 0
     );
@@ -174,7 +174,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
       const summaries = buildPlatformSummaries(res);
       setImportResult(res);
       setShowFallbackPicker(false);
-      showMoteToast(formatImportToast(res, summaries));
+      showMoteHaloToast(formatImportToast(res, summaries));
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : "解析导入失败");
       if (!needsPassphrase) {
@@ -196,17 +196,17 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
     <div className="flex flex-col gap-3">
       {hasCustomTab && !importResult && (
         <div className="flex items-center gap-2">
-          <MoteButton size="sm" variant={subMode === "token" ? "soft" : "ghost"} onClick={() => setSubMode("token")}>
+          <MoteHaloButton size="sm" variant={subMode === "token" ? "soft" : "ghost"} onClick={() => setSubMode("token")}>
             智能识别（Token / 加密授权）
-          </MoteButton>
-          <MoteButton size="sm" variant={subMode === "custom" ? "soft" : "ghost"} onClick={() => setSubMode("custom")}>
+          </MoteHaloButton>
+          <MoteHaloButton size="sm" variant={subMode === "custom" ? "soft" : "ghost"} onClick={() => setSubMode("custom")}>
             添加 API Key / 自定义凭据
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       )}
 
       {hasCustomTab && subMode === "custom" && contextPlugin?.renderImportTab && !importResult ? (
-        <div className="mote-animate-fade">
+        <div className="motehalo-animate-fade">
           {contextPlugin.renderImportTab({ platform, onDone: onClose, onClose })}
         </div>
       ) : importResult ? (
@@ -220,11 +220,11 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
       ) : (
         <div className="flex flex-col">
           <div className="flex items-center justify-between gap-3" data-testid="token-import-header-row">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
-              <Sparkles size={12} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+              <Sparkles size={12} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
               <span className="truncate">无需手动选择平台，粘贴内容后将自动识别所属 AI 平台</span>
             </span>
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="primary"
               data-testid="token-import-submit-btn"
@@ -235,7 +235,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               {submitting
                 ? needsPassphrase ? "正在解密并导入..." : "正在识别并导入..."
                 : needsPassphrase ? "解密并导入账号" : showFallbackPicker ? "按指定平台导入" : "自动识别并导入"}
-            </MoteButton>
+            </MoteHaloButton>
           </div>
 
           <textarea
@@ -249,14 +249,14 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               setShowFallbackPicker(false);
               if (!next.trim()) setPassphrase("");
             }}
-            placeholder="粘贴任意平台 Token / 账号 JSON，或 Mote 加密授权文本（支持批量粘贴，自动识别平台）..."
-            className={`mote-focus-ring mt-2.5 w-full resize-none rounded-[11px] p-3 font-mono text-xs leading-5 outline-none transition-colors duration-150 ${
+            placeholder="粘贴任意平台 Token / 账号 JSON，或 MoteHalo 加密授权文本（支持批量粘贴，自动识别平台）..."
+            className={`motehalo-focus-ring mt-2.5 w-full resize-none rounded-[11px] p-3 font-mono text-xs leading-5 outline-none transition-colors duration-150 ${
               hasCustomTab ? "h-[196px]" : "h-[236px]"
             }`}
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-primary)",
-              border: needsPassphrase ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              color: "var(--motehalo-text-primary)",
+              border: needsPassphrase ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           />
 
@@ -264,15 +264,15 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
             data-testid="token-encrypted-passphrase-box"
             className="mt-2.5 flex items-center gap-2.5 rounded-[11px] px-3 py-2 transition-colors duration-150"
             style={{
-              backgroundColor: needsPassphrase ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              border: needsPassphrase ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: needsPassphrase ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              border: needsPassphrase ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             <span
               className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium"
-              style={{ color: needsPassphrase ? "var(--mote-text-primary)" : "var(--mote-text-secondary)" }}
+              style={{ color: needsPassphrase ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)" }}
             >
-              <Lock size={13} style={{ color: needsPassphrase ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }} />
+              <Lock size={13} style={{ color: needsPassphrase ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }} />
               加密主密码
             </span>
             <div className="relative min-w-0 flex-1">
@@ -291,12 +291,12 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                     void handleSubmit(false);
                   }
                 }}
-                placeholder={needsPassphrase ? "已识别加密授权，请输入导出时设置的主密码解密" : "仅 Mote 加密授权文本需要（普通 Token 可留空）"}
-                className="mote-focus-ring h-8 w-full rounded-[9px] px-2.5 pr-8 text-xs transition-colors placeholder:text-[var(--mote-text-tertiary)]"
+                placeholder={needsPassphrase ? "已识别加密授权，请输入导出时设置的主密码解密" : "仅 MoteHalo 加密授权文本需要（普通 Token 可留空）"}
+                className="motehalo-focus-ring h-8 w-full rounded-[9px] px-2.5 pr-8 text-xs transition-colors placeholder:text-[var(--motehalo-text-tertiary)]"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
-                  color: "var(--mote-text-primary)",
-                  border: "1px solid var(--mote-border)",
+                  backgroundColor: "var(--motehalo-surface)",
+                  color: "var(--motehalo-text-primary)",
+                  border: "1px solid var(--motehalo-border)",
                 }}
               />
               <button
@@ -304,8 +304,8 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                 data-testid="token-passphrase-toggle"
                 aria-label={showPassphrase ? "隐藏主密码" : "显示主密码"}
                 onClick={() => setShowPassphrase((v) => !v)}
-                className="mote-focus-ring absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                className="motehalo-focus-ring absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 {showPassphrase ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
@@ -323,10 +323,10 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               <div
                 data-testid="token-fallback-picker"
                 className="flex flex-col gap-2.5 rounded-[11px] p-3"
-                style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                  <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                     未能自动识别或需指定分区？手动选择目标平台重试：
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -339,15 +339,15 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                         setErrorText("");
                       }}
                       className="h-7 rounded-[8px] px-2.5 text-xs outline-none cursor-pointer"
-                      style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
+                      style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
                     >
                       {orderedPlugins.map((p) => (
                         <option key={p.id} value={p.id}>{p.displayName}</option>
                       ))}
                     </select>
-                    <MoteButton size="sm" variant="ghost" onClick={() => { setShowFallbackPicker(false); setErrorText(""); }}>
+                    <MoteHaloButton size="sm" variant="ghost" onClick={() => { setShowFallbackPicker(false); setErrorText(""); }}>
                       收起
-                    </MoteButton>
+                    </MoteHaloButton>
                   </div>
                 </div>
                 {fallbackPlugin?.renderImportTokenExtras?.({
@@ -361,7 +361,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
           </div>
 
           <div className="mt-2 flex items-center gap-2.5" data-testid="token-import-action-row">
-            <MoteInlineFeedback message={errorText} tone="danger" testId="token-import-error" />
+            <MoteHaloInlineFeedback message={errorText} tone="danger" testId="token-import-error" />
           </div>
         </div>
       )}

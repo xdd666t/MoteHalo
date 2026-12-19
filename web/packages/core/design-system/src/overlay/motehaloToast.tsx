@@ -1,23 +1,23 @@
 import React from "react";
 import { Toaster, toast, type ExternalToast } from "sonner";
-import { useOptionalMoteTheme } from "../theme";
-import { MOTE_OVERLAY_RANK } from "./overlayStack";
+import { useOptionalMoteHaloTheme } from "../theme";
+import { MOTEHALO_OVERLAY_RANK } from "./overlayStack";
 
-export type MoteToastTone = "info" | "success" | "warning" | "error";
+export type MoteHaloToastTone = "info" | "success" | "warning" | "error";
 
-export interface MoteToastAction {
+export interface MoteHaloToastAction {
   readonly label: string;
   readonly onClick: () => void;
 }
 
-export interface MoteToastOptions {
+export interface MoteHaloToastOptions {
   readonly id?: string | number;
   readonly description?: string;
   readonly duration?: number;
-  readonly action?: MoteToastAction;
+  readonly action?: MoteHaloToastAction;
 }
 
-function toExternalToast(opts?: MoteToastOptions): ExternalToast | undefined {
+function toExternalToast(opts?: MoteHaloToastOptions): ExternalToast | undefined {
   if (!opts) return undefined;
   return {
     id: opts.id,
@@ -37,23 +37,23 @@ function toExternalToast(opts?: MoteToastOptions): ExternalToast | undefined {
  * - 支持在 Zustand Vanilla Store / Action 等非 React 语境直接调用
  * - 原生支持语义分级、操作按钮（撤销 / 打开目录）、堆叠展开与 Promise 进度联动
  */
-export const moteToast = {
-  message(message: string, opts?: MoteToastOptions): string | number {
+export const motehaloToast = {
+  message(message: string, opts?: MoteHaloToastOptions): string | number {
     return toast(message, toExternalToast(opts));
   },
-  info(message: string, opts?: MoteToastOptions): string | number {
+  info(message: string, opts?: MoteHaloToastOptions): string | number {
     return toast.info(message, toExternalToast(opts));
   },
-  success(message: string, opts?: MoteToastOptions): string | number {
+  success(message: string, opts?: MoteHaloToastOptions): string | number {
     return toast.success(message, toExternalToast(opts));
   },
-  warning(message: string, opts?: MoteToastOptions): string | number {
+  warning(message: string, opts?: MoteHaloToastOptions): string | number {
     return toast.warning(message, toExternalToast(opts));
   },
-  error(message: string, opts?: MoteToastOptions): string | number {
+  error(message: string, opts?: MoteHaloToastOptions): string | number {
     return toast.error(message, toExternalToast(opts));
   },
-  loading(message: string, opts?: MoteToastOptions): string | number {
+  loading(message: string, opts?: MoteHaloToastOptions): string | number {
     return toast.loading(message, toExternalToast(opts));
   },
   promise<T>(
@@ -77,23 +77,23 @@ export const moteToast = {
 /**
  * 简洁轻提示入口（兼容既有调用点，并支持传入 tone/action/duration 等增强配置）。
  */
-export function showMoteToast(
+export function showMoteHaloToast(
   message: string,
-  opts?: MoteToastOptions & { readonly tone?: MoteToastTone },
+  opts?: MoteHaloToastOptions & { readonly tone?: MoteHaloToastTone },
 ): string | number {
   const tone = opts?.tone;
-  if (tone === "success") return moteToast.success(message, opts);
-  if (tone === "warning") return moteToast.warning(message, opts);
-  if (tone === "error") return moteToast.error(message, opts);
-  if (tone === "info") return moteToast.info(message, opts);
-  return moteToast.message(message, opts);
+  if (tone === "success") return motehaloToast.success(message, opts);
+  if (tone === "warning") return motehaloToast.warning(message, opts);
+  if (tone === "error") return motehaloToast.error(message, opts);
+  if (tone === "info") return motehaloToast.info(message, opts);
+  return motehaloToast.message(message, opts);
 }
 
 /**
- * 应用根唯一轻提示宿主（由 MoteOverlayProvider 统一挂载，始终位于 z=5340）。
+ * 应用根唯一轻提示宿主（由 MoteHaloOverlayProvider 统一挂载，始终位于 z=5340）。
  */
-export const MoteToaster: React.FC = () => {
-  const theme = useOptionalMoteTheme();
+export const MoteHaloToaster: React.FC = () => {
+  const theme = useOptionalMoteHaloTheme();
   const resolvedDark = theme?.resolvedDark ?? false;
 
   return (
@@ -103,26 +103,26 @@ export const MoteToaster: React.FC = () => {
       visibleToasts={4}
       closeButton
       theme={resolvedDark ? "dark" : "light"}
-      style={{ zIndex: MOTE_OVERLAY_RANK.toast }}
+      style={{ zIndex: MOTEHALO_OVERLAY_RANK.toast }}
       toastOptions={{
         duration: 3200,
         style: {
-          background: "var(--mote-surface)",
-          color: "var(--mote-text-primary)",
-          border: "1px solid var(--mote-border-strong)",
-          boxShadow: "var(--mote-shadow-float)",
+          background: "var(--motehalo-surface)",
+          color: "var(--motehalo-text-primary)",
+          border: "1px solid var(--motehalo-border-strong)",
+          boxShadow: "var(--motehalo-shadow-float)",
           borderRadius: "12px",
           fontSize: "12.5px",
         },
         classNames: {
-          toast: "mote-sonner-toast font-medium",
-          description: "!text-[var(--mote-text-secondary)]",
+          toast: "motehalo-sonner-toast font-medium",
+          description: "!text-[var(--motehalo-text-secondary)]",
           actionButton:
-            "!bg-[var(--mote-accent)] !text-[var(--mote-on-accent)] !font-semibold !rounded-[7px] !px-2.5 !py-1",
+            "!bg-[var(--motehalo-accent)] !text-[var(--motehalo-on-accent)] !font-semibold !rounded-[7px] !px-2.5 !py-1",
           cancelButton:
-            "!bg-[var(--mote-surface-subtle)] !text-[var(--mote-text-secondary)] !rounded-[7px]",
+            "!bg-[var(--motehalo-surface-subtle)] !text-[var(--motehalo-text-secondary)] !rounded-[7px]",
           closeButton:
-            "!bg-[var(--mote-surface)] !border-[var(--mote-border)] !text-[var(--mote-text-secondary)] hover:!text-[var(--mote-text-primary)]",
+            "!bg-[var(--motehalo-surface)] !border-[var(--motehalo-border)] !text-[var(--motehalo-text-secondary)] hover:!text-[var(--motehalo-text-primary)]",
         },
       }}
     />

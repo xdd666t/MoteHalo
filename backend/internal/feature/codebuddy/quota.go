@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/codebuddy/wxide"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
 
 func (p *Plugin) postBillingMeter(ctx context.Context, pl Payload, accessToken, path string, payload map[string]any) (map[string]any, int, error) {

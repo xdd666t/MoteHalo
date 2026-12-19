@@ -1,14 +1,14 @@
 import React from "react";
 import { ArrowRight, FileUp, Loader2, ShieldCheck } from "lucide-react";
-import { formatBytes, type LocalFileRef } from "@mote/core-foundation";
-import { analyzeDroppedFiles, useFeatureRegistryRevision, type DropActionSuggestion } from "@mote/core-navigation";
+import { formatBytes, type LocalFileRef } from "@motehalo/core-foundation";
+import { analyzeDroppedFiles, useFeatureRegistryRevision, type DropActionSuggestion } from "@motehalo/core-navigation";
 import {
-  MoteBadge,
-  MoteButton,
-  MoteDialogFrame,
-  MoteOverlayPortal,
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloDialogFrame,
+  MoteHaloOverlayPortal,
   useRetainedPresence,
-} from "@mote/core-design-system";
+} from "@motehalo/core-design-system";
 
 export const GlobalDropOverlay: React.FC<{
   readonly dragActive: boolean;
@@ -38,7 +38,7 @@ export const GlobalDropOverlay: React.FC<{
 
   return (
     <>
-      <MoteOverlayPortal
+      <MoteHaloOverlayPortal
         open={dragPresence.open}
         onClose={() => {}}
         ariaLabel={isStaging ? "正在安全暂存到本地文件总线" : "拖拽投递文件"}
@@ -50,30 +50,30 @@ export const GlobalDropOverlay: React.FC<{
         testId="global-drag-overlay"
       >
         <div
-          className="mote-overlay-surface relative z-[1] flex flex-col items-center gap-3 rounded-[16px] px-12 py-10 text-center"
+          className="motehalo-overlay-surface relative z-[1] flex flex-col items-center gap-3 rounded-[16px] px-12 py-10 text-center"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "2px dashed var(--mote-accent)",
-            boxShadow: "var(--mote-shadow-float)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "2px dashed var(--motehalo-accent)",
+            boxShadow: "var(--motehalo-shadow-float)",
           }}
         >
           <div
             className="flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
+            style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
           >
             {isStaging ? <Loader2 size={28} className="animate-spin" /> : <FileUp size={28} strokeWidth={1.8} />}
           </div>
-          <div className="text-[16px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-            {isStaging ? "正在安全暂存到本地文件总线..." : "松手即投入 Mote 万能本地处理台"}
+          <div className="text-[16px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+            {isStaging ? "正在安全暂存到本地文件总线..." : "松手即投入 MoteHalo 万能本地处理台"}
           </div>
-          <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--mote-text-secondary)" }}>
+          <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
             <ShieldCheck size={14} />
             100% 本机磁盘流式暂存并直接送入目标功能，绝不上传云端
           </div>
         </div>
-      </MoteOverlayPortal>
+      </MoteHaloOverlayPortal>
 
-      <MoteDialogFrame
+      <MoteHaloDialogFrame
         open={dialogPresence.open}
         onClose={onClear}
         size="md"
@@ -81,11 +81,11 @@ export const GlobalDropOverlay: React.FC<{
         title={analysis ? `已装载 ${analysis.summary}` : "万能文件投递路由"}
         subtitle={analysis ? `${formatBytes(totalBytes)} · ${filePreviewText}` : undefined}
         footer={
-          <div className="flex w-full items-center justify-between text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="flex w-full items-center justify-between text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <span>文件仅在本地流式处理，绝不上传云端</span>
-            <MoteButton size="sm" variant="ghost" onClick={onClear}>
+            <MoteHaloButton size="sm" variant="ghost" onClick={onClear}>
               取消
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         }
       >
@@ -95,29 +95,29 @@ export const GlobalDropOverlay: React.FC<{
               key={item.id}
               type="button"
               onClick={() => onPickAction(item, files)}
-              className="mote-focus-ring group flex w-full items-center justify-between gap-3 rounded-[10px] px-3.5 py-3 text-left cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-              style={{ border: "1px solid var(--mote-border)" }}
+              className="motehalo-focus-ring group flex w-full items-center justify-between gap-3 rounded-[10px] px-3.5 py-3 text-left cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+              style={{ border: "1px solid var(--motehalo-border)" }}
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                  <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                     {item.title}
                   </span>
-                  <MoteBadge tone="accent">{item.badge}</MoteBadge>
+                  <MoteHaloBadge tone="accent">{item.badge}</MoteHaloBadge>
                 </div>
-                <div className="mt-1 truncate text-xs" style={{ color: "var(--mote-text-secondary)" }}>
+                <div className="mt-1 truncate text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
                   {item.subtitle}
                 </div>
               </div>
               <ArrowRight
                 size={15}
                 className="shrink-0 transition-transform group-hover:translate-x-0.5"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               />
             </button>
           ))}
         </div>
-      </MoteDialogFrame>
+      </MoteHaloDialogFrame>
     </>
   );
 };

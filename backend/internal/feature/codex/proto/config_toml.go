@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
 	DefaultModelProviderID = "openai"
-	MoteCustomProviderID   = "mote_custom"
-	MoteCustomProviderName = "Mote Custom API"
+	MoteHaloCustomProviderID   = "motehalo_custom"
+	MoteHaloCustomProviderName = "MoteHalo Custom API"
 )
 
 type tomlSection struct {
@@ -397,7 +397,7 @@ func (d *tomlDoc) removeAllProviderSections() bool {
 func (d *tomlDoc) upsertCustomProviderSection(name, baseURL, bearerToken string, requireAccount bool) bool {
 	cleanName := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(name, "\r", " "), "\n", " "))
 	if cleanName == "" {
-		cleanName = MoteCustomProviderName
+		cleanName = MoteHaloCustomProviderName
 	}
 	lines := []string{
 		fmt.Sprintf("name = %q", cleanName),
@@ -410,8 +410,8 @@ func (d *tomlDoc) upsertCustomProviderSection(name, baseURL, bearerToken string,
 		lines = append(lines, "requires_openai_auth = true")
 	}
 	newSec := tomlSection{
-		header: fmt.Sprintf("[model_providers.%s]", MoteCustomProviderID),
-		path:   "model_providers." + MoteCustomProviderID,
+		header: fmt.Sprintf("[model_providers.%s]", MoteHaloCustomProviderID),
+		path:   "model_providers." + MoteHaloCustomProviderID,
 		lines:  lines,
 	}
 	inserted, changed := false, false
@@ -422,7 +422,7 @@ func (d *tomlDoc) upsertCustomProviderSection(name, baseURL, bearerToken string,
 			kept = append(kept, d.sections[i])
 			continue
 		}
-		if !inserted && isExactProviderSection(d.sections[i].path, MoteCustomProviderID) {
+		if !inserted && isExactProviderSection(d.sections[i].path, MoteHaloCustomProviderID) {
 			if strings.TrimSpace(d.sections[i].header) != newSec.header || !sectionsEqualLines(d.sections[i].lines, newSec.lines) {
 				changed = true
 			}
@@ -543,7 +543,7 @@ func SyncConfigTOMLForSwitchWithBearer(path string, pl Payload, accountLabel, be
 	mutated := !existed
 
 	if isAPIKey && baseURL != "" {
-		mutated = root.setString("model_provider", MoteCustomProviderID) || mutated
+		mutated = root.setString("model_provider", MoteHaloCustomProviderID) || mutated
 		if model != "" {
 			mutated = root.setString("model", model) || mutated
 		}

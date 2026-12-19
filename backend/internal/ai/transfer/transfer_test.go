@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 type mockTransferPlugin struct {
@@ -110,7 +110,7 @@ func TestExportImportEncryptedV2RoundTrip(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
-	outPath := filepath.Join(dir, "backup.mote.json")
+	outPath := filepath.Join(dir, "backup.motehalo.json")
 	exp, err := svc.ExportData(ctx, spi.ExportRequest{
 		Mode:       "encrypted",
 		Passphrase: "password123",
@@ -134,7 +134,7 @@ func TestExportImportEncryptedV2RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read backup: %v", err)
 	}
-	needPass, err := svc.PreviewImportBytes(ctx, "backup.mote.json", raw, "", "")
+	needPass, err := svc.PreviewImportBytes(ctx, "backup.motehalo.json", raw, "", "")
 	if err != nil {
 		t.Fatalf("preview without pass: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestExportImportEncryptedV2RoundTrip(t *testing.T) {
 	if !needPassPath.NeedsPassphrase || needPassPath.Platforms == nil {
 		t.Fatalf("expected non-nil Platforms on file path encrypted preview: %+v", needPassPath)
 	}
-	prev, err := svc.PreviewImportBytes(ctx, "backup.mote.json", raw, "", "password123")
+	prev, err := svc.PreviewImportBytes(ctx, "backup.motehalo.json", raw, "", "password123")
 	if err != nil {
 		t.Fatalf("preview with pass: %v", err)
 	}
@@ -298,13 +298,13 @@ func TestExportCompactStripRawAndVaultGzipRoundTrip(t *testing.T) {
 		t.Fatalf("preview gzip vault backup failed: prev=%+v err=%v", prev, err)
 	}
 
-	// 3. Legacy uncompressed mote-ai-vault-v2 backup remains backwards-compatible.
+	// 3. Legacy uncompressed motehalo-ai-vault-v2 backup remains backwards-compatible.
 	legacyPlain, _ := json.Marshal(svc.ExportSyncBundle(ctx))
 	legacySealed, err := env.SealSecret(string(legacyPlain))
 	if err != nil {
 		t.Fatalf("seal legacy: %v", err)
 	}
-	legacyRaw, _ := json.Marshal(map[string]any{"format": "mote-ai-vault-v2", "sealed": legacySealed})
+	legacyRaw, _ := json.Marshal(map[string]any{"format": "motehalo-ai-vault-v2", "sealed": legacySealed})
 	legacyPrev, err := svc.PreviewImportBytes(ctx, "legacy.json", legacyRaw, "", "")
 	if err != nil || legacyPrev.TotalAccounts != 1 {
 		t.Fatalf("preview legacy uncompressed vault backup failed: prev=%+v err=%v", legacyPrev, err)
@@ -415,7 +415,7 @@ func TestCockpitExportSyncPathPreservationAndBackupSecurity(t *testing.T) {
 	remoteGs.CustomClientPaths = map[string]string{"alpha": `/remote/other`}
 	remoteGs.AutoBackup.LastBackupAt = 0
 	remoteBundle := spi.PortableBundleV2{
-		Schema:         "mote.ai.bundle.v2",
+		Schema:         "motehalo.ai.bundle.v2",
 		GlobalSettings: &remoteGs,
 		PlatformSettings: map[string]json.RawMessage{
 			"alpha": json.RawMessage(`{"localOnlyPath":"/remote/wsl","flag":true}`),

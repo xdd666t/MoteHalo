@@ -1,13 +1,13 @@
 import React from "react";
 import { Copy, Edit3, Fingerprint, Globe, KeyRound, Tag } from "lucide-react";
-import { MoteBadge, MoteButton } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
 import {
   maskIdentity,
   type DeviceFingerprintProfile,
   type ProxyBindingConfig,
   type ProxyProfileView,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { DetailMetaRow } from "../../../cards/DetailMetaRow";
 import { formatFullDateTime } from "./riskHelpers";
 
@@ -78,25 +78,25 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
       {/* 账号归属与资料 */}
       <section
         className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <Tag size={13} />
             <span>账号档案与归属</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="ghost"
               icon={<Copy size={12} />}
               onClick={() => onCopyText(account.id, "内部账号 ID")}
             >
               复制 ID
-            </MoteButton>
-            <MoteButton size="sm" variant="secondary" icon={<Edit3 size={12} />} onClick={onOpenEdit}>
+            </MoteHaloButton>
+            <MoteHaloButton size="sm" variant="secondary" icon={<Edit3 size={12} />} onClick={onOpenEdit}>
               编辑资料
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -111,18 +111,18 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
         {(account.tags?.length ?? 0) > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             {(account.tags ?? []).map((t) => (
-              <MoteBadge key={t} tone="neutral">
+              <MoteHaloBadge key={t} tone="neutral">
                 #{t}
-              </MoteBadge>
+              </MoteHaloBadge>
             ))}
           </div>
         )}
         <div
           className="rounded-[9px] px-3 py-2 text-xs leading-5"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            color: account.notes ? "var(--mote-text-primary)" : "var(--mote-text-tertiary)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface)",
+            color: account.notes ? "var(--motehalo-text-primary)" : "var(--motehalo-text-tertiary)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           {account.notes ? account.notes : "暂无备注（点击右上角「编辑资料」补充购买渠道、用途或风控说明）"}
@@ -132,9 +132,9 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
       {/* 网络代理与设备指纹隔离 */}
       <section
         className="flex flex-col gap-2 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
-        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           <Globe size={13} />
           <span>代理与设备指纹隔离</span>
         </div>
@@ -156,9 +156,9 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
       {/* 生命周期时间戳 */}
       <section
         className="flex flex-col gap-2 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
-        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           <KeyRound size={13} />
           <span>生命周期时间戳</span>
         </div>
@@ -169,7 +169,7 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
           <DetailMetaRow label="最近使用" value={formatFullDateTime(account.lastUsedAt)} />
         </div>
         {fpProfile?.machineId && (
-          <div className="flex items-center gap-1.5 pt-1 font-mono text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="flex items-center gap-1.5 pt-1 font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <Fingerprint size={11} />
             <span className="truncate">Machine ID: {fpProfile.machineId}</span>
           </div>

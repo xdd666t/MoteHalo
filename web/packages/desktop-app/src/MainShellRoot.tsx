@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo } from "react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { ShellPage } from "@mote/app-shell";
-import { getRegisteredRouteRenderers } from "@mote/core-navigation";
-import { OperationTraceKeys } from "@mote/core-persistence";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { ShellPage } from "@motehalo/app-shell";
+import { getRegisteredRouteRenderers } from "@motehalo/core-navigation";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
 import {
   createUpdaterPromptSession,
   registerUpdaterPromptPresenter,
-} from "@mote/domain";
-import { AIRuntimeProvider } from "@mote/feature-ai-overview-ui";
-import { registerDesktopUpdaterPresenter } from "@mote/feature-updater-ui";
+} from "@motehalo/domain";
+import { AIRuntimeProvider } from "@motehalo/feature-ai-overview-ui";
+import { registerDesktopUpdaterPresenter } from "@motehalo/feature-updater-ui";
 import { ensureDesktopFeaturesRegistered } from "./featureRegistry";
 
 ensureDesktopFeaturesRegistered();

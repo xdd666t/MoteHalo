@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
 func TestBudgetAndModelAllowlistGuard(t *testing.T) {

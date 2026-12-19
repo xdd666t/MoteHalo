@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/antigravity/hub"
-	"mote/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/antigravity/hub"
+	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
 var (

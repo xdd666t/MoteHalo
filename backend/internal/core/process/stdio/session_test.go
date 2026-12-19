@@ -10,7 +10,7 @@ import (
 )
 
 func TestHelperStdioEchoProcess(t *testing.T) {
-	if os.Getenv("MOTE_TEST_STDIO_HELPER") != "1" {
+	if os.Getenv("MOTEHALO_TEST_STDIO_HELPER") != "1" {
 		return
 	}
 	sc := bufio.NewScanner(os.Stdin)
@@ -34,7 +34,7 @@ func TestStartStdioSessionBidirectionalRPCAndGracefulClose(t *testing.T) {
 		Name:       "stdio-rpc-helper",
 		Executable: exe,
 		Args:       []string{"-test.run=^TestHelperStdioEchoProcess$"},
-		ExtraEnv:   []string{"MOTE_TEST_STDIO_HELPER=1"},
+		ExtraEnv:   []string{"MOTEHALO_TEST_STDIO_HELPER=1"},
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)

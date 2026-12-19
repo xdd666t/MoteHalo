@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // PreviewImport 解析一个或多个文件 (.zip / .json) 或原始粘贴文本，委托各平台插件认领条目，零硬编码。
@@ -320,7 +320,9 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 		Compression string `json:"compression"`
 		Sealed      string `json:"sealed"`
 	}
-	if json.Unmarshal(raw, &vaultWrap) == nil && vaultWrap.Format == "mote-ai-vault-v2" && vaultWrap.Sealed != "" {
+	if json.Unmarshal(raw, &vaultWrap) == nil &&
+		(vaultWrap.Format == "motehalo-ai-vault-v2" || vaultWrap.Format == "mote-ai-vault-v2") &&
+		vaultWrap.Sealed != "" {
 		plain := s.env.OpenSecret(vaultWrap.Sealed)
 		if plain == "" {
 			return false, errors.New("无法使用本机密钥解密该托管备份文件")
@@ -334,12 +336,12 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 		} else {
 			raw = []byte(plain)
 		}
-		pv.DetectedFormat = "mote-ai-vault-v2"
+		pv.DetectedFormat = "motehalo-ai-vault-v2"
 	}
 
-	// 3. 标准 Mote Bundle V2
+	// 3. 标准 MoteHalo Bundle V2（兼容旧 mote.ai.bundle.v2）
 	var bundle spi.PortableBundleV2
-	if json.Unmarshal(raw, &bundle) == nil && bundle.Schema == spi.BundleSchemaV2 {
+	if json.Unmarshal(raw, &bundle) == nil && (bundle.Schema == spi.BundleSchemaV2 || bundle.Schema == "mote.ai.bundle.v2") {
 		pv.DetectedFormat = spi.BundleSchemaV2
 		pv.ExportedAt = bundle.ExportedAt
 		for _, g := range bundle.Groups {

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/app/background"
-	"mote/backend/internal/app/desktopipc"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/app/background"
+	"motehalo/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/core/contract"
 )
 
 func openAPISchemaPath(repoRoot, featureID string) string {
@@ -57,7 +57,7 @@ func RenderOpenAPIDocument(featureID string, schemas []contract.RPCSchemaEntry, 
 	doc := map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{
-			"title":   "Mote RPC Contract (" + featureID + ")",
+			"title":   "MoteHalo RPC Contract (" + featureID + ")",
 			"version": "1.0.0",
 		},
 		"paths": paths,
@@ -136,7 +136,7 @@ func checkOpenAPISchemaDrift(repoRoot string) []string {
 		errs = append(errs, checkGeneratedFileDrift(
 			openAPISchemaPath(repoRoot, "core"),
 			doc,
-			"OpenAPI 3.1 核心契约已漂移，请运行 `go -C backend run ./cmd/mote-cli arch gen-contracts`",
+			"OpenAPI 3.1 核心契约已漂移，请运行 `go -C backend run ./cmd/motehalo-cli arch gen-contracts`",
 		)...)
 	}
 	for _, fc := range background.WorkshopFeatureContracts() {
@@ -147,7 +147,7 @@ func checkOpenAPISchemaDrift(repoRoot string) []string {
 			errs = append(errs, checkGeneratedFileDrift(
 				openAPISchemaPath(repoRoot, fc.ID),
 				doc,
-				fmt.Sprintf("模块 %s 的 OpenAPI 3.1 契约已漂移，请运行 `go -C backend run ./cmd/mote-cli arch gen-contracts --feature %s`", fc.ID, fc.ID),
+				fmt.Sprintf("模块 %s 的 OpenAPI 3.1 契约已漂移，请运行 `go -C backend run ./cmd/motehalo-cli arch gen-contracts --feature %s`", fc.ID, fc.ID),
 			)...)
 		}
 	}

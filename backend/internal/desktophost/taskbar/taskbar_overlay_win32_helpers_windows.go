@@ -12,8 +12,8 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/desktophost/taskbar/overlay"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
 func buildOverlayRenderKey(

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func RPCSchemas() []contract.RPCSchemaEntry {

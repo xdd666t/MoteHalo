@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/hostenv"
 )
 
 const (

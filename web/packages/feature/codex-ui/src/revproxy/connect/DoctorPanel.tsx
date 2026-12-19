@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Stethoscope, XCircle } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
 import type { CodexRevProxySnapshot, RevProxyDoctorReport } from "../types";
 
 export interface DoctorPanelProps {
@@ -35,7 +35,7 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
     } catch (e) {
       const msg = e instanceof Error ? e.message : "连接探活失败";
       setProbeText(msg);
-      showMoteToast(msg);
+      showMoteHaloToast(msg);
     } finally {
       setChecking(false);
     }
@@ -50,13 +50,13 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
           <Stethoscope size={14} className="text-accent-ink" />
           <h3>全链路体检与网关探活</h3>
           {report && (
-            <MoteBadge tone={report.overall === "ok" ? "success" : report.overall === "warn" ? "warning" : "danger"}>
+            <MoteHaloBadge tone={report.overall === "ok" ? "success" : report.overall === "warn" ? "warning" : "danger"}>
               健康评分 {report.score}
-            </MoteBadge>
+            </MoteHaloBadge>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={busyAction === "doctor" ? <Loader2 size={12} className="animate-spin" /> : <Stethoscope size={12} />}
@@ -64,8 +64,8 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             onClick={() => void handleDoctor()}
           >
             一键全链路体检
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={checking ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
@@ -73,8 +73,8 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             onClick={() => void handleSmokeCheck()}
           >
             拉取模型列表
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={busyAction === "reload" ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
@@ -82,13 +82,13 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             onClick={() => void onReloadEngine()}
           >
             蓝绿无缝热切
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
         <span>
-          守护状态：<b style={{ color: wd.circuitOpen ? "var(--mote-danger)" : "var(--mote-text-primary)" }}>{wd.circuitOpen ? "熔断保护中" : "正常守护"}</b>
+          守护状态：<b style={{ color: wd.circuitOpen ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}>{wd.circuitOpen ? "熔断保护中" : "正常守护"}</b>
         </span>
         <span>蓝绿热切 <b className="font-mono">{wd.reloadCount}</b> 次</span>
         <span>自愈恢复 <b className="font-mono">{wd.restartCount}</b> 次</span>
@@ -110,14 +110,14 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
               </option>
             ))}
           </select>
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             disabled={!selectedModel || checking}
             onClick={() => void handleSmokeCheck(selectedModel)}
           >
             发送冒烟请求
-          </MoteButton>
+          </MoteHaloButton>
           <small>仅消耗极少量回复 Token</small>
         </div>
       )}
@@ -128,22 +128,22 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             const Icon = it.status === "ok" ? CheckCircle2 : it.status === "warn" ? AlertTriangle : XCircle;
             const toneColor =
               it.status === "ok"
-                ? "var(--mote-success)"
+                ? "var(--motehalo-success)"
                 : it.status === "warn"
-                  ? "var(--mote-warning)"
-                  : "var(--mote-danger)";
+                  ? "var(--motehalo-warning)"
+                  : "var(--motehalo-danger)";
             return (
               <div
                 key={it.key}
                 className="flex items-start gap-2.5 rounded-[10px] p-2.5"
-                style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
               >
                 <Icon size={15} className="mt-0.5 shrink-0" style={{ color: toneColor }} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                  <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                     {it.title}
                   </div>
-                  <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+                  <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                     {it.summary}
                   </div>
                   {it.suggestion && (

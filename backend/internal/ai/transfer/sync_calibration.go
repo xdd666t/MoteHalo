@@ -3,7 +3,7 @@ package transfer
 import (
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func filterCalibrationBundleByPlatforms(b spi.PortableCalibrationBundle, allow map[string]bool) spi.PortableCalibrationBundle {

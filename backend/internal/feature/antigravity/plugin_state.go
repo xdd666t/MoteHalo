@@ -3,8 +3,8 @@ package antigravity
 import (
 	"sync"
 
-	"mote/backend/internal/feature/antigravity/agcli"
-	"mote/backend/internal/feature/antigravity/telemetry"
+	"motehalo/backend/internal/feature/antigravity/agcli"
+	"motehalo/backend/internal/feature/antigravity/telemetry"
 )
 
 type agOAuthState struct {

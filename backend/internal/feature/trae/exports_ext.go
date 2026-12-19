@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 var (
@@ -36,7 +36,7 @@ func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessa
 		"email":         acc.Identity,
 		"user_id":       pl.UserID,
 		"nickname":      pl.Nickname,
-		"_mote_variant": NormalizeVariant(pl.Variant),
+		"_motehalo_variant": NormalizeVariant(pl.Variant),
 		"platform_id":   NormalizeVariant(pl.Variant),
 		"access_token":  hostenv.FirstString(cm, "accessToken", "access_token"),
 		"token_type":    spi.NonEmptyOr(pl.TokenType, "Bearer"),

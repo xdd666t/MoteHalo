@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -9,9 +9,9 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip } from "@motehalo/ai-usage";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import { formatTraeVariantLabel, formatUSD, isTraeCNVariant } from "./traeHelpers";
 import type { TraePayload, TraeQuota } from "./types";
 
@@ -99,13 +99,13 @@ export const TraeAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(copyId)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={isCN ? "warning" : "neutral"}>{variantLabel}</MoteBadge>
-            <MoteBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={isCN ? "warning" : "neutral"}>{variantLabel}</MoteHaloBadge>
+            <MoteHaloBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -113,12 +113,12 @@ export const TraeAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>{primaryMetric.label}</span>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>{primaryMetric.label}</span>
           <div className="flex items-center gap-1.5 font-mono tabular-nums">
-            <span className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {primaryMetric.value}
             </span>
             {q?.hasUsage && !q.creditsUnlimited && (
@@ -127,10 +127,10 @@ export const TraeAccountCard: React.FC<{
                 style={{
                   color:
                     tone === "danger"
-                      ? "var(--mote-danger)"
+                      ? "var(--motehalo-danger)"
                       : tone === "warning"
-                        ? "var(--mote-warning)"
-                        : "var(--mote-success)",
+                        ? "var(--motehalo-warning)"
+                        : "var(--motehalo-success)",
                 }}
               >
                 {pct}%
@@ -139,11 +139,11 @@ export const TraeAccountCard: React.FC<{
           </div>
         </div>
         {(q?.hasUsage || q?.creditsUnlimited) && (
-          <MoteProgressBar percent={pct} tone={tone} height={5} />
+          <MoteHaloProgressBar percent={pct} tone={tone} height={5} />
         )}
         <div
           className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <span>
             {primaryMetric.detail ||

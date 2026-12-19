@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Link2, Loader2, Search, Unlink } from "lucide-react";
-import { MoteBadge, MoteButton, MoteDialogFrame, MoteProgressBar } from "@mote/core-design-system";
-import { maskIdentity, quotaTone, resolveAccountAuthAlert, type PublicAccountEnvelope } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { maskIdentity, quotaTone, resolveAccountAuthAlert, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { isCodexDisabled } from "../codexHelpers";
 import type { CodexPayload, CodexQuota } from "../types";
 
@@ -118,11 +118,11 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
   const isWarning = status === "warning" || status === "missing";
   const displayEmail = boundEmail ? maskIdentity(boundEmail, privacyMode) : "未绑定";
   const borderColor = isWarning
-    ? "color-mix(in srgb, var(--mote-warning) 48%, var(--mote-border))"
-    : "color-mix(in srgb, var(--mote-border) 62%, transparent)";
+    ? "color-mix(in srgb, var(--motehalo-warning) 48%, var(--motehalo-border))"
+    : "color-mix(in srgb, var(--motehalo-border) 62%, transparent)";
   const bgColor = isWarning
-    ? "color-mix(in srgb, var(--mote-warning) 7%, var(--mote-surface-subtle))"
-    : "var(--mote-surface-subtle)";
+    ? "color-mix(in srgb, var(--motehalo-warning) 7%, var(--motehalo-surface-subtle))"
+    : "var(--motehalo-surface-subtle)";
 
   return (
     <div
@@ -133,7 +133,7 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        <span className="shrink-0 font-medium" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="shrink-0 font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {label}:
         </span>
         <span
@@ -141,16 +141,16 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
           title={statusDetail || (boundEmail && !privacyMode ? boundEmail : undefined)}
           style={{
             color: isWarning
-              ? "var(--mote-warning)"
+              ? "var(--motehalo-warning)"
               : boundEmail
-                ? "var(--mote-text-primary)"
-                : "var(--mote-text-tertiary)",
+                ? "var(--motehalo-text-primary)"
+                : "var(--motehalo-text-tertiary)",
           }}
         >
           {displayEmail}
         </span>
         {isWarning && (
-          <AlertTriangle size={11} className="shrink-0" style={{ color: "var(--mote-warning)" }} />
+          <AlertTriangle size={11} className="shrink-0" style={{ color: "var(--motehalo-warning)" }} />
         )}
       </div>
 
@@ -159,11 +159,11 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
         data-testid={buttonTestId}
         disabled={busy}
         onClick={onBindClick}
-        className="mote-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 py-0.5 text-[10.5px] font-semibold transition-colors hover:brightness-95 disabled:opacity-55"
+        className="motehalo-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 py-0.5 text-[10.5px] font-semibold transition-colors hover:brightness-95 disabled:opacity-55"
         style={{
-          backgroundColor: "color-mix(in srgb, var(--mote-accent) 12%, var(--mote-surface))",
-          color: "var(--mote-accent)",
-          border: "1px solid color-mix(in srgb, var(--mote-accent) 28%, transparent)",
+          backgroundColor: "color-mix(in srgb, var(--motehalo-accent) 12%, var(--motehalo-surface))",
+          color: "var(--motehalo-accent)",
+          border: "1px solid color-mix(in srgb, var(--motehalo-accent) 28%, transparent)",
         }}
       >
         {busy ? <Loader2 size={10} className="animate-spin" /> : <Link2 size={10} />}
@@ -188,11 +188,11 @@ const CandidateRow: React.FC<{
     className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55"
     style={{
       backgroundColor: selected
-        ? "color-mix(in srgb, #10A37F 9%, var(--mote-surface))"
-        : "var(--mote-surface)",
+        ? "color-mix(in srgb, #10A37F 9%, var(--motehalo-surface))"
+        : "var(--motehalo-surface)",
       border: selected
-        ? "1px solid color-mix(in srgb, #10A37F 52%, var(--mote-border))"
-        : "1px solid var(--mote-border)",
+        ? "1px solid color-mix(in srgb, #10A37F 52%, var(--motehalo-border))"
+        : "1px solid var(--motehalo-border)",
     }}
   >
     <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -200,7 +200,7 @@ const CandidateRow: React.FC<{
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border"
         style={{
           backgroundColor: selected ? "#10A37F" : "transparent",
-          borderColor: selected ? "#10A37F" : "var(--mote-border-strong)",
+          borderColor: selected ? "#10A37F" : "var(--motehalo-border-strong)",
           color: "#FFFFFF",
         }}
       >
@@ -208,16 +208,16 @@ const CandidateRow: React.FC<{
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             {maskIdentity(item.email, privacyMode)}
           </span>
-          {item.planType && <MoteBadge tone="neutral">{item.planType}</MoteBadge>}
-          {isCurrentBound && <MoteBadge tone="success">当前已绑</MoteBadge>}
-          {item.inPool && <MoteBadge tone="neutral">在号池中</MoteBadge>}
-          {!item.eligible && <MoteBadge tone="danger">{item.ineligibleReason || "不可用"}</MoteBadge>}
+          {item.planType && <MoteHaloBadge tone="neutral">{item.planType}</MoteHaloBadge>}
+          {isCurrentBound && <MoteHaloBadge tone="success">当前已绑</MoteHaloBadge>}
+          {item.inPool && <MoteHaloBadge tone="neutral">在号池中</MoteHaloBadge>}
+          {!item.eligible && <MoteHaloBadge tone="danger">{item.ineligibleReason || "不可用"}</MoteHaloBadge>}
         </div>
         {item.workspaceName && (
-          <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {item.workspaceName}
           </div>
         )}
@@ -227,17 +227,17 @@ const CandidateRow: React.FC<{
     <div className="grid w-[144px] shrink-0 grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums">
       <div className="flex flex-col gap-1">
         <div className="flex justify-between">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>5h</span>
-          <span style={{ color: "var(--mote-text-primary)" }}>{item.hasHourly ? `${item.hourlyPct}%` : "--"}</span>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>5h</span>
+          <span style={{ color: "var(--motehalo-text-primary)" }}>{item.hasHourly ? `${item.hourlyPct}%` : "--"}</span>
         </div>
-        <MoteProgressBar percent={item.hasHourly ? item.hourlyPct : 0} tone={quotaTone(item.hourlyPct)} height={3} />
+        <MoteHaloProgressBar percent={item.hasHourly ? item.hourlyPct : 0} tone={quotaTone(item.hourlyPct)} height={3} />
       </div>
       <div className="flex flex-col gap-1">
         <div className="flex justify-between">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>7d</span>
-          <span style={{ color: "var(--mote-text-primary)" }}>{item.hasWeekly ? `${item.weeklyPct}%` : "--"}</span>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>7d</span>
+          <span style={{ color: "var(--motehalo-text-primary)" }}>{item.hasWeekly ? `${item.weeklyPct}%` : "--"}</span>
         </div>
-        <MoteProgressBar percent={item.hasWeekly ? item.weeklyPct : 0} tone={quotaTone(item.weeklyPct)} height={3} />
+        <MoteHaloProgressBar percent={item.hasWeekly ? item.weeklyPct : 0} tone={quotaTone(item.weeklyPct)} height={3} />
       </div>
     </div>
   </button>
@@ -321,7 +321,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
   );
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={busy ? () => {} : onCancel}
       size="md"
@@ -341,7 +341,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
         <div className="flex w-full items-center justify-between gap-2">
           <div>
             {allowUnbind && currentBoundId && onUnbind && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 data-testid="codex-oauth-bind-unbind"
@@ -350,14 +350,14 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
                 onClick={() => void onUnbind()}
               >
                 解除绑定
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <MoteButton size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
+            <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
               取消
-            </MoteButton>
-            <MoteButton
+            </MoteHaloButton>
+            <MoteHaloButton
               size="sm"
               variant="primary"
               data-testid="codex-oauth-bind-confirm"
@@ -366,7 +366,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
               onClick={() => void onConfirm(selectedId)}
             >
               {busy ? "应用中..." : confirmLabel}
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       }
@@ -375,16 +375,16 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
         <div className="flex flex-wrap items-center gap-2">
           <div
             className="flex h-8 min-w-[180px] flex-1 items-center gap-1.5 rounded-[8px] px-2.5"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
-            <Search size={12} style={{ color: "var(--mote-text-tertiary)" }} />
+            <Search size={12} style={{ color: "var(--motehalo-text-tertiary)" }} />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="搜索邮箱、工作区或套餐..."
               className="h-full w-full bg-transparent text-xs outline-none"
-              style={{ color: "var(--mote-text-primary)" }}
+              style={{ color: "var(--motehalo-text-primary)" }}
             />
           </div>
           {planOptions.length > 2 && (
@@ -398,9 +398,9 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
                     onClick={() => setPlanFilter(pl)}
                     className="cursor-pointer rounded-[7px] px-2 py-1 text-[10.5px] font-medium transition-colors"
                     style={{
-                      backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                      color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                      border: active ? "1px solid var(--mote-accent-ring)" : "1px solid var(--mote-border)",
+                      backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid var(--motehalo-border)",
                     }}
                   >
                     {pl === "ALL" ? "全部" : pl}
@@ -415,9 +415,9 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
           <div
             className="rounded-[10px] px-3 py-2 text-[11px]"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
-              color: "var(--mote-text-secondary)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
+              color: "var(--motehalo-text-secondary)",
             }}
           >
             {hotApplyNotice}
@@ -426,7 +426,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
 
         <div className="flex max-h-[300px] flex-col gap-1.5 overflow-y-auto pr-0.5">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {candidates.length === 0
                 ? "暂无可绑定的 Codex OAuth 账号，请先添加或导入官方 OAuth 账号"
                 : "没有匹配的 Codex OAuth 账号"}
@@ -445,6 +445,6 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
           )}
         </div>
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

@@ -24,18 +24,18 @@ export const TaskbarPopoverSkeleton: React.FC = () => (
     <div
       className="flex flex-col gap-2 rounded-[12px] p-2.5"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className="mote-shimmer h-[14px] w-[136px] rounded-[5px]"
+          className="motehalo-shimmer h-[14px] w-[136px] rounded-[5px]"
           style={{ animationDelay: "50ms" }}
         />
         <span
-          className="mote-shimmer-accent h-[20px] w-[44px] rounded-full"
+          className="motehalo-shimmer-accent h-[20px] w-[44px] rounded-full"
           style={{ animationDelay: "50ms" }}
         />
       </div>
@@ -45,24 +45,24 @@ export const TaskbarPopoverSkeleton: React.FC = () => (
           <div
             key={idx}
             className="flex flex-col gap-1.5 rounded-[7px] px-2 py-[7px]"
-            style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
           >
             <div className="flex items-center justify-between gap-1.5">
               <span
-                className="mote-shimmer h-[10px] rounded-[4px]"
+                className="motehalo-shimmer h-[10px] rounded-[4px]"
                 style={{ width: slot.labelW, animationDelay: slot.delay }}
               />
               <span
-                className="mote-shimmer h-[10px] rounded-[4px]"
+                className="motehalo-shimmer h-[10px] rounded-[4px]"
                 style={{ width: slot.pctW, animationDelay: slot.delay }}
               />
             </div>
             <span
-              className="mote-shimmer h-[4px] w-full rounded-full"
+              className="motehalo-shimmer h-[4px] w-full rounded-full"
               style={{ animationDelay: slot.delay }}
             />
             <span
-              className="mote-shimmer h-[8px] rounded-[4px]"
+              className="motehalo-shimmer h-[8px] rounded-[4px]"
               style={{ width: slot.hintW, animationDelay: slot.delay }}
             />
           </div>
@@ -71,14 +71,14 @@ export const TaskbarPopoverSkeleton: React.FC = () => (
 
       <div
         className="flex h-[28px] items-center justify-between rounded-[8px] px-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <span
-          className="mote-shimmer h-[10px] w-[94px] rounded-[4px]"
+          className="motehalo-shimmer h-[10px] w-[94px] rounded-[4px]"
           style={{ animationDelay: "190ms" }}
         />
         <span
-          className="mote-shimmer h-[10px] w-[76px] rounded-[4px]"
+          className="motehalo-shimmer h-[10px] w-[76px] rounded-[4px]"
           style={{ animationDelay: "190ms" }}
         />
       </div>
@@ -88,26 +88,26 @@ export const TaskbarPopoverSkeleton: React.FC = () => (
     <div
       className="flex items-center justify-between gap-2.5 rounded-[10px] px-2.5 py-[9px]"
       style={{
-        backgroundColor: "var(--mote-accent-soft)",
-        border: "1px solid var(--mote-accent-ring, var(--mote-accent))",
+        backgroundColor: "var(--motehalo-accent-soft)",
+        border: "1px solid var(--motehalo-accent-ring, var(--motehalo-accent))",
       }}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span
-          className="mote-shimmer-accent h-[10px] w-[82px] rounded-[4px]"
+          className="motehalo-shimmer-accent h-[10px] w-[82px] rounded-[4px]"
           style={{ animationDelay: "210ms" }}
         />
         <span
-          className="mote-shimmer h-[12px] w-[142px] rounded-[4px]"
+          className="motehalo-shimmer h-[12px] w-[142px] rounded-[4px]"
           style={{ animationDelay: "210ms" }}
         />
         <span
-          className="mote-shimmer h-[9px] w-[108px] rounded-[4px]"
+          className="motehalo-shimmer h-[9px] w-[108px] rounded-[4px]"
           style={{ animationDelay: "210ms" }}
         />
       </div>
       <span
-        className="mote-shimmer-accent h-[28px] w-[60px] shrink-0 rounded-[8px]"
+        className="motehalo-shimmer-accent h-[28px] w-[60px] shrink-0 rounded-[8px]"
         style={{ animationDelay: "210ms" }}
       />
     </div>
@@ -116,11 +116,11 @@ export const TaskbarPopoverSkeleton: React.FC = () => (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-0.5">
         <span
-          className="mote-shimmer h-[10px] w-[96px] rounded-[4px]"
+          className="motehalo-shimmer h-[10px] w-[96px] rounded-[4px]"
           style={{ animationDelay: "240ms" }}
         />
         <span
-          className="mote-shimmer h-[10px] w-[24px] rounded-[4px]"
+          className="motehalo-shimmer h-[10px] w-[24px] rounded-[4px]"
           style={{ animationDelay: "240ms" }}
         />
       </div>
@@ -129,27 +129,27 @@ export const TaskbarPopoverSkeleton: React.FC = () => (
           key={idx}
           className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-2"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "1px solid var(--motehalo-border)",
             opacity: row.opacity,
           }}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <span
-              className="mote-shimmer h-4 w-4 shrink-0 rounded-full"
+              className="motehalo-shimmer h-4 w-4 shrink-0 rounded-full"
               style={{ animationDelay: row.delay }}
             />
             <span
-              className="mote-shimmer h-[11px] rounded-[4px]"
+              className="motehalo-shimmer h-[11px] rounded-[4px]"
               style={{ width: row.nameW, animationDelay: row.delay }}
             />
             <span
-              className={`${row.accentBadge ? "mote-shimmer-accent" : "mote-shimmer"} h-[16px] rounded-full`}
+              className={`${row.accentBadge ? "motehalo-shimmer-accent" : "motehalo-shimmer"} h-[16px] rounded-full`}
               style={{ width: row.badgeW, animationDelay: row.delay }}
             />
           </div>
           <span
-            className="mote-shimmer h-[11px] shrink-0 rounded-[4px]"
+            className="motehalo-shimmer h-[11px] shrink-0 rounded-[4px]"
             style={{ width: row.quotaW, animationDelay: row.delay }}
           />
         </div>

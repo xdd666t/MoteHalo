@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/arch/report"
 )
 
 func writeFile(t *testing.T, path, content string) {

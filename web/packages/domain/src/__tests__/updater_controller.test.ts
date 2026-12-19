@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BackendClient } from "@mote/app-desktop-ipc";
+import type { BackendClient } from "@motehalo/app-desktop-ipc";
 import {
   clearSnoozedUpdaterVersions,
   createUpdaterPromptSession,

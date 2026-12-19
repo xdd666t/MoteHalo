@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MoteGlobalTooltipHost, MoteTooltip } from "../overlay/popover/MoteTooltip";
+import { MoteHaloGlobalTooltipHost, MoteHaloTooltip } from "../overlay/popover/MoteHaloTooltip";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-describe("MoteTooltip & MoteGlobalTooltipHost", () => {
+describe("MoteHaloTooltip & MoteHaloGlobalTooltipHost", () => {
   it("opens declarative card tooltip after hover delay and dismisses on leave or click", () => {
     vi.useFakeTimers();
     render(
-      <MoteTooltip
+      <MoteHaloTooltip
         variant="card"
         delayMs={300}
         testId="demo-card-tip"
@@ -20,7 +20,7 @@ describe("MoteTooltip & MoteGlobalTooltipHost", () => {
         <button type="button" data-testid="demo-trigger">
           hover me
         </button>
-      </MoteTooltip>,
+      </MoteHaloTooltip>,
     );
 
     const trigger = screen.getByTestId("demo-trigger");
@@ -55,7 +55,7 @@ describe("MoteTooltip & MoteGlobalTooltipHost", () => {
     vi.useFakeTimers();
     render(
       <>
-        <MoteGlobalTooltipHost />
+        <MoteHaloGlobalTooltipHost />
         <button type="button" data-testid="native-single" title="刷新配额">
           refresh
         </button>
@@ -73,12 +73,12 @@ describe("MoteTooltip & MoteGlobalTooltipHost", () => {
     act(() => {
       vi.advanceTimersByTime(400);
     });
-    const pillTip = screen.getByTestId("mote-global-tooltip");
+    const pillTip = screen.getByTestId("motehalo-global-tooltip");
     expect(pillTip.getAttribute("data-variant")).toBe("pill");
     expect(pillTip.textContent).toBe("刷新配额");
 
     fireEvent.mouseOut(singleBtn, { relatedTarget: document.body });
-    expect(screen.queryByTestId("mote-global-tooltip")).toBeNull();
+    expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
     // 移出后还原 title 属性，保持无障碍语义
     expect(singleBtn.getAttribute("title")).toBe("刷新配额");
 
@@ -88,12 +88,12 @@ describe("MoteTooltip & MoteGlobalTooltipHost", () => {
     act(() => {
       vi.advanceTimersByTime(400);
     });
-    const cardTip = screen.getByTestId("mote-global-tooltip");
+    const cardTip = screen.getByTestId("motehalo-global-tooltip");
     expect(cardTip.getAttribute("data-variant")).toBe("card");
     expect(cardTip.textContent).toContain("第一行标题");
     expect(cardTip.textContent).toContain("第二行详情");
 
     fireEvent.pointerDown(multiBtn);
-    expect(screen.queryByTestId("mote-global-tooltip")).toBeNull();
+    expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
   });
 });

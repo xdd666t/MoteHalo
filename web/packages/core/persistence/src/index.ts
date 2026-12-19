@@ -30,7 +30,8 @@ export interface TraceNamespaceRegistration {
   readonly migrate?: TraceMigrationFn;
 }
 
-const LOCAL_STORAGE_KEY = "mote.operation_trace.v1";
+const LOCAL_STORAGE_KEY = "motehalo.operation_trace.v1";
+const LEGACY_LOCAL_STORAGE_KEY = "mote.operation_trace.v1";
 const VALID_TRACE_KEY_RE = /^[a-z0-9_]+\.[a-z0-9_-]+$/;
 
 const registeredDefaults: Record<string, string> = { ...DefaultOperationTraceValues };
@@ -118,7 +119,14 @@ export class OperationTraceManager {
 
   private hydrateFromLocalCache(): void {
     try {
-      const raw = window.localStorage?.getItem(LOCAL_STORAGE_KEY);
+      let raw = window.localStorage?.getItem(LOCAL_STORAGE_KEY);
+      if (!raw) {
+        const legacy = window.localStorage?.getItem(LEGACY_LOCAL_STORAGE_KEY);
+        if (legacy) {
+          raw = legacy;
+          window.localStorage?.setItem(LOCAL_STORAGE_KEY, legacy);
+        }
+      }
       if (!raw) return;
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       for (const [key, val] of Object.entries(parsed)) {

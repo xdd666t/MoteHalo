@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // Contract 返回「羊毛雷达」独立业务模块的权威契约清单。

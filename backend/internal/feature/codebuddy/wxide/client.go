@@ -12,7 +12,7 @@ import (
 	"net/url"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/hostenv"
 )
 
 func FetchQRSession(ctx context.Context, client *http.Client, ua, qrAppID string) (string, string, error) {

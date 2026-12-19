@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/arch/report"
 )
 
 const (

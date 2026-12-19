@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestT3CodeShadowAuthPreservesExtraKeysAndCacheKey(t *testing.T) {

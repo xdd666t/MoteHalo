@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
   clearFeatureManifests,
   getDefaultPinnedRouteIds,
   MainRouteIds,
   registerFeatureManifests,
   type FeatureManifest,
-} from "@mote/core-navigation";
-import { OperationTraceKeys, OperationTraceManager, type TraceBackendTransport } from "@mote/core-persistence";
+} from "@motehalo/core-navigation";
+import { OperationTraceKeys, OperationTraceManager, type TraceBackendTransport } from "@motehalo/core-persistence";
 import {
   buildSideNavItems,
   buildSideNavSections,

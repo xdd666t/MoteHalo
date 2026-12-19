@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { Activity, Globe, Square } from "lucide-react";
-import { MoteButton, MoteDialogFrame } from "@mote/core-design-system";
+import { MoteHaloButton, MoteHaloDialogFrame } from "@motehalo/core-design-system";
 import {
   getAIPlatformPlugin,
   type ProxyBindingConfig,
   type ProxyProbeResult,
   type ProxyProfileView,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { ProxyProfileEditorForm, ProxyProfileList, type ProxyPoolFormState } from "./ProxyPoolParts";
 
 export interface ProxyProfileInput {
@@ -39,9 +39,9 @@ export interface ProxyPoolDialogProps {
 }
 
 const selectStyle: React.CSSProperties = {
-  backgroundColor: "var(--mote-surface-subtle)",
-  color: "var(--mote-text-primary)",
-  border: "1px solid var(--mote-border)",
+  backgroundColor: "var(--motehalo-surface-subtle)",
+  color: "var(--motehalo-text-primary)",
+  border: "1px solid var(--motehalo-border)",
 };
 
 const EMPTY_FORM: ProxyPoolFormState = {
@@ -80,7 +80,7 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
 
   const plugin = getAIPlatformPlugin(platform);
   const label = plugin?.displayName ?? platform;
-  const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+  const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
 
   const patchForm = (patch: Partial<ProxyPoolFormState>) => setForm((prev) => ({ ...prev, ...patch }));
   const resetForm = () => setForm(EMPTY_FORM);
@@ -166,7 +166,7 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title="加密代理池管理"
@@ -174,7 +174,7 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
       fixedHeight="580px"
       footer={
         <>
-          <MoteButton
+          <MoteHaloButton
             variant="secondary"
             size="sm"
             disabled={!probingAll && proxyProfiles.length === 0}
@@ -193,26 +193,26 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
             }}
           >
             {probingAll ? "终止检测" : "全部实测出口 IP"}
-          </MoteButton>
-          <MoteButton variant="primary" size="sm" onClick={onClose}>完成</MoteButton>
+          </MoteHaloButton>
+          <MoteHaloButton variant="primary" size="sm" onClick={onClose}>完成</MoteHaloButton>
         </>
       }
     >
       <div className="flex h-full flex-col gap-3">
         <div
           className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
-          <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+          <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Globe size={13} style={{ color: accent }} />
-            <span className="font-medium" style={{ color: "var(--mote-text-primary)" }}>{label} 平台默认代理</span>
+            <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{label} 平台默认代理</span>
             <span>（未单独指定代理的账号与实例将自动继承此节点）</span>
           </div>
           <select
             aria-label={`${label} 平台默认代理`}
             value={currentDefaultVal}
             onChange={(e) => void handleChangePlatformDefault(e.target.value)}
-            className="mote-focus-ring h-7 rounded-[7px] px-2 text-[11px] outline-none"
+            className="motehalo-focus-ring h-7 rounded-[7px] px-2 text-[11px] outline-none"
             style={selectStyle}
           >
             <option value="inherit">继承本机系统代理</option>
@@ -247,6 +247,6 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
           />
         </div>
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

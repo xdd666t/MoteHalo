@@ -9,7 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 const trayCoalesceWindow = 150 * time.Millisecond
@@ -349,7 +349,7 @@ func (c *TrayController) Close() {
 // BuildTrayTooltip 将业务模块贡献的悬停摘要片段拼接为系统托盘提示文案。
 func BuildTrayTooltip(contrib *contract.TrayContribution) string {
 	if contrib == nil || len(contrib.TooltipFragments) == 0 {
-		return "Mote - 本地全能硬核工具箱"
+		return "MoteHalo - 本地全能硬核工具箱"
 	}
 	parts := make([]string, 0, len(contrib.TooltipFragments))
 	for _, frag := range contrib.TooltipFragments {
@@ -358,17 +358,17 @@ func BuildTrayTooltip(contrib *contract.TrayContribution) string {
 		}
 	}
 	if len(parts) == 0 {
-		return "Mote - 本地全能硬核工具箱"
+		return "MoteHalo - 本地全能硬核工具箱"
 	}
-	return "Mote · " + strings.Join(parts, " | ")
+	return "MoteHalo · " + strings.Join(parts, " | ")
 }
 
 // BuildTrayMenuItems 将通用宿主入口与业务模块贡献的菜单节点合成为 MyGo 原生托盘菜单。
 func BuildTrayMenuItems(contrib *contract.TrayContribution, cb TrayCallbacks) []*mygo.MenuItem {
 	items := []*mygo.MenuItem{
 		{
-			ID:    "mote_show_window",
-			Label: "打开 Mote 主窗口",
+			ID:    "motehalo_show_window",
+			Label: "打开 MoteHalo 主窗口",
 			Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 				if cb.OnShowWindow != nil {
 					go cb.OnShowWindow()
@@ -388,7 +388,7 @@ func BuildTrayMenuItems(contrib *contract.TrayContribution, cb TrayCallbacks) []
 	items = append(items,
 		mygo.Separator(),
 		&mygo.MenuItem{
-			ID:    "mote_check_update",
+			ID:    "motehalo_check_update",
 			Label: "检查更新…",
 			Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 				if cb.OnCheckUpdate != nil {
@@ -397,8 +397,8 @@ func BuildTrayMenuItems(contrib *contract.TrayContribution, cb TrayCallbacks) []
 			},
 		},
 		&mygo.MenuItem{
-			ID:    "mote_exit_app",
-			Label: "彻底退出 Mote",
+			ID:    "motehalo_exit_app",
+			Label: "彻底退出 MoteHalo",
 			Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 				if cb.OnExitApp != nil {
 					go cb.OnExitApp()

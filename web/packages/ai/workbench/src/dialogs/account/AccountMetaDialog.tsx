@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eraser, FolderPlus, Plus, RotateCcw, Tags, X } from "lucide-react";
-import { MoteBadge, MoteButton, MoteDialogFrame, MoteInput, showMoteToast } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -13,7 +13,7 @@ import {
   type ProxyProbeResult,
   type ProxyProfileView,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { TagSelector } from "../../components/TagSelector";
 import {
   AccountMetaNetworkSection,
@@ -103,9 +103,9 @@ function reconcileTagsAfterRegistryChange(
 }
 
 const selectStyle: React.CSSProperties = {
-  backgroundColor: "var(--mote-surface-subtle)",
-  color: "var(--mote-text-primary)",
-  border: "1px solid var(--mote-border)",
+  backgroundColor: "var(--motehalo-surface-subtle)",
+  color: "var(--motehalo-text-primary)",
+  border: "1px solid var(--motehalo-border)",
 };
 
 const MetaDialogHeader: React.FC<{
@@ -116,12 +116,12 @@ const MetaDialogHeader: React.FC<{
 }> = ({ title, account, privacyMode, onClose }) => {
   const plugin = getAIPlatformPlugin(account.platform);
   const rawIdentity = account.projection.title || account.identity || account.id;
-  const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-  const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+  const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
+  const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
   return (
     <div
       className="flex items-center justify-between gap-3 px-5 py-3.5"
-      style={{ borderBottom: "1px solid var(--mote-border)" }}
+      style={{ borderBottom: "1px solid var(--motehalo-border)" }}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
@@ -132,16 +132,16 @@ const MetaDialogHeader: React.FC<{
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h2 className="text-[14.5px] font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
+            <h2 className="text-[14.5px] font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
               {title}
             </h2>
             {account.projection.planLabel && (
-              <MoteBadge tone={planBadgeTone(account.projection.planLabel)}>
+              <MoteHaloBadge tone={planBadgeTone(account.projection.planLabel)}>
                 {account.projection.planLabel}
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </div>
-          <div className="mt-0.5 truncate text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="mt-0.5 truncate text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {maskIdentity(rawIdentity, privacyMode)}
           </div>
         </div>
@@ -151,8 +151,8 @@ const MetaDialogHeader: React.FC<{
         onClick={onClose}
         aria-label="关闭弹窗"
         data-testid="meta-dialog-close"
-        className="mote-focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors cursor-pointer"
-        style={{ color: "var(--mote-text-tertiary)" }}
+        className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors cursor-pointer"
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <X size={16} />
       </button>
@@ -191,7 +191,7 @@ const GroupField: React.FC<{
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <label htmlFor="meta-group-select" className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+        <label htmlFor="meta-group-select" className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
           所属分组
         </label>
         {onCreateGroup && (
@@ -201,7 +201,7 @@ const GroupField: React.FC<{
             disabled={disabled}
             onClick={() => setAdding((v) => !v)}
             className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline disabled:opacity-50"
-            style={{ color: "var(--mote-accent)" }}
+            style={{ color: "var(--motehalo-accent)" }}
           >
             <FolderPlus size={11} />
             <span>{adding ? "收起" : "新建分组"}</span>
@@ -214,7 +214,7 @@ const GroupField: React.FC<{
         disabled={disabled}
         value={groupId}
         onChange={(e) => onChangeGroupId(e.target.value)}
-        className="mote-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
+        className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
         style={selectStyle}
       >
         <option value="">未分组</option>
@@ -227,7 +227,7 @@ const GroupField: React.FC<{
       {adding && onCreateGroup && (
         <div className="mt-1.5 flex items-center gap-1.5">
           <div className="min-w-0 flex-1">
-            <MoteInput
+            <MoteHaloInput
               autoFocus
               data-testid="meta-new-group-input"
               value={draftName}
@@ -248,7 +248,7 @@ const GroupField: React.FC<{
               }}
             />
           </div>
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             data-testid="meta-create-group-btn"
@@ -257,7 +257,7 @@ const GroupField: React.FC<{
             onClick={() => void handleCreate()}
           >
             创建
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       )}
     </div>
@@ -394,7 +394,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   const handleSubmit = async () => {
     if (!account || saving) return;
     if (proxyValidationError) {
-      showMoteToast(proxyValidationError);
+      showMoteHaloToast(proxyValidationError);
       return;
     }
     if (dirtyCount === 0 && !hasExtra) return;
@@ -421,7 +421,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   const label = account ? account.projection.title || account.identity || account.id : "";
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={isOpen}
       onClose={onClose}
       title={title}
@@ -452,7 +452,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
       }
       footer={
         <div className="flex w-full items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="flex min-w-0 items-center gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <span data-testid="meta-dirty-hint">
               {dirtyCount > 0 ? `有 ${dirtyCount} 项未保存更改 · Ctrl+Enter 保存` : "Ctrl+Enter 保存"}
             </span>
@@ -463,7 +463,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
                 disabled={saving}
                 onClick={handleReset}
                 className="inline-flex items-center gap-1 font-medium cursor-pointer hover:underline disabled:opacity-50"
-                style={{ color: "var(--mote-text-secondary)" }}
+                style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 <RotateCcw size={11} />
                 <span>重置</span>
@@ -471,17 +471,17 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <MoteButton variant="secondary" onClick={onClose}>
+            <MoteHaloButton variant="secondary" onClick={onClose}>
               取消
-            </MoteButton>
-            <MoteButton
+            </MoteHaloButton>
+            <MoteHaloButton
               variant="primary"
               data-testid="meta-save-btn"
               disabled={!canSubmit}
               onClick={() => void handleSubmit()}
             >
               保存
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       }
@@ -519,7 +519,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
           )}
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
-              <label htmlFor="meta-notes-input" className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+              <label htmlFor="meta-notes-input" className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
                 备注
               </label>
               {notes && (
@@ -529,7 +529,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
                   disabled={saving}
                   onClick={() => setNotes("")}
                   className="inline-flex items-center gap-1 text-[10.5px] cursor-pointer hover:underline disabled:opacity-50"
-                  style={{ color: "var(--mote-text-tertiary)" }}
+                  style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   <Eraser size={10} />
                   <span>清空</span>
@@ -545,13 +545,13 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="如：主力工作号 / 购买渠道 / 到期日期 / 风控说明"
-              className="mote-focus-ring w-full resize-none rounded-[8px] px-2.5 py-2 text-xs leading-5 outline-none"
+              className="motehalo-focus-ring w-full resize-none rounded-[8px] px-2.5 py-2 text-xs leading-5 outline-none"
               style={selectStyle}
             />
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+              <label className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
                 自定义标签（直接点选或新建）
               </label>
               {onOpenTagManager && (
@@ -560,7 +560,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
                   data-testid="meta-open-tag-manager"
                   onClick={onOpenTagManager}
                   className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-                  style={{ color: "var(--mote-accent)" }}
+                  style={{ color: "var(--motehalo-accent)" }}
                 >
                   <Tags size={11} />
                   <span>管理标签</span>
@@ -601,6 +601,6 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
           </div>
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

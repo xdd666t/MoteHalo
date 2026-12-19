@@ -11,8 +11,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
 )
 
 func TestApplyVSCodeFingerprintProxyEnvAndReadBack(t *testing.T) {

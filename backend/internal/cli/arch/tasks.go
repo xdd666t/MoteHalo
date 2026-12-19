@@ -6,10 +6,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"mote/backend/internal/app/background"
-	"mote/backend/internal/cli/arch/audit"
-	"mote/backend/internal/cli/arch/quality"
-	"mote/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/app/background"
+	"motehalo/backend/internal/cli/arch/audit"
+	"motehalo/backend/internal/cli/arch/quality"
+	"motehalo/backend/internal/cli/arch/report"
 )
 
 // ArchCheckOptions 控制架构门禁的可选越界作用域与输出格式参数。
@@ -56,16 +56,16 @@ func RunArchCheckWithOptions(repoRoot string, opts ArchCheckOptions) int {
 		return 0
 	}
 	if len(violations) > 0 {
-		fmt.Fprintf(os.Stderr, "[mote-cli arch check] 发现 %d 项架构违规:\n", len(violations))
+		fmt.Fprintf(os.Stderr, "[motehalo-cli arch check] 发现 %d 项架构违规:\n", len(violations))
 		for _, v := range violations {
 			fmt.Fprintf(os.Stderr, "  - %s\n", report.FormatHuman(v))
 		}
 		return 1
 	}
 	if opts.Scope != "" {
-		fmt.Printf("[mote-cli arch check --scope %s] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、契约零漂移与作用域越界门禁通过。\n", opts.Scope)
+		fmt.Printf("[motehalo-cli arch check --scope %s] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、契约零漂移与作用域越界门禁通过。\n", opts.Scope)
 	} else {
-		fmt.Println("[mote-cli arch check] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、RPC 契约与 OperationTrace 门禁通过。")
+		fmt.Println("[motehalo-cli arch check] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、RPC 契约与 OperationTrace 门禁通过。")
 	}
 	return 0
 }

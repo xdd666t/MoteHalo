@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/automation/safety"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/automation/safety"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const (

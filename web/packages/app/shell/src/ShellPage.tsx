@@ -7,8 +7,8 @@ import {
   Search,
   Sun,
 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { useScopedStore, type LocalFileRef } from "@mote/core-foundation";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { useScopedStore, type LocalFileRef } from "@motehalo/core-foundation";
 import {
   getRegisteredRouteRenderers,
   MainRouteIds,
@@ -17,9 +17,9 @@ import {
   type DropActionSuggestion,
   type FileRelayPayload,
   type MainRouteId,
-} from "@mote/core-navigation";
-import { normalizeSettingsSnapshot } from "@mote/domain";
-import { MoteErrorBoundary, useMoteTheme, WindowControls } from "@mote/core-design-system";
+} from "@motehalo/core-navigation";
+import { normalizeSettingsSnapshot } from "@motehalo/domain";
+import { MoteHaloErrorBoundary, useMoteHaloTheme, WindowControls } from "@motehalo/core-design-system";
 import { CommandPaletteDialog } from "./CommandPaletteDialog";
 import { GlobalDropOverlay } from "./GlobalDropOverlay";
 import { buildSideNavSections, ShellSidebarModes, ShellTestTags } from "./ShellContracts";
@@ -105,7 +105,7 @@ const ShellPageContent: React.FC<{
   readonly routeRenderers: RouteRendererMap;
 }> = ({ routeRenderers }) => {
   const env = useAppEnvironment();
-  const theme = useMoteTheme();
+  const theme = useMoteHaloTheme();
   const store = ShellStoreContext.useStoreApi();
   const {
     activeRoute,
@@ -221,10 +221,10 @@ const ShellPageContent: React.FC<{
     <NavigationProvider value={navCtx}>
       <div
         className="flex h-screen w-screen flex-row overflow-hidden select-none"
-        style={{ backgroundColor: "var(--mote-app-bg)", color: "var(--mote-text-primary)" }}
+        style={{ backgroundColor: "var(--motehalo-app-bg)", color: "var(--motehalo-text-primary)" }}
         onDragEnter={(e) => {
           if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-mote-local-drop-zone="true"]'))
+          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]'))
             return;
           e.preventDefault();
           dragDepthRef.current += 1;
@@ -232,13 +232,13 @@ const ShellPageContent: React.FC<{
         }}
         onDragOver={(e) => {
           if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-mote-local-drop-zone="true"]'))
+          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]'))
             return;
           e.preventDefault();
         }}
         onDragLeave={(e) => {
           if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-mote-local-drop-zone="true"]'))
+          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]'))
             return;
           e.preventDefault();
           dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
@@ -246,7 +246,7 @@ const ShellPageContent: React.FC<{
         }}
         onDrop={(e) => {
           if (e.defaultPrevented || !e.dataTransfer?.files?.length) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-mote-local-drop-zone="true"]')) {
+          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]')) {
             dragDepthRef.current = 0;
             store.getState().setDragActive(false);
             return;
@@ -266,8 +266,8 @@ const ShellPageContent: React.FC<{
               style={{
                 width: `${shellLayout.sidebarWidth}px`,
                 paddingTop: isMacOS ? "32px" : undefined,
-                backgroundColor: "var(--mote-rail-bg)",
-                borderRight: `${shellLayout.borderWidth}px solid var(--mote-border)`,
+                backgroundColor: "var(--motehalo-rail-bg)",
+                borderRight: `${shellLayout.borderWidth}px solid var(--motehalo-border)`,
                 transition: resizingSidebar ? "none" : "width 140ms ease",
               }}
             >
@@ -325,8 +325,8 @@ const ShellPageContent: React.FC<{
             style={
               {
                 paddingLeft: isMacOS && isHiddenSidebar ? "76px" : undefined,
-                backgroundColor: "var(--mote-surface)",
-                borderBottom: "1px solid var(--mote-border)",
+                backgroundColor: "var(--motehalo-surface)",
+                borderBottom: "1px solid var(--motehalo-border)",
                 WebkitAppRegion: "drag",
               } as React.CSSProperties
             }
@@ -346,10 +346,10 @@ const ShellPageContent: React.FC<{
                 aria-label={sidebarToggleMeta.label}
                 title={sidebarToggleMeta.title}
                 onClick={() => store.getState().cycleSidebarMode()}
-                className="mote-focus-ring inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
+                className="motehalo-focus-ring inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                 style={
                   {
-                    color: "var(--mote-text-secondary)",
+                    color: "var(--motehalo-text-secondary)",
                     WebkitAppRegion: "no-drag",
                   } as React.CSSProperties
                 }
@@ -368,21 +368,21 @@ const ShellPageContent: React.FC<{
                   <span
                     className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] text-[10px] font-black"
                     style={{
-                      backgroundColor: "var(--mote-accent)",
-                      color: "var(--mote-on-accent)",
+                      backgroundColor: "var(--motehalo-accent)",
+                      color: "var(--motehalo-on-accent)",
                     }}
                   >
                     M
                   </span>
                   <span
                     className="text-[12px] font-semibold tracking-tight shrink-0"
-                    style={{ color: "var(--mote-text-primary)" }}
+                    style={{ color: "var(--motehalo-text-primary)" }}
                   >
-                    Mote
+                    MoteHalo
                   </span>
                   <span
                     className="text-[11px] shrink-0"
-                    style={{ color: "var(--mote-border-strong)" }}
+                    style={{ color: "var(--motehalo-border-strong)" }}
                   >
                     /
                   </span>
@@ -391,7 +391,7 @@ const ShellPageContent: React.FC<{
 
               <span
                 className="truncate text-[12px] font-semibold"
-                style={{ color: "var(--mote-text-primary)" }}
+                style={{ color: "var(--motehalo-text-primary)" }}
               >
                 {activeRouteMeta.label}
               </span>
@@ -400,8 +400,8 @@ const ShellPageContent: React.FC<{
                   data-testid="topbar-settings-version"
                   className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-medium"
                   style={{
-                    backgroundColor: "var(--mote-surface-subtle)",
-                    color: "var(--mote-text-tertiary)",
+                    backgroundColor: "var(--motehalo-surface-subtle)",
+                    color: "var(--motehalo-text-tertiary)",
                   }}
                 >
                   v{appVersion.trim().replace(/^[vV]/, "") || "0.1.0"}
@@ -419,8 +419,8 @@ const ShellPageContent: React.FC<{
                 title={`快速搜索 (${cmdShortcutLabel})`}
                 aria-label="全局命令搜索"
                 onClick={() => store.getState().setCommandPaletteOpen(true)}
-                className="mote-focus-ring inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                className="motehalo-focus-ring inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 <Search size={13} strokeWidth={1.8} />
                 <span className="hidden md:inline font-mono text-[10px]">{cmdShortcutLabel}</span>
@@ -432,8 +432,8 @@ const ShellPageContent: React.FC<{
                 title={theme.resolvedDark ? "切换浅色外观" : "切换冷夜深色"}
                 aria-label="切换明暗主题"
                 onClick={toggleQuickTheme}
-                className="mote-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                style={{ color: "var(--mote-text-secondary)" }}
+                className="motehalo-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 {theme.resolvedDark ? (
                   <Sun size={14} strokeWidth={1.75} />
@@ -444,7 +444,7 @@ const ShellPageContent: React.FC<{
 
               {!isMacOS && (
                 <>
-                  <div className="mx-0.5 h-3.5 w-px" style={{ backgroundColor: "var(--mote-border)" }} />
+                  <div className="mx-0.5 h-3.5 w-px" style={{ backgroundColor: "var(--motehalo-border)" }} />
 
                   <WindowControls
                     maximized={windowMaximized}
@@ -468,7 +468,7 @@ const ShellPageContent: React.FC<{
                   style={{ display: visible ? "block" : "none" }}
                   className="h-full w-full overflow-y-auto"
                 >
-                  <MoteErrorBoundary
+                  <MoteHaloErrorBoundary
                     title={`「${routeMeta.label}」页面渲染异常`}
                     description="该模块遇到意外渲染错误，其余模块仍可正常使用。"
                     fallbackActionLabel={
@@ -481,7 +481,7 @@ const ShellPageContent: React.FC<{
                     }
                   >
                     {renderRouteBody(routeId)}
-                  </MoteErrorBoundary>
+                  </MoteHaloErrorBoundary>
                 </div>
               );
             })}

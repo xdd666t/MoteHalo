@@ -1,6 +1,6 @@
 package desktopipc
 
-import "mote/backend/internal/core/contract"
+import "motehalo/backend/internal/core/contract"
 
 // RPCSchemaEntry 与 EventTopicEntry 复用 core/contract 标准契约结构。
 type RPCSchemaEntry = contract.RPCSchemaEntry

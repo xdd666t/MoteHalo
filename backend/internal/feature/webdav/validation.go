@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var backupFileNameRe = regexp.MustCompile(`^mote-backup-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.enc\.zip$`)
+var backupFileNameRe = regexp.MustCompile(`^(?:motehalo|mote)-backup-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.enc\.zip$`)
 
 // WebdavRequestError 携带 HTTP 状态码与服务端响应片段以映射友好中文错误信息。
 type WebdavRequestError struct {
@@ -95,10 +95,10 @@ func NormalizeRemoteDir(raw string) (string, error) {
 
 // BuildBackupFileName 生成受控时间戳加密快照文件名。
 func BuildBackupFileName(t time.Time) string {
-	return fmt.Sprintf("mote-backup-%s.enc.zip", t.Format("2006-01-02_15-04-05"))
+	return fmt.Sprintf("motehalo-backup-%s.enc.zip", t.Format("2006-01-02_15-04-05"))
 }
 
-// IsBackupFileName 验证是否为合法的 Mote WebDAV 备份归档文件名。
+// IsBackupFileName 验证是否为合法的 MoteHalo WebDAV 备份归档文件名。
 func IsBackupFileName(fileName string) bool {
 	m := backupFileNameRe.FindStringSubmatch(fileName)
 	if len(m) != 7 {
@@ -153,7 +153,7 @@ func FormatWebdavError(err error) string {
 	case strings.Contains(combined, "ancestors") || status == 405 || (status == 409 && strings.Contains(combined, "ancestor")) || strings.Contains(combined, "method not allowed"):
 		return "WebDAV 无法在根目录直接创建目录（405）：请填写完整 WebDAV 子路径（例如 https://dav.jianguoyun.com/dav/），或先在网盘内手动创建目标文件夹。"
 	case status == 403 || strings.Contains(combined, "403"):
-		return "WebDAV 访问被拒绝（403）：请确认已使用第三方应用密码、免费流量未超限，或将远端目录填写在已有同步文件夹下（如 我的坚果云/MoteBackups）。"
+		return "WebDAV 访问被拒绝（403）：请确认已使用第三方应用密码、免费流量未超限，或将远端目录填写在已有同步文件夹下（如 我的坚果云/MoteHaloBackups）。"
 	case status == 404 || strings.Contains(combined, "404"):
 		return "WebDAV 路径或备份文件不存在（404）：请检查服务地址与远端目录设置。"
 	case status == 409 || strings.Contains(combined, "409"):

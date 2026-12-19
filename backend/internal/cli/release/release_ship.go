@@ -1,9 +1,9 @@
 package release
 
 import (
-	"mote/backend/internal/cli/cliutil"
-	"mote/backend/internal/cli/release/changelog"
-	"mote/backend/internal/cli/release/pkgbuild"
+	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/cli/release/pkgbuild"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -51,7 +51,7 @@ func resolveRepoOwnerName(repoRoot, explicitOwner, explicitRepo string) (string,
 		owner = "xdd666t"
 	}
 	if repo == "" {
-		repo = "mote"
+		repo = "motehalo"
 	}
 	return owner, repo
 }
@@ -229,7 +229,7 @@ func PrepareReleaseCommand(repoRoot string, opts PrepareReleaseOptions) int {
 		body := buildReleaseBody(notes)
 		apiClient, _ := newGitHubHTTPClients()
 		// 默认创建 Draft Release 保证原子性；若该 Tag 已被本机应急发布设为正式版，则 preservePublished=true 保持正式态并由云端补全三端资产。
-		rel, upErr := upsertGitHubReleaseEx(apiClient, owner, repo, token, tag, "Mote "+tag, body, strings.TrimSpace(os.Getenv("GITHUB_SHA")), true, opts.Prerelease, true)
+		rel, upErr := upsertGitHubReleaseEx(apiClient, owner, repo, token, tag, "MoteHalo "+tag, body, strings.TrimSpace(os.Getenv("GITHUB_SHA")), true, opts.Prerelease, true)
 		if upErr != nil {
 			fmt.Fprintf(os.Stderr, "[release prepare] 创建/复用 Draft Release 失败: %v\n", upErr)
 			return 1
@@ -405,15 +405,15 @@ type AtomicPublishOptions struct {
 	Token         string
 	ChecksumsGlob string // 逗号分隔的 checksums JSON 路径或通配符
 	ManifestDir   string // 含 5 份 update-*.json 的轻量目录
-	OutDir        string // 写出最终 SHA256SUMS.txt 与 mote.rb 的目录
+	OutDir        string // 写出最终 SHA256SUMS.txt 与 motehalo.rb 的目录
 	ExpectedCount int    // 期望至少包含的非清单二进制/安装包数量
-	Publish       bool   // false 仅生成 SHA256SUMS.txt + mote.rb（便于先做 SLSA 证明）；true 执行清单上传 + 原子转正
+	Publish       bool   // false 仅生成 SHA256SUMS.txt + motehalo.rb（便于先做 SLSA 证明）；true 执行清单上传 + 原子转正
 	KeepDraft     bool
 	Prerelease    bool
 	DryRun        bool
 }
 
-// AtomicPublishCommand 汇总三端轻量 JSON 校验清单生成合并 SHA256SUMS.txt 与真实哈希 mote.rb，并在 --publish 时上传全部清单并原子转正 Draft Release。
+// AtomicPublishCommand 汇总三端轻量 JSON 校验清单生成合并 SHA256SUMS.txt 与真实哈希 motehalo.rb，并在 --publish 时上传全部清单并原子转正 Draft Release。
 func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 	ver := strings.TrimPrefix(strings.TrimSpace(opts.Version), "v")
 	if ver == "" {
@@ -449,7 +449,7 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 		fmt.Fprintf(os.Stderr, "[release atomic-publish] %v\n", err)
 		return 1
 	}
-	fmt.Printf("[release atomic-publish] 已零下载汇总 %d 份三端制品 SHA-256 并生成 SHA256SUMS.txt + mote.rb -> %s\n", len(byName), outDir)
+	fmt.Printf("[release atomic-publish] 已零下载汇总 %d 份三端制品 SHA-256 并生成 SHA256SUMS.txt + motehalo.rb -> %s\n", len(byName), outDir)
 
 	if !opts.Publish || opts.DryRun {
 		return 0
@@ -514,9 +514,9 @@ func writeAtomicPublishManifests(outDir, ver string, byName map[string]ReleaseAs
 	if err := os.WriteFile(sumsPath, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
 		return "", "", fmt.Errorf("写入 SHA256SUMS.txt 失败: %w", err)
 	}
-	caskPath := filepath.Join(outDir, "mote.rb")
+	caskPath := filepath.Join(outDir, "motehalo.rb")
 	if err := os.WriteFile(caskPath, []byte(pkgbuild.RenderHomebrewCask(ver, arm64SHA, amd64SHA)), 0o644); err != nil {
-		return "", "", fmt.Errorf("写入 mote.rb 失败: %w", err)
+		return "", "", fmt.Errorf("写入 motehalo.rb 失败: %w", err)
 	}
 	return sumsPath, caskPath, nil
 }

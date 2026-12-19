@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/core/process/wininspect"
+	"motehalo/backend/internal/core/process/wininspect"
 )
 
 func TestWindowsSnapshotProcessesPopulatesCurrentProcess(t *testing.T) {
@@ -50,7 +50,7 @@ func TestWindowsCollectStopTreeIncludesDescendantsAndProtectsIsolatedInstances(t
 		}
 	}()
 
-	isoCmd := exec.Command("cmd.exe", "/c", `set "MOTE_TAG=C:\Users\test\AppData\Local\Mote\ai_instances\inst-1" & ping -n 20 127.0.0.1 >nul & echo done`)
+	isoCmd := exec.Command("cmd.exe", "/c", `set "MOTEHALO_TAG=C:\Users\test\AppData\Local\MoteHalo\ai_instances\inst-1" & ping -n 20 127.0.0.1 >nul & echo done`)
 	configurePlatformCommand(isoCmd)
 	if err := isoCmd.Start(); err != nil {
 		t.Fatalf("start isolated proc: %v", err)

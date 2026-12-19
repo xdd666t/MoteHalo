@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
-	"mote/backend/internal/feature/codex/revproxy/meter"
-	"mote/backend/internal/feature/codex/revproxy/policy"
-	"mote/backend/internal/feature/codex/revproxy/probe"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/meter"
+	"motehalo/backend/internal/feature/codex/revproxy/policy"
+	"motehalo/backend/internal/feature/codex/revproxy/probe"
 )
 
 // StatusSnapshot 聚合实时进程态、号池策略与动态权重、5h/7d 聚合配额、调用统计与模型明细。

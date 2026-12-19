@@ -97,7 +97,7 @@ func buildUnlockerWindowOptions(baseURL string, cleanTarget string, useEmbeddedF
 		loadURL = "/?" + query
 	}
 	return mygo.WindowOptions{
-		Title:           "Mote 文件解除占用",
+		Title:           "MoteHalo 文件解除占用",
 		URL:             loadURL,
 		Width:           590,
 		Height:          480,
@@ -109,7 +109,7 @@ func buildUnlockerWindowOptions(baseURL string, cleanTarget string, useEmbeddedF
 		Hidden:          true,
 		AlwaysOnTop:     true,
 		DisableMaximize: true,
-		StateKey:        "mote_systools_file_unlocker",
+		StateKey:        "motehalo_systools_file_unlocker",
 		BackgroundColor: "light-dark(#f7f8fc, #0e121b)",
 		Page: mygo.PageOptions{
 			TrustedOrigins: trustedLocalOrigins(baseURL),

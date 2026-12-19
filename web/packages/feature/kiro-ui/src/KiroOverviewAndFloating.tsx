@@ -1,7 +1,7 @@
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
-import { useTraceState } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteInput, MoteProgressBar } from "@mote/core-design-system";
+import { useTraceState } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloInput, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -10,7 +10,7 @@ import {
   quotaTone,
   type PlatformImportTabExtraContext,
   type PlatformOverviewBodyContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { KIROTraceKeys } from "./generated/traceKeys";
 import type { KiroPayload, KiroQuota } from "./types";
 
@@ -23,10 +23,10 @@ const MiniCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       className={
@@ -35,23 +35,23 @@ const MiniCell: React.FC<{
           : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"
       }
       style={{
-        backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)",
+        backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)",
       }}
     >
       <div
         className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}
       >
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -74,13 +74,13 @@ export const ActiveKiroSummary: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(account.identity || p.userId, privacyMode)}
         </span>
-        <MoteBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>
+        <MoteHaloBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>
           {isBanned ? "已暂停" : plan}
-        </MoteBadge>
+        </MoteHaloBadge>
       </div>
       {q?.hasCredits ? (
         <MiniCell
@@ -93,7 +93,7 @@ export const ActiveKiroSummary: React.FC<{
           }
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {isBanned ? p.statusReason || "账号已被暂停" : "尚未拉取 Credits 配额"}
         </div>
       )}
@@ -125,13 +125,13 @@ export const FloatingKiroBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>
+        <MoteHaloBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>
           {isBanned ? "已暂停" : plan}
-        </MoteBadge>
+        </MoteHaloBadge>
       </div>
       {q?.hasCredits ? (
         <MiniCell
@@ -145,7 +145,7 @@ export const FloatingKiroBody: React.FC<{
           compact
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {isBanned ? "账号已暂停" : "待刷新 Credits"}
         </div>
       )}
@@ -188,7 +188,7 @@ export const KiroOAuthConfigExtra: React.FC<{ readonly ctx: PlatformImportTabExt
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
           Kiro 认证方式：
         </span>
         {KiroModeOptions.map((opt) => (
@@ -198,9 +198,9 @@ export const KiroOAuthConfigExtra: React.FC<{ readonly ctx: PlatformImportTabExt
             onClick={() => selectMode(opt.id)}
             className="h-6 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition-colors"
             style={{
-              backgroundColor: mode === opt.id ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-              color: mode === opt.id ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-              border: mode === opt.id ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: mode === opt.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+              color: mode === opt.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              border: mode === opt.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             {opt.label}
@@ -209,13 +209,13 @@ export const KiroOAuthConfigExtra: React.FC<{ readonly ctx: PlatformImportTabExt
       </div>
       {(mode === "builder_id" || mode === "idc") && (
         <div className="grid grid-cols-2 gap-2">
-          <MoteInput
+          <MoteHaloInput
             value={region}
             onChange={(e) => ctx.onChangeOAuthExtra?.({ region: e.target.value })}
             placeholder="AWS Region，默认 us-east-1"
           />
           {mode === "idc" && (
-            <MoteInput
+            <MoteHaloInput
               value={startUrl}
               onChange={(e) => ctx.onChangeOAuthExtra?.({ startUrl: e.target.value })}
               placeholder="Enterprise Start URL (https://...)"

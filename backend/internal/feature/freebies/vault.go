@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"mote/backend/internal/feature/freebies/feedparse"
+	"motehalo/backend/internal/feature/freebies/feedparse"
 )
 
 func (rt *Runtime) UpsertVaultKey(ctx context.Context, in VaultKeyUpsertInput) (VaultKeyView, error) {
@@ -160,7 +160,7 @@ func executeVaultProbeHTTP(ctx context.Context, client *http.Client, rec VaultKe
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Accept-Encoding", "gzip")
-	req.Header.Set("User-Agent", "Mote-FreebiesVaultProbe/1.0")
+	req.Header.Set("User-Agent", "MoteHalo-FreebiesVaultProbe/1.0")
 	applyVaultProbeAuthHeaders(req, rec.APIStyle, apiKey)
 
 	start := time.Now()

@@ -1,6 +1,6 @@
 package gateway
 
-import "mote/backend/internal/ai/spi"
+import "motehalo/backend/internal/ai/spi"
 
 // PublicClient 是下发给前端的脱敏客户端视图（含当日/当月预算消耗）。
 type PublicClient struct {

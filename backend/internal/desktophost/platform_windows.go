@@ -14,15 +14,16 @@ import (
 	"github.com/egoist/mygo"
 	"golang.org/x/sys/windows/registry"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/desktophost/taskbar/overlay"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
 const (
 	winStartupRunKey         = `Software\Microsoft\Windows\CurrentVersion\Run`
 	winStartupApprovedKey    = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`
-	winStartupAppID          = "io.github.xdd666t.mote"
+	winStartupAppID          = "io.github.xdd666t.motehalo"
+	legacyWinStartupAppID    = "io.github.xdd666t.mote"
 	winStartupLoginArg       = "--mygo-opened-at-login"
 	popGA_ROOT               = 2
 	popDWMWA_CORNER_PREF     = 33
@@ -116,13 +117,14 @@ func startupRegistryValueNames() []string {
 	primary := winStartupAppID
 	if !mygo.App.IsPackaged() {
 		if appName := strings.TrimSpace(mygo.App.Name()); appName != "" {
-			return []string{appName, winStartupAppID}
+			return []string{appName, winStartupAppID, legacyWinStartupAppID}
 		}
 	}
 	names := []string{primary}
 	if appName := strings.TrimSpace(mygo.App.Name()); appName != "" && !strings.EqualFold(appName, primary) {
 		names = append(names, appName)
 	}
+	names = append(names, legacyWinStartupAppID)
 	return names
 }
 

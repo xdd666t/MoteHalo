@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/fingerprint"
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/proxy"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
+	"motehalo/backend/internal/ai/fingerprint"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/proxy"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
 )
 
 // PluginResolver 解析已注册平台插件与多开能力接口（避免 instances 反向依赖 runtime）。
@@ -53,7 +53,7 @@ func (s *Service) ManagedRoot() string {
 		home = s.env.Home
 	}
 	if base == "" {
-		base = filepath.Join(home, ".mote")
+		base = filepath.Join(home, ".motehalo")
 	}
 	return filepath.Join(base, "ai_instances")
 }

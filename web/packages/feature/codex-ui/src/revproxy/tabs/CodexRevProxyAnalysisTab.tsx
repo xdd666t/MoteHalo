@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
-import { useRpcQuery, useTraceString } from "@mote/app-desktop-ipc";
-import { maskIdentity } from "@mote/ai-sdk";
-import { MoteProgressBar } from "@mote/core-design-system";
+import { useRpcQuery, useTraceString } from "@motehalo/app-desktop-ipc";
+import { maskIdentity } from "@motehalo/ai-sdk";
+import { MoteHaloProgressBar } from "@motehalo/core-design-system";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { ActivityHeatmap } from "../charts/ActivityHeatmap";
 import { TokenBreakdownBar } from "../charts/LatencyWaterfallBar";
@@ -124,13 +124,13 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
                       type="button"
                       disabled={!id}
                       onClick={() => open({ from, [field]: id })}
-                      className="mb-2.5 block w-full rounded-[8px] p-1.5 text-left transition-colors hover:bg-[var(--mote-surface-subtle)]"
+                      className="mb-2.5 block w-full rounded-[8px] p-1.5 text-left transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                     >
                       <div className="mb-1 flex items-center justify-between gap-2 text-xs">
                         <span className="truncate font-medium">{formatRankLabel(field, id)}</span>
                         <span className="font-mono font-semibold">{stat.n}</span>
                       </div>
-                      <MoteProgressBar percent={(100 * stat.n) / Math.max(total?.n ?? 1, 1)} height={3} tone="accent" />
+                      <MoteHaloProgressBar percent={(100 * stat.n) / Math.max(total?.n ?? 1, 1)} height={3} tone="accent" />
                       <small className="mt-0.5 block">
                         {tokens(stat.tokens)} Token · {usd(stat.cost)} · 失败 {stat.errors}
                       </small>

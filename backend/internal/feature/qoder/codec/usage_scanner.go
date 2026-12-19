@@ -17,9 +17,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
@@ -287,7 +287,7 @@ func fileStamp(path string) string {
 }
 
 func openReadOnlySQLiteCopy(srcPath string) (*sql.DB, func(), error) {
-	tmpDir, err := os.MkdirTemp("", "mote-qoder-ro-*")
+	tmpDir, err := os.MkdirTemp("", "motehalo-qoder-ro-*")
 	if err != nil {
 		return nil, func() {}, err
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (

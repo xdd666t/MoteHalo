@@ -8,9 +8,9 @@ import (
 	"regexp"
 	"strings"
 
-	"mote/backend/internal/cli/arch/quality"
-	"mote/backend/internal/cli/arch/report"
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/arch/quality"
+	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/cliutil"
 )
 
 var (
@@ -99,7 +99,7 @@ func isWebZeroPlatformLeakZone(layer, pkgName string) bool {
 		(layer == "feature" && pkgName == "ai-overview-ui")
 }
 
-// checkWebZeroPlatformLeak 静态门禁：阻断具体 AI 平台 ID 泄露进共享 @mote/ai-*、ai-overview-ui 或 domain。
+// checkWebZeroPlatformLeak 静态门禁：阻断具体 AI 平台 ID 泄露进共享 @motehalo/ai-*、ai-overview-ui 或 domain。
 func checkWebZeroPlatformLeak(slashRel, stripped string) []string {
 	var errs []string
 	reported := make(map[string]bool)
@@ -405,40 +405,40 @@ func validateWebSpecifier(filePath, pkgRoot, slashRel, layer, pkgName, spec stri
 		return errs
 	}
 
-	// B. 全仓禁止深层穿透 @mote/<pkg>/<subpath>
-	if strings.HasPrefix(spec, "@mote/") {
-		rest := strings.TrimPrefix(spec, "@mote/")
+	// B. 全仓禁止深层穿透 @motehalo/<pkg>/<subpath>
+	if strings.HasPrefix(spec, "@motehalo/") {
+		rest := strings.TrimPrefix(spec, "@motehalo/")
 		if strings.Contains(rest, "/") {
 			errs = append(errs, fmt.Sprintf("禁止绕过 index.ts 深层穿透导入内部路径 (%s -> %s)", slashRel, spec))
 			return errs
 		}
 	}
 
-	// B1. 全仓禁止回流已清退的 @mote/aihub-* 包
-	if strings.HasPrefix(spec, "@mote/aihub-") {
-		errs = append(errs, fmt.Sprintf("禁止引入已清退的 @mote/aihub-*，请使用 @mote/ai-{sdk,usage,workbench} (%s -> %s)", slashRel, spec))
+	// B1. 全仓禁止回流已清退的 @motehalo/aihub-* 包
+	if strings.HasPrefix(spec, "@motehalo/aihub-") {
+		errs = append(errs, fmt.Sprintf("禁止引入已清退的 @motehalo/aihub-*，请使用 @motehalo/ai-{sdk,usage,workbench} (%s -> %s)", slashRel, spec))
 		return errs
 	}
 
 	// B2. 全仓禁止回流已清退的 fe-smart-dialog 依赖
 	if spec == "fe-smart-dialog" || strings.HasPrefix(spec, "fe-smart-dialog/") {
-		errs = append(errs, fmt.Sprintf("禁止引入已清退的 fe-smart-dialog，请统一使用 @mote/core-design-system (%s -> %s)", slashRel, spec))
+		errs = append(errs, fmt.Sprintf("禁止引入已清退的 fe-smart-dialog，请统一使用 @motehalo/core-design-system (%s -> %s)", slashRel, spec))
 		return errs
 	}
 
-	// B3. 仅 @mote/core-design-system 允许直连 @radix-ui/* 与 sonner，上层须经设计系统消费
+	// B3. 仅 @motehalo/core-design-system 允许直连 @radix-ui/* 与 sonner，上层须经设计系统消费
 	if !(layer == "core" && pkgName == "design-system") && (strings.HasPrefix(spec, "@radix-ui/") || spec == "sonner" || strings.HasPrefix(spec, "sonner/")) {
 		if layer != "domain" {
-			errs = append(errs, fmt.Sprintf("禁止绕过 @mote/core-design-system 直连底层 UI 基元 (%s -> %s)", slashRel, spec))
+			errs = append(errs, fmt.Sprintf("禁止绕过 @motehalo/core-design-system 直连底层 UI 基元 (%s -> %s)", slashRel, spec))
 			return errs
 		}
 	}
 
-	// B4. 严禁非 AI 体系层直接导入 @mote/ai-*（desktop-app 组合根仅允许导入 @mote/ai-sdk 完成插件注册）
-	if strings.HasPrefix(spec, "@mote/ai-") &&
+	// B4. 严禁非 AI 体系层直接导入 @motehalo/ai-*（desktop-app 组合根仅允许导入 @motehalo/ai-sdk 完成插件注册）
+	if strings.HasPrefix(spec, "@motehalo/ai-") &&
 		layer != "ai" &&
 		!(layer == "feature" && activePlatformManifest("").aiSidebarFeaturePackages[pkgName]) &&
-		!(layer == "desktop-app" && spec == "@mote/ai-sdk") {
+		!(layer == "desktop-app" && spec == "@motehalo/ai-sdk") {
 		errs = append(errs, fmt.Sprintf("禁止越界导入 AI 共享内核包 (%s -> %s)", slashRel, spec))
 		return errs
 	}
@@ -451,20 +451,20 @@ func validateWebLayerMatrix(slashRel, layer, pkgName, spec string) []string {
 	var errs []string
 	switch layer {
 	case "core":
-		if strings.HasPrefix(spec, "@mote/app-") ||
-			spec == "@mote/domain" ||
-			strings.HasPrefix(spec, "@mote/feature-") ||
-			spec == "@mote/desktop-app" {
+		if strings.HasPrefix(spec, "@motehalo/app-") ||
+			spec == "@motehalo/domain" ||
+			strings.HasPrefix(spec, "@motehalo/feature-") ||
+			spec == "@motehalo/desktop-app" {
 			errs = append(errs, fmt.Sprintf("core/* 禁止向上依赖 (%s -> %s)", slashRel, spec))
 		}
 
 	case "app":
 		if pkgName == "desktop-ipc" {
-			if spec == "@mote/app-shell" || spec == "@mote/domain" || strings.HasPrefix(spec, "@mote/feature-") || spec == "@mote/desktop-app" {
+			if spec == "@motehalo/app-shell" || spec == "@motehalo/domain" || strings.HasPrefix(spec, "@motehalo/feature-") || spec == "@motehalo/desktop-app" {
 				errs = append(errs, fmt.Sprintf("app/desktop-ipc 禁止向上依赖 (%s -> %s)", slashRel, spec))
 			}
 		} else if pkgName == "shell" {
-			if strings.HasPrefix(spec, "@mote/feature-") || spec == "@mote/desktop-app" {
+			if strings.HasPrefix(spec, "@motehalo/feature-") || spec == "@motehalo/desktop-app" {
 				errs = append(errs, fmt.Sprintf("app/shell 禁止直接依赖 feature/* 或 desktop-app (%s -> %s)", slashRel, spec))
 			}
 		}
@@ -483,16 +483,16 @@ func validateWebLayerMatrix(slashRel, layer, pkgName, spec string) []string {
 			strings.HasPrefix(spec, "@tanstack/react-query/") {
 			errs = append(errs, fmt.Sprintf("domain 包禁止导入 UI/React 框架依赖 (%s -> %s)", slashRel, spec))
 		}
-		if spec == "@mote/app-shell" || strings.HasPrefix(spec, "@mote/feature-") || spec == "@mote/desktop-app" {
+		if spec == "@motehalo/app-shell" || strings.HasPrefix(spec, "@motehalo/feature-") || spec == "@motehalo/desktop-app" {
 			errs = append(errs, fmt.Sprintf("domain 包禁止向上依赖 (%s -> %s)", slashRel, spec))
 		}
 
 	case "ai":
-		if spec == "@mote/app-shell" || spec == "@mote/desktop-app" || strings.HasPrefix(spec, "@mote/feature-") {
+		if spec == "@motehalo/app-shell" || spec == "@motehalo/desktop-app" || strings.HasPrefix(spec, "@motehalo/feature-") {
 			errs = append(errs, fmt.Sprintf("ai/* 禁止反向依赖壳层或 feature/* (%s -> %s)", slashRel, spec))
 		}
-		if strings.HasPrefix(spec, "@mote/ai-") {
-			targetSub := strings.TrimPrefix(spec, "@mote/ai-")
+		if strings.HasPrefix(spec, "@motehalo/ai-") {
+			targetSub := strings.TrimPrefix(spec, "@motehalo/ai-")
 			if targetSub != pkgName {
 				allowed := map[string]map[string]bool{
 					"sdk":       {},
@@ -506,11 +506,11 @@ func validateWebLayerMatrix(slashRel, layer, pkgName, spec string) []string {
 		}
 
 	case "feature":
-		if spec == "@mote/app-shell" || spec == "@mote/desktop-app" {
+		if spec == "@motehalo/app-shell" || spec == "@motehalo/desktop-app" {
 			errs = append(errs, fmt.Sprintf("feature/* 禁止反向依赖壳层 (%s -> %s)", slashRel, spec))
 		}
-		if strings.HasPrefix(spec, "@mote/feature-") {
-			targetPkg := strings.TrimPrefix(spec, "@mote/feature-")
+		if strings.HasPrefix(spec, "@motehalo/feature-") {
+			targetPkg := strings.TrimPrefix(spec, "@motehalo/feature-")
 			if targetPkg != pkgName {
 				errs = append(errs, fmt.Sprintf("禁止前端 feature 跨包直连 (%s -> %s)", slashRel, spec))
 			}

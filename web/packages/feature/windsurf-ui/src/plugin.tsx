@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin } from "@mote/ai-sdk";
-import { maskIdentity } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { maskIdentity } from "@motehalo/ai-sdk";
 import { WindsurfAccountCard } from "./WindsurfAccountCard";
 import { WindsurfDetailBody } from "./WindsurfDetailBody";
 import { WindsurfIcon } from "./WindsurfIcon";

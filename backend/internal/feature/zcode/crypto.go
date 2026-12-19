@@ -15,8 +15,8 @@ import (
 	"runtime"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/platform"
 )
 
 const (

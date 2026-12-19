@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestMergeEventsPairsEachRolloutOnce(t *testing.T) {

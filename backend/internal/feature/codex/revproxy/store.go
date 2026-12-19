@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
-	"mote/backend/internal/feature/codex/revproxy/meter"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/meter"
 )
 
 type revproxyStore struct {
@@ -58,11 +58,11 @@ func (s *revproxyStore) ensureInitLocked(host spi.HostServices) {
 func (s *revproxyStore) ensureSecretsLocked(host spi.HostServices) bool {
 	changed := false
 	if strings.TrimSpace(s.cfg.APIKeySealed) == "" {
-		s.cfg.APIKeySealed = sealWithHost(host, generateRandomSecret("sk-mote-codex-", 20))
+		s.cfg.APIKeySealed = sealWithHost(host, generateRandomSecret("sk-motehalo-codex-", 20))
 		changed = true
 	}
 	if strings.TrimSpace(s.cfg.MgmtKeySealed) == "" {
-		s.cfg.MgmtKeySealed = sealWithHost(host, generateRandomSecret("mote-mgmt-", 20))
+		s.cfg.MgmtKeySealed = sealWithHost(host, generateRandomSecret("motehalo-mgmt-", 20))
 		changed = true
 	}
 	return changed

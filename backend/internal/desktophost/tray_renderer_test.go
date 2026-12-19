@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestTrayRendererBuildsTooltipSubmenusAndRoutesActions(t *testing.T) {
-	if got := BuildTrayTooltip(nil); got != "Mote - 本地全能硬核工具箱" {
+	if got := BuildTrayTooltip(nil); got != "MoteHalo - 本地全能硬核工具箱" {
 		t.Fatalf("unexpected default tooltip: %q", got)
 	}
 

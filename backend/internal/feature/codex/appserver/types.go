@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const (

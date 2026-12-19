@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/feature/codex/appserver"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 type Deps struct {

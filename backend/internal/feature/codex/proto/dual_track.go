@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // UpsertAPIKey 新增或更新 Codex API Key（含中转站 Base URL、模型与可选双轨 OAuth 绑定）。

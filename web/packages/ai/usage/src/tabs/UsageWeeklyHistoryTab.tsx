@@ -1,13 +1,13 @@
 import React, { useMemo } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
-import { MoteBadge, MoteSelect } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloSelect } from "@motehalo/core-design-system";
 import {
   formatCreditUnitRate,
   formatUsageMoney,
   maskIdentity,
   type OfficialQuotaShiftEvent,
   type WeeklyBudgetHistoryEntry,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   WeeklyHistoryArchiveTable,
   WeeklyHistoryShiftsSection,
@@ -87,15 +87,15 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
     hasCreditUnit ? formatCreditUnitRate(v, currency, fxRate) : formatUsageMoney(v, currency, fxRate, true);
 
   const cardStyle: React.CSSProperties = {
-    backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-    border: "1px solid var(--usage-card-border, var(--mote-border))",
+    backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+    border: "1px solid var(--usage-card-border, var(--motehalo-border))",
   };
 
   if (loading && entries.length === 0 && officialShifts.length === 0) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="h-[196px] animate-pulse rounded-[14px]" style={{ backgroundColor: "var(--usage-cell-empty, var(--mote-surface-subtle))" }} />
-        <div className="h-[164px] animate-pulse rounded-[14px]" style={{ backgroundColor: "var(--usage-cell-empty, var(--mote-surface-subtle))" }} />
+        <div className="h-[196px] animate-pulse rounded-[14px]" style={{ backgroundColor: "var(--usage-cell-empty, var(--motehalo-surface-subtle))" }} />
+        <div className="h-[164px] animate-pulse rounded-[14px]" style={{ backgroundColor: "var(--usage-cell-empty, var(--motehalo-surface-subtle))" }} />
       </div>
     );
   }
@@ -104,7 +104,7 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
     <div data-testid="usage-weekly-history-tab" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <MoteSelect
+          <MoteHaloSelect
             compact
             aria-label="周额走势筛选账号"
             data-testid="weekly-history-account-select"
@@ -117,44 +117,44 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
             {availableAccounts.map((email) => (
               <option key={email} value={email}>{maskIdentity(email, privacyMode)}</option>
             ))}
-          </MoteSelect>
-          <span className="text-[12px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          </MoteHaloSelect>
+          <span className="text-[12px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             按自然重置周期归档最近 52 周实测记录，支持 WebDAV / 备份轻量跨机同步
           </span>
         </div>
-        <MoteBadge tone={officialShifts.length > 0 ? "warning" : "success"}>
+        <MoteHaloBadge tone={officialShifts.length > 0 ? "warning" : "success"}>
           {officialShifts.length > 0 ? `检测到 ${officialShifts.length} 次疑似官方额度变动` : "同套餐口径暂未检测到官方暗改"}
-        </MoteBadge>
+        </MoteHaloBadge>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {hasCreditUnit ? "最新每 100 积分折算价" : "最新稳态周额"}
           </span>
-          <span data-testid="weekly-history-latest-budget" className="text-[20px] font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+          <span data-testid="weekly-history-latest-budget" className="text-[20px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {stats.latest > 0 ? `≈${formatMetricVal(stats.latest)}` : "--"}
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {hasCreditUnit ? "每 100 积分历史区间" : "历史实测区间"}
           </span>
-          <span className="text-[16px] font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="text-[16px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {stats.max > 0 ? `${formatMetricVal(stats.min)} ~ ${formatMetricVal(stats.max)}` : "--"}
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>已归档周期 / 累计纯净样本</span>
-          <span className="text-[16px] font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>已归档周期 / 累计纯净样本</span>
+          <span className="text-[16px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {entries.length} 周 · {stats.totalCoveragePct.toFixed(0)}%
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>疑似官方暗改留痕</span>
+          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>疑似官方暗改留痕</span>
           <span
             className="inline-flex items-center gap-1.5 text-[16px] font-semibold tabular-nums"
-            style={{ color: officialShifts.length > 0 ? "var(--mote-warning)" : "var(--usage-success-text, var(--mote-success))" }}
+            style={{ color: officialShifts.length > 0 ? "var(--motehalo-warning)" : "var(--usage-success-text, var(--motehalo-success))" }}
           >
             {officialShifts.length > 0 ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}
             <span>{officialShifts.length > 0 ? `${officialShifts.length} 次变动` : "保持稳定"}</span>

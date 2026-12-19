@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"mote/backend/internal/core/process/wininspect"
+	"motehalo/backend/internal/core/process/wininspect"
 )
 
 // ProcessMetricsEntry 为 wininspect.ProcessMetricsEntry 的类型别名。

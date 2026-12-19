@@ -60,8 +60,8 @@ func TestParseShortcutTargetBytesAndTaskbarPriority(t *testing.T) {
 		t.Fatalf("parseShortcutTargetBytes local mismatch: got=%q want=%q", got, want)
 	}
 
-	t.Setenv("MOTE_TEST_LOCALAPP", `C:\Users\demo\AppData\Local`)
-	rawEnv := buildTestLnkWithEnvBlock(`%MOTE_TEST_LOCALAPP%\Programs\Antigravity\Antigravity.exe`)
+	t.Setenv("MOTEHALO_TEST_LOCALAPP", `C:\Users\demo\AppData\Local`)
+	rawEnv := buildTestLnkWithEnvBlock(`%MOTEHALO_TEST_LOCALAPP%\Programs\Antigravity\Antigravity.exe`)
 	if got := parseShortcutTargetBytes(rawEnv, `C:\tmp`); !strings.EqualFold(got, want) {
 		t.Fatalf("parseShortcutTargetBytes env mismatch: got=%q want=%q", got, want)
 	}

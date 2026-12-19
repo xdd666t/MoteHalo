@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/fingerprint"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/fingerprint"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func (s *Service) Preflight(ctx context.Context, instanceID string, probeNetwork bool) (spi.InstancePreflightReport, error) {

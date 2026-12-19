@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage/analytics"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage/analytics"
 )
 
 // GetEvents 分页查询带缓存异常标注的请求事件明细。

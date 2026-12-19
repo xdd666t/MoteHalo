@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
 )
 
 func (r *Runtime) registerOpsRPC(reg contract.RPCRegistrar, deps RPCDeps) {
@@ -208,10 +208,10 @@ func (r *Runtime) handlePreviewUploadHTTP(reg contract.RPCRegistrar) http.Handle
 		}
 		res, pErr := r.Transfer.PreviewImportBytes(
 			req.Context(),
-			req.Header.Get("X-Mote-File-Name"),
+			req.Header.Get("X-MoteHalo-File-Name"),
 			body,
-			req.Header.Get("X-Mote-Import-Hint"),
-			req.Header.Get("X-Mote-Import-Passphrase"),
+			req.Header.Get("X-MoteHalo-Import-Hint"),
+			req.Header.Get("X-MoteHalo-Import-Passphrase"),
 		)
 		w.Header().Set("Content-Type", "application/json")
 		if pErr != nil {

@@ -10,7 +10,7 @@ import (
 
 const defaultVersion = "0.1.0"
 
-// BuildVersion 可在编译期通过 -ldflags "-X mote/backend/internal/core/foundation.BuildVersion=x.y.z" 注入。
+// BuildVersion 可在编译期通过 -ldflags "-X motehalo/backend/internal/core/foundation.BuildVersion=x.y.z" 注入。
 var BuildVersion = ""
 
 var (
@@ -27,7 +27,7 @@ func SetBuildVersion(v string) {
 	versionMu.Unlock()
 }
 
-// AppVersion 返回 Mote 当前语义化版本（编译注入优先，其次读取仓根 version.properties）。
+// AppVersion 返回 MoteHalo 当前语义化版本（编译注入优先，其次读取仓根 version.properties）。
 func AppVersion() string {
 	versionMu.RLock()
 	if overrideVer != "" {
@@ -85,7 +85,7 @@ func readVersionProperties() string {
 	return defaultVersion
 }
 
-// AppPaths 描述 Mote 本机全部持久化与运行期目录布局。
+// AppPaths 描述 MoteHalo 本机全部持久化与运行期目录布局。
 type AppPaths struct {
 	DataDir    string `json:"dataDir"`
 	RuntimeDir string `json:"runtimeDir"`
@@ -96,7 +96,7 @@ type AppPaths struct {
 	DBPath     string `json:"dbPath"`
 }
 
-// ResolveAppPaths 解析并确保 Mote 的本地数据根目录与各子目录就绪。
+// ResolveAppPaths 解析并确保 MoteHalo 的本地数据根目录与各子目录就绪。
 func ResolveAppPaths(customRoot string) (AppPaths, error) {
 	root := strings.TrimSpace(customRoot)
 	if root == "" {
@@ -113,13 +113,15 @@ func ResolveAppPaths(customRoot string) (AppPaths, error) {
 				cfgDir = localAppData
 			}
 		}
-		root = filepath.Join(cfgDir, "Mote")
+		root = filepath.Join(cfgDir, "MoteHalo")
+		migrateLegacyDataDir(cfgDir, root)
 	}
 
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return AppPaths{}, err
 	}
+	migrateLegacyDBFiles(absRoot)
 
 	paths := AppPaths{
 		DataDir:    absRoot,
@@ -128,7 +130,7 @@ func ResolveAppPaths(customRoot string) (AppPaths, error) {
 		LogsDir:    filepath.Join(absRoot, "logs"),
 		BackupsDir: filepath.Join(absRoot, "backups"),
 		TempDir:    filepath.Join(absRoot, "tmp"),
-		DBPath:     filepath.Join(absRoot, "mote.db"),
+		DBPath:     filepath.Join(absRoot, "motehalo.db"),
 	}
 
 	for _, dir := range []string{
@@ -144,4 +146,47 @@ func ResolveAppPaths(customRoot string) (AppPaths, error) {
 		}
 	}
 	return paths, nil
+}
+
+func migrateLegacyDataDir(cfgDir, newRoot string) {
+	legacyRoot := filepath.Join(cfgDir, "Mote")
+	if legacyRoot == newRoot {
+		return
+	}
+	if _, err := os.Stat(legacyRoot); err != nil {
+		return
+	}
+	if pathExists(filepath.Join(newRoot, "motehalo.db")) || pathExists(filepath.Join(newRoot, "vault.key")) {
+		return
+	}
+	if _, err := os.Stat(newRoot); err == nil {
+		entries, readErr := os.ReadDir(newRoot)
+		if readErr != nil || len(entries) > 0 {
+			return
+		}
+		_ = os.Remove(newRoot)
+	}
+	_ = os.Rename(legacyRoot, newRoot)
+}
+
+func migrateLegacyDBFiles(absRoot string) {
+	newDB := filepath.Join(absRoot, "motehalo.db")
+	legacyDB := filepath.Join(absRoot, "mote.db")
+	if pathExists(newDB) || !pathExists(legacyDB) {
+		return
+	}
+	if err := os.Rename(legacyDB, newDB); err != nil {
+		return
+	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		oldSide := legacyDB + suffix
+		if pathExists(oldSide) {
+			_ = os.Rename(oldSide, newDB+suffix)
+		}
+	}
+}
+
+func pathExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }

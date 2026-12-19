@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
-import type { OperationTraceManager } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import type { OperationTraceManager } from "@motehalo/core-persistence";
 import {
   clearAIPlatformPlugins,
   registerAIPlatformPlugin,
   type PlatformSnapshot,
-} from "@mote/ai-sdk";
-import { AIStoreBoundary, StandardPlatformWorkbench } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AIStoreBoundary, StandardPlatformWorkbench } from "@motehalo/ai-workbench";
 import { CodexDegradeHost } from "../degrade/CodexDegradeHost";
 import { CodexWakeupToolbarExtra } from "../wakeup/CodexWakeupToolbarExtra";
 import { gradeDegradeReply } from "../degrade/engine/scoring";
@@ -45,7 +45,7 @@ function createTestEnv(customHandler?: (method: string, params: unknown) => unkn
     }
     switch (method) {
       case "codex.wakeupCliStatus":
-        return { available: true, compatible: true, version: "0.172.0", source: "mote_managed" };
+        return { available: true, compatible: true, version: "0.172.0", source: "motehalo_managed" };
       case "codex.listModels":
         return {
           models: [

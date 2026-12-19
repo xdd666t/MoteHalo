@@ -1,9 +1,9 @@
 package systools
 
 import (
-	"mote/backend/internal/feature/systools/metrics"
-	"mote/backend/internal/feature/systools/radar"
-	"mote/backend/internal/feature/systools/unlocker"
+	"motehalo/backend/internal/feature/systools/metrics"
+	"motehalo/backend/internal/feature/systools/radar"
+	"motehalo/backend/internal/feature/systools/unlocker"
 )
 
 // Public Facade 类型别名：聚合 metrics / radar / unlocker 子包稳定对外契约。

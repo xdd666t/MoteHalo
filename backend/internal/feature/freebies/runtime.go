@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // RuntimeDeps 定义「羊毛雷达」无头运行时的外部倒置依赖（零 GUI 框架与零跨业务包耦合）。
@@ -160,7 +160,7 @@ func (rt *Runtime) checkScheduledFeeds(ctx context.Context) {
 	}
 }
 
-// RunAllDueCheckins 仅触发 Mote 已内置且协议明确的 AI 平台（如 WorkBuddy / Trae CN / Qoder CN）今日待签账号。
+// RunAllDueCheckins 仅触发 MoteHalo 已内置且协议明确的 AI 平台（如 WorkBuddy / Trae CN / Qoder CN）今日待签账号。
 func (rt *Runtime) RunAllDueCheckins(ctx context.Context, trigger string) (BatchRunSummary, error) {
 	var sum BatchRunSummary
 	if rt.aiCheckins == nil {

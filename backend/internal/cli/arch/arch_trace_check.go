@@ -1,16 +1,16 @@
 package arch
 
 import (
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/cliutil"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
-	"mote/backend/internal/app/background"
-	"mote/backend/internal/cli/arch/report"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/app/background"
+	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/core/persistence"
 )
 
 var (

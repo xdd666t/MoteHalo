@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import type { FeatureManifest } from "@mote/core-navigation";
+import type { FeatureManifest } from "@motehalo/core-navigation";
 import { FreebiesRadarIcon } from "./FreebiesIcons";
 
 const LazyFreebiesPage = React.lazy(() =>
@@ -16,7 +16,7 @@ export const freebiesFeatureManifest: FeatureManifest = {
     id: FREEBIES_ROUTE_ID,
     label: "羊毛雷达",
     shortLabel: "羊毛雷达",
-    description: "聚合 Mote AI 平台明确协议签到、全网免费大模型额度雷达与本机加密免费 Key 保险箱",
+    description: "聚合 MoteHalo AI 平台明确协议签到、全网免费大模型额度雷达与本机加密免费 Key 保险箱",
     phaseStatus: "live",
     engineCategory: "system",
     keywords: [
@@ -47,7 +47,7 @@ export const freebiesFeatureManifest: FeatureManifest = {
     {
       id: "cmd-freebies-overview",
       label: "羊毛雷达：今日签到总览",
-      description: "聚合 Mote 已接入 AI 平台每日签到进度与免费额度资产总览，一键补签",
+      description: "聚合 MoteHalo 已接入 AI 平台每日签到进度与免费额度资产总览，一键补签",
       category: "羊毛雷达",
       keywords: ["羊毛", "签到", "总览", "战报", "freebies", "overview"],
       targetRoute: FREEBIES_ROUTE_ID,

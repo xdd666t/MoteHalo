@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const modelCatalogCacheTTL = 30 * time.Minute
@@ -162,7 +162,7 @@ func normalizeEpochMs(v int64) int64 {
 	return v
 }
 
-// ToQuota 将 app-server 的 RateLimitsResult 转换为 Mote 标准 proto.Quota 快照。
+// ToQuota 将 app-server 的 RateLimitsResult 转换为 MoteHalo 标准 proto.Quota 快照。
 func (r RateLimitsResult) ToQuota() *proto.Quota {
 	q := &proto.Quota{HourlyPercentage: 100, WeeklyPercentage: 100, UpdatedAt: time.Now().UnixMilli()}
 	q.ResetCreditsAvailable = r.ResetCreditsAvailable

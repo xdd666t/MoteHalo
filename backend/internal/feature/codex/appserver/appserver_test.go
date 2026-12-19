@@ -13,17 +13,17 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/core/process/stdio"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/core/process/stdio"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 func TestAppServerHelperSubprocess(t *testing.T) {
-	if os.Getenv("MOTE_CODEX_AS_HELPER") != "1" {
+	if os.Getenv("MOTEHALO_CODEX_AS_HELPER") != "1" {
 		return
 	}
 	sc := bufio.NewScanner(os.Stdin)
@@ -71,7 +71,7 @@ func TestStdioSessionFullProtocolFlow(t *testing.T) {
 	proc, err := stdio.Start(stdio.Options{
 		Name: "codex-as-test", Executable: exe,
 		Args:     []string{"-test.run=^TestAppServerHelperSubprocess$"},
-		ExtraEnv: []string{"MOTE_CODEX_AS_HELPER=1"},
+		ExtraEnv: []string{"MOTEHALO_CODEX_AS_HELPER=1"},
 	})
 	if err != nil {
 		t.Fatalf("StartStdioSession: %v", err)
@@ -244,8 +244,8 @@ func (*stubSession) RunTurn(context.Context, TurnRequest) (TurnResult, error) {
 func (*stubSession) Close() error { return nil }
 
 func TestRealInstalledCodexAppServerSmoke(t *testing.T) {
-	if os.Getenv("MOTE_RUN_REAL_CODEX_SMOKE") != "1" {
-		t.Skip("set MOTE_RUN_REAL_CODEX_SMOKE=1 to run real codex.exe app-server handshake smoke test")
+	if os.Getenv("MOTEHALO_RUN_REAL_CODEX_SMOKE") != "1" {
+		t.Skip("set MOTEHALO_RUN_REAL_CODEX_SMOKE=1 to run real codex.exe app-server handshake smoke test")
 	}
 	tmpDir := t.TempDir()
 	env := &hostenv.Env{

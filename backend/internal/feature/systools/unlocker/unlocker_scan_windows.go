@@ -80,7 +80,7 @@ type processMemoryCounters struct {
 	PeakPagefileUsage          uintptr
 }
 
-// IsCurrentProcessElevated 检测当前 Mote 进程是否处于管理员提权态（只读检测，绝不触发 UAC）。
+// IsCurrentProcessElevated 检测当前 MoteHalo 进程是否处于管理员提权态（只读检测，绝不触发 UAC）。
 func IsCurrentProcessElevated() bool {
 	var token windows.Token
 	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_QUERY, &token); err != nil {

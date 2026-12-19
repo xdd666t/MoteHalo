@@ -9,8 +9,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/desktophost/taskbar/overlay"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
 const linuxTrayMenuMinRefreshInterval = 5 * time.Second

@@ -1,7 +1,7 @@
 package release
 
 import (
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/cliutil"
 	"fmt"
 	"os"
 	"path/filepath"

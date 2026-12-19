@@ -29,14 +29,14 @@ case "$(uname -s 2>/dev/null || echo "")" in
 esac
 
 TMP_DIR="$(mktemp -d)"
-CLI_BIN="$TMP_DIR/mote-cli$EXT"
+CLI_BIN="$TMP_DIR/motehalo-cli$EXT"
 cleanup() {
   rm -rf "$TMP_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT
 
-echo "==> [pre-push] 构建 mote-cli"
-go -C "$REPO_ROOT/backend" build -o "$CLI_BIN" ./cmd/mote-cli
+echo "==> [pre-push] 构建 motehalo-cli"
+go -C "$REPO_ROOT/backend" build -o "$CLI_BIN" ./cmd/motehalo-cli
 
 echo "==> [pre-push] 1/5 Go + Web architecture check"
 "$CLI_BIN" arch check

@@ -10,7 +10,7 @@ allowBuilds:
   esbuild: true
 
 # Windows RedirectionGuard (ERROR_UNTRUSTED_MOUNT_POINT / os error 448) 会拦截非管理员创建的 NTFS Junction；
-# 使用 hoisted + injectWorkspacePackages 彻底消除 node_modules 中的目录联接点，依赖边界由 mote-cli arch check 门禁保障。
+# 使用 hoisted + injectWorkspacePackages 彻底消除 node_modules 中的目录联接点，依赖边界由 motehalo-cli arch check 门禁保障。
 nodeLinker: hoisted
 injectWorkspacePackages: true
 dedupeInjectedDeps: false

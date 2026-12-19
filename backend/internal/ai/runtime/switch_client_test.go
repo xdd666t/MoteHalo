@@ -7,18 +7,18 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/process"
 )
 
 func TestSwitchChildProcess(t *testing.T) {
-	dir := os.Getenv("MOTE_TEST_CLIENT_DIR")
+	dir := os.Getenv("MOTEHALO_TEST_CLIENT_DIR")
 	if dir == "" {
 		t.Skip("subprocess only")
 	}
-	mode := os.Getenv("MOTE_TEST_CLIENT_MODE")
+	mode := os.Getenv("MOTEHALO_TEST_CLIENT_MODE")
 	write := func(file, value string) {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte(value), 0600); err != nil {
 			t.Fatal(err)
@@ -90,7 +90,7 @@ func TestIsolatedSwitchClient(t *testing.T) {
 					go func() {
 						subctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 						defer cancel()
-						_, _, err := process.RunCaptureWithEnv(subctx, exe, []string{"-test.run=^TestSwitchChildProcess$"}, []string{"MOTE_TEST_CLIENT_DIR=" + dir, "MOTE_TEST_CLIENT_MODE=" + mode}, nil, 4096)
+						_, _, err := process.RunCaptureWithEnv(subctx, exe, []string{"-test.run=^TestSwitchChildProcess$"}, []string{"MOTEHALO_TEST_CLIENT_DIR=" + dir, "MOTEHALO_TEST_CLIENT_MODE=" + mode}, nil, 4096)
 						child <- err
 					}()
 				}

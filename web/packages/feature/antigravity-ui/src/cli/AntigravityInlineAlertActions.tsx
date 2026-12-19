@@ -1,6 +1,6 @@
 import React from "react";
 import { Copy, ExternalLink } from "lucide-react";
-import type { PlatformRowAdapterContext } from "@mote/ai-sdk";
+import type { PlatformRowAdapterContext } from "@motehalo/ai-sdk";
 import { AntigravityCliActionButton } from "./AntigravityCliActionButton";
 import { isAntigravityCliSignInError, resolveAntigravityAlertAction, type AntigravityEnvelope } from "../antigravityHelpers";
 import { useOptionalAgyCliController } from "./useAgyCliInstaller";

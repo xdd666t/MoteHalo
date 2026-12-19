@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // TestConnection 校验连接可达性并自动建立远端目录（含坚果云根目录自适应）。
@@ -84,7 +84,7 @@ func (r *Runtime) listBackupsInternal(ctx context.Context, cfg persistedConfig, 
 	return ParseWebdavPropfindXML(string(resp.BodyBytes), targetDirURL), baseURL, remoteDir, nil
 }
 
-// ListBackups 列举远端目录中的全部 Mote 加密快照。
+// ListBackups 列举远端目录中的全部 MoteHalo 加密快照。
 func (r *Runtime) ListBackups(ctx context.Context) ([]RemoteBackupItem, error) {
 	if !r.beginOperation("listing") {
 		return nil, errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
@@ -140,7 +140,7 @@ func (r *Runtime) resolveUploadCredentials(ctx context.Context) (persistedConfig
 		return persistedConfig{}, "", "", err
 	}
 	if strings.TrimSpace(syncPass) == "" {
-		err = errors.New("请先设置「同步加密主密码」后再执行云端上传（Mote 严禁明文凭据上云）")
+		err = errors.New("请先设置「同步加密主密码」后再执行云端上传（MoteHalo 严禁明文凭据上云）")
 		r.recordSyncError(ctx, err)
 		return persistedConfig{}, "", "", err
 	}

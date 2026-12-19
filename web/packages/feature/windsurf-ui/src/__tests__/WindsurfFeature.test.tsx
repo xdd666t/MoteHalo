@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { windsurfAIPlugin, windsurfFeatureManifest } from "../index";
 import { WindsurfAccountCard } from "../WindsurfAccountCard";
 import { WindsurfDetailBody } from "../WindsurfDetailBody";
@@ -76,7 +76,7 @@ function makeWindsurfCtx(
   };
 }
 
-describe("@mote/feature-windsurf-ui", () => {
+describe("@motehalo/feature-windsurf-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(windsurfFeatureManifest.id).toBe("windsurf");
     expect(windsurfAIPlugin.id).toBe("windsurf");

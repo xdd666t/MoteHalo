@@ -20,7 +20,7 @@ func TestCanTerminateProcessProtectsExplorerAndSystemShells(t *testing.T) {
 		{902, "csrss.exe"},
 		{903, "lsass.exe"},
 		{904, "svchost.exe"},
-		{905, "mote-desktop.exe"},
+		{905, "motehalo-desktop.exe"},
 	}
 	for _, tc := range blocked {
 		allowed, reason := CanTerminateProcess(tc.pid, tc.name)

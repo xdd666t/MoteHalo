@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type calibratedCreditRate struct {

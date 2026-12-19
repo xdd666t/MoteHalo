@@ -6,9 +6,9 @@ import (
 	"runtime"
 	"testing"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
 )
 
 func TestRadarHelpersAndProcessGrouping(t *testing.T) {

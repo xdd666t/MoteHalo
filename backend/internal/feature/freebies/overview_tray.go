@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 const (

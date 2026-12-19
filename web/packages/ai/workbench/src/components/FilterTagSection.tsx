@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Ban, Check, Plus, Search, Tags, X } from "lucide-react";
-import { MoteAnchoredSurface } from "@mote/core-design-system";
+import { MoteHaloAnchoredSurface } from "@motehalo/core-design-system";
 
 export interface FilterTagSectionProps {
   readonly allTags: readonly string[];
@@ -61,8 +61,8 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
     <div className="flex flex-col gap-2" data-testid="filter-tag-section">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Tags size={12} style={{ color: "var(--mote-text-tertiary)" }} />
-          <span className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+          <Tags size={12} style={{ color: "var(--motehalo-text-tertiary)" }} />
+          <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
             自定义标签
           </span>
         </div>
@@ -76,8 +76,8 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               onClosePopover();
               onOpenTagManager();
             }}
-            className="mote-focus-ring inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-            style={{ color: "var(--mote-accent)" }}
+            className="motehalo-focus-ring inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
+            style={{ color: "var(--motehalo-accent)" }}
           >
             管理标签
           </button>
@@ -93,11 +93,11 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               data-testid={`filter-active-include-${tag}`}
               onClick={() => onToggleIncludeTag(tag)}
               title={`包含 #${tag}，点击移除`}
-              className="mote-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-opacity hover:opacity-85"
+              className="motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-opacity hover:opacity-85"
               style={{
-                backgroundColor: "var(--mote-accent-soft)",
-                color: "var(--mote-accent)",
-                border: "1px solid var(--mote-accent)",
+                backgroundColor: "var(--motehalo-accent-soft)",
+                color: "var(--motehalo-accent)",
+                border: "1px solid var(--motehalo-accent)",
               }}
             >
               <Check size={11} className="shrink-0" />
@@ -113,11 +113,11 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               data-testid={`filter-active-exclude-${tag}`}
               onClick={() => onToggleExcludeTag?.(tag)}
               title={`排除 #${tag}，点击移除`}
-              className="mote-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-opacity hover:opacity-85"
+              className="motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-opacity hover:opacity-85"
               style={{
-                backgroundColor: "var(--mote-danger-soft)",
-                color: "var(--mote-danger)",
-                border: "1px solid var(--mote-danger)",
+                backgroundColor: "var(--motehalo-danger-soft)",
+                color: "var(--motehalo-danger)",
+                border: "1px solid var(--motehalo-danger)",
               }}
             >
               <Ban size={11} className="shrink-0" />
@@ -135,20 +135,20 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             aria-label="添加包含或排除标签"
             title="添加包含或排除标签"
             onClick={() => setPickerOpen((prev) => !prev)}
-            className={`mote-focus-ring inline-flex h-7 items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:border-[var(--mote-accent)] hover:text-[var(--mote-accent)] ${
+            className={`motehalo-focus-ring inline-flex h-7 items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-accent)] hover:text-[var(--motehalo-accent)] ${
               hasAnyTagFilter ? "w-7" : "px-2.5"
             }`}
             style={{
-              backgroundColor: pickerOpen ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              color: pickerOpen ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-              border: pickerOpen ? "1px solid var(--mote-accent)" : "1px dashed var(--mote-border)",
+              backgroundColor: pickerOpen ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              color: pickerOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              border: pickerOpen ? "1px solid var(--motehalo-accent)" : "1px dashed var(--motehalo-border)",
             }}
           >
             <Plus size={13} className="shrink-0" />
             {!hasAnyTagFilter && <span>添加标签</span>}
           </button>
 
-          <MoteAnchoredSurface
+          <MoteHaloAnchoredSurface
             open={pickerOpen}
             anchor={addButtonRef.current}
             onClose={() => setPickerOpen(false)}
@@ -160,15 +160,15 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             testId="filter-tag-picker-popover"
             className="flex w-[320px] max-w-[90vw] flex-col overflow-hidden rounded-[14px]"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              border: "1px solid var(--mote-border)",
-              boxShadow: "var(--mote-shadow-float)",
+              backgroundColor: "var(--motehalo-surface)",
+              border: "1px solid var(--motehalo-border)",
+              boxShadow: "var(--motehalo-shadow-float)",
             }}
           >
             {/* 弹窗顶栏：包含 / 排除 Tab 切换 + 关闭 */}
             <div
               className="flex items-center justify-between gap-2 px-3 py-2"
-              style={{ borderBottom: "1px solid var(--mote-border)" }}
+              style={{ borderBottom: "1px solid var(--motehalo-border)" }}
             >
               {onToggleExcludeTag ? (
                 <div
@@ -177,8 +177,8 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                   data-testid="filter-tag-mode-switch"
                   className="inline-flex h-7 items-center gap-0.5 rounded-[8px] p-0.5"
                   style={{
-                    backgroundColor: "var(--mote-surface-subtle)",
-                    border: "1px solid var(--mote-border)",
+                    backgroundColor: "var(--motehalo-surface-subtle)",
+                    border: "1px solid var(--motehalo-border)",
                   }}
                 >
                   <button
@@ -187,14 +187,14 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     data-testid="filter-tag-mode-include"
                     aria-selected={effectiveMode === "include"}
                     onClick={() => setMode("include")}
-                    className="mote-focus-ring inline-flex h-[22px] items-center gap-1 rounded-[6px] px-2.5 text-[11px] font-semibold cursor-pointer transition-colors"
+                    className="motehalo-focus-ring inline-flex h-[22px] items-center gap-1 rounded-[6px] px-2.5 text-[11px] font-semibold cursor-pointer transition-colors"
                     style={
                       effectiveMode === "include"
                         ? {
-                            backgroundColor: "var(--mote-accent-soft)",
-                            color: "var(--mote-accent)",
+                            backgroundColor: "var(--motehalo-accent-soft)",
+                            color: "var(--motehalo-accent)",
                           }
-                        : { color: "var(--mote-text-tertiary)" }
+                        : { color: "var(--motehalo-text-tertiary)" }
                     }
                   >
                     <Plus size={11} />
@@ -206,14 +206,14 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     data-testid="filter-tag-mode-exclude"
                     aria-selected={effectiveMode === "exclude"}
                     onClick={() => setMode("exclude")}
-                    className="mote-focus-ring inline-flex h-[22px] items-center gap-1 rounded-[6px] px-2.5 text-[11px] font-semibold cursor-pointer transition-colors"
+                    className="motehalo-focus-ring inline-flex h-[22px] items-center gap-1 rounded-[6px] px-2.5 text-[11px] font-semibold cursor-pointer transition-colors"
                     style={
                       effectiveMode === "exclude"
                         ? {
-                            backgroundColor: "var(--mote-danger-soft)",
-                            color: "var(--mote-danger)",
+                            backgroundColor: "var(--motehalo-danger-soft)",
+                            color: "var(--motehalo-danger)",
                           }
-                        : { color: "var(--mote-text-tertiary)" }
+                        : { color: "var(--motehalo-text-tertiary)" }
                     }
                   >
                     <Ban size={11} />
@@ -221,7 +221,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                   </button>
                 </div>
               ) : (
-                <span className="text-[11.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                <span className="text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                   选择包含标签
                 </span>
               )}
@@ -231,8 +231,8 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                 data-testid="filter-tag-picker-close"
                 aria-label="关闭标签选择弹窗"
                 onClick={() => setPickerOpen(false)}
-                className="mote-focus-ring inline-flex h-6 w-6 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                className="motehalo-focus-ring inline-flex h-6 w-6 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 <X size={13} />
               </button>
@@ -241,7 +241,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             {/* 模式引导与标签列表 */}
             <div className="flex flex-col gap-2 px-3 pt-2.5 pb-3">
               {onToggleExcludeTag && (
-                <div className="text-[10.5px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+                <div className="text-[10.5px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {effectiveMode === "exclude"
                     ? "排除模式：点击标签隐藏带有该标签的账号"
                     : "包含模式：点击标签筛选带有任意所选标签的账号"}
@@ -252,18 +252,18 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                 <div
                   className="flex h-7 items-center gap-1.5 rounded-[8px] px-2"
                   style={{
-                    backgroundColor: "var(--mote-surface-subtle)",
-                    border: "1px solid var(--mote-border)",
+                    backgroundColor: "var(--motehalo-surface-subtle)",
+                    border: "1px solid var(--motehalo-border)",
                   }}
                 >
-                  <Search size={11} style={{ color: "var(--mote-text-tertiary)" }} />
+                  <Search size={11} style={{ color: "var(--motehalo-text-tertiary)" }} />
                   <input
                     type="text"
                     value={tagSearch}
                     onChange={(e) => setTagSearch(e.target.value)}
                     placeholder="筛选标签名称..."
-                    className="h-full min-w-0 flex-1 bg-transparent text-[11px] outline-none placeholder:text-[var(--mote-text-tertiary)]"
-                    style={{ color: "var(--mote-text-primary)" }}
+                    className="h-full min-w-0 flex-1 bg-transparent text-[11px] outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
+                    style={{ color: "var(--motehalo-text-primary)" }}
                   />
                   {tagSearch && (
                     <button
@@ -271,7 +271,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                       onClick={() => setTagSearch("")}
                       aria-label="清空标签搜索"
                       className="cursor-pointer opacity-70 hover:opacity-100"
-                      style={{ color: "var(--mote-text-tertiary)" }}
+                      style={{ color: "var(--motehalo-text-tertiary)" }}
                     >
                       <X size={11} />
                     </button>
@@ -310,26 +310,26 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                             onToggleIncludeTag(tag);
                           }
                         }}
-                        className={`mote-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors ${
+                        className={`motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors ${
                           count !== undefined ? "pl-2.5 pr-1.5" : "px-2.5"
                         }`}
                         style={
                           isExclude
                             ? {
-                                backgroundColor: "var(--mote-danger-soft)",
-                                color: "var(--mote-danger)",
-                                border: "1px solid var(--mote-danger)",
+                                backgroundColor: "var(--motehalo-danger-soft)",
+                                color: "var(--motehalo-danger)",
+                                border: "1px solid var(--motehalo-danger)",
                               }
                             : isInclude
                               ? {
-                                  backgroundColor: "var(--mote-accent-soft)",
-                                  color: "var(--mote-accent)",
-                                  border: "1px solid var(--mote-accent)",
+                                  backgroundColor: "var(--motehalo-accent-soft)",
+                                  color: "var(--motehalo-accent)",
+                                  border: "1px solid var(--motehalo-accent)",
                                 }
                               : {
-                                  backgroundColor: "var(--mote-surface-subtle)",
-                                  color: "var(--mote-text-secondary)",
-                                  border: "1px solid var(--mote-border)",
+                                  backgroundColor: "var(--motehalo-surface-subtle)",
+                                  color: "var(--motehalo-text-secondary)",
+                                  border: "1px solid var(--motehalo-border)",
                                 }
                         }
                       >
@@ -342,17 +342,17 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                             className="ml-0.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold leading-none tabular-nums"
                             style={{
                               backgroundColor: isExclude
-                                ? "var(--mote-danger)"
+                                ? "var(--motehalo-danger)"
                                 : isInclude
-                                  ? "var(--mote-accent)"
-                                  : "var(--mote-surface)",
+                                  ? "var(--motehalo-accent)"
+                                  : "var(--motehalo-surface)",
                               color:
                                 isExclude || isInclude
                                   ? "#fff"
                                   : count > 0
-                                    ? "var(--mote-text-secondary)"
-                                    : "var(--mote-text-tertiary)",
-                              border: isExclude || isInclude ? "1px solid transparent" : "1px solid var(--mote-border)",
+                                    ? "var(--motehalo-text-secondary)"
+                                    : "var(--motehalo-text-tertiary)",
+                              border: isExclude || isInclude ? "1px solid transparent" : "1px solid var(--motehalo-border)",
                             }}
                           >
                             {count}
@@ -362,16 +362,16 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     );
                   })
                 ) : (
-                  <span className="py-2 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="py-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     未找到匹配「{tagSearch}」的标签
                   </span>
                 )}
               </div>
             </div>
-          </MoteAnchoredSurface>
+          </MoteHaloAnchoredSurface>
         </div>
       ) : (
-        <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           暂无标签，点击右侧「管理标签」新建或直接通过降智检测打标
         </span>
       )}

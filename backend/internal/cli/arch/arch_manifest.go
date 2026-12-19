@@ -1,7 +1,7 @@
 package arch
 
 import (
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/cliutil"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -172,13 +172,13 @@ func checkPlatformManifestAlignment(repoRoot string) []string {
 		if !strings.Contains(goRootText, id+".New()") {
 			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未在 backend/internal/app/background/feature_contracts.go 中注册", id))
 		}
-		if !strings.Contains(webRegText, `"@mote/feature-`+id+`-ui"`) {
+		if !strings.Contains(webRegText, `"@motehalo/feature-`+id+`-ui"`) {
 			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未在 web/packages/desktop-app/src/featureRegistry.ts 中注册", id))
 		}
 		if !strings.Contains(tsconfigText, `"./packages/feature/`+id+`-ui"`) {
 			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未登记到 web/tsconfig.json references", id))
 		}
-		if !strings.Contains(desktopPkgText, `"@mote/feature-`+id+`-ui"`) {
+		if !strings.Contains(desktopPkgText, `"@motehalo/feature-`+id+`-ui"`) {
 			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未登记到 web/packages/desktop-app/package.json dependencies", id))
 		}
 	}

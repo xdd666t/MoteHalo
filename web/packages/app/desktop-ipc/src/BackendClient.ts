@@ -1,4 +1,4 @@
-import type { LocalFileRef } from "@mote/core-foundation";
+import type { LocalFileRef } from "@motehalo/core-foundation";
 import type {
   BackendEventTopicMap,
   KnownBackendEventTopic,
@@ -108,8 +108,8 @@ export class BackendClient {
 
   private buildAuthHeaders(extra?: HeadersInit): Headers {
     const headers = new Headers(extra);
-    if (this.sessionToken && !headers.has("X-Mote-Token")) {
-      headers.set("X-Mote-Token", this.sessionToken);
+    if (this.sessionToken && !headers.has("X-MoteHalo-Token")) {
+      headers.set("X-MoteHalo-Token", this.sessionToken);
     }
     return headers;
   }
@@ -209,7 +209,7 @@ export class BackendClient {
   ): Promise<T> {
     const mygo = resolveMyGoRuntime();
     if (mygo) {
-      return mygo.call<T>("Mote.Invoke", method, params ?? {});
+      return mygo.call<T>("MoteHalo.Invoke", method, params ?? {});
     }
 
     this.reqCounter += 1;
@@ -258,7 +258,7 @@ export class BackendClient {
     }
     const mygo = resolveMyGoRuntime();
     if (mygo?.on) {
-      this.mygoEventUnsub = mygo.on("mote:event", (raw) => {
+      this.mygoEventUnsub = mygo.on("motehalo:event", (raw) => {
         if (!raw || typeof raw !== "object") return;
         const ev = raw as { topic?: string; payload?: unknown };
         if (typeof ev.topic === "string") {

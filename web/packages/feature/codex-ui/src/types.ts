@@ -1,4 +1,4 @@
-import type { AutoSwitchGuardTunables, LiveQuotaWindowMeta } from "@mote/ai-sdk";
+import type { AutoSwitchGuardTunables, LiveQuotaWindowMeta } from "@motehalo/ai-sdk";
 
 export interface CodexPayload {
   readonly authMode?: "oauth" | "apikey";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { t3codeAIPlugin, t3codeFeatureManifest } from "../index";
 import { T3CodeAccountCard } from "../T3CodeAccountCard";
 import { T3CodeDetailBody } from "../T3CodeDetailBody";
@@ -75,7 +75,7 @@ function makeT3Ctx(
   };
 }
 
-describe("@mote/feature-t3code-ui", () => {
+describe("@motehalo/feature-t3code-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(t3codeFeatureManifest.id).toBe("t3code");
     expect(t3codeAIPlugin.id).toBe("t3code");

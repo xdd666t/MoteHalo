@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin } from "@mote/ai-sdk";
-import { formatLiveQuotaTooltip, maskIdentity } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { formatLiveQuotaTooltip, maskIdentity } from "@motehalo/ai-sdk";
 import { AntigravityAccountCard } from "./AntigravityAccountCard";
 import { AntigravityDetailBody } from "./AntigravityDetailBody";
 import { AntigravityIcon } from "./AntigravityIcon";
@@ -173,12 +173,12 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
       <div
         data-testid="antigravity-cli-only-notice"
         className="rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
-        <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           Antigravity 仅使用官方 agy CLI 查额
         </div>
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           已强制锁定通过官方 agy CLI 持久化隔离档案运行 agy usage --json 拉取配额，绝不直连 Cloud Code 内部接口，后台/全量路径零 ACP 模型探测
         </div>
       </div>

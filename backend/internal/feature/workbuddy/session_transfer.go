@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/process"
 )
 
 func (p *Plugin) authFilePath() string {

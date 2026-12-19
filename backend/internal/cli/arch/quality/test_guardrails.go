@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/cli/arch/report"
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/cliutil"
 )
 
 var (

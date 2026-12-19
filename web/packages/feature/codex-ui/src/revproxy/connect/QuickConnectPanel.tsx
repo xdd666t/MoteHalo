@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Check, Copy, KeyRound, Sparkles, Terminal } from "lucide-react";
-import { useTraceString } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
+import { useTraceString } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
 import { CODEXTraceKeys } from "../../generated/traceKeys";
 import type { CodexRevProxySnapshot } from "../types";
 import { TOOL_RECIPES, resolveRecipeTool } from "./recipes";
@@ -25,7 +25,7 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
   const enabledClients = snapshot.config.clients.filter((c) => c.enabled);
   const activeClient = enabledClients.find((c) => c.id === clientId) ?? enabledClients[0];
   const recipe = resolveRecipeTool(toolId);
-  const maskedKey = activeClient?.id === "default" ? snapshot.config.apiKeyMasked : `sk-mote-client-•••• (${activeClient?.name ?? "客户端"})`;
+  const maskedKey = activeClient?.id === "default" ? snapshot.config.apiKeyMasked : `sk-motehalo-client-•••• (${activeClient?.name ?? "客户端"})`;
   const preview = recipe.buildSnippet(snapshot.baseUrl, maskedKey);
 
   const handleCopyWithRealKey = async () => {
@@ -35,10 +35,10 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      showMoteToast(`已复制 ${recipe.name} 完整接入配置（已填入真实密钥）`);
+      showMoteHaloToast(`已复制 ${recipe.name} 完整接入配置（已填入真实密钥）`);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      showMoteToast("复制失败，请检查剪贴板权限");
+      showMoteHaloToast("复制失败，请检查剪贴板权限");
     }
   };
 
@@ -48,7 +48,7 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
         <div className="flex items-center gap-2">
           <Sparkles size={14} className="text-accent-ink" />
           <h3>主流工具一键接入配方</h3>
-          <MoteBadge tone="neutral">只读生成 · 零磁盘修改</MoteBadge>
+          <MoteHaloBadge tone="neutral">只读生成 · 零磁盘修改</MoteHaloBadge>
         </div>
         <div className="flex items-center gap-2">
           <select
@@ -63,9 +63,9 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
               </option>
             ))}
           </select>
-          <MoteButton size="sm" variant="secondary" icon={<Copy size={11} />} onClick={() => void onCopyEndpoint()}>
+          <MoteHaloButton size="sm" variant="secondary" icon={<Copy size={11} />} onClick={() => void onCopyEndpoint()}>
             复制端点
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       </div>
 
@@ -78,18 +78,18 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
               type="button"
               aria-pressed={active}
               onClick={() => setToolId(item.id)}
-              className="mote-focus-ring inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 text-xs font-medium transition-colors"
+              className="motehalo-focus-ring inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 text-xs font-medium transition-colors"
               style={
                 active
                   ? {
-                      backgroundColor: "var(--mote-accent-soft)",
-                      color: "var(--mote-accent)",
-                      border: "1px solid color-mix(in srgb, var(--mote-accent) 42%, transparent)",
+                      backgroundColor: "var(--motehalo-accent-soft)",
+                      color: "var(--motehalo-accent)",
+                      border: "1px solid color-mix(in srgb, var(--motehalo-accent) 42%, transparent)",
                     }
                   : {
-                      backgroundColor: "var(--mote-surface-subtle)",
-                      color: "var(--mote-text-secondary)",
-                      border: "1px solid var(--mote-border)",
+                      backgroundColor: "var(--motehalo-surface-subtle)",
+                      color: "var(--motehalo-text-secondary)",
+                      border: "1px solid var(--motehalo-border)",
                     }
               }
             >
@@ -101,28 +101,28 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
 
       <div
         className="flex flex-col gap-2 rounded-[10px] p-3"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="inline-flex items-center gap-1.5 text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Terminal size={12} className="shrink-0 text-accent-ink" />
             {recipe.hint}
           </span>
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             icon={copied ? <Check size={12} /> : <KeyRound size={12} />}
             onClick={() => void handleCopyWithRealKey()}
           >
             {copied ? "已复制真实配置" : "带真实密钥一键复制"}
-          </MoteButton>
+          </MoteHaloButton>
         </div>
         <pre
           className="overflow-x-auto rounded-[8px] p-3 font-mono text-[11px] leading-relaxed select-text"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
-            color: "var(--mote-text-primary)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "1px solid var(--motehalo-border)",
+            color: "var(--motehalo-text-primary)",
           }}
         >
           {preview}

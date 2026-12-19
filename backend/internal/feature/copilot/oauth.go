@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type pendingOAuth struct {
@@ -93,7 +93,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		LoginID:         loginID,
 		AuthURL:         verifyURL,
 		UserCode:        strings.TrimSpace(dc.UserCode),
-		CallbackHint:    "请打开 GitHub 验证页输入上方设备码完成授权，Mote 将自动轮询并同步 Copilot 配额；也可直接粘贴 GitHub Token。",
+		CallbackHint:    "请打开 GitHub 验证页输入上方设备码完成授权，MoteHalo 将自动轮询并同步 Copilot 配额；也可直接粘贴 GitHub Token。",
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,

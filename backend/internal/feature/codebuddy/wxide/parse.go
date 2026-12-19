@@ -11,13 +11,13 @@ import (
 	"strconv"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const (
 	APIEndpoint       = "https://copilot.tencent.com"
-	EnvQRAppID        = "MOTE_WXIDE_QR_APP_ID"
+	EnvQRAppID        = "MOTEHALO_WXIDE_QR_APP_ID"
 	QRAppIDCacheKey   = "wxide_qr_appid_v1"
 	DevtoolsRedirect  = "https://mp.weixin.qq.com/debug/cgi-bin/webdebugger/qrcode"
 	ServiceWechat     = "https://servicewechat.com"

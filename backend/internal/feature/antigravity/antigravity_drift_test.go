@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/antigravity/agcli"
-	"mote/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/antigravity/agcli"
+	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
 func TestReconcileDetectsKeyringAndJetskiCredentialSplit(t *testing.T) {

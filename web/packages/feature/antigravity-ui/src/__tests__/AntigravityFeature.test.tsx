@@ -15,7 +15,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("@mote/feature-antigravity-ui", () => {
+describe("@motehalo/feature-antigravity-ui", () => {
   it("exports autonomous manifest and AI platform plugin without auto-switch section or strictCliMode toggle", () => {
     expect(antigravityFeatureManifest.id).toBe("antigravity");
     expect(antigravityAIPlugin.id).toBe("antigravity");

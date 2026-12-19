@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertCircle, Ban, Check, CheckCircle2, Clock, Eye, EyeOff, Loader2, RefreshCw, Square, X } from "lucide-react";
-import { maskIdentity, type ProgressEvent, type ProgressTrack } from "@mote/ai-sdk";
+import { maskIdentity, type ProgressEvent, type ProgressTrack } from "@motehalo/ai-sdk";
 
 const KindLabel: Record<string, string> = {
   import_refresh: "导入后后台配额同步",
@@ -21,12 +21,12 @@ function computePercent(completed: number, total: number): number {
 
 function trackBarColor(track: ProgressTrack): string {
   if (track.status === "completed") {
-    return track.failed > 0 ? "var(--mote-warning)" : "var(--mote-success)";
+    return track.failed > 0 ? "var(--motehalo-warning)" : "var(--motehalo-success)";
   }
   if (track.status === "running") {
-    return "var(--mote-accent)";
+    return "var(--motehalo-accent)";
   }
-  return "var(--mote-text-tertiary)";
+  return "var(--motehalo-text-tertiary)";
 }
 
 const ProgressTrackRow: React.FC<{
@@ -46,12 +46,12 @@ const ProgressTrackRow: React.FC<{
   const fillColor = trackBarColor(track);
 
   const iconColor = isRunning
-    ? "var(--mote-accent)"
+    ? "var(--motehalo-accent)"
     : isDone
       ? track.failed > 0
-        ? "var(--mote-warning)"
-        : "var(--mote-success)"
-      : "var(--mote-text-tertiary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-success)"
+      : "var(--motehalo-text-tertiary)";
 
   const TrackIcon = isVisible ? Eye : EyeOff;
   const rawActiveLabel = track.currentLabel ?? track.currentKey ?? "";
@@ -63,13 +63,13 @@ const ProgressTrackRow: React.FC<{
       data-status={track.status}
       className="flex flex-col gap-1.5 rounded-[10px] px-2.5 py-2 transition-all duration-200"
       style={{
-        backgroundColor: isRunning || isActive ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
+        backgroundColor: isRunning || isActive ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
         border:
           isRunning || isActive
-            ? "1px solid var(--mote-accent-ring)"
+            ? "1px solid var(--motehalo-accent-ring)"
             : isSkipped
-              ? "1px dashed var(--mote-border)"
-              : "1px solid var(--mote-border)",
+              ? "1px dashed var(--motehalo-border)"
+              : "1px solid var(--motehalo-border)",
         opacity: isSkipped ? 0.78 : 1,
       }}
     >
@@ -78,7 +78,7 @@ const ProgressTrackRow: React.FC<{
           <TrackIcon size={12} strokeWidth={1.9} className="shrink-0" style={{ color: iconColor }} />
           <span
             className="truncate text-[11.5px] font-medium"
-            style={{ color: isSkipped || isPending ? "var(--mote-text-secondary)" : "var(--mote-text-primary)" }}
+            style={{ color: isSkipped || isPending ? "var(--motehalo-text-secondary)" : "var(--motehalo-text-primary)" }}
           >
             {track.label || (isVisible ? "当前筛选可见" : "已筛选隐藏")}
           </span>
@@ -87,11 +87,11 @@ const ProgressTrackRow: React.FC<{
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] font-medium"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-accent)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-accent)",
               }}
             >
-              <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--mote-accent)" }} />
+              <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--motehalo-accent)" }} />
               按序刷新
             </span>
           )}
@@ -99,8 +99,8 @@ const ProgressTrackRow: React.FC<{
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px]"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               <Clock size={9} strokeWidth={2} />
@@ -111,8 +111,8 @@ const ProgressTrackRow: React.FC<{
             <span
               className="inline-flex shrink-0 items-center rounded-full px-1.5 py-[1px] text-[10px]"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               已终止
@@ -122,8 +122,8 @@ const ProgressTrackRow: React.FC<{
             <span
               className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[10px] font-medium"
               style={{
-                backgroundColor: track.failed > 0 ? "var(--mote-warning-soft)" : "var(--mote-success-soft)",
-                color: track.failed > 0 ? "var(--mote-warning)" : "var(--mote-success)",
+                backgroundColor: track.failed > 0 ? "var(--motehalo-warning-soft)" : "var(--motehalo-success-soft)",
+                color: track.failed > 0 ? "var(--motehalo-warning)" : "var(--motehalo-success)",
               }}
             >
               <Check size={9} strokeWidth={2.4} />
@@ -134,8 +134,8 @@ const ProgressTrackRow: React.FC<{
             <span
               className="inline-flex shrink-0 items-center rounded-full px-1.5 py-[1px] text-[10px]"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               {isVisible ? "无匹配项" : "无隐藏项"}
@@ -146,12 +146,12 @@ const ProgressTrackRow: React.FC<{
         <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
           <span
             className="font-medium"
-            style={{ color: isSkipped || isPending ? "var(--mote-text-tertiary)" : "var(--mote-text-primary)" }}
+            style={{ color: isSkipped || isPending ? "var(--motehalo-text-tertiary)" : "var(--motehalo-text-primary)" }}
           >
             {completed}/{track.total}
           </span>
           {!isSkipped && (
-            <span className="w-[30px] text-right" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="w-[30px] text-right" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {pct}%
             </span>
           )}
@@ -167,7 +167,7 @@ const ProgressTrackRow: React.FC<{
         className="w-full overflow-hidden rounded-full"
         style={{
           height: isRunning ? 5 : 4,
-          backgroundColor: isRunning ? "var(--mote-surface)" : "var(--mote-border)",
+          backgroundColor: isRunning ? "var(--motehalo-surface)" : "var(--motehalo-border)",
         }}
       >
         <div
@@ -175,7 +175,7 @@ const ProgressTrackRow: React.FC<{
           style={{
             width: isRunning && pct === 0 ? "8%" : `${pct}%`,
             backgroundColor: fillColor,
-            boxShadow: isRunning ? "0 0 8px var(--mote-accent-ring)" : undefined,
+            boxShadow: isRunning ? "0 0 8px var(--motehalo-accent-ring)" : undefined,
           }}
         />
       </div>
@@ -183,9 +183,9 @@ const ProgressTrackRow: React.FC<{
       {isRunning && activeLabel && (
         <div
           className="flex items-center gap-1.5 text-[10.5px] leading-tight"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
-          <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--mote-accent)" }} />
+          <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
           <span className="truncate">{activeLabel}</span>
         </div>
       )}
@@ -209,19 +209,19 @@ export const ProgressBanner: React.FC<{
   const pct = done && progress.status === "completed" ? 100 : computePercent(completed, progress.total);
   const hasDualTracks = Boolean(progress.tracks && progress.tracks.length > 0);
   const overallColor = cancelled
-    ? "var(--mote-text-tertiary)"
+    ? "var(--motehalo-text-tertiary)"
     : done
       ? progress.failed > 0 || progress.status === "failed"
-        ? "var(--mote-warning)"
-        : "var(--mote-success)"
-      : "var(--mote-accent)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-success)"
+      : "var(--motehalo-accent)";
   const badgeBg = cancelled
-    ? "var(--mote-surface-subtle)"
+    ? "var(--motehalo-surface-subtle)"
     : done
       ? progress.failed > 0 || progress.status === "failed"
-        ? "var(--mote-warning-soft)"
-        : "var(--mote-success-soft)"
-      : "var(--mote-accent-soft)";
+        ? "var(--motehalo-warning-soft)"
+        : "var(--motehalo-success-soft)"
+      : "var(--motehalo-accent-soft)";
   const rawCurrent = progress.currentLabel ?? progress.label ?? progress.message ?? "";
   const maskedCurrent = rawCurrent ? maskIdentity(rawCurrent, privacyMode) : "";
 
@@ -230,15 +230,15 @@ export const ProgressBanner: React.FC<{
       data-testid="aihub-progress-banner"
       role="status"
       aria-live="polite"
-      className="mote-animate-panel pointer-events-auto flex w-[332px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[14px] backdrop-blur-md"
+      className="motehalo-animate-panel pointer-events-auto flex w-[332px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[14px] backdrop-blur-md"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border-strong)",
-        boxShadow: "var(--mote-shadow-float)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border-strong)",
+        boxShadow: "var(--motehalo-shadow-float)",
       }}
     >
       {/* 顶部极细全局进度光带 */}
-      <div className="h-[2px] w-full" style={{ backgroundColor: "var(--mote-border)" }}>
+      <div className="h-[2px] w-full" style={{ backgroundColor: "var(--motehalo-border)" }}>
         <div
           className="h-full transition-[width,background-color] duration-300 ease-out"
           style={{ width: `${pct}%`, backgroundColor: overallColor }}
@@ -280,14 +280,14 @@ export const ProgressBanner: React.FC<{
             </div>
           )}
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em]" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em]" style={{ color: "var(--motehalo-text-primary)" }}>
               {KindLabel[progress.kind] ?? "后台任务"}
             </span>
             <span
               className="shrink-0 rounded-full px-1.5 py-[1px] font-mono text-[10.5px] font-medium tabular-nums"
               style={{
-                backgroundColor: "var(--mote-surface-subtle)",
-                color: "var(--mote-text-secondary)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-text-secondary)",
               }}
             >
               {completed}/{progress.total}
@@ -296,23 +296,23 @@ export const ProgressBanner: React.FC<{
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
-          {cancelled && <span style={{ color: "var(--mote-text-tertiary)" }}>已终止</span>}
+          {cancelled && <span style={{ color: "var(--motehalo-text-tertiary)" }}>已终止</span>}
           {(progress.succeeded > 0 || (done && !cancelled && !progress.already)) && (
-            <span style={{ color: "var(--mote-success)" }}>
+            <span style={{ color: "var(--motehalo-success)" }}>
               {progress.succeeded}
               {progress.kind === "batch_checkin" ? "新签" : "成功"}
             </span>
           )}
           {(progress.already ?? 0) > 0 && (
-            <span style={{ color: "var(--mote-accent)" }}>{progress.already}已签</span>
+            <span style={{ color: "var(--motehalo-accent)" }}>{progress.already}已签</span>
           )}
-          {progress.failed > 0 && <span style={{ color: "var(--mote-danger)" }}>{progress.failed}失败</span>}
+          {progress.failed > 0 && <span style={{ color: "var(--motehalo-danger)" }}>{progress.failed}失败</span>}
           <button
             type="button"
             aria-label="关闭进度提示"
             onClick={onDismiss}
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <X size={12} strokeWidth={2} />
           </button>
@@ -337,8 +337,8 @@ export const ProgressBanner: React.FC<{
       ) : (
         <div className="flex flex-col gap-1.5 px-3 pb-3">
           {maskedCurrent && !done && (
-            <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
-              <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--mote-accent)" }} />
+            <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+              <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
               <span className="truncate">{maskedCurrent}</span>
             </div>
           )}
@@ -349,14 +349,14 @@ export const ProgressBanner: React.FC<{
             aria-valuemax={100}
             aria-valuenow={pct}
             className="h-[5px] w-full overflow-hidden rounded-full"
-            style={{ backgroundColor: "var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-border)" }}
           >
             <div
               className="h-full rounded-full transition-[width,background-color] duration-300 ease-out"
               style={{
                 width: `${pct}%`,
                 backgroundColor: overallColor,
-                boxShadow: !done && pct > 0 ? "0 0 8px var(--mote-accent-ring)" : undefined,
+                boxShadow: !done && pct > 0 ? "0 0 8px var(--motehalo-accent-ring)" : undefined,
               }}
             />
           </div>

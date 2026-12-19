@@ -6,8 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage/analytics"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage/analytics"
 )
 
 const DefaultMonthSpanMs int64 = 30 * 24 * 60 * 60 * 1000

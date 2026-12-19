@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { ShellTestTags, SideNavItemStatus, type MoteSideNavItem } from "../ShellContracts";
+import { ShellTestTags, SideNavItemStatus, type MoteHaloSideNavItem } from "../ShellContracts";
 import { SideNav } from "../sidebar/SideNav";
 
 afterEach(() => {
   cleanup();
 });
 
-const MAIN_ITEMS: readonly MoteSideNavItem[] = [
+const MAIN_ITEMS: readonly MoteHaloSideNavItem[] = [
   {
     routeId: "ai-overview",
     label: "AI 总览",
@@ -18,7 +18,7 @@ const MAIN_ITEMS: readonly MoteSideNavItem[] = [
   },
 ];
 
-const SYSTOOLS_ITEM: MoteSideNavItem = {
+const SYSTOOLS_ITEM: MoteHaloSideNavItem = {
   routeId: "systools",
   label: "系统工具",
   fullLabel: "系统工具",
@@ -27,7 +27,7 @@ const SYSTOOLS_ITEM: MoteSideNavItem = {
   showDragHandle: true,
 };
 
-const FREEBIES_ITEM: MoteSideNavItem = {
+const FREEBIES_ITEM: MoteHaloSideNavItem = {
   routeId: "freebies",
   label: "羊毛雷达",
   fullLabel: "羊毛雷达",

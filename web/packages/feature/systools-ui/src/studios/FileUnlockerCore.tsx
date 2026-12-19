@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Shield, ShieldAlert } from "lucide-react";
-import { useAppEnvironment, useTraceBool } from "@mote/app-desktop-ipc";
-import { MoteButton, MoteConfirmDialog, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment, useTraceBool } from "@motehalo/app-desktop-ipc";
+import { MoteHaloButton, MoteHaloConfirmDialog, showMoteHaloToast } from "@motehalo/core-design-system";
 import { extractBaseName } from "../formatters";
 import { SysToolsTraceKeys } from "../generated/traceKeys";
 import type { LockingProcessInfo, UnlockerActionResult, UnlockerScanResult } from "../types";
@@ -60,7 +60,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
           setScannedInput(clean);
         }
       } catch (err) {
-        if (seq === scanSeqRef.current) showMoteToast(err instanceof Error ? err.message : "扫描文件占用失败");
+        if (seq === scanSeqRef.current) showMoteHaloToast(err instanceof Error ? err.message : "扫描文件占用失败");
       } finally {
         if (seq === scanSeqRef.current) setScanning(false);
       }
@@ -106,11 +106,11 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
         ? env.backend.call("systools.unlockerElevatedAction", payload)
         : env.backend.call("systools.unlockerAction", payload));
       setLastActionResult(res);
-      showMoteToast(res.message || (res.success ? "操作完成" : "操作未完全成功"));
+      showMoteHaloToast(res.message || (res.success ? "操作完成" : "操作未完全成功"));
       if (res.newPath) applyTargetAndScan(res.newPath);
       else if (draftPath.trim()) await runScan(draftPath);
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "执行操作失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "执行操作失败");
     } finally {
       setBusyAction(null);
     }
@@ -165,7 +165,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
             title: "选择文件或文件夹（文件点「打开」，文件夹点「选定文件夹」）",
           })
             .then((res) => { if (res.path) applyTargetAndScan(res.path); })
-            .catch((err) => showMoteToast(err instanceof Error ? err.message : "选择文件或文件夹失败"))
+            .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "选择文件或文件夹失败"))
         }
         onUnlock={() => void runAction("unlock", { targetPath: actionTargetPath, action: "unlock", terminateIfLocked: false })}
         onDeleteTrash={() => void runAction("delete-trash", { targetPath: actionTargetPath, action: "delete", deleteMode: "trash", terminateIfLocked: false })}
@@ -186,12 +186,12 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
         >
           <div className="flex min-w-0 items-center gap-2">
             <ShieldAlert size={15} className="shrink-0 text-amber-500" />
-            <span style={{ color: "var(--mote-text-primary)" }}>
+            <span style={{ color: "var(--motehalo-text-primary)" }}>
               部分锁定进程权限高于当前账户；普通权限占用已最大限度处理。若本机具备管理员权限，可按需单次提权处理：
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               className="h-7"
@@ -200,9 +200,9 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
               onClick={() => void runAction("elevated-unlock", { targetPath: draftPath.trim(), action: "unlock", terminateIfLocked: false }, true)}
             >
               按需提权解锁
-            </MoteButton>
+            </MoteHaloButton>
             {canDelete && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="danger"
                 className="h-7"
@@ -210,7 +210,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
                 onClick={() => void runAction("elevated-delete", { targetPath: draftPath.trim(), action: "delete", deleteMode: "trash", terminateIfLocked: false }, true)}
               >
                 提权移入回收站
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </div>
         </div>
@@ -235,7 +235,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
         onRevealExe={(exePath) => void env.backend.call("systools.revealInExplorer", { targetPath: exePath }).catch(() => {})}
       />
 
-      <MoteConfirmDialog
+      <MoteHaloConfirmDialog
         open={confirmPermanent}
         danger
         title="确认彻底粉碎删除？"
@@ -248,7 +248,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
         }}
       />
 
-      <MoteConfirmDialog
+      <MoteHaloConfirmDialog
         open={confirmKillProc !== null}
         danger
         title="确认强制结束占用进程？"

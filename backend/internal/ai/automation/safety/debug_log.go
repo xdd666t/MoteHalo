@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
 )
 
 const (

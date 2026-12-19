@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 var (

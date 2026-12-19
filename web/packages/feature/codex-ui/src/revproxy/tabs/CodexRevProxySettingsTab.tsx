@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Copy, Download, KeyRound, Loader2, RefreshCw, RotateCcw, Server, Terminal, Trash2 } from "lucide-react";
 import {
-  MoteBadge,
-  MoteButton,
-  MoteDialogFrame,
-  MoteInput,
-  MoteProgressBar,
-  MoteSwitch,
-  showMoteToast,
-} from "@mote/core-design-system";
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloDialogFrame,
+  MoteHaloInput,
+  MoteHaloProgressBar,
+  MoteHaloSwitch,
+  showMoteHaloToast,
+} from "@motehalo/core-design-system";
 import { CodexOAuthBindingRow } from "../../components/CodexOAuthBindingPicker";
 import type { RevProxyConfigPatch } from "../useCodexRevProxy";
 import type { CodexRevProxyEngineInfo, CodexRevProxySnapshot } from "../types";
@@ -37,7 +37,7 @@ const UninstallEngineConfirmModal: React.FC<{
 }> = ({ open, runningOrActive, engine, busy, onCancel, onConfirm }) => {
   const isCustom = engine.source === "custom";
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={busy ? () => {} : onCancel}
       tier="confirm"
@@ -50,8 +50,8 @@ const UninstallEngineConfirmModal: React.FC<{
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
           style={{
-            backgroundColor: "color-mix(in srgb, var(--mote-danger) 14%, transparent)",
-            color: "var(--mote-danger)",
+            backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 14%, transparent)",
+            color: "var(--motehalo-danger)",
           }}
         >
           <Trash2 size={17} />
@@ -59,10 +59,10 @@ const UninstallEngineConfirmModal: React.FC<{
       }
       footer={
         <div className="flex items-center justify-end gap-2">
-          <MoteButton size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
+          <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
             取消
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             size="sm"
             variant="danger"
             data-testid="codex-revproxy-uninstall-confirm"
@@ -71,18 +71,18 @@ const UninstallEngineConfirmModal: React.FC<{
             onClick={onConfirm}
           >
             {busy ? "卸载中..." : "确认卸载"}
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       }
     >
-      <div className="flex flex-col gap-2.5 text-xs leading-relaxed" style={{ color: "var(--mote-text-secondary)" }}>
+      <div className="flex flex-col gap-2.5 text-xs leading-relaxed" style={{ color: "var(--motehalo-text-secondary)" }}>
         {runningOrActive && (
           <div
             className="rounded-[10px] px-3 py-2"
             style={{
-              backgroundColor: "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))",
-              border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
-              color: "var(--mote-danger)",
+              backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
+              border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
+              color: "var(--motehalo-danger)",
             }}
           >
             当前反代正在运行或接管本机 Codex，卸载前将自动停止反代并恢复官方直连配置。
@@ -93,11 +93,11 @@ const UninstallEngineConfirmModal: React.FC<{
             ? "卸载将清空当前自定义的本地可执行文件路径（不会删除你硬盘上的外部文件），并同步清理托管引擎目录（如有）。"
             : "卸载将删除本机托管的 CLIProxyAPI 引擎目录与版本元数据，之后可随时再次一键下载。"}
         </p>
-        <p className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <p className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           你的监听端口、白名单号池与历史请求日志均会保留。
         </p>
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };
 
@@ -129,7 +129,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   const handleSavePort = () => {
     const parsed = Number.parseInt(portText, 10);
     if (!Number.isFinite(parsed) || parsed < 1024 || parsed > 65535) {
-      showMoteToast("端口必须在 1024 - 65535 之间");
+      showMoteHaloToast("端口必须在 1024 - 65535 之间");
       return;
     }
     void onUpdateConfig({ port: parsed });
@@ -138,7 +138,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   const handleCopyEnvSnippet = () => {
     const snippet = `OPENAI_BASE_URL=${snapshot.baseUrl}`;
     void navigator.clipboard?.writeText(snippet).catch(() => {});
-    showMoteToast("已复制环境变量片段（API Key 请点右侧复制按钮）");
+    showMoteHaloToast("已复制环境变量片段（API Key 请点右侧复制按钮）");
   };
 
   const handleConfirmUninstall = async () => {
@@ -152,38 +152,38 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
     <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2" data-testid="codex-revproxy-tab-settings">
       <div
         className="flex flex-col gap-3 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center justify-between">
           <span
             className="inline-flex items-center gap-1.5 text-xs font-semibold"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
           >
             <Server size={13} className="text-accent-ink" />
             本机回环网关配置
           </span>
-          <MoteBadge tone="success">仅 127.0.0.1</MoteBadge>
+          <MoteHaloBadge tone="success">仅 127.0.0.1</MoteHaloBadge>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             监听端口（修改后若运行中将自动平滑重启）
           </span>
           <div className="flex items-center gap-2">
-            <MoteInput type="number" value={portText} onChange={(e) => setPortText(e.target.value)} className="font-mono" />
-            <MoteButton
+            <MoteHaloInput type="number" value={portText} onChange={(e) => setPortText(e.target.value)} className="font-mono" />
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               disabled={busyAction !== null || portText === String(config.port)}
               onClick={handleSavePort}
             >
               保存端口
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             双轨 OAuth 登录身份（保持 Codex 客户端官方登录态，避免 401）
           </span>
           <CodexOAuthBindingRow
@@ -208,44 +208,44 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             snapshot.boundOAuth.status !== "healthy" &&
             snapshot.boundOAuth.suggestedAccountId &&
             onQuickRebindOAuth && (
-              <div className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}>
+              <div className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}>
                 <span className="truncate">{snapshot.boundOAuth.statusDetail || "当前绑定 OAuth 存在风险"}</span>
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="secondary"
                   disabled={busyAction !== null}
                   onClick={() => void onQuickRebindOAuth(snapshot.boundOAuth!.suggestedAccountId!)}
                 >
                   一键切绑健康号
-                </MoteButton>
+                </MoteHaloButton>
               </div>
             )}
         </div>
 
         <div
           className="flex flex-col gap-2 rounded-[10px] p-2.5"
-          style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="inline-flex items-center gap-1 font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="inline-flex items-center gap-1 font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               <KeyRound size={12} />
               本地 API Key
             </span>
-            <code className="font-mono text-[11px]" style={{ color: "var(--mote-text-primary)" }}>
+            <code className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
               {config.apiKeyMasked}
             </code>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <MoteButton size="sm" variant="secondary" icon={<Copy size={11} />} onClick={() => void onCopyEndpoint()}>
+            <MoteHaloButton size="sm" variant="secondary" icon={<Copy size={11} />} onClick={() => void onCopyEndpoint()}>
               复制端点
-            </MoteButton>
-            <MoteButton size="sm" variant="secondary" icon={<KeyRound size={11} />} onClick={() => void onCopyApiKey()}>
+            </MoteHaloButton>
+            <MoteHaloButton size="sm" variant="secondary" icon={<KeyRound size={11} />} onClick={() => void onCopyApiKey()}>
               复制 Key
-            </MoteButton>
-            <MoteButton size="sm" variant="secondary" icon={<Terminal size={11} />} onClick={handleCopyEnvSnippet}>
+            </MoteHaloButton>
+            <MoteHaloButton size="sm" variant="secondary" icon={<Terminal size={11} />} onClick={handleCopyEnvSnippet}>
               复制 ENV
-            </MoteButton>
-            <MoteButton
+            </MoteHaloButton>
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               icon={<RotateCcw size={11} />}
@@ -253,21 +253,21 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               onClick={() => void onUpdateConfig({ regenerateApiKey: true })}
             >
               轮换 Key
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
 
         <div className="flex flex-col gap-2 pt-1">
           <div className="flex items-center justify-between gap-2 text-xs">
             <div>
-              <div className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
+              <div className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                 切换反代时自动重启 Codex 客户端
               </div>
-              <div className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 让 Codex 立即加载新的本机反代地址与密钥
               </div>
             </div>
-            <MoteSwitch
+            <MoteHaloSwitch
               checked={config.autoRestartCodex}
               ariaLabel="切换反代时自动重启 Codex 客户端"
               onChange={(v) => void onUpdateConfig({ autoRestartCodex: v })}
@@ -275,14 +275,14 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           </div>
           <div className="flex items-center justify-between gap-2 text-xs">
             <div>
-              <div className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
+              <div className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                 同步写入 WSL Codex 配置目录
               </div>
-              <div className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 复用 Codex 设置中已配置的 WSL 目录路径
               </div>
             </div>
-            <MoteSwitch
+            <MoteHaloSwitch
               checked={config.syncWsl}
               ariaLabel="同步写入 WSL Codex 配置目录"
               onChange={(v) => void onUpdateConfig({ syncWsl: v })}
@@ -293,28 +293,28 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
 
       <div
         className="flex flex-col gap-3 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center justify-between">
           <span
             className="inline-flex items-center gap-1.5 text-xs font-semibold"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
           >
-            <Download size={13} style={{ color: "var(--mote-accent)" }} />
+            <Download size={13} style={{ color: "var(--motehalo-accent)" }} />
             CLIProxyAPI 开源引擎（MIT）
           </span>
-          <MoteBadge tone={engine.installed ? "success" : "warning"}>
+          <MoteHaloBadge tone={engine.installed ? "success" : "warning"}>
             {engine.installed ? engine.version || "已就绪" : "未安装"}
-          </MoteBadge>
+          </MoteHaloBadge>
         </div>
 
-        <div className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
-          <div>来源：router-for-me/CLIProxyAPI（按需托管独立子进程，Mote 主包零增重）</div>
+        <div className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+          <div>来源：router-for-me/CLIProxyAPI（按需托管独立子进程，MoteHalo 主包零增重）</div>
           {engine.latestVersion && <div>最新上游版本：{engine.latestVersion}</div>}
           {engine.binaryPath && (
             <div
               className="truncate font-mono text-[10.5px]"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
               title={engine.binaryPath}
             >
               路径：{engine.binaryPath}
@@ -325,13 +325,13 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
         {engine.downloading && (
           <div
             className="flex flex-col gap-1.5 rounded-[10px] p-2.5"
-            style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             <div className="flex items-center justify-between text-[11px]">
-              <span style={{ color: "var(--mote-text-primary)" }}>{engine.downloadStage || "正在下载..."}</span>
+              <span style={{ color: "var(--motehalo-text-primary)" }}>{engine.downloadStage || "正在下载..."}</span>
               <span className="font-mono font-semibold">{engine.downloadPercent}%</span>
             </div>
-            <MoteProgressBar percent={engine.downloadPercent} tone="accent" height={4} />
+            <MoteHaloProgressBar percent={engine.downloadPercent} tone="accent" height={4} />
           </div>
         )}
 
@@ -339,9 +339,9 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           <div
             className="rounded-[9px] px-2.5 py-2 text-[11px]"
             style={{
-              backgroundColor: "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))",
-              color: "var(--mote-danger)",
-              border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
+              backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
+              color: "var(--motehalo-danger)",
+              border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
             }}
           >
             {engine.downloadError}
@@ -349,7 +349,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             icon={
@@ -363,8 +363,8 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             onClick={() => void onDownloadEngine()}
           >
             {engine.installed ? (engine.updateAvailable ? "升级到最新版" : "重新下载引擎") : "一键下载引擎"}
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={busyAction === "checkEngine" ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
@@ -372,9 +372,9 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             onClick={() => void onCheckEngine()}
           >
             检查更新
-          </MoteButton>
+          </MoteHaloButton>
           {engine.installed && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="danger"
               data-testid="codex-revproxy-uninstall-engine"
@@ -383,42 +383,42 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               onClick={() => setConfirmUninstallOpen(true)}
             >
               卸载引擎
-            </MoteButton>
+            </MoteHaloButton>
           )}
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             自定义本地二进制路径（可选离线兜底，留空使用托管版）
           </span>
           <div className="flex items-center gap-2">
-            <MoteInput
+            <MoteHaloInput
               value={binaryDraft}
               placeholder="例如 D:\Tools\cli-proxy-api.exe"
               onChange={(e) => setBinaryDraft(e.target.value)}
               className="font-mono text-[11px]"
             />
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               disabled={busyAction !== null || binaryDraft.trim() === (config.customBinaryPath ?? "")}
               onClick={() => void onUpdateConfig({ customBinaryPath: binaryDraft.trim() })}
             >
               应用
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-1">
-          <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             进程输出尾日志（脱敏）
           </span>
           <div
             className="max-h-[120px] overflow-y-auto rounded-[9px] p-2 font-mono text-[10px] leading-relaxed"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              border: "1px solid var(--mote-border)",
-              color: "var(--mote-text-tertiary)",
+              backgroundColor: "var(--motehalo-surface)",
+              border: "1px solid var(--motehalo-border)",
+              color: "var(--motehalo-text-tertiary)",
             }}
           >
             {processLogs.length > 0 ? processLogs.slice(-15).join("\n") : "引擎尚未启动或暂无控制台输出"}

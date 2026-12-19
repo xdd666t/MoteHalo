@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, KeyRound } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatLiveQuotaTooltip,
   maskIdentity,
@@ -9,9 +9,9 @@ import {
   resolveAccountAuthAlert,
   type EffectiveWindowQuota,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip } from "@motehalo/ai-usage";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import {
   codexPlanLabel,
   getCodexSubscriptionInfo,
@@ -37,28 +37,28 @@ const CodexWindowTile: React.FC<{
   const liveTip = formatLiveQuotaTooltip(win.live, currency, fxRate);
   const pctColor =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
+        ? "var(--motehalo-warning)"
         : win.predictedRestored
-          ? "var(--mote-success)"
-          : "var(--mote-text-primary)";
+          ? "var(--motehalo-success)"
+          : "var(--motehalo-text-primary)";
 
   return (
     <div
       title={liveTip}
       className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
         border: danger
-          ? "1px solid var(--mote-danger)"
-          : "1px solid color-mix(in srgb, var(--mote-border) 55%, transparent)",
+          ? "1px solid var(--motehalo-danger)"
+          : "1px solid color-mix(in srgb, var(--motehalo-border) 55%, transparent)",
       }}
     >
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[11px] font-medium"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           {label}
         </span>
@@ -69,11 +69,11 @@ const CodexWindowTile: React.FC<{
           {clamped}%
         </span>
       </div>
-      <MoteProgressBar percent={clamped} tone={tone} height={4} />
+      <MoteHaloProgressBar percent={clamped} tone={tone} height={4} />
       <div
         className="flex items-center gap-1 truncate font-mono text-[10px] leading-[14px] tabular-nums"
         style={{
-          color: win.expiredReset ? "var(--mote-success)" : "var(--mote-text-tertiary)",
+          color: win.expiredReset ? "var(--motehalo-success)" : "var(--motehalo-text-tertiary)",
         }}
       >
         <Clock size={10} className="shrink-0 opacity-75" />
@@ -155,12 +155,12 @@ export const CodexAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -182,28 +182,28 @@ export const CodexAccountCard: React.FC<{
       {isApiKey ? (
         <div
           className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2.5 text-xs"
-          style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
           <div className="flex items-center justify-between gap-2">
             <span
               className="inline-flex items-center gap-1.5"
-              style={{ color: "var(--mote-text-secondary)" }}
+              style={{ color: "var(--motehalo-text-secondary)" }}
             >
               <KeyRound size={12} />
               密钥指纹
             </span>
-            <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
               {p.apiKeyMasked || "sk-••••"}
             </span>
           </div>
           {p.apiBaseUrl && (
             <div className="flex items-center justify-between gap-2">
-              <span className="shrink-0" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 接口地址
               </span>
               <span
                 className="truncate font-mono text-[11px]"
-                style={{ color: "var(--mote-text-secondary)" }}
+                style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 {p.apiBaseUrl}
               </span>
@@ -211,12 +211,12 @@ export const CodexAccountCard: React.FC<{
           )}
           {p.apiModel && (
             <div className="flex items-center justify-between gap-2">
-              <span className="shrink-0" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 默认模型
               </span>
               <span
                 className="truncate font-mono text-[11px]"
-                style={{ color: "var(--mote-text-secondary)" }}
+                style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 {p.apiModel}
               </span>
@@ -259,8 +259,8 @@ export const CodexAccountCard: React.FC<{
               <span
                 className="rounded px-1.5 py-0.5"
                 style={{
-                  backgroundColor: "var(--mote-surface-subtle)",
-                  color: "var(--mote-text-secondary)",
+                  backgroundColor: "var(--motehalo-surface-subtle)",
+                  color: "var(--motehalo-text-secondary)",
                 }}
               >
                 Code Review {q.codeReviewPercentage}%
@@ -272,8 +272,8 @@ export const CodexAccountCard: React.FC<{
         <div
           className="rounded-[10px] px-3 py-2.5 text-xs"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-tertiary)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-tertiary)",
           }}
         >
           尚未拉取真实配额窗口，点击右侧刷新获取 5h / 7d 剩余比例。

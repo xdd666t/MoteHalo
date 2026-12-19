@@ -6,17 +6,17 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"mote/backend/internal/cli/usercmd"
+	"motehalo/backend/internal/cli/usercmd"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	airuntime "mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/app/desktopipc"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	airuntime "motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 type fakeAutoPlugin struct {
@@ -102,7 +102,7 @@ func (p *fakeAutoPlugin) ProjectAccount(acc spi.StoredAccount, _ int64) spi.Acco
 func setupAutomationTestDaemon(t *testing.T) (string, string, *fakeAutoPlugin) {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := persistence.OpenStore(filepath.Join(dir, "mote.db"))
+	db, err := persistence.OpenStore(filepath.Join(dir, "motehalo.db"))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -256,7 +256,7 @@ func TestMCPStdioServerBothFramingsAndAllTools(t *testing.T) {
 	if len(lines) != 8 {
 		t.Fatalf("expected 8 JSON-RPC responses (notification omitted), got %d:\n%s", len(lines), allOut)
 	}
-	if !strings.Contains(lines[0], `"mote-mcp"`) || !strings.Contains(lines[2], `"switch_account"`) {
+	if !strings.Contains(lines[0], `"motehalo-mcp"`) || !strings.Contains(lines[2], `"switch_account"`) {
 		t.Fatalf("unexpected initialize/tools/list responses:\n%s\n%s", lines[0], lines[2])
 	}
 	if plug.switchedTo != "acc-demo-2" {

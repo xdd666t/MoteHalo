@@ -3,8 +3,8 @@ package hostenv
 import (
 	"sync"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/platform"
 )
 
 type OSCredentialStore struct{}

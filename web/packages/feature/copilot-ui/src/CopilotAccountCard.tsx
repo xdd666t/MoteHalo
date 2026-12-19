@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -8,8 +8,8 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import type { CopilotPayload, CopilotQuota, CopilotQuotaMetric } from "./types";
 
 const MetricRow: React.FC<{ readonly metric: CopilotQuotaMetric }> = ({ metric }) => {
@@ -24,12 +24,12 @@ const MetricRow: React.FC<{ readonly metric: CopilotQuotaMetric }> = ({ metric }
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2 text-[11px]">
-        <span style={{ color: "var(--mote-text-tertiary)" }}>{metric.label}</span>
-        <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+        <span style={{ color: "var(--motehalo-text-tertiary)" }}>{metric.label}</span>
+        <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
           {labelText}
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={4} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={4} />
     </div>
   );
 };
@@ -90,12 +90,12 @@ export const CopilotAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -103,25 +103,25 @@ export const CopilotAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         {metrics.length > 0 ? (
           metrics.map((m) => <MetricRow key={m.key} metric={m} />)
         ) : (
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span style={{ color: "var(--mote-text-tertiary)" }}>Copilot 配额</span>
-            <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>Copilot 配额</span>
+            <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
               {q?.isUnlimited ? "无限制" : q?.hasUsage ? `${pct}%` : "待刷新"}
             </span>
           </div>
         )}
         {metrics.length === 0 && (q?.hasUsage || q?.isUnlimited) && (
-          <MoteProgressBar percent={pct} tone={tone} height={5} />
+          <MoteHaloProgressBar percent={pct} tone={tone} height={5} />
         )}
         {q?.resetAtMs && q.resetAtMs > nowMs ? (
           <div
             className="flex items-center justify-end gap-1 font-mono text-[10px] tabular-nums"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
             {formatRemainingDuration(q.resetAtMs, nowMs)}后重置

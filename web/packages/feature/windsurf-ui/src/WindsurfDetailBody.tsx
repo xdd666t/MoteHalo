@@ -1,6 +1,6 @@
 import React from "react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
-import { formatShortDateTime, maskIdentity, planBadgeTone, quotaTone, type PlatformDetailRenderContext } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { formatShortDateTime, maskIdentity, planBadgeTone, quotaTone, type PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import type { WindsurfPayload, WindsurfQuota } from "./types";
 
 export const WindsurfDetailBody: React.FC<{
@@ -15,10 +15,10 @@ export const WindsurfDetailBody: React.FC<{
     <div className="flex flex-col gap-3">
       <div
         className="grid grid-cols-2 gap-2 rounded-[10px] p-3 text-xs"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             账号标识
           </div>
           <div className="mt-0.5 truncate font-semibold">
@@ -26,15 +26,15 @@ export const WindsurfDetailBody: React.FC<{
           </div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             订阅计划
           </div>
           <div className="mt-0.5">
-            <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+            <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
           </div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             认证体系
           </div>
           <div className="mt-0.5 font-mono text-[11px]">
@@ -42,7 +42,7 @@ export const WindsurfDetailBody: React.FC<{
           </div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             周期重置
           </div>
           <div className="mt-0.5 font-mono text-[11px]">
@@ -54,7 +54,7 @@ export const WindsurfDetailBody: React.FC<{
       {q?.promptCredits?.present && (
         <div
           className="flex flex-col gap-1.5 rounded-[10px] p-3"
-          style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium">Prompt Credits</span>
@@ -62,14 +62,14 @@ export const WindsurfDetailBody: React.FC<{
               {Math.round(q.promptCredits.remaining)} / {Math.round(q.promptCredits.total)} ({q.promptCredits.percentage}%)
             </span>
           </div>
-          <MoteProgressBar percent={q.promptCredits.percentage} tone={quotaTone(q.promptCredits.percentage)} height={5} />
+          <MoteHaloProgressBar percent={q.promptCredits.percentage} tone={quotaTone(q.promptCredits.percentage)} height={5} />
         </div>
       )}
 
       {q?.addOnCredits?.present && (
         <div
           className="flex flex-col gap-1.5 rounded-[10px] p-3"
-          style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium">Add-on / Flex Credits</span>
@@ -77,7 +77,7 @@ export const WindsurfDetailBody: React.FC<{
               {Math.round(q.addOnCredits.remaining)} / {Math.round(q.addOnCredits.total)} ({q.addOnCredits.percentage}%)
             </span>
           </div>
-          <MoteProgressBar percent={q.addOnCredits.percentage} tone="accent" height={5} />
+          <MoteHaloProgressBar percent={q.addOnCredits.percentage} tone="accent" height={5} />
         </div>
       )}
     </div>

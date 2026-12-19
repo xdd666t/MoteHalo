@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 
-export function createMoteQueryClient(): QueryClient {
+export function createMoteHaloQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
@@ -17,10 +17,10 @@ export function createMoteQueryClient(): QueryClient {
   });
 }
 
-export const MoteQueryKeys = {
-  rpcRoot: ["mote", "rpc"] as const,
+export const MoteHaloQueryKeys = {
+  rpcRoot: ["motehalo", "rpc"] as const,
   rpc: (method: string, params?: unknown) =>
     params === undefined
-      ? (["mote", "rpc", method] as const)
-      : (["mote", "rpc", method, params] as const),
+      ? (["motehalo", "rpc", method] as const)
+      : (["motehalo", "rpc", method, params] as const),
 } as const;

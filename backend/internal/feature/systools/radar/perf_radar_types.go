@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // ProcessPIDDetail 描述聚合应用组内的单个子进程明细。
@@ -89,7 +89,7 @@ var protectedSystemProcessNames = map[string]bool{
 	"audiodg.exe":        true,
 }
 
-// IsProtectedSystemProcess 判断进程是否属于系统核心关键进程或 Mote 自身，禁止在快捷浮窗误杀或强行整理。
+// IsProtectedSystemProcess 判断进程是否属于系统核心关键进程或 MoteHalo 自身，禁止在快捷浮窗误杀或强行整理。
 func IsProtectedSystemProcess(pid int, name string) bool {
 	if pid <= 4 || pid == os.Getpid() {
 		return true
@@ -98,7 +98,7 @@ func IsProtectedSystemProcess(pid int, name string) bool {
 	if low == "" || protectedSystemProcessNames[low] {
 		return true
 	}
-	if strings.HasPrefix(low, "mote") && strings.HasSuffix(low, ".exe") {
+	if strings.HasPrefix(low, "motehalo") && strings.HasSuffix(low, ".exe") {
 		return true
 	}
 	return false

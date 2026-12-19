@@ -1,5 +1,5 @@
 {
-  "name": "@mote/ai-workbench",
+  "name": "@motehalo/ai-workbench",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,12 +15,12 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@mote/ai-sdk": "workspace:*",
-    "@mote/ai-usage": "workspace:*",
-    "@mote/app-desktop-ipc": "workspace:*",
-    "@mote/core-design-system": "workspace:*",
-    "@mote/core-navigation": "workspace:*",
-    "@mote/core-persistence": "workspace:*",
+    "@motehalo/ai-sdk": "workspace:*",
+    "@motehalo/ai-usage": "workspace:*",
+    "@motehalo/app-desktop-ipc": "workspace:*",
+    "@motehalo/core-design-system": "workspace:*",
+    "@motehalo/core-navigation": "workspace:*",
+    "@motehalo/core-persistence": "workspace:*",
     "lucide-react": "^0.511.0"
   },
   "peerDependencies": {

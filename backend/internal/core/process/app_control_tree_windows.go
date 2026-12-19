@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
-	"mote/backend/internal/core/process/wininspect"
+	"motehalo/backend/internal/core/process/wininspect"
 )
 
-func isMoteManagedIsolatedInstanceCmdline(cmdline string) bool {
+func isMoteHaloManagedIsolatedInstanceCmdline(cmdline string) bool {
 	if cmdline == "" {
 		return false
 	}
@@ -69,7 +69,7 @@ func matchesWindowsPathFilters(pid uint32, pathFilters []string) bool {
 }
 
 // collectStopTreeTargetsWindows 精准收集待停启的主实例进程树：
-// 1. 自动排除所有由 Mote 多开托管的 `\ai_instances\` 隔离实例及其完整后代子树，绝不误杀多开窗口；
+// 1. 自动排除所有由 MoteHalo 多开托管的 `\ai_instances\` 隔离实例及其完整后代子树，绝不误杀多开窗口；
 // 2. 对匹配的非隔离主进程执行完整 PPID BFS 递归展开，将 `language_server.exe`、`codex-computer-use-swift.exe` 等伴生子进程全部纳入清零集。
 func collectStopTreeTargetsWindows(entries []winProcEntry, want map[string]struct{}, pathFilters []string) (roots []uint32, all []uint32) {
 	if len(entries) == 0 {
@@ -90,7 +90,7 @@ func collectStopTreeTargetsWindows(entries []winProcEntry, want map[string]struc
 	var exclSeeds, matchSeeds []uint32
 	for pid := range rawMatched {
 		matchSeeds = append(matchSeeds, pid)
-		if isMoteManagedIsolatedInstanceCmdline(queryWindowsProcessCmdline(pid)) {
+		if isMoteHaloManagedIsolatedInstanceCmdline(queryWindowsProcessCmdline(pid)) {
 			exclSeeds = append(exclSeeds, pid)
 		}
 	}
@@ -345,7 +345,7 @@ func launchStoreAppPlatform(ctx context.Context, aumid string) error {
 
 func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []string, removeEnv []string) error {
 	psExe := wininspect.ResolveWindowsPowerShell()
-	if strings.HasPrefix(command, "$env:MOTE_INSTANCE=") {
+	if strings.HasPrefix(command, "$env:MOTEHALO_INSTANCE=") {
 		cmd := exec.Command(psExe, "-NoProfile", "-Command", command)
 		cmd.Dir = workDir
 		cmd.Env = filterAndAppendEnv(os.Environ(), removeEnv, extraEnv)

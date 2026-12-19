@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
 )
 
 type OSClientLauncher struct{}

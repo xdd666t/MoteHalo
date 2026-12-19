@@ -1,12 +1,12 @@
 import React from "react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatShortDateTime,
   maskIdentity,
   planBadgeTone,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { formatCodeBuddyPartitionLabel, type CodeBuddyPayload, type CodeBuddyQuota } from "./types";
 
 export const CodeBuddyDetailBody: React.FC<{
@@ -21,27 +21,27 @@ export const CodeBuddyDetailBody: React.FC<{
   return (
     <div className="flex flex-col gap-3 text-xs">
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             账号 / 邮箱
           </div>
           <div className="mt-0.5 truncate font-semibold">
             {maskIdentity(p.email || p.nickname || account.identity, privacyMode)}
           </div>
         </div>
-        <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             分区 / 套餐
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
-            <MoteBadge tone="neutral">{formatCodeBuddyPartitionLabel(part)}</MoteBadge>
-            <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+            <MoteHaloBadge tone="neutral">{formatCodeBuddyPartitionLabel(part)}</MoteHaloBadge>
+            <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
           </div>
         </div>
       </div>
 
       {q?.hasUsage || q?.isUnlimited ? (
-        <div className="flex flex-col gap-1.5 rounded-[10px] p-3" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
+        <div className="flex flex-col gap-1.5 rounded-[10px] p-3" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold">{q.isEnterprise ? "企业用量周期" : "资源包总积分"}</span>
             <span className="font-mono tabular-nums">
@@ -50,39 +50,39 @@ export const CodeBuddyDetailBody: React.FC<{
                 : `剩余 ${Math.round(q.remainingCredits)} / ${Math.round(q.totalCredits)} (${q.remainingPercent}%)`}
             </span>
           </div>
-          <MoteProgressBar
+          <MoteHaloProgressBar
             percent={q.isUnlimited ? 100 : q.remainingPercent}
             tone={q.isUnlimited ? "success" : quotaTone(q.remainingPercent)}
             height={6}
           />
           {q.groups && q.groups.length > 0 ? (
-            <div className="mt-1 flex flex-col gap-1.5 border-t pt-2" style={{ borderColor: "var(--mote-border)" }}>
-              <div className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+            <div className="mt-1 flex flex-col gap-1.5 border-t pt-2" style={{ borderColor: "var(--motehalo-border)" }}>
+              <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
                 积分分组明细
               </div>
               {q.groups.map((grp, idx) => (
                 <div key={`${grp.key}-${idx}`} className="flex flex-col gap-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+                    <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
                       {grp.label || grp.key}
                     </span>
-                    <span className="font-mono tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {Math.round(grp.remaining)} / {Math.round(grp.total)} ({grp.percentage}%)
                     </span>
                   </div>
-                  <MoteProgressBar percent={grp.percentage} tone={quotaTone(grp.percentage)} height={4} />
+                  <MoteHaloProgressBar percent={grp.percentage} tone={quotaTone(grp.percentage)} height={4} />
                 </div>
               ))}
             </div>
           ) : null}
           {q.packages && q.packages.length > 0 ? (
-            <div className="mt-1 flex flex-col gap-1 border-t pt-2" style={{ borderColor: "var(--mote-border)" }}>
+            <div className="mt-1 flex flex-col gap-1 border-t pt-2" style={{ borderColor: "var(--motehalo-border)" }}>
               {q.packages.map((pkg, idx) => (
                 <div key={`${pkg.code}-${idx}`} className="flex items-center justify-between text-[11px]">
-                  <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+                  <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
                     {pkg.name || pkg.code}
                   </span>
-                  <span className="font-mono tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {Math.round(pkg.remaining)} / {Math.round(pkg.total)}
                   </span>
                 </div>
@@ -95,13 +95,13 @@ export const CodeBuddyDetailBody: React.FC<{
       {q && q.dosageNormal === false && (q.dosageMessage || p.dosageNotifyZh) ? (
         <div
           className="rounded-[9px] px-3 py-2 text-[11px]"
-          style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}
+          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
         >
           额度状态提醒：{q.dosageMessage || p.dosageNotifyZh}
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="grid grid-cols-2 gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <div>UID：{p.uid || "--"}</div>
         <div>企业：{p.enterpriseName || p.enterpriseId || "个人版"}</div>
         <div>周期重置：{q?.resetAtMs ? formatShortDateTime(q.resetAtMs) : "--"}</div>

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/automation/tasks"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/automation/tasks"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type resetHost struct {

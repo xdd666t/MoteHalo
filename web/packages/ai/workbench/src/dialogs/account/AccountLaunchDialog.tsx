@@ -9,8 +9,8 @@ import {
   Terminal,
   Wrench,
 } from "lucide-react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteDialogFrame, MoteInput } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput } from "@motehalo/core-design-system";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -19,7 +19,7 @@ import {
   type ClientStatus,
   type GlobalAISettings,
   type SwitchOptions,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export interface LaunchDialogTarget {
   readonly platform: string;
@@ -92,8 +92,8 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
 
   const plugin = platform ? getAIPlatformPlugin(platform) : undefined;
   const label = plugin?.displayName ?? platform;
-  const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-  const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+  const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
+  const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
   const isMSIX = client?.installKind === "msix";
   const partitionTarget = target?.partitionKey
     ? client?.targets?.find((t) => t.id === target.partitionKey)
@@ -160,7 +160,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
       : `原子写入 ${label} 本机凭据后优雅关闭并重新拉起桌面端。`);
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open ?? Boolean(target)}
       onClose={onClose}
       title={`切号与启动选项 · ${label}`}
@@ -169,10 +169,10 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
       fixedHeight="430px"
       footer={
         <>
-          <MoteButton variant="secondary" onClick={onClose}>
+          <MoteHaloButton variant="secondary" onClick={onClose}>
             取消
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             variant="primary"
             disabled={busy || savingPath}
             data-testid="launch-dialog-confirm"
@@ -180,14 +180,14 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             onClick={() => void handleConfirm()}
           >
             {mode === "cli" ? "切号并在终端启动" : "执行切号并重启"}
-          </MoteButton>
+          </MoteHaloButton>
         </>
       }
     >
       <div className="flex flex-col gap-3">
         <div
           className="flex items-center justify-between gap-2 rounded-[11px] px-3 py-2 text-xs"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -197,19 +197,19 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
               <PlatformBrandIcon platformId={platform} size={13} />
             </span>
             <div className="min-w-0">
-              <div className="truncate font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <div className="truncate font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {isMSIX
                   ? `Windows Store MSIX${client?.installedVersion ? ` v${client.installedVersion}` : ""}`
                   : client?.clientExePath || "未自动探测到可执行文件"}
               </div>
-              <div className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {client?.storeAppId || client?.credentialPath || "本机凭据路径"}
               </div>
             </div>
           </div>
-          <MoteBadge tone={client?.running ? "success" : exeReady ? "accent" : "warning"}>
+          <MoteHaloBadge tone={client?.running ? "success" : exeReady ? "accent" : "warning"}>
             {client?.running ? "运行中" : exeReady ? "已就绪" : "待指定路径"}
-          </MoteBadge>
+          </MoteHaloBadge>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -258,18 +258,18 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
         {cliTarget && mode === "cli" && (
           <div
             className="flex flex-col gap-2 rounded-[11px] p-3"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
-            <div className="text-[11px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               终端启动工作目录（可选）
             </div>
             <div className="flex items-center gap-1.5">
-              <MoteInput
+              <MoteHaloInput
                 value={workDir}
                 onChange={(e) => setWorkDir(e.target.value)}
                 placeholder="留空则使用默认用户目录"
               />
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 icon={<FolderOpen size={12} />}
@@ -280,15 +280,15 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
                 }
               >
                 目录
-              </MoteButton>
-              <MoteButton
+              </MoteHaloButton>
+              <MoteHaloButton
                 size="sm"
                 variant="ghost"
                 icon={<Copy size={12} />}
                 onClick={() => onCopyText(cliCommandPreview, "CLI 启动命令")}
               >
                 复制命令
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           </div>
         )}
@@ -298,9 +298,9 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             data-testid="launch-dialog-missing-path"
             className="flex items-center justify-between gap-3 rounded-[11px] px-3 py-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-warning-soft)",
-              border: "1px solid var(--mote-warning)",
-              color: "var(--mote-warning)",
+              backgroundColor: "var(--motehalo-warning-soft)",
+              border: "1px solid var(--motehalo-warning)",
+              color: "var(--motehalo-warning)",
             }}
           >
             <div className="flex min-w-0 items-center gap-2">
@@ -309,7 +309,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
                 未检测到 {mode === "ide" ? `${label} IDE` : label} 可执行文件，可就地指定后立即切号并启动。
               </span>
             </div>
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               disabled={savingPath}
@@ -317,11 +317,11 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
               onClick={() => void handlePickAndSavePath()}
             >
               选择程序
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };
 
@@ -336,29 +336,29 @@ const ModeOptionCard: React.FC<{
   <button
     type="button"
     onClick={onClick}
-    className="mote-focus-ring flex items-start gap-2.5 rounded-[11px] p-3 text-left cursor-pointer transition-colors"
+    className="motehalo-focus-ring flex items-start gap-2.5 rounded-[11px] p-3 text-left cursor-pointer transition-colors"
     style={{
-      backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-      border: selected ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+      backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+      border: selected ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
     }}
   >
     <span
       className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        color: selected ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+        backgroundColor: "var(--motehalo-surface)",
+        color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
       }}
     >
       {icon}
     </span>
     <div className="min-w-0 flex-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {title}
         </span>
-        {badge && <MoteBadge tone={selected ? "accent" : "neutral"}>{badge}</MoteBadge>}
+        {badge && <MoteHaloBadge tone={selected ? "accent" : "neutral"}>{badge}</MoteHaloBadge>}
       </div>
-      <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {description}
       </div>
     </div>

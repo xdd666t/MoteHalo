@@ -13,8 +13,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestCodeBuddySessionTransferEndToEnd(t *testing.T) {
@@ -63,7 +63,7 @@ func TestCodeBuddySessionTransferEndToEnd(t *testing.T) {
 
 func TestCodeBuddyTerminalFollowProfileAndPointer(t *testing.T) {
 	dir := t.TempDir()
-	if err := PublishTerminalPointer(dir, PartitionCN, "acc_123", `C:\Mote\mote.exe`); err != nil {
+	if err := PublishTerminalPointer(dir, PartitionCN, "acc_123", `C:\MoteHalo\motehalo.exe`); err != nil {
 		t.Fatalf("PublishTerminalPointer failed: %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, terminalPointerFileName))
@@ -89,8 +89,8 @@ func TestCodeBuddyTerminalFollowProfileAndPointer(t *testing.T) {
 		t.Fatalf("UTF-16 roundtrip failed: enc=%v err=%v", enc, err)
 	}
 	block := buildTerminalProfileBlock(filepath.Join(dir, terminalPointerFileName), "windows")
-	if strings.Contains(block, "MOTE_CODEBUDDY_") {
-		t.Fatalf("profile block should not export inert MOTE_CODEBUDDY_* env vars: %s", block)
+	if strings.Contains(block, "MOTEHALO_CODEBUDDY_") {
+		t.Fatalf("profile block should not export inert MOTEHALO_CODEBUDDY_* env vars: %s", block)
 	}
 	updated, ok := applyManagedProfileBlock(text, block)
 	if !ok || strings.Count(updated, profileBlockStart) != 1 {
@@ -110,7 +110,7 @@ func TestCodeBuddyTerminalFollowProfileAndPointer(t *testing.T) {
 	}
 
 	// ClearTerminalPointerIfMatching preserves non-matching pointer and clears matching pointer
-	_ = PublishTerminalPointer(dir, PartitionCN, "acc_keep", `C:\Mote\mote.exe`)
+	_ = PublishTerminalPointer(dir, PartitionCN, "acc_keep", `C:\MoteHalo\motehalo.exe`)
 	if err := ClearTerminalPointerIfMatching(dir, PartitionCN, "acc_other"); err != nil {
 		t.Fatalf("ClearTerminalPointerIfMatching mismatch failed: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestCodeBuddyV59EdgeCasesAndRefreshSyncsFollowedCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := PublishTerminalPointer(plug.svc.Host.Paths().DataDir, PartitionCN, acc.ID, "mote.exe"); err != nil {
+	if err := PublishTerminalPointer(plug.svc.Host.Paths().DataDir, PartitionCN, acc.ID, "motehalo.exe"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := plug.RefreshAccount(ctx, acc, true); err != nil {

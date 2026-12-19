@@ -2,23 +2,23 @@ import React, { useCallback, useRef, useState } from "react";
 
 /**
  * 独立用量统计窗口的局部低饱和视觉变量。
- * 派生自全局 --mote-* 语义变量，在浅色与深色主题下自动协调，不污染全局设计令牌。
+ * 派生自全局 --motehalo-* 语义变量，在浅色与深色主题下自动协调，不污染全局设计令牌。
  */
 export const UsageThemeStyle = {
-  "--usage-canvas": "color-mix(in srgb, var(--mote-surface) 88%, var(--mote-app-bg))",
-  "--usage-card-bg": "var(--mote-surface)",
-  "--usage-card-border": "color-mix(in srgb, var(--mote-border) 84%, transparent)",
-  "--usage-primary": "color-mix(in srgb, var(--mote-accent) 72%, #64748b)",
-  "--usage-primary-soft": "color-mix(in srgb, var(--usage-primary) 11%, var(--mote-surface))",
+  "--usage-canvas": "color-mix(in srgb, var(--motehalo-surface) 88%, var(--motehalo-app-bg))",
+  "--usage-card-bg": "var(--motehalo-surface)",
+  "--usage-card-border": "color-mix(in srgb, var(--motehalo-border) 84%, transparent)",
+  "--usage-primary": "color-mix(in srgb, var(--motehalo-accent) 72%, #64748b)",
+  "--usage-primary-soft": "color-mix(in srgb, var(--usage-primary) 11%, var(--motehalo-surface))",
   "--usage-metric-bg":
-    "linear-gradient(155deg, color-mix(in srgb, var(--usage-primary) 4.8%, var(--mote-surface)), var(--mote-surface) 70%)",
-  "--usage-success-fill": "color-mix(in srgb, var(--mote-success) 72%, #64748b)",
-  "--usage-success-text": "color-mix(in srgb, var(--mote-success) 78%, var(--mote-text-primary))",
-  "--usage-danger-fill": "color-mix(in srgb, #e55353 84%, var(--mote-danger))",
-  "--usage-danger-text": "color-mix(in srgb, var(--mote-danger) 78%, var(--mote-text-primary))",
-  "--usage-cell-empty": "color-mix(in srgb, var(--mote-surface-subtle) 86%, var(--mote-border))",
-  "--usage-pill-track": "color-mix(in srgb, var(--mote-surface-subtle) 70%, transparent)",
-  "--usage-pill-active": "var(--mote-surface)",
+    "linear-gradient(155deg, color-mix(in srgb, var(--usage-primary) 4.8%, var(--motehalo-surface)), var(--motehalo-surface) 70%)",
+  "--usage-success-fill": "color-mix(in srgb, var(--motehalo-success) 72%, #64748b)",
+  "--usage-success-text": "color-mix(in srgb, var(--motehalo-success) 78%, var(--motehalo-text-primary))",
+  "--usage-danger-fill": "color-mix(in srgb, #e55353 84%, var(--motehalo-danger))",
+  "--usage-danger-text": "color-mix(in srgb, var(--motehalo-danger) 78%, var(--motehalo-text-primary))",
+  "--usage-cell-empty": "color-mix(in srgb, var(--motehalo-surface-subtle) 86%, var(--motehalo-border))",
+  "--usage-pill-track": "color-mix(in srgb, var(--motehalo-surface-subtle) 70%, transparent)",
+  "--usage-pill-active": "var(--motehalo-surface)",
 } as React.CSSProperties;
 
 /** 将大请求数格式化为紧凑形式（如 3.29K），千以下保持精确整数。 */
@@ -82,15 +82,15 @@ export const UsageHoverTooltip: React.FC<{ readonly tip: HoverTipState | null }>
         left: clampedX,
         top: placeBelow ? tip.y + 22 : tip.y - 8,
         transform: placeBelow ? "translate(-50%, 0)" : "translate(-50%, -100%)",
-        backgroundColor: "var(--mote-tooltip-card-bg, var(--mote-surface))",
-        color: "var(--mote-text-primary)",
-        border: "1px solid var(--mote-tooltip-card-border, var(--mote-border))",
-        boxShadow: "var(--mote-tooltip-card-shadow, var(--mote-shadow-float))",
+        backgroundColor: "var(--motehalo-tooltip-card-bg, var(--motehalo-surface))",
+        color: "var(--motehalo-text-primary)",
+        border: "1px solid var(--motehalo-tooltip-card-border, var(--motehalo-border))",
+        boxShadow: "var(--motehalo-tooltip-card-shadow, var(--motehalo-shadow-float))",
       }}
     >
       <div className="font-medium">{tip.text}</div>
       {tip.subtext && (
-        <div className="mt-0.5 text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+        <div className="mt-0.5 text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
           {tip.subtext}
         </div>
       )}

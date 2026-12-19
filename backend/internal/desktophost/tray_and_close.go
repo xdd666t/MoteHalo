@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/foundation"
 )
 
 const (
@@ -143,10 +143,10 @@ func SetupSystemTray(cb TrayCallbacks) (*mygo.Tray, error) {
 	menu := mygo.NewMenu(BuildTrayMenuItems(nil, cb))
 
 	tray, err := mygo.NewTray(mygo.TrayOptions{
-		ID:      "mote_tray",
+		ID:      "motehalo_tray",
 		Icon:    foundation.BuildAppIconPNG(64),
-		Title:   "Mote",
-		ToolTip: "Mote - 本地全能硬核工具箱",
+		Title:   "MoteHalo",
+		ToolTip: "MoteHalo - 本地全能硬核工具箱",
 		Menu:    menu,
 	})
 	if err != nil {

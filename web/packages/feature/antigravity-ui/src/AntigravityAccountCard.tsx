@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle, Clock, Copy, ExternalLink } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatLiveQuotaTooltip,
   maskIdentity,
@@ -8,14 +8,14 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip } from "@mote/ai-usage";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip } from "@motehalo/ai-usage";
 import {
   AccountCardAlertBanner,
   AccountCardFooter,
   AccountCardHeader,
   SortableCardShell,
-} from "@mote/ai-workbench";
+} from "@motehalo/ai-workbench";
 import { AntigravityCliActionButton } from "./cli/AntigravityCliActionButton";
 import {
   formatAntigravityTier,
@@ -101,13 +101,13 @@ export const AntigravityAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {p.pendingOAuth && <MoteBadge tone="warning">待授权</MoteBadge>}
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(tier)}>{tier}</MoteBadge>
+            {p.pendingOAuth && <MoteHaloBadge tone="warning">待授权</MoteHaloBadge>}
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(tier)}>{tier}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -131,14 +131,14 @@ export const AntigravityAccountCard: React.FC<{
                 title={liveTip}
                 className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2"
                 style={{
-                  backgroundColor: "var(--mote-surface-subtle)",
-                  border: danger ? "1px solid var(--mote-danger)" : "1px solid transparent",
+                  backgroundColor: "var(--motehalo-surface-subtle)",
+                  border: danger ? "1px solid var(--motehalo-danger)" : "1px solid transparent",
                 }}
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span
                     className="truncate text-[11px] font-medium"
-                    style={{ color: "var(--mote-text-secondary)" }}
+                    style={{ color: "var(--motehalo-text-secondary)" }}
                   >
                     {b.label}
                   </span>
@@ -146,24 +146,24 @@ export const AntigravityAccountCard: React.FC<{
                     className="font-mono text-[13px] font-bold leading-none tabular-nums"
                     style={{
                       color: danger
-                        ? "var(--mote-danger)"
+                        ? "var(--motehalo-danger)"
                         : tone === "warning"
-                          ? "var(--mote-warning)"
+                          ? "var(--motehalo-warning)"
                           : effective.predictedRestored
-                            ? "var(--mote-success)"
-                            : "var(--mote-text-primary)",
+                            ? "var(--motehalo-success)"
+                            : "var(--motehalo-text-primary)",
                     }}
                   >
                     {pct}%
                   </span>
                 </div>
-                <MoteProgressBar percent={pct} tone={tone} height={4} />
+                <MoteHaloProgressBar percent={pct} tone={tone} height={4} />
                 <div
                   className="flex items-center gap-1 truncate font-mono text-[10px] leading-[14px] tabular-nums"
                   style={{
                     color: effective.expiredReset
-                      ? "var(--mote-success)"
-                      : "var(--mote-text-tertiary)",
+                      ? "var(--motehalo-success)"
+                      : "var(--motehalo-text-tertiary)",
                   }}
                 >
                   <Clock size={10} className="shrink-0 opacity-75" />
@@ -177,8 +177,8 @@ export const AntigravityAccountCard: React.FC<{
         <div
           className="rounded-[10px] px-3 py-2.5 text-xs"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-tertiary)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-tertiary)",
           }}
         >
           {p.pendingOAuth
@@ -195,7 +195,7 @@ export const AntigravityAccountCard: React.FC<{
           <div
             data-testid={`ag-scope-warn-${account.id}`}
             className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-            style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}
+            style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
           >
             <span className="flex min-w-0 items-center gap-1.5 truncate">
               <AlertTriangle size={12} className="shrink-0" />

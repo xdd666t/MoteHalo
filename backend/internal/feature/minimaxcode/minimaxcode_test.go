@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	airuntime "mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	airuntime "motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func setupMinimaxTest(t *testing.T) (*airuntime.Runtime, *Plugin, string) {

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 type rolloutPatchKind int

@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
 )
 
 type instanceStoreLauncher struct {

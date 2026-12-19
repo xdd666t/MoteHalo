@@ -16,8 +16,8 @@ export const SplitWorkbenchLayout: React.FC<{
       <div
         className="flex shrink-0 items-center justify-between gap-2.5 px-4 py-2"
         style={{
-          backgroundColor: "var(--mote-surface)",
-          borderBottom: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface)",
+          borderBottom: "1px solid var(--motehalo-border)",
         }}
       >
         {header}
@@ -28,8 +28,8 @@ export const SplitWorkbenchLayout: React.FC<{
         <aside
           className={`flex h-full shrink-0 flex-col overflow-y-auto ${sidebarWidthClass}`}
           style={{
-            backgroundColor: "var(--mote-rail-bg)",
-            borderRight: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-rail-bg)",
+            borderRight: "1px solid var(--motehalo-border)",
           }}
         >
           {sidebar}
@@ -41,8 +41,8 @@ export const SplitWorkbenchLayout: React.FC<{
           <div
             className="shrink-0 px-4 py-2.5"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              borderTop: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface)",
+              borderTop: "1px solid var(--motehalo-border)",
             }}
           >
             {footer}

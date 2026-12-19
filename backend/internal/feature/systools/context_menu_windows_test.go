@@ -11,9 +11,9 @@ import (
 )
 
 func TestContextMenuHKCUSandboxLifecycle(t *testing.T) {
-	base := fmt.Sprintf(`Software\MoteUnitTest_%d`, time.Now().UnixNano())
-	fileKey := base + `\star\shell\MoteFileUnlocker`
-	dirKey := base + `\Directory\shell\MoteFileUnlocker`
+	base := fmt.Sprintf(`Software\MoteHaloUnitTest_%d`, time.Now().UnixNano())
+	fileKey := base + `\star\shell\MoteHaloFileUnlocker`
+	dirKey := base + `\Directory\shell\MoteHaloFileUnlocker`
 	defer func() {
 		_ = uninstallContextMenuAt(registry.CURRENT_USER, fileKey, dirKey)
 		_ = registry.DeleteKey(registry.CURRENT_USER, base+`\star\shell`)
@@ -23,8 +23,8 @@ func TestContextMenuHKCUSandboxLifecycle(t *testing.T) {
 		_ = registry.DeleteKey(registry.CURRENT_USER, base)
 	}()
 
-	exeA := `C:\Tools\Mote\Mote.exe`
-	exeB := `D:\Moved\Mote\Mote.exe`
+	exeA := `C:\Tools\MoteHalo\MoteHalo.exe`
+	exeB := `D:\Moved\MoteHalo\MoteHalo.exe`
 
 	if err := installContextMenuAt(registry.CURRENT_USER, fileKey, dirKey, exeA); err != nil {
 		t.Fatalf("installContextMenuAt failed: %v", err)

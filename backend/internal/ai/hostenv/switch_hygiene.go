@@ -11,7 +11,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // WaitForSQLiteReady 轮询确认目标 SQLite 文件已释放外部写锁（允许退出的客户端完成 WAL checkpoint），再安全执行写盘。

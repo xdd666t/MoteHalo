@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/cli/arch/quality"
-	"mote/backend/internal/cli/arch/report"
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/arch/quality"
+	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/cliutil"
 )
 
 func mustWriteFile(t *testing.T, path, content string) {
@@ -24,25 +24,25 @@ func mustWriteFile(t *testing.T, path, content string) {
 func TestGoBoundariesCatchAllLayeredViolations(t *testing.T) {
 	root := t.TempDir()
 	mustWriteFile(t, filepath.Join(root, "feature", "codex", "bad_app.go"), `package codex
-import _ "mote/backend/internal/app/desktopipc"
+import _ "motehalo/backend/internal/app/desktopipc"
 `)
 	mustWriteFile(t, filepath.Join(root, "feature", "cursor", "bad_peer.go"), `package cursor
-import _ "mote/backend/internal/feature/codex"
+import _ "motehalo/backend/internal/feature/codex"
 `)
 	mustWriteFile(t, filepath.Join(root, "feature", "kiro", "bad_store.go"), `package kiro
-import _ "mote/backend/internal/ai/store"
+import _ "motehalo/backend/internal/ai/store"
 `)
 	mustWriteFile(t, filepath.Join(root, "app", "desktopipc", "bad_feat.go"), `package desktopipc
-import _ "mote/backend/internal/feature/codex"
+import _ "motehalo/backend/internal/feature/codex"
 `)
 	mustWriteFile(t, filepath.Join(root, "app", "background", "bad_host.go"), `package background
-import _ "mote/backend/internal/desktophost"
+import _ "motehalo/backend/internal/desktophost"
 `)
 	mustWriteFile(t, filepath.Join(root, "core", "persistence", "leak.go"), `package persistence
 const leakedKey = "ai.tab_filter_demo"
 `)
 	mustWriteFile(t, filepath.Join(root, "desktophost", "bad_feat.go"), `package desktophost
-import _ "mote/backend/internal/feature/codex"
+import _ "motehalo/backend/internal/feature/codex"
 `)
 
 	errs := checkGoBoundariesAndLineCaps(root)
@@ -65,17 +65,17 @@ import _ "mote/backend/internal/feature/codex"
 func TestWebBoundariesCatchAllEscapeAndIsolationViolations(t *testing.T) {
 	repoRoot := t.TempDir()
 	pkgs := filepath.Join(repoRoot, "web", "packages")
-	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@mote/desktop-app"}`)
+	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@motehalo/desktop-app"}`)
 
 	// 1. feature 反向导入 app-shell + 深层穿透 + 相对路径越狱 + 动态 import 跨包 + 跨模块 RPC + 已清退 fe-smart-dialog + 绕过 design-system 直连 radix/sonner
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "freebies-ui", "src", "bad.ts"), `
-import { ShellPage } from "@mote/app-shell";
-import { x } from "@mote/feature-systools-ui/src/secret";
+import { ShellPage } from "@motehalo/app-shell";
+import { x } from "@motehalo/feature-systools-ui/src/secret";
 import { y } from "../../../systools-ui/src/leak";
 import { SmartDialog } from "fe-smart-dialog/react";
 import * as Popover from "@radix-ui/react-popover";
 import { toast } from "sonner";
-const z = () => import("@mote/feature-codex-ui");
+const z = () => import("@motehalo/feature-codex-ui");
 export const callOther = (backend: any) => backend.call("ai.getOverview", {});
 void ShellPage; void x; void y; void z; void SmartDialog; void Popover; void toast;
 `)
@@ -87,13 +87,13 @@ import { toast } from 'sonner';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { createStore } from 'zustand/vanilla';
-import { FreebiesPage } from '@mote/feature-freebies-ui';
+import { FreebiesPage } from '@motehalo/feature-freebies-ui';
 void React; void toast; void Dialog; void useQuery; void createStore; void FreebiesPage;
 `)
 
 	// 3. core 向上依赖 domain
 	mustWriteFile(t, filepath.Join(pkgs, "core", "foundation", "src", "bad_core.ts"), `
-import type { AppSettings } from "@mote/domain";
+import type { AppSettings } from "@motehalo/domain";
 export type Bad = AppSettings;
 `)
 
@@ -102,9 +102,9 @@ export type Bad = AppSettings;
 
 	// 5. 启用 exports 边界的包导入未声明 npm 幽灵依赖 -> 阻断
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "systools-ui", "package.json"), `{
-  "name": "@mote/feature-systools-ui",
+  "name": "@motehalo/feature-systools-ui",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@mote/core-foundation": "workspace:*" }
+  "dependencies": { "@motehalo/core-foundation": "workspace:*" }
 }`)
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "systools-ui", "src", "ghost.ts"), `
 import ghost from "ghost-undeclared-lib";
@@ -119,8 +119,8 @@ void fs;
 		"feature/* 禁止反向依赖壳层",
 		"禁止绕过 index.ts 深层穿透导入内部路径",
 		"禁止引入已清退的 fe-smart-dialog",
-		"禁止绕过 @mote/core-design-system 直连底层 UI 基元 (feature/freebies-ui/src/bad.ts -> @radix-ui/react-popover)",
-		"禁止绕过 @mote/core-design-system 直连底层 UI 基元 (feature/freebies-ui/src/bad.ts -> sonner)",
+		"禁止绕过 @motehalo/core-design-system 直连底层 UI 基元 (feature/freebies-ui/src/bad.ts -> @radix-ui/react-popover)",
+		"禁止绕过 @motehalo/core-design-system 直连底层 UI 基元 (feature/freebies-ui/src/bad.ts -> sonner)",
 		"禁止相对路径越狱跨包导入",
 		"禁止前端 feature 跨包直连",
 		"禁止模块 freebies-ui 跨模块调用 ai.* RPC/事件",
@@ -144,10 +144,10 @@ func TestAIMicrokernelDAGAndZeroPlatformLeakGate(t *testing.T) {
 	// 1. Go AI 微内核 DAG + 零平台泄露门禁
 	goRoot := t.TempDir()
 	mustWriteFile(t, filepath.Join(goRoot, "ai", "spi", "bad_up.go"), `package spi
-import _ "mote/backend/internal/ai/hostenv"
+import _ "motehalo/backend/internal/ai/hostenv"
 `)
 	mustWriteFile(t, filepath.Join(goRoot, "ai", "tray", "bad_runtime.go"), `package tray
-import _ "mote/backend/internal/ai/runtime"
+import _ "motehalo/backend/internal/ai/runtime"
 `)
 	mustWriteFile(t, filepath.Join(goRoot, "ai", "store", "leak.go"), `package store
 func check(p string) bool { return p == "cursor" || isCodexMode(p) }
@@ -163,8 +163,8 @@ const badPlatform = "antigravity"
 	goErrs := checkGoBoundariesAndLineCaps(goRoot)
 	goJoined := strings.Join(goErrs, "\n")
 	for _, want := range []string{
-		"违反 ai/ 微内核单向 DAG (ai/spi/bad_up.go [spi] -> mote/backend/internal/ai/hostenv [hostenv])",
-		"违反 ai/ 微内核单向 DAG (ai/tray/bad_runtime.go [tray] -> mote/backend/internal/ai/runtime [runtime])",
+		"违反 ai/ 微内核单向 DAG (ai/spi/bad_up.go [spi] -> motehalo/backend/internal/ai/hostenv [hostenv])",
+		"违反 ai/ 微内核单向 DAG (ai/tray/bad_runtime.go [tray] -> motehalo/backend/internal/ai/runtime [runtime])",
 		`零平台泄露门禁拦截 [literal]: ai/store/leak.go 禁止硬编码具体 AI 平台 (cursor="cursor")`,
 		`零平台泄露门禁拦截 [ident]: ai/store/leak.go 禁止硬编码具体 AI 平台 (codex in isCodexMode)`,
 		`零平台泄露门禁拦截 [literal]: desktophost/leak.go 禁止硬编码具体 AI 平台 (antigravity="antigravity")`,
@@ -177,13 +177,13 @@ const badPlatform = "antigravity"
 		t.Fatalf("layout variable cursor must not false-positive zero-platform-leak gate, got:\n%s", goJoined)
 	}
 
-	// 2. Web AI 共享包 DAG + 零平台泄露门禁 + 禁用旧版 @mote/aihub-*
+	// 2. Web AI 共享包 DAG + 零平台泄露门禁 + 禁用旧版 @motehalo/aihub-*
 	webRepo := t.TempDir()
 	pkgs := filepath.Join(webRepo, "web", "packages")
-	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@mote/desktop-app"}`)
+	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@motehalo/desktop-app"}`)
 	mustWriteFile(t, filepath.Join(pkgs, "ai", "usage", "src", "bad.ts"), `
-import { x } from "@mote/ai-workbench";
-import { y } from "@mote/feature-codex-ui";
+import { x } from "@motehalo/ai-workbench";
+import { y } from "@motehalo/feature-codex-ui";
 export const badCall = (backend: any) => backend.call("systools.scan", {});
 void x; void y;
 `)
@@ -197,21 +197,21 @@ export const Bad = ({ p }: { p: string }) => {
 export const Ok = () => <button className="cursor-pointer">ok</button>;
 `)
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "systools-ui", "src", "leak_ai.ts"), `
-import { z } from "@mote/ai-sdk";
-import { old } from "@mote/aihub-core";
+import { z } from "@motehalo/ai-sdk";
+import { old } from "@motehalo/aihub-core";
 void z; void old;
 `)
 
 	webErrs := checkWebBoundaries(webRepo, pkgs)
 	webJoined := strings.Join(webErrs, "\n")
 	for _, want := range []string{
-		"违反前端 ai/* 子包单向 DAG (ai/usage/src/bad.ts -> @mote/ai-workbench)",
-		"ai/* 禁止反向依赖壳层或 feature/* (ai/usage/src/bad.ts -> @mote/feature-codex-ui)",
+		"违反前端 ai/* 子包单向 DAG (ai/usage/src/bad.ts -> @motehalo/ai-workbench)",
+		"ai/* 禁止反向依赖壳层或 feature/* (ai/usage/src/bad.ts -> @motehalo/feature-codex-ui)",
 		"禁止 ai/usage 跨模块调用 systools.* RPC/事件",
 		`零平台泄露门禁拦截 [literal]: feature/ai-overview-ui/src/leak.tsx 禁止硬编码具体 AI 平台 (cursor="cursor")`,
 		`零平台泄露门禁拦截 [literal]: feature/ai-overview-ui/src/leak.tsx 禁止硬编码具体 AI 平台 (kiro="kiro")`,
-		"禁止越界导入 AI 共享内核包 (feature/systools-ui/src/leak_ai.ts -> @mote/ai-sdk)",
-		"禁止引入已清退的 @mote/aihub-*",
+		"禁止越界导入 AI 共享内核包 (feature/systools-ui/src/leak_ai.ts -> @motehalo/ai-sdk)",
+		"禁止引入已清退的 @motehalo/aihub-*",
 	} {
 		if !strings.Contains(webJoined, want) {
 			t.Fatalf("expected Web AI DAG/leak violation %q, got:\n%s", want, webJoined)
@@ -234,7 +234,7 @@ const engine = "CLIProxyAPI"
 
 	webRepo := t.TempDir()
 	pkgs := filepath.Join(webRepo, "web", "packages")
-	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@mote/desktop-app"}`)
+	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@motehalo/desktop-app"}`)
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "antigravity-ui", "src", "bad.tsx"), `
 export const bad = { renderLeadingGridCard: () => null };
 `)
@@ -296,7 +296,7 @@ func TestScopeBoundariesAndPerFeatureGenerationIsolation(t *testing.T) {
 func TestTailwindContentCoverageGuard(t *testing.T) {
 	repo := t.TempDir()
 	pkgs := filepath.Join(repo, "web", "packages")
-	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@mote/desktop-app"}`)
+	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@motehalo/desktop-app"}`)
 	mustWriteFile(t, filepath.Join(repo, "web", "tailwind.config.ts"), `export default {
   content: [
     "./packages/{core,app,feature}/*/src/**/*.{ts,tsx}",
@@ -315,7 +315,7 @@ func TestTailwindContentCoverageGuard(t *testing.T) {
 func TestOperationTraceGuardrailsCatchAllViolations(t *testing.T) {
 	repo := t.TempDir()
 	pkgs := filepath.Join(repo, "web", "packages")
-	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@mote/desktop-app"}`)
+	mustWriteFile(t, filepath.Join(pkgs, "desktop-app", "package.json"), `{"name":"@motehalo/desktop-app"}`)
 	mustWriteFile(t, filepath.Join(pkgs, "feature", "demo-ui", "src", "Bad.tsx"), `
 import { useState } from "react";
 export function Bad(traceManager: any) {

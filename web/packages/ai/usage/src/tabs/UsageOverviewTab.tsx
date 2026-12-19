@@ -1,6 +1,6 @@
 import React from "react";
 import { Layers, ReceiptText, Repeat, X } from "lucide-react";
-import { MoteSelect } from "@mote/core-design-system";
+import { MoteHaloSelect } from "@motehalo/core-design-system";
 import {
   cacheHitColor,
   formatCredits,
@@ -11,7 +11,7 @@ import {
   formatUsageTokens,
   maskIdentity,
   type UsageDashboardResult,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   ModelDistributionPair,
   ModelHealthTimelineCard,
@@ -72,9 +72,9 @@ const OverviewCostCreditsLine: React.FC<{
     <div
       data-testid="usage-kpi-credits-line"
       className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1 text-[11.5px] leading-[1.35] tabular-nums"
-      style={{ borderTop: "1px dashed var(--usage-card-border, var(--mote-border))" }}
+      style={{ borderTop: "1px dashed var(--usage-card-border, var(--motehalo-border))" }}
     >
-      <span style={{ color: "var(--mote-text-secondary)" }}>
+      <span style={{ color: "var(--motehalo-text-secondary)" }}>
         {hasRangeCr
           ? `本期实扣 ${formatCredits(dashboard.rangeCreditsUsed)} 积分`
           : `已耗 ${formatCredits(used)} / ${formatCredits(total)} 积分`}
@@ -82,7 +82,7 @@ const OverviewCostCreditsLine: React.FC<{
       <span
         className="font-mono text-[11px] font-medium"
         style={{
-          color: hasRate ? "var(--usage-primary, var(--mote-accent))" : "var(--mote-text-tertiary)",
+          color: hasRate ? "var(--usage-primary, var(--motehalo-accent))" : "var(--motehalo-text-tertiary)",
         }}
       >
         {hasRate ? `100 积分 ≈ ${formatCreditUnitRate(dashboard.usdPer100Credits, currency, fxRate)}` : "100 积分待校准"}
@@ -120,13 +120,13 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             <div
               key={i}
               className="h-[156px] animate-pulse rounded-[14px]"
-              style={{ backgroundColor: "var(--usage-cell-empty, var(--mote-surface-subtle))" }}
+              style={{ backgroundColor: "var(--usage-cell-empty, var(--motehalo-surface-subtle))" }}
             />
           ))}
         </div>
         <div
           className="h-[176px] animate-pulse rounded-[14px]"
-          style={{ backgroundColor: "var(--usage-cell-empty, var(--mote-surface-subtle))" }}
+          style={{ backgroundColor: "var(--usage-cell-empty, var(--motehalo-surface-subtle))" }}
         />
       </div>
     );
@@ -134,7 +134,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
 
   if (!dashboard || !Array.isArray(dashboard.models)) {
     return (
-      <div className="py-12 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="py-12 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
         尚未加载到{platformLabel ? ` ${platformLabel} ` : ""}用量记录
       </div>
     );
@@ -160,19 +160,19 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
 
   const activeModels = dashboard.models.filter((m) => m.requests > 0);
   const metricCardStyle: React.CSSProperties = {
-    background: "var(--usage-metric-bg, var(--mote-surface))",
-    border: "1px solid var(--usage-card-border, var(--mote-border))",
+    background: "var(--usage-metric-bg, var(--motehalo-surface))",
+    border: "1px solid var(--usage-card-border, var(--motehalo-border))",
   };
   const metricIconStyle: React.CSSProperties = {
-    backgroundColor: "var(--usage-primary-soft, var(--mote-accent-soft))",
-    color: "var(--usage-primary, var(--mote-accent))",
+    backgroundColor: "var(--usage-primary-soft, var(--motehalo-accent-soft))",
+    color: "var(--usage-primary, var(--motehalo-accent))",
   };
 
   return (
     <div className="flex flex-col gap-4">
       {/* 顶部时间与账号筛选栏 */}
       <div className="flex flex-wrap items-center gap-2.5">
-        <MoteSelect
+        <MoteHaloSelect
           compact
           aria-label="时间范围"
           data-testid="usage-preset-select"
@@ -180,8 +180,8 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           onValueChange={(v) => onChangePreset(v as UsageDatePreset)}
           className="h-[34px] w-auto min-w-[168px] whitespace-nowrap rounded-full pl-3.5 pr-3 text-[13px] font-normal"
           style={{
-            backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-            border: "1px solid var(--usage-card-border, var(--mote-border))",
+            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
           {PresetOptions.map((opt) => (
@@ -189,9 +189,9 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
               {opt.id === "weeklyQuota" ? periodPresetLabel : opt.label}
             </option>
           ))}
-        </MoteSelect>
+        </MoteHaloSelect>
 
-        <MoteSelect
+        <MoteHaloSelect
           compact
           aria-label="筛选账号"
           data-testid="usage-account-select"
@@ -199,8 +199,8 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           onValueChange={onChangeAccount}
           className="h-[34px] w-auto min-w-[136px] max-w-[240px] rounded-full pl-3.5 pr-3 text-[13px] font-normal"
           style={{
-            backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-            border: "1px solid var(--usage-card-border, var(--mote-border))",
+            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
           <option value="all">全部账号</option>
@@ -210,9 +210,9 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             </option>
           ))}
           {dashboard.hasUnattributed && <option value="__unattributed__">历史未归属</option>}
-        </MoteSelect>
+        </MoteHaloSelect>
 
-        <span className="text-[12px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {rangeHint}
         </span>
 
@@ -222,11 +222,11 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             data-testid="usage-overview-recovery-btn"
             disabled={recoveryScanning && !onCancelRecoveryScan}
             onClick={recoveryScanning ? onCancelRecoveryScan : onTriggerRecoveryScan}
-            className="mote-focus-ring inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium cursor-pointer transition-colors disabled:opacity-50"
+            className="motehalo-focus-ring inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium cursor-pointer transition-colors disabled:opacity-50"
             style={{
-              backgroundColor: "var(--mote-warning-soft)",
-              color: "var(--mote-warning)",
-              border: "1px solid color-mix(in srgb, var(--mote-warning) 30%, var(--mote-border))",
+              backgroundColor: "var(--motehalo-warning-soft)",
+              color: "var(--motehalo-warning)",
+              border: "1px solid color-mix(in srgb, var(--motehalo-warning) 30%, var(--motehalo-border))",
             }}
           >
             {recoveryScanning
@@ -239,9 +239,9 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           <span
             className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium"
             style={{
-              backgroundColor: "var(--usage-primary-soft, var(--mote-accent-soft))",
-              color: "var(--mote-text-primary)",
-              border: "1px solid color-mix(in srgb, var(--usage-primary, var(--mote-accent)) 30%, var(--mote-border))",
+              backgroundColor: "var(--usage-primary-soft, var(--motehalo-accent-soft))",
+              color: "var(--motehalo-text-primary)",
+              border: "1px solid color-mix(in srgb, var(--usage-primary, var(--motehalo-accent)) 30%, var(--motehalo-border))",
             }}
           >
             <span>模型：{modelFilter}</span>
@@ -265,7 +265,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           style={metricCardStyle}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-normal" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
               请求次数
             </span>
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]" style={metricIconStyle}>
@@ -274,7 +274,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           </div>
           <div
             className="text-[26px] font-semibold leading-[1.2] tracking-[-0.025em] tabular-nums"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
             title={`${dashboard.totalRequests.toLocaleString("en-US")} 次请求`}
           >
             {formatCompactCount(dashboard.totalRequests)}
@@ -283,11 +283,11 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               <span
                 className="inline-flex items-center gap-1.5"
-                style={{ color: "var(--usage-success-text, var(--mote-success))" }}
+                style={{ color: "var(--usage-success-text, var(--motehalo-success))" }}
               >
                 <span
                   className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: "var(--usage-success-fill, var(--mote-success))" }}
+                  style={{ backgroundColor: "var(--usage-success-fill, var(--motehalo-success))" }}
                 />
                 {dashboard.successCount} 成功
               </span>
@@ -297,32 +297,32 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
                     type="button"
                     onClick={() => onDrillDown({ tab: "errors" })}
                     className="inline-flex items-center gap-1.5 underline-offset-2 hover:underline cursor-pointer"
-                    style={{ color: "var(--usage-danger-text, var(--mote-danger))" }}
+                    style={{ color: "var(--usage-danger-text, var(--motehalo-danger))" }}
                   >
                     <span
                       className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: "var(--usage-danger-fill, var(--mote-danger))" }}
+                      style={{ backgroundColor: "var(--usage-danger-fill, var(--motehalo-danger))" }}
                     />
                     {dashboard.errorCount} 错误
                   </button>
                 ) : (
                   <span
                     className="inline-flex items-center gap-1.5"
-                    style={{ color: "var(--usage-danger-text, var(--mote-danger))" }}
+                    style={{ color: "var(--usage-danger-text, var(--motehalo-danger))" }}
                   >
                     <span
                       className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: "var(--usage-danger-fill, var(--mote-danger))" }}
+                      style={{ backgroundColor: "var(--usage-danger-fill, var(--motehalo-danger))" }}
                     />
                     {dashboard.errorCount} 错误
                   </span>
                 )
               ) : (
-                <span style={{ color: "var(--mote-text-tertiary)" }}>0 错误</span>
+                <span style={{ color: "var(--motehalo-text-tertiary)" }}>0 错误</span>
               )}
             </div>
             {dashboard.retryErrorCount > 0 && (
-              <span style={{ color: "var(--mote-text-tertiary)" }}>{dashboard.retryErrorCount} 重试错误</span>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>{dashboard.retryErrorCount} 重试错误</span>
             )}
           </div>
           <UsageSparkline values={dashboard.series.map((p) => p.requests)} idSuffix="req" />
@@ -334,7 +334,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           style={metricCardStyle}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-normal" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
               累计 Token
             </span>
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]" style={metricIconStyle}>
@@ -343,14 +343,14 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           </div>
           <div
             className="text-[26px] font-semibold leading-[1.2] tracking-[-0.025em] tabular-nums"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
             title={`${dashboard.totalTokens.toLocaleString("en-US")} Token`}
           >
             {formatUsageTokens(dashboard.totalTokens)}
           </div>
           <div
             className="flex flex-col gap-0.5 text-[12px] leading-[1.45] tabular-nums"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <span>
               {formatUsageTokens(totalIn)} 输入 / {formatUsageTokens(dashboard.outputTokens)} 输出
@@ -363,13 +363,13 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
                   style={{
                     color:
                       dashboard.cacheHitPercent >= 80
-                        ? "var(--usage-success-text, var(--mote-success))"
+                        ? "var(--usage-success-text, var(--motehalo-success))"
                         : cacheHitColor(dashboard.cacheHitPercent),
                   }}
                 >
                   {dashboard.cacheHitPercent.toFixed(1)}%
                 </strong>{" "}
-                <span style={{ color: "var(--mote-text-tertiary)" }}>
+                <span style={{ color: "var(--motehalo-text-tertiary)" }}>
                   ({formatUsageTokens(dashboard.cacheReadTokens)})
                 </span>
               </span>
@@ -384,7 +384,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           style={metricCardStyle}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-normal" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
               参考费用
             </span>
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]" style={metricIconStyle}>
@@ -393,7 +393,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           </div>
           <div
             className="text-[26px] font-semibold leading-[1.2] tracking-[-0.025em] tabular-nums"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
           >
             {preset === "weeklyQuota" && ((dashboard.estimatedGapCostUsd ?? 0) > 0 || (dashboard.syncedOtherCostUsd ?? 0) > 0)
               ? `${(dashboard.estimatedGapCostUsd ?? 0) > 0 ? "≈" : ""}${formatUsageMoney(
@@ -408,7 +408,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           </div>
           <div
             className="flex flex-col gap-0.5 text-[12px] leading-[1.45] tabular-nums"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             {preset === "weeklyQuota" && ((dashboard.estimatedGapCostUsd ?? 0) > 0 || (dashboard.syncedOtherCostUsd ?? 0) > 0) ? (
               <span data-testid="usage-kpi-cost-gap-breakdown">
@@ -426,7 +426,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
               </span>
             )}
             {dashboard.cacheSavingsUsd > 0 && (
-              <span style={{ color: "var(--usage-success-text, var(--mote-success))" }}>
+              <span style={{ color: "var(--usage-success-text, var(--motehalo-success))" }}>
                 缓存约省 {formatUsageMoney(dashboard.cacheSavingsUsd, currency, fxRate)}
               </span>
             )}

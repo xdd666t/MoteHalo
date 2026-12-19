@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AIStoreContext, createAIStore, type ProgressEvent, type SwitchResult } from "@mote/ai-sdk";
+import { AIStoreContext, createAIStore, type ProgressEvent, type SwitchResult } from "@motehalo/ai-sdk";
 import { SwitchProgressDialog } from "../dialogs/account/SwitchProgressDialog";
 import { AIProgressBannerHost } from "../AIProgressBannerHost";
 

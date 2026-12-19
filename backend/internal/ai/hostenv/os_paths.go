@@ -9,10 +9,10 @@ import (
 	"runtime"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/platform"
-	"mote/backend/internal/core/platform/appdiscover"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/platform"
+	"motehalo/backend/internal/core/platform/appdiscover"
+	"motehalo/backend/internal/core/process"
 )
 
 var reDarwinBundleExecutable = regexp.MustCompile(`(?s)<key>\s*CFBundleExecutable\s*</key>\s*<string>\s*([^<\r\n]+)\s*</string>`)

@@ -1,4 +1,4 @@
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 
 export type UsageModalTab = "overview" | "weekly_history" | "requests" | "errors" | "quota" | string;
 
@@ -45,7 +45,7 @@ export async function openPlatformUsageWindow(
   const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
   if (!isJsdom && typeof window !== "undefined" && typeof window.open === "function") {
     const url = buildPlatformUsageWindowURL(cleanPlatform, cleanAccount, cleanTab);
-    window.open(url, "mote_ai_platform_usage", "width=1080,height=740,resizable=yes");
+    window.open(url, "motehalo_ai_platform_usage", "width=1080,height=740,resizable=yes");
   }
   return false;
 }

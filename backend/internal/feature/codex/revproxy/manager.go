@@ -11,15 +11,15 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
-	"mote/backend/internal/feature/codex/revproxy/meter"
-	"mote/backend/internal/feature/codex/revproxy/policy"
-	"mote/backend/internal/feature/codex/revproxy/probe"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/meter"
+	"motehalo/backend/internal/feature/codex/revproxy/policy"
+	"motehalo/backend/internal/feature/codex/revproxy/probe"
 )
 
 const (
@@ -100,7 +100,7 @@ func (m *Manager) PlainAPIKey() string {
 	return openWithHost(m.deps.Svc.Host, cfg.APIKeySealed)
 }
 
-// AutoRestoreOnStart 在 Mote 冷启动时恢复上次激活的反代进程（若引擎与号池就绪）。
+// AutoRestoreOnStart 在 MoteHalo 冷启动时恢复上次激活的反代进程（若引擎与号池就绪）。
 func (m *Manager) AutoRestoreOnStart(ctx context.Context) {
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
 	if (!cfg.ActiveMode && !cfg.Resume) || (cfg.PoolPolicy.Mode != "auto" && len(cfg.WhitelistAccountIDs) == 0) {
@@ -227,7 +227,7 @@ func (m *Manager) mutateConfigInput(in UpdateConfigInput) (Config, error) {
 			c.CustomBinaryPath = strings.TrimSpace(*in.CustomBinaryPath)
 		}
 		if in.RegenerateAPIKey {
-			c.APIKeySealed = sealWithHost(m.deps.Svc.Host, generateRandomSecret("sk-mote-codex-", 20))
+			c.APIKeySealed = sealWithHost(m.deps.Svc.Host, generateRandomSecret("sk-motehalo-codex-", 20))
 		}
 		return nil
 	})

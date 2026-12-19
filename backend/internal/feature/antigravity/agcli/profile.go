@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
 type CLIRunner func(ctx context.Context, binary string, args []string, workDir string, extraEnv, removeEnv []string) (process.CaptureResult, error)
@@ -95,7 +95,7 @@ func (m *Manager) prepareCLIHome(acc spi.StoredAccount) (string, func(), error) 
 		_ = os.Chmod(home, 0o700)
 		return home, unlock, nil
 	}
-	tmpHome, err := os.MkdirTemp("", "mote-agy-*")
+	tmpHome, err := os.MkdirTemp("", "motehalo-agy-*")
 	if err != nil {
 		return "", nil, err
 	}

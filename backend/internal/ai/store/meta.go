@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func (r *Repository) ListGroups(ctx context.Context, platform string) ([]spi.AccountGroup, error) {

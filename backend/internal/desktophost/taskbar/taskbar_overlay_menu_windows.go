@@ -6,8 +6,8 @@ import (
 	"syscall"
 	"unsafe"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/desktophost/taskbar/overlay"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
 func appendMenuString(target uintptr, id uintptr, label string, checked bool) {

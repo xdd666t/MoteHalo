@@ -1,12 +1,12 @@
 import React from "react";
 import { AlertTriangle, ArrowRight, Copy } from "lucide-react";
-import { MoteBadge, MoteButton } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
 import {
   formatShortDateTime,
   getAIPlatformPlugin,
   maskIdentity,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { extractCurrentDiagnostic } from "./riskHelpers";
 
 export interface DetailQuotaTabProps {
@@ -24,13 +24,13 @@ function renderFallbackQuotaBody(account: PublicAccountEnvelope, privacyMode: bo
     <div className="flex flex-col gap-3">
       <div
         className="flex flex-col gap-2 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             {maskIdentity(proj.title || account.identity || account.id, privacyMode)}
           </span>
-          {proj.planLabel && <MoteBadge tone="accent">{proj.planLabel}</MoteBadge>}
+          {proj.planLabel && <MoteHaloBadge tone="accent">{proj.planLabel}</MoteHaloBadge>}
         </div>
         {(proj.quotaChips?.length ?? 0) > 0 && (
           <div className="grid grid-cols-2 gap-2 pt-1">
@@ -38,25 +38,25 @@ function renderFallbackQuotaBody(account: PublicAccountEnvelope, privacyMode: bo
               <div
                 key={m.key ?? `${m.label}-${idx}`}
                 className="flex flex-col gap-1 rounded-[10px] px-2.5 py-2"
-                style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+                style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
               >
                 <div className="flex items-center justify-between text-[11px]">
-                  <span style={{ color: "var(--mote-text-secondary)" }}>{m.label}</span>
-                  <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+                  <span style={{ color: "var(--motehalo-text-secondary)" }}>{m.label}</span>
+                  <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                     {m.valueText || `${Math.round(m.percentage)}%`}
                   </span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: "var(--mote-border)" }}>
+                <div className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-border)" }}>
                   <div
                     className="h-full rounded-full"
                     style={{
                       width: `${Math.max(0, Math.min(100, m.percentage))}%`,
                       backgroundColor:
                         m.tone === "danger"
-                          ? "var(--mote-danger)"
+                          ? "var(--motehalo-danger)"
                           : m.tone === "warning"
-                            ? "var(--mote-warning)"
-                            : "var(--mote-success)",
+                            ? "var(--motehalo-warning)"
+                            : "var(--motehalo-success)",
                     }}
                   />
                 </div>
@@ -65,7 +65,7 @@ function renderFallbackQuotaBody(account: PublicAccountEnvelope, privacyMode: bo
           </div>
         )}
       </div>
-      <div className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         更新于 {formatShortDateTime(account.lastRefreshedAt || account.lastUsedAt || account.createdAt)}
       </div>
     </div>
@@ -91,43 +91,43 @@ export const DetailQuotaTab: React.FC<DetailQuotaTabProps> = ({
           data-testid="account-detail-current-diagnostic"
           className="flex flex-col gap-2 rounded-[11px] p-3.5"
           style={{
-            backgroundColor: "var(--mote-danger-soft)",
-            border: "1px solid color-mix(in srgb, var(--mote-danger) 28%, transparent)",
+            backgroundColor: "var(--motehalo-danger-soft)",
+            border: "1px solid color-mix(in srgb, var(--motehalo-danger) 28%, transparent)",
           }}
         >
           <div className="flex items-center justify-between gap-2">
             <div
               className="flex items-center gap-1.5 text-xs font-semibold"
-              style={{ color: "var(--mote-danger)" }}
+              style={{ color: "var(--motehalo-danger)" }}
             >
               <AlertTriangle size={14} className="shrink-0" />
               <span>当前异常 / 风控完整诊断</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="ghost"
                 icon={<Copy size={12} />}
                 onClick={() => onCopyText(diagnostic, "完整诊断信息")}
               >
                 复制诊断
-              </MoteButton>
-              <MoteButton
+              </MoteHaloButton>
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 icon={<ArrowRight size={12} />}
                 onClick={onJumpToRiskTimeline}
               >
                 风控时间线
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           </div>
           <div
             className="select-text whitespace-pre-wrap break-words rounded-[8px] px-2.5 py-2 font-mono text-[11.5px] leading-5"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              color: "var(--mote-text-primary)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface)",
+              color: "var(--motehalo-text-primary)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             {diagnostic}

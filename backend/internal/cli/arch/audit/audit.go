@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/cli/arch/quality"
-	"mote/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/arch/quality"
+	"motehalo/backend/internal/cli/arch/report"
 )
 
 // Options 控制原生只读架构热点体检的扫描窗口与展示数量。
@@ -63,7 +63,7 @@ type Summary struct {
 	QualityGates       QualityGateSummary `json:"qualityGates"`
 }
 
-// Report 为 `mote-cli arch audit` 的只读诊断报告。
+// Report 为 `motehalo-cli arch audit` 的只读诊断报告。
 type Report struct {
 	Options        Options                  `json:"options"`
 	Summary        Summary                  `json:"summary"`
@@ -324,7 +324,7 @@ func printHumanReport(rep Report) {
 	if s.GitAvailable {
 		win = fmt.Sprintf("近 %d 天", rep.Options.Days)
 	}
-	fmt.Println("=== Mote 原生架构热点与腐化体检报告（只读诊断） ===")
+	fmt.Println("=== MoteHalo 原生架构热点与腐化体检报告（只读诊断） ===")
 	fmt.Printf("生产源码: %d 文件 (%d 行) | Git 窗口: %s\n", s.ProdFileCount, s.ProdLines, win)
 	fmt.Printf("风险摘要: 热点 %d | 膨胀包 %d | 垃圾袋目录 %d | Web循环依赖 %d | 深嵌套(>4层) %d\n",
 		s.HotspotCount, s.OverBudgetPkgCount, s.DumpingGroundCount, s.WebCycleCount, s.HardNestingCount)
@@ -372,5 +372,5 @@ func printHumanReport(rep Report) {
 	}
 	fmt.Println("\n[园丁清淤建议]")
 	fmt.Println("  1. 优先聚焦 Top 3 高风险热点，逐域做「深浅模块与删除测试」诊断；")
-	fmt.Println("  2. 拆解完成后执行 `go -C backend run ./cmd/mote-cli arch check` 验证零豁免硬门禁全部通过。")
+	fmt.Println("  2. 拆解完成后执行 `go -C backend run ./cmd/motehalo-cli arch check` 验证零豁免硬门禁全部通过。")
 }

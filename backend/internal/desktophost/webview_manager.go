@@ -9,7 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/foundation"
 )
 
 // WebViewManager 基于 egoist/mygo 管理无边框桌面窗口，关窗时销毁 WebView 释放百兆内存并保活 Go 后台。
@@ -114,7 +114,7 @@ func (m *WebViewManager) OpenWindow(targetURL string) error {
 		loadURL = "/"
 	}
 	opts := mygo.WindowOptions{
-		Title:           "Mote",
+		Title:           "MoteHalo",
 		URL:             loadURL,
 		Width:           1280,
 		Height:          820,
@@ -122,7 +122,7 @@ func (m *WebViewManager) OpenWindow(targetURL string) error {
 		MinHeight:       640,
 		Frameless:       runtime.GOOS != "darwin",
 		Hidden:          true,
-		StateKey:        "mote_main_window",
+		StateKey:        "motehalo_main_window",
 		BackgroundColor: "light-dark(#f7f8fc, #0e121b)",
 		Page: mygo.PageOptions{
 			TrustedOrigins: trustedLocalOrigins(targetURL),

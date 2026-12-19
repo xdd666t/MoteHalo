@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext } from "@motehalo/ai-sdk";
 import { codebuddyAIPlugin, codebuddyFeatureManifest } from "../index";
 import { CodeBuddyAccountCard } from "../CodeBuddyAccountCard";
 import { CodeBuddyDetailBody } from "../CodeBuddyDetailBody";
@@ -8,7 +8,7 @@ import type { CodeBuddyPayload, CodeBuddyQuota } from "../types";
 
 afterEach(cleanup);
 
-describe("@mote/feature-codebuddy-ui", () => {
+describe("@motehalo/feature-codebuddy-ui", () => {
   it("exports autonomous dual-partition manifest and AI platform plugin", () => {
     expect(codebuddyFeatureManifest.id).toBe("codebuddy");
     expect(codebuddyFeatureManifest.defaultPinned).toBe(false);

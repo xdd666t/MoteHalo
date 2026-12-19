@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Square, Zap } from "lucide-react";
-import { useAppEnvironment, useTraceString } from "@mote/app-desktop-ipc";
+import { useAppEnvironment, useTraceString } from "@motehalo/app-desktop-ipc";
 import {
-  MoteBadge,
-  MoteButton,
-  MoteDialogFrame,
-  MoteInlineFeedback,
-  showMoteToast,
-} from "@mote/core-design-system";
-import { useAIStore, type PublicAccountEnvelope } from "@mote/ai-sdk";
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloDialogFrame,
+  MoteHaloInlineFeedback,
+  showMoteHaloToast,
+} from "@motehalo/core-design-system";
+import { useAIStore, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { isCodexDisabled } from "../codexHelpers";
 import { CodexCliBanner, isCliInstallBusy, isCliReadyAndCompatible } from "../cli/CodexCliBanner";
 import { DEFAULT_CODEX_MODEL, useCodexModelCatalog } from "../cli/useCodexModelCatalog";
@@ -115,12 +115,12 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
       const next = await env.backend.call("codex.checkCliUpdate", {});
       setCliStatus(next);
       if (next.updateAvailable && next.latestVersion) {
-        showMoteToast(`发现新版本官方 Codex CLI v${next.latestVersion}，可点击升级`);
+        showMoteHaloToast(`发现新版本官方 Codex CLI v${next.latestVersion}，可点击升级`);
       } else {
-        showMoteToast(`已是最新官方 Codex CLI${next.version ? `（v${next.version}）` : ""}`);
+        showMoteHaloToast(`已是最新官方 Codex CLI${next.version ? `（v${next.version}）` : ""}`);
       }
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "检查 Codex CLI 更新失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "检查 Codex CLI 更新失败");
     } finally {
       setCheckingUpdate(false);
     }
@@ -193,8 +193,8 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
           if (!active) return;
           setCliStatus(next);
           if (!isCliInstallBusy(next)) {
-            if (isCliReadyAndCompatible(next)) showMoteToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
-            else if (next.installPhase === "failed" && next.installError) showMoteToast(`操作失败：${next.installError}`);
+            if (isCliReadyAndCompatible(next)) showMoteHaloToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
+            else if (next.installPhase === "failed" && next.installError) showMoteHaloToast(`操作失败：${next.installError}`);
           }
         })
         .catch(() => {});
@@ -204,12 +204,12 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
 
   const handleRunWakeup = async () => {
     if (cliUnavailable || cliInstalling) {
-      showMoteToast("请先完成本机官方 Codex CLI 安装或升级");
+      showMoteHaloToast("请先完成本机官方 Codex CLI 安装或升级");
       return;
     }
     const orderedIds = sortedAccounts.map((a) => a.id).filter((id) => selectedSet.has(id));
     if (orderedIds.length === 0) {
-      showMoteToast("请至少勾选一个要唤醒的 Codex 账号");
+      showMoteHaloToast("请至少勾选一个要唤醒的 Codex 账号");
       return;
     }
     setRunning(true);
@@ -225,11 +225,11 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
       });
       setLastResult(res);
       await onCompleted();
-      if (res.cancelled) showMoteToast(`官方 CLI 唤醒已中止：成功 ${res.successCount} · 失败/跳过 ${res.failureCount}`);
-      else if (res.failureCount === 0) showMoteToast(`官方 CLI 唤醒完成：成功唤醒 ${res.successCount} 个 Codex 账号`);
-      else showMoteToast(`官方 CLI 唤醒完成：成功 ${res.successCount} 个，失败 ${res.failureCount} 个`);
+      if (res.cancelled) showMoteHaloToast(`官方 CLI 唤醒已中止：成功 ${res.successCount} · 失败/跳过 ${res.failureCount}`);
+      else if (res.failureCount === 0) showMoteHaloToast(`官方 CLI 唤醒完成：成功唤醒 ${res.successCount} 个 Codex 账号`);
+      else showMoteHaloToast(`官方 CLI 唤醒完成：成功 ${res.successCount} 个，失败 ${res.failureCount} 个`);
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "Codex 一键唤醒失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "Codex 一键唤醒失败");
     } finally {
       setRunning(false);
       setCancelling(false);
@@ -239,7 +239,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
   const allFilteredSelected = filteredAccounts.length > 0 && filteredAccounts.every((a) => selectedSet.has(a.id));
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={() => { if (!running) onClose(); }}
       title="Codex 一键唤醒"
@@ -251,7 +251,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           {selectedIds.length >= 3 ? (
-            <MoteInlineFeedback
+            <MoteHaloInlineFeedback
               message={`已选 ${selectedIds.length} 个账号，将串行随机间隔执行；同 IP 建议分批或绑独立代理`}
               tone="warning"
               testId="codex-wakeup-batch-warning"
@@ -259,14 +259,14 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
             />
           ) : (
             <div className="flex min-h-8 min-w-0 flex-1 items-center">
-              <span className="truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 已选 {selectedIds.length} / {sortedAccounts.length} 个 OAuth 账号 · 唤醒后自动刷新配额
               </span>
             </div>
           )}
           <div className="flex shrink-0 items-center gap-2">
             {running ? (
-              <MoteButton
+              <MoteHaloButton
                 variant="secondary"
                 disabled={cancelling}
                 icon={<Square size={12} />}
@@ -274,11 +274,11 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
                 onClick={() => { setCancelling(true); void env.backend.call("codex.cancelWakeup", {}).catch(() => {}); }}
               >
                 {cancelling ? "正在中止..." : "中止唤醒"}
-              </MoteButton>
+              </MoteHaloButton>
             ) : (
-              <MoteButton variant="secondary" onClick={onClose}>关闭</MoteButton>
+              <MoteHaloButton variant="secondary" onClick={onClose}>关闭</MoteHaloButton>
             )}
-            <MoteButton
+            <MoteHaloButton
               variant="primary"
               disabled={running || selectedIds.length === 0 || cliUnavailable || cliInstalling}
               data-testid="codex-wakeup-start-btn"
@@ -286,7 +286,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
               onClick={() => void handleRunWakeup()}
             >
               {running ? "唤醒中..." : `开始唤醒 (${selectedIds.length})`}
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       }
@@ -300,7 +300,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
           readyTitle="官方 Codex CLI app-server 隔离唤醒"
           readyHint="独立 CODEX_HOME · 同进程回刷配额 · Token 自动回采"
           onProbeCli={() => void probeCliStatus()}
-          onInstallCli={() => void env.backend.call("codex.installCli", {}).then(setCliStatus).catch((e) => showMoteToast(e instanceof Error ? e.message : "启动 Codex CLI 安装/升级失败"))}
+          onInstallCli={() => void env.backend.call("codex.installCli", {}).then(setCliStatus).catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "启动 Codex CLI 安装/升级失败"))}
           onCancelInstallCli={() => void env.backend.call("codex.cancelCliInstall", {}).then(setCliStatus).catch(() => {})}
           onCheckUpdate={() => void handleCheckUpdate()}
         />
@@ -328,20 +328,20 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
             data-testid="codex-wakeup-summary"
             className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11px]"
             style={{
-              backgroundColor: lastResult.failureCount === 0 ? "var(--mote-success-soft)" : "var(--mote-warning-soft)",
-              border: "1px solid var(--mote-border)",
-              color: "var(--mote-text-primary)",
+              backgroundColor: lastResult.failureCount === 0 ? "var(--motehalo-success-soft)" : "var(--motehalo-warning-soft)",
+              border: "1px solid var(--motehalo-border)",
+              color: "var(--motehalo-text-primary)",
             }}
           >
             <div className="flex items-center gap-1.5 font-medium">
               <span>执行完成</span>
-              <MoteBadge tone="accent">官方 CLI</MoteBadge>
-              <MoteBadge tone="neutral">总数 {lastResult.total}</MoteBadge>
-              <MoteBadge tone="success">成功 {lastResult.successCount}</MoteBadge>
-              {lastResult.failureCount > 0 && <MoteBadge tone="danger">失败 {lastResult.failureCount}</MoteBadge>}
-              {lastResult.cancelled && <MoteBadge tone="warning">已中止</MoteBadge>}
+              <MoteHaloBadge tone="accent">官方 CLI</MoteHaloBadge>
+              <MoteHaloBadge tone="neutral">总数 {lastResult.total}</MoteHaloBadge>
+              <MoteHaloBadge tone="success">成功 {lastResult.successCount}</MoteHaloBadge>
+              {lastResult.failureCount > 0 && <MoteHaloBadge tone="danger">失败 {lastResult.failureCount}</MoteHaloBadge>}
+              {lastResult.cancelled && <MoteHaloBadge tone="warning">已中止</MoteHaloBadge>}
             </div>
-            <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
               {(lastResult.durationMs / 1000).toFixed(1)}s · {lastResult.model}
             </span>
           </div>
@@ -371,6 +371,6 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
           }
         />
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

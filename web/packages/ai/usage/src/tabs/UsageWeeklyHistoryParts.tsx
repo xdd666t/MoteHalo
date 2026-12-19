@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, CalendarRange, TrendingDown, TrendingUp } from "lucide-react";
-import { MoteBadge } from "@mote/core-design-system";
+import { MoteHaloBadge } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatCreditUnitRate,
@@ -10,7 +10,7 @@ import {
   maskIdentity,
   type OfficialQuotaShiftEvent,
   type WeeklyBudgetHistoryEntry,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 function formatShortMonthDay(ms: number): string {
   if (!ms || !Number.isFinite(ms)) return "--";
@@ -35,18 +35,18 @@ export const WeeklyHistoryShiftsSection: React.FC<{
     data-testid="weekly-history-shifts"
     className="flex flex-col gap-2.5 rounded-[14px] p-4"
     style={{
-      backgroundColor: "var(--mote-warning-soft, var(--mote-surface-subtle))",
-      border: "1px solid color-mix(in srgb, var(--mote-warning) 35%, var(--mote-border))",
+      backgroundColor: "var(--motehalo-warning-soft, var(--motehalo-surface-subtle))",
+      border: "1px solid color-mix(in srgb, var(--motehalo-warning) 35%, var(--motehalo-border))",
     }}
   >
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2">
-        <AlertTriangle size={15} style={{ color: "var(--mote-warning)" }} />
-        <span className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
+        <AlertTriangle size={15} style={{ color: "var(--motehalo-warning)" }} />
+        <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
           官方疑似额度变动记录（已自动排除套餐升降级与促销价切换）
         </span>
       </div>
-      <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         触发条件：同套餐同定价下纯净实测显著偏离历史稳态基线
       </span>
     </div>
@@ -62,24 +62,24 @@ export const WeeklyHistoryShiftsSection: React.FC<{
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <MoteBadge tone={isShrink ? "danger" : "success"}>
+                <MoteHaloBadge tone={isShrink ? "danger" : "success"}>
                   <span className="inline-flex items-center gap-1">
                     {isShrink ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
                     {isShrink ? "疑似官方缩水" : "疑似官方扩容"}
                   </span>
-                </MoteBadge>
-                {sh.tier && <MoteBadge tone="neutral">{sh.tier}</MoteBadge>}
-                {sh.pricingMode === "promo" && <MoteBadge tone="accent">促销价</MoteBadge>}
+                </MoteHaloBadge>
+                {sh.tier && <MoteHaloBadge tone="neutral">{sh.tier}</MoteHaloBadge>}
+                {sh.pricingMode === "promo" && <MoteHaloBadge tone="accent">促销价</MoteHaloBadge>}
               </div>
               <span
                 className="font-mono text-[13px] font-semibold tabular-nums"
-                style={{ color: isShrink ? "var(--usage-danger-text, var(--mote-danger))" : "var(--usage-success-text, var(--mote-success))" }}
+                style={{ color: isShrink ? "var(--usage-danger-text, var(--motehalo-danger))" : "var(--usage-success-text, var(--motehalo-success))" }}
               >
                 {formatShiftDelta(sh.shiftPct)}
               </span>
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-[12.5px] tabular-nums">
-              <span style={{ color: "var(--mote-text-primary)" }}>
+              <span style={{ color: "var(--motehalo-text-primary)" }}>
                 基线{" "}
                 {sh.unitKind === "per_100_credits"
                   ? formatCreditUnitRate(sh.baselineBeforeUsd, currency, fxRate)
@@ -91,13 +91,13 @@ export const WeeklyHistoryShiftsSection: React.FC<{
                     : formatUsageMoney(sh.newBudgetUsd, currency, fxRate, true)}
                 </strong>
               </span>
-              <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {formatUsageDateTime(sh.detectedAtMs, false)}
               </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               <span>{sh.evidence || `纯净覆盖 ${(sh.cleanDeltaFraction * 100).toFixed(1)}% · ${sh.cleanRequests} 次请求`}</span>
-              <span style={{ color: "var(--mote-text-tertiary)" }}>{maskIdentity(sh.accountKey, privacyMode)}</span>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>{maskIdentity(sh.accountKey, privacyMode)}</span>
             </div>
           </div>
         );
@@ -154,13 +154,13 @@ export const WeeklyHistoryTrendChart: React.FC<{
     <section className="flex flex-col gap-3 rounded-[14px] p-4" style={cardStyle}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CalendarRange size={14} style={{ color: "var(--usage-primary, var(--mote-accent))" }} />
-          <span className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <CalendarRange size={14} style={{ color: "var(--usage-primary, var(--motehalo-accent))" }} />
+          <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             {hasCreditUnit ? "各周期每 100 积分等效价值走势" : "各周期实测周总额走势"}
           </span>
         </div>
         {activeHover ? (
-          <span className="font-mono text-[12px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="font-mono text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
             {formatShortMonthDay(activeHover.entry.cycleStartMs)}–{formatShortMonthDay(activeHover.entry.resetTimeMs)} ·{" "}
             {hasCreditUnit ? "100 积分 ≈ " : "实测 "}
             <strong>{fmtVal(activeHover.val)}</strong> ·{" "}
@@ -170,7 +170,7 @@ export const WeeklyHistoryTrendChart: React.FC<{
             {activeHover.entry.shiftKind === "shrink" ? " · 疑似缩水" : activeHover.entry.shiftKind === "expand" ? " · 疑似扩容" : ""}
           </span>
         ) : (
-          <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             虚线为历史均值参考；红/绿高亮点表示该周期触发了官方疑似变动
           </span>
         )}
@@ -178,8 +178,8 @@ export const WeeklyHistoryTrendChart: React.FC<{
 
       {coords.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 py-9 text-center">
-          <span className="text-[13px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>暂无已归档的周额度实测周期</span>
-          <span className="max-w-[460px] text-[11.5px] leading-5" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[13px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>暂无已归档的周额度实测周期</span>
+          <span className="max-w-[460px] text-[11.5px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
             当单个重置周期累计纯净实测达到中/高置信度（≥5% 纯净跌幅且 ≥6 次请求）时，系统会自动归档该周期的真实周额，并随跨周消耗持续提升精准度、监测官方是否暗改额度。
           </span>
         </div>
@@ -188,37 +188,37 @@ export const WeeklyHistoryTrendChart: React.FC<{
           <svg data-testid="weekly-history-trend-chart" viewBox={`0 0 ${svgW} ${svgH}`} className="h-[190px] w-full min-w-[520px]" role="img" aria-label="周额度历史走势图">
             <defs>
               <linearGradient id="weeklyHistoryAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--usage-primary, var(--mote-accent))" stopOpacity="0.24" />
-                <stop offset="100%" stopColor="var(--usage-primary, var(--mote-accent))" stopOpacity="0.02" />
+                <stop offset="0%" stopColor="var(--usage-primary, var(--motehalo-accent))" stopOpacity="0.24" />
+                <stop offset="100%" stopColor="var(--usage-primary, var(--motehalo-accent))" stopOpacity="0.02" />
               </linearGradient>
             </defs>
             {[0, 0.5, 1].map((ratio) => {
               const y = padT + plotH * (1 - ratio);
               return (
                 <g key={ratio}>
-                  <line x1={padL} y1={y} x2={svgW - padR} y2={y} stroke="var(--usage-card-border, var(--mote-border))" strokeDasharray={ratio === 0 ? undefined : "3 3"} />
-                  <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10.5" fill="var(--mote-text-tertiary)">
+                  <line x1={padL} y1={y} x2={svgW - padR} y2={y} stroke="var(--usage-card-border, var(--motehalo-border))" strokeDasharray={ratio === 0 ? undefined : "3 3"} />
+                  <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10.5" fill="var(--motehalo-text-tertiary)">
                     {ratio === 0 ? fmtVal(0) : fmtVal(yMax * ratio)}
                   </text>
                 </g>
               );
             })}
             {baselineY != null && (
-              <line x1={padL} y1={baselineY} x2={svgW - padR} y2={baselineY} stroke="var(--mote-text-secondary)" strokeOpacity="0.45" strokeDasharray="5 4" />
+              <line x1={padL} y1={baselineY} x2={svgW - padR} y2={baselineY} stroke="var(--motehalo-text-secondary)" strokeOpacity="0.45" strokeDasharray="5 4" />
             )}
             {areaPath && <path d={areaPath} fill="url(#weeklyHistoryAreaGrad)" />}
-            {linePath && <path d={linePath} fill="none" stroke="var(--usage-primary, var(--mote-accent))" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />}
+            {linePath && <path d={linePath} fill="none" stroke="var(--usage-primary, var(--motehalo-accent))" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />}
             {coords.map((pt, i) => {
               const isShrink = pt.entry.shiftKind === "shrink";
               const isExpand = pt.entry.shiftKind === "expand";
-              const fill = isShrink ? "var(--mote-danger)" : isExpand ? "var(--mote-success)" : "var(--usage-primary, var(--mote-accent))";
+              const fill = isShrink ? "var(--motehalo-danger)" : isExpand ? "var(--motehalo-success)" : "var(--usage-primary, var(--motehalo-accent))";
               const isHover = hoveredIdx === i;
               return (
                 <g key={pt.entry.id} className="cursor-pointer" onMouseEnter={() => setHoveredIdx(i)} onMouseLeave={() => setHoveredIdx(null)}>
                   {(isShrink || isExpand || isHover) && <circle cx={pt.x} cy={pt.y} r={isHover ? 9 : 7} fill={fill} fillOpacity="0.2" />}
-                  <circle cx={pt.x} cy={pt.y} r={isHover ? 4.8 : isShrink || isExpand ? 4.5 : 3.5} fill={fill} stroke="var(--mote-surface)" strokeWidth="1.5" />
+                  <circle cx={pt.x} cy={pt.y} r={isHover ? 4.8 : isShrink || isExpand ? 4.5 : 3.5} fill={fill} stroke="var(--motehalo-surface)" strokeWidth="1.5" />
                   {(chartPoints.length <= 10 || i === 0 || i === chartPoints.length - 1 || i % Math.ceil(chartPoints.length / 7) === 0) && (
-                    <text x={pt.x} y={svgH - 8} textAnchor="middle" fontSize="10" fill="var(--mote-text-tertiary)">
+                    <text x={pt.x} y={svgH - 8} textAnchor="middle" fontSize="10" fill="var(--motehalo-text-tertiary)">
                       {formatShortMonthDay(pt.entry.resetTimeMs)}
                     </text>
                   )}
@@ -242,17 +242,17 @@ export const WeeklyHistoryArchiveTable: React.FC<{
   readonly cardStyle: React.CSSProperties;
 }> = ({ entries, hasCreditUnit = false, accountEmail, currency, fxRate, privacyMode, cardStyle }) => (
   <section className="overflow-hidden rounded-[14px]" style={cardStyle}>
-    <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--usage-card-border, var(--mote-border))" }}>
-      <h3 className="text-[14px] font-medium" style={{ color: "var(--mote-text-primary)" }}>周期实测归档明细</h3>
-      <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>每周期仅计权一次，自动区分本机、他机同步与断档弥补</span>
+    <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))" }}>
+      <h3 className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>周期实测归档明细</h3>
+      <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>每周期仅计权一次，自动区分本机、他机同步与断档弥补</span>
     </div>
     {entries.length === 0 ? (
-      <div className="py-6 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>暂无归档周期记录</div>
+      <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>暂无归档周期记录</div>
     ) : (
       <div className="overflow-x-auto">
         <table data-testid="weekly-history-table" className="w-full border-collapse text-left text-[12.5px] tabular-nums">
           <thead>
-            <tr className="h-9 text-[11.5px]" style={{ color: "var(--mote-text-tertiary)", borderBottom: "1px solid var(--usage-card-border, var(--mote-border))" }}>
+            <tr className="h-9 text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)", borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))" }}>
               <th className="px-4 font-normal">周期窗口</th>
               {accountEmail === "all" && <th className="px-3 font-normal">账号</th>}
               <th className="px-3 font-normal">套餐 / 口径</th>
@@ -269,31 +269,31 @@ export const WeeklyHistoryArchiveTable: React.FC<{
               const isShrink = row.shiftKind === "shrink";
               const isExpand = row.shiftKind === "expand";
               return (
-                <tr key={row.id} className="h-11 border-b transition-colors last:border-b-0 hover:bg-[var(--mote-surface-subtle)]" style={{ borderColor: "var(--usage-card-border, var(--mote-border))" }}>
-                  <td className="px-4 font-mono text-[12px]" style={{ color: "var(--mote-text-primary)" }}>
+                <tr key={row.id} className="h-11 border-b transition-colors last:border-b-0 hover:bg-[var(--motehalo-surface-subtle)]" style={{ borderColor: "var(--usage-card-border, var(--motehalo-border))" }}>
+                  <td className="px-4 font-mono text-[12px]" style={{ color: "var(--motehalo-text-primary)" }}>
                     {formatCycleShort(row.cycleStartMs)} — {formatCycleShort(row.resetTimeMs)}
                   </td>
                   {accountEmail === "all" && (
-                    <td className="px-3 text-[12px]" style={{ color: "var(--mote-text-secondary)" }}>
+                    <td className="px-3 text-[12px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                       {maskIdentity(row.accountKey, privacyMode)}
                     </td>
                   )}
                   <td className="px-3">
                     <div className="flex flex-wrap items-center gap-1">
-                      <MoteBadge tone="neutral">{row.tier || "DEFAULT"}</MoteBadge>
-                      {row.label && <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>{row.label}</span>}
-                      {row.pricingMode === "promo" && <MoteBadge tone="accent">促销价</MoteBadge>}
+                      <MoteHaloBadge tone="neutral">{row.tier || "DEFAULT"}</MoteHaloBadge>
+                      {row.label && <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{row.label}</span>}
+                      {row.pricingMode === "promo" && <MoteHaloBadge tone="accent">促销价</MoteHaloBadge>}
                     </div>
                   </td>
                   {hasCreditUnit && (
-                    <td className="px-3 text-right font-semibold" style={{ color: "var(--usage-primary, var(--mote-accent))" }}>
+                    <td className="px-3 text-right font-semibold" style={{ color: "var(--usage-primary, var(--motehalo-accent))" }}>
                       {(row.usdPer100Credits ?? 0) > 0
                         ? `≈${formatCreditUnitRate(row.usdPer100Credits, currency, fxRate)}`
                         : "--"}
                     </td>
                   )}
                   {hasCreditUnit && (
-                    <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                    <td className="px-3 text-right" style={{ color: "var(--motehalo-text-secondary)" }}>
                       {(row.cleanDeltaCredits ?? 0) > 0
                         ? `${formatCredits(row.cleanDeltaCredits)}`
                         : (row.creditsUsed ?? 0) > 0
@@ -301,26 +301,26 @@ export const WeeklyHistoryArchiveTable: React.FC<{
                           : "--"}
                     </td>
                   )}
-                  <td className="px-3 text-right font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                  <td className="px-3 text-right font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                     ≈{formatUsageMoney(row.impliedBudgetUsd || row.finalBudgetUsd, currency, fxRate, true)}
                   </td>
-                  <td className="px-3 text-right" style={{ color: "var(--mote-text-secondary)" }}>
+                  <td className="px-3 text-right" style={{ color: "var(--motehalo-text-secondary)" }}>
                     {(row.cleanDeltaFraction * 100).toFixed(1)}% ({row.cleanRequests}次)
                   </td>
-                  <td className="px-3 text-right text-[11.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+                  <td className="px-3 text-right text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                     <span>{formatUsageMoney(row.observedLocalUsd, currency, fxRate)}</span>
-                    {(row.syncedOtherUsd ?? 0) > 0 && <span style={{ color: "var(--mote-accent)" }}> + {formatUsageMoney(row.syncedOtherUsd, currency, fxRate)}</span>}
-                    {(row.estimatedGapUsd ?? 0) > 0 && <span style={{ color: "var(--mote-warning)" }}> + 补{formatUsageMoney(row.estimatedGapUsd, currency, fxRate)}</span>}
+                    {(row.syncedOtherUsd ?? 0) > 0 && <span style={{ color: "var(--motehalo-accent)" }}> + {formatUsageMoney(row.syncedOtherUsd, currency, fxRate)}</span>}
+                    {(row.estimatedGapUsd ?? 0) > 0 && <span style={{ color: "var(--motehalo-warning)" }}> + 补{formatUsageMoney(row.estimatedGapUsd, currency, fxRate)}</span>}
                   </td>
                   <td className="px-4 text-right">
                     {isShrink || isExpand ? (
-                      <MoteBadge tone={isShrink ? "danger" : "success"}>
+                      <MoteHaloBadge tone={isShrink ? "danger" : "success"}>
                         {isShrink ? "缩水" : "扩容"} {formatShiftDelta(row.shiftPct)}
-                      </MoteBadge>
+                      </MoteHaloBadge>
                     ) : row.baselineBeforeUsd && row.baselineBeforeUsd > 0 ? (
-                      <span style={{ color: "var(--mote-text-tertiary)" }}>{formatShiftDelta(row.shiftPct)}</span>
+                      <span style={{ color: "var(--motehalo-text-tertiary)" }}>{formatShiftDelta(row.shiftPct)}</span>
                     ) : (
-                      <span style={{ color: "var(--mote-text-tertiary)" }}>首个基线</span>
+                      <span style={{ color: "var(--motehalo-text-tertiary)" }}>首个基线</span>
                     )}
                   </td>
                 </tr>

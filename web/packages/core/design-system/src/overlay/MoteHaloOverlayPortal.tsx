@@ -1,24 +1,24 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { MOTE_MOTION, prefersReducedMotion, type MoteOverlayMotion } from "./motionTokens";
+import { MOTEHALO_MOTION, prefersReducedMotion, type MoteHaloOverlayMotion } from "./motionTokens";
 import {
   focusInitialElement,
-  MOTE_OVERLAY_RANK,
-  MoteOverlayDismissShield,
+  MOTEHALO_OVERLAY_RANK,
+  MoteHaloOverlayDismissShield,
   trapFocusOnTabKeyDown,
   useBackdropDismiss,
   useFocusRestore,
-  useMoteEscapeLayer,
+  useMoteHaloEscapeLayer,
   useOverlayStackOrder,
-  type MoteOverlayTier,
+  type MoteHaloOverlayTier,
 } from "./overlayStack";
 
-export interface MoteOverlayPortalProps {
+export interface MoteHaloOverlayPortalProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly ariaLabel: string;
-  readonly tier?: MoteOverlayTier;
-  readonly motion?: MoteOverlayMotion;
+  readonly tier?: MoteHaloOverlayTier;
+  readonly motion?: MoteHaloOverlayMotion;
   readonly dismissible?: boolean;
   readonly closeOnBackdrop?: boolean;
   readonly closeOnEscape?: boolean;
@@ -43,7 +43,7 @@ export interface MoteOverlayPortalProps {
  * - 拖出防误关 + 200ms 开启保护 + 关后透明防穿透护盾
  * - Tab 焦点锁 + 关后焦点归位 + 不可关态微抖反馈
  */
-export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
+export const MoteHaloOverlayPortal: React.FC<MoteHaloOverlayPortalProps> = ({
   open,
   onClose,
   ariaLabel,
@@ -79,7 +79,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
 
     // 用 WAAPI additive 层叠加微抖，避免切换 CSS animation-name 导致结束后重播进场动画而闪烁
     const surface = contentRef.current?.querySelector<HTMLElement>(
-      '[data-modal-surface="true"], .mote-overlay-surface',
+      '[data-modal-surface="true"], .motehalo-overlay-surface',
     );
     if (surface && typeof surface.animate === "function" && !prefersReducedMotion()) {
       nudgeAnimRef.current?.cancel();
@@ -92,7 +92,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
           { transform: "translate3d(0, 0, 0)", offset: 1 },
         ],
         {
-          duration: MOTE_MOTION.nudgeMs,
+          duration: MOTEHALO_MOTION.nudgeMs,
           easing: "cubic-bezier(0.36, 0.07, 0.19, 0.97)",
           composite: "add",
         },
@@ -103,7 +103,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
       nudgeTimerRef.current = null;
       setNudging(false);
       onNudgeChange?.(false);
-    }, MOTE_MOTION.nudgeMs);
+    }, MOTEHALO_MOTION.nudgeMs);
   }, [onNudgeChange]);
 
   useEffect(
@@ -123,7 +123,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
   const canCloseByEscape = !passive && dismissible && closeOnEscape;
   const canCloseByBackdrop = !passive && dismissible && closeOnBackdrop;
 
-  useMoteEscapeLayer(open && !passive, () => {
+  useMoteHaloEscapeLayer(open && !passive, () => {
     if (canCloseByEscape) {
       onClose();
     } else {
@@ -146,9 +146,9 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
     return target === content || (target instanceof HTMLElement && target.dataset.lightboxStage === "true");
   };
 
-  const zIndex = MOTE_OVERLAY_RANK[tier] + stackOrder;
+  const zIndex = MOTEHALO_OVERLAY_RANK[tier] + stackOrder;
   const backdropBg =
-    backdropKind === "lightbox" ? "var(--mote-backdrop-lightbox)" : "var(--mote-backdrop)";
+    backdropKind === "lightbox" ? "var(--motehalo-backdrop-lightbox)" : "var(--motehalo-backdrop)";
 
   return (
     <>
@@ -162,7 +162,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
         <Dialog.Portal>
           <Dialog.Content
             ref={contentRef}
-            data-mote-overlay-layer="true"
+            data-motehalo-overlay-layer="true"
             data-overlay-layer={tier}
             data-overlay-motion={motion}
             data-overlay-rank={String(zIndex)}
@@ -183,7 +183,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
               }
             }}
             onEscapeKeyDown={(e) => {
-              // 由全局 LIFO MoteEscapeStack 统一接管，防止 Radix 与栈双重触发
+              // 由全局 LIFO MoteHaloEscapeStack 统一接管，防止 Radix 与栈双重触发
               e.preventDefault();
             }}
             onPointerDownOutside={(e) => e.preventDefault()}
@@ -215,12 +215,12 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
                 trapFocusOnTabKeyDown(e, contentRef.current);
               }
             }}
-            className={`mote-overlay-layer fixed inset-0 flex outline-none ${passive ? "pointer-events-none" : ""} ${containerClassName}`}
+            className={`motehalo-overlay-layer fixed inset-0 flex outline-none ${passive ? "pointer-events-none" : ""} ${containerClassName}`}
           >
             <div
               aria-hidden="true"
               data-modal-backdrop="true"
-              className={`mote-overlay-backdrop pointer-events-none fixed inset-0 ${backdropClassName}`}
+              className={`motehalo-overlay-backdrop pointer-events-none fixed inset-0 ${backdropClassName}`}
               style={{ backgroundColor: backdropBg }}
             />
             {srOnlyTitle && <Dialog.Title className="sr-only">{ariaLabel}</Dialog.Title>}
@@ -228,7 +228,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {backdropDismiss.localShieldActive && <MoteOverlayDismissShield />}
+      {backdropDismiss.localShieldActive && <MoteHaloOverlayDismissShield />}
     </>
   );
 };

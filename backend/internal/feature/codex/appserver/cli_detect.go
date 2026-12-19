@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 var reCLIVersion = regexp.MustCompile(`(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)`)
@@ -82,7 +82,7 @@ func (m *Manager) commandRunner() CommandRunnerFunc {
 	return defaultCommandRunner
 }
 
-// DetectCLI 探测本机全部官方 Codex CLI 候选路径，并在 Mote 托管版与系统原生版之间择优选取版本号更高者。
+// DetectCLI 探测本机全部官方 Codex CLI 候选路径，并在 MoteHalo 托管版与系统原生版之间择优选取版本号更高者。
 func (m *Manager) DetectCLI(ctx context.Context) proto.CodexCLIStatus {
 	cands := m.collectCLICandidates()
 	if len(cands) == 0 {
@@ -192,7 +192,7 @@ func isBetterCandidate(a, b probedCandidate) bool {
 	if cmp != 0 {
 		return cmp > 0
 	}
-	return a.cand.source == "mote_managed" && b.cand.source != "mote_managed"
+	return a.cand.source == "motehalo_managed" && b.cand.source != "motehalo_managed"
 }
 
 func (m *Manager) probeCandidate(ctx context.Context, cand cliCandidate) (*probedCandidate, string) {
@@ -290,7 +290,7 @@ func (m *Manager) collectCLICandidates() []cliCandidate {
 		}
 	}
 	if mp := m.managedCodexCLIPath(); mp != "" {
-		add(mp, "mote_managed")
+		add(mp, "motehalo_managed")
 	}
 	if m.deps.Svc.Host != nil && m.deps.Svc.Host.IsolatedHost() {
 		return cands

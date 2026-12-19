@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin, CompactQuotaChip } from "@mote/ai-sdk";
-import { formatLiveQuotaTooltip, maskIdentity, resolveAccountAuthAlert } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin, CompactQuotaChip } from "@motehalo/ai-sdk";
+import { formatLiveQuotaTooltip, maskIdentity, resolveAccountAuthAlert } from "@motehalo/ai-sdk";
 import { CodexAccountCard } from "./components/CodexAccountCard";
 import { CodexDetailBody } from "./components/CodexDetailBody";
 import { CodexIcon } from "./CodexIcon";

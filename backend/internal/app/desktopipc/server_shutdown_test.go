@@ -32,7 +32,7 @@ func TestServerShutdownCancelsInFlightRPCImmediately(t *testing.T) {
 	go func() {
 		defer close(reqDone)
 		req, _ := http.NewRequest(http.MethodPost, srv.BaseURL()+"/api/rpc", bytes.NewBufferString(`{"method":"test.block","params":{}}`))
-		req.Header.Set("X-Mote-Token", "test-token")
+		req.Header.Set("X-MoteHalo-Token", "test-token")
 		client := &http.Client{Timeout: 5 * time.Second}
 		resp, err := client.Do(req)
 		if err == nil && resp != nil {

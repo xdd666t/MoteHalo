@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle, Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -8,7 +8,7 @@ import {
   planBadgeTone,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { WorkBuddyPayload, WorkBuddyQuota } from "./types";
 
 const WBGroupKindLabel: Record<string, string> = {
@@ -29,28 +29,28 @@ export const WorkBuddyDetailBody: React.FC<{
       <div
         className="flex items-center justify-between rounded-[11px] px-3.5 py-2.5"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             总剩余可用积分（对齐 resourceSummary.Packages）
           </div>
           <div className="mt-0.5 flex items-center gap-2">
             <span
               className="font-mono text-xl font-bold tabular-nums"
-              style={{ color: "var(--mote-text-primary)" }}
+              style={{ color: "var(--motehalo-text-primary)" }}
             >
               {q?.unlimited ? "无限制" : formatCredits(q?.totalLeft)}
             </span>
-            <MoteBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "国内版"}</MoteBadge>
+            <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "国内版"}</MoteHaloBadge>
           </div>
         </div>
         {q && (q.expiring24h ?? 0) > 0 && (
           <div
             className="flex items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-xs font-medium"
-            style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}
+            style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
           >
             <AlertTriangle size={13} />
             24h 到期 {formatCredits(q.expiring24h)}
@@ -58,11 +58,11 @@ export const WorkBuddyDetailBody: React.FC<{
         )}
       </div>
 
-      <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+      <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         活跃积分包明细 ({packages.length})
       </div>
       {packages.length === 0 ? (
-        <div className="py-6 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
           暂无活跃积分包明细，请先刷新该账号。
         </div>
       ) : (
@@ -82,39 +82,39 @@ export const WorkBuddyDetailBody: React.FC<{
                 key={`${pkg.id}-${idx}`}
                 className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2"
                 style={{
-                  backgroundColor: "var(--mote-surface-subtle)",
-                  border: "1px solid var(--mote-border)",
+                  backgroundColor: "var(--motehalo-surface-subtle)",
+                  border: "1px solid var(--motehalo-border)",
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <span
                       className="truncate text-xs font-semibold"
-                      style={{ color: "var(--mote-text-primary)" }}
+                      style={{ color: "var(--motehalo-text-primary)" }}
                     >
                       {pkg.name}
                     </span>
-                    <MoteBadge tone={soon ? "warning" : "neutral"}>
+                    <MoteHaloBadge tone={soon ? "warning" : "neutral"}>
                       {WBGroupKindLabel[pkg.groupKind] ?? pkg.groupKind}
-                    </MoteBadge>
+                    </MoteHaloBadge>
                   </div>
                   <span
                     className="shrink-0 font-mono text-xs font-semibold tabular-nums"
-                    style={{ color: "var(--mote-text-primary)" }}
+                    style={{ color: "var(--motehalo-text-primary)" }}
                   >
                     {pkg.unlimited
                       ? "无限制"
                       : `${formatCredits(pkg.left)} / ${formatCredits(pkg.total)}`}
                   </span>
                 </div>
-                <MoteProgressBar
+                <MoteHaloProgressBar
                   percent={pct}
                   tone={pkg.unlimited ? "success" : quotaTone(pct)}
                   height={4}
                 />
                 <div
                   className="flex items-center justify-between text-[10px]"
-                  style={{ color: soon ? "var(--mote-warning)" : "var(--mote-text-tertiary)" }}
+                  style={{ color: soon ? "var(--motehalo-warning)" : "var(--motehalo-text-tertiary)" }}
                 >
                   <span className="font-mono">{pkg.packageCode}</span>
                   {timeMs && timeMs > 0 ? (

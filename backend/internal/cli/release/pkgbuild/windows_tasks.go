@@ -1,9 +1,9 @@
 package pkgbuild
 
 import (
-	"mote/backend/internal/cli/arch"
-	"mote/backend/internal/cli/cliutil"
-	"mote/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/cli/arch"
+	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/release/changelog"
 	"context"
 	"fmt"
 	"os"
@@ -14,14 +14,14 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/foundation"
 )
 
 // WindowsBuildOptions 定义桌面端 EXE 与安装包构建选项。
 type WindowsBuildOptions struct {
 	SkipTests   bool
 	SkipWeb     bool   // 复用已构建好的 web/dist（CI 零 Node/pnpm 打包）
-	SkipBuild   bool   // 复用已交叉编译好的 dist/windows/Mote.exe（CI 零 Go 打包）
+	SkipBuild   bool   // 复用已交叉编译好的 dist/windows/MoteHalo.exe（CI 零 Go 打包）
 	ForceWeb    bool
 	Compression string // fast | normal | max（空默认 normal）
 }
@@ -40,9 +40,9 @@ func buildStopProcessesInRootScript(targetRoot string) string {
 	)
 }
 
-// StopMoteProcesses 清理运行中的 Mote.exe 进程，避免打包或安装时文件占用。
+// StopMoteHaloProcesses 清理运行中的 MoteHalo.exe 进程，避免打包或安装时文件占用。
 // 当 targetRoot 非空时，仅清理可执行文件位于该目录树下的进程，避免误杀其他目录中正常运行的安装版实例。
-func StopMoteProcesses(targetRoot string) int {
+func StopMoteHaloProcesses(targetRoot string) int {
 	cleanedTarget := strings.TrimSpace(targetRoot)
 	if cleanedTarget != "" {
 		if absTarget, err := filepath.Abs(cleanedTarget); err == nil {
@@ -50,20 +50,20 @@ func StopMoteProcesses(targetRoot string) int {
 		}
 	}
 	if runtime.GOOS != "windows" {
-		pattern := "Mote"
+		pattern := "MoteHalo"
 		if cleanedTarget != "" {
 			pattern = cleanedTarget
 		}
 		_, _ = cliutil.RunCapture("", nil, "pkill", "-f", pattern)
 		return 0
 	}
-	if killed := stopMoteProcessesNative(cleanedTarget); killed >= 0 {
+	if killed := stopMoteHaloProcessesNative(cleanedTarget); killed >= 0 {
 		if killed > 0 {
 			time.Sleep(200 * time.Millisecond)
 			if cleanedTarget != "" {
-				fmt.Printf("[windows] 已清理目录 %s 下的 %d 个 Mote 进程\n", cleanedTarget, killed)
+				fmt.Printf("[windows] 已清理目录 %s 下的 %d 个 MoteHalo 进程\n", cleanedTarget, killed)
 			} else {
-				fmt.Printf("[windows] 已清理 %d 个运行中的 Mote.exe 进程\n", killed)
+				fmt.Printf("[windows] 已清理 %d 个运行中的 MoteHalo.exe 进程\n", killed)
 			}
 		}
 		return 0
@@ -72,15 +72,15 @@ func StopMoteProcesses(targetRoot string) int {
 		psScript := buildStopProcessesInRootScript(cleanedTarget)
 		_, _ = cliutil.RunCapture("", nil, "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript)
 		time.Sleep(200 * time.Millisecond)
-		fmt.Printf("[windows] 已清理目录 %s 下的 Mote 进程\n", cleanedTarget)
+		fmt.Printf("[windows] 已清理目录 %s 下的 MoteHalo 进程\n", cleanedTarget)
 		return 0
 	}
-	_, _ = cliutil.RunCapture("", nil, "taskkill", "/F", "/IM", "Mote.exe", "/T")
+	_, _ = cliutil.RunCapture("", nil, "taskkill", "/F", "/IM", "MoteHalo.exe", "/T")
 	time.Sleep(200 * time.Millisecond)
 	return 0
 }
 
-// GenerateAppIcon 纯 Go 生成 docs/installer/assets/Mote.png、Mote.ico 及桌面端 PE 资源 (.syso)。
+// GenerateAppIcon 纯 Go 生成 docs/installer/assets/MoteHalo.png、MoteHalo.ico 及桌面端 PE 资源 (.syso)。
 func GenerateAppIcon(repoRoot string) int {
 	assetsDir := filepath.Join(repoRoot, "docs", "installer", "assets")
 	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
@@ -88,8 +88,8 @@ func GenerateAppIcon(repoRoot string) int {
 		return 1
 	}
 
-	pngPath := filepath.Join(assetsDir, "Mote.png")
-	icoPath := filepath.Join(assetsDir, "Mote.ico")
+	pngPath := filepath.Join(assetsDir, "MoteHalo.png")
+	icoPath := filepath.Join(assetsDir, "MoteHalo.ico")
 
 	if _, err := WriteFileIfChanged(pngPath, foundation.BuildAppIconPNG(256), 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "[generate-icon] 写入 PNG 失败: %v\n", err)
@@ -109,7 +109,7 @@ func GenerateAppIcon(repoRoot string) int {
 	if verErr != nil || strings.TrimSpace(version) == "" {
 		version = "0.1.0"
 	}
-	sysoPath := filepath.Join(repoRoot, "backend", "cmd", "mote-desktop", "rsrc_windows_amd64.syso")
+	sysoPath := filepath.Join(repoRoot, "backend", "cmd", "motehalo-desktop", "rsrc_windows_amd64.syso")
 	sysoBytes, err := foundation.BuildWindowsResourceSyso(version, "amd64")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[generate-icon] 构建 Windows PE 资源 (.syso) 失败: %v\n", err)
@@ -144,7 +144,7 @@ func BuildWindowsExeWithOptions(repoRoot string, opts WindowsBuildOptions) int {
 	webDir := filepath.Join(repoRoot, "web")
 	distDir := filepath.Join(repoRoot, "dist", "windows")
 	webDistTarget := filepath.Join(distDir, "web-dist")
-	exeOut := filepath.Join(distDir, "Mote.exe")
+	exeOut := filepath.Join(distDir, "MoteHalo.exe")
 
 	fmt.Println("==> 1/3 并行执行架构门禁、Web 前端构建（支持源码指纹缓存）与零 CGO Go 桌面端编译")
 	code, stats := runWindowsBuildPhase(repoRoot, webDir, distDir, exeOut, opts)
@@ -283,10 +283,10 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 		return code
 	}
 	backendDir := filepath.Join(repoRoot, "backend")
-	sysoPath := filepath.Join(backendDir, "cmd", "mote-desktop", "rsrc_windows_amd64.syso")
+	sysoPath := filepath.Join(backendDir, "cmd", "motehalo-desktop", "rsrc_windows_amd64.syso")
 	defer func() { _ = os.Remove(sysoPath) }()
 
-	StopMoteProcesses(distDir)
+	StopMoteHaloProcesses(distDir)
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
 		fmt.Fprintf(os.Stderr, "[build-exe] 创建输出目录失败: %v\n", err)
 		return 1
@@ -298,24 +298,24 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 	if verErr != nil || strings.TrimSpace(version) == "" {
 		version = "0.1.0"
 	}
-	ldflags := fmt.Sprintf("-s -w -H=windowsgui -X mote/backend/internal/core/foundation.BuildVersion=%s", version)
+	ldflags := fmt.Sprintf("-s -w -H=windowsgui -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
 	if mygoFlags := mygoUpdateLdflags(repoRoot); mygoFlags != "" {
 		ldflags += mygoFlags
 	} else {
-		fmt.Fprintln(os.Stderr, "[build-exe] 提示: mygo.config.ts 尚未配置 updates.publicKey，本次产物自更新将处于未启用态（运行 `mote-cli release keygen` 即可启用）")
+		fmt.Fprintln(os.Stderr, "[build-exe] 提示: mygo.config.ts 尚未配置 updates.publicKey，本次产物自更新将处于未启用态（运行 `motehalo-cli release keygen` 即可启用）")
 	}
 	buildEnv := map[string]string{"CGO_ENABLED": "0"}
-	if err := cliutil.RunStreamingContext(ctx, backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+ldflags, "-o", exeOut, "./cmd/mote-desktop"); err != nil {
+	if err := cliutil.RunStreamingContext(ctx, backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+ldflags, "-o", exeOut, "./cmd/motehalo-desktop"); err != nil {
 		if ctx.Err() == nil {
 			fmt.Fprintf(os.Stderr, "[build-exe] Go 编译失败: %v\n", err)
 		}
 		return 1
 	}
-	cliOut := filepath.Join(distDir, "mote-cli.exe")
-	cliLdflags := fmt.Sprintf("-s -w -X mote/backend/internal/core/foundation.BuildVersion=%s", version)
-	if err := cliutil.RunStreamingContext(ctx, backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+cliLdflags, "-o", cliOut, "./cmd/mote-cli"); err != nil {
+	cliOut := filepath.Join(distDir, "motehalo-cli.exe")
+	cliLdflags := fmt.Sprintf("-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
+	if err := cliutil.RunStreamingContext(ctx, backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+cliLdflags, "-o", cliOut, "./cmd/motehalo-cli"); err != nil {
 		if ctx.Err() == nil {
-			fmt.Fprintf(os.Stderr, "[build-exe] mote-cli 编译失败: %v\n", err)
+			fmt.Fprintf(os.Stderr, "[build-exe] motehalo-cli 编译失败: %v\n", err)
 		}
 		return 1
 	}
@@ -324,14 +324,14 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 }
 
 func copyWindowsDistIcon(repoRoot, distDir string) {
-	icoSrc := filepath.Join(repoRoot, "docs", "installer", "assets", "Mote.ico")
+	icoSrc := filepath.Join(repoRoot, "docs", "installer", "assets", "MoteHalo.ico")
 	if rawIcon, readErr := os.ReadFile(icoSrc); readErr == nil {
-		_, _ = WriteFileIfChanged(filepath.Join(distDir, "Mote.ico"), rawIcon, 0o644)
+		_, _ = WriteFileIfChanged(filepath.Join(distDir, "MoteHalo.ico"), rawIcon, 0o644)
 	}
 }
 
 func runWindowsExeSmokeVerify(distDir, exeOut, webDistTarget string) (string, int) {
-	smokeDataDir, err := os.MkdirTemp("", "mote-smoke-*")
+	smokeDataDir, err := os.MkdirTemp("", "motehalo-smoke-*")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[build-exe] 创建临时自检目录失败: %v\n", err)
 		return "", 1
@@ -347,7 +347,7 @@ func runWindowsExeSmokeVerify(distDir, exeOut, webDistTarget string) (string, in
 		"--static-dir", webDistTarget,
 		"--smoke-verify",
 	)
-	if err != nil || !strings.Contains(res.Stdout, "MOTE_SMOKE_OK") {
+	if err != nil || !strings.Contains(res.Stdout, "MOTEHALO_SMOKE_OK") {
 		fmt.Fprintf(os.Stderr, "[build-exe] 冒烟自检失败: err=%v, stdout=%s, stderr=%s\n", err, res.Stdout, res.Stderr)
 		return "", 1
 	}
@@ -436,7 +436,7 @@ func runInnoSetupInstaller(repoRoot string, compression string) int {
 	}
 
 	appDir := filepath.Join(repoRoot, "dist", "windows")
-	exePath := filepath.Join(appDir, "Mote.exe")
+	exePath := filepath.Join(appDir, "MoteHalo.exe")
 	if !cliutil.FileExists(exePath) {
 		fmt.Fprintf(os.Stderr, "[build-installer] 缺少桌面可执行文件: %s\n", exePath)
 		return 1
@@ -459,9 +459,9 @@ func runInnoSetupInstaller(repoRoot string, compression string) int {
 		return 1
 	}
 	tInstaller := time.Now()
-	issPath := filepath.Join(repoRoot, "docs", "scripts", "windows", "mote.iss")
-	iconPath := filepath.Join(repoRoot, "docs", "installer", "assets", "Mote.ico")
-	outputBaseName := fmt.Sprintf("Mote-Setup-%s", version)
+	issPath := filepath.Join(repoRoot, "docs", "scripts", "windows", "motehalo.iss")
+	iconPath := filepath.Join(repoRoot, "docs", "installer", "assets", "MoteHalo.ico")
+	outputBaseName := fmt.Sprintf("MoteHalo-Setup-%s", version)
 	compressionMode := resolveInnoCompression(compression)
 	compressionThreads := resolveInnoThreads()
 
@@ -489,7 +489,7 @@ func runInnoSetupInstaller(repoRoot string, compression string) int {
 
 	docsInstallerDir := filepath.Join(repoRoot, "docs", "installer")
 	_ = os.MkdirAll(docsInstallerDir, 0o755)
-	docsInstallerPath := filepath.Join(docsInstallerDir, fmt.Sprintf("Mote_setup_%s.exe", version))
+	docsInstallerPath := filepath.Join(docsInstallerDir, fmt.Sprintf("MoteHalo_setup_%s.exe", version))
 	if err := cliutil.CopyFile(expectedInstaller, docsInstallerPath); err != nil {
 		fmt.Fprintf(os.Stderr, "[build-installer] 同步安装包至 docs/installer 失败: %v\n", err)
 		return 1

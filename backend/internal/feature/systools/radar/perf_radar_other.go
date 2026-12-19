@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/platform"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/platform"
+	"motehalo/backend/internal/core/process"
 )
 
 type PerfCollector struct{}

@@ -1,11 +1,11 @@
 import React from "react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatShortDateTime,
   maskIdentity,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { formatZCodeProviderLabel, type ZCodePayload, type ZCodeQuota } from "./types";
 
 export const ZCodeDetailBody: React.FC<{
@@ -21,22 +21,22 @@ export const ZCodeDetailBody: React.FC<{
     <div className="flex flex-col gap-3 text-xs">
       <div
         className="grid grid-cols-2 gap-2 rounded-[10px] p-3"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             服务分区
           </div>
           <div className="mt-0.5 font-semibold">{provLabel}</div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             认证模式
           </div>
           <div className="mt-0.5 font-semibold">{isApiKey ? "API Key" : "OAuth 会话"}</div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             账号标识
           </div>
           <div className="mt-0.5 truncate font-mono">
@@ -44,14 +44,14 @@ export const ZCodeDetailBody: React.FC<{
           </div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             套餐计划
           </div>
           <div className="mt-0.5 font-semibold">{q?.plan || p.planType || "Free"}</div>
         </div>
         {p.teamPlan && (
           <div className="col-span-2">
-            <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               Team 组织 / 项目
             </div>
             <div className="mt-0.5 font-mono text-[11px]">
@@ -63,23 +63,23 @@ export const ZCodeDetailBody: React.FC<{
 
       {!isApiKey && q?.items && q.items.length > 0 && (
         <div className="flex flex-col gap-2">
-          <div className="font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+          <div className="font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
             配额明细
           </div>
           {q.items.map((item, idx) => (
             <div
               key={item.id || `${item.name}-${idx}`}
               className="flex flex-col gap-1.5 rounded-[9px] p-2.5"
-              style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-medium">{item.name}</span>
-                <MoteBadge tone={quotaTone(item.remainingPercent)}>{item.remainingPercent}%</MoteBadge>
+                <MoteHaloBadge tone={quotaTone(item.remainingPercent)}>{item.remainingPercent}%</MoteHaloBadge>
               </div>
-              <MoteProgressBar percent={item.remainingPercent} tone={quotaTone(item.remainingPercent)} height={4} />
+              <MoteHaloProgressBar percent={item.remainingPercent} tone={quotaTone(item.remainingPercent)} height={4} />
               <div
                 className="flex items-center justify-between text-[10px] font-mono"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 <span>
                   剩余 {Math.round(item.remaining)} / 总量 {Math.round(item.total)}

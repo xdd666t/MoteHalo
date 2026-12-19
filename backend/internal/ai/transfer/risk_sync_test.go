@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/spi/risk"
-	"mote/backend/internal/ai/store"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi/risk"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func TestRestrainedRiskTimelineSync(t *testing.T) {

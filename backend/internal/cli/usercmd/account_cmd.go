@@ -1,7 +1,7 @@
 package usercmd
 
 import (
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/cliutil"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/app/desktopipc"
 )
 
-// DoctorReport 描述本机 Mote 后台连通性与账户总览健康快照（零凭据、零 Token）。
+// DoctorReport 描述本机 MoteHalo 后台连通性与账户总览健康快照（零凭据、零 Token）。
 type DoctorReport struct {
 	Connected        bool   `json:"connected"`
 	BaseURL          string `json:"baseUrl,omitempty"`
@@ -103,7 +103,7 @@ type AccountQuotaOutput struct {
 	LastRefreshedAt int64           `json:"lastRefreshedAt,omitempty"`
 }
 
-// FetchDoctorReport 探测本机 Mote 后台健康态与 AI 账号概览。
+// FetchDoctorReport 探测本机 MoteHalo 后台健康态与 AI 账号概览。
 func FetchDoctorReport(ctx context.Context, dataDir string) DoctorReport {
 	ep, err := desktopipc.DiscoverLocalEndpoint(dataDir)
 	report := DoctorReport{
@@ -152,7 +152,7 @@ func FetchDoctorReport(ctx context.Context, dataDir string) DoctorReport {
 	return report
 }
 
-// FetchPlatforms 查询本机 Mote 已注册的所有 AI 平台摘要。
+// FetchPlatforms 查询本机 MoteHalo 已注册的所有 AI 平台摘要。
 func FetchPlatforms(ctx context.Context, dataDir string) ([]PlatformSummaryItem, error) {
 	client, err := desktopipc.DiscoverClient(dataDir)
 	if err != nil {
@@ -319,7 +319,7 @@ func FetchAccountQuota(ctx context.Context, dataDir, platform, accountID string,
 	}, nil
 }
 
-// PerformAccountSwitch 通过本机运行中 Mote 守护进程执行安全重启切号（自动走快照备份与锁保护）。
+// PerformAccountSwitch 通过本机运行中 MoteHalo 守护进程执行安全重启切号（自动走快照备份与锁保护）。
 func PerformAccountSwitch(ctx context.Context, dataDir, platform, accountID, target string) (spi.SwitchResult, error) {
 	cleanPlatform := strings.ToLower(strings.TrimSpace(platform))
 	cleanID := strings.TrimSpace(accountID)
@@ -359,7 +359,7 @@ func writeJSONLine(w io.Writer, v any) error {
 	return err
 }
 
-// RunDoctorCommand 执行 `mote-cli doctor [--data-dir <dir>] [--json]`。
+// RunDoctorCommand 执行 `motehalo-cli doctor [--data-dir <dir>] [--json]`。
 func RunDoctorCommand(args []string, stdout, stderr io.Writer) int {
 	flags := cliutil.ParseArgsFlexible(args, map[string]bool{"data-dir": true})
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -374,24 +374,24 @@ func RunDoctorCommand(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if !report.Connected {
-		fmt.Fprintf(stderr, "Mote 后台未连接: %s\n", report.Error)
+		fmt.Fprintf(stderr, "MoteHalo 后台未连接: %s\n", report.Error)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Mote 后台已连接 (v%s, PID=%d, %s)\n", report.AppVersion, report.PID, report.BaseURL)
+	fmt.Fprintf(stdout, "MoteHalo 后台已连接 (v%s, PID=%d, %s)\n", report.AppVersion, report.PID, report.BaseURL)
 	fmt.Fprintf(stdout, "数据目录: %s\n", report.DataDir)
 	fmt.Fprintf(stdout, "已注册平台: %d | 账号总数: %d (健康 %d / 异常 %d) | 已探测客户端: %d\n",
 		report.PlatformCount, report.TotalAccounts, report.HealthyAccounts, report.AbnormalAccounts, report.DetectedClients)
 	return 0
 }
 
-// RunAccountCommand 执行 `mote-cli account <platforms|list|quota|switch> ...`。
+// RunAccountCommand 执行 `motehalo-cli account <platforms|list|quota|switch> ...`。
 func RunAccountCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprintln(stdout, `用法:
-  mote-cli account platforms [--data-dir <dir>] [--json]
-  mote-cli account list <platform> [--data-dir <dir>] [--json]
-  mote-cli account quota <platform> <account-id> [--refresh] [--data-dir <dir>] [--json]
-  mote-cli account switch <platform> <account-id> [--target <variant>] [--data-dir <dir>] [--json]`)
+  motehalo-cli account platforms [--data-dir <dir>] [--json]
+  motehalo-cli account list <platform> [--data-dir <dir>] [--json]
+  motehalo-cli account quota <platform> <account-id> [--refresh] [--data-dir <dir>] [--json]
+  motehalo-cli account switch <platform> <account-id> [--target <variant>] [--data-dir <dir>] [--json]`)
 		return 0
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
@@ -409,7 +409,7 @@ func RunAccountCommand(args []string, stdout, stderr io.Writer) int {
 	case "switch":
 		return runAccountSwitchSubcmd(ctx, flags, stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "[mote-cli account] 未知子命令: %s\n", sub)
+		fmt.Fprintf(stderr, "[motehalo-cli account] 未知子命令: %s\n", sub)
 		return 2
 	}
 }
@@ -417,7 +417,7 @@ func RunAccountCommand(args []string, stdout, stderr io.Writer) int {
 func runAccountPlatformsSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
 	items, err := FetchPlatforms(ctx, flags.Strings["data-dir"])
 	if err != nil {
-		fmt.Fprintf(stderr, "[mote-cli account platforms] %v\n", err)
+		fmt.Fprintf(stderr, "[motehalo-cli account platforms] %v\n", err)
 		return 1
 	}
 	if flags.Bools["json"] {
@@ -436,12 +436,12 @@ func runAccountPlatformsSubcmd(ctx context.Context, flags cliutil.ParsedFlags, s
 
 func runAccountListSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
 	if len(flags.Positionals) < 1 {
-		fmt.Fprintln(stderr, "[mote-cli account list] 缺少 <platform> 参数")
+		fmt.Fprintln(stderr, "[motehalo-cli account list] 缺少 <platform> 参数")
 		return 2
 	}
 	out, err := FetchAccountList(ctx, flags.Strings["data-dir"], flags.Positionals[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "[mote-cli account list] %v\n", err)
+		fmt.Fprintf(stderr, "[motehalo-cli account list] %v\n", err)
 		return 1
 	}
 	if flags.Bools["json"] {
@@ -465,12 +465,12 @@ func runAccountListSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout
 
 func runAccountQuotaSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
 	if len(flags.Positionals) < 2 {
-		fmt.Fprintln(stderr, "[mote-cli account quota] 用法: mote-cli account quota <platform> <account-id> [--refresh] [--json]")
+		fmt.Fprintln(stderr, "[motehalo-cli account quota] 用法: motehalo-cli account quota <platform> <account-id> [--refresh] [--json]")
 		return 2
 	}
 	out, err := FetchAccountQuota(ctx, flags.Strings["data-dir"], flags.Positionals[0], flags.Positionals[1], flags.Bools["refresh"])
 	if err != nil {
-		fmt.Fprintf(stderr, "[mote-cli account quota] %v\n", err)
+		fmt.Fprintf(stderr, "[motehalo-cli account quota] %v\n", err)
 		return 1
 	}
 	if flags.Bools["json"] {
@@ -491,12 +491,12 @@ func runAccountQuotaSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdou
 
 func runAccountSwitchSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
 	if len(flags.Positionals) < 2 {
-		fmt.Fprintln(stderr, "[mote-cli account switch] 用法: mote-cli account switch <platform> <account-id> [--target <variant>] [--json]")
+		fmt.Fprintln(stderr, "[motehalo-cli account switch] 用法: motehalo-cli account switch <platform> <account-id> [--target <variant>] [--json]")
 		return 2
 	}
 	res, err := PerformAccountSwitch(ctx, flags.Strings["data-dir"], flags.Positionals[0], flags.Positionals[1], flags.Strings["target"])
 	if err != nil {
-		fmt.Fprintf(stderr, "[mote-cli account switch] %v\n", err)
+		fmt.Fprintf(stderr, "[motehalo-cli account switch] %v\n", err)
 		return 1
 	}
 	if flags.Bools["json"] {

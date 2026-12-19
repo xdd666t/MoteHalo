@@ -5,7 +5,7 @@ import {
   installChunkLoadRecovery,
   isDynamicImportError,
 } from "../chunkLoadRecovery";
-import { MoteErrorBoundary } from "../MoteErrorBoundary";
+import { MoteHaloErrorBoundary } from "../MoteHaloErrorBoundary";
 
 const ThrowingChild: React.FC<{ shouldThrow: boolean; message?: string }> = ({
   shouldThrow,
@@ -17,23 +17,23 @@ const ThrowingChild: React.FC<{ shouldThrow: boolean; message?: string }> = ({
   return <div data-testid="healthy-child">OK</div>;
 };
 
-describe("MoteErrorBoundary", () => {
+describe("MoteHaloErrorBoundary", () => {
   it("isolates render errors and recovers on fallback action or resetKey change", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const onFallback = vi.fn();
 
     const { rerender } = render(
-      <MoteErrorBoundary
+      <MoteHaloErrorBoundary
         resetKey="tab-a"
         title="测试模块异常"
         fallbackActionLabel="返回首页"
         onFallbackAction={onFallback}
       >
         <ThrowingChild shouldThrow />
-      </MoteErrorBoundary>,
+      </MoteHaloErrorBoundary>,
     );
 
-    expect(screen.getByTestId("mote-error-boundary-fallback")).toBeTruthy();
+    expect(screen.getByTestId("motehalo-error-boundary-fallback")).toBeTruthy();
     expect(screen.getByText("测试模块异常")).toBeTruthy();
     expect(screen.getByText("Simulated render crash")).toBeTruthy();
 
@@ -42,18 +42,18 @@ describe("MoteErrorBoundary", () => {
 
     // resetKey 变更后自动恢复正常渲染
     rerender(
-      <MoteErrorBoundary
+      <MoteHaloErrorBoundary
         resetKey="tab-b"
         title="测试模块异常"
         fallbackActionLabel="返回首页"
         onFallbackAction={onFallback}
       >
         <ThrowingChild shouldThrow={false} />
-      </MoteErrorBoundary>,
+      </MoteHaloErrorBoundary>,
     );
 
     expect(screen.getByTestId("healthy-child")).toBeTruthy();
-    expect(screen.queryByTestId("mote-error-boundary-fallback")).toBeNull();
+    expect(screen.queryByTestId("motehalo-error-boundary-fallback")).toBeNull();
     errorSpy.mockRestore();
   });
 
@@ -66,7 +66,7 @@ describe("MoteErrorBoundary", () => {
     const onReload = vi.fn();
 
     render(
-      <MoteErrorBoundary
+      <MoteHaloErrorBoundary
         title="「Codex」页面渲染异常"
         onReloadWindow={onReload}
       >
@@ -74,7 +74,7 @@ describe("MoteErrorBoundary", () => {
           shouldThrow
           message="Failed to fetch dynamically imported module: http://mygo.localhost/assets/CodexPage-8ZXLML3I.js"
         />
-      </MoteErrorBoundary>,
+      </MoteHaloErrorBoundary>,
     );
 
     expect(screen.getByText("「Codex」页面渲染异常")).toBeTruthy();

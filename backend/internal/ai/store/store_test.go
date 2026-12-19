@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store/schema"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store/schema"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func TestAccountMetadataMigrationKeepsExistingRows(t *testing.T) {

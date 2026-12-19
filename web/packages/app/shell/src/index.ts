@@ -31,7 +31,7 @@ export {
   normalizeShellSidebarMode,
   nextShellSidebarMode,
   reorderVisiblePinnedRoutes,
-  type MoteSideNavItem,
+  type MoteHaloSideNavItem,
   type ShellSidebarMode,
   type SideNavItemStatusType,
   type SideNavSections,

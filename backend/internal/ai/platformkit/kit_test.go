@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestFormatPercentTaskbarQuota(t *testing.T) {

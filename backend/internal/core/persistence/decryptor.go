@@ -10,7 +10,7 @@ func BuildOfflineDecryptorHTML(embeddedEnvelopeJSON string) string {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Mote 离线备份解密器</title>
+<title>MoteHalo 离线备份解密器</title>
 <style>
   :root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   body { margin: 0; padding: 32px 16px; background: #F7F8FC; color: #181C26; }
@@ -31,7 +31,7 @@ func BuildOfflineDecryptorHTML(embeddedEnvelopeJSON string) string {
 </head>
 <body>
 <div class="card">
-  <h1>Mote 离线加密备份解密器</h1>
+  <h1>MoteHalo 离线加密备份解密器</h1>
   <p>本文件 100% 离线运行（基于浏览器原生 WebCrypto PBKDF2-SHA256 + AES-256-GCM），不发起任何网络请求。输入导出或同步时设置的主密码即可恢复完整明文 JSON。</p>
   <div class="row">
     <input id="pwd" type="password" placeholder="请输入加密备份或同步时设置的主密码" />
@@ -40,7 +40,7 @@ func BuildOfflineDecryptorHTML(embeddedEnvelopeJSON string) string {
   <div id="err" class="err"></div>
   <textarea id="out" readonly placeholder="解密后的明文配置将显示在这里..."></textarea>
 </div>
-<script id="mote-payload" type="application/json">` + safeJSON + `</script>
+<script id="motehalo-payload" type="application/json">` + safeJSON + `</script>
 <script>
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const gunzip = async (buf) => {
@@ -57,7 +57,7 @@ document.getElementById("btn").addEventListener("click", async () => {
   try {
     const pwd = document.getElementById("pwd").value;
     if (!pwd) throw new Error("请输入主密码");
-    const env = JSON.parse(document.getElementById("mote-payload").textContent);
+    const env = JSON.parse(document.getElementById("motehalo-payload").textContent);
     const enc = new TextEncoder();
     const keyMat = await crypto.subtle.importKey("raw", enc.encode(pwd), "PBKDF2", false, ["deriveKey"]);
     const key = await crypto.subtle.deriveKey(

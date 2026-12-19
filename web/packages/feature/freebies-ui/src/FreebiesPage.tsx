@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { useAppEnvironment, useTraceState } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteErrorBoundary, SplitWorkbenchLayout } from "@mote/core-design-system";
-import { useScopedStore } from "@mote/core-foundation";
-import { useOptionalMoteNavigation } from "@mote/core-navigation";
+import { useAppEnvironment, useTraceState } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloErrorBoundary, SplitWorkbenchLayout } from "@motehalo/core-design-system";
+import { useScopedStore } from "@motehalo/core-foundation";
+import { useOptionalMoteHaloNavigation } from "@motehalo/core-navigation";
 import { FreebiesTraceKeys } from "./generated/traceKeys";
 import {
   FreebiesRadarIcon,
@@ -44,7 +44,7 @@ const TOOL_GROUPS: readonly {
 
 const FreebiesWorkbenchInner: React.FC = () => {
   const env = useAppEnvironment();
-  const nav = useOptionalMoteNavigation();
+  const nav = useOptionalMoteHaloNavigation();
   const [tool, setTool] = useTraceState<FreebiesToolId>(
     FreebiesTraceKeys.freebiesActiveTool,
     normalizeTool,
@@ -82,9 +82,9 @@ const FreebiesWorkbenchInner: React.FC = () => {
         <>
           <div className="flex items-center gap-2 text-xs font-semibold">
             <span>羊毛雷达</span>
-            <MoteBadge tone="accent">原生协议签到 · 情报追踪 · 加密保险箱</MoteBadge>
+            <MoteHaloBadge tone="accent">原生协议签到 · 情报追踪 · 加密保险箱</MoteHaloBadge>
           </div>
-          <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {overview
               ? `AI 平台今日 ${overview.doneAllToday}/${overview.totalAllAccounts} · 在册羊毛 ${overview.activeOffersCount} 项 (≈¥${overview.totalCnyValue})`
               : "AI 平台签到 · 羊毛情报 · Key 保险箱"}
@@ -97,7 +97,7 @@ const FreebiesWorkbenchInner: React.FC = () => {
             <div key={group.title} className="flex flex-col gap-0.5">
               <span
                 className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 {group.title}
               </span>
@@ -117,10 +117,10 @@ const FreebiesWorkbenchInner: React.FC = () => {
                     type="button"
                     data-testid={`freebies-item-${item.id}`}
                     onClick={() => setTool(item.id)}
-                    className="mote-focus-ring flex h-8 items-center justify-between gap-2 rounded-[9px] px-2.5 text-xs font-medium cursor-pointer transition-colors"
+                    className="motehalo-focus-ring flex h-8 items-center justify-between gap-2 rounded-[9px] px-2.5 text-xs font-medium cursor-pointer transition-colors"
                     style={{
-                      backgroundColor: active ? "var(--mote-accent-soft)" : "transparent",
-                      color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                      backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
+                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                     }}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -133,12 +133,12 @@ const FreebiesWorkbenchInner: React.FC = () => {
                         style={{
                           backgroundColor:
                             item.id === "vault"
-                              ? "var(--mote-warning-soft)"
-                              : "var(--mote-accent-soft-strong)",
+                              ? "var(--motehalo-warning-soft)"
+                              : "var(--motehalo-accent-soft-strong)",
                           color:
                             item.id === "vault"
-                              ? "var(--mote-warning)"
-                              : "var(--mote-accent)",
+                              ? "var(--motehalo-warning)"
+                              : "var(--motehalo-accent)",
                         }}
                       >
                         {badgeCount}
@@ -152,7 +152,7 @@ const FreebiesWorkbenchInner: React.FC = () => {
         </div>
       }
     >
-      <MoteErrorBoundary
+      <MoteHaloErrorBoundary
         resetKey={tool}
         title="羊毛雷达子页渲染异常"
         description="当前视图遇到意外错误，可切换左侧其他视图或点击重试恢复。"
@@ -168,7 +168,7 @@ const FreebiesWorkbenchInner: React.FC = () => {
           />
         )}
         {tool === "policy" && <PolicyProxyStudio />}
-      </MoteErrorBoundary>
+      </MoteHaloErrorBoundary>
     </SplitWorkbenchLayout>
   );
 };

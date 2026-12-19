@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Fingerprint, Globe, Layers, Plus, Square } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   maskIdentity,
   useAIPlatformPlugin,
@@ -9,7 +9,7 @@ import {
   type InstancePreflightReport,
   type ManagedInstance,
   type PlatformSnapshot,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { ManagedInstanceForm } from "../../dialogs/infra/InstanceEditorDialog";
 import { InstanceCardItem, type InstanceBusyAction } from "./InstanceCardItem";
 import { InstancesDialogsHost } from "./InstancesDialogsHost";
@@ -39,7 +39,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
 
   const privacyMode = snapshot.globalSettings.privacyMode;
   const label = plugin?.displayName ?? snapshot.descriptor.displayName ?? platform;
-  const accent = plugin?.brandColorLight ?? snapshot.descriptor.brandColorLight ?? "var(--mote-accent)";
+  const accent = plugin?.brandColorLight ?? snapshot.descriptor.brandColorLight ?? "var(--motehalo-accent)";
   const scopedInstances = useMemo(
     () => snapshot.instances.filter((i) => i.platform === platform),
     [platform, snapshot.instances],
@@ -82,7 +82,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     try {
       return await fn();
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "实例操作失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "实例操作失败");
       return null;
     } finally {
       setBusyInstance((cur) => (cur?.id === id && cur.action === action ? null : cur));
@@ -93,10 +93,10 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     try {
       const saved = await env.backend.call("ai.upsertInstance", form);
       await loadPlatform(platform, true);
-      showMoteToast(form.id ? "实例配置已更新" : "已创建多开实例");
+      showMoteHaloToast(form.id ? "实例配置已更新" : "已创建多开实例");
       return saved;
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "保存实例失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "保存实例失败");
       return null;
     }
   };
@@ -105,7 +105,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     await withInstanceBusy(id, "start", async () => {
       await env.backend.call("ai.startInstance", { id, unboundBootstrap });
       await loadPlatform(platform, true);
-      showMoteToast(unboundBootstrap ? "隔离实例已初始化并启动" : "实例已启动");
+      showMoteHaloToast(unboundBootstrap ? "隔离实例已初始化并启动" : "实例已启动");
     });
   };
 
@@ -113,7 +113,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     await withInstanceBusy(id, "stop", async () => {
       await env.backend.call("ai.stopInstance", { id, force });
       await loadPlatform(platform, true);
-      showMoteToast(force ? "已强制结束实例进程" : "实例已停止");
+      showMoteHaloToast(force ? "已强制结束实例进程" : "实例已停止");
     });
   };
 
@@ -122,9 +122,9 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     try {
       const res = await env.backend.call("ai.stopAllInstances", { platform, force: false });
       await loadPlatform(platform, true);
-      showMoteToast(`已停止 ${res?.stopped ?? 0} 个运行中实例`);
+      showMoteHaloToast(`已停止 ${res?.stopped ?? 0} 个运行中实例`);
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "全部停止失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "全部停止失败");
     } finally {
       setBatchBusy(false);
     }
@@ -141,7 +141,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     await withInstanceBusy(inst.id, "clone", async () => {
       await env.backend.call("ai.cloneInstance", { id: inst.id });
       await loadPlatform(platform, true);
-      showMoteToast("已克隆为新隔离实例");
+      showMoteHaloToast("已克隆为新隔离实例");
     });
   };
 
@@ -149,7 +149,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     await withInstanceBusy(inst.id, "delete", async () => {
       await env.backend.call("ai.deleteInstance", { id: inst.id });
       await loadPlatform(platform, true);
-      showMoteToast("已删除实例");
+      showMoteHaloToast("已删除实例");
     });
   };
 
@@ -157,7 +157,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     await withInstanceBusy(id, "reset", async () => {
       await env.backend.call("ai.resetInstanceProfile", { id, preserveEditorPrefs });
       await loadPlatform(platform, true);
-      showMoteToast("已重置实例隔离目录");
+      showMoteHaloToast("已重置实例隔离目录");
     });
   };
 
@@ -170,31 +170,31 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     <div className="flex flex-col gap-3" data-testid={`instances-panel-${platform}`}>
       <div
         className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] px-3.5 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex min-w-0 items-center gap-2">
           <Layers size={15} style={{ color: accent }} className="shrink-0" />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               <span>{label} 多开隔离工作台</span>
-              <MoteBadge tone={runningCount > 0 ? "success" : "neutral"}>
+              <MoteHaloBadge tone={runningCount > 0 ? "success" : "neutral"}>
                 运行中 {runningCount} / {scopedInstances.length}
-              </MoteBadge>
+              </MoteHaloBadge>
               {warningCount > 0 && (
-                <MoteBadge tone="warning">
+                <MoteHaloBadge tone="warning">
                   <AlertTriangle size={10} className="mr-0.5 inline" />
                   {warningCount} 项隔离提醒
-                </MoteBadge>
+                </MoteHaloBadge>
               )}
             </div>
-            <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {isolationHint}
             </div>
           </div>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={<Globe size={12} />}
@@ -202,8 +202,8 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
             onClick={() => setProxyDialogOpen(true)}
           >
             代理池{snapshot.proxyProfiles.length > 0 ? ` (${snapshot.proxyProfiles.length})` : ""}
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={<Fingerprint size={12} />}
@@ -211,9 +211,9 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
             onClick={() => setFpDialogOpen(true)}
           >
             设备指纹库{snapshot.fingerprintProfiles.length > 0 ? ` (${snapshot.fingerprintProfiles.length})` : ""}
-          </MoteButton>
+          </MoteHaloButton>
           {runningCount > 0 && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               disabled={batchBusy}
@@ -221,9 +221,9 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
               onClick={() => void handleStopAll()}
             >
               全部停止
-            </MoteButton>
+            </MoteHaloButton>
           )}
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             icon={<Plus size={13} />}
@@ -231,24 +231,24 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
             onClick={openCreate}
           >
             新建实例
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       </div>
 
       {scopedInstances.length === 0 ? (
         <div
           className="flex flex-col items-center justify-center gap-2.5 rounded-[14px] px-6 py-10 text-center"
-          style={{ backgroundColor: "var(--mote-surface)", border: "1px dashed var(--mote-border-strong)" }}
+          style={{ backgroundColor: "var(--motehalo-surface)", border: "1px dashed var(--motehalo-border-strong)" }}
         >
-          <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             尚未创建 {label} 独立多开实例
           </div>
-          <p className="max-w-[460px] text-[11px] leading-5" style={{ color: "var(--mote-text-tertiary)" }}>
+          <p className="max-w-[460px] text-[11px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
             每个实例拥有独立数据目录、永久固定的粘性设备指纹与可选独立出口代理 IP（支持 Fail-Closed 门禁与 WebRTC/DNS 防泄露），互不串号且绝不触碰宿主主客户端。
           </p>
-          <MoteButton size="sm" variant="primary" icon={<Plus size={12} />} onClick={openCreate}>
+          <MoteHaloButton size="sm" variant="primary" icon={<Plus size={12} />} onClick={openCreate}>
             创建第一个隔离多开实例
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       ) : (
         <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>

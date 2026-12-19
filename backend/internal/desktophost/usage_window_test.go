@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestBuildUsageWindowOptions(t *testing.T) {
@@ -77,7 +77,7 @@ func TestUsageWindowManagerHeadlessAndSafety(t *testing.T) {
 func TestServiceWindowIsolation(t *testing.T) {
 	opts := buildUsageWindowOptions("", contract.PlatformUsageWindowTarget{Tab: "pool"}, true, true)
 	u, err := url.Parse(opts.URL)
-	if err != nil || u.Query().Get("view") != "platform-service" || u.Query().Get("tab") != "pool" || opts.MinWidth != 560 || opts.StateKey == "mote_aihub_platform_usage" {
+	if err != nil || u.Query().Get("view") != "platform-service" || u.Query().Get("tab") != "pool" || opts.MinWidth != 560 || opts.StateKey == "motehalo_aihub_platform_usage" {
 		t.Fatalf("service options: %+v", opts)
 	}
 }

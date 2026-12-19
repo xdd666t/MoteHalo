@@ -1,5 +1,5 @@
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { createStore } from "@mote/core-foundation";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { createStore } from "@motehalo/core-foundation";
 import { createShellStoreInitialState } from "./shellStoreActions";
 import {
   bindShellStoreSubscriptions,

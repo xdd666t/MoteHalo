@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	netutil "mote/backend/internal/core/http"
-	"mote/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
 const (
@@ -287,7 +287,7 @@ func (m *Manager) executeInstallPipeline(ctx context.Context, jobID, slug, targe
 	}
 	m.updateInstallJob(jobID, func(s *proto.AgyCLIInstallStatus) { s.TargetVersion, s.Phase = manifest.Version, "downloading" })
 
-	tmpDir, err := os.MkdirTemp("", "mote-agy-inst-*")
+	tmpDir, err := os.MkdirTemp("", "motehalo-agy-inst-*")
 	if err != nil {
 		return "", "", "ANTIGRAVITY_CLI_INSTALL_IO", "创建临时下载目录失败: " + err.Error()
 	}
@@ -328,7 +328,7 @@ func (m *Manager) stageAndPublishBinary(ctx context.Context, payloadPath, lowerU
 	if runtime.GOOS == "windows" {
 		stagedExt = ".exe"
 	}
-	stagedPath := filepath.Join(targetDir, ".agy.mote-"+spi.RandomHex(6)+stagedExt)
+	stagedPath := filepath.Join(targetDir, ".agy.motehalo-"+spi.RandomHex(6)+stagedExt)
 	cleanupStaged := true
 	defer func() {
 		if cleanupStaged {

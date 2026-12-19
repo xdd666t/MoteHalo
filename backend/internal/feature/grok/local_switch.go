@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func readAuthRegistryMap(path string) map[string]any {
@@ -109,7 +109,7 @@ func writeAPIKeyConfigTOML(profileDir, baseURL, model string) error {
 	if strings.TrimSpace(baseURL) == "" || strings.TrimSpace(model) == "" {
 		return nil
 	}
-	content := fmt.Sprintf("[models]\ndefault = \"mote-api\"\n\n[model.mote-api]\nmodel = %q\nbase_url = %q\nname = %q\nenv_key = \"XAI_API_KEY\"\n", model, baseURL, model)
+	content := fmt.Sprintf("[models]\ndefault = \"motehalo-api\"\n\n[model.motehalo-api]\nmodel = %q\nbase_url = %q\nname = %q\nenv_key = \"XAI_API_KEY\"\n", model, baseURL, model)
 	return persistence.AtomicWriteFile(filepath.Join(profileDir, "config.toml"), []byte(content), 0o600)
 }
 
@@ -146,8 +146,8 @@ func (p *Plugin) syncGrokToOpenCode(ctx context.Context, accID string, pl Payloa
 				Isolated:      p.svc.Host.IsolatedHost(),
 				IntegrationID: "xai",
 				AccountKey:    accID,
-				ManagedPrefix: "cred_mote_grok_",
-				Label:         "Mote",
+				ManagedPrefix: "cred_motehalo_grok_",
+				Label:         "MoteHalo",
 				RefreshToken:  strings.TrimSpace(creds.RefreshToken),
 				AccessToken:   strings.TrimSpace(creds.AccessToken),
 				ExpiresMs:     expMs,

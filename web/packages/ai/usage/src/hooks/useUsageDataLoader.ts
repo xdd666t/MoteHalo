@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import type {
   PricingState,
   UsageCapabilities,
   UsageDashboardResult,
   UsageEvent,
   UsageEventsPage,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { UsageDatePreset } from "../tabs/UsageOverviewTab";
 import { usageEventQueryTraceKey } from "../usagePrefs";
 

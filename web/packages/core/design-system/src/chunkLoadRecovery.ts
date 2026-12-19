@@ -1,4 +1,4 @@
-const CHUNK_RELOAD_MARKER_PREFIX = "__mote_chunk_reload_at__:";
+const CHUNK_RELOAD_MARKER_PREFIX = "__motehalo_chunk_reload_at__:";
 const DEFAULT_CHUNK_RELOAD_COOLDOWN_MS = 15_000;
 
 const DYNAMIC_IMPORT_ERROR_PATTERNS = [

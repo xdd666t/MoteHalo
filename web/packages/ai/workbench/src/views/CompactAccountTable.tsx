@@ -33,8 +33,8 @@ import {
   quotaTone,
   type AccountDetailTab,
   type UnifiedTableRow,
-} from "@mote/ai-sdk";
-import { MoteBadge, MoteIconButton, MoteProgressBar, MoteTooltip } from "@mote/core-design-system";
+} from "@motehalo/ai-sdk";
+import { MoteHaloBadge, MoteHaloIconButton, MoteHaloProgressBar, MoteHaloTooltip } from "@motehalo/core-design-system";
 import { AccountOverflowMenu } from "../cards/AccountCardFooter";
 import { shouldIgnoreCardSelectClick } from "../cards/CardSelectionSupport";
 
@@ -100,18 +100,18 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
       data-testid="aihub-compact-table"
       className="shrink-0 overflow-x-auto overflow-y-hidden rounded-[14px]"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       <table className="w-full border-collapse text-left text-xs">
         <thead>
           <tr
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              borderBottom: "1px solid var(--mote-border)",
-              color: "var(--mote-text-tertiary)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              borderBottom: "1px solid var(--motehalo-border)",
+              color: "var(--motehalo-text-tertiary)",
             }}
           >
             {!hideSelection && (
@@ -121,7 +121,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                   checked={allSelected}
                   aria-label="全选当前列表"
                   onChange={onToggleSelectAll}
-                  className="h-3.5 w-3.5 cursor-pointer accent-[var(--mote-accent)]"
+                  className="h-3.5 w-3.5 cursor-pointer accent-[var(--motehalo-accent)]"
                 />
               </th>
             )}
@@ -135,8 +135,8 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
           {leadingRow}
           {rows.map((row) => {
             const plugin = getAIPlatformPlugin(row.platform);
-            const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-            const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+            const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
+            const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
             const platformLabel = plugin?.displayName ?? row.platform;
             const key = `${row.platform}:${row.id}`;
             const switching = busySwitchKey === key;
@@ -160,14 +160,14 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-1.5">
                       {sortableEnabled && (
-                        <GripVertical size={13} className="shrink-0 opacity-45" style={{ color: "var(--mote-text-tertiary)" }} />
+                        <GripVertical size={13} className="shrink-0 opacity-45" style={{ color: "var(--motehalo-text-tertiary)" }} />
                       )}
                       <input
                         type="checkbox"
                         checked={checked}
                         aria-label={`选择 ${row.title}`}
                         onChange={() => onToggleSelect(row.platform, row.id)}
-                        className="h-3.5 w-3.5 cursor-pointer accent-[var(--mote-accent)]"
+                        className="h-3.5 w-3.5 cursor-pointer accent-[var(--motehalo-accent)]"
                       />
                     </div>
                   </td>
@@ -182,7 +182,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="max-w-[190px] truncate font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                        <span className="max-w-[190px] truncate font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                           {row.title}
                         </span>
                         <button
@@ -191,13 +191,13 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                           aria-label="复制账号"
                           onClick={() => onCopyIdentity(row.rawIdentity)}
                           className="rounded p-0.5 opacity-55 cursor-pointer hover:opacity-100"
-                          style={{ color: "var(--mote-text-tertiary)" }}
+                          style={{ color: "var(--motehalo-text-tertiary)" }}
                         >
                           <Copy size={11} />
                         </button>
-                        {row.isActive && <MoteBadge tone="success" dot>当前</MoteBadge>}
+                        {row.isActive && <MoteHaloBadge tone="success" dot>当前</MoteHaloBadge>}
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                      <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                         <span>{platformLabel}</span>
                         {onOpenPlatformTab && (
                           <button
@@ -205,7 +205,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                             data-testid={`table-jump-${row.platform}-${row.id}`}
                             onClick={() => onOpenPlatformTab(row.platform)}
                             className="inline-flex items-center gap-0.5 font-medium cursor-pointer hover:underline"
-                            style={{ color: "var(--mote-accent)" }}
+                            style={{ color: "var(--motehalo-accent)" }}
                           >
                             <span>进入平台</span>
                             <ArrowUpRight size={10} />
@@ -217,13 +217,13 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex flex-wrap items-center gap-1">
-                    <MoteBadge tone={planBadgeTone(row.planLabel)}>{row.planLabel}</MoteBadge>
-                    {row.groupName && <MoteBadge tone="neutral">{row.groupName}</MoteBadge>}
+                    <MoteHaloBadge tone={planBadgeTone(row.planLabel)}>{row.planLabel}</MoteHaloBadge>
+                    {row.groupName && <MoteHaloBadge tone="neutral">{row.groupName}</MoteHaloBadge>}
                     {(row.tags ?? []).slice(0, 2).map((t) => (
                       <span
                         key={t}
                         className="rounded px-1.5 py-0.5 text-[10px]"
-                        style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)" }}
+                        style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
                       >
                         #{t}
                       </span>
@@ -232,34 +232,34 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                 </td>
                 <td className="px-3 py-2.5 font-mono tabular-nums" title={row.quotaTooltip}>
                   <div className="flex items-center gap-2">
-                    <span style={{ color: "var(--mote-text-primary)" }}>{summaryText}</span>
+                    <span style={{ color: "var(--motehalo-text-primary)" }}>{summaryText}</span>
                     {row.quotaPercent !== undefined && (
                       <div className="hidden w-16 sm:block">
-                        <MoteProgressBar percent={row.quotaPercent} tone={quotaTone(row.quotaPercent)} height={4} />
+                        <MoteHaloProgressBar percent={row.quotaPercent} tone={quotaTone(row.quotaPercent)} height={4} />
                       </div>
                     )}
                   </div>
                   {row.resetHint && !warnText && (
-                    <div className="mt-0.5 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <div className="mt-0.5 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {row.resetHint}
                     </div>
                   )}
                   {warnText && (
-                    <div className="mt-0.5 flex max-w-[260px] items-center gap-1.5 text-[10px]" style={{ color: "var(--mote-danger)" }}>
-                      <MoteTooltip
+                    <div className="mt-0.5 flex max-w-[260px] items-center gap-1.5 text-[10px]" style={{ color: "var(--motehalo-danger)" }}>
+                      <MoteHaloTooltip
                         variant="card"
                         side="top"
                         delayMs={140}
                         maxWidth="min(340px, calc(100vw - 16px))"
                         content={
                           <div className="flex max-w-[320px] flex-col gap-1">
-                            <div className="text-[11px] font-semibold" style={{ color: "var(--mote-danger)" }}>
+                            <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-danger)" }}>
                               风控 / 异常详情
                             </div>
-                            <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--mote-text-primary)" }}>
+                            <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-primary)" }}>
                               {warnText}
                             </div>
-                            <div className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                            <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                               点击查看完整风控时间线
                             </div>
                           </div>
@@ -273,11 +273,11 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                             onOpenDetail(row.platform, row.id, "risk");
                           }}
                           className="truncate text-left cursor-pointer hover:underline"
-                          style={{ color: "var(--mote-danger)" }}
+                          style={{ color: "var(--motehalo-danger)" }}
                         >
                           {warnText}
                         </button>
-                      </MoteTooltip>
+                      </MoteHaloTooltip>
                       {row.alertAction}
                     </div>
                   )}
@@ -285,7 +285,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                 <td className="px-4 py-2.5" onPointerDown={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
                     <div
-                      className={`mote-card-switch-group ${row.isActive ? "mote-card-switch-group-active" : ""} ${
+                      className={`motehalo-card-switch-group ${row.isActive ? "motehalo-card-switch-group-active" : ""} ${
                         switching ? "opacity-45" : ""
                       }`}
                       data-disabled={switching ? "true" : undefined}
@@ -299,7 +299,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         }
                         disabled={switching}
                         onClick={() => onSwitch(row.platform, row.id)}
-                        className={`mote-focus-ring mote-card-switch-main inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap ${
+                        className={`motehalo-focus-ring motehalo-card-switch-main inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap ${
                           switching ? "cursor-not-allowed" : "cursor-pointer"
                         }`}
                       >
@@ -319,7 +319,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                           aria-label="切号与启动选项"
                           disabled={switching}
                           onClick={() => onOpenLaunchOptions(row.platform, row.id, row.title)}
-                          className={`mote-focus-ring mote-card-switch-trigger inline-flex h-7 w-6 items-center justify-center ${
+                          className={`motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-7 w-6 items-center justify-center ${
                             switching ? "cursor-not-allowed" : "cursor-pointer"
                           }`}
                         >
@@ -328,7 +328,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       )}
                     </div>
                     {onExport && (
-                      <MoteIconButton
+                      <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
                         title="导出此账号"
@@ -336,10 +336,10 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         onClick={() => onExport(row.platform, row.id, row.rawIdentity)}
                       >
                         <Download size={13} />
-                      </MoteIconButton>
+                      </MoteHaloIconButton>
                     )}
                     {row.canRefresh && (
-                      <MoteIconButton
+                      <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
                         title="刷新配额"
@@ -348,10 +348,10 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         onClick={() => onRefresh(row.platform, row.id)}
                       >
                         <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
-                      </MoteIconButton>
+                      </MoteHaloIconButton>
                     )}
                     {onEdit && (
-                      <MoteIconButton
+                      <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
                         title="编辑备注与标签"
@@ -359,7 +359,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         onClick={() => onEdit(row.platform, row.id)}
                       >
                         <Edit3 size={13} />
-                      </MoteIconButton>
+                      </MoteHaloIconButton>
                     )}
                     <AccountOverflowMenu
                       moreButtonTestId={`table-more-${row.platform}-${row.id}`}
@@ -430,7 +430,7 @@ const SortableTableRow: React.FC<{
             }
           : undefined
       }
-      className={`mote-account-row transition-colors hover:bg-[var(--mote-surface-subtle)] ${
+      className={`motehalo-account-row transition-colors hover:bg-[var(--motehalo-surface-subtle)] ${
         onRowSelect ? "cursor-pointer" : sortable ? "cursor-grab active:cursor-grabbing" : ""
       }`}
       style={{
@@ -439,11 +439,11 @@ const SortableTableRow: React.FC<{
         opacity: isDragging ? 0.65 : 1,
         position: isDragging ? "relative" : undefined,
         zIndex: isDragging ? 20 : undefined,
-        borderBottom: "1px solid var(--mote-border)",
+        borderBottom: "1px solid var(--motehalo-border)",
         backgroundColor: isDragging
-          ? "var(--mote-surface-subtle)"
+          ? "var(--motehalo-surface-subtle)"
           : checked
-            ? "var(--mote-accent-soft)"
+            ? "var(--motehalo-accent-soft)"
             : undefined,
       }}
       {...(sortable ? attributes : {})}

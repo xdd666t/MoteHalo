@@ -66,7 +66,7 @@ func TestFindPIDsByImageAndCmdlineMatchesSelfOnWindows(t *testing.T) {
 }
 
 func TestRunCapturedHelperProcess(t *testing.T) {
-	mode := os.Getenv("MOTE_PROCESS_TEST_HELPER")
+	mode := os.Getenv("MOTEHALO_PROCESS_TEST_HELPER")
 	if mode == "" {
 		return
 	}
@@ -94,7 +94,7 @@ func TestRunCapturedIdleTimeoutPreservesPartialOutputAndResetsOnActivity(t *test
 		Name:        "idle-stall-test",
 		Executable:  os.Args[0],
 		Args:        []string{"-test.run=^TestRunCapturedHelperProcess$"},
-		ExtraEnv:    []string{"MOTE_PROCESS_TEST_HELPER=stall"},
+		ExtraEnv:    []string{"MOTEHALO_PROCESS_TEST_HELPER=stall"},
 		IdleTimeout: 1200 * time.Millisecond,
 	})
 	if !errors.Is(err, ErrIdleTimeout) {
@@ -109,7 +109,7 @@ func TestRunCapturedIdleTimeoutPreservesPartialOutputAndResetsOnActivity(t *test
 		Name:        "idle-heartbeat-test",
 		Executable:  os.Args[0],
 		Args:        []string{"-test.run=^TestRunCapturedHelperProcess$"},
-		ExtraEnv:    []string{"MOTE_PROCESS_TEST_HELPER=heartbeat"},
+		ExtraEnv:    []string{"MOTEHALO_PROCESS_TEST_HELPER=heartbeat"},
 		IdleTimeout: 1500 * time.Millisecond,
 	})
 	if hbErr != nil || hbRes.ExitCode != 0 {

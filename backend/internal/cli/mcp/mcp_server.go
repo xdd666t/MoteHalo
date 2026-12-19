@@ -1,8 +1,8 @@
 package mcp
 
 import (
-	"mote/backend/internal/cli/usercmd"
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/usercmd"
+	"motehalo/backend/internal/cli/cliutil"
 	"bufio"
 	"bytes"
 	"context"
@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
 )
 
 const defaultMCPProtocolVersion = "2024-11-05"
@@ -74,12 +74,12 @@ func mcpToolDefinitions() []mcpToolDef {
 	return []mcpToolDef{
 		{
 			Name:        "check_connection",
-			Description: "检查本机 Mote 后台守护进程连通性、版本及托管 AI 平台账号总览。",
+			Description: "检查本机 MoteHalo 后台守护进程连通性、版本及托管 AI 平台账号总览。",
 			InputSchema: contract.SchemaOf(mcpEmptyArgs{}),
 		},
 		{
 			Name:        "list_platforms",
-			Description: "列出本机 Mote 已注册的所有 AI 平台、当前生效账号摘要与客户端探测状态（零凭据）。",
+			Description: "列出本机 MoteHalo 已注册的所有 AI 平台、当前生效账号摘要与客户端探测状态（零凭据）。",
 			InputSchema: contract.SchemaOf(mcpEmptyArgs{}),
 		},
 		{
@@ -94,7 +94,7 @@ func mcpToolDefinitions() []mcpToolDef {
 		},
 		{
 			Name:        "switch_account",
-			Description: "通过本机 Mote 守护进程安全切换指定平台的生效账号（自动执行磁盘快照备份与并发锁保护）。",
+			Description: "通过本机 MoteHalo 守护进程安全切换指定平台的生效账号（自动执行磁盘快照备份与并发锁保护）。",
 			InputSchema: contract.SchemaOf(mcpSwitchAccountArgs{}),
 		},
 	}
@@ -275,7 +275,7 @@ func handleMCPRequest(ctx context.Context, dataDir string, req mcpRequest) (mcpR
 					"tools": map[string]any{"listChanged": false},
 				},
 				"serverInfo": map[string]any{
-					"name":    "mote-mcp",
+					"name":    "motehalo-mcp",
 					"version": foundation.AppVersion(),
 				},
 			},
@@ -364,20 +364,20 @@ func ServeMCP(ctx context.Context, in io.Reader, out io.Writer, dataDir string) 
 	}
 }
 
-// RunMCPCommand 执行 `mote-cli mcp serve [--data-dir <dir>]`。
+// RunMCPCommand 执行 `motehalo-cli mcp serve [--data-dir <dir>]`。
 func RunMCPCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprintln(errOut, "用法: mote-cli mcp serve [--data-dir <dir>]")
+		fmt.Fprintln(errOut, "用法: motehalo-cli mcp serve [--data-dir <dir>]")
 		return 0
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	if sub != "serve" {
-		fmt.Fprintf(errOut, "[mote-cli mcp] 未知子命令: %s（支持: serve）\n", sub)
+		fmt.Fprintf(errOut, "[motehalo-cli mcp] 未知子命令: %s（支持: serve）\n", sub)
 		return 2
 	}
 	flags := cliutil.ParseArgsFlexible(args[1:], map[string]bool{"data-dir": true})
 	if err := ServeMCP(context.Background(), in, out, flags.Strings["data-dir"]); err != nil {
-		fmt.Fprintf(errOut, "[mote-cli mcp serve] %v\n", err)
+		fmt.Fprintf(errOut, "[motehalo-cli mcp serve] %v\n", err)
 		return 1
 	}
 	return 0

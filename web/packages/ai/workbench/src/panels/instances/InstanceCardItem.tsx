@@ -18,8 +18,8 @@ import {
   Trash2,
   ZapOff,
 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteIconButton } from "@mote/core-design-system";
-import type { ManagedInstance } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton } from "@motehalo/core-design-system";
+import type { ManagedInstance } from "@motehalo/ai-sdk";
 
 export type InstanceBusyAction = "start" | "stop" | "preflight" | "clone" | "delete" | "reset";
 
@@ -69,59 +69,59 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
       data-testid={`instance-card-${inst.id}`}
       className="flex flex-col justify-between gap-2.5 rounded-[13px] p-3.5"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: inst.running ? "1.5px solid var(--mote-success)" : "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: inst.running ? "1.5px solid var(--motehalo-success)" : "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {inst.name}
             </span>
             {inst.launchMode === "cli" && (
-              <MoteBadge tone="purple">
+              <MoteHaloBadge tone="purple">
                 <Terminal size={10} className="mr-0.5 inline" />
                 CLI
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
-            {variantLabel && <MoteBadge tone="neutral">{variantLabel}</MoteBadge>}
+            {variantLabel && <MoteHaloBadge tone="neutral">{variantLabel}</MoteHaloBadge>}
             {supportsLocalStateBootstrap && (
-              <MoteBadge tone={inst.localStateReady ? "success" : "warning"}>
+              <MoteHaloBadge tone={inst.localStateReady ? "success" : "warning"}>
                 {inst.localStateReady ? "加密存储就绪" : "待初始化"}
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </div>
-          <div className="mt-1 truncate text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+          <div className="mt-1 truncate text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             绑定账号：{boundLabel}
           </div>
         </div>
-        <MoteBadge tone={inst.running ? "success" : "neutral"} dot>
+        <MoteHaloBadge tone={inst.running ? "success" : "neutral"} dot>
           {inst.running ? (inst.lastPid ? `PID ${inst.lastPid}` : "运行中") : "已停止"}
-        </MoteBadge>
+        </MoteHaloBadge>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-        <MoteBadge tone={inst.fingerprintMode === "system_default" ? "neutral" : "accent"}>
+        <MoteHaloBadge tone={inst.fingerprintMode === "system_default" ? "neutral" : "accent"}>
           <Fingerprint size={10} className="mr-0.5 inline" />
           {inst.fingerprintLabel || "自动隔离指纹"}
           {inst.fingerprintShort ? ` · ${inst.fingerprintShort}` : ""}
-        </MoteBadge>
-        <MoteBadge tone={inst.proxy?.failClosed ? "success" : "neutral"}>
+        </MoteHaloBadge>
+        <MoteHaloBadge tone={inst.proxy?.failClosed ? "success" : "neutral"}>
           <Globe size={10} className="mr-0.5 inline" />
           {inst.effectiveProxyLabel || "继承系统代理"}
           {inst.lastExitCountry ? ` [${inst.lastExitCountry}]` : ""}
-        </MoteBadge>
+        </MoteHaloBadge>
         {inst.proxy?.failClosed && (
-          <MoteBadge tone="purple">
+          <MoteHaloBadge tone="purple">
             <ShieldCheck size={10} className="mr-0.5 inline" />
             Fail-Closed
-          </MoteBadge>
+          </MoteHaloBadge>
         )}
-        {inst.extensionsMode === "isolated" && <MoteBadge tone="neutral">独立扩展</MoteBadge>}
+        {inst.extensionsMode === "isolated" && <MoteHaloBadge tone="neutral">独立扩展</MoteHaloBadge>}
         {inst.lastExitIp && (
-          <span className="font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             出口 {inst.lastExitIp}
           </span>
         )}
@@ -131,9 +131,9 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
         <div
           className="flex flex-col gap-0.5 rounded-[8px] px-2.5 py-1.5 text-[10px]"
           style={{
-            backgroundColor: "color-mix(in srgb, var(--mote-warning) 10%, transparent)",
-            border: "1px solid color-mix(in srgb, var(--mote-warning) 35%, transparent)",
-            color: "var(--mote-warning)",
+            backgroundColor: "color-mix(in srgb, var(--motehalo-warning) 10%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--motehalo-warning) 35%, transparent)",
+            color: "var(--motehalo-warning)",
           }}
         >
           {inst.isolationWarnings!.map((w, idx) => (
@@ -147,7 +147,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
 
       <div
         className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 font-mono text-[10px]"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
       >
         <span className="truncate" title={inst.profileDir}>
           {inst.profileDir}
@@ -156,27 +156,27 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
           type="button"
           title="打开实例隔离目录"
           onClick={() => onOpenProfileDir(inst.profileDir)}
-          className="shrink-0 cursor-pointer hover:text-[var(--mote-accent)]"
+          className="shrink-0 cursor-pointer hover:text-[var(--motehalo-accent)]"
         >
           <FolderOpen size={12} />
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--mote-border)" }}>
+      <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
         <div className="flex flex-wrap items-center gap-1.5">
           {inst.running ? (
             <>
               {inst.launchMode !== "cli" && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="secondary"
                   icon={<AppWindow size={11} />}
                   onClick={() => onFocus(inst.id)}
                 >
                   聚焦
-                </MoteButton>
+                </MoteHaloButton>
               )}
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 disabled={busyLifecycle}
@@ -184,8 +184,8 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                 onClick={() => onStop(inst.id, false)}
               >
                 停止
-              </MoteButton>
-              <MoteIconButton
+              </MoteHaloButton>
+              <MoteHaloIconButton
                 size="sm"
                 variant="danger"
                 title="强制结束实例进程树"
@@ -194,12 +194,12 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                 onClick={() => onStop(inst.id, true)}
               >
                 <ZapOff size={12} />
-              </MoteIconButton>
+              </MoteHaloIconButton>
             </>
           ) : (
             <>
               {needsBootstrap ? (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="primary"
                   disabled={busyLifecycle}
@@ -207,9 +207,9 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                   onClick={() => onStart(inst.id, true)}
                 >
                   一键初始化
-                </MoteButton>
+                </MoteHaloButton>
               ) : (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="primary"
                   disabled={busyLifecycle}
@@ -217,9 +217,9 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                   onClick={() => onStart(inst.id, false)}
                 >
                   启动实例
-                </MoteButton>
+                </MoteHaloButton>
               )}
-              <MoteIconButton
+              <MoteHaloIconButton
                 size="sm"
                 title="启动前 6 步合规与代理预检"
                 aria-label={`预检实例 ${inst.name}`}
@@ -227,12 +227,12 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                 onClick={() => onPreflight(inst)}
               >
                 {instBusyAction === "preflight" ? <Loader2 size={12} className="animate-spin" /> : <ShieldAlert size={12} />}
-              </MoteIconButton>
+              </MoteHaloIconButton>
             </>
           )}
         </div>
         <div className="flex items-center gap-1">
-          <MoteIconButton
+          <MoteHaloIconButton
             size="sm"
             title="克隆为新隔离实例（自动生成全新指纹）"
             aria-label={`克隆实例 ${inst.name}`}
@@ -240,8 +240,8 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
             onClick={() => onClone(inst)}
           >
             {instBusyAction === "clone" ? <Loader2 size={12} className="animate-spin" /> : <CopyPlus size={12} />}
-          </MoteIconButton>
-          <MoteIconButton
+          </MoteHaloIconButton>
+          <MoteHaloIconButton
             size="sm"
             title="重置实例隔离目录"
             aria-label={`重置实例目录 ${inst.name}`}
@@ -249,8 +249,8 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
             onClick={() => onRequestReset(inst)}
           >
             <RotateCcw size={12} />
-          </MoteIconButton>
-          <MoteIconButton
+          </MoteHaloIconButton>
+          <MoteHaloIconButton
             size="sm"
             title="编辑实例"
             aria-label="编辑实例"
@@ -258,9 +258,9 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
             onClick={() => onEdit(inst)}
           >
             <Edit3 size={12} />
-          </MoteIconButton>
+          </MoteHaloIconButton>
           {!inst.isDefault && (
-            <MoteIconButton
+            <MoteHaloIconButton
               size="sm"
               variant="danger"
               title="删除实例"
@@ -269,7 +269,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
               onClick={() => onDelete(inst)}
             >
               <Trash2 size={12} />
-            </MoteIconButton>
+            </MoteHaloIconButton>
           )}
         </div>
       </div>

@@ -6,8 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
 )
 
 func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {

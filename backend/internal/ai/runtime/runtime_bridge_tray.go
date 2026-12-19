@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/tray"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/tray"
+	"motehalo/backend/internal/core/contract"
 )
 
 // --- 托盘与任务栏桥接 ---

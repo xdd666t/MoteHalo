@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // OAuthWebViewManager 管理内置隔离 OAuth 授权拦截窗口：

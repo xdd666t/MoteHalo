@@ -14,9 +14,9 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 type Plugin struct {
@@ -376,7 +376,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 			}
 		}
 		if !st.DiskMatched && st.ActiveLabel != "" {
-			st.SyncWarning = "本机 Grok CLI 当前登录账号 (" + st.ActiveLabel + ") 尚未导入 Mote"
+			st.SyncWarning = "本机 Grok CLI 当前登录账号 (" + st.ActiveLabel + ") 尚未导入 MoteHalo"
 		}
 	}
 	return st, activeID

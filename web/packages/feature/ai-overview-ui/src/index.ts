@@ -1,4 +1,4 @@
-export { AIRuntimeProvider } from "@mote/ai-workbench";
+export { AIRuntimeProvider } from "@motehalo/ai-workbench";
 export { AIOverviewIcon } from "./AIOverviewIcon";
 export { AIOverviewToolbar } from "./AIOverviewToolbar";
 export { AIOverviewPage } from "./AIOverviewPage";

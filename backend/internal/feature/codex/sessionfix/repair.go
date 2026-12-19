@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const maxSessionProviderBackups = 5

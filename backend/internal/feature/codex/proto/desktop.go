@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
 )
 
 // ResolveExecutable 按自定义路径、MSIX Store 应用与常规安装路径解析 Codex 桌面客户端目标。

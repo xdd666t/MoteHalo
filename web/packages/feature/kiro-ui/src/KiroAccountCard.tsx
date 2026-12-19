@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -9,9 +9,9 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip } from "@motehalo/ai-usage";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import type { KiroPayload, KiroQuota } from "./types";
 
 export const KiroAccountCard: React.FC<{
@@ -72,13 +72,13 @@ export const KiroAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {isBanned && <MoteBadge tone="danger">已暂停</MoteBadge>}
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteBadge>
+            {isBanned && <MoteHaloBadge tone="danger">已暂停</MoteHaloBadge>}
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -95,12 +95,12 @@ export const KiroAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>Prompt Credits</span>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>Prompt Credits</span>
           <div className="flex items-center gap-1.5 font-mono tabular-nums">
-            <span className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {q?.hasCredits
                 ? `${formatCredits(q.creditsRemaining)} / ${formatCredits(q.creditsTotal)}`
                 : "待刷新"}
@@ -111,10 +111,10 @@ export const KiroAccountCard: React.FC<{
                 style={{
                   color:
                     tone === "danger"
-                      ? "var(--mote-danger)"
+                      ? "var(--motehalo-danger)"
                       : tone === "warning"
-                        ? "var(--mote-warning)"
-                        : "var(--mote-success)",
+                        ? "var(--motehalo-warning)"
+                        : "var(--motehalo-success)",
                 }}
               >
                 {pct}%
@@ -122,28 +122,28 @@ export const KiroAccountCard: React.FC<{
             )}
           </div>
         </div>
-        {q?.hasCredits && <MoteProgressBar percent={pct} tone={tone} height={5} />}
+        {q?.hasCredits && <MoteHaloProgressBar percent={pct} tone={tone} height={5} />}
 
         {q?.hasBonus && (
           <div
             className="flex flex-col gap-1 pt-1"
-            style={{ borderTop: "1px dashed var(--mote-border)" }}
+            style={{ borderTop: "1px dashed var(--motehalo-border)" }}
           >
             <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
-              <span style={{ color: "var(--mote-text-secondary)" }}>
+              <span style={{ color: "var(--motehalo-text-secondary)" }}>
                 Bonus / Trial{q.bonusExpireDays ? ` (${q.bonusExpireDays}天)` : ""}
               </span>
-              <span style={{ color: "var(--mote-text-primary)" }}>
+              <span style={{ color: "var(--motehalo-text-primary)" }}>
                 {formatCredits(q.bonusRemaining)} / {formatCredits(q.bonusTotal)}
               </span>
             </div>
-            <MoteProgressBar percent={bonusPct} tone={quotaTone(bonusPct)} height={3} />
+            <MoteHaloProgressBar percent={bonusPct} tone={quotaTone(bonusPct)} height={3} />
           </div>
         )}
 
         <div
           className="flex items-center justify-between gap-2 text-[10px] font-mono"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <span>{q?.hasCredits ? `已消耗 ${formatCredits(q.creditsUsed)}` : providerLabel}</span>
           {q?.usageResetAt && q.usageResetAt > nowMs ? (

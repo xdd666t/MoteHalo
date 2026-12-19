@@ -2,9 +2,9 @@ import React, { useLayoutEffect, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
-export type MoteDialogSize = "sm" | "md" | "lg" | "xl" | "auto";
+export type MoteHaloDialogSize = "sm" | "md" | "lg" | "xl" | "auto";
 
-const DIALOG_SIZE_WIDTH: Record<MoteDialogSize, string> = {
+const DIALOG_SIZE_WIDTH: Record<MoteHaloDialogSize, string> = {
   sm: "440px",
   md: "580px",
   lg: "760px",
@@ -12,14 +12,14 @@ const DIALOG_SIZE_WIDTH: Record<MoteDialogSize, string> = {
   auto: "640px",
 };
 
-export interface MoteDialogSurfaceProps {
+export interface MoteHaloDialogSurfaceProps {
   readonly title: string;
   readonly subtitle?: string;
   readonly icon?: React.ReactNode;
   readonly headerExtra?: React.ReactNode;
   readonly customHeader?: React.ReactNode;
   readonly hideHeader?: boolean;
-  readonly size?: MoteDialogSize;
+  readonly size?: MoteHaloDialogSize;
   readonly maxWidth?: string;
   readonly fixedHeight?: string;
   readonly maxHeight?: string;
@@ -38,10 +38,10 @@ export interface MoteDialogSurfaceProps {
 }
 
 /**
- * 声明式与命令式 100% 同源的弹窗视觉壳（均经由 Radix MoteOverlayPortal 渲染）：
+ * 声明式与命令式 100% 同源的弹窗视觉壳（均经由 Radix MoteHaloOverlayPortal 渲染）：
  * 冷浅灰/冷夜单骨架、统一圆角与阴影、稳定滚动槽、32×32 单线关闭钮与拒关微抖反馈。
  */
-export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
+export const MoteHaloDialogSurface: React.FC<MoteHaloDialogSurfaceProps> = ({
   title,
   subtitle,
   icon,
@@ -80,15 +80,15 @@ export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
       data-modal-surface="true"
       data-nudging={nudging ? "true" : undefined}
       data-testid={testId}
-      className={`mote-overlay-surface relative z-[1] flex w-full flex-col overflow-hidden rounded-[16px] ${surfaceClassName}`}
+      className={`motehalo-overlay-surface relative z-[1] flex w-full flex-col overflow-hidden rounded-[16px] ${surfaceClassName}`}
       style={{
         maxWidth: resolvedMaxW,
         height: fixedHeight,
         maxHeight: fixedHeight ? "88vh" : maxHeight,
-        backgroundColor: "var(--mote-surface)",
-        color: "var(--mote-text-primary)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-float)",
+        backgroundColor: "var(--motehalo-surface)",
+        color: "var(--motehalo-text-primary)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-float)",
         ...surfaceStyle,
       }}
     >
@@ -99,13 +99,13 @@ export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
           className={`shrink-0 items-center gap-3 px-5 ${
             headerExtra ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "flex justify-between"
           } ${subtitle ? "py-3.5" : "py-2.5"}`}
-          style={{ borderBottom: "1px solid var(--mote-border)" }}
+          style={{ borderBottom: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex min-w-0 items-center gap-2.5">
             {icon && (
               <span
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
-                style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
               >
                 {icon}
               </span>
@@ -115,7 +115,7 @@ export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
                 <Dialog.Title asChild>
                   <h2
                     className="truncate text-[15px] font-semibold tracking-tight"
-                    style={{ color: "var(--mote-text-primary)" }}
+                    style={{ color: "var(--motehalo-text-primary)" }}
                   >
                     {title}
                   </h2>
@@ -123,13 +123,13 @@ export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
               ) : (
                 <h2
                   className="truncate text-[15px] font-semibold tracking-tight"
-                  style={{ color: "var(--mote-text-primary)" }}
+                  style={{ color: "var(--motehalo-text-primary)" }}
                 >
                   {title}
                 </h2>
               )}
               {subtitle && (
-                <p className="mt-0.5 truncate text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+                <p className="mt-0.5 truncate text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {subtitle}
                 </p>
               )}
@@ -146,8 +146,8 @@ export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
                 type="button"
                 aria-label="关闭弹窗"
                 onClick={onClose}
-                className="mote-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                style={{ color: "var(--mote-text-secondary)" }}
+                className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 <X size={16} />
               </button>
@@ -160,7 +160,7 @@ export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
         ref={bodyRef}
         data-modal-body="true"
         className={`min-h-0 flex-1 ${
-          scrollable ? "mote-scroll-stable overflow-y-auto px-5 py-4" : "flex flex-col overflow-hidden"
+          scrollable ? "motehalo-scroll-stable overflow-y-auto px-5 py-4" : "flex flex-col overflow-hidden"
         } ${bodyClassName}`}
       >
         {children}
@@ -170,8 +170,8 @@ export const MoteDialogSurface: React.FC<MoteDialogSurfaceProps> = ({
         <div
           className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3"
           style={{
-            borderTop: "1px solid var(--mote-border)",
-            backgroundColor: "var(--mote-app-bg)",
+            borderTop: "1px solid var(--motehalo-border)",
+            backgroundColor: "var(--motehalo-app-bg)",
           }}
         >
           {footer}

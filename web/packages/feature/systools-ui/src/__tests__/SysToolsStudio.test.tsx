@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
-import { OperationTraceManager } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { OperationTraceManager } from "@motehalo/core-persistence";
 import { FileUnlockerStudio } from "../studios/FileUnlockerStudio";
 import { TaskbarMonitorStudio } from "../studios/TaskbarMonitorStudio";
 import { systoolsFeatureManifest } from "../manifest";
@@ -131,7 +131,7 @@ describe("systools-ui", () => {
       "超紧凑微点",
       "微圆环仪表",
     ]);
-    expect(compactBtn.style.backgroundColor).toBe("var(--mote-surface)");
+    expect(compactBtn.style.backgroundColor).toBe("var(--motehalo-surface)");
     expect(ringBtn.style.backgroundColor).toBe("transparent");
 
     // 与真实任务栏一致：悬停外框不整体高亮，仅各自独立分区高亮
@@ -181,8 +181,8 @@ describe("systools-ui", () => {
           supported: true,
           registered: true,
           pathMatches: true,
-          currentExePath: "C:\\Mote\\Mote.exe",
-          registeredExePath: "C:\\Mote\\Mote.exe",
+          currentExePath: "C:\\MoteHalo\\MoteHalo.exe",
+          registeredExePath: "C:\\MoteHalo\\MoteHalo.exe",
           scope: "HKCU",
           win11Hint: "零管理员写入当前用户注册表",
         };
@@ -328,7 +328,7 @@ describe("systools-ui", () => {
     });
 
     const env = createMockEnv(callSpy);
-    const { NavigationProvider } = await import("@mote/core-navigation");
+    const { NavigationProvider } = await import("@motehalo/core-navigation");
     const { SysToolsPage } = await import("../SysToolsPage");
     render(
       <AppEnvironmentProvider value={env}>

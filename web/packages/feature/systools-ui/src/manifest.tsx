@@ -2,7 +2,7 @@ import React, { Suspense } from "react";
 import type {
   DropActionSuggestion,
   FeatureManifest,
-} from "@mote/core-navigation";
+} from "@motehalo/core-navigation";
 import { SysToolsIcon } from "./SysToolsIcons";
 
 const LazySysToolsPage = React.lazy(() =>

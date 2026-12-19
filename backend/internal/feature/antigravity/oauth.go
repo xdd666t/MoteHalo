@@ -12,15 +12,15 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/oauth"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/oauth"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
 )
 
 const (
-	envOAuthClientID     = "MOTE_ANTIGRAVITY_OAUTH_CLIENT_ID"
-	envOAuthClientSecret = "MOTE_ANTIGRAVITY_OAUTH_CLIENT_SECRET"
+	envOAuthClientID     = "MOTEHALO_ANTIGRAVITY_OAUTH_CLIENT_ID"
+	envOAuthClientSecret = "MOTEHALO_ANTIGRAVITY_OAUTH_CLIENT_SECRET"
 	googleAuthURL        = "https://accounts.google.com/o/oauth2/v2/auth"
 	tokenSkewSeconds     = 120
 	discoveryCacheDocKey = "oauth_discovery_v1"

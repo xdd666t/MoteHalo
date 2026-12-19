@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { workbuddyAIPlugin, workbuddyFeatureManifest } from "../index";
 import { WorkBuddyAccountCard } from "../WorkBuddyAccountCard";
 import { WorkBuddyDetailBody } from "../WorkBuddyDetailBody";
@@ -87,7 +87,7 @@ function makeWorkBuddyCtx(
   };
 }
 
-describe("@mote/feature-workbuddy-ui", () => {
+describe("@motehalo/feature-workbuddy-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(workbuddyFeatureManifest.id).toBe("workbuddy");
     expect(workbuddyAIPlugin.id).toBe("workbuddy");

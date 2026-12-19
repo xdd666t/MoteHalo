@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type auditPlug struct {

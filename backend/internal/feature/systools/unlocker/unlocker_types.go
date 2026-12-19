@@ -87,7 +87,7 @@ var criticalSystemProcessNames = map[string]struct{}{
 	"memory compression":  {},
 }
 
-// IsCriticalSystemProcess 判断进程是否属于系统核心/桌面合成基础设施或 Mote 自身，严禁解除句柄或终止。
+// IsCriticalSystemProcess 判断进程是否属于系统核心/桌面合成基础设施或 MoteHalo 自身，严禁解除句柄或终止。
 func IsCriticalSystemProcess(pid int, name string) bool {
 	if pid <= 4 || pid == os.Getpid() {
 		return true
@@ -96,7 +96,7 @@ func IsCriticalSystemProcess(pid int, name string) bool {
 	if _, crit := criticalSystemProcessNames[low]; crit {
 		return true
 	}
-	return strings.HasPrefix(low, "mote") && strings.HasSuffix(low, ".exe")
+	return strings.HasPrefix(low, "motehalo") && strings.HasSuffix(low, ".exe")
 }
 
 // IsExplorerProcessName 判断进程名是否为 Windows 资源管理器/桌面外壳 explorer.exe。
@@ -105,7 +105,7 @@ func IsExplorerProcessName(name string) bool {
 }
 
 // CanTerminateProcess 校验目标进程是否允许被文件解除占用模块强制终止。
-// 系统核心进程、Mote 自身以及 explorer.exe（桌面与任务栏外壳）一律禁止终止；explorer.exe 仅允许温和释放句柄。
+// 系统核心进程、MoteHalo 自身以及 explorer.exe（桌面与任务栏外壳）一律禁止终止；explorer.exe 仅允许温和释放句柄。
 func CanTerminateProcess(pid int, name string) (bool, string) {
 	label := strings.TrimSpace(name)
 	if label == "" {

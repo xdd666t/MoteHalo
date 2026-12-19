@@ -12,13 +12,15 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
 	TerminalPointerFileName = "codebuddy_terminal_current.json"
-	ProfileBlockStart       = "# >>> mote-codebuddy-follow >>>"
-	ProfileBlockEnd         = "# <<< mote-codebuddy-follow <<<"
+	ProfileBlockStart       = "# >>> motehalo-codebuddy-follow >>>"
+	ProfileBlockEnd         = "# <<< motehalo-codebuddy-follow <<<"
+	legacyProfileBlockStart = "# >>> mote-codebuddy-follow >>>"
+	legacyProfileBlockEnd   = "# <<< mote-codebuddy-follow <<<"
 )
 
 type TerminalFollowPointer struct {
@@ -167,7 +169,7 @@ func BuildTerminalProfileBlock(pointerPath, goos string) string {
 	if goos == "windows" {
 		esc := strings.ReplaceAll(pointerPath, `'`, `''`)
 		return fmt.Sprintf(`%s
-# Managed by Mote: bare 'codebuddy' command checks Mote secret-free follow pointer before launching the real binary.
+# Managed by MoteHalo: bare 'codebuddy' command checks MoteHalo secret-free follow pointer before launching the real binary.
 function global:codebuddy {
     $pointer = '%s'
     if ($args.Count -eq 0 -and (Test-Path -LiteralPath $pointer)) {
@@ -181,7 +183,7 @@ function global:codebuddy {
 	}
 	esc := strings.ReplaceAll(pointerPath, `'`, `'\''`)
 	return fmt.Sprintf(`%s
-# Managed by Mote: bare 'codebuddy' command checks Mote secret-free follow pointer before launching the real binary.
+# Managed by MoteHalo: bare 'codebuddy' command checks MoteHalo secret-free follow pointer before launching the real binary.
 codebuddy() {
   if [ "$#" -eq 0 ] && [ -f '%s' ]; then
     :
@@ -193,15 +195,23 @@ codebuddy() {
 }
 
 func RemoveManagedProfileBlock(content string) (string, bool) {
-	start := strings.Index(content, ProfileBlockStart)
+	cleaned, ok := removeProfileBlockPair(content, ProfileBlockStart, ProfileBlockEnd)
+	if !ok {
+		return "", false
+	}
+	return removeProfileBlockPair(cleaned, legacyProfileBlockStart, legacyProfileBlockEnd)
+}
+
+func removeProfileBlockPair(content, startMark, endMark string) (string, bool) {
+	start := strings.Index(content, startMark)
 	if start < 0 {
 		return content, true
 	}
-	relEnd := strings.Index(content[start:], ProfileBlockEnd)
+	relEnd := strings.Index(content[start:], endMark)
 	if relEnd < 0 {
 		return "", false
 	}
-	end := start + relEnd + len(ProfileBlockEnd)
+	end := start + relEnd + len(endMark)
 	rest := strings.TrimLeft(content[end:], "\r\n")
 	return content[:start] + rest, true
 }

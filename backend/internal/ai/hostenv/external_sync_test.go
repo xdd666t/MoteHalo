@@ -143,8 +143,8 @@ func TestOpenCodeV2Helpers(t *testing.T) {
 	if major, ok := parseMajorVersion("opencode v2.4.1"); !ok || major != 2 {
 		t.Fatalf("unexpected parseMajorVersion: %d %v", major, ok)
 	}
-	id := buildManagedOpenCodeV2ID("cred_mote_test_", "acc-1", "rt-1")
-	if !isManagedOpenCodeV2ID(id, "cred_mote_test_") {
+	id := buildManagedOpenCodeV2ID("cred_motehalo_test_", "acc-1", "rt-1")
+	if !isManagedOpenCodeV2ID(id, "cred_motehalo_test_") {
 		t.Fatalf("expected valid managed id, got %q", id)
 	}
 	ids, err := parseOpenCodeIntegrationIDs([]byte(`[{"id":"provider_x","connections":[{"type":"credential","id":"c1"},{"type":"credential","id":"c2"}]}]`), "provider_x")

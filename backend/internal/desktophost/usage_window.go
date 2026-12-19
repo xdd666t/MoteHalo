@@ -9,8 +9,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
 )
 
 // UsageWindowManager 管理独立 AI 用量统计原生弹窗（/?view=platform-usage）。
@@ -154,11 +154,11 @@ func buildUsageWindowOptions(baseURL string, target contract.PlatformUsageWindow
 	if clean.Tab != "" {
 		params.Set("tab", clean.Tab)
 	}
-	title, key := "Mote AI 用量统计", "mote_aihub_platform_usage"
+	title, key := "MoteHalo AI 用量统计", "motehalo_aihub_platform_usage"
 	width, height, minWidth := 1080, 740, 820
 	if service {
 		params.Set("view", "platform-service")
-		title, key = "Mote 本地服务", "mote_platform_service"
+		title, key = "MoteHalo 本地服务", "motehalo_platform_service"
 		width, height, minWidth = 1160, 780, 560
 	}
 	query := params.Encode()

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext } from "@motehalo/ai-sdk";
 import { grokAIPlugin, grokFeatureManifest } from "../index";
 import { GrokAccountCard } from "../GrokAccountCard";
 import { GrokDetailBody } from "../GrokDetailBody";
@@ -8,7 +8,7 @@ import type { GrokPayload, GrokQuota } from "../types";
 
 afterEach(cleanup);
 
-describe("@mote/feature-grok-ui", () => {
+describe("@motehalo/feature-grok-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(grokFeatureManifest.id).toBe("grok");
     expect(grokFeatureManifest.defaultPinned).toBe(false);

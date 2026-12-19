@@ -6,7 +6,7 @@ import {
   normalizePinnedRouteIds,
   type MainRouteId,
   type RouteMeta,
-} from "@mote/core-navigation";
+} from "@motehalo/core-navigation";
 
 export const ShellSidebarModes = {
   expanded: "expanded",
@@ -45,7 +45,7 @@ export const SideNavItemStatus = {
 export type SideNavItemStatusType =
   (typeof SideNavItemStatus)[keyof typeof SideNavItemStatus];
 
-export interface MoteSideNavItem {
+export interface MoteHaloSideNavItem {
   readonly routeId: MainRouteId;
   readonly label: string;
   readonly fullLabel: string;
@@ -55,14 +55,14 @@ export interface MoteSideNavItem {
 }
 
 export const ShellTestTags = {
-  sidebar: "mote-sidebar",
-  sidebarResizeHandle: "mote-sidebar-resize-handle",
+  sidebar: "motehalo-sidebar",
+  sidebarResizeHandle: "motehalo-sidebar-resize-handle",
   sidebarToggle: "topbar-sidebar-toggle",
-  bottomDivider: "mote-sidebar-bottom-divider",
-  bottomGroup: "mote-sidebar-bottom-group",
-  footer: "mote-sidebar-footer",
+  bottomDivider: "motehalo-sidebar-bottom-divider",
+  bottomGroup: "motehalo-sidebar-bottom-group",
+  footer: "motehalo-sidebar-footer",
   settingsButton: "nav-settings",
-  toolbox: "mote-toolbox-page",
+  toolbox: "motehalo-toolbox-page",
   toolboxSearch: "toolbox-search-input",
   item: (routeId: string) => `nav-${routeId}`,
   dragHandle: (routeId: string) => `side-nav-drag-handle-${routeId}`,
@@ -74,7 +74,7 @@ export function getToolboxRouteMetas(): readonly RouteMeta[] {
   return getRegisteredRoutes().filter((route) => route.visibleInToolbox);
 }
 
-export const FixedToolboxNavItem: MoteSideNavItem = {
+export const FixedToolboxNavItem: MoteHaloSideNavItem = {
   routeId: MainRouteIds.toolbox,
   label: BuiltInToolboxRouteMeta.shortLabel,
   fullLabel: BuiltInToolboxRouteMeta.label,
@@ -84,8 +84,8 @@ export const FixedToolboxNavItem: MoteSideNavItem = {
 };
 
 export interface SideNavSections {
-  readonly mainItems: readonly MoteSideNavItem[];
-  readonly bottomUtilityItems: readonly MoteSideNavItem[];
+  readonly mainItems: readonly MoteHaloSideNavItem[];
+  readonly bottomUtilityItems: readonly MoteHaloSideNavItem[];
 }
 
 /**
@@ -96,14 +96,14 @@ export function buildSideNavSections(
   activeRoute: MainRouteId,
 ): SideNavSections {
   const normalizedPinned = normalizePinnedRouteIds(pinnedRouteIds);
-  const mainItems: MoteSideNavItem[] = [];
-  const bottomUtilityItems: MoteSideNavItem[] = [];
+  const mainItems: MoteHaloSideNavItem[] = [];
+  const bottomUtilityItems: MoteHaloSideNavItem[] = [];
 
   for (const id of normalizedPinned) {
     const meta = getRouteMetaById(id);
     if (!meta) continue;
     const isBottom = meta.pinPlacement === "bottom";
-    const entry: MoteSideNavItem = {
+    const entry: MoteHaloSideNavItem = {
       routeId: meta.id,
       label: meta.shortLabel,
       fullLabel: meta.label,
@@ -125,7 +125,7 @@ export function buildSideNavSections(
   ) {
     const meta = getRouteMetaById(activeRoute);
     if (meta && meta.pinEligible) {
-      const entry: MoteSideNavItem = {
+      const entry: MoteHaloSideNavItem = {
         routeId: meta.id,
         label: meta.shortLabel,
         fullLabel: meta.label,
@@ -150,7 +150,7 @@ export function buildSideNavSections(
 export function buildSideNavItems(
   pinnedRouteIds: readonly MainRouteId[],
   activeRoute: MainRouteId,
-): MoteSideNavItem[] {
+): MoteHaloSideNavItem[] {
   const { mainItems, bottomUtilityItems } = buildSideNavSections(pinnedRouteIds, activeRoute);
   return [...mainItems, ...bottomUtilityItems];
 }

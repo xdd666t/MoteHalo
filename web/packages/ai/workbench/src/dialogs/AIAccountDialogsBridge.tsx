@@ -1,6 +1,6 @@
 import React from "react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteConfirmDialog, showMoteToast } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloConfirmDialog, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   getAIPlatformPlugin,
   maskIdentity,
@@ -13,7 +13,7 @@ import {
   type PlatformDescriptor,
   type PlatformSnapshot,
   type ProxyProfileView,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   AccountDetailDialog,
   AccountLaunchDialog,
@@ -173,7 +173,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
               const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
               const text = res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg;
               if (res.restartWarn && res.restartWarn.includes("路径")) {
-                showMoteToast(text, {
+                showMoteHaloToast(text, {
                   tone: "warning",
                   duration: 8000,
                   action: {
@@ -202,7 +202,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
     case "delete_confirm": {
       const platLabel = getAIPlatformPlugin(activeDialog.platform)?.displayName ?? activeDialog.platform;
       return (
-        <MoteConfirmDialog
+        <MoteHaloConfirmDialog
           open={open}
           title="移入加密回收站"
           description={`确定将 ${platLabel}「${maskIdentity(activeDialog.label, privacy)}」移入加密回收站吗？凭据副本将被保留，可随时在回收站无损恢复，不会影响本机官方客户端登录文件。`}
@@ -212,8 +212,8 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
           onConfirm={() => {
             closeDialog();
             void deleteAccounts(activeDialog.platform, activeDialog.ids)
-              .then(() => showMoteToast("已移入加密回收站"))
-              .catch((err) => showMoteToast(err instanceof Error ? err.message : "移入回收站失败"));
+              .then(() => showMoteHaloToast("已移入加密回收站"))
+              .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "移入回收站失败"));
           }}
         />
       );
@@ -234,16 +234,16 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
               await upsertGroup(plat, name, id);
               return true;
             } catch (err) {
-              showMoteToast(err instanceof Error ? err.message : "保存分组失败");
+              showMoteHaloToast(err instanceof Error ? err.message : "保存分组失败");
               return false;
             }
           }}
           onDeleteGroup={async (plat, id) => {
             try {
               await deleteGroup(plat, id);
-              showMoteToast("分组已删除");
+              showMoteHaloToast("分组已删除");
             } catch (err) {
-              showMoteToast(err instanceof Error ? err.message : "删除分组失败");
+              showMoteHaloToast(err instanceof Error ? err.message : "删除分组失败");
             }
           }}
           onUpsertTag={async (plat, name, id) => {
@@ -251,16 +251,16 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
               await upsertTag(plat, name, id);
               return name;
             } catch (err) {
-              showMoteToast(err instanceof Error ? err.message : "保存标签失败");
+              showMoteHaloToast(err instanceof Error ? err.message : "保存标签失败");
               return null;
             }
           }}
           onDeleteTag={async (plat, id) => {
             try {
               await deleteTag(plat, id);
-              showMoteToast("标签已删除");
+              showMoteHaloToast("标签已删除");
             } catch (err) {
-              showMoteToast(err instanceof Error ? err.message : "删除标签失败");
+              showMoteHaloToast(err instanceof Error ? err.message : "删除标签失败");
             }
           }}
         />

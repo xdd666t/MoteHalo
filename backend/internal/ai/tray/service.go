@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/contract"
 )
 
 const (

@@ -43,8 +43,8 @@ export const SidebarHeader: React.FC<SidebarHeaderProps> = ({
 
   return (
     <div
-      data-testid="mote-sidebar-header"
-      title={iconOnly ? "Mote" : undefined}
+      data-testid="motehalo-sidebar-header"
+      title={iconOnly ? "MoteHalo" : undefined}
       onMouseDown={(e) => {
         if (e.button !== 0) return;
         onStartDrag();
@@ -72,8 +72,8 @@ export const SidebarHeader: React.FC<SidebarHeaderProps> = ({
           width: `${logoSize}px`,
           height: `${logoSize}px`,
           borderRadius: `${SidebarHeaderPixelSpec.logoRadius}px`,
-          backgroundColor: "var(--mote-accent)",
-          color: "var(--mote-on-accent)",
+          backgroundColor: "var(--motehalo-accent)",
+          color: "var(--motehalo-on-accent)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -97,13 +97,13 @@ export const SidebarHeader: React.FC<SidebarHeaderProps> = ({
               lineHeight: 1.18,
               fontWeight: 800,
               letterSpacing: "-0.02em",
-              color: "var(--mote-text-primary)",
+              color: "var(--motehalo-text-primary)",
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
             }}
           >
-            Mote
+            MoteHalo
           </div>
         </>
       )}

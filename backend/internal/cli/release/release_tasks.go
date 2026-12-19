@@ -1,9 +1,9 @@
 package release
 
 import (
-	"mote/backend/internal/cli/cliutil"
-	"mote/backend/internal/cli/release/changelog"
-	"mote/backend/internal/cli/release/pkgbuild"
+	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/cli/release/pkgbuild"
 	"fmt"
 	"os"
 	"os/exec"
@@ -42,18 +42,18 @@ type ReleaseAssetMeta struct {
 }
 
 // resolveGitHubPublishToken 仅用于开发者本机发布上传 GitHub Releases 时的写权限认证；
-// 绝不打包进入客户端产物（Mote.exe 运行期零 GitHub Token）。
+// 绝不打包进入客户端产物（MoteHalo.exe 运行期零 GitHub Token）。
 func resolveGitHubPublishToken(repoRoot string, explicit string) string {
 	if strings.TrimSpace(explicit) != "" {
 		return strings.TrimSpace(explicit)
 	}
-	for _, envKey := range []string{"GITHUB_TOKEN", "GH_TOKEN", "MOTE_GITHUB_TOKEN"} {
+	for _, envKey := range []string{"GITHUB_TOKEN", "GH_TOKEN", "MOTEHALO_GITHUB_TOKEN"} {
 		if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
 			return v
 		}
 	}
 	if props, err := cliutil.ReadPropertiesFile(filepath.Join(repoRoot, "local.properties")); err == nil {
-		for _, k := range []string{"github.token", "GITHUB_TOKEN", "gh.token", "mote.github.token"} {
+		for _, k := range []string{"github.token", "GITHUB_TOKEN", "gh.token", "motehalo.github.token"} {
 			if v := strings.TrimSpace(props[k]); v != "" {
 				return v
 			}
@@ -178,7 +178,7 @@ func BuildAndPackageRelease(repoRoot string, opts pkgbuild.WindowsBuildOptions) 
 	if code := pkgbuild.BuildWindowsInstaller(repoRoot, opts); code != 0 {
 		return code
 	}
-	installerPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("Mote-Setup-%s.exe", version))
+	installerPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("MoteHalo-Setup-%s.exe", version))
 	hash, err := cliutil.Sha256File(installerPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[release] 计算安装包哈希失败: %v\n", err)
@@ -270,12 +270,12 @@ func resolvePublishPlan(repoRoot string, opts PublishReleaseOptions) (resolvedPu
 	}
 	releaseName := strings.TrimSpace(opts.ReleaseName)
 	if releaseName == "" || (opts.BumpVersion && !opts.DryRun) {
-		releaseName = "Mote " + tag
+		releaseName = "MoteHalo " + tag
 	}
 	owner, repo := resolveRepoOwnerName(repoRoot, opts.RepoOwner, opts.RepoName)
 	installerPath := strings.TrimSpace(opts.InstallerPath)
 	if installerPath == "" || (opts.BumpVersion && !opts.DryRun) {
-		installerPath = filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("Mote-Setup-%s.exe", version))
+		installerPath = filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("MoteHalo-Setup-%s.exe", version))
 	}
 	notes := strings.TrimSpace(opts.Notes)
 	if (opts.BumpVersion && !opts.DryRun) || notes == "" {

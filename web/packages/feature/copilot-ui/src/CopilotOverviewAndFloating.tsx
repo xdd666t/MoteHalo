@@ -1,13 +1,13 @@
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
   planBadgeTone,
   quotaTone,
   type PlatformOverviewBodyContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { CopilotPayload, CopilotQuota } from "./types";
 
 const MiniMetricCell: React.FC<{
@@ -19,27 +19,27 @@ const MiniMetricCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       className={compact ? "flex flex-col gap-1 rounded-[7px] px-2 py-1" : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"}
-      style={{ backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)" }}
+      style={{ backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)" }}
     >
       <div className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}>
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -61,10 +61,10 @@ export const ActiveCopilotSummary: React.FC<{
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {maskIdentity(p.githubLogin || account.identity, privacyMode)}
         </span>
-        <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniMetricCell
@@ -73,7 +73,7 @@ export const ActiveCopilotSummary: React.FC<{
           hint={resetHint}
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           尚未拉取配额，点击右上角刷新
         </div>
       )}
@@ -106,11 +106,11 @@ export const FloatingCopilotBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniMetricCell
@@ -120,7 +120,7 @@ export const FloatingCopilotBody: React.FC<{
           compact
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           待刷新配额
         </div>
       )}

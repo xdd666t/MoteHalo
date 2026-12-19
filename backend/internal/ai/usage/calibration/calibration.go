@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
@@ -170,7 +170,7 @@ func NewQuotaCalibrator(cacheDir string) *QuotaCalibrator {
 	hostName, _ := os.Hostname()
 	hostName = strings.TrimSpace(hostName)
 	if hostName == "" {
-		hostName = "Mote-Desktop"
+		hostName = "MoteHalo-Desktop"
 	}
 	c := &QuotaCalibrator{
 		path:            p,

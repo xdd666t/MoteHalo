@@ -34,9 +34,9 @@ func TestDPAPIProtectAndUnprotectRoundtrip(t *testing.T) {
 
 func TestDPAPIWithEntropyRejectsWrongEntropyAndTampering(t *testing.T) {
 	plain := []byte("super-secret-master-key-32bytes!")
-	entropy := []byte("mote:test-entropy:v1")
+	entropy := []byte("motehalo:test-entropy:v1")
 
-	blob, err := DPAPIProtectWithEntropy(plain, entropy, "Mote Test Key")
+	blob, err := DPAPIProtectWithEntropy(plain, entropy, "MoteHalo Test Key")
 	if err != nil {
 		t.Fatalf("DPAPIProtectWithEntropy failed: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestDPAPIWithEntropyRejectsWrongEntropyAndTampering(t *testing.T) {
 		t.Fatalf("entropy roundtrip mismatch")
 	}
 
-	if _, wrongErr := DPAPIUnprotectWithEntropy(blob, []byte("mote:wrong-entropy")); wrongErr == nil {
+	if _, wrongErr := DPAPIUnprotectWithEntropy(blob, []byte("motehalo:wrong-entropy")); wrongErr == nil {
 		t.Fatal("expected wrong entropy to fail DPAPI unprotect")
 	}
 	if _, noEntropyErr := DPAPIUnprotect(blob); noEntropyErr == nil {

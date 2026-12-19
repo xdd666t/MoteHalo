@@ -1,5 +1,5 @@
 import React from "react";
-import { AIStoreBoundary, StandardPlatformWorkbench } from "@mote/ai-workbench";
+import { AIStoreBoundary, StandardPlatformWorkbench } from "@motehalo/ai-workbench";
 import { CodexCliPageAlert } from "./cli/CodexCliPageAlert";
 import { CodexSessionRepairHost } from "./components/CodexSessionRepairModal";
 import { CodexDegradeHost } from "./degrade/CodexDegradeHost";

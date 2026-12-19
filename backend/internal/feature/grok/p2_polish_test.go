@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"mote/backend/internal/ai/hostenv"
-	airuntime "mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	airuntime "motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func TestGrokParseProductUsagesAndVersionFloor(t *testing.T) {

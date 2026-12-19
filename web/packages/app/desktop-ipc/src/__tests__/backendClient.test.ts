@@ -10,7 +10,7 @@ describe("BackendClient desktop binary HTTP endpoint hydration and auth", () => 
     vi.restoreAllMocks();
   });
 
-  it("lazily hydrates httpBaseUrl and X-Mote-Token once under concurrent native binary fetches", async () => {
+  it("lazily hydrates httpBaseUrl and X-MoteHalo-Token once under concurrent native binary fetches", async () => {
     const mygoCall = vi.fn(async (_serviceMethod: string, rpcMethod: string) => {
       if (rpcMethod === "host.windowStatus") {
         return {
@@ -36,15 +36,15 @@ describe("BackendClient desktop binary HTTP endpoint hydration and auth", () => 
     ]);
 
     expect(mygoCall).toHaveBeenCalledTimes(1);
-    expect(mygoCall).toHaveBeenCalledWith("Mote.Invoke", "host.windowStatus", {});
+    expect(mygoCall).toHaveBeenCalledWith("MoteHalo.Invoke", "host.windowStatus", {});
     expect(fetchSpy).toHaveBeenCalledTimes(2);
 
     const [firstUrl, firstInit] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(firstUrl).toBe("http://127.0.0.1:18180/api/vision/online-binary?token=tok_1");
-    expect(new Headers(firstInit.headers).get("X-Mote-Token")).toBe("sess-token-xyz");
+    expect(new Headers(firstInit.headers).get("X-MoteHalo-Token")).toBe("sess-token-xyz");
   });
 
-  it("attaches X-Mote-Token when staging files in native desktop mode", async () => {
+  it("attaches X-MoteHalo-Token when staging files in native desktop mode", async () => {
     const mygoCall = vi.fn(async () => ({
       attached: true,
       nativeReady: true,
@@ -83,6 +83,6 @@ describe("BackendClient desktop binary HTTP endpoint hydration and auth", () => 
     expect(ref.path).toBe("C:\\temp\\a.png");
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`http://127.0.0.1:18180/api/stage-file?name=${encodeURIComponent(name)}`);
-    expect(new Headers(init.headers).get("X-Mote-Token")).toBe("sess-stage-999");
+    expect(new Headers(init.headers).get("X-MoteHalo-Token")).toBe("sess-stage-999");
   });
 });

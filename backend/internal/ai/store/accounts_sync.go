@@ -3,7 +3,7 @@ package store
 import (
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func keepLocalSyncRuntime(local spi.StoredAccount, incoming spi.UpsertAccountCmd) bool {

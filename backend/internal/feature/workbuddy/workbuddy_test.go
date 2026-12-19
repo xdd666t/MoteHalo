@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func TestWorkBuddyEncryptedSwitchAndCreditsAndScanner(t *testing.T) {
@@ -249,7 +249,7 @@ func TestWorkBuddySwitchAndLegacyTimelineMigrationAttribution(t *testing.T) {
 	}
 	plug1.WBKeyOverride = newWBOfficialKey(keyBytes)
 
-	ps, err := persistence.OpenStore(filepath.Join(dir, "mote.db"))
+	ps, err := persistence.OpenStore(filepath.Join(dir, "motehalo.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

@@ -61,7 +61,7 @@ func (f *fakeDesktopBridge) InspectOpenAtLogin() StartupStatus {
 }
 
 func TestResolveAppPathsCreatesAllSubdirs(t *testing.T) {
-	customRoot := filepath.Join(t.TempDir(), "mote-data")
+	customRoot := filepath.Join(t.TempDir(), "motehalo-data")
 	paths, err := ResolveAppPaths(customRoot)
 	if err != nil {
 		t.Fatalf("ResolveAppPaths failed: %v", err)
@@ -79,7 +79,7 @@ func TestResolveAppPathsCreatesAllSubdirs(t *testing.T) {
 			t.Fatalf("expected directory %s to exist, statErr=%v", dir, statErr)
 		}
 	}
-	if filepath.Base(paths.DBPath) != "mote.db" || filepath.Dir(paths.DBPath) != paths.DataDir {
+	if filepath.Base(paths.DBPath) != "motehalo.db" || filepath.Dir(paths.DBPath) != paths.DataDir {
 		t.Fatalf("unexpected DBPath: %s", paths.DBPath)
 	}
 }
@@ -170,7 +170,7 @@ func TestNativeDesktopBridgeUnreadyAndReadyDispatch(t *testing.T) {
 	if err := ShowItemInFolder("/y"); err != nil || len(fake.shownPaths) != 1 {
 		t.Fatalf("ShowItemInFolder mismatch: err=%v paths=%v", err, fake.shownPaths)
 	}
-	if err := OpenExternalURL("https://mote.test"); err != nil || len(fake.openedURLs) != 1 {
+	if err := OpenExternalURL("https://motehalo.test"); err != nil || len(fake.openedURLs) != 1 {
 		t.Fatalf("OpenExternalURL mismatch: err=%v urls=%v", err, fake.openedURLs)
 	}
 	if err := WriteClipboardText("secret-token"); err != nil || ReadClipboardText() != "secret-token" {
@@ -205,5 +205,34 @@ func TestRenderAppIconImageAndPNG(t *testing.T) {
 	}
 	if decoded.Bounds().Dx() != 64 || decoded.Bounds().Dy() != 64 {
 		t.Fatalf("unexpected decoded PNG bounds: %v", decoded.Bounds())
+	}
+}
+
+func TestMigrateLegacyMoteDataDirAndDB(t *testing.T) {
+	cfgDir := t.TempDir()
+	legacyRoot := filepath.Join(cfgDir, "Mote")
+	newRoot := filepath.Join(cfgDir, "MoteHalo")
+	if err := os.MkdirAll(legacyRoot, 0o755); err != nil {
+		t.Fatalf("mkdir legacy root failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyRoot, "mote.db"), []byte("sqlite-legacy"), 0o600); err != nil {
+		t.Fatalf("write legacy db failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyRoot, "vault.key"), []byte("dpapi:v1:stub\n"), 0o600); err != nil {
+		t.Fatalf("write legacy key failed: %v", err)
+	}
+
+	migrateLegacyDataDir(cfgDir, newRoot)
+	migrateLegacyDBFiles(newRoot)
+
+	if _, err := os.Stat(legacyRoot); !os.IsNotExist(err) {
+		t.Fatalf("expected legacy root to be moved, stat err=%v", err)
+	}
+	gotDB, err := os.ReadFile(filepath.Join(newRoot, "motehalo.db"))
+	if err != nil || string(gotDB) != "sqlite-legacy" {
+		t.Fatalf("expected migrated motehalo.db, got %q err=%v", string(gotDB), err)
+	}
+	if _, err := os.Stat(filepath.Join(newRoot, "vault.key")); err != nil {
+		t.Fatalf("expected vault.key preserved, err=%v", err)
 	}
 }

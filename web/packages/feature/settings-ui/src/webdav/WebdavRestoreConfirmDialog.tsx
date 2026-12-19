@@ -1,11 +1,11 @@
 import React from "react";
 import { CheckCircle2, KeyRound, Lock } from "lucide-react";
-import { formatBytes } from "@mote/core-foundation";
+import { formatBytes } from "@motehalo/core-foundation";
 import {
   formatWebdavDateTime,
   type WebdavRestorePreviewResult,
-} from "@mote/domain";
-import { MoteButton, MoteDialogFrame, MoteInlineFeedback, MoteInput } from "@mote/core-design-system";
+} from "@motehalo/domain";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloInlineFeedback, MoteHaloInput } from "@motehalo/core-design-system";
 import { WebdavDiffPreviewPanel } from "./WebdavDiffPreviewPanel";
 
 export interface WebdavRestoreConfirmDialogProps {
@@ -93,7 +93,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={Boolean(preview)}
       onClose={handleClose}
       dismissible={!applyBusy}
@@ -103,17 +103,17 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
       fixedHeight="min(590px, 84vh)"
       footer={
         <div className="flex w-full items-center justify-between gap-4">
-          <MoteInlineFeedback
+          <MoteHaloInlineFeedback
             message={footerFeedbackMessage}
             tone="danger"
             testId={footerFeedbackTestId}
             title={footerFeedbackTitle}
           />
           <div className="flex shrink-0 items-center gap-2">
-            <MoteButton size="sm" variant="secondary" disabled={applyBusy} onClick={handleClose}>
+            <MoteHaloButton size="sm" variant="secondary" disabled={applyBusy} onClick={handleClose}>
               取消
-            </MoteButton>
-            <MoteButton
+            </MoteHaloButton>
+            <MoteHaloButton
               size="sm"
               variant={restoreMode === "replace" ? "danger" : "primary"}
               disabled={applyBusy || (!usingVaultAuto && !customDecryptPwd.trim())}
@@ -124,7 +124,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                 : restoreMode === "replace"
                   ? "确认完整覆盖恢复"
                   : "确认智能合并恢复"}
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       }
@@ -135,40 +135,40 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
         <div
           className="grid grid-cols-1 gap-2.5 rounded-[11px] p-3.5 text-xs sm:grid-cols-2"
           style={{
-            backgroundColor: "var(--mote-app-bg)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-app-bg)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div>
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               快照文件名
             </div>
-            <div className="mt-0.5 break-all font-mono font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <div className="mt-0.5 break-all font-mono font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {preview.fileName}
             </div>
           </div>
           <div>
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               备份时间与来源设备
             </div>
-            <div className="mt-0.5 font-medium" style={{ color: "var(--mote-text-primary)" }}>
+            <div className="mt-0.5 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
               {formatWebdavDateTime(manifest.createdAtMs)}
               {manifest.deviceName ? ` · ${manifest.deviceName}` : ""}
             </div>
           </div>
           <div>
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               归档大小与算法
             </div>
-            <div className="mt-0.5 font-medium" style={{ color: "var(--mote-text-primary)" }}>
+            <div className="mt-0.5 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
               {algoText}
             </div>
           </div>
           <div>
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               包含核心模块
             </div>
-            <div className="mt-0.5 font-semibold" style={{ color: "var(--mote-accent)" }}>
+            <div className="mt-0.5 font-semibold" style={{ color: "var(--motehalo-accent)" }}>
               {summaryText}
             </div>
           </div>
@@ -203,17 +203,17 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                 style={{
                   backgroundColor: checked
                     ? opt.danger
-                      ? "var(--mote-danger-soft)"
-                      : "var(--mote-accent-soft)"
-                    : "var(--mote-app-bg)",
+                      ? "var(--motehalo-danger-soft)"
+                      : "var(--motehalo-accent-soft)"
+                    : "var(--motehalo-app-bg)",
                   border: checked
-                    ? `1.5px solid ${opt.danger ? "var(--mote-danger)" : "var(--mote-accent)"}`
-                    : "1.5px solid var(--mote-border)",
+                    ? `1.5px solid ${opt.danger ? "var(--motehalo-danger)" : "var(--motehalo-accent)"}`
+                    : "1.5px solid var(--motehalo-border)",
                 }}
               >
                 <input
                   type="radio"
-                  name="mote-webdav-restore-mode"
+                  name="motehalo-webdav-restore-mode"
                   checked={checked}
                   onChange={() => onChangeMode(opt.id)}
                   className="mt-0.5"
@@ -221,11 +221,11 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                 <div>
                   <div
                     className="font-semibold"
-                    style={{ color: opt.danger ? "var(--mote-danger)" : "var(--mote-text-primary)" }}
+                    style={{ color: opt.danger ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}
                   >
                     {opt.title}
                   </div>
-                  <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--mote-text-secondary)" }}>
+                  <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--motehalo-text-secondary)" }}>
                     {opt.desc}
                   </div>
                 </div>
@@ -239,8 +239,8 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
           <div
             className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3.5 py-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-success-soft)",
-              color: "var(--mote-success)",
+              backgroundColor: "var(--motehalo-success-soft)",
+              color: "var(--motehalo-success)",
             }}
           >
             <span className="inline-flex items-center gap-1.5 font-medium">
@@ -257,13 +257,13 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              <KeyRound size={13} style={{ color: "var(--mote-accent)" }} />
+            <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+              <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
               <span>输入解密主密码（若此快照由其他密码加密，输入后点击解密预览）</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-[220px] flex-1">
-                <MoteInput
+                <MoteHaloInput
                   type="password"
                   value={customDecryptPwd}
                   onChange={(e) => onChangeDecryptPwd(e.target.value)}
@@ -276,7 +276,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                   placeholder="输入备份时的同步加密主密码..."
                 />
               </div>
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 disabled={!customDecryptPwd.trim() || previewBusy || applyBusy}
@@ -284,12 +284,12 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                 icon={<Lock size={13} />}
               >
                 {previewBusy ? "解密中..." : "解密预览差异"}
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           </div>
         )}
       </div>
       ) : null}
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

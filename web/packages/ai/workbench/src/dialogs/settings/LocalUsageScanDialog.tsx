@@ -1,20 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
-  MoteButton,
-  MoteDialogFrame,
-  MoteInlineFeedback,
-  MoteProgressBar,
-  showMoteToast,
-} from "@mote/core-design-system";
+  MoteHaloButton,
+  MoteHaloDialogFrame,
+  MoteHaloInlineFeedback,
+  MoteHaloProgressBar,
+  showMoteHaloToast,
+} from "@motehalo/core-design-system";
 import {
   maskIdentity,
   type PlatformRecoveryRunResult,
   type ProgressEvent,
   type UsageRecoveryRunResult,
   type UsageRecoveryStatus,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { UsageScanProbeView, UsageScanResultView } from "./LocalUsageScanViews";
 
 export interface LocalUsageScanDialogProps {
@@ -91,7 +91,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         forceReparse,
       });
       if (res?.cancelled) {
-        showMoteToast("已终止扫描");
+        showMoteHaloToast("已终止扫描");
         return;
       }
       setResult(res);
@@ -105,7 +105,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         return next;
       });
       onCompleted?.(res);
-      showMoteToast(`扫描与校准完成：解析 ${res.totalEvents} 条记录，校准 ${res.totalCalibrated} 个账号`);
+      showMoteHaloToast(`扫描与校准完成：解析 ${res.totalEvents} 条记录，校准 ${res.totalCalibrated} 个账号`);
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : "扫描本地记录失败");
     } finally {
@@ -138,7 +138,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         };
       });
       onCompleted?.(updated);
-      showMoteToast(`已将 ${platItem.displayName} 未归属历史记录归并至 ${maskIdentity(targetAcc, privacyMode)}`);
+      showMoteHaloToast(`已将 ${platItem.displayName} 未归属历史记录归并至 ${maskIdentity(targetAcc, privacyMode)}`);
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : "归并历史记录失败");
     } finally {
@@ -152,7 +152,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
   }, [progress, running]);
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={() => { if (!running) onClose(); }}
       title={result ? "本地记录扫描与额度校准完成" : "扫描本地记录与校准周额度"}
@@ -163,7 +163,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
       footer={
         result ? (
           <div className="flex w-full items-center justify-between gap-3">
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               className="shrink-0"
@@ -175,25 +175,25 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
               }}
             >
               重新全量扫描
-            </MoteButton>
-            <MoteInlineFeedback message={errorText} tone="danger" testId="usage-recovery-error" />
-            <MoteButton size="sm" variant="primary" className="shrink-0" data-testid="usage-recovery-done-btn" onClick={onClose}>
+            </MoteHaloButton>
+            <MoteHaloInlineFeedback message={errorText} tone="danger" testId="usage-recovery-error" />
+            <MoteHaloButton size="sm" variant="primary" className="shrink-0" data-testid="usage-recovery-done-btn" onClick={onClose}>
               完成
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         ) : (
           <div className="flex w-full items-center justify-between gap-3">
-            <MoteInlineFeedback message={errorText} tone="danger" testId="usage-recovery-error" />
+            <MoteHaloInlineFeedback message={errorText} tone="danger" testId="usage-recovery-error" />
             <div className="flex shrink-0 items-center gap-2">
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 data-testid="usage-recovery-dismiss-btn"
                 onClick={running ? () => void env.backend.call("ai.cancelTask", { taskId: "usage_recovery" }).catch(() => {}) : onClose}
               >
                 {running ? "终止扫描" : "取消"}
-              </MoteButton>
-              <MoteButton
+              </MoteHaloButton>
+              <MoteHaloButton
                 size="sm"
                 variant="primary"
                 data-testid="usage-recovery-start-btn"
@@ -202,7 +202,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
                 onClick={() => void handleStartScan()}
               >
                 {running ? "正在扫描校准..." : "立即扫描并校准"}
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           </div>
         )
@@ -213,18 +213,18 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
           <div
             data-testid="usage-recovery-running"
             className="my-auto flex flex-col gap-2.5 rounded-[12px] p-4"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-medium" style={{ color: "var(--mote-text-primary)" }}>
-                <RefreshCw size={14} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <span className="inline-flex items-center gap-2 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
+                <RefreshCw size={14} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
                 <span>{progress?.message || "正在读取本地历史记录并重建账号归属与周额校准..."}</span>
               </span>
-              <span className="font-mono tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+              <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                 {progressPct}%
               </span>
             </div>
-            <MoteProgressBar percent={progressPct} tone="accent" height={6} />
+            <MoteHaloProgressBar percent={progressPct} tone="accent" height={6} />
           </div>
         ) : result ? (
           <UsageScanResultView
@@ -244,6 +244,6 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
           />
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

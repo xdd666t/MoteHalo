@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { cursorAIPlugin, cursorFeatureManifest } from "../index";
 import { CursorAccountCard } from "../CursorAccountCard";
 import { CursorDetailBody } from "../CursorDetailBody";
@@ -84,7 +84,7 @@ function makeCursorCtx(
   };
 }
 
-describe("@mote/feature-cursor-ui", () => {
+describe("@motehalo/feature-cursor-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(cursorFeatureManifest.id).toBe("cursor");
     expect(cursorAIPlugin.id).toBe("cursor");

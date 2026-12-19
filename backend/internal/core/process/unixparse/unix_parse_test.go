@@ -54,7 +54,7 @@ func TestUnixProcessParsingTreeAndMatching(t *testing.T) {
 			PPID:    1,
 			Comm:    "/Applications/Visual Studio Code.app/Contents/MacOS/Electron",
 			Exe:     "/Applications/Visual Studio Code.app/Contents/MacOS/Electron",
-			Cmdline: "/Applications/Visual Studio Code.app/Contents/MacOS/Electron --user-data-dir=/Users/u/.mote/ai_instances/copilot/inst_copilot_1",
+			Cmdline: "/Applications/Visual Studio Code.app/Contents/MacOS/Electron --user-data-dir=/Users/u/.motehalo/ai_instances/copilot/inst_copilot_1",
 		},
 		Entry{
 			PID:     301,
@@ -65,7 +65,7 @@ func TestUnixProcessParsingTreeAndMatching(t *testing.T) {
 		},
 	)
 	codeWant := NormalizeImageWantSet([]string{"Code.exe"})
-	instPIDs := MatchPIDsByImageAndCmdline(instEntries, codeWant, "/users/u/.mote/ai_instances/copilot/inst_copilot_1")
+	instPIDs := MatchPIDsByImageAndCmdline(instEntries, codeWant, "/users/u/.motehalo/ai_instances/copilot/inst_copilot_1")
 	if len(instPIDs) != 1 || instPIDs[0] != 300 {
 		t.Fatalf("expected isolated Electron PID [300], got %+v", instPIDs)
 	}

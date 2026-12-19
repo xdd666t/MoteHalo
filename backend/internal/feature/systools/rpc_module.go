@@ -6,8 +6,8 @@ import (
 	"errors"
 	"runtime"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/systools/radar"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/systools/radar"
 )
 
 // Contract 返回「系统工具」独立业务模块的自治契约清单。

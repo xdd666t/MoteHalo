@@ -1,14 +1,14 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
-import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
   formatShortDateTime,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
-import { DetailMetaRow } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { DetailMetaRow } from "@motehalo/ai-workbench";
 import { formatQoderChannelLabel, isQoderCNChannel } from "./qoderHelpers";
 import type { QoderPayload, QoderQuota } from "./types";
 
@@ -25,8 +25,8 @@ export const QoderDetailBody: React.FC<{
       <div
         className="flex flex-col gap-1.5 rounded-[11px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <DetailMetaRow
@@ -45,15 +45,15 @@ export const QoderDetailBody: React.FC<{
         <div
           className="flex flex-col gap-2 rounded-[11px] p-3"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
             <span>综合剩余配额</span>
             <span className="font-mono tabular-nums">{q.remainingPercent}%</span>
           </div>
-          <MoteProgressBar
+          <MoteHaloProgressBar
             percent={q.remainingPercent}
             tone={quotaTone(q.remainingPercent)}
             height={5}
@@ -89,15 +89,15 @@ export const QoderDetailBody: React.FC<{
         <div
           className="flex flex-col gap-1.5 rounded-[11px] p-3"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
             <span>Qoder CN 活动签到</span>
-            <MoteBadge tone={p.checkin.checkedInToday ? "success" : "neutral"}>
+            <MoteHaloBadge tone={p.checkin.checkedInToday ? "success" : "neutral"}>
               {p.checkin.checkedInToday ? "今日已签" : "待签到"}
-            </MoteBadge>
+            </MoteHaloBadge>
           </div>
           {p.checkin.amount ? (
             <DetailMetaRow label="单次奖励" value={`${formatCredits(p.checkin.amount)} Credits`} />
@@ -110,34 +110,34 @@ export const QoderDetailBody: React.FC<{
       {(q?.detailUrl || q?.upgradeUrl || q?.addCreditsUrl) && onOpenExternal && (
         <div className="flex flex-wrap gap-2">
           {q.detailUrl && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(q.detailUrl!)}
             >
               配额详情页
-            </MoteButton>
+            </MoteHaloButton>
           )}
           {q.upgradeUrl && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="ghost"
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(q.upgradeUrl!)}
             >
               升级套餐
-            </MoteButton>
+            </MoteHaloButton>
           )}
           {q.addCreditsUrl && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="ghost"
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(q.addCreditsUrl!)}
             >
               购买加量包
-            </MoteButton>
+            </MoteHaloButton>
           )}
         </div>
       )}

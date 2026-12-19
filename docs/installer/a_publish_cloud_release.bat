@@ -7,7 +7,7 @@ if exist "%USERPROFILE%\go\pkg\mod\golang.org" (
     for /d %%D in ("%USERPROFILE%\go\pkg\mod\golang.org\toolchain@*") do set "PATH=%%D\bin;%PATH%"
 )
 
-go -C "%REPO_ROOT%\backend" run ./cmd/mote-cli release ship %*
+go -C "%REPO_ROOT%\backend" run ./cmd/motehalo-cli release ship %*
 set "EXIT_CODE=%ERRORLEVEL%"
 
 echo.

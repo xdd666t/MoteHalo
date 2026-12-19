@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { useAppEnvironment, type AppEnvironment } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
 import { ANTIGRAVITYTraceKeys } from "../generated/traceKeys";
 import type { AgyCLIInstallStatus } from "../types";
 
@@ -122,7 +122,7 @@ export function useAgyCliController(
       if (!wasBusyRef.current) return;
       wasBusyRef.current = false;
       setJustInstalled(true);
-      showMoteToast(
+      showMoteHaloToast(
         `官方 agy CLI ${next.installedVersion ? `v${next.installedVersion} ` : ""}已安装就绪`,
       );
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
@@ -164,7 +164,7 @@ export function useAgyCliController(
       if (next && typeof next === "object") setStatus(next);
     } catch (err) {
       wasBusyRef.current = false;
-      showMoteToast(err instanceof Error ? err.message : "启动 agy CLI 安装失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "启动 agy CLI 安装失败");
       void fetchStatus(true);
     } finally {
       setStarting(false);

@@ -3,7 +3,7 @@ package spi
 import (
 	"strings"
 
-	spiusage "mote/backend/internal/ai/spi/usage"
+	spiusage "motehalo/backend/internal/ai/spi/usage"
 )
 
 const DefaultCNYRate = spiusage.DefaultCNYRate

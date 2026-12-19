@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -22,13 +22,13 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy/meter"
-	"mote/backend/internal/feature/codex/revproxy/policy"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy/meter"
+	"motehalo/backend/internal/feature/codex/revproxy/policy"
 )
 
 type fakeHost struct {
@@ -369,7 +369,7 @@ func TestWhitelistSyncAndRotatedTokenWriteback(t *testing.T) {
 	after, _, _ := st.GetAccount(context.Background(), "a1")
 	c := openTestCreds(after)
 	if c.AccessToken != "access_rotated" || c.RefreshToken != "refresh_rotated" {
-		t.Fatalf("expected rotated tokens persisted in Mote store, got %+v", c)
+		t.Fatalf("expected rotated tokens persisted in MoteHalo store, got %+v", c)
 	}
 }
 
@@ -636,7 +636,7 @@ func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
 	boundPL := proto.Payload{AuthMode: "oauth", AccountID: "acct-bound-1", PlanType: "plus", TokenUpdatedAt: 1700000000}
 	boundCreds := proto.Credentials{AccessToken: "at-bound-1", RefreshToken: "rt-bound-1", IDToken: "id-bound-1"}
 	wslHome := t.TempDir()
-	req := ApplyProxyRequest{BaseURL: "http://127.0.0.1:8317/v1", APIKey: "sk-mote-codex-localkey123", BoundOAuthPayload: &boundPL, BoundOAuthCreds: &boundCreds, BoundOAuthLabel: "bound@example.com", SyncWSL: true}
+	req := ApplyProxyRequest{BaseURL: "http://127.0.0.1:8317/v1", APIKey: "sk-motehalo-codex-localkey123", BoundOAuthPayload: &boundPL, BoundOAuthCreds: &boundCreds, BoundOAuthLabel: "bound@example.com", SyncWSL: true}
 	if _, err := ApplyProxySwitchOrchestration(context.Background(), host, codexHome, wslHome, req, nil, nil, nil, nil); err != nil {
 		t.Fatalf("WriteCodexProxyFiles dual-track failed: %v", err)
 	}
@@ -652,7 +652,7 @@ func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
 	if af["auth_mode"] != "chatgpt" || af["OPENAI_API_KEY"] != nil || af["tokens"] == nil {
 		t.Fatalf("dual-track auth.json must keep chatgpt OAuth tokens without OPENAI_API_KEY, got: %s", string(rawAuth))
 	}
-	if strings.Contains(string(rawAuth), "sk-mote-codex-") {
+	if strings.Contains(string(rawAuth), "sk-motehalo-codex-") {
 		t.Fatalf("dual-track auth.json must NEVER contain local proxy api key, got: %s", string(rawAuth))
 	}
 
@@ -667,14 +667,14 @@ func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
 		}
 	}
 	cfgText := string(rawCfg)
-	if !strings.Contains(cfgText, `model_provider = "mote_custom"`) ||
+	if !strings.Contains(cfgText, `model_provider = "motehalo_custom"`) ||
 		!strings.Contains(cfgText, `base_url = "http://127.0.0.1:8317/v1"`) ||
 		!strings.Contains(cfgText, "requires_openai_auth = true") ||
-		!strings.Contains(cfgText, `experimental_bearer_token = "sk-mote-codex-localkey123"`) {
+		!strings.Contains(cfgText, `experimental_bearer_token = "sk-motehalo-codex-localkey123"`) {
 		t.Fatalf("unexpected dual-track config.toml:\n%s", cfgText)
 	}
 
-	// 验证三级恢复顺序：1. 优先切回 LastNormalAccountID -> 2. 回退 BoundOAuthAccountID -> 3. 回滚快照并清理残留 sk-mote-codex-
+	// 验证三级恢复顺序：1. 优先切回 LastNormalAccountID -> 2. 回退 BoundOAuthAccountID -> 3. 回滚快照并清理残留 sk-motehalo-codex-
 	accNormal := makeCodexAccount("acc-normal", "normal@example.com", "oauth", "at-n", "rt-n", 90, 90)
 	accBound := makeCodexAccount("acc-bound", "bound@example.com", "oauth", "at-b", "rt-b", 80, 80)
 	store := newFakePlatformStore(accNormal, accBound)
@@ -705,8 +705,8 @@ func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
 		t.Fatalf("expected tier-2 fallback to restore acc-bound, got %q", switchedID)
 	}
 
-	// Tier-3：模拟旧版纯 apikey 残留 sk-mote-codex-，确保兜底恢复清理 config.toml 且剥离残留 proxy key
-	_ = os.WriteFile(filepath.Join(codexHome, "auth.json"), []byte(`{"auth_mode":"apikey","OPENAI_API_KEY":"sk-mote-codex-stale999"}`), 0o600)
+	// Tier-3：模拟旧版纯 apikey 残留 sk-motehalo-codex-，确保兜底恢复清理 config.toml 且剥离残留 proxy key
+	_ = os.WriteFile(filepath.Join(codexHome, "auth.json"), []byte(`{"auth_mode":"apikey","OPENAI_API_KEY":"sk-motehalo-codex-stale999"}`), 0o600)
 	rollbackCalled := 0
 	if _, err := RestoreOfficialOrchestration(context.Background(), host, store, codexHome, "", RestoreOfficialRequest{
 		LastNormalAccountID: "deleted-1",
@@ -722,11 +722,11 @@ func TestDualTrackOAuthBindingWriteAndThreeTierRestore(t *testing.T) {
 		t.Fatalf("expected rollbackSnapshot called once, got %d", rollbackCalled)
 	}
 	afterAuth, _ := os.ReadFile(filepath.Join(codexHome, "auth.json"))
-	if strings.Contains(string(afterAuth), "sk-mote-codex-") {
-		t.Fatalf("tier-3 restore must strip stale sk-mote-codex- key, got: %s", string(afterAuth))
+	if strings.Contains(string(afterAuth), "sk-motehalo-codex-") {
+		t.Fatalf("tier-3 restore must strip stale sk-motehalo-codex- key, got: %s", string(afterAuth))
 	}
 	afterCfg, _ := os.ReadFile(filepath.Join(codexHome, "config.toml"))
-	if strings.Contains(string(afterCfg), "mote_custom") {
+	if strings.Contains(string(afterCfg), "motehalo_custom") {
 		t.Fatalf("tier-3 restore must clear custom provider section, got:\n%s", string(afterCfg))
 	}
 }

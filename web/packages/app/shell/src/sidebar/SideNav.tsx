@@ -1,14 +1,14 @@
 // 侧边栏主导航区：上方为可 Pointer 拖拽排序的主功能列表，经水平分割线分隔后，下方为底部工具区（如系统工具与羊毛雷达，支持组内独立拖拽排序）及固定「百宝箱」入口；侧边栏项固定/移除统一在百宝箱工作台管理。
 
 import React, { useEffect, useRef, useState } from "react";
-import type { MainRouteId } from "@mote/core-navigation";
-import { FixedToolboxNavItem, ShellTestTags, type MoteSideNavItem } from "../ShellContracts";
+import type { MainRouteId } from "@motehalo/core-navigation";
+import { FixedToolboxNavItem, ShellTestTags, type MoteHaloSideNavItem } from "../ShellContracts";
 import { SideNavPixelSpec, sideNavItemTranslationY } from "../ShellSpecs";
 import { SideNavItemButton } from "./SideNavItemButton";
 
 export interface SideNavProps {
-  readonly items: readonly MoteSideNavItem[];
-  readonly bottomItems?: readonly MoteSideNavItem[];
+  readonly items: readonly MoteHaloSideNavItem[];
+  readonly bottomItems?: readonly MoteHaloSideNavItem[];
   readonly selectedRouteId: MainRouteId;
   readonly compactSidebar: boolean;
   readonly iconOnly?: boolean;
@@ -26,7 +26,7 @@ interface PointerDragState {
 }
 
 interface SortableNavGroupProps {
-  readonly items: readonly MoteSideNavItem[];
+  readonly items: readonly MoteHaloSideNavItem[];
   readonly selectedRouteId: MainRouteId;
   readonly iconOnly: boolean;
   readonly stepPx: number;
@@ -219,7 +219,7 @@ export const SideNav: React.FC<SideNavProps> = ({
               fontSize: "11px",
               lineHeight: "15px",
               fontWeight: 600,
-              color: "var(--mote-text-tertiary)",
+              color: "var(--motehalo-text-tertiary)",
             }}
           >
             未固定功能
@@ -253,7 +253,7 @@ export const SideNav: React.FC<SideNavProps> = ({
           data-testid={ShellTestTags.bottomDivider}
           style={{
             height: "1px",
-            backgroundColor: "var(--mote-border)",
+            backgroundColor: "var(--motehalo-border)",
             margin: `${SideNavPixelSpec.bottomDividerVerticalMargin}px ${
               iconOnly
                 ? SideNavPixelSpec.railBottomDividerHorizontalInset

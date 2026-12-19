@@ -1,7 +1,7 @@
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteProgressBar, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloProgressBar, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   formatLiveQuotaTooltip,
   maskIdentity,
@@ -11,7 +11,7 @@ import {
   type PlatformOverviewBodyContext,
   type PlatformSettingsRenderContext,
   type PlatformToolbarRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { AntigravityCliFloatingCard } from "./cli/AntigravityCliFloatingCard";
 import { formatAntigravityTier, getEffectiveAntigravityQuota } from "./antigravityHelpers";
 import type {
@@ -30,10 +30,10 @@ const MiniQuotaCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       title={tooltip}
@@ -43,23 +43,23 @@ const MiniQuotaCell: React.FC<{
           : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"
       }
       style={{
-        backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)",
+        backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)",
       }}
     >
       <div
         className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}
       >
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -82,11 +82,11 @@ export const ActiveAntigravitySummary: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(account.identity || account.displayName, privacyMode)}
         </span>
-        <MoteBadge tone={planBadgeTone(tier)}>{tier}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(tier)}>{tier}</MoteHaloBadge>
       </div>
       {eff.buckets.length > 0 ? (
         <div className="grid grid-cols-2 gap-2">
@@ -101,7 +101,7 @@ export const ActiveAntigravitySummary: React.FC<{
           ))}
         </div>
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {account.quota?.isForbidden ? "账号受限，需验证" : "尚未拉取模型配额"}
         </div>
       )}
@@ -133,11 +133,11 @@ export const FloatingAntigravityBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={planBadgeTone(tier)}>{tier}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(tier)}>{tier}</MoteHaloBadge>
       </div>
       {eff.buckets.length > 0 ? (
         <div className="grid grid-cols-2 gap-1.5">
@@ -153,7 +153,7 @@ export const FloatingAntigravityBody: React.FC<{
           ))}
         </div>
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           待刷新模型配额
         </div>
       )}
@@ -169,23 +169,23 @@ export const AntigravityLinkageSection: React.FC<{
     <div
       className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
-      <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+      <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         Antigravity 三端同步（Desktop + IDE + CLI）
       </div>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             同步写入 IDE `state.vscdb`
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             使用 SQLite BEGIN IMMEDIATE 排他事务原子更新 Antigravity IDE
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={s.syncIde !== false}
           onChange={(v) => ctx.onChange({ ...s, syncIde: v })}
           ariaLabel="同步写入 Antigravity IDE"
@@ -193,17 +193,17 @@ export const AntigravityLinkageSection: React.FC<{
       </div>
       <div
         className="flex items-center justify-between gap-3 pt-2"
-        style={{ borderTop: "1px solid var(--mote-border)" }}
+        style={{ borderTop: "1px solid var(--motehalo-border)" }}
       >
         <div>
-          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             同步写入 agy CLI 会话文件
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             若已初始化 ~/.gemini/antigravity-cli，切号时同步刷新令牌
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={s.syncCli !== false}
           onChange={(v) => ctx.onChange({ ...s, syncCli: v })}
           ariaLabel="同步写入 agy CLI"
@@ -211,17 +211,17 @@ export const AntigravityLinkageSection: React.FC<{
       </div>
       <div
         className="flex items-center justify-between gap-3 pt-2"
-        style={{ borderTop: "1px solid var(--mote-border)" }}
+        style={{ borderTop: "1px solid var(--motehalo-border)" }}
       >
         <div>
-          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             切号时清理外部 IDE 的 Antigravity ACP/CLI 进程
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             仅结束共享全局凭据的 ACP/CLI 子进程（如 Android Studio ACP，不关闭宿主 IDE），防止旧账号定时刷新回弹
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={s.stopExternalAcp !== false}
           onChange={(v) => ctx.onChange({ ...s, stopExternalAcp: v })}
           ariaLabel="切号时清理外部 ACP/CLI 进程"
@@ -265,8 +265,8 @@ export const AntigravityFloatingHost: React.FC<{
       onCopyText={async (text, label) => {
         await env.backend
           .call("host.writeClipboard", { text })
-          .then(() => showMoteToast(`已复制${label}`))
-          .catch(() => showMoteToast("复制失败"));
+          .then(() => showMoteHaloToast(`已复制${label}`))
+          .catch(() => showMoteHaloToast("复制失败"));
       }}
       onRefreshAfterInstall={async () => {
         const activeId = ctx.snapshot.activeAccountId;

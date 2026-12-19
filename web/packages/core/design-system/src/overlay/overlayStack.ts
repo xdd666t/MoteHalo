@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { getOverlayExitMs, prefersReducedMotion, type MoteOverlayMotion } from "./motionTokens";
+import { getOverlayExitMs, prefersReducedMotion, type MoteHaloOverlayMotion } from "./motionTokens";
 
 /**
- * 全仓唯一顶层弹层层级阶梯（声明式 Radix 与命令式 Zustand 队列同源经由 MoteOverlayPortal 渲染，互不遮挡）。
+ * 全仓唯一顶层弹层层级阶梯（声明式 Radix 与命令式 Zustand 队列同源经由 MoteHaloOverlayPortal 渲染，互不遮挡）。
  */
-export const MOTE_OVERLAY_RANK = {
+export const MOTEHALO_OVERLAY_RANK = {
   popover: 2000,
   popoverNested: 2100,
   drawer: 3000,
@@ -23,7 +23,7 @@ export const MOTE_OVERLAY_RANK = {
   tooltip: 5360,
 } as const;
 
-export const MOTE_OVERLAY_Z = {
+export const MOTEHALO_OVERLAY_Z = {
   popover: "z-[2000]",
   popoverNested: "z-[2100]",
   drawer: "z-[3000]",
@@ -40,10 +40,10 @@ export const MOTE_OVERLAY_Z = {
   tooltip: "z-[5360]",
 } as const;
 
-export type MoteOverlayTier = "drawer" | "modal" | "commandPalette" | "lightbox" | "confirm" | "imperative";
+export type MoteHaloOverlayTier = "drawer" | "modal" | "commandPalette" | "lightbox" | "confirm" | "imperative";
 
-export const MOTE_BACKDROP_OPEN_GUARD_MS = 200;
-export const MOTE_BACKDROP_THROTTLE_MS = 200;
+export const MOTEHALO_BACKDROP_OPEN_GUARD_MS = 200;
+export const MOTEHALO_BACKDROP_THROTTLE_MS = 200;
 
 /* -------------------------------------------------------------------------- */
 /* 全局唯一 LIFO Escape 退栈栈（统一托管声明式弹窗、命令式弹窗、抽屉、灯箱与 Popover） */
@@ -78,7 +78,7 @@ function syncGlobalEscapeListener(): void {
 // 在捕获阶段抢先注册全局 LIFO Escape 栈，确保所有顶层弹层与浮层严格按栈顶顺序逐层退出。
 syncGlobalEscapeListener();
 
-export function registerMoteEscapeLayer(handler: (event: KeyboardEvent) => void): () => void {
+export function registerMoteHaloEscapeLayer(handler: (event: KeyboardEvent) => void): () => void {
   if (typeof window === "undefined") return () => {};
   const id = nextEscapeEntryId++;
   escapeStack.push({ id, handler });
@@ -90,13 +90,13 @@ export function registerMoteEscapeLayer(handler: (event: KeyboardEvent) => void)
   };
 }
 
-export function useMoteEscapeLayer(active: boolean, onEscape: (event: KeyboardEvent) => void): void {
+export function useMoteHaloEscapeLayer(active: boolean, onEscape: (event: KeyboardEvent) => void): void {
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
 
   useEffect(() => {
     if (!active) return;
-    return registerMoteEscapeLayer((event) => onEscapeRef.current(event));
+    return registerMoteHaloEscapeLayer((event) => onEscapeRef.current(event));
   }, [active]);
 }
 
@@ -224,7 +224,7 @@ export function useFocusRestore(open: boolean): void {
     } else if (!open && wasOpenRef.current) {
       const target = prevActiveRef.current;
       prevActiveRef.current = null;
-      if (target && target.isConnected && !document.querySelector('[data-mote-overlay-layer="true"][data-state="open"]')) {
+      if (target && target.isConnected && !document.querySelector('[data-motehalo-overlay-layer="true"][data-state="open"]')) {
         queueMicrotask(() => {
           if (target.isConnected) {
             target.focus({ preventScroll: true });
@@ -261,7 +261,7 @@ export interface RetainedPresenceResult<T> {
  */
 export function useRetainedPresence<T>(
   value: T | null | undefined,
-  motion: MoteOverlayMotion = "modal",
+  motion: MoteHaloOverlayMotion = "modal",
 ): RetainedPresenceResult<T> {
   const hasValue = value !== null && value !== undefined;
   const retainedRef = useRef<T | null>(hasValue ? value : null);
@@ -309,7 +309,7 @@ function emitShield(next: boolean): void {
   }
 }
 
-export function triggerMoteDismissShield(durationMs = MOTE_BACKDROP_THROTTLE_MS): void {
+export function triggerMoteHaloDismissShield(durationMs = MOTEHALO_BACKDROP_THROTTLE_MS): void {
   if (typeof window === "undefined") return;
   if (shieldTimer !== null) {
     clearTimeout(shieldTimer);
@@ -327,21 +327,21 @@ function absorbPointer(e: React.SyntheticEvent): void {
   e.stopPropagation();
 }
 
-export const MoteOverlayDismissShield: React.FC = () => {
+export const MoteHaloOverlayDismissShield: React.FC = () => {
   const shield = React.createElement("div", {
     "aria-hidden": "true",
-    "data-mote-dismiss-shield": "true",
+    "data-motehalo-dismiss-shield": "true",
     onPointerDown: absorbPointer,
     onMouseDown: absorbPointer,
     onClick: absorbPointer,
     className: "pointer-events-auto fixed inset-0 bg-transparent",
-    style: { zIndex: MOTE_OVERLAY_RANK.dismissShield },
+    style: { zIndex: MOTEHALO_OVERLAY_RANK.dismissShield },
   });
   if (typeof document === "undefined") return shield;
   return createPortal(shield, document.body);
 };
 
-export const MoteDismissShieldHost: React.FC = () => {
+export const MoteHaloDismissShieldHost: React.FC = () => {
   const [active, setActive] = useState(shieldActive);
   useEffect(() => {
     const listener: ShieldListener = (next) => setActive(next);
@@ -351,7 +351,7 @@ export const MoteDismissShieldHost: React.FC = () => {
       shieldListeners.delete(listener);
     };
   }, []);
-  return active ? React.createElement(MoteOverlayDismissShield) : null;
+  return active ? React.createElement(MoteHaloOverlayDismissShield) : null;
 };
 
 export interface BackdropDismissEventLike {
@@ -370,8 +370,8 @@ export function useBackdropDismiss(
   readonly trigger: (event?: BackdropDismissEventLike) => boolean;
   readonly localShieldActive: boolean;
 } {
-  const guardMs = options?.guardMs ?? MOTE_BACKDROP_OPEN_GUARD_MS;
-  const throttleMs = options?.throttleMs ?? MOTE_BACKDROP_THROTTLE_MS;
+  const guardMs = options?.guardMs ?? MOTEHALO_BACKDROP_OPEN_GUARD_MS;
+  const throttleMs = options?.throttleMs ?? MOTEHALO_BACKDROP_THROTTLE_MS;
   const activateShield = options?.activateShield ?? true;
   const openedAtRef = useRef<number>(open ? Date.now() : 0);
   const lastTriggeredAtRef = useRef<number>(0);
@@ -415,7 +415,7 @@ export function useBackdropDismiss(
       lastTriggeredAtRef.current = now;
       if (activateShield) {
         if (shieldListeners.size > 0) {
-          triggerMoteDismissShield(throttleMs);
+          triggerMoteHaloDismissShield(throttleMs);
         } else {
           if (localTimerRef.current !== null) clearTimeout(localTimerRef.current);
           setLocalShieldActive(true);

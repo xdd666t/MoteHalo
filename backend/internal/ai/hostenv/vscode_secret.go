@@ -11,7 +11,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/core/platform"
 )
 
 // VSCodeStateDBPath 返回给定 Electron/VSCode UserDataRoot 对应的 state.vscdb 路径。

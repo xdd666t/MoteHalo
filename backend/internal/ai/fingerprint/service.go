@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // Service 管理粘性设备指纹档案生成、宿主采集与账号绑定（完全平台无关，目录由平台插件提供）。

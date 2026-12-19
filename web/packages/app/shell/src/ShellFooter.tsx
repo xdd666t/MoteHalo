@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { MoteTooltip } from "@mote/core-design-system";
-import { MainRouteIds } from "@mote/core-navigation";
+import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { MainRouteIds } from "@motehalo/core-navigation";
 import { RouteGlyph } from "./sidebar/NavIcons";
 import { ShellTestTags } from "./ShellContracts";
 import { formatShellVersion, ShellFooterPixelSpec } from "./ShellSpecs";
@@ -39,16 +39,16 @@ export const ShellFooter: React.FC<ShellFooterProps> = ({
   const versionText = formatShellVersion(version);
 
   const settingsBg = settingsSelected
-    ? "var(--mote-accent)"
+    ? "var(--motehalo-accent)"
     : settingsHovered
-      ? "var(--mote-sidebar-item-hover)"
+      ? "var(--motehalo-sidebar-item-hover)"
       : "transparent";
 
   const settingsColor = settingsSelected
-    ? "var(--mote-on-accent)"
+    ? "var(--motehalo-on-accent)"
     : settingsHovered
-      ? "var(--mote-text-primary)"
-      : "var(--mote-text-secondary)";
+      ? "var(--motehalo-text-primary)"
+      : "var(--motehalo-text-secondary)";
 
   const settingsBtn = (
     <button
@@ -60,12 +60,12 @@ export const ShellFooter: React.FC<ShellFooterProps> = ({
       onMouseEnter={() => setSettingsHovered(true)}
       onMouseLeave={() => setSettingsHovered(false)}
       onClick={onSelectSettings}
-      className="mote-focus-ring"
+      className="motehalo-focus-ring"
       style={{
         width: `${buttonSize}px`,
         height: `${buttonSize}px`,
         borderRadius: `${buttonRadius}px`,
-        border: settingsSelected ? "1px solid transparent" : "1px solid var(--mote-border)",
+        border: settingsSelected ? "1px solid transparent" : "1px solid var(--motehalo-border)",
         backgroundColor: settingsBg,
         color: settingsColor,
         display: "inline-flex",
@@ -108,7 +108,7 @@ export const ShellFooter: React.FC<ShellFooterProps> = ({
             fontSize: "12px",
             lineHeight: "16px",
             fontWeight: 600,
-            color: "var(--mote-text-tertiary)",
+            color: "var(--motehalo-text-tertiary)",
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -119,9 +119,9 @@ export const ShellFooter: React.FC<ShellFooterProps> = ({
       )}
 
       {iconOnly ? (
-        <MoteTooltip content={`设置 · ${versionText}`} side="right" delayMs={200}>
+        <MoteHaloTooltip content={`设置 · ${versionText}`} side="right" delayMs={200}>
           {settingsBtn}
-        </MoteTooltip>
+        </MoteHaloTooltip>
       ) : (
         settingsBtn
       )}

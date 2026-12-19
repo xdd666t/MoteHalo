@@ -9,9 +9,9 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/desktophost/taskbar/overlay"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
 func inspectOpenAtLoginNative() foundation.StartupStatus {

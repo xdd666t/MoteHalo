@@ -1,26 +1,26 @@
 import type React from "react";
 import { createStore } from "zustand/vanilla";
-import { getOverlayExitMs, prefersReducedMotion, type MoteOverlayMotion } from "./motionTokens";
-import type { MoteDialogSize } from "./modal/MoteDialogSurface";
+import { getOverlayExitMs, prefersReducedMotion, type MoteHaloOverlayMotion } from "./motionTokens";
+import type { MoteHaloDialogSize } from "./modal/MoteHaloDialogSurface";
 import { getActiveDeclarativeOverlayCount } from "./overlayStack";
 
-export interface MoteDialogRenderActions {
+export interface MoteHaloDialogRenderActions {
   readonly dismiss: <TResult = unknown>(result?: TResult) => Promise<void>;
   readonly nudging: boolean;
 }
 
-export interface ShowMoteDialogOptions {
+export interface ShowMoteHaloDialogOptions {
   readonly tag?: string;
   readonly title?: string;
   readonly subtitle?: string;
   readonly icon?: React.ReactNode;
   readonly headerExtra?: React.ReactNode;
   readonly customHeader?: React.ReactNode;
-  readonly size?: MoteDialogSize;
+  readonly size?: MoteHaloDialogSize;
   readonly maxWidth?: string;
   readonly fixedHeight?: string;
   readonly maxHeight?: string;
-  readonly motion?: MoteOverlayMotion;
+  readonly motion?: MoteHaloOverlayMotion;
   readonly dismissible?: boolean;
   readonly closeOnBackdrop?: boolean;
   readonly closeOnEscape?: boolean;
@@ -28,8 +28,8 @@ export interface ShowMoteDialogOptions {
   readonly bindPage?: boolean;
   readonly bare?: boolean;
   readonly testId?: string;
-  readonly footer?: React.ReactNode | ((actions: MoteDialogRenderActions) => React.ReactNode);
-  readonly render: (actions: MoteDialogRenderActions) => React.ReactNode;
+  readonly footer?: React.ReactNode | ((actions: MoteHaloDialogRenderActions) => React.ReactNode);
+  readonly render: (actions: MoteHaloDialogRenderActions) => React.ReactNode;
   readonly onDismiss?: () => void;
 }
 
@@ -37,7 +37,7 @@ export interface ImperativeDialogEntry {
   readonly instanceId: number;
   readonly tag: string;
   readonly open: boolean;
-  readonly options: ShowMoteDialogOptions;
+  readonly options: ShowMoteHaloDialogOptions;
   readonly resolve: (value: unknown) => void;
   settled: boolean;
   exitTimer: ReturnType<typeof setTimeout> | null;
@@ -110,7 +110,7 @@ export function closeImperativeEntry(
 /**
  * 原地热更新已挂载的命令式弹窗（零动画重播、零闪烁）。
  */
-export function updateMoteDialog(tag: string, patch: Partial<ShowMoteDialogOptions>): boolean {
+export function updateMoteHaloDialog(tag: string, patch: Partial<ShowMoteHaloDialogOptions>): boolean {
   let updated = false;
   imperativeOverlayStore.setState((state) => {
     const idx = state.entries.findIndex((e) => e.tag === tag && e.open);
@@ -125,12 +125,12 @@ export function updateMoteDialog(tag: string, patch: Partial<ShowMoteDialogOptio
 }
 
 /**
- * 弹出与声明式 MoteDialogFrame 100% 同源的命令式弹窗（基于 Radix MoteOverlayPortal 渲染）。
+ * 弹出与声明式 MoteHaloDialogFrame 100% 同源的命令式弹窗（基于 Radix MoteHaloOverlayPortal 渲染）。
  */
-export function showMoteDialog<T = unknown>(
-  options: ShowMoteDialogOptions,
+export function showMoteHaloDialog<T = unknown>(
+  options: ShowMoteHaloDialogOptions,
 ): Promise<T | undefined> {
-  const tag = options.tag ?? `mote-imp-${autoTagSeed++}`;
+  const tag = options.tag ?? `motehalo-imp-${autoTagSeed++}`;
 
   // 同 tag 已处于开启态时原地热更新，不重挂载、不重播入场动画
   const existing = imperativeOverlayStore.getState().entries.find((e) => e.tag === tag && e.open);
@@ -159,7 +159,7 @@ export function showMoteDialog<T = unknown>(
   });
 }
 
-export function dismissMoteDialog<T = unknown>(
+export function dismissMoteHaloDialog<T = unknown>(
   tagOrOptions?: string | { readonly tag?: string; readonly result?: T; readonly force?: boolean },
 ): Promise<void> {
   const tag = typeof tagOrOptions === "string" ? tagOrOptions : tagOrOptions?.tag;
@@ -192,7 +192,7 @@ export function dismissMoteDialog<T = unknown>(
 /**
  * 感知当前是否存在任意活跃顶层弹层（声明式 Radix 弹层 + 命令式 Radix 弹层）。
  */
-export function checkMoteOverlayExist(tag?: string): boolean {
+export function checkMoteHaloOverlayExist(tag?: string): boolean {
   const entries = imperativeOverlayStore.getState().entries;
   if (tag) {
     return entries.some((e) => e.tag === tag && e.open);

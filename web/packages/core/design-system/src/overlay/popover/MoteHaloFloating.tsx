@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { cn } from "../../cn";
-import { MOTE_OVERLAY_Z, useMoteEscapeLayer, useRetainedPresence, useRetainedValue } from "../overlayStack";
+import { MOTEHALO_OVERLAY_Z, useMoteHaloEscapeLayer, useRetainedPresence, useRetainedValue } from "../overlayStack";
 
 export type FloatingAnchor =
   | DOMRect
@@ -35,7 +35,7 @@ export function useWindowEscapeBridge(
   onClose: (event: KeyboardEvent) => void,
   enabled = true,
 ): void {
-  useMoteEscapeLayer(open && enabled, onClose);
+  useMoteHaloEscapeLayer(open && enabled, onClose);
 }
 
 function getElementFloatingDepth(el: Element | null): number {
@@ -126,7 +126,7 @@ function handleMenuKeyboardNavigation(e: React.KeyboardEvent<HTMLDivElement>): v
   items[nextIdx]?.focus();
 }
 
-export interface MotePopoverProps {
+export interface MoteHaloPopoverProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly trigger: React.ReactNode;
@@ -147,9 +147,9 @@ export interface MotePopoverProps {
 
 /**
  * 全仓统一触发式 Popover 浮层（基于 @radix-ui/react-popover）：
- * 自动视口碰撞翻转、接入 MOTE_OVERLAY_Z 与全局 LIFO Escape 栈，支持 dialog 与 menu 两种语义角色。
+ * 自动视口碰撞翻转、接入 MOTEHALO_OVERLAY_Z 与全局 LIFO Escape 栈，支持 dialog 与 menu 两种语义角色。
  */
-export const MotePopover: React.FC<MotePopoverProps> = ({
+export const MoteHaloPopover: React.FC<MoteHaloPopoverProps> = ({
   open,
   onOpenChange,
   trigger,
@@ -197,10 +197,10 @@ export const MotePopover: React.FC<MotePopoverProps> = ({
     triggerElRef.current?.closest<HTMLElement>('[role="dialog"][aria-modal="true"]') ?? null;
   const overlayZClass =
     enclosingDialog?.dataset.overlayLayer === "lightbox"
-      ? MOTE_OVERLAY_Z.lightboxPopover
+      ? MOTEHALO_OVERLAY_Z.lightboxPopover
       : enclosingDialog
-        ? MOTE_OVERLAY_Z.modalPopover
-        : MOTE_OVERLAY_Z.popover;
+        ? MOTEHALO_OVERLAY_Z.modalPopover
+        : MOTEHALO_OVERLAY_Z.popover;
 
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
@@ -251,7 +251,7 @@ export const MotePopover: React.FC<MotePopoverProps> = ({
           }}
           onKeyDown={role === "menu" ? handleMenuKeyboardNavigation : undefined}
           className={cn(
-            "pointer-events-auto mote-popover-surface outline-none",
+            "pointer-events-auto motehalo-popover-surface outline-none",
             overlayZClass,
             contentClassName,
           )}
@@ -263,7 +263,7 @@ export const MotePopover: React.FC<MotePopoverProps> = ({
   );
 };
 
-export interface MoteAnchoredSurfaceProps {
+export interface MoteHaloAnchoredSurfaceProps {
   readonly open: boolean;
   readonly anchor: FloatingAnchor;
   readonly onClose: () => void;
@@ -287,7 +287,7 @@ export interface MoteAnchoredSurfaceProps {
  * 全仓统一虚拟锚点浮层（用于右键菜单、坐标定位菜单、跨 DOM 锚点浮窗）：
  * 支持 HTMLElement / DOMRect / {x,y} 任意锚点、嵌套浮层深度感知与弹窗内自动提权 z-index。
  */
-export const MoteAnchoredSurface: React.FC<MoteAnchoredSurfaceProps> = ({
+export const MoteHaloAnchoredSurface: React.FC<MoteHaloAnchoredSurfaceProps> = ({
   open,
   anchor,
   onClose,
@@ -320,12 +320,12 @@ export const MoteAnchoredSurface: React.FC<MoteAnchoredSurfaceProps> = ({
     anchorEl?.closest<HTMLElement>('[role="dialog"][aria-modal="true"]') ?? null;
   const overlayZClass =
     enclosingDialog?.dataset.overlayLayer === "lightbox"
-      ? MOTE_OVERLAY_Z.lightboxPopover
+      ? MOTEHALO_OVERLAY_Z.lightboxPopover
       : enclosingDialog
-        ? MOTE_OVERLAY_Z.modalPopover
+        ? MOTEHALO_OVERLAY_Z.modalPopover
         : floatingDepth > 0
-          ? MOTE_OVERLAY_Z.popoverNested
-          : MOTE_OVERLAY_Z.popover;
+          ? MOTEHALO_OVERLAY_Z.popoverNested
+          : MOTEHALO_OVERLAY_Z.popover;
 
   const handleOutsideEvent = (e: { target: EventTarget | null; preventDefault: () => void }) => {
     const target = e.target as Node | null;
@@ -380,7 +380,7 @@ export const MoteAnchoredSurface: React.FC<MoteAnchoredSurfaceProps> = ({
           onInteractOutside={handleOutsideEvent}
           onKeyDown={role === "menu" ? handleMenuKeyboardNavigation : undefined}
           className={cn(
-            "pointer-events-auto mote-popover-surface outline-none",
+            "pointer-events-auto motehalo-popover-surface outline-none",
             overlayZClass,
             className,
           )}

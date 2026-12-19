@@ -20,10 +20,10 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	netutil "mote/backend/internal/core/http"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // updatePublicKey 由构建阶段通过 -ldflags -X 与 github.com/egoist/mygo.packageUpdateKey 同步注入，
@@ -31,8 +31,9 @@ import (
 var updatePublicKey string
 
 const (
-	publicFeedURLTemplate = "https://github.com/xdd666t/mote/releases/latest/download/update-%s-%s.json"
-	updateFeedEnvKey      = "MOTE_UPDATE_FEED_URL"
+	publicFeedURLTemplate = "https://github.com/xdd666t/MoteHalo/releases/latest/download/update-%s-%s.json"
+	updateFeedEnvKey      = "MOTEHALO_UPDATE_FEED_URL"
+	legacyUpdateFeedEnv   = "MOTE_UPDATE_FEED_URL"
 	maxManifestReadBytes  = 1 << 20
 )
 
@@ -136,7 +137,7 @@ func (p *mygoUpdateProvider) replaceWindowsStaged(next *windowsStagedSession) {
 
 func (p *mygoUpdateProvider) handleInstallResult(installErr error) {
 	if installErr == nil && p.currentGOOS() == "darwin" {
-		// macOS 热更新采用 staged 目录（/Applications/.Mote.app.update-*），需保留至 Relaunch 退出后替换。
+		// macOS 热更新采用 staged 目录（/Applications/.MoteHalo.app.update-*），需保留至 Relaunch 退出后替换。
 		p.stagedMacOS.Store(true)
 		return
 	}
@@ -157,14 +158,14 @@ func selfUpdateBlockReasonForOS(goos, exePath, appImagePath string) string {
 	norm := filepath.ToSlash(strings.TrimSpace(exePath))
 	if goos == "darwin" && strings.Contains(norm, "/AppTranslocation/") {
 		// macOS Gatekeeper App Translocation 只读卷内禁止原地热更新
-		return "当前应用运行于 macOS 临时隔离卷（AppTranslocation），请先将 Mote.app 拖入「应用程序」目录后再检查更新"
+		return "当前应用运行于 macOS 临时隔离卷（AppTranslocation），请先将 MoteHalo.app 拖入「应用程序」目录后再检查更新"
 	}
 	if goos == "linux" {
 		// mygo v0.7.4 updater 明确禁用 AppImage 原地自更新（$APPIMAGE 非空时拒绝 install）
 		if strings.TrimSpace(appImagePath) != "" {
 			return "当前以 AppImage 格式运行，不支持应用内原地热更新，请前往 GitHub Release 下载新版 AppImage 替换"
 		}
-		for _, sysPrefix := range []string{"/usr/bin/", "/usr/lib/", "/opt/mote/", "/snap/", "/app/"} {
+		for _, sysPrefix := range []string{"/usr/bin/", "/usr/lib/", "/opt/motehalo/", "/snap/", "/app/"} {
 			if strings.HasPrefix(norm, sysPrefix) {
 				return "当前通过系统安装包运行于只读目录，请使用对应的 .deb/.rpm 或软件包管理器升级"
 			}
@@ -209,6 +210,9 @@ func (p *mygoUpdateProvider) Enabled() bool {
 func (p *mygoUpdateProvider) resolveFeedURL() string {
 	if override := strings.TrimSpace(os.Getenv(updateFeedEnvKey)); override != "" {
 		return override
+	}
+	if legacy := strings.TrimSpace(os.Getenv(legacyUpdateFeedEnv)); legacy != "" {
+		return legacy
 	}
 	return fmt.Sprintf(publicFeedURLTemplate, runtime.GOOS, runtime.GOARCH)
 }
@@ -516,7 +520,7 @@ func fetchPublicURL(ctx context.Context, client *http.Client, rawURL string) (io
 		return nil, err
 	}
 	// 保持纯 ASCII User-Agent，避免 GitHub CDN 对非 ASCII UA 返回 400
-	req.Header.Set("User-Agent", "mote-mygo-updater")
+	req.Header.Set("User-Agent", "motehalo-mygo-updater")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

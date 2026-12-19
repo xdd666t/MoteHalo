@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 type Plugin struct {
@@ -279,7 +279,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 			}
 		}
 		if !st.DiskMatched && diskEmail != "" {
-			st.SyncWarning = "本机 Windsurf 当前登录账号 (" + diskEmail + ") 尚未导入 Mote"
+			st.SyncWarning = "本机 Windsurf 当前登录账号 (" + diskEmail + ") 尚未导入 MoteHalo"
 		}
 	}
 	return st, activeID

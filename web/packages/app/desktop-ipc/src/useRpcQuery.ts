@@ -15,7 +15,7 @@ import {
 } from "@tanstack/react-query";
 import { useAppEnvironment } from "./AppEnvironmentProvider";
 import type { KnownBackendEventTopic, KnownRpcMethod, RpcMethodMap } from "./index";
-import { MoteQueryKeys } from "./queryClient";
+import { MoteHaloQueryKeys } from "./queryClient";
 
 export {
   keepPreviousData,
@@ -57,7 +57,7 @@ export function useRpcQuery<
   const env = useAppEnvironment();
   const { queryKey, ...rest } = options ?? {};
   return useQuery<RpcMethodMap[M]["resp"], Error, TData, QueryKey>({
-    queryKey: queryKey ?? MoteQueryKeys.rpc(method, params),
+    queryKey: queryKey ?? MoteHaloQueryKeys.rpc(method, params),
     queryFn: () => env.backend.call(method, params),
     ...rest,
   });
@@ -79,7 +79,7 @@ export function useRpcMutation<M extends KnownRpcMethod>(
       if (invalidateMethods && invalidateMethods.length > 0) {
         await Promise.all(
           invalidateMethods.map((m) =>
-            queryClient.invalidateQueries({ queryKey: MoteQueryKeys.rpc(m) }),
+            queryClient.invalidateQueries({ queryKey: MoteHaloQueryKeys.rpc(m) }),
           ),
         );
       }
@@ -95,12 +95,12 @@ export function useRpcMutation<M extends KnownRpcMethod>(
 export function useRpcInvalidator() {
   const queryClient = useQueryClient();
   const invalidateMethod = useCallback(
-    (method: KnownRpcMethod) => queryClient.invalidateQueries({ queryKey: MoteQueryKeys.rpc(method) }),
+    (method: KnownRpcMethod) => queryClient.invalidateQueries({ queryKey: MoteHaloQueryKeys.rpc(method) }),
     [queryClient],
   );
   const invalidateMethods = useCallback(
     (methods: readonly KnownRpcMethod[]) =>
-      Promise.all(methods.map((m) => queryClient.invalidateQueries({ queryKey: MoteQueryKeys.rpc(m) }))),
+      Promise.all(methods.map((m) => queryClient.invalidateQueries({ queryKey: MoteHaloQueryKeys.rpc(m) }))),
     [queryClient],
   );
   return { invalidateMethod, invalidateMethods };
@@ -122,7 +122,7 @@ export function useBackendEventInvalidation(
     const list = methodKey.split("|");
     return env.backend.subscribe(topic, () => {
       for (const m of list) {
-        void queryClient.invalidateQueries({ queryKey: MoteQueryKeys.rpc(m) });
+        void queryClient.invalidateQueries({ queryKey: MoteHaloQueryKeys.rpc(m) });
       }
     });
   }, [enabled, env.backend, methodKey, queryClient, topic]);

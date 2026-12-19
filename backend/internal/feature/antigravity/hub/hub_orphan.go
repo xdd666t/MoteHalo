@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/process"
 )
 
 // ExternalSharedProcess 描述共享全局 Antigravity 凭据的后台进程（孤儿语言服务、Hub 或第三方 IDE 的 ACP/CLI 进程）。
@@ -21,7 +21,7 @@ type ExternalSharedProcess struct {
 }
 
 // FindOrphanAntigravityServers 扫描仍残留在后台的主客户端孤儿 language_server、共享 agy --hub 与外部 ACP/CLI 进程，
-// 严格排除 Mote 自身子进程树与多开/查额隔离目录（/ai_instances/、/agy_profiles/）。
+// 严格排除 MoteHalo 自身子进程树与多开/查额隔离目录（/ai_instances/、/agy_profiles/）。
 func FindOrphanAntigravityServers() []uint32 {
 	procs := FindExternalSharedProcesses(process.SnapshotProcesses(), uint32(os.Getpid()), true)
 	if len(procs) == 0 {

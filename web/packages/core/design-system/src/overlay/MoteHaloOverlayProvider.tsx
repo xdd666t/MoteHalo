@@ -1,18 +1,18 @@
 import React, { useState } from "react";
 import { useStore } from "zustand";
-import { MoteButton } from "../controls";
+import { MoteHaloButton } from "../controls";
 import {
   closeImperativeEntry,
   imperativeOverlayStore,
-  showMoteDialog,
+  showMoteHaloDialog,
   type ImperativeDialogEntry,
-  type MoteDialogRenderActions,
+  type MoteHaloDialogRenderActions,
 } from "./imperativeOverlayStore";
-import { MoteDialogSurface } from "./modal/MoteDialogSurface";
-import { MoteOverlayPortal } from "./MoteOverlayPortal";
-import { MoteToaster } from "./moteToast";
-import { MoteGlobalTooltipHost } from "./popover/MoteTooltip";
-import { MoteDismissShieldHost, useRetainedValue } from "./overlayStack";
+import { MoteHaloDialogSurface } from "./modal/MoteHaloDialogSurface";
+import { MoteHaloOverlayPortal } from "./MoteHaloOverlayPortal";
+import { MoteHaloToaster } from "./motehaloToast";
+import { MoteHaloGlobalTooltipHost } from "./popover/MoteHaloTooltip";
+import { MoteHaloDismissShieldHost, useRetainedValue } from "./overlayStack";
 
 const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry }> = ({
   entry,
@@ -21,7 +21,7 @@ const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry
   const retainedOptions = useRetainedValue(entry.options, entry.open);
   const dismissible = retainedOptions.dismissible !== false && !retainedOptions.permanent;
 
-  const actions: MoteDialogRenderActions = {
+  const actions: MoteHaloDialogRenderActions = {
     dismiss: async (result) => {
       closeImperativeEntry(entry.instanceId, result, false);
     },
@@ -40,7 +40,7 @@ const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry
       : retainedOptions.footer;
 
   return (
-    <MoteOverlayPortal
+    <MoteHaloOverlayPortal
       open={entry.open}
       onClose={handleClose}
       ariaLabel={retainedOptions.title || "弹窗"}
@@ -56,7 +56,7 @@ const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry
       {retainedOptions.bare ? (
         retainedOptions.render(actions)
       ) : (
-        <MoteDialogSurface
+        <MoteHaloDialogSurface
           title={retainedOptions.title ?? ""}
           subtitle={retainedOptions.subtitle}
           icon={retainedOptions.icon}
@@ -74,13 +74,13 @@ const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry
           onClose={handleClose}
         >
           {retainedOptions.render(actions)}
-        </MoteDialogSurface>
+        </MoteHaloDialogSurface>
       )}
-    </MoteOverlayPortal>
+    </MoteHaloOverlayPortal>
   );
 };
 
-const MoteImperativeDialogHost: React.FC = () => {
+const MoteHaloImperativeDialogHost: React.FC = () => {
   const entries = useStore(imperativeOverlayStore, (state) => state.entries);
   if (entries.length === 0) return null;
   return (
@@ -94,24 +94,24 @@ const MoteImperativeDialogHost: React.FC = () => {
 
 /**
  * 应用根唯一弹层与反馈宿主：
- * - 统一托管基于 Radix MoteOverlayPortal 的命令式弹窗队列
- * - 挂载全局防穿透透明护盾 MoteDismissShieldHost
- * - 挂载全局原生 [title] 视觉托管宿主 MoteGlobalTooltipHost
- * - 挂载 Sonner 全局轻提示宿主 MoteToaster（z=5340）
+ * - 统一托管基于 Radix MoteHaloOverlayPortal 的命令式弹窗队列
+ * - 挂载全局防穿透透明护盾 MoteHaloDismissShieldHost
+ * - 挂载全局原生 [title] 视觉托管宿主 MoteHaloGlobalTooltipHost
+ * - 挂载 Sonner 全局轻提示宿主 MoteHaloToaster（z=5340）
  */
-export const MoteOverlayProvider: React.FC<{ readonly children: React.ReactNode }> = ({
+export const MoteHaloOverlayProvider: React.FC<{ readonly children: React.ReactNode }> = ({
   children,
 }) => (
   <>
     {children}
-    <MoteImperativeDialogHost />
-    <MoteDismissShieldHost />
-    <MoteGlobalTooltipHost />
-    <MoteToaster />
+    <MoteHaloImperativeDialogHost />
+    <MoteHaloDismissShieldHost />
+    <MoteHaloGlobalTooltipHost />
+    <MoteHaloToaster />
   </>
 );
 
-export interface ShowMoteConfirmOptions {
+export interface ShowMoteHaloConfirmOptions {
   readonly title: string;
   readonly description: string;
   readonly confirmLabel?: string;
@@ -123,26 +123,26 @@ export interface ShowMoteConfirmOptions {
 /**
  * 供 Store Action / Service 直接 await 的命令式二次确认弹窗。
  */
-export async function showMoteConfirm(options: ShowMoteConfirmOptions): Promise<boolean> {
-  const result = await showMoteDialog<boolean>({
+export async function showMoteHaloConfirm(options: ShowMoteHaloConfirmOptions): Promise<boolean> {
+  const result = await showMoteHaloDialog<boolean>({
     tag: options.tag,
     title: options.title,
     size: "sm",
     footer: ({ dismiss }) => (
       <>
-        <MoteButton variant="secondary" onClick={() => void dismiss(false)}>
+        <MoteHaloButton variant="secondary" onClick={() => void dismiss(false)}>
           {options.cancelLabel ?? "取消"}
-        </MoteButton>
-        <MoteButton
+        </MoteHaloButton>
+        <MoteHaloButton
           variant={options.danger ? "danger" : "primary"}
           onClick={() => void dismiss(true)}
         >
           {options.confirmLabel ?? "确认"}
-        </MoteButton>
+        </MoteHaloButton>
       </>
     ),
     render: () => (
-      <p className="text-[13px] leading-6" style={{ color: "var(--mote-text-secondary)" }}>
+      <p className="text-[13px] leading-6" style={{ color: "var(--motehalo-text-secondary)" }}>
         {options.description}
       </p>
     ),

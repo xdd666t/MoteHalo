@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 type Collector struct {

@@ -14,9 +14,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/fingerprint"
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/fingerprint"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const (

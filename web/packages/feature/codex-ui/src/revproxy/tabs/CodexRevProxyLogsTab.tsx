@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Pause, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { maskIdentity } from "@mote/ai-sdk";
-import { MoteBadge, MoteButton, MoteDialogFrame, MoteDrawer, showMoteToast } from "@mote/core-design-system";
-import { useTraceString } from "@mote/app-desktop-ipc";
+import { maskIdentity } from "@motehalo/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloDrawer, showMoteHaloToast } from "@motehalo/core-design-system";
+import { useTraceString } from "@motehalo/app-desktop-ipc";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { LatencyWaterfallBar, TokenBreakdownBar } from "../charts/LatencyWaterfallBar";
 import {
@@ -73,13 +73,13 @@ async function exportCSV(q: Query, s: Snapshot, query: Props["onQueryLogs"]) {
     cursor = { ...cursor, before: last.timestampMs, beforeId: last.id };
   }
   if (parts.length === 1) {
-    showMoteToast("没有匹配的请求记录");
+    showMoteHaloToast("没有匹配的请求记录");
     return;
   }
   const url = URL.createObjectURL(new Blob(parts, { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "mote-revproxy-requests.csv";
+  a.download = "motehalo-revproxy-requests.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
@@ -250,9 +250,9 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
         <button type="button" className="rp-pill" aria-pressed={Boolean(q.missOnly)} onClick={() => patch({ missOnly: !q.missOnly })}>
           未命中缓存
         </button>
-        <MoteButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => patch({}, true)}>
+        <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => patch({}, true)}>
           重置
-        </MoteButton>
+        </MoteHaloButton>
       </div>
 
       <div className="rp-title">
@@ -263,17 +263,17 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
           </small>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={paused || selected ? <Play size={11} /> : <Pause size={11} />}
             onClick={() => (paused || selected ? resume() : pause(true))}
           >
             {paused || selected ? (delta ? `恢复 (+${delta})` : "恢复跟随") : "暂停跟随"}
-          </MoteButton>
-          <MoteButton size="sm" variant="secondary" icon={<RefreshCw size={11} />} onClick={() => { resume(); void load(); }}>
+          </MoteHaloButton>
+          <MoteHaloButton size="sm" variant="secondary" icon={<RefreshCw size={11} />} onClick={() => { resume(); void load(); }}>
             刷新
-          </MoteButton>
+          </MoteHaloButton>
           <button
             type="button"
             className="rp-pill"
@@ -282,7 +282,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
           >
             精简列
           </button>
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={<Download size={11} />}
@@ -290,15 +290,15 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             onClick={() => {
               setExporting(true);
               void exportCSV(q, s, onQueryLogs)
-                .catch(() => showMoteToast("导出失败"))
+                .catch(() => showMoteHaloToast("导出失败"))
                 .finally(() => setExporting(false));
             }}
           >
             {exporting ? "导出中..." : "导出 CSV"}
-          </MoteButton>
-          <MoteButton size="sm" variant="danger" icon={<Trash2 size={11} />} onClick={() => setConfirm(true)}>
+          </MoteHaloButton>
+          <MoteHaloButton size="sm" variant="danger" icon={<Trash2 size={11} />} onClick={() => setConfirm(true)}>
             清空
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       </div>
 
@@ -320,7 +320,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
           </div>
           {!rows.length && <div className="py-12 text-center text-xs text-ink-muted">{busy ? "读取流水中..." : "没有匹配的请求"}</div>}
           {data.hasMore && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               className="my-2 w-full"
@@ -331,20 +331,20 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
               }}
             >
               加载更早记录
-            </MoteButton>
+            </MoteHaloButton>
           )}
         </div>
       </div>
 
-      <MoteDrawer
+      <MoteHaloDrawer
         open={Boolean(selected)}
         onClose={() => select(null)}
         title="请求诊断详情"
         badge={
           selected ? (
-            <MoteBadge tone={selected.outcome === "ok" ? "success" : selected.outcome === "active" ? "accent" : "danger"}>
+            <MoteHaloBadge tone={selected.outcome === "ok" ? "success" : selected.outcome === "active" ? "accent" : "danger"}>
               {outcomes[selected.outcome] ?? selected.outcome}
-            </MoteBadge>
+            </MoteHaloBadge>
           ) : undefined
         }
         tier="modal"
@@ -353,7 +353,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
       >
         {selected && (
           <>
-            <div className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
+            <div className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
               <div className="font-mono text-[11px] text-ink-muted">{selected.method} {selected.path}</div>
               <div className="mt-0.5 break-all font-semibold">
                 {selected.accountLabel ? maskIdentity(selected.accountLabel, privacy) : "未归属账号"}
@@ -363,7 +363,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             {selected.errorMessage && (
               <div
                 className="rounded-[9px] px-3 py-2 font-mono text-[11px] break-words"
-                style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)", border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)" }}
+                style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)", border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)" }}
               >
                 {selected.errorMessage}
               </div>
@@ -377,39 +377,39 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
               savedUsd={selected.savedUsd}
             />
 
-            <div className="flex flex-col divide-y divide-[var(--mote-border)] text-xs">
+            <div className="flex flex-col divide-y divide-[var(--motehalo-border)] text-xs">
               {Object.entries(buildFields(selected, s)).map(([k, v]) => (
                 <div className="flex items-center justify-between gap-2 py-2" key={k}>
-                  <span style={{ color: "var(--mote-text-tertiary)" }}>{k}</span>
+                  <span style={{ color: "var(--motehalo-text-tertiary)" }}>{k}</span>
                   <span className="max-w-[66%] break-all text-right font-mono">{v}</span>
                 </div>
               ))}
             </div>
 
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               onClick={() =>
                 void navigator.clipboard.writeText(JSON.stringify(buildFields(selected, s), null, 2)).then(
-                  () => showMoteToast("已复制脱敏诊断摘要"),
-                  () => showMoteToast("复制失败"),
+                  () => showMoteHaloToast("已复制脱敏诊断摘要"),
+                  () => showMoteHaloToast("复制失败"),
                 )
               }
             >
               复制脱敏诊断摘要
-            </MoteButton>
+            </MoteHaloButton>
           </>
         )}
-      </MoteDrawer>
+      </MoteHaloDrawer>
 
-      <MoteDialogFrame
+      <MoteHaloDialogFrame
         open={confirm}
         onClose={() => setConfirm(false)}
         title="清空反代统计与流水？"
         tier="confirm"
         size="sm"
         footer={
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="danger"
             onClick={() => {
@@ -419,11 +419,11 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             }}
           >
             确认清空
-          </MoteButton>
+          </MoteHaloButton>
         }
       >
         将永久删除全部 30 天请求明细与 365 天汇总，无法撤销。
-      </MoteDialogFrame>
+      </MoteHaloDialogFrame>
     </div>
   );
 };

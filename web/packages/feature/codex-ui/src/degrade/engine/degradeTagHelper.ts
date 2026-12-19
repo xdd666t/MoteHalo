@@ -1,5 +1,5 @@
-import { showMoteToast } from "@mote/core-design-system";
-import type { PlatformSnapshot } from "@mote/ai-sdk";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
+import type { PlatformSnapshot } from "@motehalo/ai-sdk";
 import type { CodexDegradeItem } from "../../types";
 import type { ModelTraceReport } from "./modeltraceCore";
 import type { DegradeScoreResult } from "./scoring";
@@ -49,13 +49,13 @@ export async function applyCodexDegradeTag(
   try {
     await batchUpdateTags("codex", uniqueIds, [CODEX_DEGRADE_TAG], mode);
     if (uniqueIds.length === 1 && accountLabel) {
-      showMoteToast(
+      showMoteHaloToast(
         mode === "add"
           ? `已为 ${accountLabel} 打上「${CODEX_DEGRADE_TAG}」标签`
           : `已清除 ${accountLabel} 的「${CODEX_DEGRADE_TAG}」标签`,
       );
     } else {
-      showMoteToast(
+      showMoteHaloToast(
         mode === "add"
           ? `已为 ${uniqueIds.length} 个账号打上「${CODEX_DEGRADE_TAG}」标签`
           : `已为 ${uniqueIds.length} 个账号清除「${CODEX_DEGRADE_TAG}」标签`,
@@ -63,7 +63,7 @@ export async function applyCodexDegradeTag(
     }
     return true;
   } catch (err) {
-    showMoteToast(err instanceof Error ? err.message : "更新账号标签失败");
+    showMoteHaloToast(err instanceof Error ? err.message : "更新账号标签失败");
     return false;
   }
 }

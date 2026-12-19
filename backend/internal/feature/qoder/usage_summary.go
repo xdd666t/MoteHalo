@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/feature/qoder/codec"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/feature/qoder/codec"
 )
 
 func qoderPriorBudgetUsd(planTag string) float64 {

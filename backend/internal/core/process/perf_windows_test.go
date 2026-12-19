@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/core/process/wininspect"
+	"motehalo/backend/internal/core/process/wininspect"
 )
 
 func TestSnapshotProcessMetricsNative(t *testing.T) {
@@ -58,7 +58,7 @@ func TestParseAppxFullNameAndVersionCompare(t *testing.T) {
 
 func TestDetectStoreAppNativeFast(t *testing.T) {
 	t0 := time.Now()
-	_, _ = wininspect.DetectStoreAppNative([]string{"NonExistent.MoteTestPkg"}, []string{"NonExistentPrefix"}, []string{"none.exe"})
+	_, _ = wininspect.DetectStoreAppNative([]string{"NonExistent.MoteHaloTestPkg"}, []string{"NonExistentPrefix"}, []string{"none.exe"})
 	if elapsed := time.Since(t0); elapsed > 500*time.Millisecond {
 		t.Fatalf("native Appx detection unexpectedly slow: %v (should be <10ms)", elapsed)
 	}

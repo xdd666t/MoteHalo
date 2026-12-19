@@ -1,6 +1,6 @@
 import React from "react";
 import { BarChart3, Minus, RefreshCw, Square, X } from "lucide-react";
-import { MoteIconButton } from "@mote/core-design-system";
+import { MoteHaloIconButton } from "@motehalo/core-design-system";
 
 const DragRegionStyle = { WebkitAppRegion: "drag" } as React.CSSProperties;
 const NoDragStyle = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
@@ -75,7 +75,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
       <BarChart3 size={16} className="shrink-0" style={{ color: "var(--usage-primary)" }} />
       <h2
         className="truncate text-[15px] font-semibold tracking-[-0.02em]"
-        style={{ color: "var(--mote-text-primary)" }}
+        style={{ color: "var(--motehalo-text-primary)" }}
       >
         {platformLabel} 用量统计
       </h2>
@@ -104,19 +104,19 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
                 aria-selected={active}
                 data-testid={`platform-usage-tab-${t.id}`}
                 onClick={() => onSelectTab(t.id)}
-                className="mote-focus-ring inline-flex h-[28px] items-center justify-center rounded-full px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors"
+                className="motehalo-focus-ring inline-flex h-[28px] items-center justify-center rounded-full px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors"
                 style={{
                   fontWeight: active ? 500 : 400,
                   backgroundColor: active ? "var(--usage-pill-active)" : "transparent",
-                  color: active ? "var(--mote-text-primary)" : "var(--mote-text-secondary)",
-                  boxShadow: active ? "var(--mote-shadow-pill)" : "none",
+                  color: active ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)",
+                  boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
                 }}
               >
                 {t.label}
                 {t.id === "weekly_history" && officialShiftCount > 0 && (
                   <span
                     className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: "var(--mote-warning)" }}
+                    style={{ backgroundColor: "var(--motehalo-warning)" }}
                     title={`检测到 ${officialShiftCount} 次疑似官方额度变动`}
                   />
                 )}
@@ -139,17 +139,17 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
             data-testid="platform-usage-toggle-currency"
             title="切换参考费用显示币种 (USD / CNY)"
             onClick={onToggleCurrency}
-            className="mote-focus-ring inline-flex h-8 items-center rounded-full px-3 text-[12px] font-medium tabular-nums cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
+            className="motehalo-focus-ring inline-flex h-8 items-center rounded-full px-3 text-[12px] font-medium tabular-nums cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
             style={{
               backgroundColor: "var(--usage-card-bg)",
-              color: "var(--mote-text-secondary)",
+              color: "var(--motehalo-text-secondary)",
               border: "1px solid var(--usage-card-border)",
             }}
           >
             {currency === "USD" ? "USD $" : "CNY ¥"}
           </button>
         )}
-        <MoteIconButton
+        <MoteHaloIconButton
           title={scanTitle}
           aria-label="刷新用量统计"
           data-testid="platform-usage-rescan"
@@ -158,7 +158,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
           className="rounded-full"
         >
           <RefreshCw size={14} className={scanning ? "animate-spin" : ""} />
-        </MoteIconButton>
+        </MoteHaloIconButton>
 
         {standaloneWindow && (onMinimize || onMaximize) && (
           <span className="mx-0.5 h-4 w-px shrink-0" style={{ backgroundColor: "var(--usage-card-border)" }} />
@@ -171,8 +171,8 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
             title="最小化"
             data-testid="platform-usage-minimize"
             onClick={onMinimize}
-            className="mote-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-            style={{ color: "var(--mote-text-secondary)" }}
+            className="motehalo-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <Minus size={14} />
           </button>
@@ -184,8 +184,8 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
             title="最大化 / 还原"
             data-testid="platform-usage-maximize"
             onClick={onMaximize}
-            className="mote-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-            style={{ color: "var(--mote-text-secondary)" }}
+            className="motehalo-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <Square size={12} />
           </button>
@@ -197,12 +197,12 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
           title="关闭窗口 (Esc)"
           data-testid="platform-usage-close"
           onClick={onClose}
-          className={`mote-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors ${
+          className={`motehalo-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors ${
             standaloneWindow
-              ? "hover:bg-[var(--mote-danger-soft)] hover:text-[var(--mote-danger)]"
-              : "hover:bg-[var(--mote-surface-subtle)]"
+              ? "hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
+              : "hover:bg-[var(--motehalo-surface-subtle)]"
           }`}
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <X size={16} />
         </button>

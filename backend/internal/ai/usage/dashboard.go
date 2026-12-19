@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // GetSummaries 返回指定平台所有账号的紧凑用量摘要（按每个账号独立配置的时间范围实时聚合，并附带周额校准与断层估算）。

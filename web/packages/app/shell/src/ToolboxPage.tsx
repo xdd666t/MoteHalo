@@ -6,7 +6,7 @@ import {
   useFeatureRegistryRevision,
   type MainRouteId,
   type RouteMeta,
-} from "@mote/core-navigation";
+} from "@motehalo/core-navigation";
 import { RouteGlyph } from "./sidebar/NavIcons";
 import { getToolboxRouteMetas, ShellTestTags } from "./ShellContracts";
 
@@ -56,12 +56,12 @@ const ToolboxCard: React.FC<{
           onOpen();
         }
       }}
-      className="mote-focus-ring flex flex-col justify-between rounded-[12px] p-4 cursor-pointer transition-all duration-150"
+      className="motehalo-focus-ring flex flex-col justify-between rounded-[12px] p-4 cursor-pointer transition-all duration-150"
       style={{
         minHeight: "144px",
-        backgroundColor: "var(--mote-surface)",
-        border: `1px solid ${cardHovered ? "var(--mote-accent-ring)" : "var(--mote-border)"}`,
-        boxShadow: cardHovered ? "var(--mote-shadow-card-hover)" : "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: `1px solid ${cardHovered ? "var(--motehalo-accent-ring)" : "var(--motehalo-border)"}`,
+        boxShadow: cardHovered ? "var(--motehalo-shadow-card-hover)" : "var(--motehalo-shadow-card)",
       }}
     >
       <div>
@@ -69,8 +69,8 @@ const ToolboxCard: React.FC<{
           <span
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
             style={{
-              backgroundColor: "var(--mote-accent-soft)",
-              color: "var(--mote-accent)",
+              backgroundColor: "var(--motehalo-accent-soft)",
+              color: "var(--motehalo-accent)",
             }}
           >
             <RouteGlyph routeId={route.id} size={17} strokeWidth={1.8} />
@@ -79,7 +79,7 @@ const ToolboxCard: React.FC<{
             <div className="flex items-center gap-2">
               <span
                 className="truncate text-[15px] font-semibold"
-                style={{ color: "var(--mote-text-primary)" }}
+                style={{ color: "var(--motehalo-text-primary)" }}
               >
                 {route.label}
               </span>
@@ -87,8 +87,8 @@ const ToolboxCard: React.FC<{
                 <span
                   className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
                   style={{
-                    backgroundColor: "var(--mote-accent-soft)",
-                    color: "var(--mote-accent)",
+                    backgroundColor: "var(--motehalo-accent-soft)",
+                    color: "var(--motehalo-accent)",
                   }}
                 >
                   {route.sourceBadge}
@@ -101,7 +101,7 @@ const ToolboxCard: React.FC<{
         <p
           className="mt-2.5 text-[12px] leading-[18px]"
           style={{
-            color: "var(--mote-text-secondary)",
+            color: "var(--motehalo-text-secondary)",
             overflow: "hidden",
             display: "-webkit-box",
             WebkitLineClamp: 2,
@@ -115,7 +115,7 @@ const ToolboxCard: React.FC<{
       <div className="mt-3.5 flex items-center justify-between gap-2">
         <span
           className="text-[11px] font-medium"
-          style={{ color: pinned ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+          style={{ color: pinned ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
         >
           {pinned ? "已固定在侧栏" : "未固定"}
         </span>
@@ -133,18 +133,18 @@ const ToolboxCard: React.FC<{
           onKeyDown={(e) => {
             e.stopPropagation();
           }}
-          className="mote-focus-ring inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium cursor-pointer transition-colors duration-150"
+          className="motehalo-focus-ring inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium cursor-pointer transition-colors duration-150"
           style={
             pinned
               ? {
-                  border: `1px solid ${btnHovered ? "var(--mote-danger)" : "var(--mote-border-strong)"}`,
-                  backgroundColor: btnHovered ? "var(--mote-danger-soft)" : "transparent",
-                  color: btnHovered ? "var(--mote-danger)" : "var(--mote-text-secondary)",
+                  border: `1px solid ${btnHovered ? "var(--motehalo-danger)" : "var(--motehalo-border-strong)"}`,
+                  backgroundColor: btnHovered ? "var(--motehalo-danger-soft)" : "transparent",
+                  color: btnHovered ? "var(--motehalo-danger)" : "var(--motehalo-text-secondary)",
                 }
               : {
                   border: "1px solid transparent",
-                  backgroundColor: btnHovered ? "var(--mote-accent-hover)" : "var(--mote-accent)",
-                  color: "var(--mote-on-accent)",
+                  backgroundColor: btnHovered ? "var(--motehalo-accent-hover)" : "var(--motehalo-accent)",
+                  color: "var(--motehalo-on-accent)",
                 }
           }
         >
@@ -191,11 +191,11 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
         <div className="min-w-0">
           <h1
             className="text-[20px] font-bold tracking-tight"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
           >
             百宝箱
           </h1>
-          <p className="mt-0.5 text-[12px]" style={{ color: "var(--mote-text-secondary)" }}>
+          <p className="mt-0.5 text-[12px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             自定义侧边栏固定功能与排序，点击任意卡片可立即进入
           </p>
         </div>
@@ -203,11 +203,11 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
         <div
           className="flex h-9 w-[240px] max-w-full items-center gap-2 rounded-[9px] px-3"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
-          <Search size={14} style={{ color: "var(--mote-text-tertiary)" }} className="shrink-0" />
+          <Search size={14} style={{ color: "var(--motehalo-text-tertiary)" }} className="shrink-0" />
           <input
             data-testid={ShellTestTags.toolboxSearch}
             type="text"
@@ -216,15 +216,15 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
             placeholder="搜索功能（支持拼音）"
             aria-label="搜索功能"
             className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
           />
           {searchQuery && (
             <button
               type="button"
               aria-label="清空搜索"
               onClick={() => onSearchQueryChange("")}
-              className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer hover:bg-[var(--mote-surface-subtle)]"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer hover:bg-[var(--motehalo-surface-subtle)]"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <X size={12} />
             </button>
@@ -244,7 +244,7 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
           <div
             data-testid="toolbox-empty-search"
             className="flex h-48 items-center justify-center text-[13px]"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             未找到匹配功能
           </div>

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func syncWBExtensionHistory(extDataDir, sourceUID, targetUID, backupRoot string) (added, replaced, scanned int, err error) {

@@ -1,7 +1,7 @@
 import React from "react";
 import { ArrowLeftRight, BarChart3, BellRing, CalendarCheck2, HardDrive } from "lucide-react";
-import { MoteBadge } from "@mote/core-design-system";
-import type { AccountLocalActivity } from "@mote/ai-sdk";
+import { MoteHaloBadge } from "@motehalo/core-design-system";
+import type { AccountLocalActivity } from "@motehalo/ai-sdk";
 import { formatDurationZh, formatFullDateTime } from "./riskHelpers";
 
 export interface DetailLocalActivityTabProps {
@@ -23,21 +23,21 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
       <div
         className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[11px]"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          color: "var(--mote-text-secondary)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          color: "var(--motehalo-text-secondary)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
-        <HardDrive size={13} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
+        <HardDrive size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
         <span>本页数据仅存储在当前设备本地 SQLite，绝不参与 WebDAV 跨机同步或云端备份。</span>
       </div>
 
       {/* 本机用量统计摘要 */}
       <section
         className="flex flex-col gap-2 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
-        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           <BarChart3 size={13} />
           <span>本机用量统计摘要</span>
         </div>
@@ -60,7 +60,7 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
             />
           </div>
         ) : (
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {loading ? "正在读取本机用量统计…" : "当前设备尚未记录该账号的本机用量。"}
           </div>
         )}
@@ -69,16 +69,16 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
       {/* 本机切号记录 */}
       <section
         className="flex flex-col gap-2 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <ArrowLeftRight size={13} />
             <span>本机切号记录 ({switches.length})</span>
           </div>
         </div>
         {switches.length === 0 ? (
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             当前设备暂无该账号的切号历史。
           </div>
         ) : (
@@ -87,10 +87,10 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
               <div
                 key={item.id}
                 className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]"
-                style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+                style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
               >
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <MoteBadge
+                  <MoteHaloBadge
                     tone={
                       item.trigger === "external_detected"
                         ? "warning"
@@ -104,12 +104,12 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
                       : item.trigger === "auto"
                         ? "自动切号"
                         : "手动切号"}
-                  </MoteBadge>
-                  <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
+                  </MoteHaloBadge>
+                  <span className="truncate" style={{ color: "var(--motehalo-text-primary)" }}>
                     {item.reason || item.writtenTarget || "切换至该账号"}
                   </span>
                 </div>
-                <span className="shrink-0 font-mono text-[10.5px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="shrink-0 font-mono text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {formatFullDateTime(item.createdAt).slice(5, 16)}
                 </span>
               </div>
@@ -122,14 +122,14 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
       <div className="grid grid-cols-2 gap-3">
         <section
           className="flex flex-col gap-2 rounded-[12px] p-3.5"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
-          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <CalendarCheck2 size={13} />
             <span>近期签到 ({checkins.length})</span>
           </div>
           {checkins.length === 0 ? (
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               暂无本机签到记录
             </div>
           ) : (
@@ -138,12 +138,12 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
                 <div
                   key={c.id}
                   className="flex items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 text-[11px]"
-                  style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+                  style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
                 >
-                  <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
+                  <span className="truncate" style={{ color: "var(--motehalo-text-primary)" }}>
                     {c.message || c.status}
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {formatFullDateTime(c.createdAt).slice(5, 16)}
                   </span>
                 </div>
@@ -154,14 +154,14 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
 
         <section
           className="flex flex-col gap-2 rounded-[12px] p-3.5"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
-          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <BellRing size={13} />
             <span>定时唤醒 ({wakeups.length})</span>
           </div>
           {wakeups.length === 0 ? (
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               暂无本机唤醒记录
             </div>
           ) : (
@@ -170,13 +170,13 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
                 <div
                   key={w.id}
                   className="flex items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 text-[11px]"
-                  style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+                  style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
                 >
-                  <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
+                  <span className="truncate" style={{ color: "var(--motehalo-text-primary)" }}>
                     {w.taskName || w.summary}
                     {w.durationMs > 0 ? ` (${formatDurationZh(w.durationMs)})` : ""}
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {formatFullDateTime(w.executedAt).slice(5, 16)}
                   </span>
                 </div>
@@ -195,12 +195,12 @@ const LocalMetricBox: React.FC<{ readonly label: string; readonly value: string 
 }) => (
   <div
     className="flex flex-col gap-0.5 rounded-[9px] px-2.5 py-2"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
   >
-    <span className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+    <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
       {label}
     </span>
-    <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+    <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
       {value}
     </span>
   </div>

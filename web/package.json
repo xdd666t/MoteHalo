@@ -1,5 +1,5 @@
 {
-  "name": "mote-web",
+  "name": "motehalo-web",
   "private": true,
   "license": "MIT",
   "version": "0.2.53",
@@ -16,7 +16,7 @@
     "preview": "vite preview --port 5180"
   },
   "dependencies": {
-    "@mote/desktop-app": "workspace:*",
+    "@motehalo/desktop-app": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

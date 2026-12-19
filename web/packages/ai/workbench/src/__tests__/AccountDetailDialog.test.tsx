@@ -1,8 +1,8 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
-import type { AccountDetailView, PublicAccountEnvelope } from "@mote/ai-sdk";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import type { AccountDetailView, PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { AccountDetailDialog } from "../dialogs/account/AccountDetailDialog";
 import { AccountCardAlertBanner } from "../cards/AccountCardAlertBanner";
 import { AccountCardHeader } from "../cards/AccountCardHeader";

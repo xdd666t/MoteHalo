@@ -94,9 +94,9 @@ export const SidebarResizeHandle: React.FC<SidebarResizeHandleProps> = ({
   const hitWidth = ShellLayoutSpec.sidebarResizeHandleHitWidth;
   const indicatorWidth = ShellLayoutSpec.sidebarResizeHandleIndicatorWidth;
   const indicatorColor = dragging
-    ? "var(--mote-accent)"
+    ? "var(--motehalo-accent)"
     : hovered || focused
-      ? "var(--mote-accent-ring)"
+      ? "var(--motehalo-accent-ring)"
       : "transparent";
 
   return (

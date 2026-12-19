@@ -12,14 +12,14 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/fingerprint"
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/sessionfix"
-	"mote/backend/internal/feature/codex/rollout"
+	"motehalo/backend/internal/ai/fingerprint"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/sessionfix"
+	"motehalo/backend/internal/feature/codex/rollout"
 )
 
 type Deps struct {

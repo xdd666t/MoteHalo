@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store/usageprefs"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store/usageprefs"
 )
 
 // GetAccountUsagePref 读取单个账号独立的用量展示配置。

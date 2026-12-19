@@ -17,8 +17,8 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteIconButton, MotePopover, MoteProgressBar, showMoteToast } from "@mote/core-design-system";
-import { formatShortDateTime, useAIStore, quotaTone, type PlatformLeadingCardContext } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloPopover, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { formatShortDateTime, useAIStore, quotaTone, type PlatformLeadingCardContext } from "@motehalo/ai-sdk";
 import { CodexOAuthBindingRow } from "../components/CodexOAuthBindingPicker";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 import {
@@ -30,8 +30,8 @@ import { formatCompactTokens, formatUsd, type CodexRevProxyModalTab, type CodexR
 import { useCodexRevProxy, type CodexRevProxyController } from "./useCodexRevProxy";
 
 const idleCardStyle: React.CSSProperties = {
-  border: "1px solid var(--mote-border)",
-  background: "radial-gradient(ellipse 90% 65% at 0% 0%, var(--mote-accent-soft), transparent), var(--mote-surface)",
+  border: "1px solid var(--motehalo-border)",
+  background: "radial-gradient(ellipse 90% 65% at 0% 0%, var(--motehalo-accent-soft), transparent), var(--motehalo-surface)",
 };
 
 const ProxyWindowTile: React.FC<{
@@ -48,23 +48,23 @@ const ProxyWindowTile: React.FC<{
       className="flex min-w-0 flex-col gap-1.5 rounded-[10px] px-3 py-2"
       title={hasValue ? `健康及冷却账号的已知余量相加，满额 ${samples * 100}%。不同套餐的实际容量可能不同` : "暂无已知额度"}
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid color-mix(in srgb, var(--mote-border) 55%, transparent)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid color-mix(in srgb, var(--motehalo-border) 55%, transparent)",
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span
           className="font-mono text-[13px] font-bold leading-none tabular-nums"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {hasValue ? `${pct}%` : "--"}
         </span>
       </div>
-      <MoteProgressBar percent={clamped} tone={tone === "neutral" ? "accent" : tone} height={4} />
-      <div className="truncate font-mono text-[10px] leading-[14px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <MoteHaloProgressBar percent={clamped} tone={tone === "neutral" ? "accent" : tone} height={4} />
+      <div className="truncate font-mono text-[10px] leading-[14px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {hint}
       </div>
     </div>
@@ -110,18 +110,18 @@ const EngineQuickInstallPill: React.FC<{
     title={downloading ? stage || "正在下载并安装 CLIProxyAPI 引擎..." : "未安装 CLIProxyAPI 引擎，点击一键下载安装"}
     onClick={onInstall}
     onPointerDown={(e) => e.stopPropagation()}
-    className="mote-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold transition-all hover:brightness-95 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
+    className="motehalo-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold transition-all hover:brightness-95 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
     style={
       downloading
         ? {
-            backgroundColor: "var(--mote-accent-soft)",
-            color: "var(--mote-accent)",
-            border: "1px solid color-mix(in srgb, var(--mote-accent) 42%, transparent)",
+            backgroundColor: "var(--motehalo-accent-soft)",
+            color: "var(--motehalo-accent)",
+            border: "1px solid color-mix(in srgb, var(--motehalo-accent) 42%, transparent)",
           }
         : {
-            backgroundColor: "var(--mote-warning-soft)",
-            color: "var(--mote-warning)",
-            border: "1px solid color-mix(in srgb, var(--mote-warning) 45%, transparent)",
+            backgroundColor: "var(--motehalo-warning-soft)",
+            color: "var(--motehalo-warning)",
+            border: "1px solid color-mix(in srgb, var(--motehalo-warning) 45%, transparent)",
           }
     }
   >
@@ -143,9 +143,9 @@ const ProxyMenuRow: React.FC<{
     role="menuitem"
     onClick={onClick}
     className={`flex w-full cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
-      danger ? "hover:bg-[var(--mote-danger-soft)]" : "hover:bg-[var(--mote-surface-subtle)]"
+      danger ? "hover:bg-[var(--motehalo-danger-soft)]" : "hover:bg-[var(--motehalo-surface-subtle)]"
     }`}
-    style={{ color: danger ? "var(--mote-danger)" : "var(--mote-text-primary)" }}
+    style={{ color: danger ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}
   >
     <span className="shrink-0">{icon}</span>
     <span className="truncate">{label}</span>
@@ -174,13 +174,13 @@ const PoolQuotaRefresh: React.FC<{
         }
       }
       await refresh();
-      showMoteToast(failures ? `号池中有 ${failures} 个账号查额失败` : "号池额度已刷新");
+      showMoteHaloToast(failures ? `号池中有 ${failures} 个账号查额失败` : "号池额度已刷新");
     } finally {
       setBusy(false);
     }
   };
   return (
-    <MoteIconButton
+    <MoteHaloIconButton
       size="sm"
       variant="ghost"
       title={ids.length > 0 ? `刷新号池额度（${label}）` : "刷新号池额度"}
@@ -192,7 +192,7 @@ const PoolQuotaRefresh: React.FC<{
       }}
     >
       <RefreshCw size={13} className={busy ? "animate-spin" : undefined} />
-    </MoteIconButton>
+    </MoteHaloIconButton>
   );
 };
 const ProxyCardFooter: React.FC<{
@@ -216,12 +216,12 @@ const ProxyCardFooter: React.FC<{
   return (
     <div
       className="flex items-center justify-between gap-2 pt-2.5"
-      style={{ borderTop: "1px solid color-mix(in srgb, var(--mote-border) 68%, transparent)" }}
+      style={{ borderTop: "1px solid color-mix(in srgb, var(--motehalo-border) 68%, transparent)" }}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div
-        className={`mote-card-switch-group ${isActive ? "mote-card-switch-group-active" : ""}`}
+        className={`motehalo-card-switch-group ${isActive ? "motehalo-card-switch-group-active" : ""}`}
         data-testid="codex-revproxy-switch-group"
       >
         <button
@@ -230,7 +230,7 @@ const ProxyCardFooter: React.FC<{
           title={isActive ? "反代已接管本机 Codex，点击直接打开 Codex" : "启动本地反代并切换 Codex 接入"}
           disabled={isBusy}
           onClick={onPrimary}
-          className="mote-focus-ring mote-card-switch-main inline-flex h-7 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap disabled:opacity-50"
+          className="motehalo-focus-ring motehalo-card-switch-main inline-flex h-7 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap disabled:opacity-50"
         >
           <span className="inline-flex shrink-0">
             {isBusy ? <Loader2 size={12} className="animate-spin" /> : isActive ? <Check size={12} /> : <Play size={11} />}
@@ -238,7 +238,7 @@ const ProxyCardFooter: React.FC<{
           {isActive ? "已启动" : "启动"}
         </button>
 
-        <MotePopover
+        <MoteHaloPopover
           open={menuOpen}
           onOpenChange={setMenuOpen}
           side="bottom"
@@ -248,9 +248,9 @@ const ProxyCardFooter: React.FC<{
           ariaLabel="反代启动与快捷操作"
           contentClassName="flex w-[184px] flex-col gap-0.5 rounded-[12px] p-1.5"
           contentStyle={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
-            boxShadow: "var(--mote-shadow-float)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "1px solid var(--motehalo-border)",
+            boxShadow: "var(--motehalo-shadow-float)",
           }}
           trigger={
             <button
@@ -258,7 +258,7 @@ const ProxyCardFooter: React.FC<{
               title="反代启动与快捷选项"
               aria-label="反代启动与快捷选项"
               data-testid="codex-revproxy-card-dropdown"
-              className="mote-focus-ring mote-card-switch-trigger inline-flex h-7 w-6 cursor-pointer items-center justify-center"
+              className="motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-7 w-6 cursor-pointer items-center justify-center"
             >
               <ChevronDown size={12} />
             </button>
@@ -281,7 +281,7 @@ const ProxyCardFooter: React.FC<{
                 label="复制本地 API Key"
                 onClick={() => runMenu(() => void rev.copyApiKey())}
               />
-              <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+              <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ProxyMenuRow
                 icon={<Square size={12} />}
                 label="停止并恢复官方直连"
@@ -301,7 +301,7 @@ const ProxyCardFooter: React.FC<{
                 label="仅切换配置不拉起窗口"
                 onClick={() => runMenu(() => dispatchRequestCodexRevProxyStart(false))}
               />
-              <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+              <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ProxyMenuRow
                 icon={<Layers size={13} />}
                 label="配置白名单号池"
@@ -314,12 +314,12 @@ const ProxyCardFooter: React.FC<{
               />
             </>
           )}
-        </MotePopover>
+        </MoteHaloPopover>
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 opacity-80 transition-opacity duration-150 group-hover:opacity-100">
         {quotaRefresh}
-        <MoteIconButton
+        <MoteHaloIconButton
           size="sm"
           variant="ghost"
           title="复制本地反代端点"
@@ -327,8 +327,8 @@ const ProxyCardFooter: React.FC<{
           onClick={() => void rev.copyEndpoint()}
         >
           <Copy size={13} />
-        </MoteIconButton>
-        <MoteIconButton
+        </MoteHaloIconButton>
+        <MoteHaloIconButton
           size="sm"
           variant="ghost"
           title="反代控制台"
@@ -337,7 +337,7 @@ const ProxyCardFooter: React.FC<{
           onClick={() => onOpenTab()}
         >
           <SlidersHorizontal size={13} />
-        </MoteIconButton>
+        </MoteHaloIconButton>
       </div>
     </div>
   );
@@ -354,9 +354,9 @@ export const CodexRevProxyCard: React.FC<{
   const snap = rev.snapshot;
   const running = Boolean(snap?.running);
   const activeMode = Boolean(snap?.activeMode);
-  const cardClass = activeMode ? "mote-account-card mote-account-card-active" : "mote-card-interactive";
+  const cardClass = activeMode ? "motehalo-account-card motehalo-account-card-active" : "motehalo-card-interactive";
   const proxyIconClass = `relative flex shrink-0 items-center justify-center ${
-    activeMode ? "bg-[var(--mote-accent)] text-[var(--mote-on-accent)]" : "bg-[var(--mote-accent-soft)] text-accent-ink"
+    activeMode ? "bg-[var(--motehalo-accent)] text-[var(--motehalo-on-accent)]" : "bg-[var(--motehalo-accent-soft)] text-accent-ink"
   }`;
   const engineMissing = Boolean(snap && !snap.engine.installed);
   const engineInstalling = Boolean(snap?.engine.downloading) || rev.busyAction === "downloadEngine";
@@ -413,12 +413,12 @@ export const CodexRevProxyCard: React.FC<{
       <tr
         data-testid="codex-revproxy-leading-list-row"
         onClick={() => openConsole()}
-        className="cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
+        className="cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
         style={{
           backgroundColor: activeMode
-            ? "color-mix(in srgb, var(--mote-accent) 7%, var(--mote-surface))"
-            : "var(--mote-surface)",
-          borderBottom: "1px solid var(--mote-border)",
+            ? "color-mix(in srgb, var(--motehalo-accent) 7%, var(--motehalo-surface))"
+            : "var(--motehalo-surface)",
+          borderBottom: "1px solid var(--motehalo-border)",
         }}
       >
         <td colSpan={99} className="px-3.5 py-2.5">
@@ -427,7 +427,7 @@ export const CodexRevProxyCard: React.FC<{
               <span className={`${proxyIconClass} h-7 w-7 rounded-[8px]`}>
                 <Network size={14} />
               </span>
-              <span className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 Codex 本地反代池
               </span>
               {engineMissing ? (
@@ -438,11 +438,11 @@ export const CodexRevProxyCard: React.FC<{
                   onInstall={handleQuickInstall}
                 />
               ) : (
-                <MoteBadge tone={status.tone} dot>
+                <MoteHaloBadge tone={status.tone} dot>
                   {status.text}
-                </MoteBadge>
+                </MoteHaloBadge>
               )}
-              <MoteBadge tone="neutral">{poolBadgeText}</MoteBadge>
+              <MoteHaloBadge tone="neutral">{poolBadgeText}</MoteHaloBadge>
               <CodexOAuthBindingRow
                 compact
                 boundEmail={boundOAuth?.email}
@@ -452,17 +452,17 @@ export const CodexRevProxyCard: React.FC<{
                 busy={rev.busyAction === "bindOAuth"}
                 onBindClick={handleOpenOAuthBind}
               />
-              <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}
               </span>
             </div>
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
               {quotaRefresh}
-              <MoteButton size="sm" variant={running ? "secondary" : "primary"} onClick={handlePrimaryAction}>
+              <MoteHaloButton size="sm" variant={running ? "secondary" : "primary"} onClick={handlePrimaryAction}>
                 {running && activeMode ? "已启动" : "启动"}
-              </MoteButton>
+              </MoteHaloButton>
               {running && (
-                <MoteIconButton
+                <MoteHaloIconButton
                   size="sm"
                   variant="ghost"
                   title="停止反代并恢复直连"
@@ -470,9 +470,9 @@ export const CodexRevProxyCard: React.FC<{
                   onClick={handleStopAction}
                 >
                   <Square size={12} />
-                </MoteIconButton>
+                </MoteHaloIconButton>
               )}
-              <MoteIconButton
+              <MoteHaloIconButton
                 size="sm"
                 variant="ghost"
                 title="隐藏反代卡片（可在右上角 ⋯ 菜单重新开启）"
@@ -481,7 +481,7 @@ export const CodexRevProxyCard: React.FC<{
                 onClick={handleHideCard}
               >
                 <X size={13} />
-              </MoteIconButton>
+              </MoteHaloIconButton>
             </div>
           </div>
         </td>
@@ -511,7 +511,7 @@ export const CodexRevProxyCard: React.FC<{
             <span className={`${proxyIconClass} h-5 w-5 rounded-[6px]`}>
               <Network size={11} />
             </span>
-            <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               Codex 反代池
             </span>
           </div>
@@ -525,9 +525,9 @@ export const CodexRevProxyCard: React.FC<{
                 onInstall={handleQuickInstall}
               />
             ) : (
-              <MoteBadge tone={status.tone} dot>
+              <MoteHaloBadge tone={status.tone} dot>
                 {poolBadgeText}
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
             <button
               type="button"
@@ -535,8 +535,8 @@ export const CodexRevProxyCard: React.FC<{
               title="隐藏反代卡片（可在右上角 ⋯ 菜单重新开启）"
               aria-label="隐藏反代卡片"
               onClick={handleHideCard}
-              className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[6px] opacity-65 transition-opacity hover:bg-[var(--mote-surface-subtle)] hover:opacity-100"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[6px] opacity-65 transition-opacity hover:bg-[var(--motehalo-surface-subtle)] hover:opacity-100"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <X size={12} />
             </button>
@@ -544,7 +544,7 @@ export const CodexRevProxyCard: React.FC<{
         </div>
         <div
           className="flex items-center justify-between font-mono text-[11px] tabular-nums"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <span>5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"}</span>
           <span>7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}</span>
@@ -552,14 +552,14 @@ export const CodexRevProxyCard: React.FC<{
         </div>
         <div
           className="flex items-center justify-between gap-1 pt-1"
-          style={{ borderTop: "1px solid color-mix(in srgb, var(--mote-border) 60%, transparent)" }}
+          style={{ borderTop: "1px solid color-mix(in srgb, var(--motehalo-border) 60%, transparent)" }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className={`mote-card-switch-group ${running && activeMode ? "mote-card-switch-group-active" : ""}`}>
+          <div className={`motehalo-card-switch-group ${running && activeMode ? "motehalo-card-switch-group-active" : ""}`}>
             <button
               type="button"
               onClick={handlePrimaryAction}
-              className="mote-focus-ring mote-card-switch-main inline-flex h-6 cursor-pointer items-center gap-1 px-2 text-[11px] font-medium"
+              className="motehalo-focus-ring motehalo-card-switch-main inline-flex h-6 cursor-pointer items-center gap-1 px-2 text-[11px] font-medium"
             >
               {running && activeMode ? <Check size={11} /> : <Play size={10} />}
               {running && activeMode ? "已启动" : "启动"}
@@ -567,9 +567,9 @@ export const CodexRevProxyCard: React.FC<{
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             {quotaRefresh}
-            <MoteIconButton size="sm" variant="ghost" title="反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
+            <MoteHaloIconButton size="sm" variant="ghost" title="反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
               <SlidersHorizontal size={12} />
-            </MoteIconButton>
+            </MoteHaloIconButton>
           </div>
         </div>
       </div>
@@ -594,17 +594,17 @@ export const CodexRevProxyCard: React.FC<{
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={`${proxyIconClass} h-8 w-8 rounded-[10px] border border-[var(--mote-accent-ring)]`}>
+          <span className={`${proxyIconClass} h-8 w-8 rounded-[10px] border border-[var(--motehalo-accent-ring)]`}>
             <Network size={16} />
             {activeMode && (
-              <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border-2 border-[var(--mote-surface)] bg-[var(--mote-accent)] text-[var(--mote-on-accent)]">
+              <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border-2 border-[var(--motehalo-surface)] bg-[var(--motehalo-accent)] text-[var(--motehalo-on-accent)]">
                 <Check size={10} strokeWidth={3} />
               </span>
             )}
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 Codex 反代池
               </span>
               {engineMissing ? (
@@ -615,9 +615,9 @@ export const CodexRevProxyCard: React.FC<{
                   onInstall={handleQuickInstall}
                 />
               ) : (
-                <MoteBadge tone={status.tone} dot>
+                <MoteHaloBadge tone={status.tone} dot>
                   {status.text}
-                </MoteBadge>
+                </MoteHaloBadge>
               )}
             </div>
             <div className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[10.5px] text-ink-muted">
@@ -627,8 +627,8 @@ export const CodexRevProxyCard: React.FC<{
                   : `${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}${quotaAwareOn ? " · 配额感知" : ""}`}
               </span>
               {running && activeCount > 0 && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--mote-accent-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold text-accent-ink">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--mote-accent)]" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--motehalo-accent-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold text-accent-ink">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--motehalo-accent)]" />
                   {activeCount} 活跃
                 </span>
               )}
@@ -642,8 +642,8 @@ export const CodexRevProxyCard: React.FC<{
           title="隐藏反代卡片（可在右上角 ⋯ 菜单重新开启）"
           aria-label="隐藏 Codex 反代卡片"
           onClick={handleHideCard}
-          className="mote-focus-ring inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[7px] opacity-55 transition-all hover:bg-[var(--mote-surface-subtle)] hover:opacity-100"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          className="motehalo-focus-ring inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[7px] opacity-55 transition-all hover:bg-[var(--motehalo-surface-subtle)] hover:opacity-100"
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <X size={13} />
         </button>
@@ -688,8 +688,8 @@ export const CodexRevProxyCard: React.FC<{
       <div
         className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid color-mix(in srgb, var(--mote-border) 55%, transparent)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid color-mix(in srgb, var(--motehalo-border) 55%, transparent)",
         }}
       >
         <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums text-ink-muted">

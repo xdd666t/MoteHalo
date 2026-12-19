@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func (p *Plugin) cliProxyGet(ctx context.Context, rawURL, accessToken string) (map[string]any, int, error) {
@@ -28,7 +28,7 @@ func (p *Plugin) cliProxyGet(ctx context.Context, rawURL, accessToken string) (m
 	req.Header.Set("x-grok-cli-version", ver)
 	req.Header.Set("x-grok-client-version", ver)
 	req.Header.Set("x-grok-client-surface", "grok-cli")
-	req.Header.Set("x-grok-client-identifier", "mote-toolbox")
+	req.Header.Set("x-grok-client-identifier", "motehalo-toolbox")
 	req.Header.Set("User-Agent", "grok-cli/"+ver)
 
 	resp, err := p.httpClient(ctx).Do(req)

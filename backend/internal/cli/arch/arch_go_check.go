@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"mote/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/arch/report"
 )
 
 const maxGoLines = 600
@@ -199,7 +199,7 @@ func checkGoZeroPlatformLeak(slashRel string, file *ast.File) []string {
 	return errs
 }
 
-const aiCoreImportPrefix = "mote/backend/internal/ai/"
+const aiCoreImportPrefix = "motehalo/backend/internal/ai/"
 
 var aiCoreSubpkgAllowed = map[string]map[string]bool{
 	"spi":         {},
@@ -235,7 +235,7 @@ var featureAllowedAICoreSubpkgs = map[string]bool{
 func validateGoImport(slashRel, impPath string, isTest bool) []string {
 	var errs []string
 
-	if strings.HasPrefix(impPath, "mote/backend/internal/feature/aihub") {
+	if strings.HasPrefix(impPath, "motehalo/backend/internal/feature/aihub") {
 		errs = append(errs, fmt.Sprintf("禁止引用已清退的旧版 feature/aihub (%s -> %s)", slashRel, impPath))
 		return errs
 	}
@@ -243,22 +243,22 @@ func validateGoImport(slashRel, impPath string, isTest bool) []string {
 	switch {
 	case strings.HasPrefix(slashRel, "core/"):
 		if strings.HasPrefix(impPath, aiCoreImportPrefix) ||
-			strings.Contains(impPath, "mote/backend/internal/feature/") ||
-			strings.Contains(impPath, "mote/backend/internal/app/") ||
-			strings.Contains(impPath, "mote/backend/internal/desktophost") ||
+			strings.Contains(impPath, "motehalo/backend/internal/feature/") ||
+			strings.Contains(impPath, "motehalo/backend/internal/app/") ||
+			strings.Contains(impPath, "motehalo/backend/internal/desktophost") ||
 			impPath == "github.com/egoist/mygo" {
 			errs = append(errs, fmt.Sprintf("core/ 禁止向上依赖 (%s -> %s)", slashRel, impPath))
 		}
 
 	case strings.HasPrefix(slashRel, "ai/"):
 		srcSub := strings.Split(strings.TrimPrefix(slashRel, "ai/"), "/")[0]
-		if impPath == "github.com/egoist/mygo" || strings.Contains(impPath, "mote/backend/internal/desktophost") {
+		if impPath == "github.com/egoist/mygo" || strings.Contains(impPath, "motehalo/backend/internal/desktophost") {
 			errs = append(errs, fmt.Sprintf("ai/ 微内核禁止依赖桌面 GUI 宿主 (%s -> %s)", slashRel, impPath))
 		}
-		if strings.HasPrefix(impPath, "mote/backend/internal/app/") {
+		if strings.HasPrefix(impPath, "motehalo/backend/internal/app/") {
 			errs = append(errs, fmt.Sprintf("ai/ 微内核禁止反向依赖 app/ 装配层 (%s -> %s)", slashRel, impPath))
 		}
-		if strings.HasPrefix(impPath, "mote/backend/internal/feature/") {
+		if strings.HasPrefix(impPath, "motehalo/backend/internal/feature/") {
 			errs = append(errs, fmt.Sprintf("ai/ 微内核禁止反向依赖具体 feature/* 插件 (%s -> %s)", slashRel, impPath))
 		}
 		if impPath == "os/exec" && !isTest {
@@ -276,17 +276,17 @@ func validateGoImport(slashRel, impPath string, isTest bool) []string {
 	case strings.HasPrefix(slashRel, "feature/"):
 		parts := strings.Split(slashRel, "/")
 		selfFeature := parts[1]
-		if impPath == "github.com/egoist/mygo" || strings.Contains(impPath, "mote/backend/internal/desktophost") {
+		if impPath == "github.com/egoist/mygo" || strings.Contains(impPath, "motehalo/backend/internal/desktophost") {
 			errs = append(errs, fmt.Sprintf("feature/ 禁止依赖桌面 GUI 宿主 (%s -> %s)", slashRel, impPath))
 		}
-		if strings.HasPrefix(impPath, "mote/backend/internal/app/") {
+		if strings.HasPrefix(impPath, "motehalo/backend/internal/app/") {
 			errs = append(errs, fmt.Sprintf("feature/ 禁止反向依赖 app/ 装配层 (%s -> %s)", slashRel, impPath))
 		}
 		if impPath == "os/exec" && !isTest {
 			errs = append(errs, fmt.Sprintf("feature/ 禁止绕过 core/process 直接导入 os/exec (%s)", slashRel))
 		}
-		if strings.HasPrefix(impPath, "mote/backend/internal/feature/") {
-			targetFeat := strings.Split(strings.TrimPrefix(impPath, "mote/backend/internal/feature/"), "/")[0]
+		if strings.HasPrefix(impPath, "motehalo/backend/internal/feature/") {
+			targetFeat := strings.Split(strings.TrimPrefix(impPath, "motehalo/backend/internal/feature/"), "/")[0]
 			if targetFeat != selfFeature {
 				errs = append(errs, fmt.Sprintf("禁止 feature 横向互引 (%s -> %s)", slashRel, impPath))
 			}
@@ -299,33 +299,33 @@ func validateGoImport(slashRel, impPath string, isTest bool) []string {
 		}
 
 	case strings.HasPrefix(slashRel, "app/desktopipc/"):
-		if strings.HasPrefix(impPath, "mote/backend/internal/feature/") ||
+		if strings.HasPrefix(impPath, "motehalo/backend/internal/feature/") ||
 			strings.HasPrefix(impPath, aiCoreImportPrefix) ||
-			strings.HasPrefix(impPath, "mote/backend/internal/desktophost") ||
+			strings.HasPrefix(impPath, "motehalo/backend/internal/desktophost") ||
 			impPath == "github.com/egoist/mygo" {
 			errs = append(errs, fmt.Sprintf("app/desktopipc 禁止依赖 feature、ai 或 desktophost (%s -> %s)", slashRel, impPath))
 		}
 
 	case strings.HasPrefix(slashRel, "app/background/"):
-		if strings.HasPrefix(impPath, "mote/backend/internal/desktophost") || impPath == "github.com/egoist/mygo" {
+		if strings.HasPrefix(impPath, "motehalo/backend/internal/desktophost") || impPath == "github.com/egoist/mygo" {
 			errs = append(errs, fmt.Sprintf("app/background 禁止依赖 desktophost 或 mygo (%s -> %s)", slashRel, impPath))
 		}
 
 	case strings.HasPrefix(slashRel, "desktophost/"):
-		if strings.HasPrefix(impPath, "mote/backend/internal/feature/") || strings.HasPrefix(impPath, aiCoreImportPrefix) {
+		if strings.HasPrefix(impPath, "motehalo/backend/internal/feature/") || strings.HasPrefix(impPath, aiCoreImportPrefix) {
 			errs = append(errs, fmt.Sprintf("desktophost/ 禁止直接依赖 feature/* 或 ai/*，必须经 core/contract 倒置接口 (%s -> %s)", slashRel, impPath))
 		}
-		if strings.HasPrefix(slashRel, "desktophost/taskbar/") && impPath == "mote/backend/internal/desktophost" {
+		if strings.HasPrefix(slashRel, "desktophost/taskbar/") && impPath == "motehalo/backend/internal/desktophost" {
 			errs = append(errs, fmt.Sprintf("desktophost/taskbar 禁止反向依赖 desktophost 壳层 (%s -> %s)", slashRel, impPath))
 		}
 
 	case strings.HasPrefix(slashRel, "cli/"):
 		srcSub := strings.Split(strings.TrimPrefix(slashRel, "cli/"), "/")[0]
 		if (srcSub == "cliutil" || srcSub == "usercmd" || srcSub == "mcp" || srcSub == "arch") &&
-			strings.HasPrefix(impPath, "mote/backend/internal/cli/release") {
+			strings.HasPrefix(impPath, "motehalo/backend/internal/cli/release") {
 			errs = append(errs, fmt.Sprintf("cli/%s 禁止反向依赖 cli/release (%s -> %s)", srcSub, slashRel, impPath))
 		}
-		if (srcSub == "usercmd" || srcSub == "mcp") && strings.HasPrefix(impPath, "mote/backend/internal/cli/arch") {
+		if (srcSub == "usercmd" || srcSub == "mcp") && strings.HasPrefix(impPath, "motehalo/backend/internal/cli/arch") {
 			errs = append(errs, fmt.Sprintf("cli/%s 禁止依赖 cli/arch 门禁包 (%s -> %s)", srcSub, slashRel, impPath))
 		}
 	}

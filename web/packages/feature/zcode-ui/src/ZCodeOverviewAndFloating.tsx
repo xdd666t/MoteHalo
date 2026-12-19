@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Clock, KeyRound, Loader2 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteInput, MoteProgressBar, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -11,7 +11,7 @@ import {
   type PlatformImportTabExtraContext,
   type PlatformOverviewBodyContext,
   type PlatformToolbarRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   ZCODE_PARTITION_OPTIONS,
   formatZCodeProviderLabel,
@@ -30,27 +30,27 @@ const MiniCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       className={compact ? "flex flex-col gap-1 rounded-[7px] px-2 py-1" : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"}
-      style={{ backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)" }}
+      style={{ backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)" }}
     >
       <div className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}>
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -73,22 +73,22 @@ export const ActiveZCodeSummary: React.FC<{
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {maskIdentity(p.displayName || p.email || account.identity, privacyMode)}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <MoteBadge tone="neutral">{provLabel}</MoteBadge>
-          <MoteBadge tone={isApiKey ? "neutral" : planBadgeTone(plan)}>{plan}</MoteBadge>
+          <MoteHaloBadge tone="neutral">{provLabel}</MoteHaloBadge>
+          <MoteHaloBadge tone={isApiKey ? "neutral" : planBadgeTone(plan)}>{plan}</MoteHaloBadge>
         </div>
       </div>
       {isApiKey ? (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {provLabel} API Key 配置模式
         </div>
       ) : q?.hasUsage ? (
         <MiniCell label="配额余额" pct={q.remainingPercent} hint={hint} />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           尚未拉取配额，点击右上角刷新
         </div>
       )}
@@ -122,20 +122,20 @@ export const FloatingZCodeBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={isApiKey ? "neutral" : planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={isApiKey ? "neutral" : planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {isApiKey ? (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {provLabel} API Key
         </div>
       ) : q?.hasUsage ? (
         <MiniCell label={provLabel} pct={q.remainingPercent} hint={hint} compact />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           待刷新配额
         </div>
       )}
@@ -161,7 +161,7 @@ export const ZCodeProviderFilterExtra: React.FC<{
   return (
     <div
       className="inline-flex items-center rounded-[9px] p-0.5 text-[11px]"
-      style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
     >
       {items.map((it) => {
         const active = cur === it.value;
@@ -172,8 +172,8 @@ export const ZCodeProviderFilterExtra: React.FC<{
             onClick={() => ctx.onChangePartitionKey?.(it.value)}
             className="rounded-[7px] px-2.5 py-1 font-medium transition-colors cursor-pointer"
             style={{
-              backgroundColor: active ? "var(--mote-surface)" : "transparent",
-              color: active ? "var(--mote-text-primary)" : "var(--mote-text-secondary)",
+              backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
+              color: active ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)",
             }}
           >
             {it.label}
@@ -190,7 +190,7 @@ export const ZCodePartitionPickerExtra: React.FC<{
   const active = ctx.partitionKey || "bigmodel";
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+      <div className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         目标分区（BigModel 国内 / Z.ai 国际）
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -203,9 +203,9 @@ export const ZCodePartitionPickerExtra: React.FC<{
               onClick={() => ctx.onChangePartitionKey(opt.value)}
               className="rounded-[9px] px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer"
               style={{
-                border: selected ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
-                backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                color: "var(--mote-text-primary)",
+                border: selected ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
+                backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-text-primary)",
               }}
             >
               {opt.label}
@@ -231,7 +231,7 @@ export const ZCodeAuthExtras: React.FC<{
 
   const handleAddKey = async () => {
     if (!apiKey.trim()) {
-      showMoteToast("请填写 ZCode API Key", { tone: "warning" });
+      showMoteHaloToast("请填写 ZCode API Key", { tone: "warning" });
       return;
     }
     setSubmitting(true);
@@ -243,10 +243,10 @@ export const ZCodeAuthExtras: React.FC<{
       });
       setApiKey("");
       setLabel("");
-      showMoteToast(`已添加 ${formatZCodeProviderLabel(provider)} API Key 账号`, { tone: "success" });
+      showMoteHaloToast(`已添加 ${formatZCodeProviderLabel(provider)} API Key 账号`, { tone: "success" });
       ctx.onDone();
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "添加 API Key 失败", { tone: "error" });
+      showMoteHaloToast(err instanceof Error ? err.message : "添加 API Key 失败", { tone: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -257,27 +257,27 @@ export const ZCodeAuthExtras: React.FC<{
       <ZCodePartitionPickerExtra ctx={ctx} />
       <div
         className="flex flex-col gap-2 rounded-[10px] p-3"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center gap-1.5 text-xs font-semibold">
           <KeyRound size={13} />
           <span>或直接托管 {formatZCodeProviderLabel(provider)} API Key</span>
         </div>
-        <MoteInput
+        <MoteHaloInput
           type="password"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder="输入 BigModel 或 Z.ai API Key"
         />
-        <MoteInput
+        <MoteHaloInput
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           placeholder="可选：显示名称（默认自动取末四位）"
         />
         <div className="flex justify-end">
-          <MoteButton size="sm" variant="secondary" disabled={submitting} onClick={() => void handleAddKey()}>
+          <MoteHaloButton size="sm" variant="secondary" disabled={submitting} onClick={() => void handleAddKey()}>
             {submitting ? "保存中..." : "保存 API Key 账号"}
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       </div>
     </div>

@@ -1,14 +1,14 @@
 import React from "react";
 import { Copy, ExternalLink } from "lucide-react";
-import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatLiveQuotaTooltip,
   formatRemainingDuration,
   formatShortDateTime,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
-import { DetailMetaRow } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { DetailMetaRow } from "@motehalo/ai-workbench";
 import {
   detectAntigravityCloudCodeRestriction,
   formatAntigravityTier,
@@ -32,8 +32,8 @@ export const AntigravityDetailBody: React.FC<{
       <div
         className="flex flex-col gap-1.5 rounded-[11px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <DetailMetaRow label="订阅等级" value={formatAntigravityTier(q?.subscriptionTier)} />
@@ -48,17 +48,17 @@ export const AntigravityDetailBody: React.FC<{
       {p.validationUrl ? (
         <div className="flex flex-wrap items-center gap-2">
           {onOpenExternal && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(p.validationUrl!)}
             >
               打开 Google 账号验证链接
-            </MoteButton>
+            </MoteHaloButton>
           )}
           {onCopyText && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="ghost"
               data-testid="detail-copy-validation-url"
@@ -68,13 +68,13 @@ export const AntigravityDetailBody: React.FC<{
               }
             >
               复制验证链接
-            </MoteButton>
+            </MoteHaloButton>
           )}
         </div>
       ) : detectAntigravityCloudCodeRestriction(account) ? (
         <div
           className="rounded-[9px] px-3 py-2 text-xs leading-5"
-          style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}
+          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
         >
           {getAntigravityForbiddenHint(account)}
         </div>
@@ -83,9 +83,9 @@ export const AntigravityDetailBody: React.FC<{
       {credits.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {credits.map((c, idx) => (
-            <MoteBadge key={`${c.creditType}-${idx}`} tone="accent">
+            <MoteHaloBadge key={`${c.creditType}-${idx}`} tone="accent">
               {c.creditType}: {c.amount}
-            </MoteBadge>
+            </MoteHaloBadge>
           ))}
         </div>
       )}
@@ -98,26 +98,26 @@ export const AntigravityDetailBody: React.FC<{
               <div
                 key={bucket.key}
                 className="rounded-[10px] p-2.5"
-                style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
               >
                 <div className="flex items-center justify-between gap-2 text-xs font-semibold">
                   <span className="truncate">{bucket.label}</span>
                   <span className="font-mono tabular-nums">{effective.percentage}%</span>
                 </div>
                 <div className="my-1.5">
-                  <MoteProgressBar
+                  <MoteHaloProgressBar
                     percent={effective.percentage}
                     tone={quotaTone(effective.percentage)}
                     height={4}
                   />
                 </div>
-                <div className="font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {effective.resetLabel}
                 </div>
                 {liveLine && (
                   <div
                     className="mt-1 text-[10px] leading-4"
-                    style={{ color: "var(--mote-text-secondary)" }}
+                    style={{ color: "var(--motehalo-text-secondary)" }}
                   >
                     {liveLine}
                   </div>
@@ -128,11 +128,11 @@ export const AntigravityDetailBody: React.FC<{
         </div>
       )}
 
-      <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+      <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         全部模型配额明细 ({models.length})
       </div>
       {models.length === 0 ? (
-        <div className="py-6 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
           尚未拉取模型明细，请先点击刷新。
         </div>
       ) : (
@@ -141,21 +141,21 @@ export const AntigravityDetailBody: React.FC<{
             <div
               key={m.name}
               className="flex flex-col gap-1 rounded-[9px] px-3 py-2"
-              style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span
                   className="truncate font-medium"
-                  style={{ color: "var(--mote-text-primary)" }}
+                  style={{ color: "var(--motehalo-text-primary)" }}
                 >
                   {m.displayName}
                 </span>
                 <span className="font-mono font-semibold tabular-nums">{m.percentage}%</span>
               </div>
-              <MoteProgressBar percent={m.percentage} tone={quotaTone(m.percentage)} height={4} />
+              <MoteHaloProgressBar percent={m.percentage} tone={quotaTone(m.percentage)} height={4} />
               <div
                 className="flex items-center justify-between text-[10px] font-mono"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 <span>{m.name}</span>
                 <span>

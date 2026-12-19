@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"mote/backend/internal/cli/release/pkgbuild"
+	"motehalo/backend/internal/cli/release/pkgbuild"
 )
 
 func TestResolveCrossCompileTargetsDefaultAndSubset(t *testing.T) {
@@ -77,23 +77,23 @@ func TestUploadAssetsDryRunAndAtomicPublishZeroDownloadMerge(t *testing.T) {
 	root := t.TempDir()
 	winDir := filepath.Join(root, "dist", "installer")
 	_ = os.MkdirAll(winDir, 0o755)
-	_ = os.WriteFile(filepath.Join(winDir, "Mote-Setup-0.1.83.exe"), []byte("win-setup"), 0o644)
-	_ = os.WriteFile(filepath.Join(winDir, "Mote-0.1.83-darwin-arm64.dmg"), []byte("mac-arm64"), 0o644)
-	_ = os.WriteFile(filepath.Join(winDir, "Mote-0.1.83-darwin-amd64.dmg"), []byte("mac-amd64"), 0o644)
+	_ = os.WriteFile(filepath.Join(winDir, "MoteHalo-Setup-0.1.83.exe"), []byte("win-setup"), 0o644)
+	_ = os.WriteFile(filepath.Join(winDir, "MoteHalo-0.1.83-darwin-arm64.dmg"), []byte("mac-arm64"), 0o644)
+	_ = os.WriteFile(filepath.Join(winDir, "MoteHalo-0.1.83-darwin-amd64.dmg"), []byte("mac-amd64"), 0o644)
 
 	winJSON := filepath.Join(root, "meta", "checksums-win.json")
 	macJSON := filepath.Join(root, "meta", "checksums-mac.json")
 	if code := UploadAssetsCommand(root, UploadAssetsOptions{
 		ChecksumsOut: winJSON,
 		DryRun:       true,
-		Files:        []string{"dist/installer/Mote-Setup-*.exe"},
+		Files:        []string{"dist/installer/MoteHalo-Setup-*.exe"},
 	}); code != 0 {
 		t.Fatalf("UploadAssetsCommand win failed: %d", code)
 	}
 	if code := UploadAssetsCommand(root, UploadAssetsOptions{
 		ChecksumsOut: macJSON,
 		DryRun:       true,
-		Files:        []string{"dist/installer/Mote-*-darwin-*.dmg"},
+		Files:        []string{"dist/installer/MoteHalo-*-darwin-*.dmg"},
 	}); code != 0 {
 		t.Fatalf("UploadAssetsCommand mac failed: %d", code)
 	}
@@ -110,7 +110,7 @@ func TestUploadAssetsDryRunAndAtomicPublishZeroDownloadMerge(t *testing.T) {
 		t.Fatalf("expected AtomicPublishCommand to reject insufficient asset count")
 	}
 
-	// 满足 expected-count 时必须零下载产出排序后的 SHA256SUMS.txt 与真实哈希 mote.rb
+	// 满足 expected-count 时必须零下载产出排序后的 SHA256SUMS.txt 与真实哈希 motehalo.rb
 	if code := AtomicPublishCommand(root, AtomicPublishOptions{
 		Version:       "0.1.83",
 		ChecksumsGlob: filepath.Join(root, "meta", "checksums-*.json"),
@@ -124,17 +124,17 @@ func TestUploadAssetsDryRunAndAtomicPublishZeroDownloadMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Mote-0.1.83-darwin-amd64.dmg", "Mote-0.1.83-darwin-arm64.dmg", "Mote-Setup-0.1.83.exe"} {
+	for _, want := range []string{"MoteHalo-0.1.83-darwin-amd64.dmg", "MoteHalo-0.1.83-darwin-arm64.dmg", "MoteHalo-Setup-0.1.83.exe"} {
 		if !strings.Contains(string(sumsRaw), want) {
 			t.Fatalf("merged SHA256SUMS.txt missing %q:\n%s", want, string(sumsRaw))
 		}
 	}
-	caskRaw, err := os.ReadFile(filepath.Join(finalDir, "mote.rb"))
+	caskRaw, err := os.ReadFile(filepath.Join(finalDir, "motehalo.rb"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(caskRaw), "REPLACE_WITH_") {
-		t.Fatalf("mote.rb must contain real darwin dmg sha256:\n%s", string(caskRaw))
+		t.Fatalf("motehalo.rb must contain real darwin dmg sha256:\n%s", string(caskRaw))
 	}
 }
 
@@ -163,8 +163,8 @@ func TestConcurrentUploadPlacesManifestsStrictlyLast(t *testing.T) {
 	// 验证并发上传分类逻辑：二进制先并发上传，清单资产始终排在最后上传。
 	dir := t.TempDir()
 	files := []string{
-		filepath.Join(dir, "Mote-Setup-0.1.83.exe"),
-		filepath.Join(dir, "Mote-0.1.83-windows-amd64.tar.gz"),
+		filepath.Join(dir, "MoteHalo-Setup-0.1.83.exe"),
+		filepath.Join(dir, "MoteHalo-0.1.83-windows-amd64.tar.gz"),
 		filepath.Join(dir, "SHA256SUMS.txt"),
 		filepath.Join(dir, "update-windows-amd64.json"),
 	}

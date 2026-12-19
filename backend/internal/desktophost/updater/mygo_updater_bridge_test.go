@@ -14,14 +14,14 @@ func TestIsSelfUpdateBlockedForOS(t *testing.T) {
 		appImage string
 		want     bool
 	}{
-		{"macos normal", "darwin", "/Applications/Mote.app/Contents/MacOS/Mote", "", false},
-		{"macos translocation", "darwin", "/private/var/folders/xx/AppTranslocation/ABC/d/Mote.app/Contents/MacOS/Mote", "", true},
-		{"linux deb /opt/mote", "linux", "/opt/mote/mote", "", true},
-		{"linux rpm /usr/bin", "linux", "/usr/bin/mote", "", true},
-		{"linux snap", "linux", "/snap/mote/current/mote", "", true},
-		{"linux appimage blocked", "linux", "/tmp/.mount_Mote123/usr/bin/mote", "/home/user/Apps/Mote.AppImage", true},
-		{"linux portable home allowed", "linux", "/home/user/.local/mote/mote", "", false},
-		{"windows normal", "windows", `C:\Users\u\AppData\Local\Programs\Mote\Mote.exe`, "", false},
+		{"macos normal", "darwin", "/Applications/MoteHalo.app/Contents/MacOS/MoteHalo", "", false},
+		{"macos translocation", "darwin", "/private/var/folders/xx/AppTranslocation/ABC/d/MoteHalo.app/Contents/MacOS/MoteHalo", "", true},
+		{"linux deb /opt/motehalo", "linux", "/opt/motehalo/motehalo", "", true},
+		{"linux rpm /usr/bin", "linux", "/usr/bin/motehalo", "", true},
+		{"linux snap", "linux", "/snap/motehalo/current/motehalo", "", true},
+		{"linux appimage blocked", "linux", "/tmp/.mount_MoteHalo123/usr/bin/motehalo", "/home/user/Apps/MoteHalo.AppImage", true},
+		{"linux portable home allowed", "linux", "/home/user/.local/motehalo/motehalo", "", false},
+		{"windows normal", "windows", `C:\Users\u\AppData\Local\Programs\MoteHalo\MoteHalo.exe`, "", false},
 	}
 	for _, tc := range cases {
 		if got := isSelfUpdateBlockedForOS(tc.goos, tc.exe, tc.appImage); got != tc.want {

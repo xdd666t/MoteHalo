@@ -9,8 +9,8 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteDialogFrame, MoteIconButton, MoteInput } from "@mote/core-design-system";
-import { getAIPlatformPlugin, type DeviceFingerprintProfile } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloIconButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { getAIPlatformPlugin, type DeviceFingerprintProfile } from "@motehalo/ai-sdk";
 
 export interface FingerprintProfileInput {
   readonly id?: string;
@@ -138,7 +138,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title="粘性设备指纹库"
@@ -146,7 +146,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
       fixedHeight="560px"
       footer={
         <>
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             disabled={busyAction === "capture"}
@@ -154,8 +154,8 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
             onClick={() => void handleCaptureHost()}
           >
             只读采集 {label} 宿主指纹
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             disabled={busyAction === "generate"}
@@ -164,10 +164,10 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
             onClick={() => void handleQuickGenerate()}
           >
             一键生成合规指纹
-          </MoteButton>
-          <MoteButton size="sm" variant="primary" onClick={onClose}>
+          </MoteHaloButton>
+          <MoteHaloButton size="sm" variant="primary" onClick={onClose}>
             完成
-          </MoteButton>
+          </MoteHaloButton>
         </>
       }
     >
@@ -176,13 +176,13 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
           {profiles.length === 0 ? (
             <div
               className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[12px] p-6 text-center"
-              style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px dashed var(--mote-border-strong)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px dashed var(--motehalo-border-strong)" }}
             >
-              <Fingerprint size={22} style={{ color: "var(--mote-text-tertiary)" }} />
-              <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <Fingerprint size={22} style={{ color: "var(--motehalo-text-tertiary)" }} />
+              <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 尚未创建持久化设备指纹档案
               </div>
-              <p className="max-w-[320px] text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <p className="max-w-[320px] text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 默认情况下每个多开实例会自动生成并永久固定一份独立指纹。需要跨重装/跨设备复现同一账号稳定环境时，可在此创建持久化指纹档案并绑定。
               </p>
             </div>
@@ -195,30 +195,30 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
                   data-testid={`fingerprint-item-${fp.id}`}
                   className="flex flex-col gap-1.5 rounded-[11px] p-2.5"
                   style={{
-                    backgroundColor: "var(--mote-surface)",
-                    border: isEditing ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                    backgroundColor: "var(--motehalo-surface)",
+                    border: isEditing ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                        <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                           {fp.name}
                         </span>
-                        <MoteBadge tone={fp.source === "captured_host" ? "accent" : "neutral"}>
+                        <MoteHaloBadge tone={fp.source === "captured_host" ? "accent" : "neutral"}>
                           {sourceLabel(fp.source)}
-                        </MoteBadge>
-                        {fp.platformHint && <MoteBadge tone="purple">{fp.platformHint}</MoteBadge>}
+                        </MoteHaloBadge>
+                        {fp.platformHint && <MoteHaloBadge tone="purple">{fp.platformHint}</MoteHaloBadge>}
                       </div>
                       {fp.notes && (
-                        <div className="mt-0.5 truncate text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                        <div className="mt-0.5 truncate text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                           {fp.notes}
                         </div>
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       {onCopyText && (
-                        <MoteIconButton
+                        <MoteHaloIconButton
                           size="sm"
                           title="复制完整指纹 JSON"
                           aria-label={`复制指纹 ${fp.name}`}
@@ -241,12 +241,12 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
                           }
                         >
                           <Copy size={12} />
-                        </MoteIconButton>
+                        </MoteHaloIconButton>
                       )}
-                      <MoteIconButton size="sm" title="编辑指纹档案" aria-label={`编辑指纹 ${fp.name}`} onClick={() => loadForEdit(fp)}>
+                      <MoteHaloIconButton size="sm" title="编辑指纹档案" aria-label={`编辑指纹 ${fp.name}`} onClick={() => loadForEdit(fp)}>
                         <Edit3 size={12} />
-                      </MoteIconButton>
-                      <MoteIconButton
+                      </MoteHaloIconButton>
+                      <MoteHaloIconButton
                         size="sm"
                         variant="danger"
                         title="删除指纹档案"
@@ -254,13 +254,13 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
                         onClick={() => void onDelete(fp.id)}
                       >
                         <Trash2 size={12} />
-                      </MoteIconButton>
+                      </MoteHaloIconButton>
                     </div>
                   </div>
 
                   <div
                     className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-[8px] px-2.5 py-1.5 font-mono text-[10px]"
-                    style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}
+                    style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
                   >
                     <span title={fp.machineId}>machineId: {shortHash(fp.machineId)}</span>
                     <span title={fp.devDeviceId}>devDeviceId: {shortHash(fp.devDeviceId)}</span>
@@ -275,10 +275,10 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
 
         <div
           className="flex flex-col gap-2 overflow-y-auto rounded-[12px] p-3 md:col-span-5"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {editingId ? "编辑指纹档案" : "手动创建指纹档案"}
             </span>
             {editingId && (
@@ -286,7 +286,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
                 type="button"
                 onClick={resetForm}
                 className="cursor-pointer text-[11px] hover:underline"
-                style={{ color: "var(--mote-accent)" }}
+                style={{ color: "var(--motehalo-accent)" }}
               >
                 切回新建
               </button>
@@ -294,49 +294,49 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>档案名称</label>
-            <MoteInput value={name} onChange={(e) => setName(e.target.value)} placeholder="如：主力美区工作机" />
+            <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>档案名称</label>
+            <MoteHaloInput value={name} onChange={(e) => setName(e.target.value)} placeholder="如：主力美区工作机" />
           </div>
           <div>
-            <label className="mb-1 block text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>备注</label>
-            <MoteInput value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="用途说明（可选）" />
+            <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>备注</label>
+            <MoteHaloInput value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="用途说明（可选）" />
           </div>
           <div>
-            <label className="mb-1 block text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>telemetry.machineId（64位十六进制，留空自动生成）</label>
-            <MoteInput className="font-mono text-[11px]" value={machineId} onChange={(e) => setMachineId(e.target.value)} placeholder="留空自动生成合规值" />
+            <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>telemetry.machineId（64位十六进制，留空自动生成）</label>
+            <MoteHaloInput className="font-mono text-[11px]" value={machineId} onChange={(e) => setMachineId(e.target.value)} placeholder="留空自动生成合规值" />
           </div>
           <div>
-            <label className="mb-1 block text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>telemetry.devDeviceId（UUIDv4）</label>
-            <MoteInput className="font-mono text-[11px]" value={devDeviceId} onChange={(e) => setDevDeviceId(e.target.value)} placeholder="留空自动生成" />
+            <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>telemetry.devDeviceId（UUIDv4）</label>
+            <MoteHaloInput className="font-mono text-[11px]" value={devDeviceId} onChange={(e) => setDevDeviceId(e.target.value)} placeholder="留空自动生成" />
           </div>
           <div>
-            <label className="mb-1 block text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>telemetry.sqmId（花括号大写 UUID）</label>
-            <MoteInput className="font-mono text-[11px]" value={sqmId} onChange={(e) => setSqmId(e.target.value)} placeholder="留空自动生成" />
+            <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>telemetry.sqmId（花括号大写 UUID）</label>
+            <MoteHaloInput className="font-mono text-[11px]" value={sqmId} onChange={(e) => setSqmId(e.target.value)} placeholder="留空自动生成" />
           </div>
           <div>
-            <label className="mb-1 block text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>storage.serviceMachineId</label>
-            <MoteInput className="font-mono text-[11px]" value={serviceMachineId} onChange={(e) => setServiceMachineId(e.target.value)} placeholder="留空自动生成" />
+            <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>storage.serviceMachineId</label>
+            <MoteHaloInput className="font-mono text-[11px]" value={serviceMachineId} onChange={(e) => setServiceMachineId(e.target.value)} placeholder="留空自动生成" />
           </div>
           <div>
-            <label className="mb-1 block text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>CLI machine_id</label>
-            <MoteInput className="font-mono text-[11px]" value={cliMachineId} onChange={(e) => setCliMachineId(e.target.value)} placeholder="留空自动生成" />
+            <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>CLI machine_id</label>
+            <MoteHaloInput className="font-mono text-[11px]" value={cliMachineId} onChange={(e) => setCliMachineId(e.target.value)} placeholder="留空自动生成" />
           </div>
 
           <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-            <span className="flex items-center gap-1 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="flex items-center gap-1 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <ShieldCheck size={12} /> 不触碰系统全局配置
             </span>
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="primary"
               disabled={busyAction === "save" || !name.trim()}
               onClick={() => void handleSave()}
             >
               {editingId ? "保存修改" : "保存档案"}
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

@@ -1,4 +1,4 @@
-import type { PercentAutoSwitchConfig } from "@mote/ai-sdk";
+import type { PercentAutoSwitchConfig } from "@motehalo/ai-sdk";
 
 export interface MinimaxCodeCheckinInfo {
   readonly checkedInToday: boolean;

@@ -20,8 +20,8 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { getAIPlatformPlugin, type AIViewMode } from "@mote/ai-sdk";
-import { MoteButton, MoteConfirmDialog, MoteIconButton, MotePopover } from "@mote/core-design-system";
+import { getAIPlatformPlugin, type AIViewMode } from "@motehalo/ai-sdk";
+import { MoteHaloButton, MoteHaloConfirmDialog, MoteHaloIconButton, MoteHaloPopover } from "@motehalo/core-design-system";
 import { AccountFilterPopover, type AccountFilterPopoverProps } from "./AccountFilterPopover";
 import {
   PlatformSubTabs,
@@ -121,9 +121,9 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
       data-testid="aihub-toolbar"
       className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-[14px] px-2.5 py-2"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       {/* 最左侧：账号 / 多开 / 守护 子页签 + 账号搜索框 + 可选平台专属左扩展 */}
@@ -182,7 +182,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
 
         <div className="flex shrink-0 items-center gap-1.5" data-testid="aihub-toolbar-actions">
           <div className="flex shrink-0 items-center gap-1" data-testid="aihub-toolbar-utility-actions">
-            <MoteIconButton
+            <MoteHaloIconButton
               title={privacyMode ? "关闭隐私脱敏" : "开启隐私脱敏"}
               aria-label="切换隐私脱敏模式"
               data-testid="ai-toggle-privacy"
@@ -190,8 +190,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               onClick={onTogglePrivacy}
             >
               {privacyMode ? <EyeOff size={14} /> : <Eye size={14} />}
-            </MoteIconButton>
-            <MoteIconButton
+            </MoteHaloIconButton>
+            <MoteHaloIconButton
               title={`手动刷新 ${platformLabel} 配额（先按序刷新当前可见账号，再刷新隐藏账号）`}
               aria-label={`刷新 ${platformLabel} 配额`}
               data-testid="ai-refresh-all"
@@ -199,11 +199,11 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               onClick={onRefreshAll}
             >
               <RefreshCw size={14} className={refreshingAll ? "animate-spin" : ""} />
-            </MoteIconButton>
+            </MoteHaloIconButton>
           </div>
 
           <div className="relative flex shrink-0 items-center gap-1.5">
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="primary"
               data-testid="ai-add-account"
@@ -212,8 +212,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
             >
               <span>导入</span>
               <span className="hidden xl:inline"> / 添加</span>
-            </MoteButton>
-            <MotePopover
+            </MoteHaloButton>
+            <MoteHaloPopover
               open={menuOpen}
               onOpenChange={setMenuOpen}
               side="bottom"
@@ -224,19 +224,19 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               testId="ai-more-dropdown"
               contentClassName="flex w-[224px] flex-col gap-0.5 rounded-[12px] p-1.5"
               contentStyle={{
-                backgroundColor: "var(--mote-surface)",
-                border: "1px solid var(--mote-border)",
-                boxShadow: "var(--mote-shadow-float)",
+                backgroundColor: "var(--motehalo-surface)",
+                border: "1px solid var(--motehalo-border)",
+                boxShadow: "var(--motehalo-shadow-float)",
               }}
               trigger={
-                <MoteIconButton
+                <MoteHaloIconButton
                   title="更多操作、视图、用量与设置"
                   aria-label="更多操作与设置"
                   data-testid="ai-more-menu"
                   active={menuOpen}
                 >
                   <MoreHorizontal size={15} />
-                </MoteIconButton>
+                </MoteHaloIconButton>
               }
             >
               <ToolbarMenuItem
@@ -291,7 +291,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
                   }}
                 />
               )}
-              <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+              <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ToolbarMenuItem
                 icon={<FolderInput size={13} />}
                 label={`读取本机 ${platformLabel} 登录态`}
@@ -320,7 +320,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
                   }}
                 />
               )}
-              <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+              <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               {onOpenGroupTagManager && (
                 <ToolbarMenuItem
                   icon={<FolderKanban size={13} />}
@@ -361,7 +361,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
                 }}
               />
               {moreMenuExtra ? moreMenuExtra(() => setMenuOpen(false)) : null}
-              <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+              <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ToolbarMenuItem
                 icon={<Settings2 size={13} />}
                 label="AI 中心设置"
@@ -371,12 +371,12 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
                   onOpenSettings();
                 }}
               />
-            </MotePopover>
+            </MoteHaloPopover>
           </div>
         </div>
       </div>
       {onRestartClient && (
-        <MoteConfirmDialog
+        <MoteHaloConfirmDialog
           open={restartConfirmOpen}
           title={`重启 ${platformLabel} 客户端`}
           description={`将关闭当前正在运行的 ${platformLabel} 客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？`}
@@ -405,8 +405,8 @@ export const ToolbarMenuItem: React.FC<{
     role="menuitem"
     data-testid={testId}
     onClick={onClick}
-    className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-    style={{ color: "var(--mote-text-primary)" }}
+    className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+    style={{ color: "var(--motehalo-text-primary)" }}
   >
     <span className="flex items-center gap-2">
       {icon}
@@ -415,7 +415,7 @@ export const ToolbarMenuItem: React.FC<{
     {badge && (
       <span
         className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums"
-        style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
+        style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
       >
         {badge}
       </span>

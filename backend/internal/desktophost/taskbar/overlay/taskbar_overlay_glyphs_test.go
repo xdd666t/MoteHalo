@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestDrawPlatformVectorGlyphDynamicSVG(t *testing.T) {

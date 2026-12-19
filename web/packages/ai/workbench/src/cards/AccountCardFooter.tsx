@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { MoteIconButton, MotePopover } from "@mote/core-design-system";
+import { MoteHaloIconButton, MoteHaloPopover } from "@motehalo/core-design-system";
 
 export interface OverflowCheckinAction {
   readonly checkedInToday: boolean;
@@ -66,7 +66,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
 
   return (
     <div className="relative inline-flex shrink-0" onPointerDown={(e) => e.stopPropagation()}>
-      <MotePopover
+      <MoteHaloPopover
         open={open}
         onOpenChange={setOpen}
         side="bottom"
@@ -77,12 +77,12 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         testId={menuTestId}
         contentClassName="flex w-[176px] flex-col gap-0.5 rounded-[12px] p-1.5"
         contentStyle={{
-          backgroundColor: "var(--mote-surface)",
-          border: "1px solid var(--mote-border)",
-          boxShadow: "var(--mote-shadow-float)",
+          backgroundColor: "var(--motehalo-surface)",
+          border: "1px solid var(--motehalo-border)",
+          boxShadow: "var(--motehalo-shadow-float)",
         }}
         trigger={
-          <MoteIconButton
+          <MoteHaloIconButton
             size="sm"
             variant="ghost"
             title="更多操作"
@@ -93,7 +93,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
             data-testid={moreButtonTestId}
           >
             <MoreHorizontal size={14} />
-          </MoteIconButton>
+          </MoteHaloIconButton>
         }
       >
         {checkin && (
@@ -137,7 +137,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         {onDelete && (
           <>
             {hasItemsBeforeDelete && (
-              <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+              <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
             )}
             <OverflowMenuItem
               icon={<Trash2 size={13} />}
@@ -148,7 +148,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
             />
           </>
         )}
-      </MotePopover>
+      </MoteHaloPopover>
     </div>
   );
 };
@@ -175,10 +175,10 @@ const OverflowMenuItem: React.FC<{
       disabled
         ? "opacity-45 cursor-not-allowed"
         : danger
-          ? "cursor-pointer hover:bg-[var(--mote-danger-soft)]"
-          : "cursor-pointer hover:bg-[var(--mote-surface-subtle)]"
+          ? "cursor-pointer hover:bg-[var(--motehalo-danger-soft)]"
+          : "cursor-pointer hover:bg-[var(--motehalo-surface-subtle)]"
     }`}
-    style={{ color: danger ? "var(--mote-danger)" : "var(--mote-text-primary)" }}
+    style={{ color: danger ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}
   >
     <span className="flex min-w-0 items-center gap-2">
       <span className="shrink-0">{icon}</span>
@@ -188,8 +188,8 @@ const OverflowMenuItem: React.FC<{
       <span
         className="inline-flex h-4 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold"
         style={{
-          backgroundColor: badgeTone === "success" ? "var(--mote-success-soft)" : "var(--mote-accent-soft)",
-          color: badgeTone === "success" ? "var(--mote-success)" : "var(--mote-accent)",
+          backgroundColor: badgeTone === "success" ? "var(--motehalo-success-soft)" : "var(--motehalo-accent-soft)",
+          color: badgeTone === "success" ? "var(--motehalo-success)" : "var(--motehalo-accent)",
         }}
       >
         {badge}
@@ -242,11 +242,11 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
 }) => (
   <div
     className="flex items-center justify-between gap-2 pt-2.5"
-    style={{ borderTop: "1px solid color-mix(in srgb, var(--mote-border) 68%, transparent)" }}
+    style={{ borderTop: "1px solid color-mix(in srgb, var(--motehalo-border) 68%, transparent)" }}
     onPointerDown={(e) => e.stopPropagation()}
   >
     <div
-      className={`mote-card-switch-group ${isActive ? "mote-card-switch-group-active" : ""} ${
+      className={`motehalo-card-switch-group ${isActive ? "motehalo-card-switch-group-active" : ""} ${
         switchDisabled ? "opacity-45" : ""
       }`}
       data-disabled={switchDisabled ? "true" : undefined}
@@ -256,7 +256,7 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
         title={switchTitle}
         disabled={switchDisabled}
         onClick={onSwitch}
-        className={`mote-focus-ring mote-card-switch-main inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap ${
+        className={`motehalo-focus-ring motehalo-card-switch-main inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap ${
           switchDisabled ? "cursor-not-allowed" : "cursor-pointer"
         }`}
       >
@@ -278,7 +278,7 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
           aria-label={launchOptionsAriaLabel}
           disabled={launchOptionsDisabled ?? switchDisabled}
           onClick={onOpenLaunchOptions}
-          className={`mote-focus-ring mote-card-switch-trigger inline-flex h-7 w-6 items-center justify-center ${
+          className={`motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-7 w-6 items-center justify-center ${
             (launchOptionsDisabled ?? switchDisabled) ? "cursor-not-allowed" : "cursor-pointer"
           }`}
         >
@@ -287,7 +287,7 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
       )}
     </div>
     <div className="flex shrink-0 items-center gap-0.5 opacity-80 transition-opacity duration-150 group-hover/card:opacity-100">
-      <MoteIconButton
+      <MoteHaloIconButton
         size="sm"
         variant="ghost"
         data-testid={detailTestId}
@@ -296,9 +296,9 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
         onClick={onOpenDetail}
       >
         <Info size={13} />
-      </MoteIconButton>
+      </MoteHaloIconButton>
       {onRefresh && (
-        <MoteIconButton
+        <MoteHaloIconButton
           size="sm"
           variant="ghost"
           title={refreshTitle}
@@ -307,10 +307,10 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
           onClick={onRefresh}
         >
           <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
-        </MoteIconButton>
+        </MoteHaloIconButton>
       )}
       {onEdit && (
-        <MoteIconButton
+        <MoteHaloIconButton
           size="sm"
           variant="ghost"
           data-testid={editTestId}
@@ -319,7 +319,7 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
           onClick={onEdit}
         >
           <Edit3 size={13} />
-        </MoteIconButton>
+        </MoteHaloIconButton>
       )}
       <AccountOverflowMenu {...overflowProps} />
     </div>

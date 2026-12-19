@@ -1,7 +1,7 @@
 package pkgbuild
 
 import (
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/cliutil"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,7 +18,7 @@ import (
 	"sync"
 )
 
-const webBuildStampRelPath = ".tsbuild/mote-web-build-stamp.json"
+const webBuildStampRelPath = ".tsbuild/motehalo-web-build-stamp.json"
 
 type webBuildStamp struct {
 	SourceHash       string `json:"sourceHash"`

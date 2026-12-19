@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/oauth"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/oauth"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const (
@@ -235,7 +235,7 @@ func (p *Plugin) startIDCOAuth(ctx context.Context, mode, rawStartURL, rawRegion
 	clientIDHash := computeClientIDHash(startURL)
 
 	regBody, _ := json.Marshal(map[string]any{
-		"clientName": "Mote Kiro Client",
+		"clientName": "MoteHalo Kiro Client",
 		"clientType": "public",
 		"scopes": []string{
 			"codewhisperer:completions", "codewhisperer:analysis", "codewhisperer:conversations",

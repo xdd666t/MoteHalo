@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/proxy"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/proxy"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 // ManagedAccountHome 返回单账号唯一持久化隔离 CODEX_HOME（平滑继承既有 codex_wakeup_homes 的 installation_id 与模型缓存）。
@@ -29,7 +29,7 @@ func (m *Manager) ManagedAccountHome(accountID string) (string, bool, error) {
 		migrateLegacyHomeSeed(filepath.Join(dataDir, "codex_wakeup_homes", safeID), dir)
 		return dir, false, nil
 	}
-	tmp, err := os.MkdirTemp("", "mote-codex-cli-"+safeID+"-*")
+	tmp, err := os.MkdirTemp("", "motehalo-codex-cli-"+safeID+"-*")
 	if err != nil {
 		return "", false, fmt.Errorf("创建临时 CODEX_HOME 失败: %w", err)
 	}

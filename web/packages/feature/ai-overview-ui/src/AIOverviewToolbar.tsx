@@ -18,9 +18,9 @@ import {
 import {
   getAIPlatformPlugin,
   type OverviewSnapshot,
-} from "@mote/ai-sdk";
-import { ToolbarMenuItem, ToolbarSearchInput } from "@mote/ai-workbench";
-import { MoteButton, MoteIconButton, MotePopover } from "@mote/core-design-system";
+} from "@motehalo/ai-sdk";
+import { ToolbarMenuItem, ToolbarSearchInput } from "@motehalo/ai-workbench";
+import { MoteHaloButton, MoteHaloIconButton, MoteHaloPopover } from "@motehalo/core-design-system";
 
 export interface AIOverviewToolbarProps {
   readonly overview: OverviewSnapshot | null;
@@ -104,9 +104,9 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
       data-testid="ai-overview-toolbar"
       className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[14px] px-3 py-2"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       {/* 左侧：全平台紧凑健康态势摘要 + 跨平台搜索框 */}
@@ -144,7 +144,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
       {/* 右侧：签到快捷按钮 + 隐私/刷新 + 导入 + 更多 */}
       <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
         {checkinButtons.map((btn) => (
-          <MoteButton
+          <MoteHaloButton
             key={btn.platform}
             size="sm"
             variant="secondary"
@@ -153,7 +153,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             onClick={() => onCheckinAllPlatform(btn.platform)}
           >
             {btn.label} 全签 ({btn.done}/{btn.total})
-          </MoteButton>
+          </MoteHaloButton>
         ))}
 
         <div className="flex shrink-0 items-center gap-1.5" data-testid="aihub-toolbar-actions">
@@ -161,7 +161,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             className="flex shrink-0 items-center gap-1"
             data-testid="aihub-toolbar-utility-actions"
           >
-            <MoteIconButton
+            <MoteHaloIconButton
               title={privacyMode ? "关闭隐私脱敏" : "开启隐私脱敏"}
               aria-label="切换隐私脱敏模式"
               data-testid="ai-toggle-privacy"
@@ -169,8 +169,8 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
               onClick={onTogglePrivacy}
             >
               {privacyMode ? <EyeOff size={14} /> : <Eye size={14} />}
-            </MoteIconButton>
-            <MoteIconButton
+            </MoteHaloIconButton>
+            <MoteHaloIconButton
               title="手动刷新全部平台配额"
               aria-label="刷新全部平台配额"
               data-testid="ai-refresh-all"
@@ -178,10 +178,10 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
               onClick={onRefreshAll}
             >
               <RefreshCw size={14} className={refreshingAll ? "animate-spin" : ""} />
-            </MoteIconButton>
+            </MoteHaloIconButton>
           </div>
 
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             data-testid="ai-add-account"
@@ -190,9 +190,9 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
           >
             <span>导入</span>
             <span className="hidden xl:inline"> / 添加</span>
-          </MoteButton>
+          </MoteHaloButton>
 
-          <MotePopover
+          <MoteHaloPopover
             open={menuOpen}
             onOpenChange={setMenuOpen}
             side="bottom"
@@ -203,19 +203,19 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             testId="ai-more-dropdown"
             contentClassName="flex w-[224px] flex-col gap-0.5 rounded-[12px] p-1.5"
             contentStyle={{
-              backgroundColor: "var(--mote-surface)",
-              border: "1px solid var(--mote-border)",
-              boxShadow: "var(--mote-shadow-float)",
+              backgroundColor: "var(--motehalo-surface)",
+              border: "1px solid var(--motehalo-border)",
+              boxShadow: "var(--motehalo-shadow-float)",
             }}
             trigger={
-              <MoteIconButton
+              <MoteHaloIconButton
                 title="更多操作与全局设置"
                 aria-label="更多操作与设置"
                 data-testid="ai-more-menu"
                 active={menuOpen}
               >
                 <MoreHorizontal size={15} />
-              </MoteIconButton>
+              </MoteHaloIconButton>
             }
           >
             <ToolbarMenuItem
@@ -237,7 +237,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
                 onOpenRefreshStrategy();
               }}
             />
-            <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+            <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
             <ToolbarMenuItem
               icon={<ScanSearch size={13} />}
               label={reconciling ? "正在重新对账本机..." : "重新对账本机登录态"}
@@ -283,7 +283,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
                 onOpenSwitchHistory();
               }}
             />
-            <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+            <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
             <ToolbarMenuItem
               icon={<Settings2 size={13} />}
               label="AI 中心设置"
@@ -293,7 +293,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
                 onOpenSettings();
               }}
             />
-          </MotePopover>
+          </MoteHaloPopover>
         </div>
       </div>
     </div>
@@ -308,15 +308,15 @@ const SummaryStat: React.FC<{
 }> = ({ label, value, extra, tone = "neutral" }) => {
   const color =
     tone === "success"
-      ? "var(--mote-success)"
+      ? "var(--motehalo-success)"
       : tone === "warning"
-        ? "var(--mote-warning)"
+        ? "var(--motehalo-warning)"
         : tone === "danger"
-          ? "var(--mote-danger)"
-          : "var(--mote-text-primary)";
+          ? "var(--motehalo-danger)"
+          : "var(--motehalo-text-primary)";
   return (
     <div className="inline-flex items-baseline gap-1.5">
-      <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {label}
       </span>
       <span className="font-mono text-[13px] font-bold tabular-nums" style={{ color }}>
@@ -325,7 +325,7 @@ const SummaryStat: React.FC<{
       {extra && (
         <span
           className="font-mono text-[10px] tabular-nums"
-          style={{ color: "var(--mote-warning)" }}
+          style={{ color: "var(--motehalo-warning)" }}
         >
           ({extra})
         </span>

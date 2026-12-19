@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/cli/arch/quality"
-	"mote/backend/internal/cli/arch/report"
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/arch/quality"
+	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/cli/cliutil"
 )
 
 func formatViolations(viols []report.Violation) string {

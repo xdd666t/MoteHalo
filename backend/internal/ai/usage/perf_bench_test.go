@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestEventIndexBinarySearchEquivalence(t *testing.T) {

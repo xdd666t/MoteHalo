@@ -1,9 +1,9 @@
 package release
 
 import (
-	"mote/backend/internal/cli/cliutil"
-	"mote/backend/internal/cli/release/changelog"
-	"mote/backend/internal/cli/release/pkgbuild"
+	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/cli/release/pkgbuild"
 	"context"
 	"fmt"
 	"os"
@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/foundation"
 )
 
 type crossCompileTarget struct {
@@ -26,11 +26,11 @@ type crossCompileTarget struct {
 }
 
 var defaultCrossCompileTargets = []crossCompileTarget{
-	{ID: "windows-amd64", GOOS: "windows", GOARCH: "amd64", AppOutName: "Mote.exe", CLIOutName: "mote-cli.exe", GUIWindows: true},
-	{ID: "darwin-arm64", GOOS: "darwin", GOARCH: "arm64", AppOutName: "Mote", CLIOutName: "mote-cli"},
-	{ID: "darwin-amd64", GOOS: "darwin", GOARCH: "amd64", AppOutName: "Mote", CLIOutName: "mote-cli"},
-	{ID: "linux-amd64", GOOS: "linux", GOARCH: "amd64", AppOutName: "mote", CLIOutName: "mote-cli"},
-	{ID: "linux-arm64", GOOS: "linux", GOARCH: "arm64", AppOutName: "mote", CLIOutName: "mote-cli"},
+	{ID: "windows-amd64", GOOS: "windows", GOARCH: "amd64", AppOutName: "MoteHalo.exe", CLIOutName: "motehalo-cli.exe", GUIWindows: true},
+	{ID: "darwin-arm64", GOOS: "darwin", GOARCH: "arm64", AppOutName: "MoteHalo", CLIOutName: "motehalo-cli"},
+	{ID: "darwin-amd64", GOOS: "darwin", GOARCH: "amd64", AppOutName: "MoteHalo", CLIOutName: "motehalo-cli"},
+	{ID: "linux-amd64", GOOS: "linux", GOARCH: "amd64", AppOutName: "motehalo", CLIOutName: "motehalo-cli"},
+	{ID: "linux-arm64", GOOS: "linux", GOARCH: "arm64", AppOutName: "motehalo", CLIOutName: "motehalo-cli"},
 }
 
 // CrossCompileReleaseOptions 控制跨平台纯 Go 交叉编译中枢参数。
@@ -131,24 +131,24 @@ func generateCrossCompileAssets(repoRoot, outRoot, version string) ([]byte, func
 		return nil, func() {}, fmt.Errorf("创建资产目录失败: %w", err)
 	}
 	pngBytes := foundation.BuildAppIconPNG(256)
-	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "Mote.png"), pngBytes, 0o644); err != nil {
-		return nil, func() {}, fmt.Errorf("写入 Mote.png 失败: %w", err)
+	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "MoteHalo.png"), pngBytes, 0o644); err != nil {
+		return nil, func() {}, fmt.Errorf("写入 MoteHalo.png 失败: %w", err)
 	}
 	icoBytes, err := foundation.EncodeAppIconICO(foundation.DefaultWindowsIconSizes)
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("编码 Mote.ico 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("编码 MoteHalo.ico 失败: %w", err)
 	}
-	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "Mote.ico"), icoBytes, 0o644); err != nil {
-		return nil, func() {}, fmt.Errorf("写入 Mote.ico 失败: %w", err)
+	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "MoteHalo.ico"), icoBytes, 0o644); err != nil {
+		return nil, func() {}, fmt.Errorf("写入 MoteHalo.ico 失败: %w", err)
 	}
 	icnsBytes, err := pkgbuild.EncodeICNSFromPNG(pngBytes)
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("编码 Mote.icns 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("编码 MoteHalo.icns 失败: %w", err)
 	}
-	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "Mote.icns"), icnsBytes, 0o644); err != nil {
-		return nil, func() {}, fmt.Errorf("写入 Mote.icns 失败: %w", err)
+	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "MoteHalo.icns"), icnsBytes, 0o644); err != nil {
+		return nil, func() {}, fmt.Errorf("写入 MoteHalo.icns 失败: %w", err)
 	}
-	sysoPath := filepath.Join(repoRoot, "backend", "cmd", "mote-desktop", "rsrc_windows_amd64.syso")
+	sysoPath := filepath.Join(repoRoot, "backend", "cmd", "motehalo-desktop", "rsrc_windows_amd64.syso")
 	sysoBytes, err := foundation.BuildWindowsResourceSyso(version, "amd64")
 	if err != nil {
 		return nil, func() {}, fmt.Errorf("构建 rsrc_windows_amd64.syso 失败: %w", err)
@@ -167,19 +167,19 @@ func planCrossCompileJobs(repoRoot, outRoot, version string, targets []crossComp
 			return nil, fmt.Errorf("创建目录 %s 失败: %w", targetDir, err)
 		}
 		if tgt.GOOS == "windows" {
-			_, _ = pkgbuild.WriteFileIfChanged(filepath.Join(targetDir, "Mote.ico"), icoBytes, 0o644)
+			_, _ = pkgbuild.WriteFileIfChanged(filepath.Join(targetDir, "MoteHalo.ico"), icoBytes, 0o644)
 		}
-		appLdflags := fmt.Sprintf("-s -w -X mote/backend/internal/core/foundation.BuildVersion=%s", version)
+		appLdflags := fmt.Sprintf("-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
 		if tgt.GUIWindows {
-			appLdflags = fmt.Sprintf("-s -w -H=windowsgui -X mote/backend/internal/core/foundation.BuildVersion=%s", version)
+			appLdflags = fmt.Sprintf("-s -w -H=windowsgui -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
 		}
 		if upFlags := pkgbuild.MygoUpdateLdflagsForTarget(repoRoot, tgt.ID); upFlags != "" {
 			appLdflags += upFlags
 		}
-		cliLdflags := fmt.Sprintf("-s -w -X mote/backend/internal/core/foundation.BuildVersion=%s", version)
+		cliLdflags := fmt.Sprintf("-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
 		jobs = append(jobs,
-			crossCompileBuildJob{target: tgt, pkgPath: "./cmd/mote-desktop", outPath: filepath.Join(targetDir, tgt.AppOutName), ldflags: appLdflags, label: tgt.ID + "/desktop"},
-			crossCompileBuildJob{target: tgt, pkgPath: "./cmd/mote-cli", outPath: filepath.Join(targetDir, tgt.CLIOutName), ldflags: cliLdflags, label: tgt.ID + "/cli"},
+			crossCompileBuildJob{target: tgt, pkgPath: "./cmd/motehalo-desktop", outPath: filepath.Join(targetDir, tgt.AppOutName), ldflags: appLdflags, label: tgt.ID + "/desktop"},
+			crossCompileBuildJob{target: tgt, pkgPath: "./cmd/motehalo-cli", outPath: filepath.Join(targetDir, tgt.CLIOutName), ldflags: cliLdflags, label: tgt.ID + "/cli"},
 		)
 	}
 	return jobs, nil

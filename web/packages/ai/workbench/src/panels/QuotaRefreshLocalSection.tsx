@@ -1,7 +1,7 @@
 import React from "react";
 import { Copy, FileText, FolderOpen } from "lucide-react";
-import { MoteBadge, MoteButton, MoteSwitch } from "@mote/core-design-system";
-import type { PlatformDescriptor, QuotaRefreshStrategySettings } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloSwitch } from "@motehalo/core-design-system";
+import type { PlatformDescriptor, QuotaRefreshStrategySettings } from "@motehalo/ai-sdk";
 
 function parentDirOf(filePath: string): string {
   const trimmed = filePath.trim();
@@ -50,15 +50,15 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
     return (
       <div className="flex flex-col gap-3" data-testid="qrs-tab-local">
         <div
-          className="rounded-[12px] border border-[var(--mote-border)] bg-[var(--mote-surface-subtle)] p-3.5 text-xs"
-          style={{ color: "var(--mote-text-secondary)" }}
+          className="rounded-[12px] border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-3.5 text-xs"
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           {descriptor.supportsUsage
             ? `${descriptor.displayName} 的额度来自远端，可在此调整本地用量估算口径。`
             : `${descriptor.displayName} 仅支持远端配额刷新，无本地推算或计费设置。`}
         </div>
         {descriptor.supportsUsage && (
-          <div className="rounded-[12px] border border-[var(--mote-border)] bg-[var(--mote-surface-subtle)] p-3.5">
+          <div className="rounded-[12px] border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-3.5">
             {pricing}
           </div>
         )}
@@ -73,7 +73,7 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
     <div className="flex flex-col gap-3" data-testid="qrs-tab-local">
       <div
         className="flex flex-col gap-3 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <ToggleRow
           title={`${descriptor.displayName} 本地消费实时推算余量`}
@@ -171,24 +171,24 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
       <div
         className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
         data-testid="qrs-debug-log-card"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2">
-            <FileText size={14} className="mt-0.5 shrink-0" style={{ color: "var(--mote-accent)" }} />
+            <FileText size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 <span>本地计算调试日志（算法分析与调优）</span>
-                <MoteBadge tone={strategy.localCalcDebugLog ? "accent" : "neutral"}>
+                <MoteHaloBadge tone={strategy.localCalcDebugLog ? "accent" : "neutral"}>
                   {strategy.localCalcDebugLog ? "记录中" : "默认关闭"}
-                </MoteBadge>
+                </MoteHaloBadge>
               </div>
-              <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 默认关闭（零磁盘写入）。开启后将每次本地外推、远端校验误差（含隐含容量与偏差 Δ%）及触发决策写入结构化 JSONL 日志（满 10MB 自动轮转），便于后续离线分析优化算法。
               </div>
             </div>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={strategy.localCalcDebugLog}
               onChange={(v) => onPatchStrategy({ localCalcDebugLog: v })}
             ariaLabel="开启本地计算调试日志"
@@ -198,18 +198,18 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
         {liveQuotaLogPath && (
           <div
             className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] px-2.5 py-2"
-            style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             <span
               className="min-w-0 flex-1 truncate font-mono text-[10px]"
               title={liveQuotaLogPath}
-              style={{ color: "var(--mote-text-secondary)" }}
+              style={{ color: "var(--motehalo-text-secondary)" }}
             >
               {liveQuotaLogPath}
             </span>
             <div className="flex shrink-0 items-center gap-1">
               {onCopyText && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="ghost"
                   data-testid="qrs-copy-log-path"
@@ -217,10 +217,10 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
                   onClick={() => onCopyText(liveQuotaLogPath, "调试日志路径")}
                 >
                   复制路径
-                </MoteButton>
+                </MoteHaloButton>
               )}
               {onOpenPath && logDir && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="secondary"
                   data-testid="qrs-open-log-dir"
@@ -228,7 +228,7 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
                   onClick={() => onOpenPath(logDir)}
                 >
                   打开日志目录
-                </MoteButton>
+                </MoteHaloButton>
               )}
             </div>
           </div>
@@ -249,17 +249,17 @@ export const ToggleRow: React.FC<{
 }> = ({ title, desc, checked, disabled, onChange, ariaLabel, borderTop }) => (
   <div
     className={`flex items-center justify-between gap-3 ${borderTop ? "pt-2" : ""}`}
-    style={borderTop ? { borderTop: "1px solid var(--mote-border)" } : undefined}
+    style={borderTop ? { borderTop: "1px solid var(--motehalo-border)" } : undefined}
   >
     <div>
-      <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+      <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         {title}
       </div>
-      <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {desc}
       </div>
     </div>
-    <MoteSwitch checked={checked} disabled={disabled} onChange={onChange} ariaLabel={ariaLabel} />
+    <MoteHaloSwitch checked={checked} disabled={disabled} onChange={onChange} ariaLabel={ariaLabel} />
   </div>
 );
 
@@ -285,13 +285,13 @@ export function PillRow<T extends string | number>({
   return (
     <div
       className="flex flex-wrap items-center justify-between gap-2 pt-2"
-      style={{ borderTop: "1px solid var(--mote-border)" }}
+      style={{ borderTop: "1px solid var(--motehalo-border)" }}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {title}
         </div>
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {desc}
         </div>
       </div>
@@ -299,7 +299,7 @@ export function PillRow<T extends string | number>({
         role="radiogroup"
         aria-label={ariaLabel}
         className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl p-0.5"
-        style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
       >
         {options.map((opt) => (
           <button
@@ -310,10 +310,10 @@ export function PillRow<T extends string | number>({
             aria-checked={value === opt.val}
             data-testid={`${testIdPrefix}-${String(opt.val)}`}
             onClick={() => onChange(opt.val)}
-            className={`mote-focus-ring h-6 rounded-full px-2.5 font-mono text-[11px] font-medium transition-colors ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+            className={`motehalo-focus-ring h-6 rounded-full px-2.5 font-mono text-[11px] font-medium transition-colors ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
             style={{
-              backgroundColor: value === opt.val ? "var(--mote-accent-soft)" : "transparent",
-              color: value === opt.val ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+              backgroundColor: value === opt.val ? "var(--motehalo-accent-soft)" : "transparent",
+              color: value === opt.val ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
             }}
           >
             {opt.label}
@@ -337,9 +337,9 @@ export const NumberFieldCard: React.FC<{
 }> = ({ label, suffix, min, max, step, disabled = false, testId, value, onChange }) => (
   <div
     className="flex flex-col justify-between gap-1.5 rounded-[9px] px-2.5 py-2"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
   >
-    <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+    <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
       {label}
     </span>
     <div className="flex items-center gap-1.5 font-mono text-[11px]">
@@ -357,12 +357,12 @@ export const NumberFieldCard: React.FC<{
         }}
         className="h-6 w-20 rounded-[6px] px-2 outline-none disabled:cursor-not-allowed disabled:opacity-60"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          color: "var(--mote-text-primary)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          color: "var(--motehalo-text-primary)",
+          border: "1px solid var(--motehalo-border)",
         }}
       />
-      <span style={{ color: "var(--mote-text-tertiary)" }}>{suffix}</span>
+      <span style={{ color: "var(--motehalo-text-tertiary)" }}>{suffix}</span>
     </div>
   </div>
 );

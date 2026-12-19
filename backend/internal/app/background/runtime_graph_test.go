@@ -26,7 +26,7 @@ func (f *fakeWindowHost) IsWindowMaximized() bool         { return f.maximized }
 func TestRuntimeGraphCatalogAlignmentAndIPCAuth(t *testing.T) {
 	dir := t.TempDir()
 	g, err := NewRuntimeGraph(Config{
-		CustomDataRoot: filepath.Join(dir, "mote-data"),
+		CustomDataRoot: filepath.Join(dir, "motehalo-data"),
 		ListenAddr:     "127.0.0.1:0",
 		SessionToken:   "secret-test-session-token",
 		RequireToken:   true,
@@ -65,7 +65,7 @@ func TestRuntimeGraphCatalogAlignmentAndIPCAuth(t *testing.T) {
 
 	// 2. 非法 JSON 必须 400
 	badReq, _ := http.NewRequest(http.MethodPost, rpcURL, bytes.NewBufferString(`{bad-json`))
-	badReq.Header.Set("X-Mote-Token", "secret-test-session-token")
+	badReq.Header.Set("X-MoteHalo-Token", "secret-test-session-token")
 	badResp, err := client.Do(badReq)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +77,7 @@ func TestRuntimeGraphCatalogAlignmentAndIPCAuth(t *testing.T) {
 
 	// 3. 合法令牌 + 方法调用必须 200
 	okReq, _ := http.NewRequest(http.MethodPost, rpcURL, bytes.NewBufferString(`{"requestId":"r1","method":"host.windowStatus","params":{}}`))
-	okReq.Header.Set("X-Mote-Token", "secret-test-session-token")
+	okReq.Header.Set("X-MoteHalo-Token", "secret-test-session-token")
 	okResp, err := client.Do(okReq)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestRuntimeGraphCatalogAlignmentAndIPCAuth(t *testing.T) {
 func TestRuntimeGraphShutdownCompletesPromptly(t *testing.T) {
 	dir := t.TempDir()
 	g, err := NewRuntimeGraph(Config{
-		CustomDataRoot: filepath.Join(dir, "mote-data"),
+		CustomDataRoot: filepath.Join(dir, "motehalo-data"),
 		ListenAddr:     "127.0.0.1:0",
 		SessionToken:   "shutdown-speed-token",
 		RequireToken:   true,
@@ -115,7 +115,7 @@ func TestRuntimeGraphMaximizeWindowStateAndRPC(t *testing.T) {
 	dir := t.TempDir()
 	host := &fakeWindowHost{attached: true, maximized: false}
 	g, err := NewRuntimeGraph(Config{
-		CustomDataRoot: filepath.Join(dir, "mote-data"),
+		CustomDataRoot: filepath.Join(dir, "motehalo-data"),
 		ListenAddr:     "127.0.0.1:0",
 		SessionToken:   "max-test-token",
 		RequireToken:   true,
@@ -137,7 +137,7 @@ func TestRuntimeGraphMaximizeWindowStateAndRPC(t *testing.T) {
 	callRPC := func(method string) map[string]any {
 		t.Helper()
 		req, _ := http.NewRequest(http.MethodPost, g.RPCServer.BaseURL()+"/api/rpc", bytes.NewBufferString(`{"requestId":"m","method":"`+method+`","params":{}}`))
-		req.Header.Set("X-Mote-Token", "max-test-token")
+		req.Header.Set("X-MoteHalo-Token", "max-test-token")
 		resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
 		if err != nil {
 			t.Fatal(err)

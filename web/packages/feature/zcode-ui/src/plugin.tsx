@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin } from "@mote/ai-sdk";
-import { maskIdentity } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { maskIdentity } from "@motehalo/ai-sdk";
 import { ZCodeAccountCard } from "./ZCodeAccountCard";
 import { ZCodeDetailBody } from "./ZCodeDetailBody";
 import { ZCodeIcon } from "./ZCodeIcon";

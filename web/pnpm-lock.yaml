@@ -186,7 +186,7 @@ importers:
 
   .:
     dependencies:
-      '@mote/desktop-app':
+      '@motehalo/desktop-app':
         specifier: workspace:*
         version: file:packages/desktop-app(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
@@ -247,13 +247,13 @@ importers:
 
   packages/ai/sdk:
     dependencies:
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       react:
@@ -265,16 +265,16 @@ importers:
 
   packages/ai/usage:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
       lucide-react:
@@ -298,22 +298,22 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       lucide-react:
@@ -328,10 +328,10 @@ importers:
 
   packages/app/desktop-ipc:
     dependencies:
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       '@tanstack/react-query':
@@ -343,22 +343,22 @@ importers:
 
   packages/app/shell:
     dependencies:
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
-      '@mote/domain':
+      '@motehalo/domain':
         specifier: workspace:*
         version: file:packages/domain(@types/react@19.3.3)(react@19.3.1)
       lucide-react:
@@ -430,7 +430,7 @@ importers:
 
   packages/core/navigation:
     dependencies:
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
       react:
@@ -441,85 +441,85 @@ importers:
 
   packages/desktop-app:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/app-shell':
+      '@motehalo/app-shell':
         specifier: workspace:*
         version: file:packages/app/shell(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
-      '@mote/domain':
+      '@motehalo/domain':
         specifier: workspace:*
         version: file:packages/domain(@types/react@19.3.3)(react@19.3.1)
-      '@mote/feature-ai-overview-ui':
+      '@motehalo/feature-ai-overview-ui':
         specifier: workspace:*
         version: file:packages/feature/ai-overview-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-antigravity-ui':
+      '@motehalo/feature-antigravity-ui':
         specifier: workspace:*
         version: file:packages/feature/antigravity-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-codebuddy-ui':
+      '@motehalo/feature-codebuddy-ui':
         specifier: workspace:*
         version: file:packages/feature/codebuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-codex-ui':
+      '@motehalo/feature-codex-ui':
         specifier: workspace:*
         version: file:packages/feature/codex-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-copilot-ui':
+      '@motehalo/feature-copilot-ui':
         specifier: workspace:*
         version: file:packages/feature/copilot-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-cursor-ui':
+      '@motehalo/feature-cursor-ui':
         specifier: workspace:*
         version: file:packages/feature/cursor-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-freebies-ui':
+      '@motehalo/feature-freebies-ui':
         specifier: workspace:*
         version: file:packages/feature/freebies-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-grok-ui':
+      '@motehalo/feature-grok-ui':
         specifier: workspace:*
         version: file:packages/feature/grok-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-kiro-ui':
+      '@motehalo/feature-kiro-ui':
         specifier: workspace:*
         version: file:packages/feature/kiro-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-minimaxcode-ui':
+      '@motehalo/feature-minimaxcode-ui':
         specifier: workspace:*
         version: file:packages/feature/minimaxcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-qoder-ui':
+      '@motehalo/feature-qoder-ui':
         specifier: workspace:*
         version: file:packages/feature/qoder-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-settings-ui':
+      '@motehalo/feature-settings-ui':
         specifier: workspace:*
         version: file:packages/feature/settings-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-systools-ui':
+      '@motehalo/feature-systools-ui':
         specifier: workspace:*
         version: file:packages/feature/systools-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-t3code-ui':
+      '@motehalo/feature-t3code-ui':
         specifier: workspace:*
         version: file:packages/feature/t3code-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-trae-ui':
+      '@motehalo/feature-trae-ui':
         specifier: workspace:*
         version: file:packages/feature/trae-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-updater-ui':
+      '@motehalo/feature-updater-ui':
         specifier: workspace:*
         version: file:packages/feature/updater-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-windsurf-ui':
+      '@motehalo/feature-windsurf-ui':
         specifier: workspace:*
         version: file:packages/feature/windsurf-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-workbuddy-ui':
+      '@motehalo/feature-workbuddy-ui':
         specifier: workspace:*
         version: file:packages/feature/workbuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-zcode-ui':
+      '@motehalo/feature-zcode-ui':
         specifier: workspace:*
         version: file:packages/feature/zcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-zed-ui':
+      '@motehalo/feature-zed-ui':
         specifier: workspace:*
         version: file:packages/feature/zed-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
@@ -531,34 +531,34 @@ importers:
 
   packages/domain:
     dependencies:
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
 
   packages/feature/ai-overview-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       lucide-react:
@@ -573,25 +573,25 @@ importers:
 
   packages/feature/antigravity-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       lucide-react:
@@ -606,16 +606,16 @@ importers:
 
   packages/feature/codebuddy-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -630,25 +630,25 @@ importers:
 
   packages/feature/codex-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       lucide-react:
@@ -663,16 +663,16 @@ importers:
 
   packages/feature/copilot-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -687,19 +687,19 @@ importers:
 
   packages/feature/cursor-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -714,19 +714,19 @@ importers:
 
   packages/feature/freebies-ui:
     dependencies:
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       lucide-react:
@@ -738,16 +738,16 @@ importers:
 
   packages/feature/grok-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -762,22 +762,22 @@ importers:
 
   packages/feature/kiro-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       lucide-react:
@@ -792,16 +792,16 @@ importers:
 
   packages/feature/minimaxcode-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -816,19 +816,19 @@ importers:
 
   packages/feature/qoder-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -843,22 +843,22 @@ importers:
 
   packages/feature/settings-ui:
     dependencies:
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
-      '@mote/domain':
+      '@motehalo/domain':
         specifier: workspace:*
         version: file:packages/domain(@types/react@19.3.3)(react@19.3.1)
       lucide-react:
@@ -873,16 +873,16 @@ importers:
 
   packages/feature/systools-ui:
     dependencies:
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation':
+      '@motehalo/core-navigation':
         specifier: workspace:*
         version: file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence':
+      '@motehalo/core-persistence':
         specifier: workspace:*
         version: file:packages/core/persistence
       lucide-react:
@@ -894,16 +894,16 @@ importers:
 
   packages/feature/t3code-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -918,19 +918,19 @@ importers:
 
   packages/feature/trae-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -945,13 +945,13 @@ importers:
 
   packages/feature/updater-ui:
     dependencies:
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation':
+      '@motehalo/core-foundation':
         specifier: workspace:*
         version: file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/domain':
+      '@motehalo/domain':
         specifier: workspace:*
         version: file:packages/domain(@types/react@19.3.3)(react@19.3.1)
       dompurify:
@@ -969,16 +969,16 @@ importers:
 
   packages/feature/windsurf-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -993,16 +993,16 @@ importers:
 
   packages/feature/workbuddy-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage':
+      '@motehalo/ai-usage':
         specifier: workspace:*
         version: file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -1017,16 +1017,16 @@ importers:
 
   packages/feature/zcode-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -1041,16 +1041,16 @@ importers:
 
   packages/feature/zed-ui:
     dependencies:
-      '@mote/ai-sdk':
+      '@motehalo/ai-sdk':
         specifier: workspace:*
         version: file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench':
+      '@motehalo/ai-workbench':
         specifier: workspace:*
         version: file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc':
+      '@motehalo/app-desktop-ipc':
         specifier: workspace:*
         version: file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system':
+      '@motehalo/core-design-system':
         specifier: workspace:*
         version: file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
@@ -1408,174 +1408,174 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@mote/ai-sdk@file:packages/ai/sdk':
+  '@motehalo/ai-sdk@file:packages/ai/sdk':
     resolution: {directory: packages/ai/sdk, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/ai-usage@file:packages/ai/usage':
+  '@motehalo/ai-usage@file:packages/ai/usage':
     resolution: {directory: packages/ai/usage, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/ai-workbench@file:packages/ai/workbench':
+  '@motehalo/ai-workbench@file:packages/ai/workbench':
     resolution: {directory: packages/ai/workbench, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/app-desktop-ipc@file:packages/app/desktop-ipc':
+  '@motehalo/app-desktop-ipc@file:packages/app/desktop-ipc':
     resolution: {directory: packages/app/desktop-ipc, type: directory}
     peerDependencies:
       react: ^19.1.0
 
-  '@mote/app-shell@file:packages/app/shell':
+  '@motehalo/app-shell@file:packages/app/shell':
     resolution: {directory: packages/app/shell, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/core-design-system@file:packages/core/design-system':
+  '@motehalo/core-design-system@file:packages/core/design-system':
     resolution: {directory: packages/core/design-system, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/core-foundation@file:packages/core/foundation':
+  '@motehalo/core-foundation@file:packages/core/foundation':
     resolution: {directory: packages/core/foundation, type: directory}
     peerDependencies:
       react: ^19.1.0
 
-  '@mote/core-navigation@file:packages/core/navigation':
+  '@motehalo/core-navigation@file:packages/core/navigation':
     resolution: {directory: packages/core/navigation, type: directory}
     peerDependencies:
       react: ^19.1.0
 
-  '@mote/core-persistence@file:packages/core/persistence':
+  '@motehalo/core-persistence@file:packages/core/persistence':
     resolution: {directory: packages/core/persistence, type: directory}
 
-  '@mote/desktop-app@file:packages/desktop-app':
+  '@motehalo/desktop-app@file:packages/desktop-app':
     resolution: {directory: packages/desktop-app, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/domain@file:packages/domain':
+  '@motehalo/domain@file:packages/domain':
     resolution: {directory: packages/domain, type: directory}
 
-  '@mote/feature-ai-overview-ui@file:packages/feature/ai-overview-ui':
+  '@motehalo/feature-ai-overview-ui@file:packages/feature/ai-overview-ui':
     resolution: {directory: packages/feature/ai-overview-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-antigravity-ui@file:packages/feature/antigravity-ui':
+  '@motehalo/feature-antigravity-ui@file:packages/feature/antigravity-ui':
     resolution: {directory: packages/feature/antigravity-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-codebuddy-ui@file:packages/feature/codebuddy-ui':
+  '@motehalo/feature-codebuddy-ui@file:packages/feature/codebuddy-ui':
     resolution: {directory: packages/feature/codebuddy-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-codex-ui@file:packages/feature/codex-ui':
+  '@motehalo/feature-codex-ui@file:packages/feature/codex-ui':
     resolution: {directory: packages/feature/codex-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-copilot-ui@file:packages/feature/copilot-ui':
+  '@motehalo/feature-copilot-ui@file:packages/feature/copilot-ui':
     resolution: {directory: packages/feature/copilot-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-cursor-ui@file:packages/feature/cursor-ui':
+  '@motehalo/feature-cursor-ui@file:packages/feature/cursor-ui':
     resolution: {directory: packages/feature/cursor-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-freebies-ui@file:packages/feature/freebies-ui':
+  '@motehalo/feature-freebies-ui@file:packages/feature/freebies-ui':
     resolution: {directory: packages/feature/freebies-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
 
-  '@mote/feature-grok-ui@file:packages/feature/grok-ui':
+  '@motehalo/feature-grok-ui@file:packages/feature/grok-ui':
     resolution: {directory: packages/feature/grok-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-kiro-ui@file:packages/feature/kiro-ui':
+  '@motehalo/feature-kiro-ui@file:packages/feature/kiro-ui':
     resolution: {directory: packages/feature/kiro-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-minimaxcode-ui@file:packages/feature/minimaxcode-ui':
+  '@motehalo/feature-minimaxcode-ui@file:packages/feature/minimaxcode-ui':
     resolution: {directory: packages/feature/minimaxcode-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-qoder-ui@file:packages/feature/qoder-ui':
+  '@motehalo/feature-qoder-ui@file:packages/feature/qoder-ui':
     resolution: {directory: packages/feature/qoder-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-settings-ui@file:packages/feature/settings-ui':
+  '@motehalo/feature-settings-ui@file:packages/feature/settings-ui':
     resolution: {directory: packages/feature/settings-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
 
-  '@mote/feature-systools-ui@file:packages/feature/systools-ui':
+  '@motehalo/feature-systools-ui@file:packages/feature/systools-ui':
     resolution: {directory: packages/feature/systools-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
 
-  '@mote/feature-t3code-ui@file:packages/feature/t3code-ui':
+  '@motehalo/feature-t3code-ui@file:packages/feature/t3code-ui':
     resolution: {directory: packages/feature/t3code-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-trae-ui@file:packages/feature/trae-ui':
+  '@motehalo/feature-trae-ui@file:packages/feature/trae-ui':
     resolution: {directory: packages/feature/trae-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-updater-ui@file:packages/feature/updater-ui':
+  '@motehalo/feature-updater-ui@file:packages/feature/updater-ui':
     resolution: {directory: packages/feature/updater-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
 
-  '@mote/feature-windsurf-ui@file:packages/feature/windsurf-ui':
+  '@motehalo/feature-windsurf-ui@file:packages/feature/windsurf-ui':
     resolution: {directory: packages/feature/windsurf-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-workbuddy-ui@file:packages/feature/workbuddy-ui':
+  '@motehalo/feature-workbuddy-ui@file:packages/feature/workbuddy-ui':
     resolution: {directory: packages/feature/workbuddy-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-zcode-ui@file:packages/feature/zcode-ui':
+  '@motehalo/feature-zcode-ui@file:packages/feature/zcode-ui':
     resolution: {directory: packages/feature/zcode-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
       react-dom: ^19.1.0
 
-  '@mote/feature-zed-ui@file:packages/feature/zed-ui':
+  '@motehalo/feature-zed-ui@file:packages/feature/zed-ui':
     resolution: {directory: packages/feature/zed-ui, type: directory}
     peerDependencies:
       react: ^19.1.0
@@ -3992,11 +3992,11 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@mote/ai-sdk@file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/ai-sdk@file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
@@ -4004,12 +4004,12 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/ai-usage@file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/ai-usage@file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4019,17 +4019,17 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/ai-workbench@file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/ai-workbench@file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@dnd-kit/sortable': 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@dnd-kit/utilities': 3.2.2(react@19.3.1)
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4039,10 +4039,10 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/app-desktop-ipc@file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)':
+  '@motehalo/app-desktop-ipc@file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
@@ -4050,14 +4050,14 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/app-shell@file:packages/app/shell(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/app-shell@file:packages/app/shell(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
-      '@mote/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
+      '@motehalo/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       pinyin-pro: 3.29.5
       react: 19.3.1
@@ -4068,7 +4068,7 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/core-design-system@file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/core-design-system@file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@radix-ui/react-context-menu': 2.4.2(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dialog': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4090,7 +4090,7 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/core-foundation@file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)':
+  '@motehalo/core-foundation@file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
       react: 19.3.1
       zustand: 5.1.0(@types/react@19.3.3)(react@19.3.1)
@@ -4099,46 +4099,46 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/core-navigation@file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)':
+  '@motehalo/core-navigation@file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
       - immer
       - use-sync-external-store
 
-  '@mote/core-persistence@file:packages/core/persistence': {}
+  '@motehalo/core-persistence@file:packages/core/persistence': {}
 
-  '@mote/desktop-app@file:packages/desktop-app(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/desktop-app@file:packages/desktop-app(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/app-shell': file:packages/app/shell(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
-      '@mote/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
-      '@mote/feature-ai-overview-ui': file:packages/feature/ai-overview-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-antigravity-ui': file:packages/feature/antigravity-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-codebuddy-ui': file:packages/feature/codebuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-codex-ui': file:packages/feature/codex-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-copilot-ui': file:packages/feature/copilot-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-cursor-ui': file:packages/feature/cursor-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-freebies-ui': file:packages/feature/freebies-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-grok-ui': file:packages/feature/grok-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-kiro-ui': file:packages/feature/kiro-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-minimaxcode-ui': file:packages/feature/minimaxcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-qoder-ui': file:packages/feature/qoder-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-settings-ui': file:packages/feature/settings-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-systools-ui': file:packages/feature/systools-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-t3code-ui': file:packages/feature/t3code-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-trae-ui': file:packages/feature/trae-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-updater-ui': file:packages/feature/updater-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-windsurf-ui': file:packages/feature/windsurf-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-workbuddy-ui': file:packages/feature/workbuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-zcode-ui': file:packages/feature/zcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/feature-zed-ui': file:packages/feature/zed-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/app-shell': file:packages/app/shell(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
+      '@motehalo/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/feature-ai-overview-ui': file:packages/feature/ai-overview-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-antigravity-ui': file:packages/feature/antigravity-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-codebuddy-ui': file:packages/feature/codebuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-codex-ui': file:packages/feature/codex-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-copilot-ui': file:packages/feature/copilot-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-cursor-ui': file:packages/feature/cursor-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-freebies-ui': file:packages/feature/freebies-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-grok-ui': file:packages/feature/grok-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-kiro-ui': file:packages/feature/kiro-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-minimaxcode-ui': file:packages/feature/minimaxcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-qoder-ui': file:packages/feature/qoder-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-settings-ui': file:packages/feature/settings-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-systools-ui': file:packages/feature/systools-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-t3code-ui': file:packages/feature/t3code-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-trae-ui': file:packages/feature/trae-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-updater-ui': file:packages/feature/updater-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-windsurf-ui': file:packages/feature/windsurf-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-workbuddy-ui': file:packages/feature/workbuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-zcode-ui': file:packages/feature/zcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/feature-zed-ui': file:packages/feature/zed-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
@@ -4147,25 +4147,25 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/domain@file:packages/domain(@types/react@19.3.3)(react@19.3.1)':
+  '@motehalo/domain@file:packages/domain(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
     transitivePeerDependencies:
       - '@types/react'
       - immer
       - react
       - use-sync-external-store
 
-  '@mote/feature-ai-overview-ui@file:packages/feature/ai-overview-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-ai-overview-ui@file:packages/feature/ai-overview-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4175,15 +4175,15 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-antigravity-ui@file:packages/feature/antigravity-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-antigravity-ui@file:packages/feature/antigravity-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4193,12 +4193,12 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-codebuddy-ui@file:packages/feature/codebuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-codebuddy-ui@file:packages/feature/codebuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4208,15 +4208,15 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-codex-ui@file:packages/feature/codex-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-codex-ui@file:packages/feature/codex-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4226,12 +4226,12 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-copilot-ui@file:packages/feature/copilot-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-copilot-ui@file:packages/feature/copilot-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4241,13 +4241,13 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-cursor-ui@file:packages/feature/cursor-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-cursor-ui@file:packages/feature/cursor-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4257,13 +4257,13 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-freebies-ui@file:packages/feature/freebies-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-freebies-ui@file:packages/feature/freebies-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
@@ -4273,12 +4273,12 @@ snapshots:
       - react-dom
       - use-sync-external-store
 
-  '@mote/feature-grok-ui@file:packages/feature/grok-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-grok-ui@file:packages/feature/grok-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4288,14 +4288,14 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-kiro-ui@file:packages/feature/kiro-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-kiro-ui@file:packages/feature/kiro-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4305,12 +4305,12 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-minimaxcode-ui@file:packages/feature/minimaxcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-minimaxcode-ui@file:packages/feature/minimaxcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4320,13 +4320,13 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-qoder-ui@file:packages/feature/qoder-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-qoder-ui@file:packages/feature/qoder-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4336,14 +4336,14 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-settings-ui@file:packages/feature/settings-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-settings-ui@file:packages/feature/settings-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
-      '@mote/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
+      '@motehalo/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-colorful: 5.9.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4354,12 +4354,12 @@ snapshots:
       - react-dom
       - use-sync-external-store
 
-  '@mote/feature-systools-ui@file:packages/feature/systools-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-systools-ui@file:packages/feature/systools-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-persistence': file:packages/core/persistence
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-navigation': file:packages/core/navigation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-persistence': file:packages/core/persistence
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
@@ -4369,12 +4369,12 @@ snapshots:
       - react-dom
       - use-sync-external-store
 
-  '@mote/feature-t3code-ui@file:packages/feature/t3code-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-t3code-ui@file:packages/feature/t3code-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4384,13 +4384,13 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-trae-ui@file:packages/feature/trae-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-trae-ui@file:packages/feature/trae-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4400,11 +4400,11 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-updater-ui@file:packages/feature/updater-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-updater-ui@file:packages/feature/updater-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
-      '@mote/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-foundation': file:packages/core/foundation(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/domain': file:packages/domain(@types/react@19.3.3)(react@19.3.1)
       dompurify: 3.5.1
       lucide-react: 0.511.0(react@19.3.1)
       marked: 18.4.0
@@ -4416,12 +4416,12 @@ snapshots:
       - react-dom
       - use-sync-external-store
 
-  '@mote/feature-windsurf-ui@file:packages/feature/windsurf-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-windsurf-ui@file:packages/feature/windsurf-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4431,12 +4431,12 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-workbuddy-ui@file:packages/feature/workbuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-workbuddy-ui@file:packages/feature/workbuddy-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-usage': file:packages/ai/usage(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4446,12 +4446,12 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-zcode-ui@file:packages/feature/zcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-zcode-ui@file:packages/feature/zcode-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -4461,12 +4461,12 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@mote/feature-zed-ui@file:packages/feature/zed-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@motehalo/feature-zed-ui@file:packages/feature/zed-ui(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mote/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mote/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
-      '@mote/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-sdk': file:packages/ai/sdk(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/ai-workbench': file:packages/ai/workbench(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@motehalo/app-desktop-ipc': file:packages/app/desktop-ipc(@types/react@19.3.3)(react@19.3.1)
+      '@motehalo/core-design-system': file:packages/core/design-system(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 0.511.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)

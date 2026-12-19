@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
-import { OperationTraceManager } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { OperationTraceManager } from "@motehalo/core-persistence";
 import { systoolsFeatureManifest } from "../manifest";
 import { TaskbarNetPopover } from "../popover/TaskbarNetPopover";
 import { TaskbarPerfPopover } from "../popover/TaskbarPerfPopover";

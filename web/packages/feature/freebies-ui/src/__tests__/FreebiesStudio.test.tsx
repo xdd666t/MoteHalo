@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteOverlayProvider } from "@mote/core-design-system";
-import { NavigationProvider, type NavigationContextValue } from "@mote/core-navigation";
-import { OperationTraceManager } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloOverlayProvider } from "@motehalo/core-design-system";
+import { NavigationProvider, type NavigationContextValue } from "@motehalo/core-navigation";
+import { OperationTraceManager } from "@motehalo/core-persistence";
 import { FreebiesPage } from "../FreebiesPage";
 import { freebiesFeatureManifest } from "../manifest";
 import type { FreebiesSnapshot } from "../types";
@@ -185,9 +185,9 @@ describe("freebies-ui", () => {
     render(
       <AppEnvironmentProvider value={env}>
         <NavigationProvider value={createMockNav()}>
-          <MoteOverlayProvider>
+          <MoteHaloOverlayProvider>
             <FreebiesPage />
-          </MoteOverlayProvider>
+          </MoteHaloOverlayProvider>
         </NavigationProvider>
       </AppEnvironmentProvider>,
     );
@@ -247,9 +247,9 @@ describe("freebies-ui", () => {
     render(
       <AppEnvironmentProvider value={env}>
         <NavigationProvider value={createMockNav()}>
-          <MoteOverlayProvider>
+          <MoteHaloOverlayProvider>
             <FreebiesPage />
-          </MoteOverlayProvider>
+          </MoteHaloOverlayProvider>
         </NavigationProvider>
       </AppEnvironmentProvider>,
     );
@@ -286,15 +286,15 @@ describe("freebies-ui", () => {
     render(
       <AppEnvironmentProvider value={env}>
         <NavigationProvider value={createMockNav()}>
-          <MoteOverlayProvider>
+          <MoteHaloOverlayProvider>
             <FreebiesPage />
-          </MoteOverlayProvider>
+          </MoteHaloOverlayProvider>
         </NavigationProvider>
       </AppEnvironmentProvider>,
     );
 
     // 历史遗留 freebies.active_tool=tasks 平滑回落至 overview，不白屏、不触发 ErrorBoundary
-    expect(screen.queryByTestId("mote-error-boundary-fallback")).toBeNull();
+    expect(screen.queryByTestId("motehalo-error-boundary-fallback")).toBeNull();
     fireEvent.click(screen.getByTestId("freebies-item-radar"));
     expect(screen.getByTestId("freebies-radar-studio")).toBeTruthy();
     fireEvent.click(screen.getByTestId("freebies-item-vault"));
@@ -302,7 +302,7 @@ describe("freebies-ui", () => {
     fireEvent.click(screen.getByTestId("freebies-item-policy"));
     expect(screen.getByTestId("freebies-policy-studio")).toBeTruthy();
     fireEvent.click(screen.getByTestId("freebies-item-overview"));
-    expect(screen.queryByTestId("mote-error-boundary-fallback")).toBeNull();
+    expect(screen.queryByTestId("motehalo-error-boundary-fallback")).toBeNull();
   });
 
   it("handles sparse/null fields in snapshot without crashing any studio", async () => {
@@ -335,9 +335,9 @@ describe("freebies-ui", () => {
     render(
       <AppEnvironmentProvider value={env}>
         <NavigationProvider value={createMockNav()}>
-          <MoteOverlayProvider>
+          <MoteHaloOverlayProvider>
             <FreebiesPage />
-          </MoteOverlayProvider>
+          </MoteHaloOverlayProvider>
         </NavigationProvider>
       </AppEnvironmentProvider>,
     );
@@ -349,7 +349,7 @@ describe("freebies-ui", () => {
     await waitFor(() => expect(screen.getByTestId("freebies-vault-studio")).toBeTruthy());
     fireEvent.click(screen.getByTestId("freebies-item-policy"));
     await waitFor(() => expect(screen.getByTestId("freebies-policy-studio")).toBeTruthy());
-    expect(screen.queryByTestId("mote-error-boundary-fallback")).toBeNull();
+    expect(screen.queryByTestId("motehalo-error-boundary-fallback")).toBeNull();
   });
 
   it("allows clearing and typing multi-digit sync hours in PolicyProxyStudio before saving", async () => {
@@ -365,9 +365,9 @@ describe("freebies-ui", () => {
     render(
       <AppEnvironmentProvider value={env}>
         <NavigationProvider value={createMockNav()}>
-          <MoteOverlayProvider>
+          <MoteHaloOverlayProvider>
             <FreebiesPage />
-          </MoteOverlayProvider>
+          </MoteHaloOverlayProvider>
         </NavigationProvider>
       </AppEnvironmentProvider>,
     );

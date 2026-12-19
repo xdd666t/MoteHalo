@@ -18,7 +18,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/process"
 )
 
 const openCodeV2CLITimeout = 20 * time.Second
@@ -261,7 +261,7 @@ func parseOpenCodeIntegrationIDs(stdout []byte, integrationID string) ([]string,
 func buildOpenCodeV2ImportPayload(p OpenCodeV2SyncParams, integrationID, prefix string) (string, []byte, error) {
 	label := strings.TrimSpace(p.Label)
 	if label == "" {
-		label = "Mote"
+		label = "MoteHalo"
 	}
 	credID := buildManagedOpenCodeV2ID(prefix, p.AccountKey, p.RefreshToken)
 	val := map[string]any{
@@ -334,7 +334,7 @@ func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool
 
 	prefix := strings.TrimSpace(p.ManagedPrefix)
 	if prefix == "" {
-		prefix = "cred_mote_managed_"
+		prefix = "cred_motehalo_managed_"
 	}
 	credID, payload, err := buildOpenCodeV2ImportPayload(p, integrationID, prefix)
 	if err != nil {

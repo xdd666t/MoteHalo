@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/oauth"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/trae/codec"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/oauth"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/trae/codec"
 )
 
 const (
@@ -141,7 +141,7 @@ func (p *Plugin) requestLoginGuidance(ctx context.Context, variant, traceID stri
 		}
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("User-Agent", "Trae/1.0.0 mote-ai")
+		req.Header.Set("User-Agent", "Trae/1.0.0 motehalo-ai")
 		resp, err := p.svc.Host.HTTPClient().Do(req)
 		if err != nil {
 			continue
@@ -337,7 +337,7 @@ func (p *Plugin) postJSONWithCookie(ctx context.Context, endpoint, accessTok, au
 		}
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("User-Agent", "Trae/1.0.0 mote-ai")
+		req.Header.Set("User-Agent", "Trae/1.0.0 motehalo-ai")
 		if strings.TrimSpace(cookie) != "" {
 			req.Header.Set("Cookie", strings.TrimSpace(cookie))
 		}

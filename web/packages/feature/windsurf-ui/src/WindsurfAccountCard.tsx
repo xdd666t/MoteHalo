@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -8,8 +8,8 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import type { WindsurfPayload, WindsurfQuota } from "./types";
 
 export const WindsurfAccountCard: React.FC<{
@@ -65,12 +65,12 @@ export const WindsurfAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -78,11 +78,11 @@ export const WindsurfAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>Prompt Credits</span>
-          <span className="font-mono font-bold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>Prompt Credits</span>
+          <span className="font-mono font-bold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {q?.isUnlimited
               ? "无限制"
               : q?.promptCredits?.present
@@ -92,12 +92,12 @@ export const WindsurfAccountCard: React.FC<{
                   : "待刷新"}
           </span>
         </div>
-        {(q?.hasUsage || q?.isUnlimited) && <MoteProgressBar percent={pct} tone={tone} height={5} />}
+        {(q?.hasUsage || q?.isUnlimited) && <MoteHaloProgressBar percent={pct} tone={tone} height={5} />}
 
         {q?.addOnCredits?.present && q.addOnCredits.total > 0 && (
           <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums">
-            <span style={{ color: "var(--mote-text-tertiary)" }}>Add-on Credits</span>
-            <span style={{ color: "var(--mote-text-secondary)" }}>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>Add-on Credits</span>
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>
               {Math.round(q.addOnCredits.remaining)} / {Math.round(q.addOnCredits.total)}
             </span>
           </div>
@@ -106,7 +106,7 @@ export const WindsurfAccountCard: React.FC<{
         {q?.resetAtMs && q.resetAtMs > nowMs ? (
           <div
             className="flex items-center justify-end gap-1 font-mono text-[10px] tabular-nums"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
             {formatRemainingDuration(q.resetAtMs, nowMs)}后重置

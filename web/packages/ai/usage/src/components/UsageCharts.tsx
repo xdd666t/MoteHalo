@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from "react";
-import { formatUsageMoney, formatUsageTokens, type HeatmapCell, type ModelStat } from "@mote/ai-sdk";
+import { formatUsageMoney, formatUsageTokens, type HeatmapCell, type ModelStat } from "@motehalo/ai-sdk";
 import { UsageHoverTooltip, useUsageHoverTip } from "./UsageSurfaceTokens";
 
 const ChartPalette = [
-  "var(--usage-primary, var(--mote-accent))",
+  "var(--usage-primary, var(--motehalo-accent))",
   "var(--usage-success-fill, #3b9b6f)",
   "#d98a2b",
   "#7c6ee6",
   "#2f9cb0",
-  "var(--mote-text-tertiary)",
+  "var(--motehalo-text-tertiary)",
 ] as const;
 
 export function modelChartColor(index: number): string {
@@ -16,7 +16,7 @@ export function modelChartColor(index: number): string {
 }
 
 function softChartColor(color: string): string {
-  return `color-mix(in oklab, ${color} 82%, var(--mote-surface))`;
+  return `color-mix(in oklab, ${color} 82%, var(--motehalo-surface))`;
 }
 
 function formatHeatRangeTip(startMs: number, endMs: number, shortTime: boolean): string {
@@ -37,7 +37,7 @@ export const UsageSparkline: React.FC<{
   readonly values: readonly number[];
   readonly strokeColor?: string;
   readonly idSuffix: string;
-}> = ({ values, strokeColor = "var(--usage-primary, var(--mote-accent))", idSuffix }) => {
+}> = ({ values, strokeColor = "var(--usage-primary, var(--motehalo-accent))", idSuffix }) => {
   const width = 300;
   const height = 36;
   const padTop = 4;
@@ -70,7 +70,7 @@ export const UsageSparkline: React.FC<{
     return { linePath: line, areaPath: area, hasData: true };
   }, [values]);
 
-  const gradId = `mote-spark-${idSuffix}`;
+  const gradId = `motehalo-spark-${idSuffix}`;
 
   return (
     <svg
@@ -162,21 +162,21 @@ export const UsageHeatmapCard: React.FC<{
       onMouseLeave={hideTip}
       className="relative flex flex-col gap-3 rounded-[14px] px-[18px] pt-4 pb-4"
       style={{
-        backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-        border: "1px solid var(--usage-card-border, var(--mote-border))",
+        backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+        border: "1px solid var(--usage-card-border, var(--motehalo-border))",
       }}
     >
       <UsageHoverTooltip tip={tip} />
 
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--mote-text-primary)" }}>
+        <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--motehalo-text-primary)" }}>
           用量热力图
         </h2>
         <div
           className="inline-flex items-center gap-0.5 rounded-full p-[2px]"
           style={{
-            backgroundColor: "var(--usage-pill-track, var(--mote-surface-subtle))",
-            border: "1px solid var(--usage-card-border, var(--mote-border))",
+            backgroundColor: "var(--usage-pill-track, var(--motehalo-surface-subtle))",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
           {(
@@ -195,9 +195,9 @@ export const UsageHeatmapCard: React.FC<{
                 className="h-[26px] rounded-full px-3 text-[12px] cursor-pointer transition-colors"
                 style={{
                   fontWeight: active ? 500 : 400,
-                  backgroundColor: active ? "var(--usage-pill-active, var(--mote-surface))" : "transparent",
-                  color: active ? "var(--mote-text-primary)" : "var(--mote-text-secondary)",
-                  boxShadow: active ? "var(--mote-shadow-pill)" : "none",
+                  backgroundColor: active ? "var(--usage-pill-active, var(--motehalo-surface))" : "transparent",
+                  color: active ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)",
+                  boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
                 }}
               >
                 {item.label}
@@ -224,12 +224,12 @@ export const UsageHeatmapCard: React.FC<{
               role="img"
               aria-label={cell.label}
               onMouseEnter={(e) => showTip(e.currentTarget, cell.label)}
-              className="block min-h-[7px] w-full rounded-[3px] transition-transform duration-100 hover:scale-[1.18] hover:outline hover:outline-1 hover:outline-[var(--usage-primary,var(--mote-accent))]"
+              className="block min-h-[7px] w-full rounded-[3px] transition-transform duration-100 hover:scale-[1.18] hover:outline hover:outline-1 hover:outline-[var(--usage-primary,var(--motehalo-accent))]"
               style={{
                 backgroundColor:
                   cell.level > 0
-                    ? "var(--usage-primary, var(--mote-accent))"
-                    : "var(--usage-cell-empty, var(--mote-surface-subtle))",
+                    ? "var(--usage-primary, var(--motehalo-accent))"
+                    : "var(--usage-cell-empty, var(--motehalo-surface-subtle))",
                 opacity: HEAT_OPACITY_LEVELS[cell.level],
               }}
             />
@@ -239,7 +239,7 @@ export const UsageHeatmapCard: React.FC<{
         {ticks.length > 0 && (
           <div
             className="flex min-w-[460px] items-center justify-between text-[10.5px] tabular-nums"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             {ticks.map((lbl, i) => (
               <span key={i}>{lbl}</span>
@@ -280,23 +280,23 @@ export const ModelHealthTimelineCard: React.FC<{
       onMouseLeave={hideTip}
       className="relative flex flex-col gap-3 rounded-[14px] px-[18px] pt-4 pb-[18px]"
       style={{
-        backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-        border: "1px solid var(--usage-card-border, var(--mote-border))",
+        backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+        border: "1px solid var(--usage-card-border, var(--motehalo-border))",
       }}
     >
       <UsageHoverTooltip tip={tip} />
 
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--mote-text-primary)" }}>
+        <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--motehalo-text-primary)" }}>
           模型健康时间线
         </h2>
-        <span className="text-[12px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {overallRate}
         </span>
       </div>
 
       {activeModels.length === 0 ? (
-        <div className="py-4 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="py-4 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
           此时间范围内暂无模型请求记录
         </div>
       ) : (
@@ -311,7 +311,7 @@ export const ModelHealthTimelineCard: React.FC<{
               >
                 <span
                   className="truncate"
-                  style={{ color: "var(--mote-text-primary)" }}
+                  style={{ color: "var(--motehalo-text-primary)" }}
                   title={m.id || "未知模型"}
                 >
                   {m.id || "未知模型"}
@@ -322,12 +322,12 @@ export const ModelHealthTimelineCard: React.FC<{
                     const hasData = Boolean(b && (b.good > 0 || b.errors > 0 || b.recorded > 0));
                     const bg =
                       b && b.errors > 0
-                        ? "var(--usage-danger-fill, var(--mote-danger))"
+                        ? "var(--usage-danger-fill, var(--motehalo-danger))"
                         : b && b.good > 0
-                          ? "var(--usage-success-fill, var(--mote-success))"
+                          ? "var(--usage-success-fill, var(--motehalo-success))"
                           : b && b.recorded > 0
-                            ? "var(--usage-primary-soft, var(--mote-accent-soft))"
-                            : "var(--usage-cell-empty, var(--mote-surface-subtle))";
+                            ? "var(--usage-primary-soft, var(--motehalo-accent-soft))"
+                            : "var(--usage-cell-empty, var(--motehalo-surface-subtle))";
                     const summaryText = hasData && b
                       ? `${b.good}/${b.good + b.errors} 成功${b.errors > 0 ? ` · ${b.errors} 错误` : ""}${
                           b.recorded > 0 ? ` · ${b.recorded} 已记录` : ""
@@ -349,7 +349,7 @@ export const ModelHealthTimelineCard: React.FC<{
                     );
                   })}
                 </div>
-                <span className="text-right text-[12px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+                <span className="text-right text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                   {rate}
                 </span>
               </div>
@@ -403,18 +403,18 @@ const DistributionDonutCard: React.FC<DonutCardProps> = ({
       }}
       className="relative flex flex-col gap-3 rounded-[14px] px-4 pt-4 pb-4"
       style={{
-        backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-        border: "1px solid var(--usage-card-border, var(--mote-border))",
+        backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+        border: "1px solid var(--usage-card-border, var(--motehalo-border))",
       }}
     >
       <UsageHoverTooltip tip={tip} />
 
-      <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--mote-text-primary)" }}>
+      <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--motehalo-text-primary)" }}>
         {title}
       </h2>
 
       {items.length === 0 || total <= 0 ? (
-        <div className="py-6 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
           暂无分布数据
         </div>
       ) : (
@@ -426,7 +426,7 @@ const DistributionDonutCard: React.FC<DonutCardProps> = ({
                 cy="100"
                 r={r}
                 fill="none"
-                stroke="color-mix(in srgb, var(--mote-text-tertiary) 18%, transparent)"
+                stroke="color-mix(in srgb, var(--motehalo-text-tertiary) 18%, transparent)"
                 strokeWidth="12"
               />
               {items.map((item, idx) => {
@@ -478,11 +478,11 @@ const DistributionDonutCard: React.FC<DonutCardProps> = ({
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 text-center">
               <span
                 className="max-w-[72%] truncate text-[16px] font-semibold leading-tight tracking-[-0.025em] tabular-nums"
-                style={{ color: "var(--mote-text-primary)" }}
+                style={{ color: "var(--motehalo-text-primary)" }}
               >
                 {mode === "cost" ? formatUsageMoney(total, currency, fxRate) : formatUsageTokens(total)}
               </span>
-              <span className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {mode === "cost" ? `费用 (${currency})` : "Token"}
               </span>
             </div>
@@ -502,9 +502,9 @@ const DistributionDonutCard: React.FC<DonutCardProps> = ({
                   onMouseEnter={() => setHoveredId(item.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={() => item.clickable && onSelectModel(item.id)}
-                  className="grid grid-cols-[minmax(0,1fr)_max-content_42px] items-center gap-x-2.5 rounded-[7px] px-2 py-1 text-left text-[12px] transition-colors cursor-pointer disabled:cursor-default hover:bg-[var(--mote-surface-subtle)]"
+                  className="grid grid-cols-[minmax(0,1fr)_max-content_42px] items-center gap-x-2.5 rounded-[7px] px-2 py-1 text-left text-[12px] transition-colors cursor-pointer disabled:cursor-default hover:bg-[var(--motehalo-surface-subtle)]"
                   style={{
-                    backgroundColor: active ? "var(--usage-primary-soft, var(--mote-accent-soft))" : undefined,
+                    backgroundColor: active ? "var(--usage-primary-soft, var(--motehalo-accent-soft))" : undefined,
                   }}
                 >
                   <span className="flex min-w-0 items-center gap-2">
@@ -512,14 +512,14 @@ const DistributionDonutCard: React.FC<DonutCardProps> = ({
                       className="h-[7px] w-[7px] shrink-0 rounded-full"
                       style={{ backgroundColor: softChartColor(rawColor) }}
                     />
-                    <span className="truncate" style={{ color: "var(--mote-text-primary)" }}>
+                    <span className="truncate" style={{ color: "var(--motehalo-text-primary)" }}>
                       {item.label}
                     </span>
                   </span>
-                  <span className="text-right tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+                  <span className="text-right tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                     {mode === "cost" ? formatUsageMoney(v, currency, fxRate) : formatUsageTokens(v)}
                   </span>
-                  <span className="text-right text-[11px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="text-right text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {sharePct}%
                   </span>
                 </button>

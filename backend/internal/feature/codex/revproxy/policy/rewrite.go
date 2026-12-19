@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
 const MaxRewriteBodyBytes = 2 * 1024 * 1024

@@ -21,8 +21,9 @@ import (
 )
 
 const (
-	EncryptedEnvelopeFormatV2 = "mote-ai-encrypted-v2"
-	pbkdf2Iterations          = 200_000
+	EncryptedEnvelopeFormatV2       = "motehalo-ai-encrypted-v2"
+	legacyEncryptedEnvelopeFormatV2 = "mote-ai-encrypted-v2"
+	pbkdf2Iterations                = 200_000
 	maxZipTotalBytes          = 64 * 1024 * 1024
 	maxZipEntries             = 256
 	maxZipEntryBytes          = 32 * 1024 * 1024
@@ -91,7 +92,9 @@ func SealWithPassphrase(plain []byte, passphrase string) ([]byte, error) {
 
 func TryOpenEncryptedEnvelope(raw []byte, passphrase string) (plain []byte, isEncrypted bool, needsPass bool, err error) {
 	var env EncryptedEnvelopeV2
-	if json.Unmarshal(raw, &env) != nil || env.Format != EncryptedEnvelopeFormatV2 || env.Ciphertext == "" {
+	if json.Unmarshal(raw, &env) != nil ||
+		(env.Format != EncryptedEnvelopeFormatV2 && env.Format != legacyEncryptedEnvelopeFormatV2) ||
+		env.Ciphertext == "" {
 		return nil, false, false, nil
 	}
 	pass := strings.TrimSpace(passphrase)

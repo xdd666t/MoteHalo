@@ -4,7 +4,7 @@ import {
   getRegisteredFeatureManifest,
   MainRouteIds,
   type MainRouteId,
-} from "@mote/core-navigation";
+} from "@motehalo/core-navigation";
 
 /**
  * 「百宝箱」专属模块化扩展图标：3 枚圆角功能基座 + 右上角旋转跃出模块。
@@ -16,7 +16,7 @@ const ToolboxGlyph: React.FC<{ readonly size: number }> = ({ size }) => (
     viewBox="0 0 24 24"
     fill="currentColor"
     aria-hidden="true"
-    data-mote-icon="toolbox"
+    data-motehalo-icon="toolbox"
   >
     <rect x="2.75" y="2.75" width="7.75" height="7.75" rx="2.3" opacity="0.38" />
     <rect x="2.75" y="13.5" width="7.75" height="7.75" rx="2.3" opacity="0.88" />

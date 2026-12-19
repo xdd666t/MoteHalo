@@ -1,11 +1,11 @@
 import { CODEXTraceKeys } from "../generated/traceKeys";
-import { useAppEnvironment, useTraceBool } from "@mote/app-desktop-ipc";
-import { AIStoreBoundary } from "@mote/ai-workbench";
+import { useAppEnvironment, useTraceBool } from "@motehalo/app-desktop-ipc";
+import { AIStoreBoundary } from "@motehalo/ai-workbench";
 import { normalizeModalTab } from "./types";
 import React, { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Loader2, Network, Play, Square, Wrench } from "lucide-react";
-import { MoteBadge, MoteButton, showMoteToast } from "@mote/core-design-system";
-import { useAIStore, type PlatformMoreMenuRenderContext, type PlatformPopoverLeadingContext } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { useAIStore, type PlatformMoreMenuRenderContext, type PlatformPopoverLeadingContext } from "@motehalo/ai-sdk";
 import { dispatchOpenCodexSessionRepair } from "../components/CodexSessionRepairModal";
 import {
   CodexOAuthBindingPicker,
@@ -55,7 +55,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
         const r = await backend.call("host.serviceWindow", { action: "open", tab });
         if (r?.standalone) return;
       } catch {
-        showMoteToast("独立窗口不可用，已在当前页面打开");
+        showMoteHaloToast("独立窗口不可用，已在当前页面打开");
       }
     }
     if (tab) setModalTab(normalizeModalTab(tab));
@@ -63,7 +63,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
   };
   useEffect(() => {
     if (!standalone) return;
-    document.title = "Codex 本地反代控制台 · Mote";
+    document.title = "Codex 本地反代控制台 · MoteHalo";
     const tab = new URLSearchParams(window.location.search).get("tab");
     if (tab) setModalTab(normalizeModalTab(tab));
     return backend.subscribe("host.serviceTarget", (target) => {
@@ -109,7 +109,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     setServiceOnly(only);
     const snap = controller.snapshot ?? (await controller.refresh());
     if (!snap) {
-      showMoteToast("正在读取反代状态，请稍后再试");
+      showMoteHaloToast("正在读取反代状态，请稍后再试");
       return;
     }
     if (!snap.engine.installed) {
@@ -118,7 +118,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     }
     if (snap.poolQuota.healthyCount === 0) {
       void openWindow("pool");
-      showMoteToast("请先在「白名单号池」勾选至少 1 个健康 Codex OAuth 账号");
+      showMoteHaloToast("请先在「白名单号池」勾选至少 1 个健康 Codex OAuth 账号");
       return;
     }
     if (!only && (!snap.boundOAuth || snap.boundOAuth.status !== "healthy")) {
@@ -154,7 +154,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     setInstallPending(null);
     if (nextSnap && nextSnap.poolQuota.healthyCount === 0) {
       void openWindow("pool");
-      showMoteToast("引擎已安装完成，请先在「白名单号池」勾选至少 1 个健康账号后再启动");
+      showMoteHaloToast("引擎已安装完成，请先在「白名单号池」勾选至少 1 个健康账号后再启动");
       return;
     }
     if (!serviceOnly && nextSnap && (!nextSnap.boundOAuth || nextSnap.boundOAuth.status !== "healthy")) {
@@ -258,7 +258,7 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
   const rev = useCodexRevProxy();
   return (
     <>
-      <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+      <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
       <button
         type="button"
         role="menuitem"
@@ -271,8 +271,8 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
             rev.hideCard();
           }
         }}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--mote-surface-subtle)]"
-        style={{ color: "var(--mote-text-primary)" }}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ color: "var(--motehalo-text-primary)" }}
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-accent-ink">
@@ -282,7 +282,7 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
         </span>
         <span
           className="shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10px]"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
         >
           {rev.cardHidden ? "已隐藏" : "首位"}
         </span>
@@ -295,8 +295,8 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
           ctx.closeMenu();
           dispatchOpenCodexRevProxyConsole();
         }}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--mote-surface-subtle)]"
-        style={{ color: "var(--mote-text-primary)" }}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ color: "var(--motehalo-text-primary)" }}
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-accent-ink">
@@ -305,9 +305,9 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
           <span className="truncate">Codex 反代控制台</span>
         </span>
         {rev.snapshot?.running && (
-          <MoteBadge tone="success" dot>
+          <MoteHaloBadge tone="success" dot>
             运行
-          </MoteBadge>
+          </MoteHaloBadge>
         )}
       </button>
       <button
@@ -318,8 +318,8 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
           ctx.closeMenu();
           dispatchOpenCodexSessionRepair();
         }}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--mote-surface-subtle)]"
-        style={{ color: "var(--mote-text-primary)" }}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ color: "var(--motehalo-text-primary)" }}
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className="shrink-0 text-accent-ink">
@@ -363,33 +363,33 @@ export const CodexRevProxyPopoverEntry: React.FC<{
         data-testid="codex-popover-revproxy-entry"
         className="flex items-center justify-between gap-2 rounded-[11px] px-2.5 py-2 transition-colors"
         style={{
-          backgroundColor: activeMode ? "var(--mote-accent-soft)" : "var(--mote-surface)",
+          backgroundColor: activeMode ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
           border: activeMode
-            ? "1px solid color-mix(in srgb, var(--mote-accent) 44%, var(--mote-border))"
-            : "1px solid var(--mote-border)",
+            ? "1px solid color-mix(in srgb, var(--motehalo-accent) 44%, var(--motehalo-border))"
+            : "1px solid var(--motehalo-border)",
         }}
       >
         <div className="flex min-w-0 items-center gap-2">
           <span
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[var(--mote-accent-soft)] text-accent-ink"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[var(--motehalo-accent-soft)] text-accent-ink"
           >
             <Network size={12} />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[11.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="truncate text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 Codex 反代池
               </span>
-              <MoteBadge tone={running ? "success" : "neutral"} dot>
+              <MoteHaloBadge tone={running ? "success" : "neutral"} dot>
                 {pq ? `${pq.healthyCount}/${pq.totalCount}号` : "0号"}
-              </MoteBadge>
+              </MoteHaloBadge>
               {(snap?.active?.length ?? 0) > 0 && (
-                <MoteBadge tone="accent" dot>
+                <MoteHaloBadge tone="accent" dot>
                   {snap!.active.length} 活跃
-                </MoteBadge>
+                </MoteHaloBadge>
               )}
             </div>
-            <div className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}
             </div>
           </div>
@@ -401,7 +401,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
           控制台
         </button>
         {running && activeMode ? (
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={rev.busyAction === "stop" ? <Loader2 size={10} className="animate-spin" /> : <Square size={10} />}
@@ -409,9 +409,9 @@ export const CodexRevProxyPopoverEntry: React.FC<{
             onClick={() => void rev.stopProxy(true).then(() => ctx.onSwitched())}
           >
             停用
-          </MoteButton>
+          </MoteHaloButton>
         ) : (
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             icon={<Play size={10} />}
@@ -419,7 +419,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
             onClick={() => {
               if (!snap?.boundOAuth || snap.boundOAuth.status !== "healthy") {
                 dispatchOpenCodexRevProxyOAuthBind();
-                showMoteToast("请先在主窗口为反代池绑定 1 个健康 OAuth 账号");
+                showMoteHaloToast("请先在主窗口为反代池绑定 1 个健康 OAuth 账号");
                 return;
               }
               if (noticeRead) void startFromPopover();
@@ -427,7 +427,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
             }}
           >
             切入
-          </MoteButton>
+          </MoteHaloButton>
         )}
       </div>
 

@@ -17,15 +17,15 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/app/background"
-	"mote/backend/internal/app/desktopipc"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/platform"
-	"mote/backend/internal/desktophost"
-	"mote/backend/internal/desktophost/staticfs"
-	"mote/backend/internal/desktophost/taskbar"
-	desktopupdater "mote/backend/internal/desktophost/updater"
+	"motehalo/backend/internal/app/background"
+	"motehalo/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/platform"
+	"motehalo/backend/internal/desktophost"
+	"motehalo/backend/internal/desktophost/staticfs"
+	"motehalo/backend/internal/desktophost/taskbar"
+	desktopupdater "motehalo/backend/internal/desktophost/updater"
 )
 
 type desktopFlags struct {
@@ -325,14 +325,14 @@ func main() {
 	debug.SetMemoryLimit(256 * 1024 * 1024)
 
 	app := mygo.App
-	app.SetName("Mote")
+	app.SetName("MoteHalo")
 	app.SetVersion(foundation.AppVersion())
 
 	wasOpenedAtLogin := app.WasOpenedAtLogin()
 	explicitSilent := flags.silent || flags.startup || flags.noWindow || desktophost.HasSilentLaunchArg(os.Args[1:])
 	paths, err := foundation.ResolveAppPaths(flags.dataRoot)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "初始化 Mote 本地目录失败: %v\n", err)
+		fmt.Fprintf(os.Stderr, "初始化 MoteHalo 本地目录失败: %v\n", err)
 		os.Exit(1)
 	}
 	if !acquireSingleInstanceOrWake(app, paths.DataDir, flags, explicitSilent, wasOpenedAtLogin) {
@@ -374,11 +374,11 @@ func main() {
 
 	graph, err := buildRuntimeGraph(app, flags, staticFS, pinnedStaticFS, hosts, &trayCtrl, &exitCoord, gracefulExitTimeout, requestQuit)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "启动 Mote 运行时失败: %v\n", err)
+		fmt.Fprintf(os.Stderr, "启动 MoteHalo 运行时失败: %v\n", err)
 		os.Exit(1)
 	}
 	if flags.noWindow && !flags.smokeVerify {
-		fmt.Printf("Mote Headless Backend running at %s (PID=%d)\n", graph.RPCServer.BaseURL(), os.Getpid())
+		fmt.Printf("MoteHalo Headless Backend running at %s (PID=%d)\n", graph.RPCServer.BaseURL(), os.Getpid())
 		<-headlessQuitCh
 		ctx, cancel := context.WithTimeout(context.Background(), gracefulExitTimeout)
 		defer cancel()
@@ -392,7 +392,7 @@ func main() {
 	runSmokeVerify := func() {
 		_ = graph.UnloadWebToBackground()
 		raw, _ := json.Marshal(graph.BuildSmokeSnapshot())
-		fmt.Printf("MOTE_SMOKE_OK %s\n", string(raw))
+		fmt.Printf("MOTEHALO_SMOKE_OK %s\n", string(raw))
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_ = graph.Shutdown(ctx)
@@ -403,7 +403,7 @@ func main() {
 	}
 	registerDesktopAppCallbacks(app, graph, hosts, coordinator, &trayCtrl, flags, explicitSilent, wasOpenedAtLogin, gracefulExitTimeout, runSmokeVerify)
 	if err = app.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Mote 运行时异常退出: %v\n", err)
+		fmt.Fprintf(os.Stderr, "MoteHalo 运行时异常退出: %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -440,7 +440,7 @@ func staticFSCandidates(customDir, exePath string) []string {
 			filepath.Join(exeDir, "..", "web", "dist"),
 		)
 	}
-	candidates = append(candidates, "/opt/mote/web-dist", "web/dist", "../web/dist")
+	candidates = append(candidates, "/opt/motehalo/web-dist", "web/dist", "../web/dist")
 	return candidates
 }
 

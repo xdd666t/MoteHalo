@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/feature/codex/revproxy/policy"
+	"motehalo/backend/internal/feature/codex/revproxy/policy"
 )
 
 func newLoopbackTransport() *http.Transport {

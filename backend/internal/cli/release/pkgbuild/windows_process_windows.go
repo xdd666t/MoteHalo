@@ -54,8 +54,8 @@ func queryProcessImagePath(handle windows.Handle) (string, bool) {
 	}
 }
 
-// stopMoteProcessesNative 直接通过 Win32 Toolhelp32 API 精准定位并终止目标进程，避免拉起 PowerShell CIM。
-func stopMoteProcessesNative(targetRoot string) int {
+// stopMoteHaloProcessesNative 直接通过 Win32 Toolhelp32 API 精准定位并终止目标进程，避免拉起 PowerShell CIM。
+func stopMoteHaloProcessesNative(targetRoot string) int {
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return -1
@@ -90,7 +90,7 @@ func tryTerminateMatchingProcess(entry *windows.ProcessEntry32, selfPID uint32, 
 	}
 	if rootPrefix == "" {
 		exeName := windows.UTF16ToString(entry.ExeFile[:])
-		if !strings.EqualFold(exeName, "Mote.exe") {
+		if !strings.EqualFold(exeName, "MoteHalo.exe") {
 			return false
 		}
 		h, openErr := windows.OpenProcess(windows.PROCESS_TERMINATE, false, pid)

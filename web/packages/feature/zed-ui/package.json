@@ -1,5 +1,5 @@
 {
-  "name": "@mote/feature-zed-ui",
+  "name": "@motehalo/feature-zed-ui",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,10 +12,10 @@
     }
   },
   "dependencies": {
-    "@mote/ai-sdk": "workspace:*",
-    "@mote/ai-workbench": "workspace:*",
-    "@mote/app-desktop-ipc": "workspace:*",
-    "@mote/core-design-system": "workspace:*",
+    "@motehalo/ai-sdk": "workspace:*",
+    "@motehalo/ai-workbench": "workspace:*",
+    "@motehalo/app-desktop-ipc": "workspace:*",
+    "@motehalo/core-design-system": "workspace:*",
     "lucide-react": "^0.511.0"
   },
   "peerDependencies": {

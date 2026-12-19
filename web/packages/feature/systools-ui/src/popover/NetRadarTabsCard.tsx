@@ -1,6 +1,6 @@
 import React from "react";
 import { Globe, Search, X } from "lucide-react";
-import { MoteSwitch } from "@mote/core-design-system";
+import { MoteHaloSwitch } from "@motehalo/core-design-system";
 import type {
   HostsProfileSummary,
   ProcessConnSummary,
@@ -53,17 +53,17 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
     <div
       className="flex flex-col gap-2 rounded-[12px] p-2.5"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       <div className="flex items-center justify-between gap-2">
         <div
           className="inline-flex items-center gap-0.5 rounded-[8px] p-[2px]"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           {tabs.map((tab) => {
@@ -76,8 +76,8 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                 onClick={() => onChangeTab(tab.id)}
                 className="h-[22px] rounded-[6px] px-2 text-[10.5px] cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: active ? "var(--mote-surface)" : "transparent",
-                  color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                  backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
+                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                   fontWeight: active ? 600 : 500,
                 }}
               >
@@ -94,8 +94,8 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
             <div
               className="rounded-[8px] py-3 text-center text-[11px]"
               style={{
-                backgroundColor: "var(--mote-surface-subtle)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               当前无活跃外部 TCP 连接
@@ -105,13 +105,13 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
               <div
                 key={`${c.processName}-${c.samplePid}`}
                 className="flex h-[30px] items-center justify-between gap-2 rounded-[8px] px-2"
-                style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
               >
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate text-[11.5px] font-medium">{c.processName}</span>
                   <span
                     className="truncate font-mono text-[9.5px]"
-                    style={{ color: "var(--mote-text-tertiary)" }}
+                    style={{ color: "var(--motehalo-text-tertiary)" }}
                   >
                     {c.remoteHint}
                   </span>
@@ -119,8 +119,8 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                 <span
                   className="shrink-0 rounded-full px-1.5 py-[1px] font-mono text-[10px] font-semibold tabular-nums"
                   style={{
-                    backgroundColor: "var(--mote-accent-soft)",
-                    color: "var(--mote-accent)",
+                    backgroundColor: "var(--motehalo-accent-soft)",
+                    color: "var(--motehalo-accent)",
                   }}
                 >
                   {c.count} 连接
@@ -136,11 +136,11 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
           <div
             className="flex h-7 items-center gap-1.5 rounded-[8px] px-2"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
-            <Search size={11.5} style={{ color: "var(--mote-text-tertiary)" }} />
+            <Search size={11.5} style={{ color: "var(--motehalo-text-tertiary)" }} />
             <input
               type="text"
               data-testid="net-port-filter"
@@ -148,7 +148,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
               onChange={(e) => onPortQueryChange(e.target.value)}
               placeholder="过滤端口 / 进程名 / PID..."
               className="min-w-0 flex-1 bg-transparent text-[11px] outline-none"
-              style={{ color: "var(--mote-text-primary)" }}
+              style={{ color: "var(--motehalo-text-primary)" }}
             />
             {portQuery && (
               <button
@@ -165,8 +165,8 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
             <div
               className="rounded-[8px] py-3 text-center text-[11px]"
               style={{
-                backgroundColor: "var(--mote-surface-subtle)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               {portQuery ? "无匹配监听端口" : "暂无 TCP 监听端口"}
@@ -181,15 +181,15 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                     key={`${p.protocol}:${p.port}:${p.pid}`}
                     data-testid={`net-port-row-${p.port}`}
                     className="flex h-[32px] items-center justify-between gap-1.5 rounded-[8px] px-2"
-                    style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+                    style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
                   >
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span
                         className="shrink-0 rounded px-1 py-[0.5px] font-mono text-[10.5px] font-semibold tabular-nums"
                         style={{
-                          backgroundColor: "var(--mote-surface)",
-                          border: "1px solid var(--mote-border)",
-                          color: "var(--mote-accent)",
+                          backgroundColor: "var(--motehalo-surface)",
+                          border: "1px solid var(--motehalo-border)",
+                          color: "var(--motehalo-accent)",
                         }}
                       >
                         :{p.port}
@@ -197,7 +197,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                       <span className="truncate text-[11px] font-medium">{p.processName}</span>
                       <span
                         className="shrink-0 font-mono text-[9.5px] tabular-nums"
-                        style={{ color: "var(--mote-text-tertiary)" }}
+                        style={{ color: "var(--motehalo-text-tertiary)" }}
                       >
                         {p.pid}
                       </span>
@@ -219,7 +219,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                           type="button"
                           onClick={() => onRequestKillPid(null)}
                           className="h-[20px] rounded px-1 text-[10px] cursor-pointer"
-                          style={{ color: "var(--mote-text-secondary)" }}
+                          style={{ color: "var(--motehalo-text-secondary)" }}
                         >
                           取消
                         </button>
@@ -230,8 +230,8 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                         data-testid={`net-port-kill-${p.pid}`}
                         title={`安全结束 ${p.processName} (PID ${p.pid})`}
                         onClick={() => onRequestKillPid(p.pid)}
-                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--mote-danger-soft)] hover:text-[var(--mote-danger)]"
-                        style={{ color: "var(--mote-text-tertiary)" }}
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
+                        style={{ color: "var(--motehalo-text-tertiary)" }}
                       >
                         <X size={11.5} />
                       </button>
@@ -250,19 +250,19 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
             <div
               key={hp.id}
               className="flex h-[32px] items-center justify-between gap-2 rounded-[8px] px-2"
-              style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <div className="flex min-w-0 items-center gap-1.5">
-                <Globe size={11.5} style={{ color: "var(--mote-text-tertiary)" }} />
+                <Globe size={11.5} style={{ color: "var(--motehalo-text-tertiary)" }} />
                 <span className="truncate text-[11.5px] font-medium">{hp.name}</span>
                 <span
                   className="shrink-0 font-mono text-[9.5px]"
-                  style={{ color: "var(--mote-text-tertiary)" }}
+                  style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   {hp.entryCount} 条
                 </span>
               </div>
-              <MoteSwitch
+              <MoteHaloSwitch
                 checked={hp.enabled}
                 disabled={hostsBusyId === hp.id}
                 onChange={(v) => onToggleHosts(hp.id, v)}

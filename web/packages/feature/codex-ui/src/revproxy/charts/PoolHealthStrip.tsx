@@ -1,6 +1,6 @@
 import React from "react";
-import { MoteProgressBar } from "@mote/core-design-system";
-import { quotaTone } from "@mote/ai-sdk";
+import { MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { quotaTone } from "@motehalo/ai-sdk";
 import type { CodexRevProxySnapshot } from "../types";
 
 export interface PoolHealthStripProps {
@@ -28,7 +28,7 @@ export const PoolHealthStrip: React.FC<PoolHealthStripProps> = ({ snapshot, onGo
         <div className="flex items-center gap-2">
           <h3>号池容量与健康</h3>
           {snapshot.config.poolPolicy.mode === "auto" && (
-            <span className="rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}>
+            <span className="rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
               自动号池
             </span>
           )}
@@ -38,11 +38,11 @@ export const PoolHealthStrip: React.FC<PoolHealthStripProps> = ({ snapshot, onGo
         </button>
       </div>
 
-      <div className="flex h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--mote-border)" }}>
-        {pq.healthyCount > 0 && <div style={{ width: `${(pq.healthyCount * 100) / total}%`, backgroundColor: "var(--mote-success)" }} />}
-        {pq.cooldownCount > 0 && <div style={{ width: `${(pq.cooldownCount * 100) / total}%`, backgroundColor: "var(--mote-warning)" }} />}
-        {pq.protectedCount > 0 && <div style={{ width: `${(pq.protectedCount * 100) / total}%`, backgroundColor: "var(--mote-accent)" }} />}
-        {pq.abnormalCount > 0 && <div style={{ width: `${(pq.abnormalCount * 100) / total}%`, backgroundColor: "var(--mote-danger)" }} />}
+      <div className="flex h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-border)" }}>
+        {pq.healthyCount > 0 && <div style={{ width: `${(pq.healthyCount * 100) / total}%`, backgroundColor: "var(--motehalo-success)" }} />}
+        {pq.cooldownCount > 0 && <div style={{ width: `${(pq.cooldownCount * 100) / total}%`, backgroundColor: "var(--motehalo-warning)" }} />}
+        {pq.protectedCount > 0 && <div style={{ width: `${(pq.protectedCount * 100) / total}%`, backgroundColor: "var(--motehalo-accent)" }} />}
+        {pq.abnormalCount > 0 && <div style={{ width: `${(pq.abnormalCount * 100) / total}%`, backgroundColor: "var(--motehalo-danger)" }} />}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -59,19 +59,19 @@ export const PoolHealthStrip: React.FC<PoolHealthStripProps> = ({ snapshot, onGo
               type="button"
               onClick={() => onGoPool("selected")}
               className="flex flex-col gap-1.5 rounded-[10px] p-2.5 text-left transition-colors hover:brightness-95"
-              style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
               title="健康、冷却及低额保护账号已知余量相加"
             >
               <div className="flex items-baseline justify-between gap-1">
-                <span className="text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+                <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                   {label}
                 </span>
-                <span className="font-mono text-xs font-bold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+                <span className="font-mono text-xs font-bold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                   {n ? `${sum}%` : "—"}
                 </span>
               </div>
-              <MoteProgressBar height={4} tone={n ? quotaTone(avg) : "accent"} percent={avg} />
-              <span className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <MoteHaloProgressBar height={4} tone={n ? quotaTone(avg) : "accent"} percent={avg} />
+              <span className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 可用 {n ? `${avail}%` : "—"}
               </span>
             </button>
@@ -86,20 +86,20 @@ export const PoolHealthStrip: React.FC<PoolHealthStripProps> = ({ snapshot, onGo
             const color =
               acc.health === "healthy"
                 ? acc.lowQuota
-                  ? "var(--mote-warning)"
-                  : "var(--mote-success)"
+                  ? "var(--motehalo-warning)"
+                  : "var(--motehalo-success)"
                 : acc.health === "cooldown"
-                  ? "var(--mote-warning)"
+                  ? "var(--motehalo-warning)"
                   : acc.health === "protected"
-                    ? "var(--mote-accent)"
-                    : "var(--mote-danger)";
+                    ? "var(--motehalo-accent)"
+                    : "var(--motehalo-danger)";
             return (
               <button
                 key={acc.accountId}
                 type="button"
                 onClick={() => onGoPool("selected")}
                 className="flex h-6 flex-1 items-end rounded-[3px] p-[1px]"
-                style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
                 title={`${acc.email} · 5h ${acc.hasHourly ? acc.hourlyPct + "%" : "--"} · 权重 ${acc.effectiveWeight ?? 1}`}
               >
                 <span className="w-full rounded-[2px]" style={{ height: `${pct}%`, backgroundColor: color }} />
@@ -109,7 +109,7 @@ export const PoolHealthStrip: React.FC<PoolHealthStripProps> = ({ snapshot, onGo
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
         <button type="button" onClick={() => onGoPool("healthy")} className="hover:text-accent-ink">
           健康 <b className="font-mono">{pq.healthyCount}</b>
         </button>

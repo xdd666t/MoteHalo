@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/automation"
-	"mote/backend/internal/ai/automation/tasks"
-	"mote/backend/internal/ai/runtime/accountdetail"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/automation"
+	"motehalo/backend/internal/ai/automation/tasks"
+	"motehalo/backend/internal/ai/runtime/accountdetail"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 // RPCDeps 聚合 AI 微内核注册 RPC 时可选的桌面窗口宿主端口。

@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
-	"mote/backend/internal/feature/codex/revproxy/policy"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/policy"
 )
 
 type cliProxyCodexAuthFile = gateway.CodexAuthFile
@@ -214,7 +214,7 @@ func (m *Manager) hasStaleLocalManagedAuth(ctx context.Context) bool {
 	return false
 }
 
-// syncBackRotatedTokens 将 CLIProxyAPI 运行期间自动刷新的 OpenAI Token 回写到 Mote 加密账号库。
+// syncBackRotatedTokens 将 CLIProxyAPI 运行期间自动刷新的 OpenAI Token 回写到 MoteHalo 加密账号库。
 func (m *Manager) syncBackRotatedTokens(ctx context.Context) int {
 	root := m.store.RootDir()
 	if m.deps.Svc.Store == nil || m.deps.OpenCredentials == nil || m.deps.SealCredentials == nil || root == "" {

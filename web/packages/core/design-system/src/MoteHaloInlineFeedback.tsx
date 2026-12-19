@@ -2,11 +2,11 @@ import React from "react";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { cn } from "./cn";
 
-export type MoteInlineFeedbackTone = "danger" | "warning" | "info" | "success";
+export type MoteHaloInlineFeedbackTone = "danger" | "warning" | "info" | "success";
 
-export interface MoteInlineFeedbackProps {
+export interface MoteHaloInlineFeedbackProps {
   readonly message?: string | null;
-  readonly tone?: MoteInlineFeedbackTone;
+  readonly tone?: MoteHaloInlineFeedbackTone;
   readonly testId?: string;
   readonly slotTestId?: string;
   readonly align?: "start" | "end";
@@ -14,26 +14,26 @@ export interface MoteInlineFeedbackProps {
   readonly className?: string;
 }
 
-const TONE_STYLE: Record<MoteInlineFeedbackTone, React.CSSProperties> = {
+const TONE_STYLE: Record<MoteHaloInlineFeedbackTone, React.CSSProperties> = {
   danger: {
-    backgroundColor: "var(--mote-danger-soft)",
-    border: "1px solid color-mix(in srgb, var(--mote-danger) 24%, transparent)",
-    color: "var(--mote-danger)",
+    backgroundColor: "var(--motehalo-danger-soft)",
+    border: "1px solid color-mix(in srgb, var(--motehalo-danger) 24%, transparent)",
+    color: "var(--motehalo-danger)",
   },
   warning: {
-    backgroundColor: "var(--mote-warning-soft, rgba(217, 119, 6, 0.1))",
-    border: "1px solid color-mix(in srgb, var(--mote-warning) 28%, transparent)",
-    color: "var(--mote-warning)",
+    backgroundColor: "var(--motehalo-warning-soft, rgba(217, 119, 6, 0.1))",
+    border: "1px solid color-mix(in srgb, var(--motehalo-warning) 28%, transparent)",
+    color: "var(--motehalo-warning)",
   },
   info: {
-    backgroundColor: "var(--mote-accent-soft)",
-    border: "1px solid color-mix(in srgb, var(--mote-accent) 24%, transparent)",
-    color: "var(--mote-accent)",
+    backgroundColor: "var(--motehalo-accent-soft)",
+    border: "1px solid color-mix(in srgb, var(--motehalo-accent) 24%, transparent)",
+    color: "var(--motehalo-accent)",
   },
   success: {
-    backgroundColor: "var(--mote-success-soft)",
-    border: "1px solid color-mix(in srgb, var(--mote-success) 24%, transparent)",
-    color: "var(--mote-success)",
+    backgroundColor: "var(--motehalo-success-soft)",
+    border: "1px solid color-mix(in srgb, var(--motehalo-success) 24%, transparent)",
+    color: "var(--motehalo-success)",
   },
 };
 
@@ -42,7 +42,7 @@ const TONE_STYLE: Record<MoteInlineFeedbackTone, React.CSSProperties> = {
  * 专用于操作按钮右侧或弹窗底栏左侧，固定占位高度（min-h-8）且单行截断，
  * 无论消息显隐都不会导致弹窗高度跳动或相邻控件错位。
  */
-export const MoteInlineFeedback: React.FC<MoteInlineFeedbackProps> = ({
+export const MoteHaloInlineFeedback: React.FC<MoteHaloInlineFeedbackProps> = ({
   message,
   tone = "danger",
   testId,
@@ -75,7 +75,7 @@ export const MoteInlineFeedback: React.FC<MoteInlineFeedbackProps> = ({
           data-testid={testId}
           role={tone === "danger" ? "alert" : "status"}
           title={title ?? trimmed}
-          className="mote-animate-fade inline-flex max-w-full items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] font-medium leading-4"
+          className="motehalo-animate-fade inline-flex max-w-full items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] font-medium leading-4"
           style={TONE_STYLE[tone]}
         >
           {icon}

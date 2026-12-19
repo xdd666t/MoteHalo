@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin } from "@mote/ai-sdk";
-import { formatCentsUSD, maskIdentity } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { formatCentsUSD, maskIdentity } from "@motehalo/ai-sdk";
 import { CursorAccountCard } from "./CursorAccountCard";
 import { CursorDetailBody } from "./CursorDetailBody";
 import { CursorIcon } from "./CursorIcon";

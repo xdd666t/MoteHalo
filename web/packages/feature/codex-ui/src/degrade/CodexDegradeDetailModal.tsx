@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, ShieldAlert, X } from "lucide-react";
-import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
 import type { CodexDegradeArtifact, CodexDegradeItem } from "../types";
 import { CODEX_DEGRADE_TAG } from "./engine/degradeTagHelper";
 import type { ModelTraceReport } from "./engine/modeltraceCore";
@@ -76,11 +76,11 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
     if (!artifact?.html || !item) return;
     const safeName = accountLabel.replace(/[^a-zA-Z0-9._-]+/g, "_") || item.id;
     downloadDegradeHtmlFile(`codex-pelican-${safeName}.html`, artifact.html);
-    showMoteToast("已导出原始 HTML（注意：应用外打开不再受沙盒隔离保护）");
+    showMoteHaloToast("已导出原始 HTML（注意：应用外打开不再受沙盒隔离保护）");
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={Boolean(open && item)}
       onClose={onClose}
       title={`${accountLabel} · 检测详情`}
@@ -106,7 +106,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
         <div className="flex w-full items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {onToggleDegradeTag && accountExists && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant={hasDegradeTag ? "secondary" : "danger"}
                 disabled={tagBusy}
@@ -115,9 +115,9 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 onClick={onToggleDegradeTag}
               >
                 {hasDegradeTag ? `清除「${CODEX_DEGRADE_TAG}」标签` : `打标「${CODEX_DEGRADE_TAG}」`}
-              </MoteButton>
+              </MoteHaloButton>
             )}
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               className="min-w-[92px]"
@@ -126,35 +126,35 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
               onClick={handleCopy}
             >
               {copied ? "已复制" : effectiveTab === "html" ? "复制源码" : "复制回复"}
-            </MoteButton>
+            </MoteHaloButton>
             {hasHtml && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 icon={<Download size={12} />}
                 onClick={handleExportHtml}
               >
                 导出 HTML
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </div>
-          <MoteButton size="sm" variant="primary" onClick={onClose}>
+          <MoteHaloButton size="sm" variant="primary" onClick={onClose}>
             关闭
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       }
     >
       <div className="flex h-full min-h-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1 rounded-[9px] p-0.5" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
+          <div className="inline-flex items-center gap-1 rounded-[9px] p-0.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
             {hasHtml && (
               <button
                 type="button"
                 onClick={() => setTab("preview")}
                 className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
                 style={{
-                  backgroundColor: effectiveTab === "preview" ? "var(--mote-surface)" : "transparent",
-                  color: effectiveTab === "preview" ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                  backgroundColor: effectiveTab === "preview" ? "var(--motehalo-surface)" : "transparent",
+                  color: effectiveTab === "preview" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                 }}
               >
                 沙盒预览
@@ -166,8 +166,8 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 onClick={() => setTab("trace")}
                 className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
                 style={{
-                  backgroundColor: effectiveTab === "trace" ? "var(--mote-surface)" : "transparent",
-                  color: effectiveTab === "trace" ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                  backgroundColor: effectiveTab === "trace" ? "var(--motehalo-surface)" : "transparent",
+                  color: effectiveTab === "trace" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                 }}
               >
                 ModelTrace 指纹
@@ -178,8 +178,8 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
               onClick={() => setTab("raw")}
               className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
               style={{
-                backgroundColor: effectiveTab === "raw" ? "var(--mote-surface)" : "transparent",
-                color: effectiveTab === "raw" ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                backgroundColor: effectiveTab === "raw" ? "var(--motehalo-surface)" : "transparent",
+                color: effectiveTab === "raw" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
               }}
             >
               原始回复
@@ -190,8 +190,8 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 onClick={() => setTab("html")}
                 className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
                 style={{
-                  backgroundColor: effectiveTab === "html" ? "var(--mote-surface)" : "transparent",
-                  color: effectiveTab === "html" ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                  backgroundColor: effectiveTab === "html" ? "var(--motehalo-surface)" : "transparent",
+                  color: effectiveTab === "html" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                 }}
               >
                 HTML 源码
@@ -200,18 +200,18 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
           </div>
 
           <div className="flex items-center gap-1.5">
-            {hasDegradeTag && <MoteBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteBadge>}
+            {hasDegradeTag && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
             {score && (
-              <MoteBadge tone={score.status === "passed" ? "success" : score.status === "partial" ? "warning" : "danger"}>
+              <MoteHaloBadge tone={score.status === "passed" ? "success" : score.status === "partial" ? "warning" : "danger"}>
                 客观校验 {score.passed}/{score.total}
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </div>
         </div>
 
         {effectiveTab === "preview" && artifact?.html ? (
           <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-            <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <AlertTriangle size={12} />
               <span>已启用不透明源 iframe 沙盒（禁联网 / 禁访问宿主 DOM / 禁弹窗）</span>
             </div>
@@ -220,20 +220,20 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
               sandbox="allow-scripts"
               srcDoc={buildDegradeSandboxDocument(artifact.html)}
               className="min-h-0 w-full flex-1 rounded-[10px] bg-white"
-              style={{ border: "1px solid var(--mote-border)" }}
+              style={{ border: "1px solid var(--motehalo-border)" }}
             />
           </div>
         ) : effectiveTab === "trace" && traceReport ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 text-xs">
             <div
               className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5"
-              style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
             >
               <div>
-                <div className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                <div className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                   Top-1 指纹倾向：{traceReport.predictionName} ({(traceReport.probability * 100).toFixed(1)}%)
                 </div>
-                <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   家族倾向：{traceReport.familyPredictionName} ({(traceReport.familyProbability * 100).toFixed(1)}%) · 有效采样 {traceReport.usedOutputs}/3 轮（闭集参考排序，非官方身份证明）
                 </div>
               </div>
@@ -243,16 +243,16 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 const pct = Math.max(0, Math.min(100, cand.probability * 100));
                 return (
                   <div key={cand.model} className="flex items-center gap-2.5 text-[11px]">
-                    <span className="w-40 truncate font-mono" style={{ color: "var(--mote-text-primary)" }}>
+                    <span className="w-40 truncate font-mono" style={{ color: "var(--motehalo-text-primary)" }}>
                       {cand.displayName}
                     </span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
                       <div
                         className="h-full rounded-full"
-                        style={{ width: `${pct}%`, backgroundColor: "var(--mote-accent)" }}
+                        style={{ width: `${pct}%`, backgroundColor: "var(--motehalo-accent)" }}
                       />
                     </div>
-                    <span className="w-12 text-right font-mono tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+                    <span className="w-12 text-right font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                       {pct.toFixed(1)}%
                     </span>
                   </div>
@@ -264,15 +264,15 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
           <pre
             className="min-h-0 flex-1 overflow-auto rounded-[10px] p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words select-text"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-primary)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              color: "var(--motehalo-text-primary)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             {effectiveTab === "html" && artifact?.html ? artifact.html : rawText || "无正文输出"}
           </pre>
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

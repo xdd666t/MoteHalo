@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
-import { MoteBadge, MoteProgressBar, showMoteToast } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -10,12 +10,12 @@ import {
   type PlatformImportTabExtraContext,
   type PlatformOverviewBodyContext,
   type PlatformToolbarRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   PlatformCheckinAllButton,
   RegionFilterPill,
   type RegionFilterValue,
-} from "@mote/ai-workbench";
+} from "@motehalo/ai-workbench";
 import { formatQoderChannelLabel, isQoderCNChannel, QoderChannelOptions } from "./qoderHelpers";
 import type { QoderPayload, QoderQuota, QoderSettings } from "./types";
 
@@ -28,10 +28,10 @@ const MiniCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       className={
@@ -40,23 +40,23 @@ const MiniCell: React.FC<{
           : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"
       }
       style={{
-        backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)",
+        backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)",
       }}
     >
       <div
         className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}
       >
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -80,13 +80,13 @@ export const ActiveQoderSummary: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(p.displayName || account.identity || p.userId, privacyMode)}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <MoteBadge tone="neutral">{chLabel}</MoteBadge>
-          <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+          <MoteHaloBadge tone="neutral">{chLabel}</MoteHaloBadge>
+          <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
         </div>
       </div>
       {q?.hasUsage ? (
@@ -102,7 +102,7 @@ export const ActiveQoderSummary: React.FC<{
           }
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           尚未拉取配额，点击右上角刷新
         </div>
       )}
@@ -134,11 +134,11 @@ export const FloatingQoderBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage ? (
         <MiniCell
@@ -152,7 +152,7 @@ export const FloatingQoderBody: React.FC<{
           compact
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           待刷新配额
         </div>
       )}
@@ -204,11 +204,11 @@ export const QoderCheckinToolbarExtra: React.FC<{
         onCheckinAll: () =>
           void performCheckinAll("qoder", "manual")
             .then((log) =>
-              showMoteToast(
+              showMoteHaloToast(
                 `Qoder CN 批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
               ),
             )
-            .catch((e) => showMoteToast(e instanceof Error ? e.message : "批量签到失败")),
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败")),
       }}
     />
   );
@@ -220,7 +220,7 @@ export const QoderChannelPickerExtra: React.FC<{
   const cur = ctx.partitionKey === "qoder" ? "qoder" : "qoder_cn";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         Qoder 渠道（严格隔离）：
       </span>
       {QoderChannelOptions.map((opt) => {
@@ -232,9 +232,9 @@ export const QoderChannelPickerExtra: React.FC<{
             onClick={() => ctx.onChangePartitionKey(opt.id)}
             className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
             style={{
-              backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-              color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-              border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             {opt.label}

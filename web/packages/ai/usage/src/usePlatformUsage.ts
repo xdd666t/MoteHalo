@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useQueries, useQueryClient, type AppEnvironment } from "@mote/app-desktop-ipc";
+import { useQueries, useQueryClient, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import type {
   AccountUsageSummary,
   SmartRefreshStatus,
   UsageCapabilities,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export interface PlatformUsageController {
   readonly summariesByPlatform: Readonly<Record<string, Readonly<Record<string, AccountUsageSummary>>>>;
@@ -21,7 +21,7 @@ export interface PlatformUsageController {
 }
 
 export function platformUsageSummaryQueryKey(platform: string) {
-  return ["mote", "ai", "usageSummaries", platform.trim().toLowerCase()] as const;
+  return ["motehalo", "ai", "usageSummaries", platform.trim().toLowerCase()] as const;
 }
 
 function extractEventPlatform(payload: unknown): string {

@@ -24,10 +24,10 @@ export const TOOL_RECIPES: readonly ToolRecipe[] = [
     id: "codex",
     name: "Codex CLI / App",
     badge: "原生双轨",
-    hint: "点击控制台右上角「接入 Codex」即可由 Mote 自动双轨接管；下方为手动 config.toml 参考片段。",
+    hint: "点击控制台右上角「接入 Codex」即可由 MoteHalo 自动双轨接管；下方为手动 config.toml 参考片段。",
     language: "toml",
     buildSnippet: (baseUrl, apiKey) =>
-      `model_provider = "mote_codex_proxy"\n\n[model_providers.mote_codex_proxy]\nname = "Mote Codex Reverse Proxy"\nbase_url = "${baseUrl}"\nwire_api = "responses"\nexperimental_bearer_token = "${apiKey}"`,
+      `model_provider = "motehalo_codex_proxy"\n\n[model_providers.motehalo_codex_proxy]\nname = "MoteHalo Codex Reverse Proxy"\nbase_url = "${baseUrl}"\nwire_api = "responses"\nexperimental_bearer_token = "${apiKey}"`,
   },
   {
     id: "opencode",
@@ -39,9 +39,9 @@ export const TOOL_RECIPES: readonly ToolRecipe[] = [
       JSON.stringify(
         {
           provider: {
-            "mote-codex": {
+            "motehalo-codex": {
               npm: "@ai-sdk/openai-compatible",
-              name: "Mote Codex Proxy",
+              name: "MoteHalo Codex Proxy",
               options: { baseURL: baseUrl, apiKey },
               models: { "gpt-5.3-codex": { name: "GPT-5.3 Codex" } },
             },

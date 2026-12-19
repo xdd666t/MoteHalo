@@ -10,7 +10,7 @@ import (
 	"time"
 	"unsafe"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 var (

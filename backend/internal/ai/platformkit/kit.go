@@ -6,9 +6,9 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 // PercentTaskbarSpec 描述单主指标百分比型平台的任务栏配额胶囊格式化参数（零平台硬编码）。

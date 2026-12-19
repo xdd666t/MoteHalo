@@ -26,7 +26,7 @@ func (m *TaskbarOverlayManager) ensureOverlayWindowOnUIThread() error {
 	}
 
 	ovCls, _ := syscall.UTF16PtrFromString(ovClassName)
-	title, _ := syscall.UTF16PtrFromString("Mote Taskbar Monitor")
+	title, _ := syscall.UTF16PtrFromString("MoteHalo Taskbar Monitor")
 	exStyle := uintptr(ovEX_TOPMOST | ovEX_TOOLWINDOW | ovEX_NOACTIVATE | ovEX_LAYERED)
 	hwnd, _, err := procCreateWindowExW.Call(
 		exStyle,

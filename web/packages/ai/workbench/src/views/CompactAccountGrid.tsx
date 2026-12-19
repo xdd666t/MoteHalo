@@ -26,8 +26,8 @@ import {
   quotaTone,
   type AccountDetailTab,
   type CompactAccountItem,
-} from "@mote/ai-sdk";
-import { MoteBadge, MoteIconButton, MoteProgressBar, MoteTooltip } from "@mote/core-design-system";
+} from "@motehalo/ai-sdk";
+import { MoteHaloBadge, MoteHaloIconButton, MoteHaloProgressBar, MoteHaloTooltip } from "@motehalo/core-design-system";
 import { AccountOverflowMenu } from "../cards/AccountCardFooter";
 import { CardSelectionBadge, shouldIgnoreCardSelectClick } from "../cards/CardSelectionSupport";
 
@@ -86,8 +86,8 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
       {leadingSlot}
       {items.map((item) => {
         const plugin = getAIPlatformPlugin(item.platform);
-        const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-        const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+        const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
+        const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
         const key = `${item.platform}:${item.id}`;
         const checked = selectedKeys.has(key);
         const switching = busySwitchKey === key;
@@ -113,7 +113,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                 >
                   <PlatformBrandIcon platformId={item.platform} size={11} />
                 </span>
-                <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                   {item.title}
                 </span>
                 <button
@@ -122,7 +122,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   aria-label="复制账号"
                   onClick={() => onCopyIdentity(item.rawIdentity)}
                   className="shrink-0 rounded p-0.5 opacity-55 cursor-pointer hover:opacity-100"
-                  style={{ color: "var(--mote-text-tertiary)" }}
+                  style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   <Copy size={10} />
                 </button>
@@ -132,10 +132,10 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   <span
                     className="h-2 w-2 rounded-full"
                     title="当前生效账号"
-                    style={{ backgroundColor: "var(--mote-success)" }}
+                    style={{ backgroundColor: "var(--motehalo-success)" }}
                   />
                 )}
-                <MoteBadge tone={planBadgeTone(item.planLabel)}>{item.planLabel}</MoteBadge>
+                <MoteHaloBadge tone={planBadgeTone(item.planLabel)}>{item.planLabel}</MoteHaloBadge>
               </div>
             </div>
 
@@ -155,12 +155,12 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                       }
                       className="flex flex-col gap-1 rounded-[7px] px-2 py-1"
                       style={{
-                        backgroundColor: "var(--mote-surface-subtle)",
-                        border: "1px solid color-mix(in srgb, var(--mote-border) 55%, transparent)",
+                        backgroundColor: "var(--motehalo-surface-subtle)",
+                        border: "1px solid color-mix(in srgb, var(--motehalo-border) 55%, transparent)",
                       }}
                     >
                       <div className="flex items-center justify-between gap-1 text-[10px]">
-                        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+                        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
                           {c.label}
                         </span>
                         <span
@@ -168,16 +168,16 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                           style={{
                             color:
                               tone === "danger"
-                                ? "var(--mote-danger)"
+                                ? "var(--motehalo-danger)"
                                 : tone === "warning"
-                                  ? "var(--mote-warning)"
-                                  : "var(--mote-text-primary)",
+                                  ? "var(--motehalo-warning)"
+                                  : "var(--motehalo-text-primary)",
                           }}
                         >
                           {c.pct}%
                         </span>
                       </div>
-                      <MoteProgressBar percent={c.pct} tone={tone} height={3} />
+                      <MoteHaloProgressBar percent={c.pct} tone={tone} height={3} />
                     </div>
                   );
                 })}
@@ -185,7 +185,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
             ) : (
               <div
                 className="truncate rounded-[7px] px-2 py-1.5 font-mono text-[11px] tabular-nums"
-                style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
               >
                 {item.creditsText || "待拉取真实配额"}
               </div>
@@ -194,22 +194,22 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
             {item.warning && (
               <div
                 className="flex items-center justify-between gap-1.5 text-[10px]"
-                style={{ color: "var(--mote-danger)" }}
+                style={{ color: "var(--motehalo-danger)" }}
               >
-                <MoteTooltip
+                <MoteHaloTooltip
                   variant="card"
                   side="top"
                   delayMs={140}
                   maxWidth="min(340px, calc(100vw - 16px))"
                   content={
                     <div className="flex max-w-[320px] flex-col gap-1">
-                      <div className="text-[11px] font-semibold" style={{ color: "var(--mote-danger)" }}>
+                      <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-danger)" }}>
                         风控 / 异常详情
                       </div>
-                      <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--mote-text-primary)" }}>
+                      <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-primary)" }}>
                         {item.warning}
                       </div>
-                      <div className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                      <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                         点击查看完整风控时间线
                       </div>
                     </div>
@@ -223,23 +223,23 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                       onOpenDetail(item.platform, item.id, "risk");
                     }}
                     className="flex min-w-0 flex-1 items-center gap-1 truncate text-left cursor-pointer hover:underline"
-                    style={{ color: "var(--mote-danger)" }}
+                    style={{ color: "var(--motehalo-danger)" }}
                   >
                     <AlertTriangle size={10} className="shrink-0" />
                     <span className="truncate">{item.warning}</span>
                   </button>
-                </MoteTooltip>
+                </MoteHaloTooltip>
                 {item.alertAction}
               </div>
             )}
 
             <div
               className="flex items-center justify-between gap-1 pt-1.5"
-              style={{ borderTop: "1px solid color-mix(in srgb, var(--mote-border) 68%, transparent)" }}
+              style={{ borderTop: "1px solid color-mix(in srgb, var(--motehalo-border) 68%, transparent)" }}
               onPointerDown={(e) => e.stopPropagation()}
             >
               <div
-                className={`mote-card-switch-group ${item.isActive ? "mote-card-switch-group-active" : ""} ${
+                className={`motehalo-card-switch-group ${item.isActive ? "motehalo-card-switch-group-active" : ""} ${
                   switching ? "opacity-45" : ""
                 }`}
                 style={{ borderRadius: "7px" }}
@@ -254,7 +254,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   }
                   disabled={switching}
                   onClick={() => onSwitch(item.platform, item.id)}
-                  className={`mote-focus-ring mote-card-switch-main inline-flex h-6 items-center gap-1 px-2 text-[11px] font-medium ${
+                  className={`motehalo-focus-ring motehalo-card-switch-main inline-flex h-6 items-center gap-1 px-2 text-[11px] font-medium ${
                     switching ? "cursor-not-allowed" : "cursor-pointer"
                   }`}
                 >
@@ -267,7 +267,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   aria-label="切换目标与启动选项"
                   disabled={switching}
                   onClick={() => onOpenLaunchOptions(item.platform, item.id, item.title)}
-                  className={`mote-focus-ring mote-card-switch-trigger inline-flex h-6 w-5 items-center justify-center ${
+                  className={`motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-6 w-5 items-center justify-center ${
                     switching ? "cursor-not-allowed" : "cursor-pointer"
                   }`}
                 >
@@ -277,7 +277,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
 
               <div className="flex shrink-0 items-center gap-0.5 opacity-80 transition-opacity duration-150 group-hover/card:opacity-100">
                 {onExport && (
-                  <MoteIconButton
+                  <MoteHaloIconButton
                     size="sm"
                     variant="ghost"
                     title="导出账号"
@@ -285,10 +285,10 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                     onClick={() => onExport(item.platform, item.id, item.rawIdentity)}
                   >
                     <Download size={12} />
-                  </MoteIconButton>
+                  </MoteHaloIconButton>
                 )}
                 {item.canRefresh && (
-                  <MoteIconButton
+                  <MoteHaloIconButton
                     size="sm"
                     variant="ghost"
                     title="刷新配额"
@@ -297,7 +297,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                     onClick={() => onRefresh(item.platform, item.id)}
                   >
                     <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
-                  </MoteIconButton>
+                  </MoteHaloIconButton>
                 )}
                 <AccountOverflowMenu
                   moreButtonTestId={`compact-more-${item.platform}-${item.id}`}
@@ -362,8 +362,8 @@ const SortableCompactCard: React.FC<{
     disabled: !effectiveSortable,
   });
   const stateClass = [
-    isActive ? "mote-account-card-active" : "",
-    checked ? "mote-account-card-selected" : "",
+    isActive ? "motehalo-account-card-active" : "",
+    checked ? "motehalo-account-card-selected" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -382,7 +382,7 @@ const SortableCompactCard: React.FC<{
             }
           : undefined
       }
-      className={`group/card mote-account-card ${stateClass} ${isDragging ? "mote-account-card-dragging" : ""} relative flex flex-col justify-between gap-2 rounded-[12px] p-2.5 ${
+      className={`group/card motehalo-account-card ${stateClass} ${isDragging ? "motehalo-account-card-dragging" : ""} relative flex flex-col justify-between gap-2 rounded-[12px] p-2.5 ${
         selectionMode
           ? "cursor-pointer select-none"
           : effectiveSortable

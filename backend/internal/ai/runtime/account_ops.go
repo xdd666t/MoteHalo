@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/automation"
-	"mote/backend/internal/ai/runtime/accountdetail"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/automation"
+	"motehalo/backend/internal/ai/runtime/accountdetail"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // --- 核心业务编排：刷新、切号、本地导入 ---

@@ -23,7 +23,7 @@ func TestBringWindowToFrontAppliesTopmostAndRestoresMinimized(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	title, err := syscall.UTF16PtrFromString("MoteTopmostVerifyWindow")
+	title, err := syscall.UTF16PtrFromString("MoteHaloTopmostVerifyWindow")
 	if err != nil {
 		t.Fatal(err)
 	}

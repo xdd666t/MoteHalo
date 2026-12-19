@@ -4,7 +4,7 @@ import {
   type GlobalAISettings,
   type PlatformDescriptor,
   type QuotaRefreshStrategySettings,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export type QuotaRefreshMode = QuotaRefreshStrategySettings["mode"];
 export type QuotaRefreshStrategyTab = "schedule" | "local";
@@ -132,14 +132,14 @@ export function describePollingRisk(pending: PendingPollingRiskConfirm | null): 
   if (pending.kind === "active_refresh") {
     return {
       title: "风险警告：开启活跃账号定时刷新",
-      description: `开启「当前活跃账号定时刷新（每 ${pending.minutes} 分钟）」后，Mote 会在后台按固定周期向此平台的上游服务端发起配额查询请求。高频或固定周期自动轮询可能触发官方速率限制、风控核验甚至封号风险。建议优先保持关闭，改用切回前台刷新与本地消费推算；如确需开启请自行承担相关风险。`,
+      description: `开启「当前活跃账号定时刷新（每 ${pending.minutes} 分钟）」后，MoteHalo 会在后台按固定周期向此平台的上游服务端发起配额查询请求。高频或固定周期自动轮询可能触发官方速率限制、风控核验甚至封号风险。建议优先保持关闭，改用切回前台刷新与本地消费推算；如确需开启请自行承担相关风险。`,
       confirmLabel: "已知晓风险，确认开启",
     };
   }
   if (pending.kind === "auto_refresh") {
     return {
       title: "风险警告：开启全量账号池后台巡检",
-      description: `开启「全量账号池后台串行巡检（每 ${pending.minutes} 分钟）」后，Mote 会在后台周期性遍历并请求此平台下的全部账号配额接口。多账号持续后台轮询极易触发上游风控、IP 限流或账号封禁风险。建议保持关闭并按需手动刷新；如确需开启请自行承担相关风险。`,
+      description: `开启「全量账号池后台串行巡检（每 ${pending.minutes} 分钟）」后，MoteHalo 会在后台周期性遍历并请求此平台下的全部账号配额接口。多账号持续后台轮询极易触发上游风控、IP 限流或账号封禁风险。建议保持关闭并按需手动刷新；如确需开启请自行承担相关风险。`,
       confirmLabel: "已知晓风险，确认开启",
     };
   }

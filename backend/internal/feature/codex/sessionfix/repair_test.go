@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 func seedHardenedFixture(t *testing.T, home string) (string, string, string) {
@@ -21,7 +21,7 @@ func seedHardenedFixture(t *testing.T, home string) (string, string, string) {
 		t.Fatalf("mkdir sessions: %v", err)
 	}
 	rolloutPath := filepath.Join(sessionsDir, "rollout-2026-12-17T01-00-00-t1.jsonl")
-	line0 := `{"timestamp":"2026-12-17T01:00:00Z","ordinal":0,"type":"session_meta","payload":{"id":"t1","cwd":"D:\\repo","model_provider":"mote_custom"}}`
+	line0 := `{"timestamp":"2026-12-17T01:00:00Z","ordinal":0,"type":"session_meta","payload":{"id":"t1","cwd":"D:\\repo","model_provider":"motehalo_custom"}}`
 	line1 := `{"timestamp":"2026-12-17T01:00:01Z","ordinal":1,"type":"response_item","payload":{"type":"reasoning","encrypted_content":"abc123"}}`
 	if err := os.WriteFile(rolloutPath, []byte(line0+"\n"+line1+"\n"), 0o600); err != nil {
 		t.Fatalf("write rollout: %v", err)
@@ -45,9 +45,9 @@ func seedHardenedFixture(t *testing.T, home string) (string, string, string) {
 			thread_source TEXT
 		);
 		INSERT INTO threads VALUES
-			('t1', 'mote_custom', ?, 'vscode', 'user'),
+			('t1', 'motehalo_custom', ?, 'vscode', 'user'),
 			('t2', 'openai', '', 'vscode', 'user'),
-			('sub1', 'mote_custom', '', '{"subagent":{"thread_spawn":true}}', 'subagent');
+			('sub1', 'motehalo_custom', '', '{"subagent":{"thread_spawn":true}}', 'subagent');
 	`, storedRolloutPath)
 	_ = db.Close()
 	if err != nil {
@@ -68,10 +68,10 @@ func seedHardenedFixture(t *testing.T, home string) (string, string, string) {
 		CREATE TABLE local_thread_catalog (host_id TEXT, thread_id TEXT, model_provider TEXT, missing_candidate INTEGER DEFAULT 0);
 		CREATE TABLE local_thread_catalog_metadata (id INTEGER PRIMARY KEY, catalog_revision INTEGER DEFAULT 0);
 		INSERT INTO local_thread_catalog VALUES
-			('local', 't1', 'mote_custom', 1),
+			('local', 't1', 'motehalo_custom', 1),
 			('local', 't2', 'openai', 0),
 			('chatgpt:acc1', 'r1', NULL, 0),
-			('ssh:prod', 's1', 'mote_custom', 0);
+			('ssh:prod', 's1', 'motehalo_custom', 0);
 	`)
 	_ = cdb.Close()
 	if err != nil {
@@ -80,7 +80,7 @@ func seedHardenedFixture(t *testing.T, home string) (string, string, string) {
 	return stateDB, catalogDB, rolloutPath
 }
 
-func TestRepairMoteCustomToOpenAIExactLengthInPlaceAndScopedCatalog(t *testing.T) {
+func TestRepairMoteHaloCustomToOpenAIExactLengthInPlaceAndScopedCatalog(t *testing.T) {
 	home := t.TempDir()
 	backupRoot := filepath.Join(t.TempDir(), "backups")
 	stateDB, catalogDB, rolloutPath := seedHardenedFixture(t, home)
@@ -136,7 +136,7 @@ func TestRepairMoteCustomToOpenAIExactLengthInPlaceAndScopedCatalog(t *testing.T
 	defer func() { _ = db.Close() }()
 	var subProv string
 	_ = db.QueryRow("SELECT model_provider FROM threads WHERE id = 'sub1'").Scan(&subProv)
-	if subProv != "mote_custom" {
+	if subProv != "motehalo_custom" {
 		t.Fatalf("expected subagent thread untouched, got %q", subProv)
 	}
 
@@ -147,7 +147,7 @@ func TestRepairMoteCustomToOpenAIExactLengthInPlaceAndScopedCatalog(t *testing.T
 	var rev int
 	_ = cdb.QueryRow("SELECT model_provider FROM local_thread_catalog WHERE host_id = 'ssh:prod'").Scan(&sshProv)
 	_ = cdb.QueryRow("SELECT catalog_revision FROM local_thread_catalog_metadata WHERE id = 1").Scan(&rev)
-	if sshProv != "mote_custom" {
+	if sshProv != "motehalo_custom" {
 		t.Fatalf("expected ssh remote host untouched, got %q", sshProv)
 	}
 	if rev != 1 {
@@ -155,7 +155,7 @@ func TestRepairMoteCustomToOpenAIExactLengthInPlaceAndScopedCatalog(t *testing.T
 	}
 }
 
-func TestRepairOpenAIToMoteCustomLeavesRolloutUntouched(t *testing.T) {
+func TestRepairOpenAIToMoteHaloCustomLeavesRolloutUntouched(t *testing.T) {
 	home := t.TempDir()
 	sessionsDir := filepath.Join(home, "sessions")
 	_ = os.MkdirAll(sessionsDir, 0o700)
@@ -168,9 +168,9 @@ func TestRepairOpenAIToMoteCustomLeavesRolloutUntouched(t *testing.T) {
 	_, _ = db.Exec(`CREATE TABLE threads (id TEXT PRIMARY KEY, model_provider TEXT, rollout_path TEXT); INSERT INTO threads VALUES ('t1', 'openai', ?);`, rolloutPath)
 	_ = db.Close()
 
-	res, err := Repair(context.Background(), home, Options{TargetProvider: proto.MoteCustomProviderID})
+	res, err := Repair(context.Background(), home, Options{TargetProvider: proto.MoteHaloCustomProviderID})
 	if err != nil {
-		t.Fatalf("repair openai->mote_custom: %v", err)
+		t.Fatalf("repair openai->motehalo_custom: %v", err)
 	}
 	if res.UpdatedThreads != 1 || res.UpdatedRollouts != 0 {
 		t.Fatalf("expected SQLite-only update with 0 rollout writes, got %+v", res)

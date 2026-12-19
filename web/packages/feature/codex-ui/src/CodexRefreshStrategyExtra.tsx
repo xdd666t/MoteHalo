@@ -1,7 +1,7 @@
 import React from "react";
 import { Gauge } from "lucide-react";
-import { MoteSwitch } from "@mote/core-design-system";
-import { NumberFieldCard } from "@mote/ai-workbench";
+import { MoteHaloSwitch } from "@motehalo/core-design-system";
+import { NumberFieldCard } from "@motehalo/ai-workbench";
 import {
   CodexSmartRefreshMinCooldownSeconds,
   DefaultCodexSmartRefreshSettings,
@@ -47,13 +47,13 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
     <div className="flex flex-col gap-3">
       <div
         className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div>
-          <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             Codex 后台巡检套餐范围
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             留空则巡检全部套餐；可仅勾选付费套餐跳过 Free 节省请求
           </div>
         </div>
@@ -69,9 +69,9 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
                 onClick={() => togglePlan(plan)}
                 className={`h-6 rounded-full px-2 font-mono text-[10px] font-medium ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                 style={{
-                  backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-                  color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                  border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                  backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >
                 {plan}
@@ -84,21 +84,21 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
       <div
         data-testid="codex-smart-refresh-card"
         className="flex flex-col gap-3 rounded-[12px] p-3.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-2">
-            <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--mote-accent)" }} />
+            <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
             <div>
-              <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 Codex 消费驱动主动刷新
               </div>
-              <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 监测本地 .codex/sessions 消费增量，估算跌幅达到阈值时自动刷新当前活跃 Codex 账号（无消费零请求）
               </div>
             </div>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={smart.enabled}
             disabled={disabled}
             onChange={(enabled) => patchSmart({ enabled }, false)}
@@ -109,7 +109,7 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
         {smart.enabled && (
           <div
             className="grid grid-cols-2 gap-2 pt-2 text-[11px]"
-            style={{ borderTop: "1px solid var(--mote-border)" }}
+            style={{ borderTop: "1px solid var(--motehalo-border)" }}
           >
             <NumberFieldCard
               label="5h 窗口跌幅触发阈值（2~50%）"

@@ -273,7 +273,7 @@ func buildWindowsManifest(version string) string {
 	v := parseWindowsVersionQuad(version)
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="io.github.xdd666t.mote" version="%d.%d.%d.%d" processorArchitecture="*"/>
+  <assemblyIdentity type="win32" name="io.github.xdd666t.motehalo" version="%d.%d.%d.%d" processorArchitecture="*"/>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
@@ -345,15 +345,15 @@ func buildWindowsVersionInfo(version string, langID uint16) []byte {
 
 	var table []winVerNode
 	for _, kv := range [][2]string{
-		{"CompanyName", "Mote"},
-		{"FileDescription", "Mote"},
+		{"CompanyName", "MoteHalo"},
+		{"FileDescription", "MoteHalo"},
 		{"FileVersion", version},
-		{"InternalName", "Mote.exe"},
+		{"InternalName", "MoteHalo.exe"},
 		{"LegalCopyright", "Copyright (c) 2026 xdd666t. MIT License."},
-		{"OriginalFilename", "Mote.exe"},
-		{"ProductName", "Mote"},
+		{"OriginalFilename", "MoteHalo.exe"},
+		{"ProductName", "MoteHalo"},
 		{"ProductVersion", version},
-		{"MyGoIdentifier", "io.github.xdd666t.mote"},
+		{"MyGoIdentifier", "io.github.xdd666t.motehalo"},
 	} {
 		text := utf16.Encode([]rune(kv[1] + "\x00"))
 		val := make([]byte, 2*len(text))

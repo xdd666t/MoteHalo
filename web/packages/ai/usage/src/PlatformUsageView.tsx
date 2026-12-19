@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Info } from "lucide-react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import type { UsageModalTab } from "./openUsageWindow";
 import { PlatformUsageHeader } from "./components/PlatformUsageHeader";
 import { UsageOverviewTab } from "./tabs/UsageOverviewTab";
@@ -144,8 +144,8 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
       style={{
         ...UsageThemeStyle,
         backgroundColor: "var(--usage-canvas)",
-        color: "var(--mote-text-primary)",
-        border: standaloneWindow ? "1px solid var(--mote-border)" : undefined,
+        color: "var(--motehalo-text-primary)",
+        border: standaloneWindow ? "1px solid var(--motehalo-border)" : undefined,
       }}
     >
       <PlatformUsageHeader
@@ -183,7 +183,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
             ) : (
               <div
                 className="flex items-start gap-2 rounded-[12px] px-3.5 py-3 text-xs"
-                style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--usage-card-border)", color: "var(--mote-text-secondary)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--usage-card-border)", color: "var(--motehalo-text-secondary)" }}
               >
                 <Info size={14} className="mt-0.5 shrink-0" style={{ color: "var(--usage-primary)" }} />
                 <span>{capabilities.limitationNotice || "当前平台采用积分快照模式，暂未提供 Token 明细。"}</span>
@@ -197,7 +197,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                 <div
                   data-testid="platform-usage-notice"
                   className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] px-3.5 py-2.5 text-xs"
-                  style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--usage-card-border)", color: "var(--mote-text-secondary)" }}
+                  style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--usage-card-border)", color: "var(--motehalo-text-secondary)" }}
                 >
                   <span className="flex min-w-0 items-start gap-2">
                     <Info size={14} className="mt-0.5 shrink-0" style={{ color: "var(--usage-primary)" }} />

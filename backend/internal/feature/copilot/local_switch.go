@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/fingerprint"
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/fingerprint"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type vscodeGitHubSession struct {
@@ -209,7 +209,7 @@ func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount, incl
 
 	existing, _ := p.readSessionsFromDataRoot(dataRoot, includeShared)
 	newSess := vscodeGitHubSession{
-		ID:          "mote-" + spi.RandomHex(8),
+		ID:          "motehalo-" + spi.RandomHex(8),
 		AccessToken: creds.GitHubAccessToken,
 		Scopes:      scopes,
 	}
@@ -286,8 +286,8 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 				Isolated:      p.svc.Host.IsolatedHost(),
 				IntegrationID: "github-copilot",
 				AccountKey:    acc.ID,
-				ManagedPrefix: "cred_mote_copilot_",
-				Label:         "Mote",
+				ManagedPrefix: "cred_motehalo_copilot_",
+				Label:         "MoteHalo",
 				RefreshToken:  tok,
 				AccessToken:   tok,
 			})

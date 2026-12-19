@@ -9,9 +9,9 @@ import (
 	"runtime"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/oauth"
-	"mote/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/oauth"
+	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
 func (p *Plugin) installRoots(ctx context.Context) []string {

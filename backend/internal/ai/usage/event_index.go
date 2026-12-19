@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // EventSignature 是 O(1) 事件切片指纹，用于检测底层缓存切片是否变更（零拷贝、兼容测试直接注入）。

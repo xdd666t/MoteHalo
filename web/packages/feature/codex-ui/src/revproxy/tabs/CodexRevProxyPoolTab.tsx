@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Activity, CheckSquare, Loader2, RefreshCw, Search, Sliders, Square, Wand2 } from "lucide-react";
-import { useTraceString } from "@mote/app-desktop-ipc";
-import { maskIdentity, quotaTone, useAIStore } from "@mote/ai-sdk";
-import { MoteBadge, MoteButton, MoteIconButton, MoteInput, MotePopover, MoteProgressBar, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { useTraceString } from "@motehalo/app-desktop-ipc";
+import { maskIdentity, quotaTone, useAIStore } from "@motehalo/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput, MoteHaloPopover, MoteHaloProgressBar, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { formatCompactTokens, formatUsd, type CodexRevProxyPoolAccount, type CodexRevProxySnapshot, type PoolPolicy } from "../types";
 import type { RevProxyConfigPatch } from "../useCodexRevProxy";
@@ -43,7 +43,7 @@ const WeightPopover: React.FC<{
   const [p, setP] = useState(String(curP));
 
   return (
-    <MotePopover
+    <MoteHaloPopover
       open={open}
       onOpenChange={(next) => {
         if (next) {
@@ -57,27 +57,27 @@ const WeightPopover: React.FC<{
       sideOffset={6}
       ariaLabel="调节账号权重与优先级"
       contentClassName="flex w-[224px] flex-col gap-2.5 rounded-[12px] p-3"
-      contentStyle={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-float)" }}
+      contentStyle={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-float)" }}
       trigger={
-        <MoteIconButton size="sm" variant="ghost" title="调节权重倍率与优先级" aria-label="调节权重" disabled={busy}>
+        <MoteHaloIconButton size="sm" variant="ghost" title="调节权重倍率与优先级" aria-label="调节权重" disabled={busy}>
           <Sliders size={12} />
-        </MoteIconButton>
+        </MoteHaloIconButton>
       }
     >
       <div className="text-xs font-semibold">路由权重与优先级</div>
       <label className="flex items-center justify-between gap-2 text-xs">
-        <span style={{ color: "var(--mote-text-secondary)" }}>权重倍率 (1-1000)</span>
-        <MoteInput type="number" min={1} max={1000} value={w} onChange={(e) => setW(e.target.value)} className="w-20 font-mono" />
+        <span style={{ color: "var(--motehalo-text-secondary)" }}>权重倍率 (1-1000)</span>
+        <MoteHaloInput type="number" min={1} max={1000} value={w} onChange={(e) => setW(e.target.value)} className="w-20 font-mono" />
       </label>
       <label className="flex items-center justify-between gap-2 text-xs">
-        <span style={{ color: "var(--mote-text-secondary)" }}>优先偏置 (0-100)</span>
-        <MoteInput type="number" min={0} max={100} value={p} onChange={(e) => setP(e.target.value)} className="w-20 font-mono" />
+        <span style={{ color: "var(--motehalo-text-secondary)" }}>优先偏置 (0-100)</span>
+        <MoteHaloInput type="number" min={0} max={100} value={p} onChange={(e) => setP(e.target.value)} className="w-20 font-mono" />
       </label>
       <div className="flex justify-end gap-1.5">
-        <MoteButton size="sm" variant="secondary" onClick={() => setOpen(false)}>
+        <MoteHaloButton size="sm" variant="secondary" onClick={() => setOpen(false)}>
           取消
-        </MoteButton>
-        <MoteButton
+        </MoteHaloButton>
+        <MoteHaloButton
           size="sm"
           variant="primary"
           onClick={() => {
@@ -86,9 +86,9 @@ const WeightPopover: React.FC<{
           }}
         >
           热生效
-        </MoteButton>
+        </MoteHaloButton>
       </div>
-    </MotePopover>
+    </MoteHaloPopover>
   );
 };
 
@@ -173,9 +173,9 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
     try {
       await refreshAccount("codex", accountId, true);
       await onRefresh();
-      showMoteToast("账号配额已刷新");
+      showMoteHaloToast("账号配额已刷新");
     } catch {
-      showMoteToast("刷新配额失败");
+      showMoteHaloToast("刷新配额失败");
     } finally {
       setRefreshingId(null);
     }
@@ -189,7 +189,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
             <Wand2 size={13} className="text-accent-ink" />
             号池管理模式
           </span>
-          <div className="inline-flex rounded-[8px] p-0.5" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
+          <div className="inline-flex rounded-[8px] p-0.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
             {(
               [
                 ["manual", "手动白名单"],
@@ -205,8 +205,8 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                 className="rounded-[6px] px-2.5 py-1 text-[11px] font-medium transition-colors"
                 style={
                   pol.mode === mode
-                    ? { backgroundColor: "var(--mote-surface)", color: "var(--mote-accent)", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
-                    : { color: "var(--mote-text-secondary)" }
+                    ? { backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                    : { color: "var(--motehalo-text-secondary)" }
                 }
               >
                 {label}
@@ -245,9 +245,9 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                   ))}
                 </select>
               )}
-              <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+              <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 <span>自动隔离异常号</span>
-                <MoteSwitch
+                <MoteHaloSwitch
                   checked={pol.autoIsolateAbnormal}
                   ariaLabel="自动隔离异常号"
                   onChange={(v) => patchPolicy({ autoIsolateAbnormal: v })}
@@ -257,7 +257,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
           )}
         </div>
 
-        <MoteButton
+        <MoteHaloButton
           size="sm"
           variant="secondary"
           icon={probingId === "__all__" ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
@@ -265,48 +265,48 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
           onClick={() => void handleProbe()}
         >
           全池拨测
-        </MoteButton>
+        </MoteHaloButton>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           className="flex h-8 min-w-[200px] flex-1 items-center gap-1.5 rounded-[8px] px-2.5"
-          style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
         >
-          <Search size={12} style={{ color: "var(--mote-text-tertiary)" }} />
+          <Search size={12} style={{ color: "var(--motehalo-text-tertiary)" }} />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索账号邮箱、工作区或套餐..."
             className="h-full w-full bg-transparent text-xs outline-none"
-            style={{ color: "var(--mote-text-primary)" }}
+            style={{ color: "var(--motehalo-text-primary)" }}
           />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <MoteBadge tone="accent">
+          <MoteHaloBadge tone="accent">
             入池 {pq.totalCount} · 可用 {pq.healthyCount} · 冷却 {pq.cooldownCount}
             {pq.protectedCount > 0 && ` · 保护 ${pq.protectedCount}`}
             {pq.abnormalCount > 0 && ` · 异常 ${pq.abnormalCount}`}
-          </MoteBadge>
+          </MoteHaloBadge>
           {!isAuto && (
             <>
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 disabled={busy || eligibleIds.length === 0}
                 onClick={() => void onUpdateWhitelist([...new Set([...whitelistSet, ...eligibleIds])])}
               >
                 全选健康号
-              </MoteButton>
-              <MoteButton
+              </MoteHaloButton>
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 disabled={busy || !filtered.some((a) => whitelistSet.has(a.accountId))}
                 onClick={() => void onUpdateWhitelist([...whitelistSet].filter((id) => !removeIds.has(id)))}
               >
                 移出所示
-              </MoteButton>
+              </MoteHaloButton>
             </>
           )}
         </div>
@@ -337,9 +337,9 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
         )}
       </div>
 
-      <div className="mote-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain [&>*]:shrink-0">
+      <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain [&>*]:shrink-0">
         {filtered.length === 0 ? (
-          <div className="py-10 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
             没有匹配的 Codex 账号
           </div>
         ) : (
@@ -354,10 +354,10 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                 data-testid={`codex-revproxy-pool-item-${acc.accountId}`}
                 className="flex min-w-0 w-full items-center justify-between gap-3 rounded-[11px] px-3 py-2.5 transition-colors"
                 style={{
-                  backgroundColor: checked ? "var(--mote-accent-soft)" : "var(--mote-surface)",
+                  backgroundColor: checked ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
                   border: checked
-                    ? "1px solid color-mix(in srgb, var(--mote-accent) 38%, var(--mote-border))"
-                    : "1px solid var(--mote-border)",
+                    ? "1px solid color-mix(in srgb, var(--motehalo-accent) 38%, var(--motehalo-border))"
+                    : "1px solid var(--motehalo-border)",
                 }}
               >
                 <button
@@ -366,42 +366,42 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                   onClick={() => toggleOne(acc)}
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-55"
                 >
-                  <span style={{ color: checked ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}>
+                  <span style={{ color: checked ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}>
                     {checked ? <CheckSquare size={15} /> : <Square size={15} />}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                      <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                         {maskIdentity(acc.email, privacyMode)}
                       </span>
-                      {acc.planType && <MoteBadge tone="neutral">{acc.planType}</MoteBadge>}
+                      {acc.planType && <MoteHaloBadge tone="neutral">{acc.planType}</MoteHaloBadge>}
                       {checked && acc.effectiveWeight !== undefined && (
                         <span
                           className="rounded-[5px] px-1.5 py-0.5 font-mono text-[10px]"
-                          style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-secondary)", border: "1px solid var(--mote-border)" }}
+                          style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
                           title="当前热生效的动态权重与优先级"
                         >
                           W:{acc.effectiveWeight} · P:{acc.effectivePriority ?? 0}
                         </span>
                       )}
-                      {acc.lowQuota && <MoteBadge tone="warning">{acc.hardProtected ? "硬保护暂停" : "低额降权"}</MoteBadge>}
+                      {acc.lowQuota && <MoteHaloBadge tone="warning">{acc.hardProtected ? "硬保护暂停" : "低额降权"}</MoteHaloBadge>}
                       {probe && (
                         <span title={probe.detail}>
-                          <MoteBadge tone={probe.ok ? "success" : "danger"}>
+                          <MoteHaloBadge tone={probe.ok ? "success" : "danger"}>
                             {probe.ok ? `${probe.latencyMs}ms` : `HTTP ${probe.statusCode || "ERR"}`}
-                          </MoteBadge>
+                          </MoteHaloBadge>
                         </span>
                       )}
                     </div>
                     {acc.health !== "healthy" && (
                       <div
                         className="mt-0.5 truncate text-[11px] font-medium"
-                        style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--mote-warning)" : "var(--mote-danger)" }}
+                        style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--motehalo-warning)" : "var(--motehalo-danger)" }}
                       >
                         {!acc.eligible ? acc.ineligibleReason || "不可入池" : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
                       </div>
                     )}
-                    <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {[
                         acc.workspaceName,
                         acc.requests > 0
@@ -418,23 +418,23 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                   <div className="grid w-[148px] grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums">
                     <div className="flex flex-col gap-1">
                       <div className="flex justify-between">
-                        <span style={{ color: "var(--mote-text-tertiary)" }}>5h</span>
+                        <span style={{ color: "var(--motehalo-text-tertiary)" }}>5h</span>
                         <span>{acc.hasHourly ? `${acc.hourlyPct}%` : "--"}</span>
                       </div>
-                      <MoteProgressBar percent={acc.hasHourly ? acc.hourlyPct : 0} tone={hTone} height={3} />
+                      <MoteHaloProgressBar percent={acc.hasHourly ? acc.hourlyPct : 0} tone={hTone} height={3} />
                     </div>
                     <div className="flex flex-col gap-1">
                       <div className="flex justify-between">
-                        <span style={{ color: "var(--mote-text-tertiary)" }}>7d</span>
+                        <span style={{ color: "var(--motehalo-text-tertiary)" }}>7d</span>
                         <span>{acc.hasWeekly ? `${acc.weeklyPct}%` : "--"}</span>
                       </div>
-                      <MoteProgressBar percent={acc.hasWeekly ? acc.weeklyPct : 0} tone={wTone} height={3} />
+                      <MoteHaloProgressBar percent={acc.hasWeekly ? acc.weeklyPct : 0} tone={wTone} height={3} />
                     </div>
                   </div>
 
                   <div className="flex items-center gap-0.5">
                     <WeightPopover acc={acc} snapshot={snapshot} busy={busy} onSave={(w, p) => saveWeight(acc.accountId, w, p)} />
-                    <MoteIconButton
+                    <MoteHaloIconButton
                       size="sm"
                       variant="ghost"
                       title="实时拨测该账号连通性与延迟（0 Token 消耗）"
@@ -443,8 +443,8 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                       onClick={() => void handleProbe(acc.accountId)}
                     >
                       {probingId === acc.accountId ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
-                    </MoteIconButton>
-                    <MoteIconButton
+                    </MoteHaloIconButton>
+                    <MoteHaloIconButton
                       size="sm"
                       variant="ghost"
                       title="刷新该账号最新配额"
@@ -453,7 +453,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                       onClick={() => void handleRefreshOne(acc.accountId)}
                     >
                       <RefreshCw size={12} className={refreshingId === acc.accountId ? "animate-spin" : undefined} />
-                    </MoteIconButton>
+                    </MoteHaloIconButton>
                   </div>
                 </div>
               </div>

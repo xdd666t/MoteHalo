@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
 )
 
 const (
@@ -166,7 +166,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 	loginID := "wb_oauth_" + spi.RandomHex(6)
 	view := spi.OAuthSessionView{
 		Platform: PlatformID, Mode: "browser", LoginID: loginID, AuthURL: authURL,
-		CallbackHint:    fmt.Sprintf("请在浏览器中完成 %s 扫码或登录，Mote 将自动轮询并同步账号积分。", spec.DisplayName),
+		CallbackHint:    fmt.Sprintf("请在浏览器中完成 %s 扫码或登录，MoteHalo 将自动轮询并同步账号积分。", spec.DisplayName),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID), Status: "pending",
 		ExpiresAt: time.Now().Add(wbOAuthTimeout).UnixMilli(),
 	}

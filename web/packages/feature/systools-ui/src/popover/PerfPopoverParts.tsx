@@ -18,7 +18,7 @@ import { MiniSparkline } from "./MiniSparkline";
 function heatToneColor(pct: number): string {
   if (pct >= 88) return "#DC2626";
   if (pct >= 70) return "#D97706";
-  return "var(--mote-text-primary)";
+  return "var(--motehalo-text-primary)";
 }
 
 function barHeatColor(pct: number, defaultColor: string): string {
@@ -35,26 +35,26 @@ export const PerfCpuRamCard: React.FC<{
 }> = ({ snap, cpuSeries, memSeries, commitPct }) => (
   <div
     className="flex flex-col gap-2 rounded-[12px] p-2.5"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-card)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
   >
     <div className="flex items-baseline justify-between gap-2">
       <div className="flex items-baseline gap-1.5">
-        <span className="text-[10.5px] font-medium" style={{ color: "var(--mote-text-tertiary)" }}>CPU</span>
+        <span className="text-[10.5px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>CPU</span>
         <span className="font-mono text-[14px] font-bold tabular-nums" style={{ color: heatToneColor(snap.latest.cpuPercent) }}>
           {Math.round(snap.latest.cpuPercent)}%
         </span>
-        <span className="font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>{snap.logicalCores}核</span>
+        <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{snap.logicalCores}核</span>
       </div>
 
       <div
         className="flex items-baseline gap-1.5"
         title={commitPct !== null ? `提交内存 ${formatMemGb(snap.latest.commitUsedMb ?? 0)} / ${formatMemGb(snap.latest.commitTotalMb ?? 0)} (${commitPct}%)` : undefined}
       >
-        <span className="text-[10.5px] font-medium" style={{ color: "var(--mote-text-tertiary)" }}>RAM</span>
+        <span className="text-[10.5px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>RAM</span>
         <span className="font-mono text-[14px] font-bold tabular-nums" style={{ color: heatToneColor(snap.latest.memPercent) }}>
           {Math.round(snap.latest.memPercent)}%
         </span>
-        <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {formatMemGb(snap.latest.memUsedMb)}/{formatMemGb(snap.latest.memTotalMb)}
         </span>
       </div>
@@ -71,17 +71,17 @@ export const PerfCpuRamCard: React.FC<{
 
     {snap.perCoreCpu.length > 0 && (
       <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="flex items-center justify-between text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           <span>分核心实时负载</span>
           <span className="font-mono tabular-nums">
             {commitPct !== null ? `提交 ${commitPct}% · ` : ""}
             {snap.totalProcesses} 进程
           </span>
         </div>
-        <div data-testid="perf-per-core-bars" className="flex h-[22px] items-end gap-[2px] rounded-[7px] px-1.5 py-1" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
+        <div data-testid="perf-per-core-bars" className="flex h-[22px] items-end gap-[2px] rounded-[7px] px-1.5 py-1" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           {snap.perCoreCpu.map((pct, idx) => (
-            <div key={idx} title={`核心 #${idx} · ${pct.toFixed(0)}%`} className="flex h-full min-w-[3px] flex-1 items-end rounded-[2px]" style={{ backgroundColor: "var(--mote-border)" }}>
-              <div className="w-full rounded-[2px] transition-all duration-300" style={{ height: `${Math.max(10, Math.min(100, pct))}%`, backgroundColor: barHeatColor(pct, "var(--mote-accent)") }} />
+            <div key={idx} title={`核心 #${idx} · ${pct.toFixed(0)}%`} className="flex h-full min-w-[3px] flex-1 items-end rounded-[2px]" style={{ backgroundColor: "var(--motehalo-border)" }}>
+              <div className="w-full rounded-[2px] transition-all duration-300" style={{ height: `${Math.max(10, Math.min(100, pct))}%`, backgroundColor: barHeatColor(pct, "var(--motehalo-accent)") }} />
             </div>
           ))}
         </div>
@@ -117,11 +117,11 @@ export const PerfProcessGroupsCard: React.FC<{
 }) => (
   <div
     className="flex flex-col gap-1.5 rounded-[12px] p-2.5"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-card)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
   >
     <div className="flex items-center justify-between gap-2">
       <span className="text-[11px] font-semibold">Top 进程</span>
-      <div className="inline-flex items-center gap-0.5 rounded-[7px] p-[2px]" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
+      <div className="inline-flex items-center gap-0.5 rounded-[7px] p-[2px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
         {([
           { id: "mem" as const, label: "按内存" },
           { id: "cpu" as const, label: "按 CPU" },
@@ -135,8 +135,8 @@ export const PerfProcessGroupsCard: React.FC<{
               onClick={() => onSortChange(opt.id)}
               className="h-[20px] rounded-[5px] px-2 text-[10px] cursor-pointer transition-colors"
               style={{
-                backgroundColor: active ? "var(--mote-surface)" : "transparent",
-                color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
+                color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                 fontWeight: active ? 600 : 500,
               }}
             >
@@ -149,7 +149,7 @@ export const PerfProcessGroupsCard: React.FC<{
 
     <div className="flex flex-col gap-1">
       {processGroups.length === 0 ? (
-        <div className="rounded-[8px] py-3 text-center text-[11px]" style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}>
+        <div className="rounded-[8px] py-3 text-center text-[11px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}>
           暂无进程采样数据
         </div>
       ) : (
@@ -158,26 +158,26 @@ export const PerfProcessGroupsCard: React.FC<{
           const confirmingGroup = confirmKillPid === g.primaryPid;
           const ratio = sortBy === "cpu" ? Math.min(100, g.cpuPercent) : Math.min(100, (g.memoryMb / maxProcMem) * 100);
           return (
-            <div key={g.name} data-testid={`perf-proc-${g.displayName}`} className="overflow-hidden rounded-[8px]" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
+            <div key={g.name} data-testid={`perf-proc-${g.displayName}`} className="overflow-hidden rounded-[8px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
               <div className="relative flex h-[32px] items-center justify-between gap-1.5 px-2">
                 <div
                   className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] transition-all duration-300"
-                  style={{ width: `${Math.max(4, ratio)}%`, backgroundColor: sortBy === "cpu" ? barHeatColor(g.cpuPercent, "var(--mote-accent)") : "#8B5CF6", opacity: 0.72 }}
+                  style={{ width: `${Math.max(4, ratio)}%`, backgroundColor: sortBy === "cpu" ? barHeatColor(g.cpuPercent, "var(--motehalo-accent)") : "#8B5CF6", opacity: 0.72 }}
                 />
                 <button type="button" onClick={() => onToggleExpand(g.name)} className="flex min-w-0 flex-1 items-center gap-1 text-left cursor-pointer" title={g.exePath || g.name}>
                   {g.count > 1 ? (
-                    <span style={{ color: "var(--mote-text-tertiary)" }}>{expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</span>
+                    <span style={{ color: "var(--motehalo-text-tertiary)" }}>{expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</span>
                   ) : (
                     <span className="w-[11px] shrink-0" />
                   )}
                   <span className="truncate text-[11.5px] font-medium">{g.displayName}</span>
                   {g.count > 1 && (
-                    <span className="shrink-0 rounded px-1 py-[0.5px] font-mono text-[9.5px] tabular-nums" style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-tertiary)" }}>
+                    <span className="shrink-0 rounded px-1 py-[0.5px] font-mono text-[9.5px] tabular-nums" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-tertiary)" }}>
                       ×{g.count}
                     </span>
                   )}
                   {g.protected && (
-                    <span title="系统关键保护进程" style={{ color: "var(--mote-text-tertiary)" }}><Shield size={10} /></span>
+                    <span title="系统关键保护进程" style={{ color: "var(--motehalo-text-tertiary)" }}><Shield size={10} /></span>
                   )}
                 </button>
 
@@ -198,14 +198,14 @@ export const PerfProcessGroupsCard: React.FC<{
                       >
                         {killingPid === g.primaryPid ? "..." : "结束"}
                       </button>
-                      <button type="button" onClick={() => onRequestKillPid(null)} className="h-[20px] rounded px-1 text-[10px] cursor-pointer" style={{ color: "var(--mote-text-secondary)" }}>
+                      <button type="button" onClick={() => onRequestKillPid(null)} className="h-[20px] rounded px-1 text-[10px] cursor-pointer" style={{ color: "var(--motehalo-text-secondary)" }}>
                         取消
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-0.5">
                       {g.exePath && (
-                        <button type="button" title="在资源管理器中定位程序" onClick={() => onRevealExe(g.exePath!)} className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--mote-surface)]" style={{ color: "var(--mote-text-tertiary)" }}>
+                        <button type="button" title="在资源管理器中定位程序" onClick={() => onRevealExe(g.exePath!)} className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                           <FolderOpen size={11} />
                         </button>
                       )}
@@ -215,8 +215,8 @@ export const PerfProcessGroupsCard: React.FC<{
                           data-testid={`perf-kill-${g.primaryPid}`}
                           title={`结束主进程 ${g.displayName} (PID ${g.primaryPid})`}
                           onClick={() => onRequestKillPid(g.primaryPid)}
-                          className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--mote-danger-soft)] hover:text-[var(--mote-danger)]"
-                          style={{ color: "var(--mote-text-tertiary)" }}
+                          className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
+                          style={{ color: "var(--motehalo-text-tertiary)" }}
                         >
                           <X size={11.5} />
                         </button>
@@ -227,16 +227,16 @@ export const PerfProcessGroupsCard: React.FC<{
               </div>
 
               {expanded && g.pids.length > 1 && (
-                <div className="flex flex-col gap-0.5 px-2.5 pb-1.5 pt-1" style={{ borderTop: "1px solid var(--mote-border)" }}>
+                <div className="flex flex-col gap-0.5 px-2.5 pb-1.5 pt-1" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
                   {g.pids.slice(0, 5).map((sub) => (
                     <div key={sub.pid} className="flex h-[22px] items-center justify-between gap-2 text-[10px]">
-                      <span className="font-mono tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>PID {sub.pid}</span>
+                      <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>PID {sub.pid}</span>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+                        <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                           {sub.cpuPercent.toFixed(1)}% · {formatMemMbCompact(sub.memoryMb)}
                         </span>
                         {!g.protected && (
-                          <button type="button" onClick={() => onKillPID(sub.pid, g.displayName)} title={`结束 PID ${sub.pid}`} className="inline-flex h-4 w-4 items-center justify-center rounded cursor-pointer hover:bg-[var(--mote-danger-soft)] hover:text-[var(--mote-danger)]" style={{ color: "var(--mote-text-tertiary)" }}>
+                          <button type="button" onClick={() => onKillPID(sub.pid, g.displayName)} title={`结束 PID ${sub.pid}`} className="inline-flex h-4 w-4 items-center justify-center rounded cursor-pointer hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                             <X size={10} />
                           </button>
                         )}
@@ -263,7 +263,7 @@ export const PerfDiskStrip: React.FC<{
     style={{ gridTemplateColumns: disks.length === 1 ? "1fr" : "repeat(auto-fill, minmax(140px, 1fr))" }}
   >
     {disks.slice(0, 4).map((d) => {
-      const warnCol = d.usedPercent >= 92 ? "#DC2626" : d.usedPercent >= 85 ? "#D97706" : "var(--mote-accent)";
+      const warnCol = d.usedPercent >= 92 ? "#DC2626" : d.usedPercent >= 85 ? "#D97706" : "var(--motehalo-accent)";
       return (
         <button
           key={d.drive}
@@ -271,19 +271,19 @@ export const PerfDiskStrip: React.FC<{
           data-testid={`perf-disk-${d.drive.replace(":", "")}`}
           title={`打开 ${d.drive}\\ (${d.label || "本地磁盘"}) · 已用 ${d.usedGb} / ${d.totalGb} GB`}
           onClick={() => onOpenDrive(d.drive)}
-          className="mote-focus-ring flex flex-col gap-1 rounded-[10px] px-2.5 py-1.5 text-left cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-          style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+          className="motehalo-focus-ring flex flex-col gap-1 rounded-[10px] px-2.5 py-1.5 text-left cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center justify-between gap-1 text-[10.5px]">
             <span className="inline-flex items-center gap-1 font-semibold">
               <HardDrive size={11} style={{ color: warnCol }} />
               <span>{d.drive}</span>
             </span>
-            <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
               剩 {d.freeGb.toFixed(0)}G
             </span>
           </div>
-          <div className="h-[3px] w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
+          <div className="h-[3px] w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
             <div className="h-full rounded-full" style={{ width: `${Math.min(100, d.usedPercent)}%`, backgroundColor: warnCol }} />
           </div>
         </button>
@@ -306,7 +306,7 @@ export const PerfPopoverFooterBar: React.FC<{
   return (
     <div
       className={`grid h-[42px] shrink-0 ${isUnixDesktop ? "grid-cols-1" : "grid-cols-3"} gap-1.5 px-2.5 py-1.5`}
-      style={{ backgroundColor: "var(--mote-surface)", borderTop: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-surface)", borderTop: "1px solid var(--motehalo-border)" }}
     >
       {!isUnixDesktop && (
         <button
@@ -314,8 +314,8 @@ export const PerfPopoverFooterBar: React.FC<{
           data-testid="perf-action-trim-memory"
           disabled={trimBusy}
           onClick={onTrimMemory}
-          className="mote-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
-          style={{ backgroundColor: "var(--mote-accent-soft)", border: "1px solid var(--mote-accent-ring, var(--mote-accent))", color: "var(--mote-accent)" }}
+          className="motehalo-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
+          style={{ backgroundColor: "var(--motehalo-accent-soft)", border: "1px solid var(--motehalo-accent-ring, var(--motehalo-accent))", color: "var(--motehalo-accent)" }}
         >
           {trimBusy ? <Loader2 size={11.5} className="animate-spin" /> : <Sparkles size={11.5} />}
           <span>内存瘦身</span>
@@ -326,8 +326,8 @@ export const PerfPopoverFooterBar: React.FC<{
           type="button"
           data-testid="perf-action-unlocker"
           onClick={onOpenUnlocker}
-          className="mote-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-          style={{ border: "1px solid var(--mote-border)", color: "var(--mote-text-primary)" }}
+          className="motehalo-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
         >
           <Unlock size={11.5} />
           <span>解除占用</span>
@@ -337,8 +337,8 @@ export const PerfPopoverFooterBar: React.FC<{
         type="button"
         data-testid="perf-action-taskmgr"
         onClick={onOpenTaskManager}
-        className="mote-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-        style={{ border: "1px solid var(--mote-border)", color: "var(--mote-text-primary)" }}
+        className="motehalo-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
       >
         <Activity size={11.5} />
         <span>{monitorLabel}</span>

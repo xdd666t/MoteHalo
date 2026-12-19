@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/trae/codec"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/trae/codec"
 )
 
 type Plugin struct {
@@ -349,7 +349,7 @@ func (p *Plugin) ClaimImportItem(raw map[string]any, hint string) (spi.UpsertAcc
 		return spi.UpsertAccountCmd{}, false, nil
 	}
 
-	variantHint := spi.NonEmptyOr(hostenv.FirstString(raw, "_mote_variant", "variant", "platform_id", "platformId"), hint)
+	variantHint := spi.NonEmptyOr(hostenv.FirstString(raw, "_motehalo_variant", "variant", "platform_id", "platformId"), hint)
 	variant := detectTraeVariantFromMaps(variantHint, raw, authRaw, profRaw, srvRaw, entRaw)
 	uid := hostenv.FirstString(raw, "user_id", "userId", "uid")
 	email := strings.ToLower(spi.NonEmptyOr(hostenv.FirstString(raw, "email"), "unknown"))

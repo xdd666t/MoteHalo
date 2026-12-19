@@ -1,6 +1,6 @@
 package gateway
 
-import "mote/backend/internal/core/contract"
+import "motehalo/backend/internal/core/contract"
 
 const (
 	TraceModalTabKey         = "codex.revproxy_modal_tab"

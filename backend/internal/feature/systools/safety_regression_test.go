@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func newTestSysToolsRuntime(t *testing.T) *Runtime {
@@ -119,9 +119,9 @@ func TestParsePathEntriesAndEnvValidation(t *testing.T) {
 	rt := newTestSysToolsRuntime(t)
 	existingDir := t.TempDir()
 	missingDir := filepath.Join(existingDir, "definitely-missing-subdir")
-	t.Setenv("MOTE_TEST_DIR", existingDir)
+	t.Setenv("MOTEHALO_TEST_DIR", existingDir)
 
-	rawPath := existingDir + string(os.PathListSeparator) + "%MOTE_TEST_DIR%" + string(os.PathListSeparator) + missingDir
+	rawPath := existingDir + string(os.PathListSeparator) + "%MOTEHALO_TEST_DIR%" + string(os.PathListSeparator) + missingDir
 	entries, dead := parsePathEntries(rawPath, "user")
 	if len(entries) != 3 || dead != 1 {
 		t.Fatalf("expected 3 path entries with 1 dead, got len=%d dead=%d entries=%+v", len(entries), dead, entries)

@@ -54,7 +54,7 @@ func TestVerifyAndExtractArchiveRejectsTamperAndZipSlip(t *testing.T) {
 		t.Fatal(err)
 	}
 	archiveBytes, sig := buildSignedArchiveBytes(t, priv, map[string][]byte{
-		"Mote.exe":            []byte("new-exe-v0.2.38"),
+		"MoteHalo.exe":            []byte("new-exe-v0.2.38"),
 		"web-dist/index.html": []byte("<html>v0.2.38</html>"),
 	})
 	archivePath := filepath.Join(t.TempDir(), "update.tar.gz")
@@ -101,7 +101,7 @@ func TestVerifyAndExtractArchiveRejectsTamperAndZipSlip(t *testing.T) {
 
 func TestIsReplaceLockOrPermissionError(t *testing.T) {
 	positives := []error{
-		errors.New(`mygo: installing the update: rename D:\APP\Mote\Mote.exe D:\APP\Mote\.Mote.exe.old-27952: Access is denied.`),
+		errors.New(`mygo: installing the update: rename D:\APP\MoteHalo\MoteHalo.exe D:\APP\MoteHalo\.MoteHalo.exe.old-27952: Access is denied.`),
 		errors.New(`The process cannot access the file because it is being used by another process.`),
 		errors.New(`cannot write next to the app: permission denied`),
 		os.ErrPermission,
@@ -117,7 +117,7 @@ func TestIsReplaceLockOrPermissionError(t *testing.T) {
 }
 
 func TestApplyStagedEntriesReplacesReadOnlyAndCleansOldBackups(t *testing.T) {
-	targetDir := filepath.Join(t.TempDir(), "Mote")
+	targetDir := filepath.Join(t.TempDir(), "MoteHalo")
 	stagedDir := filepath.Join(t.TempDir(), "staged-app")
 	if err := os.MkdirAll(filepath.Join(targetDir, "web-dist"), 0o755); err != nil {
 		t.Fatal(err)
@@ -126,14 +126,14 @@ func TestApplyStagedEntriesReplacesReadOnlyAndCleansOldBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	oldExe := filepath.Join(targetDir, "Mote.exe")
+	oldExe := filepath.Join(targetDir, "MoteHalo.exe")
 	if err := os.WriteFile(oldExe, []byte("old-binary"), 0o444); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(targetDir, "web-dist", "index.html"), []byte("old-ui"), 0o444); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(stagedDir, "Mote.exe"), []byte("new-binary-v0.2.38"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(stagedDir, "MoteHalo.exe"), []byte("new-binary-v0.2.38"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(stagedDir, "web-dist", "index.html"), []byte("new-ui-v0.2.38"), 0o644); err != nil {
@@ -162,7 +162,7 @@ func TestApplyStagedEntriesReplacesReadOnlyAndCleansOldBackups(t *testing.T) {
 
 	gotExe, err := os.ReadFile(oldExe)
 	if err != nil || string(gotExe) != "new-binary-v0.2.38" {
-		t.Fatalf("expected replaced Mote.exe, got %q (err=%v)", gotExe, err)
+		t.Fatalf("expected replaced MoteHalo.exe, got %q (err=%v)", gotExe, err)
 	}
 	gotUI, err := os.ReadFile(filepath.Join(targetDir, "web-dist", "index.html"))
 	if err != nil || string(gotUI) != "new-ui-v0.2.38" {
@@ -180,7 +180,7 @@ func TestValidateStagedUpdateJobRejectsUnsafeTargets(t *testing.T) {
 	if err := os.MkdirAll(staged, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join(dir, "Mote")
+	target := filepath.Join(dir, "MoteHalo")
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestMyGoUpdateProviderRelaunchWithErrorHandlesUACCancelAndSuccess(t *testin
 			job: StagedUpdateJob{
 				TargetDir:    filepath.Join(workDir, "target"),
 				StagedAppDir: filepath.Join(workDir, "app"),
-				RelaunchExe:  filepath.Join(workDir, "target", "Mote.exe"),
+				RelaunchExe:  filepath.Join(workDir, "target", "MoteHalo.exe"),
 			},
 		},
 		needsElevationFn: func(string, string) bool { return true },

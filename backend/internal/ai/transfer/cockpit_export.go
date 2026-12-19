@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // exportCockpitJSON 委托各平台 spi.CockpitExportCapable 输出第三方 Cockpit 兼容明文 JSON（零核心平台分支）。
@@ -114,7 +114,7 @@ func (s *Service) buildCockpitExportPayload(ctx context.Context, plat string, by
 	root := map[string]any{
 		"type":        "account-transfer",
 		"version":     "1.0",
-		"source":      "mote",
+		"source":      "motehalo",
 		"app_version": foundation.AppVersion(),
 		"exported_at": time.Now().UTC().Format(time.RFC3339),
 		"platforms":   platformsObj,

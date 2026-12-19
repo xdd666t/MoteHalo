@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { WebdavSyncSection } from "../webdav/WebdavSyncSection";
 
 afterEach(() => {
@@ -27,7 +27,7 @@ function createMockEnv(overrides: {
               autoSync: false,
               url: "",
               username: "",
-              remoteDir: "MoteBackups",
+              remoteDir: "MoteHaloBackups",
               retentionDays: 30,
               intervalHours: 24,
               hasPassword: false,
@@ -44,7 +44,7 @@ function createMockEnv(overrides: {
             autoSync: Boolean(params.autoSync),
             url: String(params.url ?? ""),
             username: String(params.username ?? ""),
-            remoteDir: String(params.remoteDir ?? "MoteBackups"),
+            remoteDir: String(params.remoteDir ?? "MoteHaloBackups"),
             retentionDays: Number(params.retentionDays ?? 30),
             intervalHours: 24,
             hasPassword: Boolean(params.password) || Boolean((overrides.snapshot?.config as any)?.hasPassword),
@@ -58,22 +58,22 @@ function createMockEnv(overrides: {
         return {
           ok: true,
           baseUrl: "https://dav.jianguoyun.com/dav",
-          remoteDir: "我的坚果云/MoteBackups",
-          targetDirUrl: "https://dav.jianguoyun.com/dav/%E6%88%91%E7%9A%84%E5%9D%9A%E6%9E%9C%E4%BA%91/MoteBackups",
-          message: "WebDAV 连接成功，已自动创建并使用目录「我的坚果云/MoteBackups」",
+          remoteDir: "我的坚果云/MoteHaloBackups",
+          targetDirUrl: "https://dav.jianguoyun.com/dav/%E6%88%91%E7%9A%84%E5%9D%9A%E6%9E%9C%E4%BA%91/MoteHaloBackups",
+          message: "WebDAV 连接成功，已自动创建并使用目录「我的坚果云/MoteHaloBackups」",
         };
       case "webdav.listBackups":
         return { items: overrides.backups ?? [] };
       case "webdav.previewRestore":
         return (
           overrides.preview ?? {
-            fileName: "mote-backup-2026-12-05_18-30-00.enc.zip",
+            fileName: "motehalo-backup-2026-12-05_18-30-00.enc.zip",
             sizeBytes: 4096,
             unlocked: true,
             autoUnlockedVault: true,
             needsPassword: false,
             manifest: {
-              format: "mote-webdav-sync-v1",
+              format: "motehalo-webdav-sync-v1",
               appVersion: "0.2.0",
               createdAt: "2026-12-05T10:30:00Z",
               createdAtMs: 1764930600000,
@@ -183,7 +183,7 @@ describe("WebdavSyncSection", () => {
           autoSync: true,
           url: "https://dav.jianguoyun.com/dav",
           username: "alice@example.com",
-          remoteDir: "MoteBackups",
+          remoteDir: "MoteHaloBackups",
           retentionDays: 30,
           intervalHours: 24,
           hasPassword: true,
@@ -192,17 +192,17 @@ describe("WebdavSyncSection", () => {
         operation: "idle",
         deviceName: "DEV-PC",
         remoteNotice: {
-          fileName: "mote-backup-2026-12-05_18-30-00.enc.zip",
+          fileName: "motehalo-backup-2026-12-05_18-30-00.enc.zip",
           createdAt: 1764930600000,
           sizeBytes: 4096,
           encrypted: true,
-          remoteDir: "MoteBackups",
+          remoteDir: "MoteHaloBackups",
         },
       },
       backups: [
         {
-          fileName: "mote-backup-2026-12-05_18-30-00.enc.zip",
-          href: "/dav/MoteBackups/mote-backup-2026-12-05_18-30-00.enc.zip",
+          fileName: "motehalo-backup-2026-12-05_18-30-00.enc.zip",
+          href: "/dav/MoteHaloBackups/motehalo-backup-2026-12-05_18-30-00.enc.zip",
           encrypted: true,
           sizeBytes: 4096,
           createdAt: 1764930600000,
@@ -240,7 +240,7 @@ describe("WebdavSyncSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "确认智能合并恢复" }));
     await waitFor(() => {
       expect(callSpy).toHaveBeenCalledWith("webdav.applyRestore", {
-        fileName: "mote-backup-2026-12-05_18-30-00.enc.zip",
+        fileName: "motehalo-backup-2026-12-05_18-30-00.enc.zip",
         mode: "merge",
         passphrase: undefined,
       });
@@ -258,7 +258,7 @@ describe("WebdavSyncSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "确认删除" }));
     await waitFor(() => {
       expect(callSpy).toHaveBeenCalledWith("webdav.deleteBackup", {
-        fileName: "mote-backup-2026-12-05_18-30-00.enc.zip",
+        fileName: "motehalo-backup-2026-12-05_18-30-00.enc.zip",
       });
     });
   });
@@ -271,7 +271,7 @@ describe("WebdavSyncSection", () => {
           autoSync: false,
           url: "https://dav.jianguoyun.com/dav",
           username: "alice@example.com",
-          remoteDir: "MoteBackups",
+          remoteDir: "MoteHaloBackups",
           retentionDays: 30,
           intervalHours: 24,
           hasPassword: true,
@@ -284,7 +284,7 @@ describe("WebdavSyncSection", () => {
         if (method === "webdav.uploadNow") {
           return {
             skipped: false,
-            fileName: "mote-backup-2026-12-05_21-00-00.enc.zip",
+            fileName: "motehalo-backup-2026-12-05_21-00-00.enc.zip",
             sizeBytes: 2048,
             message: "加密同步上传成功",
           };
@@ -345,7 +345,7 @@ describe("WebdavSyncSection", () => {
           autoSync: false,
           url: "https://dav.jianguoyun.com/dav",
           username: "alice@example.com",
-          remoteDir: "MoteBackups",
+          remoteDir: "MoteHaloBackups",
           retentionDays: 30,
           intervalHours: 24,
           hasPassword: true,

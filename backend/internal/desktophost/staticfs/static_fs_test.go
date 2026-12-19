@@ -10,7 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	corehttp "mote/backend/internal/core/http"
+	corehttp "motehalo/backend/internal/core/http"
 )
 
 func TestPinnedStaticFSFreezeSurvivesInPlaceReplacement(t *testing.T) {

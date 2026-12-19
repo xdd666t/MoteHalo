@@ -1,13 +1,13 @@
 import React from "react";
 import { AlertTriangle, Clock, Layers } from "lucide-react";
-import { MoteBadge } from "@mote/core-design-system";
+import { MoteHaloBadge } from "@motehalo/core-design-system";
 import {
   formatShortDateTime,
   maskIdentity,
   planBadgeTone,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import type { T3CodePayload, T3CodeQuota } from "./types";
 
 export const T3CodeAccountCard: React.FC<{
@@ -52,11 +52,11 @@ export const T3CodeAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(p.email || rawIdentity)}
         badges={
           <>
-            <MoteBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
+            <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -64,21 +64,21 @@ export const T3CodeAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2.5 text-[11px]"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="flex items-center gap-1" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <Layers size={11} />
             Provider 绑定
           </span>
-          <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {q?.totalProviders ? `${q.boundProviders ?? 0} / ${q.totalProviders} 已绑定` : "可配置 Codex / AG"}
           </span>
         </div>
         {p.expiresAt ? (
           <div
             className="flex items-center justify-between gap-2 text-[10px] font-mono"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <span className="flex items-center gap-1">
               <Clock size={9} />
@@ -92,7 +92,7 @@ export const T3CodeAccountCard: React.FC<{
       {alertMessage && (
         <div
           className="flex items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
+          style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
         >
           <AlertTriangle size={12} className="shrink-0" />
           <span className="truncate">{alertMessage}</span>

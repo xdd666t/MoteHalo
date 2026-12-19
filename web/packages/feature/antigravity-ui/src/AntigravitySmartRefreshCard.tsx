@@ -1,6 +1,6 @@
 import React from "react";
 import { Gauge } from "lucide-react";
-import { MoteSwitch } from "@mote/core-design-system";
+import { MoteHaloSwitch } from "@motehalo/core-design-system";
 import {
   AntigravitySmartRefreshMinCooldownSeconds,
   AntigravitySmartRefreshPresets,
@@ -37,21 +37,21 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
     <div
       data-testid="smart-refresh-settings-card"
       className="flex flex-col gap-3 rounded-[12px] p-3.5"
-      style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-start gap-2">
-          <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--mote-accent)" }} />
+          <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
           <div>
-            <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               Antigravity 消费驱动智能主动刷新
             </div>
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               只读监测本地会话消耗，达标时自动走官方 agy CLI 刷新当前活跃号（无消费零请求）
             </div>
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={value.enabled}
           disabled={disabled}
           onChange={(enabled) => onChange({ ...value, enabled })}
@@ -63,16 +63,16 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
         <>
           <div
             className="flex flex-wrap items-center justify-between gap-2 pt-2"
-            style={{ borderTop: "1px solid var(--mote-border)" }}
+            style={{ borderTop: "1px solid var(--motehalo-border)" }}
           >
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               触发灵敏度档位
             </span>
             <div
               role="radiogroup"
               aria-label="智能刷新灵敏度档位"
               className="inline-flex items-center gap-0.5 rounded-full p-0.5"
-              style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+              style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
             >
               {(
                 [
@@ -90,10 +90,10 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
                   aria-checked={value.profile === opt.id}
                   data-testid={`smart-refresh-profile-${opt.id}`}
                   onClick={() => selectProfile(opt.id)}
-                  className={`mote-focus-ring h-6 rounded-full px-2.5 text-[11px] font-medium transition-colors ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+                  className={`motehalo-focus-ring h-6 rounded-full px-2.5 text-[11px] font-medium transition-colors ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                   style={{
-                    backgroundColor: value.profile === opt.id ? "var(--mote-accent-soft)" : "transparent",
-                    color: value.profile === opt.id ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                    backgroundColor: value.profile === opt.id ? "var(--motehalo-accent-soft)" : "transparent",
+                    color: value.profile === opt.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                   }}
                 >
                   {opt.label}
@@ -129,9 +129,9 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
             />
             <div
               className="flex flex-col justify-between gap-1.5 rounded-[9px] px-2.5 py-2"
-              style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+              style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
             >
-              <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+              <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
                 安全硬冷却（≥ {AntigravitySmartRefreshMinCooldownSeconds} 秒）
               </span>
               <div className="flex items-center gap-1.5">
@@ -152,13 +152,13 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
                   }
                   className="h-6 w-16 rounded-[6px] px-2 font-mono text-[11px] outline-none disabled:cursor-not-allowed disabled:opacity-60"
                   style={{
-                    backgroundColor: "var(--mote-surface-subtle)",
-                    color: "var(--mote-text-primary)",
-                    border: "1px solid var(--mote-border)",
+                    backgroundColor: "var(--motehalo-surface-subtle)",
+                    color: "var(--motehalo-text-primary)",
+                    border: "1px solid var(--motehalo-border)",
                   }}
                 />
-                <span style={{ color: "var(--mote-text-tertiary)" }}>秒 · 低额自动加速</span>
-                <MoteSwitch
+                <span style={{ color: "var(--motehalo-text-tertiary)" }}>秒 · 低额自动加速</span>
+                <MoteHaloSwitch
                   checked={value.lowQuotaAccelerate}
                   disabled={disabled}
                   onChange={(lowQuotaAccelerate) => patchCustom({ lowQuotaAccelerate }, false)}
@@ -183,13 +183,13 @@ const ThresholdPair: React.FC<{
 }> = ({ label, fiveH, weekly, disabled = false, onChangeFiveH, onChangeWeekly }) => (
   <div
     className="flex flex-col gap-1.5 rounded-[9px] px-2.5 py-2"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
   >
-    <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+    <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
       {label}
     </span>
     <div className="flex items-center gap-2 font-mono text-[11px]">
-      <label className="inline-flex items-center gap-1" style={{ color: "var(--mote-text-tertiary)" }}>
+      <label className="inline-flex items-center gap-1" style={{ color: "var(--motehalo-text-tertiary)" }}>
         5h
         <input
           type="number"
@@ -201,14 +201,14 @@ const ThresholdPair: React.FC<{
           onChange={(e) => onChangeFiveH(Math.min(60, Math.max(1, Number(e.target.value) || fiveH)))}
           className="h-6 w-12 rounded-[6px] px-1.5 text-center outline-none disabled:cursor-not-allowed disabled:opacity-60"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-primary)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-primary)",
+            border: "1px solid var(--motehalo-border)",
           }}
         />
         %
       </label>
-      <label className="inline-flex items-center gap-1" style={{ color: "var(--mote-text-tertiary)" }}>
+      <label className="inline-flex items-center gap-1" style={{ color: "var(--motehalo-text-tertiary)" }}>
         周
         <input
           type="number"
@@ -220,9 +220,9 @@ const ThresholdPair: React.FC<{
           onChange={(e) => onChangeWeekly(Math.min(30, Math.max(0.5, Number(e.target.value) || weekly)))}
           className="h-6 w-12 rounded-[6px] px-1.5 text-center outline-none disabled:cursor-not-allowed disabled:opacity-60"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-primary)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-primary)",
+            border: "1px solid var(--motehalo-border)",
           }}
         />
         %

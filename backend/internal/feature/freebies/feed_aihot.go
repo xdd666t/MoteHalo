@@ -93,7 +93,7 @@ func (rt *Runtime) fetchFeedPayload(
 		return nil, "", "", res, false
 	}
 	req.Header.Set("Accept-Encoding", "gzip")
-	req.Header.Set("User-Agent", "Mote-FreebiesRadar/1.0")
+	req.Header.Set("User-Agent", "MoteHalo-FreebiesRadar/1.0")
 	if feed.ETag != "" {
 		req.Header.Set("If-None-Match", feed.ETag)
 	}

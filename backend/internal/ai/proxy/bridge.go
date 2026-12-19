@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // LocalProxyBridge 在 127.0.0.1:<ephemeral> 提供零明文凭据的 HTTP CONNECT / HTTP 转发桥，

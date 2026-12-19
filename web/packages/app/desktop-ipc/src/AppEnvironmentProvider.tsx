@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { OperationTraceManager } from "@mote/core-persistence";
+import type { OperationTraceManager } from "@motehalo/core-persistence";
 import type { BackendClient } from "./BackendClient";
-import { createMoteQueryClient } from "./queryClient";
+import { createMoteHaloQueryClient } from "./queryClient";
 
 export interface AppEnvironment {
   readonly backend: BackendClient;
@@ -17,7 +17,7 @@ export const AppEnvironmentProvider: React.FC<{
   readonly children: React.ReactNode;
 }> = ({ value, children }) => {
   const effectiveQueryClient = useMemo(
-    () => value.queryClient ?? createMoteQueryClient(),
+    () => value.queryClient ?? createMoteHaloQueryClient(),
     [value.queryClient],
   );
   const mergedEnv = useMemo<AppEnvironment>(

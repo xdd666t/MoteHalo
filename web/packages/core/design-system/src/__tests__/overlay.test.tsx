@@ -1,40 +1,40 @@
 import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MoteInlineFeedback } from "../MoteInlineFeedback";
+import { MoteHaloInlineFeedback } from "../MoteHaloInlineFeedback";
 import {
-  checkMoteOverlayExist,
-  dismissMoteDialog,
+  checkMoteHaloOverlayExist,
+  dismissMoteHaloDialog,
   getOverlayExitMs,
   imperativeOverlayStore,
-  MoteConfirmDialog,
-  MoteDialogFrame,
-  MoteDrawer,
-  MoteLightbox,
-  MoteOverlayPortal,
-  MoteOverlayProvider,
-  moteToast,
-  showMoteConfirm,
-  showMoteDialog,
-  showMoteToast,
-  updateMoteDialog,
+  MoteHaloConfirmDialog,
+  MoteHaloDialogFrame,
+  MoteHaloDrawer,
+  MoteHaloLightbox,
+  MoteHaloOverlayPortal,
+  MoteHaloOverlayProvider,
+  motehaloToast,
+  showMoteHaloConfirm,
+  showMoteHaloDialog,
+  showMoteHaloToast,
+  updateMoteHaloDialog,
   useRetainedPresence,
 } from "../dialog";
 
-describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonner)", () => {
+describe("Unified MoteHalo Overlay & Toast System (Radix + Zustand Imperative + Sonner)", () => {
   beforeEach(() => {
     vi.useRealTimers();
   });
 
   afterEach(async () => {
-    moteToast.dismiss();
-    await dismissMoteDialog({ force: true });
+    motehaloToast.dismiss();
+    await dismissMoteHaloDialog({ force: true });
     vi.useRealTimers();
   });
 
   it("centers headerExtra tabs in a three-column header grid between title and close button", () => {
     render(
-      <MoteDialogFrame
+      <MoteHaloDialogFrame
         open
         onClose={() => {}}
         title="居中标题"
@@ -42,7 +42,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
         testId="hdr-center-dialog"
       >
         body
-      </MoteDialogFrame>,
+      </MoteHaloDialogFrame>,
     );
     const center = screen.getByTestId("dialog-header-center");
     expect(center.className).toContain("justify-center");
@@ -62,7 +62,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
       const [confirmOpen, setConfirmOpen] = useState(true);
       return (
         <>
-          <MoteDialogFrame
+          <MoteHaloDialogFrame
             open={baseOpen}
             onClose={() => {
               onCloseBase();
@@ -71,8 +71,8 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
             title="主设置弹窗"
           >
             <div>基础弹窗内容</div>
-          </MoteDialogFrame>
-          <MoteConfirmDialog
+          </MoteHaloDialogFrame>
+          <MoteHaloConfirmDialog
             open={confirmOpen}
             title="二次确认"
             description="确认删除？"
@@ -89,7 +89,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     render(<Harness />);
     expect(screen.getByText("主设置弹窗")).toBeTruthy();
     expect(screen.getByText("二次确认")).toBeTruthy();
-    expect(checkMoteOverlayExist()).toBe(true);
+    expect(checkMoteHaloOverlayExist()).toBe(true);
 
     // IME 输入法组合态按 Esc 不得误关
     const composingEvt = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
@@ -107,21 +107,21 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     // 第二次按 Esc：关闭底层主弹窗
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onCloseBase).toHaveBeenCalledTimes(1);
-    expect(checkMoteOverlayExist()).toBe(false);
+    expect(checkMoteHaloOverlayExist()).toBe(false);
   });
 
   it("prevents drag-out backdrop close, enforces 200ms open guard, and mounts dismiss shield", () => {
     vi.useFakeTimers();
     const onClose = vi.fn();
     render(
-      <MoteOverlayProvider>
-        <MoteDialogFrame open onClose={onClose} title="防误关验证" testId="guard-surface">
+      <MoteHaloOverlayProvider>
+        <MoteHaloDialogFrame open onClose={onClose} title="防误关验证" testId="guard-surface">
           <input data-testid="inside-input" defaultValue="hello" />
-        </MoteDialogFrame>
-      </MoteOverlayProvider>,
+        </MoteHaloDialogFrame>
+      </MoteHaloOverlayProvider>,
     );
 
-    const layer = document.querySelector('[data-mote-overlay-layer="true"]') as HTMLElement;
+    const layer = document.querySelector('[data-motehalo-overlay-layer="true"]') as HTMLElement;
     const input = screen.getByTestId("inside-input");
 
     // 1. 开启 200ms 保护窗内点遮罩不关
@@ -143,21 +143,21 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     fireEvent.mouseDown(layer);
     fireEvent.click(layer);
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('[data-mote-dismiss-shield="true"]')).toBeTruthy();
+    expect(document.querySelector('[data-motehalo-dismiss-shield="true"]')).toBeTruthy();
 
     act(() => {
       vi.advanceTimersByTime(220);
     });
-    expect(document.querySelector('[data-mote-dismiss-shield="true"]')).toBeNull();
+    expect(document.querySelector('[data-motehalo-dismiss-shield="true"]')).toBeNull();
   });
 
   it("blocks Escape and backdrop when dismissible=false and triggers micro-nudge via additive WAAPI", () => {
     vi.useFakeTimers();
     const onClose = vi.fn();
     render(
-      <MoteDialogFrame open onClose={onClose} dismissible={false} title="不可关闭弹窗" testId="locked-surface">
+      <MoteHaloDialogFrame open onClose={onClose} dismissible={false} title="不可关闭弹窗" testId="locked-surface">
         <div>执行中...</div>
-      </MoteDialogFrame>,
+      </MoteHaloDialogFrame>,
     );
 
     // 隐藏关闭按钮
@@ -191,13 +191,13 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
 
     render(
       <>
-        <MoteDrawer open onClose={onCloseDrawer} title="测试抽屉" testId="test-drawer">
+        <MoteHaloDrawer open onClose={onCloseDrawer} title="测试抽屉" testId="test-drawer">
           <button type="button" data-testid="drawer-first">第一项</button>
           <button type="button" data-testid="drawer-last">最后一项</button>
-        </MoteDrawer>
-        <MoteLightbox open onClose={onCloseLightbox} ariaLabel="灯箱预览" testId="test-lightbox">
+        </MoteHaloDrawer>
+        <MoteHaloLightbox open onClose={onCloseLightbox} ariaLabel="灯箱预览" testId="test-lightbox">
           <img alt="preview" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
-        </MoteLightbox>
+        </MoteHaloLightbox>
       </>,
     );
 
@@ -210,15 +210,15 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     expect(onCloseDrawer).toHaveBeenCalledTimes(0);
   });
 
-  it("supports imperative showMoteDialog + in-place updateMoteDialog + mixed LIFO Escape stack", async () => {
+  it("supports imperative showMoteHaloDialog + in-place updateMoteHaloDialog + mixed LIFO Escape stack", async () => {
     const onCloseDeclarative = vi.fn();
     const onDismissImperative = vi.fn();
 
     const Harness: React.FC = () => {
       const [open, setOpen] = useState(true);
       return (
-        <MoteOverlayProvider>
-          <MoteDialogFrame
+        <MoteHaloOverlayProvider>
+          <MoteHaloDialogFrame
             open={open}
             onClose={() => {
               onCloseDeclarative();
@@ -227,8 +227,8 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
             title="底层声明式弹窗"
           >
             <div>声明式内容</div>
-          </MoteDialogFrame>
-        </MoteOverlayProvider>
+          </MoteHaloDialogFrame>
+        </MoteHaloOverlayProvider>
       );
     };
 
@@ -237,7 +237,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
 
     // 在声明式弹窗之上弹出命令式弹窗
     act(() => {
-      void showMoteDialog({
+      void showMoteHaloDialog({
         tag: "imp-live-test",
         title: "命令式弹窗 v1",
         onDismiss: onDismissImperative,
@@ -252,7 +252,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
 
     // 原地热更新，无需重挂载
     act(() => {
-      updateMoteDialog("imp-live-test", {
+      updateMoteHaloDialog("imp-live-test", {
         title: "命令式弹窗 v2",
         render: () => <div data-testid="imp-body">状态二</div>,
       });
@@ -275,16 +275,16 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     expect(onCloseDeclarative).toHaveBeenCalledTimes(1);
   });
 
-  it("resolves showMoteConfirm promise accurately on confirm/cancel", async () => {
+  it("resolves showMoteHaloConfirm promise accurately on confirm/cancel", async () => {
     render(
-      <MoteOverlayProvider>
+      <MoteHaloOverlayProvider>
         <div>app</div>
-      </MoteOverlayProvider>,
+      </MoteHaloOverlayProvider>,
     );
 
     let resultPromise!: Promise<boolean>;
     act(() => {
-      resultPromise = showMoteConfirm({
+      resultPromise = showMoteHaloConfirm({
         tag: "imp-confirm-test",
         title: "命令式确认",
         description: "确定执行该高危操作？",
@@ -301,17 +301,17 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     await expect(resultPromise).resolves.toBe(true);
   });
 
-  it("renders Sonner toasts via moteToast and showMoteToast with action callbacks", async () => {
+  it("renders Sonner toasts via motehaloToast and showMoteHaloToast with action callbacks", async () => {
     const onUndo = vi.fn();
     render(
-      <MoteOverlayProvider>
+      <MoteHaloOverlayProvider>
         <div>app</div>
-      </MoteOverlayProvider>,
+      </MoteHaloOverlayProvider>,
     );
 
     act(() => {
-      showMoteToast("配置已保存");
-      moteToast.success("已移除图片", {
+      showMoteHaloToast("配置已保存");
+      motehaloToast.success("已移除图片", {
         action: { label: "撤销", onClick: onUndo },
       });
     });
@@ -326,15 +326,15 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     expect(onUndo).toHaveBeenCalledTimes(1);
   });
 
-  it("renders MoteInlineFeedback in a stable slot without shifting layout when toggled", () => {
+  it("renders MoteHaloInlineFeedback in a stable slot without shifting layout when toggled", () => {
     const { rerender } = render(
-      <MoteInlineFeedback message="" tone="danger" slotTestId="fb-slot" testId="fb-pill" />,
+      <MoteHaloInlineFeedback message="" tone="danger" slotTestId="fb-slot" testId="fb-pill" />,
     );
     expect(screen.getByTestId("fb-slot")).toBeTruthy();
     expect(screen.queryByTestId("fb-pill")).toBeNull();
 
     rerender(
-      <MoteInlineFeedback
+      <MoteHaloInlineFeedback
         message="请设置至少 6 位主密码"
         tone="danger"
         slotTestId="fb-slot"
@@ -347,7 +347,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     expect(pill.textContent).toContain("请设置至少 6 位主密码");
 
     rerender(
-      <MoteInlineFeedback
+      <MoteHaloInlineFeedback
         message="即将覆盖本地配置"
         tone="warning"
         slotTestId="fb-slot"
@@ -399,17 +399,17 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     expect(screen.queryByTestId("presence-probe")).toBeNull();
   });
 
-  it("supports passive MoteOverlayPortal without stealing focus, intercepting Escape, or counting as active modal", () => {
+  it("supports passive MoteHaloOverlayPortal without stealing focus, intercepting Escape, or counting as active modal", () => {
     const onClose = vi.fn();
     render(
-      <MoteOverlayPortal open onClose={onClose} ariaLabel="拖拽提示" passive testId="passive-layer">
+      <MoteHaloOverlayPortal open onClose={onClose} ariaLabel="拖拽提示" passive testId="passive-layer">
         <div>拖拽投放</div>
-      </MoteOverlayPortal>,
+      </MoteHaloOverlayPortal>,
     );
     const layer = screen.getByTestId("passive-layer");
     expect(layer.className).toContain("pointer-events-none");
     expect(layer.getAttribute("aria-modal")).toBeNull();
-    expect(checkMoteOverlayExist()).toBe(false);
+    expect(checkMoteHaloOverlayExist()).toBe(false);
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
@@ -418,7 +418,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
   it("keeps imperative drawer entry alive until drawerExitMs rather than modalExitMs", () => {
     vi.useFakeTimers();
     act(() => {
-      void showMoteDialog({
+      void showMoteHaloDialog({
         tag: "imp-drawer-exit",
         title: "侧边抽屉",
         motion: "drawer-right",
@@ -428,7 +428,7 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
     expect(imperativeOverlayStore.getState().entries).toHaveLength(1);
 
     act(() => {
-      void dismissMoteDialog({ tag: "imp-drawer-exit" });
+      void dismissMoteHaloDialog({ tag: "imp-drawer-exit" });
     });
     expect(imperativeOverlayStore.getState().entries[0]?.open).toBe(false);
 

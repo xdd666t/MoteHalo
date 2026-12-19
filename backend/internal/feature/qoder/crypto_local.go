@@ -12,10 +12,10 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/platform"
-	"mote/backend/internal/feature/qoder/codec"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/platform"
+	"motehalo/backend/internal/feature/qoder/codec"
 )
 
 const (

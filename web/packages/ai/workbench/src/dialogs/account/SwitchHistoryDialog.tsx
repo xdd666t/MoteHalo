@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { useAppEnvironment, useRpcQuery } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment, useRpcQuery } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
   PlatformBrandIcon,
@@ -10,7 +10,7 @@ import {
   getAllAIPlatformPlugins,
   maskIdentity,
   useAIStore,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export interface SwitchHistoryDialogProps {
   readonly open: boolean;
@@ -62,7 +62,7 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
   }, [open, filter]);
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title="切号审计与快照回滚"
@@ -78,8 +78,8 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
               onClick={() => setFilter(p)}
               className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
               style={{
-                backgroundColor: filter === p ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                color: filter === p ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                backgroundColor: filter === p ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                color: filter === p ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
               }}
             >
               {p === "all" ? "全部平台" : (getAIPlatformPlugin(p)?.displayName ?? p)}
@@ -88,16 +88,16 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
         </div>
 
         {loading ? (
-          <div className="flex flex-1 items-center justify-center py-8 text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="flex flex-1 items-center justify-center py-8 text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
             正在加载切号记录...
           </div>
         ) : entries.length === 0 ? (
           <div
             className="flex flex-1 items-center justify-center rounded-[11px] py-8 text-center text-xs"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px dashed var(--mote-border)",
-              color: "var(--mote-text-tertiary)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px dashed var(--motehalo-border)",
+              color: "var(--motehalo-text-tertiary)",
             }}
           >
             暂无切号记录
@@ -106,14 +106,14 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
           <div className="flex flex-col gap-2">
             {entries.map((h) => {
               const plugin = getAIPlatformPlugin(h.platform);
-              const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-              const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+              const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
+              const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
               const isRolling = busyId === h.snapshotId;
               return (
                 <div
                   key={h.id}
                   className="flex flex-col gap-1.5 rounded-[11px] px-3 py-2.5"
-                  style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+                  style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
@@ -123,15 +123,15 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                       >
                         <PlatformBrandIcon platformId={h.platform} size={13} />
                       </span>
-                      <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                      <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                         {maskIdentity(h.accountLabel, privacyMode)}
                       </span>
-                      {h.trigger === "auto" && <MoteBadge tone="purple">自动切号</MoteBadge>}
-                      {h.trigger === "external_detected" && <MoteBadge tone="warning">外部变更</MoteBadge>}
-                      {h.trigger === "tray" && <MoteBadge tone="accent">托盘切换</MoteBadge>}
-                      {h.trigger === "floating" && <MoteBadge tone="accent">悬浮卡</MoteBadge>}
+                      {h.trigger === "auto" && <MoteHaloBadge tone="purple">自动切号</MoteHaloBadge>}
+                      {h.trigger === "external_detected" && <MoteHaloBadge tone="warning">外部变更</MoteHaloBadge>}
+                      {h.trigger === "tray" && <MoteHaloBadge tone="accent">托盘切换</MoteHaloBadge>}
+                      {h.trigger === "floating" && <MoteHaloBadge tone="accent">悬浮卡</MoteHaloBadge>}
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {formatShortDateTime(h.createdAt)}
                     </span>
                   </div>
@@ -145,14 +145,14 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                     <div
                       data-testid="switch-history-reason"
                       className="text-[11px] leading-relaxed"
-                      style={{ color: "var(--mote-text-secondary)" }}
+                      style={{ color: "var(--motehalo-text-secondary)" }}
                     >
                       依据：{h.reason}
                     </div>
                   )}
 
                   {h.writtenTarget && (
-                    <div className="truncate font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <div className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {h.writtenTarget}
                     </div>
                   )}
@@ -161,7 +161,7 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                     <div className="flex items-center justify-end gap-1.5 pt-0.5">
                       {confirmId === h.id ? (
                         <>
-                          <MoteButton
+                          <MoteHaloButton
                             size="sm"
                             variant="danger"
                             disabled={isRolling}
@@ -171,24 +171,24 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
                                 await env.backend.call("ai.rollbackSwitch", { snapshotId: h.snapshotId! });
                                 setConfirmId(null);
                                 await Promise.all([reload(), loadOverview(), loadPlatform(h.platform)]);
-                                showMoteToast("已回滚至切前本机凭据");
+                                showMoteHaloToast("已回滚至切前本机凭据");
                               } catch (err) {
-                                showMoteToast(err instanceof Error ? err.message : "回滚失败");
+                                showMoteHaloToast(err instanceof Error ? err.message : "回滚失败");
                               } finally {
                                 setBusyId(null);
                               }
                             }}
                           >
                             确认回滚本机凭据
-                          </MoteButton>
-                          <MoteButton size="sm" variant="ghost" onClick={() => setConfirmId(null)}>
+                          </MoteHaloButton>
+                          <MoteHaloButton size="sm" variant="ghost" onClick={() => setConfirmId(null)}>
                             取消
-                          </MoteButton>
+                          </MoteHaloButton>
                         </>
                       ) : (
-                        <MoteButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => setConfirmId(h.id)}>
+                        <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => setConfirmId(h.id)}>
                           回滚切前状态
-                        </MoteButton>
+                        </MoteHaloButton>
                       )}
                     </div>
                   )}
@@ -198,6 +198,6 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
           </div>
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

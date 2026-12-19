@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, Coins } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -9,9 +9,9 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip } from "@motehalo/ai-usage";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import {
   formatWorkBuddyPartitionLabel,
   isWorkBuddyCN,
@@ -72,13 +72,13 @@ export const WorkBuddyAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(copyId)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            {!isCN && <MoteBadge tone="neutral">AI 国际版</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            {!isCN && <MoteHaloBadge tone="neutral">AI 国际版</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -87,23 +87,23 @@ export const WorkBuddyAccountCard: React.FC<{
       {/* 总积分主视觉 + 24h 临期预警 */}
       <div
         className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="min-w-0">
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             可用总积分
           </div>
           <div className="mt-0.5 flex items-baseline gap-2">
             <span
               className="font-mono text-[20px] font-bold leading-none tabular-nums"
-              style={{ color: "var(--mote-text-primary)" }}
+              style={{ color: "var(--motehalo-text-primary)" }}
             >
               {q?.unlimited ? "无限制" : q?.hasTotalLeft ? formatCredits(q.totalLeft) : "--"}
             </span>
             {q && !q.dosageNormal && q.dosageMessage && (
               <span
                 className="truncate text-[11px] font-medium"
-                style={{ color: "var(--mote-warning)" }}
+                style={{ color: "var(--motehalo-warning)" }}
               >
                 {q.dosageMessage}
               </span>
@@ -112,7 +112,7 @@ export const WorkBuddyAccountCard: React.FC<{
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {hasExpiring24h && (
-            <MoteBadge tone="warning">24h 到期 {formatCredits(q?.expiring24h)}</MoteBadge>
+            <MoteHaloBadge tone="warning">24h 到期 {formatCredits(q?.expiring24h)}</MoteHaloBadge>
           )}
           {q?.packages && q.packages.length > 0 && (
             <button
@@ -120,7 +120,7 @@ export const WorkBuddyAccountCard: React.FC<{
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => ctx.onOpenDetail()}
               className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-              style={{ color: "var(--mote-accent)" }}
+              style={{ color: "var(--motehalo-accent)" }}
             >
               <Coins size={11} />
               查看 {q.packages.length} 个积分包
@@ -139,15 +139,15 @@ export const WorkBuddyAccountCard: React.FC<{
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span
                     className="flex min-w-0 items-center gap-1.5"
-                    style={{ color: "var(--mote-text-secondary)" }}
+                    style={{ color: "var(--motehalo-text-secondary)" }}
                   >
                     <span className="font-medium">{g.label}</span>
                     {g.expiring && (
                       <span
                         className="rounded px-1 text-[10px] font-semibold"
                         style={{
-                          backgroundColor: "var(--mote-warning-soft)",
-                          color: "var(--mote-warning)",
+                          backgroundColor: "var(--motehalo-warning-soft)",
+                          color: "var(--motehalo-warning)",
                         }}
                       >
                         临期
@@ -155,14 +155,14 @@ export const WorkBuddyAccountCard: React.FC<{
                     )}
                   </span>
                   <div className="flex shrink-0 items-center gap-2 font-mono tabular-nums">
-                    <span style={{ color: "var(--mote-text-primary)" }}>
+                    <span style={{ color: "var(--motehalo-text-primary)" }}>
                       {g.unlimited ? "无限" : `${formatCredits(g.left)} / ${formatCredits(g.total)}`}
                     </span>
                     {g.timeMs && g.timeMs > nowMs && (
                       <span
                         className="inline-flex items-center gap-0.5 text-[10px]"
                         style={{
-                          color: g.expiring ? "var(--mote-warning)" : "var(--mote-text-tertiary)",
+                          color: g.expiring ? "var(--motehalo-warning)" : "var(--motehalo-text-tertiary)",
                         }}
                       >
                         <Clock size={9} />
@@ -171,7 +171,7 @@ export const WorkBuddyAccountCard: React.FC<{
                     )}
                   </div>
                 </div>
-                <MoteProgressBar percent={g.unlimited ? 100 : g.remainPct} tone={tone} height={4} />
+                <MoteHaloProgressBar percent={g.unlimited ? 100 : g.remainPct} tone={tone} height={4} />
               </div>
             );
           })}

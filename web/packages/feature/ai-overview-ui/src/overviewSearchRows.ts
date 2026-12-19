@@ -4,7 +4,7 @@ import {
   maskIdentity,
   type OverviewSnapshot,
   type UnifiedTableRow,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export function buildOverviewSearchRows(
   overview: OverviewSnapshot,

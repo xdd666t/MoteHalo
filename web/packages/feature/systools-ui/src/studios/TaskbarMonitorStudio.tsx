@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Gauge } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteCard, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloCard, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   DEFAULT_TASKBAR_CONFIG,
   type NetworkAdapterInfo,
@@ -100,9 +100,9 @@ export const TaskbarMonitorStudio: React.FC = () => {
           configRef.current = res.config;
           setState(res);
         }
-        if (toastMsg) showMoteToast(toastMsg);
+        if (toastMsg) showMoteHaloToast(toastMsg);
       } catch (err) {
-        showMoteToast(err instanceof Error ? err.message : "保存任务栏配置失败");
+        showMoteHaloToast(err instanceof Error ? err.message : "保存任务栏配置失败");
       } finally {
         if (seq === saveSeqRef.current) setSaving(false);
       }
@@ -135,7 +135,7 @@ export const TaskbarMonitorStudio: React.FC = () => {
   const toggleModule = (key: "showNet" | "showCpuRam" | "showAiQuota") => {
     const next = { showNet, showCpuRam, showAiQuota, [key]: !({ showNet, showCpuRam, showAiQuota }[key]) };
     if (!next.showNet && !next.showCpuRam && !next.showAiQuota) {
-      showMoteToast("请至少保留一个任务栏显示模块");
+      showMoteHaloToast("请至少保留一个任务栏显示模块");
       return;
     }
     void applyPatch(next);
@@ -147,7 +147,7 @@ export const TaskbarMonitorStudio: React.FC = () => {
       return;
     }
     if (pinnedPlatforms.length >= 2) {
-      showMoteToast("任务栏最多同时固定 2 个 AI 平台（超出可通过鼠标滚轮切换）");
+      showMoteHaloToast("任务栏最多同时固定 2 个 AI 平台（超出可通过鼠标滚轮切换）");
       return;
     }
     void applyPatch({ aiPlatforms: [...pinnedPlatforms, platformId] });
@@ -163,20 +163,20 @@ export const TaskbarMonitorStudio: React.FC = () => {
   }, [aiQuota.catalog, aiQuota.platforms, pinnedPlatforms]);
 
   const statusBadge = !cfg.enabled ? (
-    <MoteBadge tone="neutral">未启用</MoteBadge>
+    <MoteHaloBadge tone="neutral">未启用</MoteHaloBadge>
   ) : state.hiddenByFullscreen ? (
-    <MoteBadge tone="warning">全屏已自动隐藏</MoteBadge>
+    <MoteHaloBadge tone="warning">全屏已自动隐藏</MoteHaloBadge>
   ) : state.visible ? (
-    <MoteBadge tone="success">{state.ownerBound ? "运行中 · Win11 内核融合" : "运行中 · <2MB 内存"}</MoteBadge>
+    <MoteHaloBadge tone="success">{state.ownerBound ? "运行中 · Win11 内核融合" : "运行中 · <2MB 内存"}</MoteHaloBadge>
   ) : (
-    <MoteBadge tone="warning">等待桌面就绪</MoteBadge>
+    <MoteHaloBadge tone="warning">等待桌面就绪</MoteHaloBadge>
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3.5 overflow-y-auto p-4">
-      <MoteCard className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <MoteHaloCard className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
             <Gauge size={18} />
           </div>
           <div className="flex flex-col gap-0.5">
@@ -184,16 +184,16 @@ export const TaskbarMonitorStudio: React.FC = () => {
               <span className="text-[13.5px] font-semibold">任务栏监控</span>
               {statusBadge}
             </div>
-            <span className="text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               自由组合网速、极简 CPU/内存与 AI 额度微圆环 · 单击额度即弹 Fluent 快捷切号浮层
             </span>
           </div>
         </div>
         <div className="flex items-center gap-2.5">
-          <span className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             {cfg.enabled ? "已开启显示" : "点击开启"}
           </span>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={cfg.enabled}
             disabled={saving}
             ariaLabel="开启任务栏监控"
@@ -205,7 +205,7 @@ export const TaskbarMonitorStudio: React.FC = () => {
             }
           />
         </div>
-      </MoteCard>
+      </MoteHaloCard>
 
       <TaskbarPreviewStage config={cfg} sample={latest} aiQuota={aiQuota} backdrop={backdrop} onChangeBackdrop={setBackdrop} />
       <TaskbarMetricsGrid latest={latest} history={history} unit={cfg.unit} />

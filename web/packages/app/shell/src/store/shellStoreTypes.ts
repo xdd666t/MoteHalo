@@ -1,9 +1,9 @@
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
   createScopedStoreContext,
   type DisposableStoreApi,
   type LocalFileRef,
-} from "@mote/core-foundation";
+} from "@motehalo/core-foundation";
 import {
   findRouteMetaOrFirst,
   getDefaultPinnedRouteIds,
@@ -12,14 +12,14 @@ import {
   PINNED_ROUTES_EMPTY_SENTINEL,
   type FileRelayPayload,
   type MainRouteId,
-} from "@mote/core-navigation";
-import { OperationTraceKeys } from "@mote/core-persistence";
+} from "@motehalo/core-navigation";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
 import {
   buildSideNavItems,
   buildSideNavSections,
   ShellSidebarModes,
   SideNavItemStatus,
-  type MoteSideNavItem,
+  type MoteHaloSideNavItem,
   type ShellSidebarMode,
   type SideNavSections,
 } from "../ShellContracts";
@@ -139,7 +139,7 @@ export function selectSideNavSections(
 
 export function selectSideNavItems(
   state: Pick<ShellStoreState, "pinnedRouteIds" | "activeRoute">,
-): MoteSideNavItem[] {
+): MoteHaloSideNavItem[] {
   return buildSideNavItems(state.pinnedRouteIds, state.activeRoute);
 }
 

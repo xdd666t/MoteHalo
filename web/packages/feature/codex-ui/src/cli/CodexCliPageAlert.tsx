@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
 import type { CodexCLIStatus } from "../types";
 import { CodexCliBanner, isCliInstallBusy, isCliReadyAndCompatible } from "./CodexCliBanner";
 
@@ -42,7 +42,7 @@ export const CodexCliPageAlert: React.FC = () => {
           if (!alive || !next || typeof next.available !== "boolean") return;
           setCliStatus(next);
           if (!isCliInstallBusy(next) && isCliReadyAndCompatible(next)) {
-            showMoteToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
+            showMoteHaloToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
           }
         })
         .catch(() => {});
@@ -69,7 +69,7 @@ export const CodexCliPageAlert: React.FC = () => {
           void env.backend
             .call("codex.installCli", {})
             .then(setCliStatus)
-            .catch((err) => showMoteToast(err instanceof Error ? err.message : "启动 Codex CLI 安装/升级失败"));
+            .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "启动 Codex CLI 安装/升级失败"));
         }}
         onCancelInstallCli={() => {
           void env.backend

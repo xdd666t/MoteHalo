@@ -5,7 +5,7 @@ import type {
   AutoSwitchSkippedAccount,
   PublicAccountEnvelope,
   QuotaChip,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export type CandidatePickerFilterTab = "all" | "healthy" | "selected" | "skipped";
 
@@ -85,32 +85,32 @@ export function quotaChipToneColor(tone?: QuotaChip["tone"]): { bg: string; fg: 
     case "danger":
       return {
         bg: "rgba(239, 68, 68, 0.10)",
-        fg: "var(--mote-danger, #EF4444)",
+        fg: "var(--motehalo-danger, #EF4444)",
         border: "rgba(239, 68, 68, 0.25)",
       };
     case "warning":
       return {
         bg: "rgba(245, 158, 11, 0.12)",
-        fg: "var(--mote-warning, #D97706)",
+        fg: "var(--motehalo-warning, #D97706)",
         border: "rgba(245, 158, 11, 0.28)",
       };
     case "success":
       return {
         bg: "rgba(16, 185, 129, 0.10)",
-        fg: "var(--mote-success, #10B981)",
+        fg: "var(--motehalo-success, #10B981)",
         border: "rgba(16, 185, 129, 0.25)",
       };
     case "accent":
       return {
-        bg: "var(--mote-accent-soft)",
-        fg: "var(--mote-accent)",
-        border: "var(--mote-accent)",
+        bg: "var(--motehalo-accent-soft)",
+        fg: "var(--motehalo-accent)",
+        border: "var(--motehalo-accent)",
       };
     default:
       return {
-        bg: "var(--mote-surface-subtle)",
-        fg: "var(--mote-text-secondary)",
-        border: "var(--mote-border)",
+        bg: "var(--motehalo-surface-subtle)",
+        fg: "var(--motehalo-text-secondary)",
+        border: "var(--motehalo-border)",
       };
   }
 }

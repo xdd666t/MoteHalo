@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Clock, FolderOpen, KeyRound, Loader2 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
-  MoteBadge,
-  MoteButton,
-  MoteInput,
-  MoteProgressBar,
-  MoteSwitch,
-  showMoteToast,
-} from "@mote/core-design-system";
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloInput,
+  MoteHaloProgressBar,
+  MoteHaloSwitch,
+  showMoteHaloToast,
+} from "@motehalo/core-design-system";
 import {
   formatLiveQuotaTooltip,
   maskIdentity,
@@ -20,8 +20,8 @@ import {
   type PlatformMetaEditorContext,
   type PlatformOverviewBodyContext,
   type PlatformSettingsRenderContext,
-} from "@mote/ai-sdk";
-import { AutoGuardNumberField } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AutoGuardNumberField } from "@motehalo/ai-workbench";
 import {
   codexPlanLabel,
   getCodexSubscriptionInfo,
@@ -41,10 +41,10 @@ const MiniQuotaCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       title={tooltip}
@@ -54,23 +54,23 @@ const MiniQuotaCell: React.FC<{
           : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"
       }
       style={{
-        backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)",
+        backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)",
       }}
     >
       <div
         className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}
       >
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -104,21 +104,21 @@ export const ActiveCodexSummary: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(account.identity || account.displayName, privacyMode)}
         </span>
         <div className="flex shrink-0 items-center gap-1">
           {subInfo && (
             <span title={`订阅有效至 ${subInfo.dateText}`}>
-              <MoteBadge tone={subBadgeTone}>{subInfo.badgeLabel}</MoteBadge>
+              <MoteHaloBadge tone={subBadgeTone}>{subInfo.badgeLabel}</MoteHaloBadge>
             </span>
           )}
-          <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+          <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
         </div>
       </div>
       {isApiKey ? (
-        <div className="font-mono text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+        <div className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
           API Key · {p.apiKeyMasked || "sk-••••"}
         </div>
       ) : eff ? (
@@ -141,7 +141,7 @@ export const ActiveCodexSummary: React.FC<{
           )}
         </div>
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           尚未拉取配额，点击右上角刷新
         </div>
       )}
@@ -184,17 +184,17 @@ export const FloatingCodexBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {subInfo && (
             <span title={`订阅有效至 ${subInfo.dateText}`}>
-              <MoteBadge tone={subBadgeTone}>{subInfo.badgeLabel}</MoteBadge>
+              <MoteHaloBadge tone={subBadgeTone}>{subInfo.badgeLabel}</MoteHaloBadge>
             </span>
           )}
-          <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+          <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
         </div>
       </div>
       {eff ? (
@@ -219,7 +219,7 @@ export const FloatingCodexBody: React.FC<{
           )}
         </div>
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {p.authMode === "apikey" ? `API Key ${p.apiKeyMasked || ""}` : "待刷新配额"}
         </div>
       )}
@@ -290,38 +290,38 @@ export const CodexLinkageSection: React.FC<{
     <div
       className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
-      <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+      <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         {isUnixDesktop ? "Codex 切号指定重启" : "Codex WSL 同步与切号指定重启"}
       </div>
       {!isUnixDesktop && (
         <>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+              <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                 切号同步写入 WSL 配置目录
               </div>
-              <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 例如 \\wsl$\Ubuntu\home\user\.codex
               </div>
             </div>
-            <MoteSwitch
+            <MoteHaloSwitch
               checked={Boolean(s.syncWsl)}
               onChange={(v) => ctx.onChange({ ...s, syncWsl: v })}
               ariaLabel="同步 WSL Codex 配置目录"
             />
           </div>
           <div className="flex items-center gap-1.5">
-            <MoteInput
+            <MoteHaloInput
               value={s.wslConfigDir ?? ""}
               onChange={(e) => ctx.onChange({ ...s, wslConfigDir: e.target.value })}
               placeholder="\\wsl$\Ubuntu\home\yourname\.codex"
             />
             {ctx.onPickDirectory && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 icon={<FolderOpen size={12} />}
@@ -332,7 +332,7 @@ export const CodexLinkageSection: React.FC<{
                 }
               >
                 目录
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </div>
         </>
@@ -340,30 +340,30 @@ export const CodexLinkageSection: React.FC<{
 
       <div
         className={`flex items-center justify-between gap-3 ${isUnixDesktop ? "" : "pt-2"}`}
-        style={isUnixDesktop ? undefined : { borderTop: "1px solid var(--mote-border)" }}
+        style={isUnixDesktop ? undefined : { borderTop: "1px solid var(--motehalo-border)" }}
       >
         <div>
-          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             切号后重启指定应用
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {appPathHint}
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={Boolean(s.restartAppOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, restartAppOnSwitch: v })}
           ariaLabel="切号后重启指定应用"
         />
       </div>
       <div className="flex items-center gap-1.5">
-        <MoteInput
+        <MoteHaloInput
           value={s.specifiedAppPath ?? ""}
           onChange={(e) => ctx.onChange({ ...s, specifiedAppPath: e.target.value })}
           placeholder="指定切号重启的应用可执行文件路径"
         />
         {ctx.onPickClientExe && (
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             icon={<FolderOpen size={12} />}
@@ -374,23 +374,23 @@ export const CodexLinkageSection: React.FC<{
             }
           >
             选择
-          </MoteButton>
+          </MoteHaloButton>
         )}
       </div>
 
       <div
         className="flex items-center justify-between gap-3 pt-2"
-        style={{ borderTop: "1px solid var(--mote-border)" }}
+        style={{ borderTop: "1px solid var(--motehalo-border)" }}
       >
         <div>
-          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             切号同步写入 OpenCode (openai)
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             自动识别 OpenCode V2 CLI 凭据库，未安装 V2 时回退合并 auth.json
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={Boolean(s.syncOpenCodeOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, syncOpenCodeOnSwitch: v })}
           ariaLabel="切号同步写入 OpenCode"
@@ -400,14 +400,14 @@ export const CodexLinkageSection: React.FC<{
       {Boolean(s.syncOpenCodeOnSwitch) && (
         <div className="flex items-center justify-between gap-3 pl-3">
           <div>
-            <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+            <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
               同步后自动重启 OpenCode 客户端
             </div>
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               切号同步 OpenCode 凭据后重启桌面端使其立即刷新登录态
             </div>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={Boolean(s.restartOpenCodeOnSwitch)}
             onChange={(v) => ctx.onChange({ ...s, restartOpenCodeOnSwitch: v })}
             ariaLabel="同步后自动重启 OpenCode 客户端"
@@ -417,17 +417,17 @@ export const CodexLinkageSection: React.FC<{
 
       <div
         className="flex items-center justify-between gap-3 pt-2"
-        style={{ borderTop: "1px solid var(--mote-border)" }}
+        style={{ borderTop: "1px solid var(--motehalo-border)" }}
       >
         <div>
-          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             切号同步写入 OpenClaw (openai-codex)
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             原子合并 auth-profiles.json 并自动清理过期 openai-codex:* 配置
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={Boolean(s.syncOpenClawOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, syncOpenClawOnSwitch: v })}
           ariaLabel="切号同步写入 OpenClaw"
@@ -436,17 +436,17 @@ export const CodexLinkageSection: React.FC<{
 
       <div
         className="flex items-center justify-between gap-3 pt-2"
-        style={{ borderTop: "1px solid var(--mote-border)" }}
+        style={{ borderTop: "1px solid var(--motehalo-border)" }}
       >
         <div>
-          <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             切号同步写入 Hermes (openai-codex)
           </div>
-          <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             原子合并更新 ~/.hermes/auth.json 的 providers 与 credential_pool
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={Boolean(s.syncHermesOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, syncHermesOnSwitch: v })}
           ariaLabel="切号同步写入 Hermes"
@@ -483,10 +483,10 @@ export const CodexApiKeyImportForm: React.FC<{
         boundOAuthAccountId: baseUrl.trim() ? boundOAuthAccountId.trim() : "",
       });
       await Promise.all([loadPlatform("codex"), loadOverview()]);
-      showMoteToast("Codex API Key 已安全加密保存");
+      showMoteHaloToast("Codex API Key 已安全加密保存");
       ctx.onDone();
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "保存 API Key 失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "保存 API Key 失败");
     } finally {
       setBusy(false);
     }
@@ -496,32 +496,32 @@ export const CodexApiKeyImportForm: React.FC<{
     <div
       className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold">
-        <KeyRound size={13} style={{ color: "var(--mote-accent)" }} />
+        <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
         添加 Codex API Key（支持中转站 Base URL 与默认模型）
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <MoteInput
+        <MoteHaloInput
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="显示名称（如：公司中转 Key）"
         />
-        <MoteInput
+        <MoteHaloInput
           type="password"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder="sk-..."
         />
-        <MoteInput
+        <MoteHaloInput
           value={baseUrl}
           onChange={(e) => setBaseUrl(e.target.value)}
           placeholder="Base URL（可选，默认官方）"
         />
-        <MoteInput
+        <MoteHaloInput
           value={model}
           onChange={(e) => setModel(e.target.value)}
           placeholder="默认模型（如：gpt-5-codex）"
@@ -533,13 +533,13 @@ export const CodexApiKeyImportForm: React.FC<{
           onChange={setBoundOAuthAccountId}
         />
       )}
-      <MoteInput
+      <MoteHaloInput
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         placeholder="备注（可选）"
       />
       <div className="flex justify-end">
-        <MoteButton
+        <MoteHaloButton
           size="sm"
           variant="primary"
           disabled={busy || !apiKey.trim()}
@@ -547,7 +547,7 @@ export const CodexApiKeyImportForm: React.FC<{
           onClick={() => void handleSubmit()}
         >
           保存 API Key 账号
-        </MoteButton>
+        </MoteHaloButton>
       </div>
     </div>
   );
@@ -595,7 +595,7 @@ export const CodexApiKeyMetaExtra: React.FC<{
         await loadPlatform("codex");
         return true;
       } catch (err) {
-        showMoteToast(err instanceof Error ? err.message : "保存 Codex API Key 失败");
+        showMoteHaloToast(err instanceof Error ? err.message : "保存 Codex API Key 失败");
         return false;
       }
     });
@@ -609,20 +609,20 @@ export const CodexApiKeyMetaExtra: React.FC<{
       <div>
         <label
           className="mb-1 block text-[11px] font-medium"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           名称
         </label>
-        <MoteInput value={name} onChange={(e) => setName(e.target.value)} />
+        <MoteHaloInput value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div>
         <label
           className="mb-1 block text-[11px] font-medium"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           新 API Key（留空保持不变）
         </label>
-        <MoteInput
+        <MoteHaloInput
           type="password"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
@@ -633,11 +633,11 @@ export const CodexApiKeyMetaExtra: React.FC<{
         <div>
           <label
             className="mb-1 block text-[11px] font-medium"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             Base URL
           </label>
-          <MoteInput
+          <MoteHaloInput
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
             placeholder="https://api.openai.com/v1"
@@ -646,11 +646,11 @@ export const CodexApiKeyMetaExtra: React.FC<{
         <div>
           <label
             className="mb-1 block text-[11px] font-medium"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             默认模型
           </label>
-          <MoteInput
+          <MoteHaloInput
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder="gpt-5-codex"

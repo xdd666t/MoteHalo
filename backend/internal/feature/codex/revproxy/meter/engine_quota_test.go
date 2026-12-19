@@ -3,7 +3,7 @@ package meter
 import (
 	"encoding/json"
 	"fmt"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/proto"
 	"testing"
 	"time"
 )

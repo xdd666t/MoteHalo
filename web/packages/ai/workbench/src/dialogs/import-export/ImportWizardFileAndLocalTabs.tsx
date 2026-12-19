@@ -1,13 +1,13 @@
 import React, { useRef, useState } from "react";
 import { CheckCircle2, FolderInput, Loader2, Lock, Upload } from "lucide-react";
-import { MoteBadge, MoteButton, MoteInlineFeedback, MoteInput } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloInlineFeedback, MoteHaloInput } from "@motehalo/core-design-system";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
   type AIPlatformClientPlugin,
   type ClientStatus,
   type ImportPreviewResult,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export interface ImportWizardFileTabProps {
   readonly registeredNames: string;
@@ -71,19 +71,19 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
           preview ? "py-4" : "py-9"
         }`}
         style={{
-          backgroundColor: dragActive ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-          border: dragActive ? "1.5px dashed var(--mote-accent)" : "1.5px dashed var(--mote-border-strong)",
+          backgroundColor: dragActive ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+          border: dragActive ? "1.5px dashed var(--motehalo-accent)" : "1.5px dashed var(--motehalo-border-strong)",
         }}
       >
-        <Upload size={20} style={{ color: "var(--mote-accent)" }} />
-        <div className="text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-          拖拽 cockpit-tools 备份 (.zip / .json) 或 Mote 加密备份到此处
+        <Upload size={20} style={{ color: "var(--motehalo-accent)" }} />
+        <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+          拖拽 cockpit-tools 备份 (.zip / .json) 或 MoteHalo 加密备份到此处
         </div>
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           全面兼容 {registeredNames || "全部已注册 AI 平台"} 全量备份并保留分组与标签
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             data-testid="import-pick-file-btn"
@@ -91,12 +91,12 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
             onClick={() => onPickFiles(() => fileInputRef.current?.click())}
           >
             {parsing ? "解析中..." : "选择备份文件"}
-          </MoteButton>
+          </MoteHaloButton>
           <input
             ref={fileInputRef}
             data-testid="import-file-input"
             type="file"
-            accept=".zip,.json,.txt,.mote"
+            accept=".zip,.json,.txt,.motehalo"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -110,14 +110,14 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
       {preview?.needsPassphrase && (
         <div
           className="flex flex-col gap-2 rounded-[11px] p-3.5"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
-          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-            <Lock size={13} style={{ color: "var(--mote-accent)" }} />
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+            <Lock size={13} style={{ color: "var(--motehalo-accent)" }} />
             检测到口令加密备份（{preview.sourceLabel}），请输入主密码解密预览
           </div>
           <div className="flex items-center gap-2">
-            <MoteInput
+            <MoteHaloInput
               data-testid="import-passphrase-input"
               type="password"
               value={passphrase}
@@ -130,14 +130,14 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
               }}
               placeholder="输入导出时设置的主密码"
             />
-            <MoteButton
+            <MoteHaloButton
               data-testid="import-decrypt-btn"
               variant="primary"
               disabled={parsing || !passphrase.trim()}
               onClick={onDecryptPreview}
             >
               解密预览
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       )}
@@ -146,18 +146,18 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
         <div
           data-testid="import-preview-card"
           className="flex flex-col gap-3 rounded-[12px] p-3.5"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center justify-between gap-2 text-xs">
             <div className="min-w-0">
-              <span className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {preview.sourceLabel}
               </span>
-              <span className="ml-2 font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="ml-2 font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {preview.detectedFormat}
               </span>
             </div>
-            <MoteBadge tone="accent">共 {preview.totalAccounts} 账号</MoteBadge>
+            <MoteHaloBadge tone="accent">共 {preview.totalAccounts} 账号</MoteHaloBadge>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
@@ -170,13 +170,13 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                   title={p.samples && p.samples.length > 0 ? p.samples.join(", ") : undefined}
                   className="flex cursor-pointer flex-col gap-1 rounded-[10px] p-2.5 text-xs"
                   style={{
-                    backgroundColor: "var(--mote-surface)",
-                    border: checked && p.count > 0 ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                    backgroundColor: "var(--motehalo-surface)",
+                    border: checked && p.count > 0 ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                     opacity: p.count === 0 ? 0.55 : 1,
                   }}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                    <span className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                       <PlatformBrandIcon platformId={p.platform} size={13} />
                       {pPlugin?.displayName ?? p.label ?? p.platform}
                     </span>
@@ -185,10 +185,10 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                       disabled={p.count === 0}
                       checked={checked && p.count > 0}
                       onChange={(e) => onTogglePlatform(p.platform, e.target.checked)}
-                      className="h-3.5 w-3.5 cursor-pointer accent-[var(--mote-accent)]"
+                      className="h-3.5 w-3.5 cursor-pointer accent-[var(--motehalo-accent)]"
                     />
                   </div>
-                  <div className="font-mono text-[11px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+                  <div className="font-mono text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                     新增 {p.newCount} · 更新 {p.mergeCount}
                   </div>
                 </label>
@@ -197,27 +197,27 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
           </div>
 
           {preview.skippedPlatforms && preview.skippedPlatforms.length > 0 && (
-            <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-secondary)" }}>
+            <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}>
               已按范围自动跳过非目标平台：
               {preview.skippedPlatforms.map((s) => `${s.platform} (${s.count})`).join("、")}
             </div>
           )}
 
           {preview.warnings && preview.warnings.length > 0 && (
-            <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}>
+            <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}>
               {preview.warnings.join("；")}
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-            <div className="flex flex-wrap items-center gap-3" style={{ color: "var(--mote-text-secondary)" }}>
+            <div className="flex flex-wrap items-center gap-3" style={{ color: "var(--motehalo-text-secondary)" }}>
               {preview.groupCount > 0 && (
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
                   <input
                     type="checkbox"
                     checked={importGroups}
                     onChange={(e) => onChangeImportGroups(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[var(--mote-accent)]"
+                    className="h-3.5 w-3.5 accent-[var(--motehalo-accent)]"
                   />
                   同步分组 ({preview.groupCount})
                 </label>
@@ -227,12 +227,12 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                   type="checkbox"
                   checked={refreshAfter}
                   onChange={(e) => onChangeRefreshAfter(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-[var(--mote-accent)]"
+                  className="h-3.5 w-3.5 accent-[var(--motehalo-accent)]"
                 />
                 入库后刷新导入账号配额
               </label>
             </div>
-            <MoteButton
+            <MoteHaloButton
               variant="primary"
               data-testid="import-commit-btn"
               disabled={committing || chosenCount === 0}
@@ -240,12 +240,12 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
               onClick={onCommit}
             >
               {committing ? "正在写入..." : `确认无损入库 (${chosenCount})`}
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       )}
 
-      <MoteInlineFeedback message={previewError} tone="danger" testId="import-preview-error" />
+      <MoteHaloInlineFeedback message={previewError} tone="danger" testId="import-preview-error" />
     </div>
   );
 };
@@ -279,15 +279,15 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
 }) => (
   <div
     className="flex flex-col gap-3 rounded-[12px] p-4"
-    style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+    style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+      <span className="text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         本机 {currentLabel} 登录态检测
       </span>
-      <MoteBadge tone={clientStatus?.detected ? "success" : "neutral"} dot>
+      <MoteHaloBadge tone={clientStatus?.detected ? "success" : "neutral"} dot>
         {clientStatus?.detected ? "已检测到凭据" : "未检测到"}
-      </MoteBadge>
+      </MoteHaloBadge>
     </div>
     {currentPlugin?.renderImportLocalExtras?.({
       platform,
@@ -297,16 +297,16 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
     })}
     <div
       className="rounded-[9px] px-3 py-2 font-mono text-[11px] break-all"
-      style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-text-secondary)" }}
+      style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}
     >
       {clientStatus?.credentialPath || "自动探测默认客户端凭据位置"}
     </div>
-    <p className="text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+    <p className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
       {currentPlugin?.localImportDesc ??
-        `自动读取本机已安装的 ${currentLabel} 登录态并安全纳入 Mote 托管，不会影响原有客户端运行状态。`}
+        `自动读取本机已安装的 ${currentLabel} 登录态并安全纳入 MoteHalo 托管，不会影响原有客户端运行状态。`}
     </p>
     <div className="flex flex-wrap items-center gap-2.5 pt-1">
-      <MoteButton
+      <MoteHaloButton
         variant="primary"
         className="min-w-[232px]"
         disabled={isImportingLocal || importingAllLocal}
@@ -314,8 +314,8 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
         onClick={onImportLocal}
       >
         {isImportingLocal ? "正在读取本机登录态..." : `一键导入本机 ${currentLabel} 账号`}
-      </MoteButton>
-      <MoteButton
+      </MoteHaloButton>
+      <MoteHaloButton
         variant="secondary"
         className="min-w-[172px]"
         data-testid="import-all-local-btn"
@@ -324,7 +324,7 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
         onClick={onImportAllLocal}
       >
         {importingAllLocal ? "正在扫描全部客户端..." : "一键读取全部客户端"}
-      </MoteButton>
+      </MoteHaloButton>
     </div>
   </div>
 );

@@ -1,4 +1,4 @@
-import type { BackendClient } from "@mote/app-desktop-ipc";
+import type { BackendClient } from "@motehalo/app-desktop-ipc";
 import type { OverviewSnapshot, PlatformSnapshot } from "../types";
 import type { AIStoreState } from "./aiStoreTypes";
 import { applyPlatformSnapshot, setAccountBusy, type AIGetState, type AISetState } from "./aiStoreHelpers";

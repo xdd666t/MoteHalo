@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func allowsAutomaticRefresh(strategy spi.QuotaRefreshStrategySettings, desc spi.PlatformDescriptor, now time.Time) bool {

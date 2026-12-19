@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const agStepStatusRunning = 2

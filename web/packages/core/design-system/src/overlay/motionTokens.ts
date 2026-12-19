@@ -1,4 +1,4 @@
-export type MoteOverlayMotion =
+export type MoteHaloOverlayMotion =
   | "modal"
   | "palette"
   | "drawer-right"
@@ -6,7 +6,7 @@ export type MoteOverlayMotion =
   | "lightbox"
   | "popover";
 
-export const MOTE_MOTION = {
+export const MOTEHALO_MOTION = {
   modalEnterMs: 260,
   modalExitMs: 200,
   paletteEnterMs: 220,
@@ -26,35 +26,35 @@ export const MOTE_MOTION = {
   backdropLightboxDark: "rgba(4, 6, 12, 0.86)",
 } as const;
 
-export function getOverlayEnterMs(motion: MoteOverlayMotion = "modal"): number {
+export function getOverlayEnterMs(motion: MoteHaloOverlayMotion = "modal"): number {
   switch (motion) {
     case "palette":
-      return MOTE_MOTION.paletteEnterMs;
+      return MOTEHALO_MOTION.paletteEnterMs;
     case "drawer-right":
     case "drawer-left":
-      return MOTE_MOTION.drawerEnterMs;
+      return MOTEHALO_MOTION.drawerEnterMs;
     case "lightbox":
-      return MOTE_MOTION.lightboxEnterMs;
+      return MOTEHALO_MOTION.lightboxEnterMs;
     case "popover":
-      return MOTE_MOTION.popoverEnterMs;
+      return MOTEHALO_MOTION.popoverEnterMs;
     default:
-      return MOTE_MOTION.modalEnterMs;
+      return MOTEHALO_MOTION.modalEnterMs;
   }
 }
 
-export function getOverlayExitMs(motion: MoteOverlayMotion = "modal"): number {
+export function getOverlayExitMs(motion: MoteHaloOverlayMotion = "modal"): number {
   switch (motion) {
     case "palette":
-      return MOTE_MOTION.paletteExitMs;
+      return MOTEHALO_MOTION.paletteExitMs;
     case "drawer-right":
     case "drawer-left":
-      return MOTE_MOTION.drawerExitMs;
+      return MOTEHALO_MOTION.drawerExitMs;
     case "lightbox":
-      return MOTE_MOTION.lightboxExitMs;
+      return MOTEHALO_MOTION.lightboxExitMs;
     case "popover":
-      return MOTE_MOTION.popoverExitMs;
+      return MOTEHALO_MOTION.popoverExitMs;
     default:
-      return MOTE_MOTION.modalExitMs;
+      return MOTEHALO_MOTION.modalExitMs;
   }
 }
 
@@ -63,16 +63,16 @@ export function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function resolveMoteBackdropColor(kind: "default" | "lightbox" = "default"): string {
+export function resolveMoteHaloBackdropColor(kind: "default" | "lightbox" = "default"): string {
   if (typeof document !== "undefined") {
-    const varName = kind === "lightbox" ? "--mote-backdrop-lightbox" : "--mote-backdrop";
+    const varName = kind === "lightbox" ? "--motehalo-backdrop-lightbox" : "--motehalo-backdrop";
     const computed = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
     if (computed) return computed;
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     if (kind === "lightbox") {
-      return isDark ? MOTE_MOTION.backdropLightboxDark : MOTE_MOTION.backdropLightboxLight;
+      return isDark ? MOTEHALO_MOTION.backdropLightboxDark : MOTEHALO_MOTION.backdropLightboxLight;
     }
-    return isDark ? MOTE_MOTION.backdropDark : MOTE_MOTION.backdropLight;
+    return isDark ? MOTEHALO_MOTION.backdropDark : MOTEHALO_MOTION.backdropLight;
   }
-  return kind === "lightbox" ? MOTE_MOTION.backdropLightboxLight : MOTE_MOTION.backdropLight;
+  return kind === "lightbox" ? MOTEHALO_MOTION.backdropLightboxLight : MOTEHALO_MOTION.backdropLight;
 }

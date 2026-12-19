@@ -144,7 +144,7 @@ func (c *Client) downloadSingle(
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "Mote-Desktop-EngineHub/0.1")
+	req.Header.Set("User-Agent", "MoteHalo-Desktop-EngineHub/0.1")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -165,7 +165,7 @@ func (c *Client) downloadSingle(
 		return "", fmt.Errorf("下载源返回了 HTML 页面而非二进制文件 (%s)", rawURL)
 	}
 
-	tmpFile, err := os.CreateTemp(filepath.Dir(destPath), ".mote-dl-*.part")
+	tmpFile, err := os.CreateTemp(filepath.Dir(destPath), ".motehalo-dl-*.part")
 	if err != nil {
 		return "", err
 	}

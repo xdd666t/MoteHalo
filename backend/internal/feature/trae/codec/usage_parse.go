@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func ExtractUsageSessionItems(resp map[string]any) ([]map[string]any, int) {

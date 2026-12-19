@@ -43,7 +43,7 @@ function createMockEnv(
   return { env, callSpy, emit };
 }
 
-describe("TanStack Query RPC bridge in @mote/app-desktop-ipc", () => {
+describe("TanStack Query RPC bridge in @motehalo/app-desktop-ipc", () => {
   it("loads typed RPC data via useRpcQuery and reuses cache across sibling consumers", async () => {
     const { env, callSpy } = createMockEnv(async (method) => {
       if (method === "diagnostics.queryLogs") {

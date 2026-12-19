@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin } from "@mote/ai-sdk";
-import { maskIdentity } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { maskIdentity } from "@motehalo/ai-sdk";
 import { T3CodeAccountCard } from "./T3CodeAccountCard";
 import { T3CodeDetailBody } from "./T3CodeDetailBody";
 import { T3CodeIcon } from "./T3CodeIcon";

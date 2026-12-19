@@ -20,8 +20,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/platform"
 )
 
 const (

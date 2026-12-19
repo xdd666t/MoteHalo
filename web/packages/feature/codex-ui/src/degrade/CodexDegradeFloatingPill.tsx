@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteConfirmDialog, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloConfirmDialog, showMoteHaloToast } from "@motehalo/core-design-system";
 import { countCodexDegradeCompleted, isCodexDegradeRunning } from "../types";
 import {
   dismissDegradeBatch,
@@ -27,10 +27,10 @@ export const CodexDegradeFloatingPill: React.FC = () => {
   ).length;
 
   const toneColor = running
-    ? "var(--mote-accent)"
+    ? "var(--motehalo-accent)"
     : failedCount > 0 || active.status === "cancelled"
-      ? "var(--mote-warning)"
-      : "var(--mote-success)";
+      ? "var(--motehalo-warning)"
+      : "var(--motehalo-success)";
 
   const statusText = running
     ? active.status === "cancelling"
@@ -49,7 +49,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
       await dismissDegradeBatch(env.backend, active.id);
       setConfirmStopOpen(false);
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "收起浮窗失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "收起浮窗失败");
     } finally {
       setDismissing(false);
     }
@@ -62,11 +62,11 @@ export const CodexDegradeFloatingPill: React.FC = () => {
         className="pointer-events-none absolute bottom-4 left-4 z-40"
       >
         <div
-          className="mote-animate-panel pointer-events-auto relative flex items-center overflow-hidden rounded-[12px] backdrop-blur-md"
+          className="motehalo-animate-panel pointer-events-auto relative flex items-center overflow-hidden rounded-[12px] backdrop-blur-md"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border-strong)",
-            boxShadow: "var(--mote-shadow-float)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "1px solid var(--motehalo-border-strong)",
+            boxShadow: "var(--motehalo-shadow-float)",
           }}
         >
           <button
@@ -74,16 +74,16 @@ export const CodexDegradeFloatingPill: React.FC = () => {
             data-testid="codex-degrade-floating-pill"
             onClick={openDegradeFromFloating}
             title="点击恢复 Codex 降智检测弹窗查看进度与结果"
-            className="mote-focus-ring flex cursor-pointer items-center gap-2 py-2 pr-2 pl-3 text-left transition-colors hover:bg-[var(--mote-surface-subtle)]"
+            className="motehalo-focus-ring flex cursor-pointer items-center gap-2 py-2 pr-2 pl-3 text-left transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           >
             <span
               className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px]"
               style={{
                 backgroundColor: running
-                  ? "var(--mote-accent-soft)"
+                  ? "var(--motehalo-accent-soft)"
                   : failedCount > 0
-                    ? "var(--mote-warning-soft)"
-                    : "var(--mote-success-soft)",
+                    ? "var(--motehalo-warning-soft)"
+                    : "var(--motehalo-success-soft)",
                 color: toneColor,
               }}
             >
@@ -99,7 +99,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
             </span>
 
             <div className="flex flex-col leading-tight">
-              <span className="text-[11.5px] font-semibold whitespace-nowrap" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="text-[11.5px] font-semibold whitespace-nowrap" style={{ color: "var(--motehalo-text-primary)" }}>
                 降智检测 · {done}/{total}
               </span>
               <span className="text-[10px] whitespace-nowrap" style={{ color: toneColor }}>
@@ -121,8 +121,8 @@ export const CodexDegradeFloatingPill: React.FC = () => {
                 void executeDismiss();
               }
             }}
-            className="mote-focus-ring mr-1.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--mote-surface-subtle)] disabled:opacity-50"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            className="motehalo-focus-ring mr-1.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-50"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <X size={12} />
           </button>
@@ -130,7 +130,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
           {/* 底部极细进度指示光带 */}
           <div
             className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px]"
-            style={{ backgroundColor: "var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-border)" }}
           >
             <div
               className="h-full transition-[width,background-color] duration-300"
@@ -140,7 +140,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
         </div>
       </div>
 
-      <MoteConfirmDialog
+      <MoteHaloConfirmDialog
         open={confirmStopOpen}
         title="终止并收起降智检测？"
         description="当前仍有账号正在只读沙盒检测中。确认后将立即中止尚未完成的账号，并收起左下角浮窗（已完成的结果保留在检测记录中）。"

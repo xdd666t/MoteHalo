@@ -107,7 +107,7 @@ export const MiniSparkline: React.FC<MiniSparklineProps> = ({
           y1={padTop + plotH * 0.5}
           x2={width}
           y2={padTop + plotH * 0.5}
-          stroke="var(--mote-border)"
+          stroke="var(--motehalo-border)"
           strokeDasharray="3 3"
           strokeWidth="0.9"
           opacity="0.7"
@@ -117,7 +117,7 @@ export const MiniSparkline: React.FC<MiniSparklineProps> = ({
           y1={height - padBottom}
           x2={width}
           y2={height - padBottom}
-          stroke="var(--mote-border)"
+          stroke="var(--motehalo-border)"
           strokeWidth="0.8"
           opacity="0.6"
         />
@@ -147,8 +147,8 @@ export const MiniSparkline: React.FC<MiniSparklineProps> = ({
         <span
           className="pointer-events-none absolute top-0.5 right-1 rounded px-1 py-[0.5px] font-mono text-[9px] tabular-nums"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            color: "var(--mote-text-tertiary)",
+            backgroundColor: "var(--motehalo-surface)",
+            color: "var(--motehalo-text-tertiary)",
             opacity: 0.88,
           }}
         >

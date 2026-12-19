@@ -404,7 +404,7 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
   return (
     <div
       className="relative shrink-0 overflow-hidden rounded-[14px] transition-colors duration-200"
-      style={{ background: wallpaperBg, border: "1px solid var(--mote-border)" }}
+      style={{ background: wallpaperBg, border: "1px solid var(--motehalo-border)" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-4">
         <div className="flex flex-col gap-0.5">
@@ -533,20 +533,20 @@ export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = ({ histor
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="h-[84px] w-full overflow-visible" preserveAspectRatio="none" aria-label="实时网络吞吐波形">
       <defs>
-        <linearGradient id="mote-down-grad" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="motehalo-down-grad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
           <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
         </linearGradient>
-        <linearGradient id="mote-up-grad" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="motehalo-up-grad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#6366F1" stopOpacity="0.24" />
           <stop offset="100%" stopColor="#6366F1" stopOpacity="0.01" />
         </linearGradient>
       </defs>
       {[0.25, 0.5, 0.75].map((r) => (
-        <line key={r} x1={0} x2={width} y1={height * r} y2={height * r} stroke="var(--mote-border)" strokeDasharray="3 4" strokeWidth="1" />
+        <line key={r} x1={0} x2={width} y1={height * r} y2={height * r} stroke="var(--motehalo-border)" strokeDasharray="3 4" strokeWidth="1" />
       ))}
-      {down.area && <path d={down.area} fill="url(#mote-down-grad)" />}
-      {up.area && <path d={up.area} fill="url(#mote-up-grad)" />}
+      {down.area && <path d={down.area} fill="url(#motehalo-down-grad)" />}
+      {up.area && <path d={up.area} fill="url(#motehalo-up-grad)" />}
       {down.line && <path d={down.line} fill="none" stroke="#10B981" strokeWidth="1.8" strokeLinejoin="round" />}
       {up.line && <path d={up.line} fill="none" stroke="#6366F1" strokeWidth="1.6" strokeLinejoin="round" />}
     </svg>

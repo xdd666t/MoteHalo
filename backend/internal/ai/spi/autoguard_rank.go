@@ -116,7 +116,7 @@ func EffectiveTaskResumeIncludeGit(v *bool) bool {
 // BuildTaskHandoffPrompt 构造切号后新会话的无损交接指令（完全平台无关）。
 func BuildTaskHandoffPrompt(prev *TaskResumeContext, opts TaskResumeOptions, gitStatusShort string) string {
 	var b strings.Builder
-	b.WriteString("[Mote 自动切号任务接力交接]\n")
+	b.WriteString("[MoteHalo 自动切号任务接力交接]\n")
 	if prev != nil {
 		if prev.WorkspaceDir != "" {
 			b.WriteString("工作目录: ")

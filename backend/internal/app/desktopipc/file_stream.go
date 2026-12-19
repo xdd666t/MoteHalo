@@ -163,7 +163,7 @@ func (s *Server) handleStageFile(w http.ResponseWriter, r *http.Request) {
 	}
 	stageDir := s.fileRegistry.stageDir
 	if stageDir == "" {
-		stageDir = filepath.Join(os.TempDir(), "mote-staged")
+		stageDir = filepath.Join(os.TempDir(), "motehalo-staged")
 	}
 	if err := os.MkdirAll(stageDir, 0o755); err != nil {
 		writeStageJSONError(w, http.StatusInternalServerError, err.Error())
@@ -204,7 +204,7 @@ func (s *Server) handleStageFile(w http.ResponseWriter, r *http.Request) {
 		diskName = "staged-file" + ext
 	}
 	destPath := filepath.Join(stageDir, fmt.Sprintf("%s-%s", randomFileToken()[:10], diskName))
-	tmpFile, err := os.CreateTemp(stageDir, ".mote-stage-*.tmp")
+	tmpFile, err := os.CreateTemp(stageDir, ".motehalo-stage-*.tmp")
 	if err != nil {
 		writeStageJSONError(w, http.StatusInternalServerError, err.Error())
 		return

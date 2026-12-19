@@ -1,13 +1,13 @@
 import React, { Suspense } from "react";
 import { AlertTriangle, CheckCircle2, Play, XCircle } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteButton, MoteDialogFrame, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import type {
   InstancePreflightReport,
   ManagedInstance,
   PlatformSnapshot,
   ProxyBindingConfig,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { FingerprintProfileInput } from "../../dialogs/infra/FingerprintVaultDialog";
 import type { ManagedInstanceForm } from "../../dialogs/infra/InstanceEditorDialog";
 import type { ProxyProfileInput } from "../../dialogs/infra/ProxyPoolDialog";
@@ -160,12 +160,12 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
         }}
         onCopyText={(text, lbl) => {
           void env.backend.call("host.writeClipboard", { text }).catch(() => {});
-          showMoteToast(`已复制 ${lbl}`);
+          showMoteHaloToast(`已复制 ${lbl}`);
         }}
       />
       </Suspense>
 
-      <MoteDialogFrame
+      <MoteHaloDialogFrame
         open={Boolean(preflightReport)}
         onClose={onClosePreflight}
         title={`启动前合规预检 — ${preflightReport?.name ?? ""}`}
@@ -178,9 +178,9 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
         fixedHeight="420px"
         footer={
           <>
-            <MoteButton variant="secondary" onClick={onClosePreflight}>关闭</MoteButton>
+            <MoteHaloButton variant="secondary" onClick={onClosePreflight}>关闭</MoteHaloButton>
             {preflightReport?.report.canStart && (
-              <MoteButton
+              <MoteHaloButton
                 variant="primary"
                 icon={<Play size={12} />}
                 onClick={() => {
@@ -190,7 +190,7 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
                 }}
               >
                 立即启动
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </>
         }
@@ -200,28 +200,28 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
             <div
               key={c.key}
               className="flex items-start gap-2 rounded-[9px] p-2.5 text-xs"
-              style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
             >
               {c.status === "pass" ? (
-                <CheckCircle2 size={14} style={{ color: "var(--mote-success)" }} className="mt-0.5 shrink-0" />
+                <CheckCircle2 size={14} style={{ color: "var(--motehalo-success)" }} className="mt-0.5 shrink-0" />
               ) : c.status === "warn" ? (
-                <AlertTriangle size={14} style={{ color: "var(--mote-warning)" }} className="mt-0.5 shrink-0" />
+                <AlertTriangle size={14} style={{ color: "var(--motehalo-warning)" }} className="mt-0.5 shrink-0" />
               ) : (
-                <XCircle size={14} style={{ color: "var(--mote-danger)" }} className="mt-0.5 shrink-0" />
+                <XCircle size={14} style={{ color: "var(--motehalo-danger)" }} className="mt-0.5 shrink-0" />
               )}
               <div className="min-w-0 flex-1">
-                <div className="font-medium" style={{ color: "var(--mote-text-primary)" }}>{c.label}</div>
-                <div className="text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>{c.message}</div>
+                <div className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{c.label}</div>
+                <div className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>{c.message}</div>
                 {c.detail && (
-                  <div className="mt-0.5 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>{c.detail}</div>
+                  <div className="mt-0.5 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{c.detail}</div>
                 )}
               </div>
             </div>
           ))}
         </div>
-      </MoteDialogFrame>
+      </MoteHaloDialogFrame>
 
-      <MoteDialogFrame
+      <MoteHaloDialogFrame
         open={Boolean(resetTarget)}
         onClose={onCloseReset}
         title="重置实例隔离目录"
@@ -230,8 +230,8 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
         fixedHeight="280px"
         footer={
           <>
-            <MoteButton variant="secondary" onClick={onCloseReset}>取消</MoteButton>
-            <MoteButton
+            <MoteHaloButton variant="secondary" onClick={onCloseReset}>取消</MoteHaloButton>
+            <MoteHaloButton
               variant="danger"
               onClick={async () => {
                 if (!resetTarget) return;
@@ -241,25 +241,25 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
               }}
             >
               确认重置目录
-            </MoteButton>
+            </MoteHaloButton>
           </>
         }
       >
-        <div className="flex flex-col gap-3 text-xs" style={{ color: "var(--mote-text-secondary)" }}>
+        <div className="flex flex-col gap-3 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
           <p>
             将清空该实例的隔离缓存、Cookie、锁文件与旧会话数据（不影响你的账号库凭据与实例代理/指纹配置）。下次启动时会重新写入干净隔离环境。
           </p>
           <div
             className="flex items-center justify-between rounded-[9px] p-2.5"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
               保留编辑器偏好（settings / keybindings）
             </span>
-            <MoteSwitch checked={resetKeepPrefs} onChange={onSetResetKeepPrefs} ariaLabel="保留编辑器偏好" />
+            <MoteHaloSwitch checked={resetKeepPrefs} onChange={onSetResetKeepPrefs} ariaLabel="保留编辑器偏好" />
           </div>
         </div>
-      </MoteDialogFrame>
+      </MoteHaloDialogFrame>
     </>
   );
 };

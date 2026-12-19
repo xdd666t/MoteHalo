@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { zcodeAIPlugin, zcodeFeatureManifest } from "../index";
 import { ZCodeAccountCard } from "../ZCodeAccountCard";
 import { ZCodeDetailBody } from "../ZCodeDetailBody";
@@ -85,7 +85,7 @@ function makeZCodeCtx(
   };
 }
 
-describe("@mote/feature-zcode-ui", () => {
+describe("@motehalo/feature-zcode-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(zcodeFeatureManifest.id).toBe("zcode");
     expect(zcodeAIPlugin.id).toBe("zcode");

@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin } from "@mote/ai-sdk";
-import { formatCredits, maskIdentity } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { formatCredits, maskIdentity } from "@motehalo/ai-sdk";
 import { WorkBuddyAccountCard } from "./WorkBuddyAccountCard";
 import { WorkBuddyDetailBody } from "./WorkBuddyDetailBody";
 import { WorkBuddyIcon } from "./WorkBuddyIcon";

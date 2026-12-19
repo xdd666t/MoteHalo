@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import type { FeatureManifest } from "@mote/core-navigation";
+import type { FeatureManifest } from "@motehalo/core-navigation";
 import { AIStoreBoundary } from "./AIRuntimeProvider";
 import { StandardPlatformWorkbench } from "./StandardPlatformWorkbench";
 

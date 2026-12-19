@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"mote/backend/internal/app/desktopipc"
-	"mote/backend/internal/feature/webdav"
+	"motehalo/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/feature/webdav"
 )
 
 func (g *RuntimeGraph) registerWebdavRPC() {

@@ -1,5 +1,5 @@
 {
-  "name": "@mote/feature-updater-ui",
+  "name": "@motehalo/feature-updater-ui",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,9 +12,9 @@
     }
   },
   "dependencies": {
-    "@mote/core-design-system": "workspace:*",
-    "@mote/core-foundation": "workspace:*",
-    "@mote/domain": "workspace:*",
+    "@motehalo/core-design-system": "workspace:*",
+    "@motehalo/core-foundation": "workspace:*",
+    "@motehalo/domain": "workspace:*",
     "dompurify": "^3.5.0",
     "lucide-react": "^0.511.0",
     "marked": "^18.3.0"

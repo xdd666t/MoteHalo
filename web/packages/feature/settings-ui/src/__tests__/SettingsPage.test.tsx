@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteThemeProvider } from "@mote/core-design-system";
-import { OperationTraceKeys } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloThemeProvider } from "@motehalo/core-design-system";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
 import { SettingsPage } from "../SettingsPage";
 
 afterEach(() => {
@@ -27,13 +27,13 @@ function createSettingsMockEnv(opts: MockSettingsOptions = {}) {
   const buildSnapshot = (override?: Record<string, unknown>) => ({
     appVersion: "0.2.0",
     nativeReady,
-    dataDir: "C:\\Users\\test\\AppData\\Local\\Mote",
-    enginesDir: "C:\\Users\\test\\AppData\\Local\\Mote\\engines",
-    backupsDir: "C:\\Users\\test\\AppData\\Local\\Mote\\backups",
+    dataDir: "C:\\Users\\test\\AppData\\Local\\MoteHalo",
+    enginesDir: "C:\\Users\\test\\AppData\\Local\\MoteHalo\\engines",
+    backupsDir: "C:\\Users\\test\\AppData\\Local\\MoteHalo\\backups",
     startup: opts.startup ?? {
       state: nativeReady ? (openAtLogin ? "enabled" : "disabled") : "unsupported",
       enabled: nativeReady ? openAtLogin : false,
-      currentExePath: "D:\\MySoftware\\Tool\\Mote\\Mote.exe",
+      currentExePath: "D:\\MySoftware\\Tool\\MoteHalo\\MoteHalo.exe",
     },
     settings: {
       appearance: { themeMode: "light", accentColor: "#2563EB", fontSize: 14, uiScale: 100 },
@@ -60,8 +60,8 @@ function createSettingsMockEnv(opts: MockSettingsOptions = {}) {
           startup: {
             state: nextOpen ? "enabled" : "disabled",
             enabled: nextOpen,
-            registeredPath: nextOpen ? "D:\\MySoftware\\Tool\\Mote\\Mote.exe" : undefined,
-            currentExePath: "D:\\MySoftware\\Tool\\Mote\\Mote.exe",
+            registeredPath: nextOpen ? "D:\\MySoftware\\Tool\\MoteHalo\\MoteHalo.exe" : undefined,
+            currentExePath: "D:\\MySoftware\\Tool\\MoteHalo\\MoteHalo.exe",
           },
           settings: params as typeof currentSnap.settings,
         });
@@ -71,14 +71,14 @@ function createSettingsMockEnv(opts: MockSettingsOptions = {}) {
         return { currentVersion: "0.2.0", phase: "Idle", updateEnabled: false };
       case "host.automationInfo":
         return {
-          cliPath: "D:\\MySoftware\\Tool\\Mote\\mote-cli.exe",
+          cliPath: "D:\\MySoftware\\Tool\\MoteHalo\\motehalo-cli.exe",
           cliDetected: true,
-          dataDir: "C:\\Users\\test\\AppData\\Local\\Mote",
+          dataDir: "C:\\Users\\test\\AppData\\Local\\MoteHalo",
           mcpConfigJson: JSON.stringify(
             {
               mcpServers: {
-                mote: {
-                  command: "D:\\MySoftware\\Tool\\Mote\\mote-cli.exe",
+                motehalo: {
+                  command: "D:\\MySoftware\\Tool\\MoteHalo\\motehalo-cli.exe",
                   args: ["mcp", "serve"],
                 },
               },
@@ -86,12 +86,12 @@ function createSettingsMockEnv(opts: MockSettingsOptions = {}) {
             null,
             2,
           ),
-          doctorCommand: '"D:\\MySoftware\\Tool\\Mote\\mote-cli.exe" doctor --json',
+          doctorCommand: '"D:\\MySoftware\\Tool\\MoteHalo\\motehalo-cli.exe" doctor --json',
         };
       case "diagnostics.queryLogs":
         return {
           entries: [
-            { id: 1, timestamp: 1700000000000, level: "INFO", scope: "runtime", message: "Mote 启动完成" },
+            { id: 1, timestamp: 1700000000000, level: "INFO", scope: "runtime", message: "MoteHalo 启动完成" },
             { id: 2, timestamp: 1700000001000, level: "ERROR", scope: "updater", message: "拉取更新超时" },
           ],
         };
@@ -102,7 +102,7 @@ function createSettingsMockEnv(opts: MockSettingsOptions = {}) {
             autoSync: false,
             url: "https://dav.jianguoyun.com/dav",
             username: "alice@example.com",
-            remoteDir: "MoteBackups",
+            remoteDir: "MoteHaloBackups",
             retentionDays: 30,
             intervalHours: 24,
             hasPassword: true,
@@ -157,11 +157,11 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     });
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     const tabs = screen.getAllByRole("tab");
@@ -174,11 +174,11 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     const { env, callSpy } = createSettingsMockEnv({ openAtLogin: false });
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     await waitFor(() => {
@@ -213,17 +213,17 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
       startup: {
         state: "stale_path",
         enabled: false,
-        registeredPath: "C:\\OldDir\\Mote.exe",
-        currentExePath: "D:\\MySoftware\\Tool\\Mote\\Mote.exe",
+        registeredPath: "C:\\OldDir\\MoteHalo.exe",
+        currentExePath: "D:\\MySoftware\\Tool\\MoteHalo\\MoteHalo.exe",
       },
     });
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     expect(await screen.findByTestId("startup-stale-banner")).toBeTruthy();
@@ -248,17 +248,17 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
       startup: {
         state: "blocked_by_system",
         enabled: false,
-        registeredPath: "D:\\MySoftware\\Tool\\Mote\\Mote.exe",
-        currentExePath: "D:\\MySoftware\\Tool\\Mote\\Mote.exe",
+        registeredPath: "D:\\MySoftware\\Tool\\MoteHalo\\MoteHalo.exe",
+        currentExePath: "D:\\MySoftware\\Tool\\MoteHalo\\MoteHalo.exe",
       },
     });
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     expect(await screen.findByTestId("startup-blocked-banner")).toBeTruthy();
@@ -273,11 +273,11 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     const { env } = createSettingsMockEnv();
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     fireEvent.click(screen.getByTestId("settings-tab-backup"));
@@ -314,25 +314,25 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     const { env, emitTopic } = createSettingsMockEnv();
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     fireEvent.click(screen.getByTestId("settings-tab-appearance"));
 
     await waitFor(() => {
-      expect(screen.getByTestId("theme-mode-light").style.border).toContain("var(--mote-accent-ring)");
+      expect(screen.getByTestId("theme-mode-light").style.border).toContain("var(--motehalo-accent-ring)");
     });
 
     emitTopic("settings.updated", {
       appVersion: "0.2.0",
       nativeReady: true,
-      dataDir: "C:\\Users\\test\\AppData\\Local\\Mote",
-      enginesDir: "C:\\Users\\test\\AppData\\Local\\Mote\\engines",
-      backupsDir: "C:\\Users\\test\\AppData\\Local\\Mote\\backups",
+      dataDir: "C:\\Users\\test\\AppData\\Local\\MoteHalo",
+      enginesDir: "C:\\Users\\test\\AppData\\Local\\MoteHalo\\engines",
+      backupsDir: "C:\\Users\\test\\AppData\\Local\\MoteHalo\\backups",
       settings: {
         appearance: { themeMode: "dark", accentColor: "#2563EB", fontSize: 14, uiScale: 100 },
         behavior: { closeToTray: true, openAtLogin: false, startMinimizedToTray: true, downloadMirrorPrefix: "" },
@@ -340,8 +340,8 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId("theme-mode-dark").style.border).toContain("var(--mote-accent-ring)");
-      expect(screen.getByTestId("theme-mode-light").style.border).not.toContain("var(--mote-accent-ring)");
+      expect(screen.getByTestId("theme-mode-dark").style.border).toContain("var(--motehalo-accent-ring)");
+      expect(screen.getByTestId("theme-mode-light").style.border).not.toContain("var(--motehalo-accent-ring)");
     });
   });
 
@@ -349,20 +349,20 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     const { env } = createSettingsMockEnv();
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     fireEvent.click(screen.getByTestId("settings-tab-diagnostics"));
-    expect(await screen.findByText("Mote 启动完成")).toBeTruthy();
+    expect(await screen.findByText("MoteHalo 启动完成")).toBeTruthy();
     expect(screen.getByText("拉取更新超时")).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("diagnostics-level-error"));
     await waitFor(() => {
-      expect(screen.queryByText("Mote 启动完成")).toBeNull();
+      expect(screen.queryByText("MoteHalo 启动完成")).toBeNull();
       expect(screen.getByText("拉取更新超时")).toBeTruthy();
     });
   });
@@ -372,21 +372,21 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     callSpy.mockImplementation(async (method: string, params?: Record<string, unknown>) => {
       if (method === "settings.snapshot") {
         return buildSnapshot({
-          dataDir: "C:\\Mote",
-          enginesDir: "C:\\Mote\\engines",
-          backupsDir: "C:\\Mote\\backups",
+          dataDir: "C:\\MoteHalo",
+          enginesDir: "C:\\MoteHalo\\engines",
+          backupsDir: "C:\\MoteHalo\\backups",
         });
       }
       if (method === "updater.status") return { currentVersion: "0.2.0", phase: "Idle", updateEnabled: false };
       if (method === "settings.previewBackup") {
         if (!params?.passphrase) {
           return {
-            path: "C:\\Mote\\backups\\sample.mote.enc.json",
-            fileName: "sample.mote.enc.json",
+            path: "C:\\MoteHalo\\backups\\sample.motehalo.enc.json",
+            fileName: "sample.motehalo.enc.json",
             sizeBytes: 1024,
             encrypted: true,
             needsPassword: true,
-            format: "mote-encrypted-backup-v1",
+            format: "motehalo-encrypted-backup-v1",
             hasSettings: false,
             accountCount: 0,
           };
@@ -395,12 +395,12 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
           throw new Error("主密码错误或密文已损坏，解密失败");
         }
         return {
-          path: "C:\\Mote\\backups\\sample.mote.enc.json",
-          fileName: "sample.mote.enc.json",
+          path: "C:\\MoteHalo\\backups\\sample.motehalo.enc.json",
+          fileName: "sample.motehalo.enc.json",
           sizeBytes: 1024,
           encrypted: true,
           needsPassword: false,
-          format: "mote-encrypted-backup-v1",
+          format: "motehalo-encrypted-backup-v1",
           hasSettings: true,
           accountCount: 2,
         };
@@ -409,18 +409,18 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     });
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     fireEvent.click(screen.getByTestId("settings-tab-backup"));
     fireEvent.click(await screen.findByTestId("backup-subtab-local"));
 
-    const pathInput = screen.getByPlaceholderText(/\.mote\.enc\.json/);
-    fireEvent.change(pathInput, { target: { value: "C:\\Mote\\backups\\sample.mote.enc.json" } });
+    const pathInput = screen.getByPlaceholderText(/\.motehalo\.enc\.json/);
+    fireEvent.change(pathInput, { target: { value: "C:\\MoteHalo\\backups\\sample.motehalo.enc.json" } });
     fireEvent.click(screen.getByText("校验预览"));
 
     const pwdInput = await screen.findByPlaceholderText(/解密预览/);
@@ -444,16 +444,16 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     const { env, callSpy } = createSettingsMockEnv();
 
     render(
-      <MoteThemeProvider>
+      <MoteHaloThemeProvider>
         <AppEnvironmentProvider value={env}>
           <SettingsPage />
         </AppEnvironmentProvider>
-      </MoteThemeProvider>,
+      </MoteHaloThemeProvider>,
     );
 
     expect(await screen.findByTestId("settings-mcp-card")).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByText("mote-cli 已就绪")).toBeTruthy();
+      expect(screen.getByText("motehalo-cli 已就绪")).toBeTruthy();
     });
 
     fireEvent.click(screen.getByTestId("settings-copy-mcp-btn"));

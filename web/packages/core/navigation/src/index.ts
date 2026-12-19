@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useSyncExternalStore } from "react";
-import type { LocalFileRef } from "@mote/core-foundation";
+import type { LocalFileRef } from "@motehalo/core-foundation";
 import {
   BuiltInToolboxRouteMeta,
   getDefaultHomeRouteId,
@@ -141,14 +141,14 @@ export const NavigationProvider: React.FC<{
 }> = ({ value, children }) =>
   React.createElement(NavigationContext.Provider, { value }, children);
 
-export function useOptionalMoteNavigation(): NavigationContextValue | null {
+export function useOptionalMoteHaloNavigation(): NavigationContextValue | null {
   return useContext(NavigationContext);
 }
 
-export function useMoteNavigation(): NavigationContextValue {
+export function useMoteHaloNavigation(): NavigationContextValue {
   const ctx = useContext(NavigationContext);
   if (!ctx) {
-    throw new Error("useMoteNavigation must be used inside NavigationProvider");
+    throw new Error("useMoteHaloNavigation must be used inside NavigationProvider");
   }
   return ctx;
 }

@@ -1,7 +1,7 @@
 package pkgbuild
 
 import (
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/cliutil"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,7 +20,7 @@ func mustWriteFile(t *testing.T, p, content string) {
 
 func TestWebBuildCacheHitInvalidationAndDistTamper(t *testing.T) {
 	webDir := t.TempDir()
-	mustWriteFile(t, filepath.Join(webDir, "package.json"), `{"name":"mote-web"}`)
+	mustWriteFile(t, filepath.Join(webDir, "package.json"), `{"name":"motehalo-web"}`)
 	mustWriteFile(t, filepath.Join(webDir, "vite.config.ts"), `export default {}`)
 	mustWriteFile(t, filepath.Join(webDir, "src", "main.tsx"), `console.log("v1")`)
 	mustWriteFile(t, filepath.Join(webDir, "packages", "demo", "src", "index.ts"), `export const v = 1;`)

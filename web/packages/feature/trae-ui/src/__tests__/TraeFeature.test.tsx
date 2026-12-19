@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { traeAIPlugin, traeFeatureManifest } from "../index";
 import { TraeAccountCard } from "../TraeAccountCard";
 import { TraeDetailBody } from "../TraeDetailBody";
@@ -88,7 +88,7 @@ function makeTraeCtx(
   };
 }
 
-describe("@mote/feature-trae-ui", () => {
+describe("@motehalo/feature-trae-ui", () => {
   it("exports autonomous manifest and AI platform plugin with CN/Global/SOLO client path entries", () => {
     expect(traeFeatureManifest.id).toBe("trae");
     expect(traeAIPlugin.id).toBe("trae");

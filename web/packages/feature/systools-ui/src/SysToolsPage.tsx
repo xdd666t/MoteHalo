@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useAppEnvironment, useRpcQuery, useTraceState } from "@mote/app-desktop-ipc";
-import { MoteBadge, SplitWorkbenchLayout } from "@mote/core-design-system";
-import { useMoteNavigation } from "@mote/core-navigation";
+import { useAppEnvironment, useRpcQuery, useTraceState } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, SplitWorkbenchLayout } from "@motehalo/core-design-system";
+import { useMoteHaloNavigation } from "@motehalo/core-navigation";
 import { SysToolsTraceKeys } from "./generated/traceKeys";
 import {
   EnvPathIcon,
@@ -52,7 +52,7 @@ const EMPTY_HOST_PARAMS = {} as const;
 
 export const SysToolsPage: React.FC = () => {
   const env = useAppEnvironment();
-  const nav = useMoteNavigation();
+  const nav = useMoteHaloNavigation();
   const [tool, setTool] = useTraceState<SysToolsItemId>(SysToolsTraceKeys.systoolsActiveTool, normalizeTool);
   // @ephemeral-state: 拖拽投递到文件解除占用的瞬态路径参数
   const [relayedUnlockPath, setRelayedUnlockPath] = useState<string | undefined>(undefined);
@@ -113,9 +113,9 @@ export const SysToolsPage: React.FC = () => {
         <>
           <div className="flex items-center gap-2 text-xs font-semibold">
             <span>系统工具</span>
-            <MoteBadge tone="accent">原生桌面增强 · 零管理员优先</MoteBadge>
+            <MoteHaloBadge tone="accent">原生桌面增强 · 零管理员优先</MoteHaloBadge>
           </div>
-          <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {supportsFileUnlocker
               ? "任务栏三联胶囊 · 右键解除占用 · 端口 / Hosts / PATH"
               : hostOS === "darwin"
@@ -130,7 +130,7 @@ export const SysToolsPage: React.FC = () => {
             <div key={group.title} className="flex flex-col gap-0.5">
               <span
                 className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                style={{ color: "var(--mote-text-tertiary)" }}
+                style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 {group.title}
               </span>
@@ -142,10 +142,10 @@ export const SysToolsPage: React.FC = () => {
                     type="button"
                     data-testid={`systools-item-${item.id}`}
                     onClick={() => setTool(item.id)}
-                    className="mote-focus-ring flex h-8 items-center gap-2 rounded-[9px] px-2.5 text-xs font-medium cursor-pointer transition-colors"
+                    className="motehalo-focus-ring flex h-8 items-center gap-2 rounded-[9px] px-2.5 text-xs font-medium cursor-pointer transition-colors"
                     style={{
-                      backgroundColor: active ? "var(--mote-accent-soft)" : "transparent",
-                      color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                      backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
+                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                     }}
                   >
                     <span className="shrink-0">{item.icon}</span>

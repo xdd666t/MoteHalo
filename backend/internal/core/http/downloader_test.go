@@ -13,7 +13,7 @@ import (
 )
 
 func TestDownloadFileSHA256AndZipSlipGuard(t *testing.T) {
-	payload := []byte("mote-engine-binary-content")
+	payload := []byte("motehalo-engine-binary-content")
 	sumBytes := sha256.Sum256(payload)
 	wantHash := hex.EncodeToString(sumBytes[:])
 

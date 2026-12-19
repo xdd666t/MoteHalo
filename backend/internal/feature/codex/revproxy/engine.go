@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
 func (m *Manager) inspectEngineLocked(cfg Config) EngineInfo {

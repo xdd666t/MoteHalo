@@ -14,7 +14,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"mote/backend/internal/core/process/wininspect"
+	"motehalo/backend/internal/core/process/wininspect"
 )
 
 const (

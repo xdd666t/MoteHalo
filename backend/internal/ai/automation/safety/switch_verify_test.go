@@ -3,7 +3,7 @@ package safety
 import (
 	"testing"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestClientRunningMultiTargetAntigravityAndChannels(t *testing.T) {

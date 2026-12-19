@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // decodeWalletBalanceGRPCWeb 解析 gRPC-Web 帧 + Protobuf field 2 (total) -> field 1 (Cent.val) 取反得余额分。

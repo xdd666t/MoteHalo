@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { isPlatformAutoRefreshEnabled, resolvePlatformRefreshStrategy } from "./quickView";
 import { AIStoreContext, type PlatformSubTab } from "./store/aiStore";
 import {

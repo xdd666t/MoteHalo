@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/antigravity/agcli"
-	"mote/backend/internal/feature/antigravity/proto"
-	"mote/backend/internal/feature/antigravity/telemetry"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/antigravity/agcli"
+	"motehalo/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/feature/antigravity/telemetry"
 )
 
 // Plugin 是 Antigravity 平台的自治后端实现，覆盖 OAuth/CLI/IDE/Desktop 三端切换、agy CLI 查额与安装、SQLite 会话用量扫描与实时推算。

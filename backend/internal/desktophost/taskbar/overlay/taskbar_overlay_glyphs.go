@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 var svgEdgeCache sync.Map // string(svgPath) -> []svgEdge

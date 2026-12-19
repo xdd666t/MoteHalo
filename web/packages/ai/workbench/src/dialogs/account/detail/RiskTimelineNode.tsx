@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronDown, ChevronUp, Copy, Edit3, Trash2 } from "lucide-react";
-import { MoteBadge, MoteButton } from "@mote/core-design-system";
-import type { AccountRiskEvent } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import type { AccountRiskEvent } from "@motehalo/ai-sdk";
 import {
   formatDurationZh,
   formatFullDateTime,
@@ -60,43 +60,43 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
         className="absolute top-3.5 -left-[18px] h-2.5 w-2.5 rounded-full"
         style={{
           backgroundColor: visual.dotColor,
-          boxShadow: "0 0 0 3px var(--mote-surface)",
+          boxShadow: "0 0 0 3px var(--motehalo-surface)",
         }}
       />
       <div
         className="flex flex-col gap-2 rounded-[11px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
           border: isOngoing
-            ? "1px solid color-mix(in srgb, var(--mote-danger) 35%, var(--mote-border))"
-            : "1px solid var(--mote-border)",
+            ? "1px solid color-mix(in srgb, var(--motehalo-danger) 35%, var(--motehalo-border))"
+            : "1px solid var(--motehalo-border)",
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <MoteBadge tone={visual.tone}>{visual.label}</MoteBadge>
+            <MoteHaloBadge tone={visual.tone}>{visual.label}</MoteHaloBadge>
             {ev.reasonCode && (
               <span
                 className="rounded px-1.5 py-0.5 font-mono text-[10px]"
                 style={{
-                  backgroundColor: "var(--mote-surface)",
-                  color: "var(--mote-text-secondary)",
-                  border: "1px solid var(--mote-border)",
+                  backgroundColor: "var(--motehalo-surface)",
+                  color: "var(--motehalo-text-secondary)",
+                  border: "1px solid var(--motehalo-border)",
                 }}
               >
                 {ev.reasonCode}
               </span>
             )}
-            <span className="text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {getRiskSourceLabel(ev.source)}
             </span>
           </div>
           <div
             className="flex items-center gap-2 font-mono text-[10.5px] tabular-nums"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             {durLabel && (
-              <span style={{ color: isOngoing ? "var(--mote-danger)" : "var(--mote-text-secondary)" }}>
+              <span style={{ color: isOngoing ? "var(--motehalo-danger)" : "var(--motehalo-text-secondary)" }}>
                 {durLabel}
               </span>
             )}
@@ -104,7 +104,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
           </div>
         </div>
 
-        <div className="select-text break-words text-xs leading-5" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="select-text break-words text-xs leading-5" style={{ color: "var(--motehalo-text-primary)" }}>
           {ev.summary}
         </div>
 
@@ -112,9 +112,9 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
           <div
             className="rounded-[8px] px-2.5 py-1.5 text-[11px] leading-4"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              color: "var(--mote-text-secondary)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface)",
+              color: "var(--motehalo-text-secondary)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             备注：{ev.note}
@@ -128,19 +128,19 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
               value={editingNote}
               onChange={(e) => onChangeEditingNote(e.target.value)}
               placeholder="输入此条风控节点的备注..."
-              className="mote-focus-ring h-7 flex-1 rounded-[7px] px-2 text-[11px]"
+              className="motehalo-focus-ring h-7 flex-1 rounded-[7px] px-2 text-[11px]"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-text-primary)",
-                border: "1px solid var(--mote-border)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-primary)",
+                border: "1px solid var(--motehalo-border)",
               }}
             />
-            <MoteButton size="sm" variant="primary" disabled={mutating} onClick={onSaveNote}>
+            <MoteHaloButton size="sm" variant="primary" disabled={mutating} onClick={onSaveNote}>
               保存
-            </MoteButton>
-            <MoteButton size="sm" variant="ghost" onClick={onCancelEditNote}>
+            </MoteHaloButton>
+            <MoteHaloButton size="sm" variant="ghost" onClick={onCancelEditNote}>
               取消
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         )}
 
@@ -148,9 +148,9 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
           <div
             className="select-text whitespace-pre-wrap break-words rounded-[8px] p-2.5 font-mono text-[10.5px] leading-4"
             style={{
-              backgroundColor: "var(--mote-surface)",
-              color: "var(--mote-text-secondary)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface)",
+              color: "var(--motehalo-text-secondary)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             {ev.rawDetail}
@@ -165,7 +165,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
                   type="button"
                   onClick={onToggleRaw}
                   className="inline-flex items-center gap-1 cursor-pointer hover:underline"
-                  style={{ color: "var(--mote-text-secondary)" }}
+                  style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   {rawExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   <span>{rawExpanded ? "收起本机原始诊断" : "展开本机原始诊断"}</span>
@@ -174,7 +174,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
                   type="button"
                   onClick={() => onCopyText(ev.rawDetail!, "原始诊断信息")}
                   className="inline-flex items-center gap-1 cursor-pointer hover:underline"
-                  style={{ color: "var(--mote-text-tertiary)" }}
+                  style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   <Copy size={11} />
                   <span>复制原文</span>
@@ -187,7 +187,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
               type="button"
               onClick={onStartEditNote}
               className="inline-flex items-center gap-1 cursor-pointer hover:underline"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <Edit3 size={11} />
               <span>{ev.note ? "编辑备注" : "加备注"}</span>
@@ -198,7 +198,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
                 disabled={mutating}
                 onClick={onDeleteManual}
                 className="inline-flex items-center gap-1 cursor-pointer hover:underline"
-                style={{ color: "var(--mote-danger)" }}
+                style={{ color: "var(--motehalo-danger)" }}
               >
                 <Trash2 size={11} />
                 <span>删除</span>

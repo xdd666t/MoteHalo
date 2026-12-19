@@ -15,8 +15,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/persistence"
 )
 
 var cbSessionTransferMu sync.Mutex

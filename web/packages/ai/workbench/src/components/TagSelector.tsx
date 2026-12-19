@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Check, Plus, Tags } from "lucide-react";
-import { MoteButton, MoteInput } from "@mote/core-design-system";
+import { MoteHaloButton, MoteHaloInput } from "@motehalo/core-design-system";
 
 export interface TagSelectorProps {
   readonly availableTags: readonly string[];
@@ -101,8 +101,8 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
         <div
           className={`flex flex-wrap gap-1.5 rounded-[10px] ${compact ? "p-1.5" : "p-2.5"}`}
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           {allOptions.map((tag) => {
@@ -115,11 +115,11 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
                 aria-pressed={active}
                 data-testid={`${testIdPrefix}-chip-${tag}`}
                 onClick={() => toggleTag(tag)}
-                className="mote-focus-ring inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors disabled:opacity-50"
+                className="motehalo-focus-ring inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors disabled:opacity-50"
                 style={{
-                  backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-                  color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                  border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                  backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >
                 {active && <Check size={11} className="shrink-0" />}
@@ -132,9 +132,9 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
         <div
           className="rounded-[10px] px-3 py-2 text-[11px]"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-tertiary)",
-            border: "1px dashed var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-tertiary)",
+            border: "1px dashed var(--motehalo-border)",
           }}
         >
           {emptyHint}
@@ -144,7 +144,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
       {allowCreate && (
         <div className="flex items-center gap-1.5">
           <div className="min-w-0 flex-1">
-            <MoteInput
+            <MoteHaloInput
               data-testid={`${testIdPrefix}-new-input`}
               value={draft}
               disabled={disabled || creating}
@@ -158,7 +158,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
               placeholder={placeholder}
             />
           </div>
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             data-testid={`${testIdPrefix}-create-btn`}
@@ -167,14 +167,14 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
             onClick={() => void handleCreate()}
           >
             新增
-          </MoteButton>
+          </MoteHaloButton>
           {onOpenTagManager && (
             <button
               type="button"
               data-testid={`${testIdPrefix}-open-manager`}
               onClick={onOpenTagManager}
               className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer hover:underline"
-              style={{ color: "var(--mote-accent)" }}
+              style={{ color: "var(--motehalo-accent)" }}
             >
               <Tags size={12} />
               <span>管理</span>

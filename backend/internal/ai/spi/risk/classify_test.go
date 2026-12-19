@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestClassifyAccountRiskAndNoiseFilter(t *testing.T) {

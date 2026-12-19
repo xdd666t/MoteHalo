@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const ExternalOAuthClientsFileName = "oauth_clients.json"
@@ -201,7 +201,7 @@ func SpawnLoopbackServer(
 		ok, msg := onCallback(req.URL.Query())
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if ok {
-			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>授权成功</h2><p>" + msg + "</p><p>您可以关闭此标签页并返回 Mote。</p></body></html>"))
+			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>授权成功</h2><p>" + msg + "</p><p>您可以关闭此标签页并返回 MoteHalo。</p></body></html>"))
 		} else {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>授权未完成</h2><p>" + msg + "</p></body></html>"))
@@ -240,7 +240,7 @@ func SpawnLoopbackListener(
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>授权未完成</h2><p>%s</p></body></html>", err.Error())
 		} else {
-			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>授权成功</h2><p>已导入账号 %s，可关闭此标签页返回 Mote。</p></body></html>", label)
+			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>授权成功</h2><p>已导入账号 %s，可关闭此标签页返回 MoteHalo。</p></body></html>", label)
 		}
 		once.Do(func() {
 			go func() {

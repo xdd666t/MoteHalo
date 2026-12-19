@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestParseTabFilterMigratesLegacyHealthValues(t *testing.T) {

@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 type projWatermark struct {

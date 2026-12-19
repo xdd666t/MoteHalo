@@ -92,7 +92,7 @@ func FetchLatestRelease(ctx context.Context, client *http.Client, url string) (R
 		return Release{}, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "mote-codex-revproxy")
+	req.Header.Set("User-Agent", "motehalo-codex-revproxy")
 	resp, err := client.Do(req)
 	if err != nil {
 		return Release{}, fmt.Errorf("检查 CLIProxyAPI 最新版本失败: %w", err)

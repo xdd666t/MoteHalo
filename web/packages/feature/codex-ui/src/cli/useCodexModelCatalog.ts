@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import type { CodexModelCatalog, CodexModelOption } from "../types";
 
 export const DEFAULT_CODEX_MODEL = "gpt-6.3-astra";

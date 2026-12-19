@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
@@ -70,7 +70,7 @@ func (b *BehaviorSettings) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// AppSettings 是 Mote 全局设置根结构。
+// AppSettings 是 MoteHalo 全局设置根结构。
 type AppSettings struct {
 	Appearance AppearanceSettings `json:"appearance"`
 	Behavior   BehaviorSettings   `json:"behavior"`
@@ -321,7 +321,7 @@ func (r *Runtime) applySettings(ctx context.Context, next AppSettings, tolerantS
 // ExportBackup 导出设置与配置快照；若提供 passphrase 则使用 PBKDF2+AES-256-GCM 加密并附带单文件离线 HTML 解密器。
 func (r *Runtime) ExportBackup(passphrase string, extraPayload map[string]any) (string, string, error) {
 	bundle := map[string]any{
-		"format":     "mote-backup-v1",
+		"format":     "motehalo-backup-v1",
 		"version":    foundation.AppVersion(),
 		"exportedAt": time.Now().UTC().Format(time.RFC3339),
 		"settings":   r.Snapshot().Settings,
@@ -335,7 +335,7 @@ func (r *Runtime) ExportBackup(passphrase string, extraPayload map[string]any) (
 		if err != nil {
 			return "", "", err
 		}
-		outPath := filepath.Join(r.paths.BackupsDir, fmt.Sprintf("mote-backup-%s.json", ts))
+		outPath := filepath.Join(r.paths.BackupsDir, fmt.Sprintf("motehalo-backup-%s.json", ts))
 		if writeErr := persistence.AtomicWriteFile(outPath, plainJSON, 0o600); writeErr != nil {
 			return "", "", writeErr
 		}
@@ -355,7 +355,7 @@ func (r *Runtime) ExportBackup(passphrase string, extraPayload map[string]any) (
 		return "", "", encErr
 	}
 	envelope := map[string]any{
-		"format":      "mote-encrypted-backup-v1",
+		"format":      "motehalo-encrypted-backup-v1",
 		"kdf":         "PBKDF2-SHA256",
 		"cipher":      "AES-256-GCM",
 		"compression": "gzip",
@@ -370,11 +370,11 @@ func (r *Runtime) ExportBackup(passphrase string, extraPayload map[string]any) (
 		return "", "", err
 	}
 
-	encPath := filepath.Join(r.paths.BackupsDir, fmt.Sprintf("mote-backup-%s.mote.enc.json", ts))
+	encPath := filepath.Join(r.paths.BackupsDir, fmt.Sprintf("motehalo-backup-%s.motehalo.enc.json", ts))
 	if err = persistence.AtomicWriteFile(encPath, encBytes, 0o600); err != nil {
 		return "", "", err
 	}
-	htmlPath := filepath.Join(r.paths.BackupsDir, fmt.Sprintf("mote-decryptor-%s.html", ts))
+	htmlPath := filepath.Join(r.paths.BackupsDir, fmt.Sprintf("motehalo-decryptor-%s.html", ts))
 	htmlDoc := BuildOfflineDecryptorHTML(string(encBytes))
 	if err = persistence.AtomicWriteFile(htmlPath, []byte(htmlDoc), 0o644); err != nil {
 		return encPath, "", err

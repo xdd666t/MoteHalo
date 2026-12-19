@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Clock, KeyRound, Loader2 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteInput, MoteProgressBar, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -9,7 +9,7 @@ import {
   quotaTone,
   type PlatformImportTabExtraContext,
   type PlatformOverviewBodyContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { WindsurfPayload, WindsurfQuota } from "./types";
 
 const MiniCell: React.FC<{
@@ -21,27 +21,27 @@ const MiniCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       className={compact ? "flex flex-col gap-1 rounded-[7px] px-2 py-1" : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"}
-      style={{ backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)" }}
+      style={{ backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)" }}
     >
       <div className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}>
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -63,15 +63,15 @@ export const ActiveWindsurfSummary: React.FC<{
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {maskIdentity(account.identity || p.email || p.name, privacyMode)}
         </span>
-        <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniCell label="Prompt" pct={q.isUnlimited ? 100 : q.remainingPercent} hint={hint} />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           尚未拉取配额，点击右上角刷新
         </div>
       )}
@@ -104,16 +104,16 @@ export const FloatingWindsurfBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniCell label="Prompt" pct={q.isUnlimited ? 100 : q.remainingPercent} hint={hint} compact />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           待刷新配额
         </div>
       )}
@@ -134,17 +134,17 @@ export const WindsurfPasswordLoginExtra: React.FC<{
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      showMoteToast("请填写 Windsurf / Devin 邮箱和密码", { tone: "warning" });
+      showMoteHaloToast("请填写 Windsurf / Devin 邮箱和密码", { tone: "warning" });
       return;
     }
     setSubmitting(true);
     try {
       await backend.call("windsurf.loginPassword", { email: email.trim(), password });
       setPassword("");
-      showMoteToast("Devin Auth 邮密登录成功，已同步账号配额", { tone: "success" });
+      showMoteHaloToast("Devin Auth 邮密登录成功，已同步账号配额", { tone: "success" });
       ctx.onDone();
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "Devin 登录失败", { tone: "error" });
+      showMoteHaloToast(err instanceof Error ? err.message : "Devin 登录失败", { tone: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -153,20 +153,20 @@ export const WindsurfPasswordLoginExtra: React.FC<{
   return (
     <div
       className="flex flex-col gap-2 rounded-[10px] p-3"
-      style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold">
-        <KeyRound size={13} style={{ color: "var(--mote-accent)" }} />
+        <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
         <span>Devin Auth 邮箱密码直连登录（不落盘明文密码）</span>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <MoteInput
+        <MoteHaloInput
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Windsurf 账号邮箱"
           disabled={submitting}
         />
-        <MoteInput
+        <MoteHaloInput
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -175,9 +175,9 @@ export const WindsurfPasswordLoginExtra: React.FC<{
         />
       </div>
       <div className="flex justify-end">
-        <MoteButton size="sm" variant="primary" disabled={submitting} onClick={() => void handleLogin()}>
+        <MoteHaloButton size="sm" variant="primary" disabled={submitting} onClick={() => void handleLogin()}>
           {submitting ? "登录中..." : "邮密登录并导入"}
-        </MoteButton>
+        </MoteHaloButton>
       </div>
     </div>
   );

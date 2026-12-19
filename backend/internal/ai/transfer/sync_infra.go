@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func (s *Service) exportProxyBinding(cfg spi.ProxyBindingConfig) spi.PortableProxyBinding {
@@ -55,7 +55,7 @@ func (s *Service) managedInstancesRoot() string {
 		home = s.env.Home
 	}
 	if base == "" {
-		base = filepath.Join(home, ".mote")
+		base = filepath.Join(home, ".motehalo")
 	}
 	return filepath.Join(base, "ai_instances")
 }

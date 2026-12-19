@@ -1,6 +1,6 @@
 import React from "react";
 import { Activity, Clock, Gauge, ShieldAlert, ShieldCheck, UserCog, X } from "lucide-react";
-import { MoteBadge } from "@mote/core-design-system";
+import { MoteHaloBadge } from "@motehalo/core-design-system";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -9,7 +9,7 @@ import {
   type AccountDetailTab,
   type AccountRiskSummary,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { formatDurationZh, formatRelativeAgo, getRiskKindVisual } from "./riskHelpers";
 
 export interface DetailHeaderBarProps {
@@ -47,8 +47,8 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
   onClose,
 }) => {
   const plugin = getAIPlatformPlugin(account.platform);
-  const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-  const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+  const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
+  const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
   const rawIdentity = account.projection.title || account.identity || account.id;
   const maskedId = maskIdentity(rawIdentity, privacyMode);
   const isAtRisk = Boolean(riskSummary?.currentlyAtRisk || account.projection.health === "abnormal");
@@ -65,7 +65,7 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
   return (
     <div
       className="flex flex-col"
-      style={{ borderBottom: "1px solid var(--mote-border)" }}
+      style={{ borderBottom: "1px solid var(--motehalo-border)" }}
     >
       {/* 顶部账号状态总览行 */}
       <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
@@ -80,46 +80,46 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               <h2
                 className="max-w-[340px] truncate text-[15px] font-semibold tracking-tight"
-                style={{ color: "var(--mote-text-primary)" }}
+                style={{ color: "var(--motehalo-text-primary)" }}
               >
                 {maskedId}
               </h2>
               {account.projection.planLabel && (
-                <MoteBadge tone={planBadgeTone(account.projection.planLabel)}>
+                <MoteHaloBadge tone={planBadgeTone(account.projection.planLabel)}>
                   {account.projection.planLabel}
-                </MoteBadge>
+                </MoteHaloBadge>
               )}
               {isAtRisk && riskVisual ? (
-                <MoteBadge tone={riskVisual.tone} dot>
+                <MoteHaloBadge tone={riskVisual.tone} dot>
                   {riskVisual.label}
-                </MoteBadge>
+                </MoteHaloBadge>
               ) : (
-                <MoteBadge tone="success" dot>
+                <MoteHaloBadge tone="success" dot>
                   运行正常
-                </MoteBadge>
+                </MoteHaloBadge>
               )}
             </div>
             <div
               className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <span>{plugin?.displayName ?? account.platform}</span>
               {groupName && <span>分组：{groupName}</span>}
               <span className="inline-flex items-center gap-1 tabular-nums">
                 {totalRiskCount > 0 ? (
                   <>
-                    <ShieldAlert size={11} style={{ color: "var(--mote-danger)" }} />
+                    <ShieldAlert size={11} style={{ color: "var(--motehalo-danger)" }} />
                     <span>累计风控 {totalRiskCount} 次</span>
                   </>
                 ) : (
                   <>
-                    <ShieldCheck size={11} style={{ color: "var(--mote-success)" }} />
+                    <ShieldCheck size={11} style={{ color: "var(--motehalo-success)" }} />
                     <span>暂无风控记录</span>
                   </>
                 )}
               </span>
               {activeDuration ? (
-                <span className="inline-flex items-center gap-1 tabular-nums" style={{ color: "var(--mote-danger)" }}>
+                <span className="inline-flex items-center gap-1 tabular-nums" style={{ color: "var(--motehalo-danger)" }}>
                   <Clock size={11} />
                   <span>当前已持续 {activeDuration}</span>
                 </span>
@@ -138,8 +138,8 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
           onClick={onClose}
           aria-label="关闭弹窗"
           data-testid="account-detail-close"
-          className="mote-focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors cursor-pointer"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors cursor-pointer"
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <X size={16} />
         </button>
@@ -162,10 +162,10 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
               aria-selected={active}
               data-testid={`account-detail-tab-${tab.id}`}
               onClick={() => onChangeTab(tab.id)}
-              className="mote-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-medium transition-colors cursor-pointer"
+              className="motehalo-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-medium transition-colors cursor-pointer"
               style={{
-                backgroundColor: active ? "var(--mote-accent-soft)" : "transparent",
-                color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
+                color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
               }}
             >
               <Icon size={13} className="shrink-0" />
@@ -174,8 +174,8 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
                 <span
                   className="inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums"
                   style={{
-                    backgroundColor: isAtRisk ? "var(--mote-danger-soft)" : "var(--mote-surface-subtle)",
-                    color: isAtRisk ? "var(--mote-danger)" : "var(--mote-text-secondary)",
+                    backgroundColor: isAtRisk ? "var(--motehalo-danger-soft)" : "var(--motehalo-surface-subtle)",
+                    color: isAtRisk ? "var(--motehalo-danger)" : "var(--motehalo-text-secondary)",
                   }}
                 >
                   {riskCount}

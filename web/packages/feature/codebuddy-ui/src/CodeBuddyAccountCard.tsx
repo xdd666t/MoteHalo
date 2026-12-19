@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle, CalendarCheck2, Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -8,8 +8,8 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import {
   formatCodeBuddyPartitionLabel,
   isCodeBuddyCN,
@@ -74,16 +74,16 @@ export const CodeBuddyAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(p.email || rawIdentity)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone="neutral">{partLabel}</MoteBadge>
-            <MoteBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone="neutral">{partLabel}</MoteHaloBadge>
+            <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {q?.expiring24h && q.expiring24h > 0 ? (
-              <MoteBadge tone="warning">24h临期 {Math.round(q.expiring24h)}</MoteBadge>
+              <MoteHaloBadge tone="warning">24h临期 {Math.round(q.expiring24h)}</MoteHaloBadge>
             ) : null}
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -91,13 +91,13 @@ export const CodeBuddyAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>
             {q?.isEnterprise ? "企业周期积分" : "资源包积分"}
           </span>
-          <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {q?.isUnlimited
               ? "无限制"
               : q?.hasUsage
@@ -105,8 +105,8 @@ export const CodeBuddyAccountCard: React.FC<{
                 : "待刷新"}
           </span>
         </div>
-        {q?.hasUsage || q?.isUnlimited ? <MoteProgressBar percent={pct} tone={tone} height={5} /> : null}
-        <div className="flex items-center justify-between gap-2 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        {q?.hasUsage || q?.isUnlimited ? <MoteHaloProgressBar percent={pct} tone={tone} height={5} /> : null}
+        <div className="flex items-center justify-between gap-2 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {isCN ? (
             <span className="flex items-center gap-1">
               <CalendarCheck2 size={10} />
@@ -129,7 +129,7 @@ export const CodeBuddyAccountCard: React.FC<{
       {q && q.dosageNormal === false && q.dosageMessage && !(alertMessage && hasReauthAction) ? (
         <div
           className="flex items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}
+          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
         >
           <AlertTriangle size={12} className="shrink-0" />
           <span className="truncate">{q.dosageMessage}</span>

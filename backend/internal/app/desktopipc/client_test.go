@@ -56,10 +56,10 @@ func TestClientDiscoverHealthAndAuthenticatedRPC(t *testing.T) {
 	var out struct {
 		Echo string `json:"echo"`
 	}
-	if err := client.Call(context.Background(), "demo.echo", map[string]any{"msg": "hello-mote"}, &out); err != nil {
+	if err := client.Call(context.Background(), "demo.echo", map[string]any{"msg": "hello-motehalo"}, &out); err != nil {
 		t.Fatalf("Call: %v", err)
 	}
-	if out.Echo != "hello-mote" {
+	if out.Echo != "hello-motehalo" {
 		t.Fatalf("unexpected echo: %+v", out)
 	}
 

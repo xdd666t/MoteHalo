@@ -131,7 +131,7 @@ func needsElevationForTarget(targetDir, exePath string) bool {
 }
 
 func canWriteTargetDir(targetDir string) bool {
-	probe, err := os.CreateTemp(targetDir, ".mote-perm-probe-*")
+	probe, err := os.CreateTemp(targetDir, ".motehalo-perm-probe-*")
 	if err != nil {
 		return false
 	}

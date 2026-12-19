@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/process"
 )
 
 func SnapshotMacSharedHubs(homeDir, target string, restartIDE bool) []Snapshot {

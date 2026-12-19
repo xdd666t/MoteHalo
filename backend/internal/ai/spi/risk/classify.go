@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // Signal 描述一次评估后得到的账号当前风控/异常判定结果（零平台硬编码）。

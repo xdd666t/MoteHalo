@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, Check, Copy, Search, X } from "lucide-react";
-import { MoteButton, MoteSelect } from "@mote/core-design-system";
+import { MoteHaloButton, MoteHaloSelect } from "@motehalo/core-design-system";
 import {
   cacheHitColor,
   formatCredits,
@@ -12,7 +12,7 @@ import {
   type CacheAnomaly,
   type UsageEvent,
   type UsageEventsPage,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export interface UsageEventsTabProps {
   readonly errorsOnly: boolean;
@@ -109,28 +109,28 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
       {/* 顶部搜索与多维筛选条 */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div
-          className="flex h-[34px] min-w-[210px] flex-1 items-center rounded-full px-3.5 transition-colors focus-within:border-[var(--usage-primary,var(--mote-accent))]"
+          className="flex h-[34px] min-w-[210px] flex-1 items-center rounded-full px-3.5 transition-colors focus-within:border-[var(--usage-primary,var(--motehalo-accent))]"
           style={{
-            backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-            border: "1px solid var(--usage-card-border, var(--mote-border))",
+            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
-          <Search size={14} className="mr-2 shrink-0" style={{ color: "var(--mote-text-tertiary)" }} />
+          <Search size={14} className="mr-2 shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
           <input
             type="text"
             data-testid={errorsOnly ? "usage-errors-search" : "usage-requests-search"}
             value={query}
             onChange={(e) => onChangeQuery(e.target.value)}
             placeholder={errorsOnly ? "搜索错误消息、模型或账号..." : "搜索事件、模型、项目或请求 ID..."}
-            className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--mote-text-tertiary)]"
-            style={{ color: "var(--mote-text-primary)" }}
+            className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
+            style={{ color: "var(--motehalo-text-primary)" }}
           />
           {query && (
             <button
               type="button"
               onClick={() => onChangeQuery("")}
-              className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full cursor-pointer hover:bg-[var(--mote-surface-subtle)]"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full cursor-pointer hover:bg-[var(--motehalo-surface-subtle)]"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
               aria-label="清空搜索"
             >
               <X size={10} />
@@ -138,15 +138,15 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
           )}
         </div>
 
-        <MoteSelect
+        <MoteHaloSelect
           compact
           aria-label="账号筛选"
           value={accountEmail || "all"}
           onValueChange={onChangeAccount}
           className="h-[34px] w-auto min-w-[124px] max-w-[210px] rounded-full pl-3.5 pr-3 text-[13px] font-normal"
           style={{
-            backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-            border: "1px solid var(--usage-card-border, var(--mote-border))",
+            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
           <option value="all">全部账号</option>
@@ -156,17 +156,17 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
             </option>
           ))}
           {page?.hasUnattributed && <option value="__unattributed__">历史未归属</option>}
-        </MoteSelect>
+        </MoteHaloSelect>
 
-        <MoteSelect
+        <MoteHaloSelect
           compact
           aria-label="模型筛选"
           value={model || "all"}
           onValueChange={onChangeModel}
           className="h-[34px] w-auto min-w-[124px] max-w-[200px] rounded-full pl-3.5 pr-3 text-[13px] font-normal"
           style={{
-            backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-            border: "1px solid var(--usage-card-border, var(--mote-border))",
+            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
           <option value="all">全部模型</option>
@@ -175,10 +175,10 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
               {m}
             </option>
           ))}
-        </MoteSelect>
+        </MoteHaloSelect>
 
         {!errorsOnly && (
-          <MoteSelect
+          <MoteHaloSelect
             compact
             aria-label="结果筛选"
             data-testid="usage-requests-status-select"
@@ -186,8 +186,8 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
             onValueChange={onChangeStatus}
             className="h-[34px] w-auto min-w-[116px] rounded-full pl-3.5 pr-3 text-[13px] font-normal"
             style={{
-              backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-              border: "1px solid var(--usage-card-border, var(--mote-border))",
+              backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+              border: "1px solid var(--usage-card-border, var(--motehalo-border))",
             }}
           >
             <option value="all">全部结果</option>
@@ -197,16 +197,16 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
             <option value="cache-drop">
               缓存异常{page && page.anomalyCount > 0 ? ` (${page.anomalyCount})` : ""}
             </option>
-          </MoteSelect>
+          </MoteHaloSelect>
         )}
 
         {modelGroup && (
           <span
             className="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium"
             style={{
-              backgroundColor: "var(--usage-primary-soft, var(--mote-accent-soft))",
-              color: "var(--mote-text-primary)",
-              border: "1px solid color-mix(in srgb, var(--usage-primary, var(--mote-accent)) 30%, var(--mote-border))",
+              backgroundColor: "var(--usage-primary-soft, var(--motehalo-accent-soft))",
+              color: "var(--motehalo-text-primary)",
+              border: "1px solid color-mix(in srgb, var(--usage-primary, var(--motehalo-accent)) 30%, var(--motehalo-border))",
             }}
           >
             <span>模型族：{modelGroup}</span>
@@ -221,8 +221,8 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
       <div
         className="overflow-hidden rounded-[14px]"
         style={{
-          backgroundColor: "var(--usage-card-bg, var(--mote-surface))",
-          border: "1px solid var(--usage-card-border, var(--mote-border))",
+          backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+          border: "1px solid var(--usage-card-border, var(--motehalo-border))",
         }}
       >
         {loading && items.length === 0 ? (
@@ -231,18 +231,18 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
               <div
                 key={i}
                 className="h-10 animate-pulse rounded-[8px]"
-                style={{ backgroundColor: "var(--usage-cell-empty, var(--mote-surface-subtle))" }}
+                style={{ backgroundColor: "var(--usage-cell-empty, var(--motehalo-surface-subtle))" }}
               />
             ))}
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-            <span className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               {errorsOnly ? "暂无匹配的错误事件" : "暂无匹配的请求事件"}
             </span>
-            <MoteButton size="sm" variant="secondary" onClick={onResetFilters}>
+            <MoteHaloButton size="sm" variant="secondary" onClick={onResetFilters}>
               清除筛选条件
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -254,8 +254,8 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                 <tr
                   className="h-9 text-[12px]"
                   style={{
-                    color: "var(--mote-text-tertiary)",
-                    borderBottom: "1px solid var(--usage-card-border, var(--mote-border))",
+                    color: "var(--motehalo-text-tertiary)",
+                    borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))",
                   }}
                 >
                   <th className="w-[158px] px-4 font-normal">时间</th>
@@ -284,47 +284,47 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                   const anom = ev.cacheAnomaly;
                   const statusColor =
                     ev.status === "error"
-                      ? "var(--usage-danger-text, var(--mote-danger))"
+                      ? "var(--usage-danger-text, var(--motehalo-danger))"
                       : ev.status === "success"
-                        ? "var(--usage-success-text, var(--mote-success))"
-                        : "var(--usage-primary, var(--mote-accent))";
+                        ? "var(--usage-success-text, var(--motehalo-success))"
+                        : "var(--usage-primary, var(--motehalo-accent))";
                   const statusDotColor =
                     ev.status === "error"
-                      ? "var(--usage-danger-fill, var(--mote-danger))"
+                      ? "var(--usage-danger-fill, var(--motehalo-danger))"
                       : ev.status === "success"
-                        ? "var(--usage-success-fill, var(--mote-success))"
-                        : "var(--usage-primary, var(--mote-accent))";
+                        ? "var(--usage-success-fill, var(--motehalo-success))"
+                        : "var(--usage-primary, var(--motehalo-accent))";
                   const statusLabel = ev.status === "error" ? "错误" : ev.status === "success" ? "成功" : "已记录";
                   const highCost = ev.costUsd != null && ev.costUsd >= 1;
                   return (
                     <tr
                       key={`${ev.id}-${idx}`}
-                      className="h-12 border-b transition-colors last:border-b-0 hover:bg-[var(--mote-surface-subtle)]"
+                      className="h-12 border-b transition-colors last:border-b-0 hover:bg-[var(--motehalo-surface-subtle)]"
                       style={{
-                        borderColor: "var(--usage-card-border, var(--mote-border))",
+                        borderColor: "var(--usage-card-border, var(--motehalo-border))",
                         backgroundColor: anom
-                          ? "color-mix(in srgb, var(--mote-danger) 6%, transparent)"
+                          ? "color-mix(in srgb, var(--motehalo-danger) 6%, transparent)"
                           : undefined,
                       }}
                     >
-                      <td className="px-4 text-[12px] tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+                      <td className="px-4 text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                         <div className="whitespace-nowrap">{formatUsageDateTime(ev.timestampMs, true)}</div>
                         {showAccountSubline && ev.accountEmail && (
-                          <div className="truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                          <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                             {maskIdentity(ev.accountEmail, privacyMode)}
                           </div>
                         )}
                       </td>
 
-                      <td className="min-w-[148px] px-3" style={{ color: "var(--mote-text-primary)" }}>
+                      <td className="min-w-[148px] px-3" style={{ color: "var(--motehalo-text-primary)" }}>
                         <div className="flex items-center gap-1.5">
                           <span className="truncate whitespace-nowrap font-medium">{ev.model || "未知模型"}</span>
                           {isCompact && (
                             <span
                               className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
                               style={{
-                                backgroundColor: "var(--usage-primary-soft, var(--mote-accent-soft))",
-                                color: "var(--usage-primary, var(--mote-accent))",
+                                backgroundColor: "var(--usage-primary-soft, var(--motehalo-accent-soft))",
+                                color: "var(--usage-primary, var(--motehalo-accent))",
                               }}
                             >
                               压缩
@@ -332,7 +332,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                           )}
                         </div>
                         {ev.projectName && (
-                          <div className="truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                          <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                             {ev.projectName}
                           </div>
                         )}
@@ -342,7 +342,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                         <>
                           <td
                             className="max-w-[420px] px-3 text-[12px]"
-                            style={{ color: "var(--usage-danger-text, var(--mote-danger))" }}
+                            style={{ color: "var(--usage-danger-text, var(--motehalo-danger))" }}
                           >
                             <div className="line-clamp-2 break-all" title={ev.error}>
                               {ev.error || "未知错误"}
@@ -353,12 +353,12 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                               type="button"
                               onClick={() => void copyError(ev)}
                               title="复制错误信息"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                               style={{
                                 color:
                                   copiedId === ev.id
-                                    ? "var(--usage-success-text, var(--mote-success))"
-                                    : "var(--mote-text-secondary)",
+                                    ? "var(--usage-success-text, var(--motehalo-success))"
+                                    : "var(--motehalo-text-secondary)",
                               }}
                             >
                               {copiedId === ev.id ? <Check size={13} /> : <Copy size={13} />}
@@ -379,20 +379,20 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
 
                           {showLatencyCol && (
                             <td className="px-2.5 text-right tabular-nums" title={formatSpeedTooltip(ev)}>
-                              <div style={{ color: "var(--mote-text-primary)" }}>
+                              <div style={{ color: "var(--motehalo-text-primary)" }}>
                                 {ev.tps != null ? `${ev.tps.toFixed(1)} tok/s` : "-"}
                               </div>
-                              <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                              <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                                 {formatSpeedSubline(ev, isCompact)}
                               </div>
                             </td>
                           )}
 
-                          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+                          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                             {formatUsageTokens(ev.inputTokens)}
                           </td>
 
-                          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+                          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                             {formatUsageTokens(ev.cacheReadTokens)}
                           </td>
 
@@ -405,7 +405,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                               style={{
                                 color:
                                   !anom && ev.cacheHitPercent != null && ev.cacheHitPercent >= 80
-                                    ? "var(--usage-success-text, var(--mote-success))"
+                                    ? "var(--usage-success-text, var(--motehalo-success))"
                                     : cacheHitColor(ev.cacheHitPercent, Boolean(anom)),
                               }}
                             >
@@ -416,8 +416,8 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                                 data-testid="usage-cache-anomaly-badge"
                                 className="mt-0.5 inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9.5px] font-medium"
                                 style={{
-                                  backgroundColor: "var(--mote-danger-soft)",
-                                  color: "var(--usage-danger-text, var(--mote-danger))",
+                                  backgroundColor: "var(--motehalo-danger-soft)",
+                                  color: "var(--usage-danger-text, var(--motehalo-danger))",
                                 }}
                               >
                                 <AlertTriangle size={9} />
@@ -426,17 +426,17 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                             )}
                           </td>
 
-                          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+                          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                             {formatUsageTokens(ev.outputTokens)}
                           </td>
 
                           <td
                             className="px-4 text-right font-medium tabular-nums"
-                            style={{ color: highCost ? "var(--mote-warning)" : "var(--mote-text-primary)" }}
+                            style={{ color: highCost ? "var(--motehalo-warning)" : "var(--motehalo-text-primary)" }}
                           >
                             <div>{ev.costUsd != null ? formatUsageMoney(ev.costUsd, currency, fxRate) : "-"}</div>
                             {ev.credits != null && ev.credits > 0 && (
-                              <div className="text-[11px] font-normal" style={{ color: "var(--usage-primary, var(--mote-accent))" }}>
+                              <div className="text-[11px] font-normal" style={{ color: "var(--usage-primary, var(--motehalo-accent))" }}>
                                 {formatCredits(ev.credits)} Cr
                               </div>
                             )}
@@ -453,14 +453,14 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
       </div>
 
       {/* 底部计数与增量加载 */}
-      <div className="flex items-center justify-between text-[12px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="flex items-center justify-between text-[12px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span className="tabular-nums">
           已显示 {items.length} / {page?.total ?? items.length} 条记录
         </span>
         {page?.hasMore && (
-          <MoteButton size="sm" variant="secondary" disabled={loading} onClick={onLoadMore}>
+          <MoteHaloButton size="sm" variant="secondary" disabled={loading} onClick={onLoadMore}>
             {loading ? "加载中..." : "加载更多 (+50)"}
-          </MoteButton>
+          </MoteHaloButton>
         )}
       </div>
     </div>

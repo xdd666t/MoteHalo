@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 var (
@@ -37,7 +37,7 @@ func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessa
 		"email":         acc.Identity,
 		"user_id":       pl.UserID,
 		"display_name":  pl.DisplayName,
-		"_mote_channel": ch,
+		"_motehalo_channel": ch,
 		"channel":       ch,
 		"login_source":  ch,
 		"access_token":  hostenv.FirstString(cm, "accessToken", "access_token"),

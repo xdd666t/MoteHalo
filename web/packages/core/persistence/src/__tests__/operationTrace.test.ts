@@ -95,7 +95,7 @@ describe("OperationTraceManager", () => {
 
   it("supports decentralized namespace registration and legacy migration hooks", () => {
     window.localStorage.setItem(
-      "mote.operation_trace.v1",
+      "motehalo.operation_trace.v1",
       JSON.stringify({
         "demo_ns.legacy_flag": "enabled",
       }),

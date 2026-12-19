@@ -3,7 +3,7 @@ package risk
 import (
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // IsEpisodeKind 判断事件类型是否代表一次风控/受限/失效状态进入。

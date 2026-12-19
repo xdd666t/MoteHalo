@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertCircle, CheckCircle2, Loader2, Maximize2, X } from "lucide-react";
-import { maskIdentity, useAIStore, type SwitchSessionState } from "@mote/ai-sdk";
+import { maskIdentity, useAIStore, type SwitchSessionState } from "@motehalo/ai-sdk";
 import { ProgressBanner } from "./components/ProgressBanner";
 
 const MinimizedSwitchPill: React.FC<{
@@ -11,8 +11,8 @@ const MinimizedSwitchPill: React.FC<{
 }> = ({ session, privacyMode, onRestore, onDismiss }) => {
   const running = session.status === "running";
   const failed = session.status === "failed";
-  const color = failed ? "var(--mote-danger)" : running ? "var(--mote-accent)" : "var(--mote-success)";
-  const bg = failed ? "var(--mote-danger-soft)" : running ? "var(--mote-accent-soft)" : "var(--mote-success-soft)";
+  const color = failed ? "var(--motehalo-danger)" : running ? "var(--motehalo-accent)" : "var(--motehalo-success)";
+  const bg = failed ? "var(--motehalo-danger-soft)" : running ? "var(--motehalo-accent-soft)" : "var(--motehalo-success-soft)";
   const label = maskIdentity(session.accountLabel, privacyMode);
   const custom = session.customTitles;
   const statusTitle = running
@@ -26,11 +26,11 @@ const MinimizedSwitchPill: React.FC<{
       data-testid="aihub-switch-minimized-pill"
       role="status"
       aria-live="polite"
-      className="mote-animate-panel pointer-events-auto flex w-[332px] max-w-[calc(100vw-32px)] items-center justify-between gap-2 rounded-[14px] px-3 py-2.5 backdrop-blur-md"
+      className="motehalo-animate-panel pointer-events-auto flex w-[332px] max-w-[calc(100vw-32px)] items-center justify-between gap-2 rounded-[14px] px-3 py-2.5 backdrop-blur-md"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border-strong)",
-        boxShadow: "var(--mote-shadow-float)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border-strong)",
+        boxShadow: "var(--motehalo-shadow-float)",
       }}
     >
       <button
@@ -51,10 +51,10 @@ const MinimizedSwitchPill: React.FC<{
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="block truncate text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             {statusTitle} · {label}
           </span>
-          <span className="block truncate text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="block truncate text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             {session.detail || session.message || "点击查看详情"}
           </span>
         </span>
@@ -66,8 +66,8 @@ const MinimizedSwitchPill: React.FC<{
           aria-label="展开切号进度弹窗"
           title="展开详情"
           onClick={onRestore}
-          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
-          style={{ color: "var(--mote-text-secondary)" }}
+          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <Maximize2 size={12} />
         </button>
@@ -76,8 +76,8 @@ const MinimizedSwitchPill: React.FC<{
             type="button"
             aria-label="关闭切号提示"
             onClick={onDismiss}
-            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <X size={12} />
           </button>

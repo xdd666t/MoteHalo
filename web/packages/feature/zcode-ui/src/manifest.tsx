@@ -1,4 +1,4 @@
-import { defineStandardPlatformFeature } from "@mote/ai-workbench";
+import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
 import { ZCodeIcon } from "./ZCodeIcon";
 
 const feature = defineStandardPlatformFeature({

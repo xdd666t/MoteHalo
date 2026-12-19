@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // GetWeeklyBudgetHistory 返回该平台（及可选指定账号）的历史周额实测记录与官方疑似暗改事件。

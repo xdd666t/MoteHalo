@@ -10,8 +10,8 @@ import (
 	"time"
 	"unsafe"
 
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/systools/radar"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/systools/radar"
 )
 
 var (

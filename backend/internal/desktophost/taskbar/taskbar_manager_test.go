@@ -3,7 +3,7 @@ package taskbar
 import (
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestTaskbarOverlayManagerHeadlessLifecycle(t *testing.T) {

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
-import type { OperationTraceManager } from "@mote/core-persistence";
-import type { OverviewSnapshot } from "@mote/ai-sdk";
-import { AIRuntimeProvider } from "@mote/ai-workbench";
+import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import type { OperationTraceManager } from "@motehalo/core-persistence";
+import type { OverviewSnapshot } from "@motehalo/ai-sdk";
+import { AIRuntimeProvider } from "@motehalo/ai-workbench";
 import { AIOverviewPage } from "../AIOverviewPage";
 
 afterEach(cleanup);

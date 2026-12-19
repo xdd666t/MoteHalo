@@ -19,14 +19,14 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/codex/appserver"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 func TestCodexLiveProjectionSmartRefreshPlanFilterAndWindowBudgets(t *testing.T) {
@@ -532,7 +532,7 @@ func TestCodexCLIOneClickInstallWithSHA512AndProbe(t *testing.T) {
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
-	if !final.Available || !final.Compatible || final.Version != "0.174.0" || final.Source != "mote_managed" {
+	if !final.Available || !final.Compatible || final.Version != "0.174.0" || final.Source != "motehalo_managed" {
 		t.Fatalf("expected managed Codex CLI installed and compatible, got %+v", final)
 	}
 	if !hostenv.FileExistsRegular(final.BinaryPath) {

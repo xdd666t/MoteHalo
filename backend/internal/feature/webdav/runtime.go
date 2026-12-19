@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
@@ -80,7 +80,7 @@ func defaultPersistedConfig() persistedConfig {
 		AutoSync:      false,
 		URL:           "",
 		Username:      "",
-		RemoteDir:     "MoteBackups",
+		RemoteDir:     "MoteHaloBackups",
 		RetentionDays: 30,
 		IntervalHours: 24,
 	}
@@ -110,7 +110,7 @@ func newRuntimeWithOptions(
 ) *Runtime {
 	hostName, _ := os.Hostname()
 	if strings.TrimSpace(hostName) == "" {
-		hostName = "Mote-Desktop"
+		hostName = "MoteHalo-Desktop"
 	}
 	bgCtx, bgCancel := context.WithCancel(context.Background())
 	r := &Runtime{
@@ -164,7 +164,7 @@ func normalizePersistedConfig(cfg persistedConfig) persistedConfig {
 	cfg.Username = strings.TrimSpace(cfg.Username)
 	cfg.RemoteDir = strings.TrimSpace(cfg.RemoteDir)
 	if cfg.RemoteDir == "" {
-		cfg.RemoteDir = "MoteBackups"
+		cfg.RemoteDir = "MoteHaloBackups"
 	}
 	if cfg.RetentionDays < 0 {
 		cfg.RetentionDays = 0

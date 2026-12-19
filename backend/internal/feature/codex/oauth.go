@@ -17,15 +17,15 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/oauth"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/oauth"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const (
-	envOAuthClientID      = "MOTE_CODEX_OAUTH_CLIENT_ID"
+	envOAuthClientID      = "MOTEHALO_CODEX_OAUTH_CLIENT_ID"
 	oauthScopes           = "openid profile email offline_access api.connectors.read api.connectors.invoke"
 	oauthOriginator       = "Codex Desktop"
 	defaultClientVer      = "26.1.0"
@@ -170,7 +170,7 @@ func (p *Plugin) startBrowserOAuth(ctx context.Context, reauthAccountID string) 
 	authURL := strings.TrimRight(p.AuthBaseURL, "/") + "/oauth/authorize?" + q.Encode()
 
 	expiresAt := time.Now().Add(5 * time.Minute).UnixMilli()
-	hint := "完成浏览器授权后会自动回到 Mote；若未自动跳转，可复制地址栏回调链接粘贴至下方。"
+	hint := "完成浏览器授权后会自动回到 MoteHalo；若未自动跳转，可复制地址栏回调链接粘贴至下方。"
 	if bindErr != nil {
 		hint = fmt.Sprintf("本地端口 %d/%d 均被占用，请完成浏览器授权后复制回调链接粘贴至下方。", oauthCallbackPort, oauthFallbackPort)
 	}

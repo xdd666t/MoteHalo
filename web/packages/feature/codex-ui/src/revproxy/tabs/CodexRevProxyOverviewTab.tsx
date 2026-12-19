@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useRpcQuery, useTraceString } from "@mote/app-desktop-ipc";
-import { MoteBadge } from "@mote/core-design-system";
+import { useRpcQuery, useTraceString } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge } from "@motehalo/core-design-system";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { PoolHealthStrip } from "../charts/PoolHealthStrip";
 import { TrendAreaChart, type TrendMetric } from "../charts/TrendAreaChart";
@@ -112,7 +112,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
           <small>
             {tokens(t?.tokens ?? s.stats.totalTokens)} Token · {usd(t?.cost ?? s.stats.estimatedCostUsd)} 折算
           </small>
-          {s.watchdog.reloadCount > 0 && <MoteBadge tone="neutral">蓝绿热切 {s.watchdog.reloadCount}</MoteBadge>}
+          {s.watchdog.reloadCount > 0 && <MoteHaloBadge tone="neutral">蓝绿热切 {s.watchdog.reloadCount}</MoteHaloBadge>}
         </div>
         <div className="flex items-center gap-2">
           {custom && (
@@ -157,7 +157,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
       </div>
 
       {error && (
-        <div role="alert" className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}>
+        <div role="alert" className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}>
           统计读取失败，请稍后刷新重试
         </div>
       )}
@@ -171,7 +171,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
             aria-pressed={metric === id}
             onClick={() => (id === "errors" && t?.errors ? filter({ outcome: "failed" }) : setMetric(id))}
           >
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               {label}
             </span>
             <strong>{value}</strong>
@@ -204,7 +204,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
               onSelectRange={(r) => filter(r)}
             />
           ) : (
-            <div className="h-[182px] animate-pulse rounded-[10px]" style={{ backgroundColor: "var(--mote-surface-subtle)" }} />
+            <div className="h-[182px] animate-pulse rounded-[10px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }} />
           )}
         </section>
 
@@ -215,9 +215,9 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
         <div className="rp-title mb-2">
           <div className="flex items-center gap-2">
             <h3>实时请求</h3>
-            <MoteBadge tone={s.active.length > 0 ? "accent" : "neutral"} dot={s.active.length > 0}>
+            <MoteHaloBadge tone={s.active.length > 0 ? "accent" : "neutral"} dot={s.active.length > 0}>
               {s.active.length} 进行中
-            </MoteBadge>
+            </MoteHaloBadge>
           </div>
           <button type="button" className="text-[11.5px] font-medium text-accent-ink hover:underline" onClick={() => open({})}>
             全部请求 ↗

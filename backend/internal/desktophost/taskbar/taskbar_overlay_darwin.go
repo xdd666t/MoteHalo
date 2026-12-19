@@ -8,12 +8,12 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/desktophost/taskbar/overlay"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
 // TaskbarOverlayManager 在 macOS 上复用单一主托盘状态项实时展示精简 AI 额度与网速，
-// 避免在顶部菜单栏出现双 Mote 图标；点击状态项直接弹出复用前端的快捷切号浮窗。
+// 避免在顶部菜单栏出现双 MoteHalo 图标；点击状态项直接弹出复用前端的快捷切号浮窗。
 type TaskbarOverlayManager struct {
 	mu                 sync.Mutex
 	headlessSim        bool
@@ -174,7 +174,7 @@ func (m *TaskbarOverlayManager) reconcileMenuBar() {
 		m.mu.Lock()
 		m.lastTitle = ""
 		m.mu.Unlock()
-		tc.SetTitle("Mote")
+		tc.SetTitle("MoteHalo")
 		tc.RequestMenuRefresh()
 		return
 	}

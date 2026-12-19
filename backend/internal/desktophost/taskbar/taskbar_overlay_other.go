@@ -5,7 +5,7 @@ package taskbar
 import (
 	"sync"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // TaskbarOverlayManager 在非 Windows 平台提供安全的无头占位实现。

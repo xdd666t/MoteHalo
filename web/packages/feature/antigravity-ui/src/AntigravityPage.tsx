@@ -1,5 +1,5 @@
 import React from "react";
-import { AIStoreBoundary, StandardPlatformWorkbench } from "@mote/ai-workbench";
+import { AIStoreBoundary, StandardPlatformWorkbench } from "@motehalo/ai-workbench";
 import { AgyCliProvider } from "./cli/useAgyCliInstaller";
 
 export const AntigravityPage: React.FC = () => (

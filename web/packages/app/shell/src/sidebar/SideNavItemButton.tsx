@@ -1,16 +1,16 @@
 import React, { useState } from "react";
-import { MoteTooltip } from "@mote/core-design-system";
+import { MoteHaloTooltip } from "@motehalo/core-design-system";
 import { GripVertical } from "lucide-react";
 import { RouteGlyph } from "./NavIcons";
 import {
   ShellTestTags,
   SideNavItemStatus,
-  type MoteSideNavItem,
+  type MoteHaloSideNavItem,
 } from "../ShellContracts";
 import { SideNavPixelSpec } from "../ShellSpecs";
 
 export interface SideNavItemButtonProps {
-  readonly item: MoteSideNavItem;
+  readonly item: MoteHaloSideNavItem;
   readonly selected: boolean;
   readonly iconOnly?: boolean;
   readonly dragging?: boolean;
@@ -46,25 +46,25 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
   const scale = dragging ? SideNavPixelSpec.draggingScale : 1;
 
   const backgroundColor = selected
-    ? "var(--mote-sidebar-item-selected)"
+    ? "var(--motehalo-sidebar-item-selected)"
     : active || dragging
-      ? "var(--mote-sidebar-item-hover)"
+      ? "var(--motehalo-sidebar-item-hover)"
       : "transparent";
 
   const borderColor = selected
-    ? "var(--mote-sidebar-item-selected-border)"
+    ? "var(--motehalo-sidebar-item-selected-border)"
     : "transparent";
 
   const labelColor = selected
-    ? "var(--mote-accent)"
+    ? "var(--motehalo-accent)"
     : active
-      ? "var(--mote-text-primary)"
-      : "var(--mote-text-secondary)";
+      ? "var(--motehalo-text-primary)"
+      : "var(--motehalo-text-secondary)";
 
   const boxShadow = dragging
     ? `0 ${SideNavPixelSpec.draggingElevation}px 20px rgba(15, 23, 42, 0.18)`
     : selected
-      ? "var(--mote-sidebar-item-selected-shadow)"
+      ? "var(--motehalo-sidebar-item-selected-shadow)"
       : "none";
 
   const itemHeight = iconOnly
@@ -107,7 +107,7 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
         }
       }}
       onClick={onSelect}
-      className="mote-focus-ring"
+      className="motehalo-focus-ring"
       style={{
         position: "relative",
         width: "100%",
@@ -141,7 +141,7 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
           width: `${SideNavPixelSpec.selectedIndicatorWidth}px`,
           borderTopRightRadius: `${SideNavPixelSpec.indicatorRadius}px`,
           borderBottomRightRadius: `${SideNavPixelSpec.indicatorRadius}px`,
-          backgroundColor: selected ? "var(--mote-accent)" : "transparent",
+          backgroundColor: selected ? "var(--motehalo-accent)" : "transparent",
           transition: "background-color 140ms ease",
           pointerEvents: "none",
         }}
@@ -208,8 +208,8 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
                 width: `${SideNavPixelSpec.dragHandleWidth}px`,
                 height: `${SideNavPixelSpec.dragHandleHeight}px`,
                 borderRadius: `${SideNavPixelSpec.dragHandleRadius}px`,
-                backgroundColor: dragHandleHovered ? "var(--mote-surface-hover)" : "transparent",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: dragHandleHovered ? "var(--motehalo-surface-hover)" : "transparent",
+                color: "var(--motehalo-text-tertiary)",
                 opacity: dragging || dragHandleHovered ? 1 : active ? 0.85 : 0.42,
                 display: "inline-flex",
                 alignItems: "center",
@@ -231,8 +231,8 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
                 fontWeight: 500,
                 padding: "1px 5px",
                 borderRadius: "5px",
-                backgroundColor: "var(--mote-surface-subtle)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-text-tertiary)",
                 flexShrink: 0,
               }}
             >
@@ -249,8 +249,8 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
   }
 
   return (
-    <MoteTooltip content={railTooltip} side="right" delayMs={200}>
+    <MoteHaloTooltip content={railTooltip} side="right" delayMs={200}>
       {buttonNode}
-    </MoteTooltip>
+    </MoteHaloTooltip>
   );
 };

@@ -9,11 +9,11 @@ import (
 )
 
 func TestBuildCreateReleasePayloadTargetCommitish(t *testing.T) {
-	with := buildCreateReleasePayload("v1.2.3", "Mote v1.2.3", "body", "  abc123 ", false, false)
+	with := buildCreateReleasePayload("v1.2.3", "MoteHalo v1.2.3", "body", "  abc123 ", false, false)
 	if with["target_commitish"] != "abc123" {
 		t.Fatalf("target_commitish = %v, want abc123", with["target_commitish"])
 	}
-	without := buildCreateReleasePayload("v1.2.3", "Mote v1.2.3", "body", "", true, true)
+	without := buildCreateReleasePayload("v1.2.3", "MoteHalo v1.2.3", "body", "", true, true)
 	if _, ok := without["target_commitish"]; ok {
 		t.Fatalf("空 targetCommitish 不应写入请求体")
 	}
@@ -43,8 +43,8 @@ func initTestGitRepoPair(t *testing.T, withIdentity bool) (work string, remote s
 	runGitForTest(t, root, "init", "-q", work)
 	runGitForTest(t, work, "remote", "add", "origin", remote)
 	if withIdentity {
-		runGitForTest(t, work, "config", "user.name", "mote-test")
-		runGitForTest(t, work, "config", "user.email", "mote-test@example.com")
+		runGitForTest(t, work, "config", "user.name", "motehalo-test")
+		runGitForTest(t, work, "config", "user.email", "motehalo-test@example.com")
 	}
 	for name, content := range map[string]string{"version.properties": "version=0.1.0\n", "other.txt": "a\n"} {
 		if err := os.WriteFile(filepath.Join(work, name), []byte(content), 0o644); err != nil {

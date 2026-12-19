@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Fingerprint, Globe, Sliders } from "lucide-react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteButton, MoteDialogFrame, MoteSegmentedTabs } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
   getAIPlatformPlugin,
@@ -10,7 +10,7 @@ import {
   type ProxyBindingConfig,
   type ProxyProbeResult,
   type ProxyProfileView,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   InstanceBasicTab,
   InstanceFingerprintTab,
@@ -228,7 +228,7 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
         : undefined;
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title={`${label} 多开实例`}
@@ -236,7 +236,7 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
       fixedHeight="580px"
       scrollResetKey={tab}
       headerExtra={
-        <MoteSegmentedTabs<EditorTab>
+        <MoteHaloSegmentedTabs<EditorTab>
           variant="subtle"
           size="sm"
           value={tab}
@@ -250,15 +250,15 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
       }
       footer={
         <>
-          <MoteButton variant="secondary" onClick={onClose}>取消</MoteButton>
-          <MoteButton
+          <MoteHaloButton variant="secondary" onClick={onClose}>取消</MoteHaloButton>
+          <MoteHaloButton
             variant="primary"
             disabled={saving || !draft.name.trim()}
             data-testid="instance-editor-save-btn"
             onClick={() => void handleSave()}
           >
             保存配置
-          </MoteButton>
+          </MoteHaloButton>
         </>
       }
     >
@@ -297,6 +297,6 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
           />
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

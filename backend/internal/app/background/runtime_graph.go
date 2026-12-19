@@ -10,19 +10,19 @@ import (
 	"sync"
 	"time"
 
-	airuntime "mote/backend/internal/ai/runtime"
-	"mote/backend/internal/app/desktopipc"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	netutil "mote/backend/internal/core/http"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/platform"
-	"mote/backend/internal/feature/freebies"
-	"mote/backend/internal/feature/settings"
-	"mote/backend/internal/feature/systools"
-	"mote/backend/internal/feature/updater"
-	"mote/backend/internal/feature/webdav"
+	airuntime "motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/platform"
+	"motehalo/backend/internal/feature/freebies"
+	"motehalo/backend/internal/feature/settings"
+	"motehalo/backend/internal/feature/systools"
+	"motehalo/backend/internal/feature/updater"
+	"motehalo/backend/internal/feature/webdav"
 )
 
 type WindowHost interface {
@@ -53,7 +53,7 @@ type Config struct {
 	OnRequestQuit         func()
 }
 
-// RuntimeGraph 是 Mote 后端唯一组合根，持有全部核心原语与各业务模块无头运行时。
+// RuntimeGraph 是 MoteHalo 后端唯一组合根，持有全部核心原语与各业务模块无头运行时。
 type RuntimeGraph struct {
 	Paths              foundation.AppPaths
 	Store              *persistence.Store
@@ -131,7 +131,7 @@ func NewRuntimeGraph(cfg Config) (*RuntimeGraph, error) {
 	}
 	g.AIRuntime.StartBackground()
 	g.FreebiesRuntime.StartBackground()
-	g.Logger.Info("runtime", "Mote 本地全能运行时就绪 (v%s, %s)", foundation.AppVersion(), g.RPCServer.BaseURL())
+	g.Logger.Info("runtime", "MoteHalo 本地全能运行时就绪 (v%s, %s)", foundation.AppVersion(), g.RPCServer.BaseURL())
 	return g, nil
 }
 
@@ -462,7 +462,7 @@ func (g *RuntimeGraph) HandleWakeAction(act contract.WakeAction) error {
 	return g.ReattachWebWindow()
 }
 
-// ExecuteElevatedUnlockerJobFile 供 mote-desktop 无头按需提权子进程直接执行单次受控任务。
+// ExecuteElevatedUnlockerJobFile 供 motehalo-desktop 无头按需提权子进程直接执行单次受控任务。
 func ExecuteElevatedUnlockerJobFile(jobPath string) error {
 	return systools.ExecuteElevatedUnlockerJobFile(jobPath)
 }

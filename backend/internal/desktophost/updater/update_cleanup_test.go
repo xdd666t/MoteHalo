@@ -8,19 +8,19 @@ import (
 
 func TestCleanupStaleUpdateDirsForExeRemovesOnlyStaleEntries(t *testing.T) {
 	root := t.TempDir()
-	appDir := filepath.Join(root, "Mote")
+	appDir := filepath.Join(root, "MoteHalo")
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	exePath := filepath.Join(appDir, "Mote.exe")
+	exePath := filepath.Join(appDir, "MoteHalo.exe")
 	if err := os.WriteFile(exePath, []byte("bin"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	staleUpdateDir := filepath.Join(root, ".Mote.update-12345")
+	staleUpdateDir := filepath.Join(root, ".MoteHalo.update-12345")
 	staleProbeDir := filepath.Join(root, ".mygo-update-99999")
 	unrelatedDir := filepath.Join(root, "OtherApp")
-	staleOldFile := filepath.Join(appDir, ".Mote.exe.old-42")
+	staleOldFile := filepath.Join(appDir, ".MoteHalo.exe.old-42")
 	keepFile := filepath.Join(appDir, "web-dist")
 
 	for _, d := range []string{staleUpdateDir, staleProbeDir, unrelatedDir, keepFile} {
@@ -56,15 +56,15 @@ func TestCleanupStaleUpdateDirsForExeEmptyPathIsNoop(t *testing.T) {
 
 func TestCleanupStaleUpdateDirsForMacOSAppBundle(t *testing.T) {
 	appsDir := t.TempDir()
-	macOSDir := filepath.Join(appsDir, "Mote.app", "Contents", "MacOS")
+	macOSDir := filepath.Join(appsDir, "MoteHalo.app", "Contents", "MacOS")
 	if err := os.MkdirAll(macOSDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	exePath := filepath.Join(macOSDir, "Mote")
+	exePath := filepath.Join(macOSDir, "MoteHalo")
 	if err := os.WriteFile(exePath, []byte("bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	staleBundleUpdate := filepath.Join(appsDir, ".Mote.app.update-9876")
+	staleBundleUpdate := filepath.Join(appsDir, ".MoteHalo.app.update-9876")
 	staleProbe := filepath.Join(appsDir, ".mygo-update-1111")
 	otherApp := filepath.Join(appsDir, "Safari.app")
 	for _, d := range []string{staleBundleUpdate, staleProbe, otherApp} {

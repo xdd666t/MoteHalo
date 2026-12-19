@@ -19,9 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	corehttp "mote/backend/internal/core/http"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/contract"
+	corehttp "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func init() {
@@ -34,7 +34,7 @@ func init() {
 }
 
 const (
-	endpointFileName  = "mote-ipc.endpoint.json"
+	endpointFileName  = "motehalo-ipc.endpoint.json"
 	maxRPCBodyBytes   = 8 * 1024 * 1024
 	subscriberBufSize = 64
 )
@@ -338,7 +338,7 @@ func (s *Server) withLocalCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := strings.TrimSpace(r.Header.Get("Origin"))
 		if isTrustedLoopbackOrigin(origin) {
-			allowHeaders := "Content-Type, Authorization, X-Mote-Token, X-File-Name"
+			allowHeaders := "Content-Type, Authorization, X-MoteHalo-Token, X-File-Name"
 			s.mu.RLock()
 			if len(s.extraCORSHeaders) > 0 {
 				allowHeaders += ", " + strings.Join(s.extraCORSHeaders, ", ")
@@ -347,7 +347,7 @@ func (s *Server) withLocalCORS(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Add("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Headers", allowHeaders)
-			w.Header().Set("Access-Control-Expose-Headers", "X-Mote-Ext, X-Mote-Width, X-Mote-Height, X-Mote-Degraded-To-Thumb")
+			w.Header().Set("Access-Control-Expose-Headers", "X-MoteHalo-Ext, X-MoteHalo-Width, X-MoteHalo-Height, X-MoteHalo-Degraded-To-Thumb")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
 			w.Header().Set("Access-Control-Max-Age", "600")
 		}
@@ -387,7 +387,7 @@ func (s *Server) checkAuth(r *http.Request) bool {
 	if !s.cfg.RequireToken {
 		return true
 	}
-	token := strings.TrimSpace(r.Header.Get("X-Mote-Token"))
+	token := strings.TrimSpace(r.Header.Get("X-MoteHalo-Token"))
 	if token == "" {
 		auth := strings.TrimSpace(r.Header.Get("Authorization"))
 		if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
@@ -551,7 +551,7 @@ func TryWakeWithAction(dataDir string, act contract.WakeAction) bool {
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("X-Mote-Token", meta.Token)
+	req.Header.Set("X-MoteHalo-Token", meta.Token)
 	resp, err := (&http.Client{Timeout: 1200 * time.Millisecond}).Do(req)
 	if err != nil {
 		return false

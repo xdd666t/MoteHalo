@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type pendingOAuth struct {
@@ -32,7 +32,7 @@ type pendingOAuth struct {
 const zedCallbackSuccessHTML = `<!doctype html><html><head><meta charset="utf-8"><title>Zed 登录成功</title></head>` +
 	`<body style="font-family:sans-serif;background:#0f172a;color:#e2e8f0;padding:36px;text-align:center;">` +
 	`<h2 style="color:#22c55e;">Zed 授权已完成</h2>` +
-	`<p>凭据已加密回传至 Mote，您可以安全关闭此页面。</p>` +
+	`<p>凭据已加密回传至 MoteHalo，您可以安全关闭此页面。</p>` +
 	`<script>setTimeout(function(){window.close();},1200);</script></body></html>`
 
 func decodeURLSafeBase64(raw string) ([]byte, error) {

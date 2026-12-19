@@ -50,10 +50,10 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
   }, [yearReport]);
 
   const levelBg = (n: number): string => {
-    if (n <= 0) return "color-mix(in srgb, var(--mote-border) 68%, var(--mote-surface-subtle))";
+    if (n <= 0) return "color-mix(in srgb, var(--motehalo-border) 68%, var(--motehalo-surface-subtle))";
     const ratio = Math.sqrt(n / peak);
     const pct = ratio < 0.25 ? 28 : ratio < 0.5 ? 50 : ratio < 0.75 ? 74 : 96;
-    return `color-mix(in srgb, var(--mote-accent) ${pct}%, var(--mote-surface))`;
+    return `color-mix(in srgb, var(--motehalo-accent) ${pct}%, var(--motehalo-surface))`;
   };
 
   const hovered = hoveredTs ? yearReport?.series?.[hoveredTs] : undefined;
@@ -61,7 +61,7 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span>
           {hoveredTs
             ? `${new Date(hoveredTs).toLocaleDateString("zh-CN")} · ${hovered?.n ?? 0} 次请求 · ${formatCompactTokens(hovered?.tokens ?? 0)} Token · ${formatUsd(hovered?.cost ?? 0)}`
@@ -82,7 +82,7 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
 
       <div className="overflow-x-auto pb-1">
         <div className="inline-flex flex-col gap-1">
-          <div className="flex items-center gap-[3px] pl-5 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="flex items-center gap-[3px] pl-5 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {weeks.map((_, colIdx) => {
               const found = monthLabels.find((m) => m.col === colIdx);
               return (
@@ -93,7 +93,7 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
             })}
           </div>
           <div className="flex gap-1.5">
-            <div className="flex flex-col justify-between py-0.5 text-[9.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="flex flex-col justify-between py-0.5 text-[9.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {WEEK_LABELS.map((w, idx) => (
                 <span key={idx} className="h-[11px] leading-[11px]">
                   {w}

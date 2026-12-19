@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // SubscriptionMeta 封装只读订阅检查接口解析出的工作区与订阅到期元数据。

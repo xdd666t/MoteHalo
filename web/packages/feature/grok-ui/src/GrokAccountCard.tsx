@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, KeyRound } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -8,8 +8,8 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import type { GrokPayload, GrokQuota } from "./types";
 
 function formatCents(cents?: number): string {
@@ -75,12 +75,12 @@ export const GrokAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={isApiKey ? "neutral" : planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={isApiKey ? "neutral" : planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -88,11 +88,11 @@ export const GrokAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         {isApiKey ? (
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="flex items-center gap-1.5" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="flex items-center gap-1.5" style={{ color: "var(--motehalo-text-secondary)" }}>
               <KeyRound size={12} />
               <span>通过 XAI_API_KEY 注入（不写入 config.toml）</span>
             </span>
@@ -100,15 +100,15 @@ export const GrokAccountCard: React.FC<{
         ) : (
           <>
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span style={{ color: "var(--mote-text-tertiary)" }}>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {q?.periodType?.toUpperCase().includes("WEEK") ? "周配额剩余" : "周期配额剩余"}
               </span>
-              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {q?.hasUsage ? `${pct}%` : "待刷新"}
               </span>
             </div>
-            {q?.hasUsage ? <MoteProgressBar percent={pct} tone={tone} height={5} /> : null}
-            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            {q?.hasUsage ? <MoteHaloProgressBar percent={pct} tone={tone} height={5} /> : null}
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {q?.prepaidBalanceCents !== undefined ? (
                 <span className="font-mono tabular-nums">预付余额 {formatCents(q.prepaidBalanceCents)}</span>
               ) : (

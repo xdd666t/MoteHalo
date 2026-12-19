@@ -17,7 +17,7 @@ import (
 
 func TestKeygenAndMyGoUpdateBundleSignature(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"Mote\",\n  version: \"0.1.0\",\n});\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"MoteHalo\",\n  version: \"0.1.0\",\n});\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code := GenerateMygoUpdateKeypair(root, false); code != 0 {
@@ -36,10 +36,10 @@ func TestKeygenAndMyGoUpdateBundleSignature(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(appDir, "web-dist"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(appDir, "Mote.exe"), []byte("fake-mote-binary"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(appDir, "MoteHalo.exe"), []byte("fake-motehalo-binary"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(appDir, "web-dist", "index.html"), []byte("<html>mote</html>"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(appDir, "web-dist", "index.html"), []byte("<html>motehalo</html>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,7 +70,7 @@ func TestKeygenAndMyGoUpdateBundleSignature(t *testing.T) {
 	if err := json.Unmarshal(rawManifest, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Version != "0.1.1" || !m.ForceUpdate || !strings.Contains(m.URL, "/releases/download/v0.1.1/Mote-0.1.1-windows-amd64.tar.gz") {
+	if m.Version != "0.1.1" || !m.ForceUpdate || !strings.Contains(m.URL, "/releases/download/v0.1.1/MoteHalo-0.1.1-windows-amd64.tar.gz") {
 		t.Fatalf("unexpected manifest: %+v", m)
 	}
 
@@ -92,8 +92,8 @@ func TestKeygenAndMyGoUpdateBundleSignature(t *testing.T) {
 func TestBuildStopProcessesInRootScriptScopesToTargetDir(t *testing.T) {
 	targetDir := filepath.Join(t.TempDir(), "dist", "windows")
 	script := buildStopProcessesInRootScript(targetDir)
-	if strings.Contains(script, "Mote.exe") && strings.Contains(script, "-or") {
-		t.Fatalf("script must not unconditionally kill all Mote.exe processes: %s", script)
+	if strings.Contains(script, "MoteHalo.exe") && strings.Contains(script, "-or") {
+		t.Fatalf("script must not unconditionally kill all MoteHalo.exe processes: %s", script)
 	}
 	if !strings.Contains(script, `.TrimEnd('\', '/') + '\'`) {
 		t.Fatalf("script must enforce trailing directory separator to avoid sibling-dir prefix match: %s", script)
@@ -108,8 +108,8 @@ func TestBuildStopProcessesInRootScriptScopesToTargetDir(t *testing.T) {
 		t.Fatalf("script must escape single quotes in target path: %s", quotedScript)
 	}
 
-	if code := StopMoteProcesses(t.TempDir()); code != 0 {
-		t.Fatalf("StopMoteProcesses on empty temp dir returned %d, want 0", code)
+	if code := StopMoteHaloProcesses(t.TempDir()); code != 0 {
+		t.Fatalf("StopMoteHaloProcesses on empty temp dir returned %d, want 0", code)
 	}
 }
 
@@ -118,7 +118,7 @@ func TestBuildUpdateBundleCommandFallsBackToChangelogNotes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "version.properties"), []byte("version=0.1.79\nforceUpdate=false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"Mote\",\n  version: \"0.1.79\",\n});\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"MoteHalo\",\n  version: \"0.1.79\",\n});\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "CHANGELOG.md"), []byte("# CHANGELOG\n\n## v0.1.80 (2026-12-09)\n- 新增：待发条目\n\n## v0.1.79 (2026-12-08)\n- 优化：三端热更新说明同步\n"), 0o644); err != nil {
@@ -131,7 +131,7 @@ func TestBuildUpdateBundleCommandFallsBackToChangelogNotes(t *testing.T) {
 	if err := os.MkdirAll(linuxDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(linuxDir, "mote"), []byte("fake-linux-bin"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(linuxDir, "motehalo"), []byte("fake-linux-bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if code := BuildUpdateBundleCommand(root, "linux-amd64", "0.1.79", "", false); code != 0 {
@@ -159,10 +159,10 @@ func TestFinalizeReleaseManifestsResolvesRepoRelativeDir(t *testing.T) {
 	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(assetsDir, "Mote-0.1.79-darwin-arm64.dmg"), []byte("arm64-dmg"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(assetsDir, "MoteHalo-0.1.79-darwin-arm64.dmg"), []byte("arm64-dmg"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(assetsDir, "Mote-0.1.79-darwin-amd64.dmg"), []byte("amd64-dmg"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(assetsDir, "MoteHalo-0.1.79-darwin-amd64.dmg"), []byte("amd64-dmg"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code := FinalizeReleaseManifests(root, "dist/final-manifests", "0.1.79"); code != 0 {
@@ -172,28 +172,28 @@ func TestFinalizeReleaseManifestsResolvesRepoRelativeDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(sumsRaw), "Mote-0.1.79-darwin-arm64.dmg") || !strings.Contains(string(sumsRaw), "Mote-0.1.79-darwin-amd64.dmg") {
+	if !strings.Contains(string(sumsRaw), "MoteHalo-0.1.79-darwin-arm64.dmg") || !strings.Contains(string(sumsRaw), "MoteHalo-0.1.79-darwin-amd64.dmg") {
 		t.Fatalf("unexpected SHA256SUMS.txt:\n%s", string(sumsRaw))
 	}
-	caskRaw, err := os.ReadFile(filepath.Join(assetsDir, "mote.rb"))
+	caskRaw, err := os.ReadFile(filepath.Join(assetsDir, "motehalo.rb"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(caskRaw), "REPLACE_WITH_") {
-		t.Fatalf("mote.rb still contains placeholder SHA:\n%s", string(caskRaw))
+		t.Fatalf("motehalo.rb still contains placeholder SHA:\n%s", string(caskRaw))
 	}
 }
 
 func TestDarwinUpdateBundlePreservesAppBundleRootForMyGo(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"Mote\",\n  version: \"0.1.86\",\n});\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"MoteHalo\",\n  version: \"0.1.86\",\n});\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code := GenerateMygoUpdateKeypair(root, false); code != 0 {
 		t.Fatalf("GenerateMygoUpdateKeypair failed: %d", code)
 	}
 
-	appDir := filepath.Join(root, "dist", "macos-arm64", "Mote.app")
+	appDir := filepath.Join(root, "dist", "macos-arm64", "MoteHalo.app")
 	if err := os.MkdirAll(filepath.Join(appDir, "Contents", "MacOS"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -203,10 +203,10 @@ func TestDarwinUpdateBundlePreservesAppBundleRootForMyGo(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(appDir, "Contents", "Info.plist"), []byte("<plist/>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(appDir, "Contents", "MacOS", "Mote"), []byte("fake-darwin-bin"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(appDir, "Contents", "MacOS", "MoteHalo"), []byte("fake-darwin-bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(appDir, "Contents", "Resources", "web-dist", "index.html"), []byte("<html>mote</html>"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(appDir, "Contents", "Resources", "web-dist", "index.html"), []byte("<html>motehalo</html>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -251,13 +251,13 @@ func TestDarwinUpdateBundlePreservesAppBundleRootForMyGo(t *testing.T) {
 	if len(topEntries) != 1 {
 		t.Fatalf("expected single top-level .app entry for mygo stageBundle, got %v", topEntries)
 	}
-	if _, ok := topEntries["Mote.app"]; !ok {
-		t.Fatalf("expected top-level entry Mote.app, got %v", topEntries)
+	if _, ok := topEntries["MoteHalo.app"]; !ok {
+		t.Fatalf("expected top-level entry MoteHalo.app, got %v", topEntries)
 	}
 	for _, want := range []string{
-		"Mote.app/Contents/Info.plist",
-		"Mote.app/Contents/MacOS/Mote",
-		"Mote.app/Contents/Resources/web-dist/index.html",
+		"MoteHalo.app/Contents/Info.plist",
+		"MoteHalo.app/Contents/MacOS/MoteHalo",
+		"MoteHalo.app/Contents/Resources/web-dist/index.html",
 	} {
 		if !seenFiles[want] {
 			t.Fatalf("missing %q in darwin update archive (seen=%v)", want, seenFiles)

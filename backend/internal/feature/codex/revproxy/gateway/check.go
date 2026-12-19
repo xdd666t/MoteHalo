@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/process"
 )
 
 type Probe struct {

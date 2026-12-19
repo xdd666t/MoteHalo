@@ -1,6 +1,6 @@
 import React from "react";
 import { Check, ChevronDown, ChevronRight, ListOrdered, ShieldAlert, Sliders, Zap } from "lucide-react";
-import { MoteInput, MoteSelect, MoteSwitch } from "@mote/core-design-system";
+import { MoteHaloInput, MoteHaloSelect, MoteHaloSwitch } from "@motehalo/core-design-system";
 import {
   maskIdentity,
   type AccountGroup,
@@ -9,7 +9,7 @@ import {
   type AutoSwitchSelectionStrategy,
   type PercentAutoSwitchConfig,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export const DefaultPercentAutoSwitchConfig: PercentAutoSwitchConfig = {
   alertEnabled: false,
@@ -44,16 +44,16 @@ export const AutoGuardSettingCard: React.FC<{
   <section
     className={`flex min-w-0 flex-col gap-3.5 rounded-[14px] p-4 ${className}`.trim()}
     style={{
-      backgroundColor: "var(--mote-surface)",
-      border: "1px solid var(--mote-border)",
-      boxShadow: "var(--mote-shadow-card)",
+      backgroundColor: "var(--motehalo-surface)",
+      border: "1px solid var(--motehalo-border)",
+      boxShadow: "var(--motehalo-shadow-card)",
     }}
   >
     {title && (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           className="flex min-w-0 items-center gap-2 text-[13px] font-semibold tracking-tight"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {icon}
           <span>{title}</span>
@@ -74,19 +74,19 @@ export const AutoGuardToggleRow: React.FC<{
   <div
     className="flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2.5"
     style={{
-      backgroundColor: "var(--mote-surface-subtle)",
-      border: "1px solid var(--mote-border)",
+      backgroundColor: "var(--motehalo-surface-subtle)",
+      border: "1px solid var(--motehalo-border)",
     }}
   >
     <div className="min-w-0">
-      <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+      <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
         {title}
       </div>
-      <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {desc}
       </div>
     </div>
-    <MoteSwitch checked={checked} onChange={onChange} ariaLabel={title} />
+    <MoteHaloSwitch checked={checked} onChange={onChange} ariaLabel={title} />
   </div>
 );
 
@@ -109,12 +109,12 @@ export const AutoGuardNumberField: React.FC<{
       <span
         className="flex h-5 items-center truncate font-medium"
         title={label}
-        style={{ color: "var(--mote-text-secondary)" }}
+        style={{ color: "var(--motehalo-text-secondary)" }}
       >
         {parsedLabel.text}
       </span>
       <div className="relative flex min-w-0 items-center">
-        <MoteInput
+        <MoteHaloInput
           type="number"
           min={min}
           max={max}
@@ -132,7 +132,7 @@ export const AutoGuardNumberField: React.FC<{
           <span
             aria-hidden="true"
             className="pointer-events-none absolute right-3 select-none font-mono text-xs font-medium"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             %
           </span>
@@ -172,7 +172,7 @@ export const AutoGuardScopeSelector: React.FC<{
       <div className="flex h-5 min-w-0 items-center justify-between gap-2">
         <span
           className="inline-flex min-w-0 items-center gap-1.5 font-medium"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <ShieldAlert size={12} className="shrink-0" />
           <span className="truncate">候选账号范围</span>
@@ -182,15 +182,15 @@ export const AutoGuardScopeSelector: React.FC<{
             type="button"
             data-testid="guard-open-candidate-picker"
             onClick={onOpenCandidatePicker}
-            className="mote-focus-ring shrink-0 whitespace-nowrap rounded text-[11px] font-medium cursor-pointer hover:underline"
-            style={{ color: "var(--mote-accent)" }}
+            className="motehalo-focus-ring shrink-0 whitespace-nowrap rounded text-[11px] font-medium cursor-pointer hover:underline"
+            style={{ color: "var(--motehalo-accent)" }}
           >
             {scopeMode === "selected" ? `自定义账号 (${selectedAccounts.length}) ›` : "详细挑选账号 ›"}
           </button>
         )}
       </div>
       <div className="flex min-w-0 items-center gap-2">
-        <MoteSelect
+        <MoteHaloSelect
           data-testid="guard-scope-select"
           aria-label="自动切换候选范围"
           value={scopeMode}
@@ -207,7 +207,7 @@ export const AutoGuardScopeSelector: React.FC<{
           ]}
         />
         {scopeMode === "group" && groups.length > 0 && (
-          <MoteSelect
+          <MoteHaloSelect
             aria-label="选择候选分组"
             value={groupId}
             placeholder="选择分组..."
@@ -227,14 +227,14 @@ export const AutoGuardScopeSelector: React.FC<{
             type="button"
             onClick={onOpenCandidatePicker}
             data-testid="guard-selected-summary-btn"
-            className="mote-focus-ring mt-0.5 flex w-full flex-wrap items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-left cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+            className="motehalo-focus-ring mt-0.5 flex w-full flex-wrap items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-left cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             {selectedAccounts.length === 0 ? (
-              <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 尚未选择候选账号，点击打开账号选择弹窗...
               </span>
             ) : (
@@ -244,8 +244,8 @@ export const AutoGuardScopeSelector: React.FC<{
                     key={acc.id}
                     className="inline-flex h-5 max-w-[150px] items-center rounded-full px-2 text-[10px] font-medium"
                     style={{
-                      backgroundColor: "var(--mote-accent-soft)",
-                      color: "var(--mote-accent)",
+                      backgroundColor: "var(--motehalo-accent-soft)",
+                      color: "var(--motehalo-accent)",
                     }}
                   >
                     <span className="truncate">
@@ -254,7 +254,7 @@ export const AutoGuardScopeSelector: React.FC<{
                   </span>
                 ))}
                 {selectedAccounts.length > 5 && (
-                  <span className="text-[10px] font-medium" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="text-[10px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     +{selectedAccounts.length - 5}
                   </span>
                 )}
@@ -265,8 +265,8 @@ export const AutoGuardScopeSelector: React.FC<{
           <div
             className="mt-0.5 flex max-h-[116px] flex-wrap gap-1.5 overflow-y-auto rounded-[10px] p-2"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             {candidateAccounts.map((acc) => {
@@ -284,9 +284,9 @@ export const AutoGuardScopeSelector: React.FC<{
                   }}
                   className="inline-flex h-6 max-w-full items-center gap-1 rounded-full px-2 text-[11px] font-medium cursor-pointer transition-colors"
                   style={{
-                    backgroundColor: checked ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-                    color: checked ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                    border: checked ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                    backgroundColor: checked ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+                    color: checked ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    border: checked ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   }}
                 >
                   <span className="max-w-[140px] truncate">
@@ -326,7 +326,7 @@ export const AutoGuardStrategySelector: React.FC<{
       role="radiogroup"
       aria-label="候补选号策略"
     >
-      <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         <ListOrdered size={12} />
         选号策略
       </span>
@@ -341,17 +341,17 @@ export const AutoGuardStrategySelector: React.FC<{
               aria-checked={active}
               data-testid={`guard-strategy-${opt.id}`}
               onClick={() => onChange(opt.id)}
-              className="mote-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+              className="motehalo-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
               style={{
-                backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
               }}
             >
               <div className="flex w-full items-center justify-between gap-1.5">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span
                     className="truncate text-xs font-semibold"
-                    style={{ color: active ? "var(--mote-accent)" : "var(--mote-text-primary)" }}
+                    style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
                   >
                     {opt.label}
                   </span>
@@ -359,9 +359,9 @@ export const AutoGuardStrategySelector: React.FC<{
                     <span
                       className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-semibold leading-none"
                       style={{
-                        backgroundColor: active ? "var(--mote-accent)" : "var(--mote-surface)",
-                        color: active ? "var(--mote-on-accent)" : "var(--mote-text-tertiary)",
-                        border: active ? "1px solid transparent" : "1px solid var(--mote-border)",
+                        backgroundColor: active ? "var(--motehalo-accent)" : "var(--motehalo-surface)",
+                        color: active ? "var(--motehalo-on-accent)" : "var(--motehalo-text-tertiary)",
+                        border: active ? "1px solid transparent" : "1px solid var(--motehalo-border)",
                       }}
                     >
                       {opt.badge}
@@ -372,15 +372,15 @@ export const AutoGuardStrategySelector: React.FC<{
                   aria-hidden="true"
                   className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
                   style={{
-                    backgroundColor: active ? "var(--mote-accent)" : "transparent",
-                    border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border-strong)",
-                    color: "var(--mote-on-accent)",
+                    backgroundColor: active ? "var(--motehalo-accent)" : "transparent",
+                    border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border-strong)",
+                    color: "var(--motehalo-on-accent)",
                   }}
                 >
                   {active && <Check size={10} strokeWidth={2.5} />}
                 </span>
               </div>
-              <span className="text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+              <span className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {opt.desc}
               </span>
             </button>
@@ -420,7 +420,7 @@ export const AutoGuardExecutionModeSelector: React.FC<{
     role="radiogroup"
     aria-label="切号执行方式"
   >
-    <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+    <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
       <Zap size={12} />
       重启切号时机
     </span>
@@ -435,17 +435,17 @@ export const AutoGuardExecutionModeSelector: React.FC<{
             aria-checked={active}
             data-testid={`guard-exec-${opt.id}`}
             onClick={() => onChange(opt.id)}
-            className="mote-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+            className="motehalo-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
             style={{
-              backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             <div className="flex w-full items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
                   className="truncate text-xs font-semibold"
-                  style={{ color: active ? "var(--mote-accent)" : "var(--mote-text-primary)" }}
+                  style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
                 >
                   {opt.label}
                 </span>
@@ -453,9 +453,9 @@ export const AutoGuardExecutionModeSelector: React.FC<{
                   <span
                     className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-semibold leading-none"
                     style={{
-                      backgroundColor: active ? "var(--mote-accent)" : "var(--mote-surface)",
-                      color: active ? "var(--mote-on-accent)" : "var(--mote-text-tertiary)",
-                      border: active ? "1px solid transparent" : "1px solid var(--mote-border)",
+                      backgroundColor: active ? "var(--motehalo-accent)" : "var(--motehalo-surface)",
+                      color: active ? "var(--motehalo-on-accent)" : "var(--motehalo-text-tertiary)",
+                      border: active ? "1px solid transparent" : "1px solid var(--motehalo-border)",
                     }}
                   >
                     {opt.badge}
@@ -466,15 +466,15 @@ export const AutoGuardExecutionModeSelector: React.FC<{
                 aria-hidden="true"
                 className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
                 style={{
-                  backgroundColor: active ? "var(--mote-accent)" : "transparent",
-                  border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border-strong)",
-                  color: "var(--mote-on-accent)",
+                  backgroundColor: active ? "var(--motehalo-accent)" : "transparent",
+                  border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border-strong)",
+                  color: "var(--motehalo-on-accent)",
                 }}
               >
                 {active && <Check size={10} strokeWidth={2.5} />}
               </span>
             </div>
-            <span className="text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {opt.desc}
             </span>
           </button>
@@ -520,10 +520,10 @@ const CompactPillGroup: React.FC<{
 }> = ({ title, desc, value, options, testIdPrefix, onChange }) => (
   <div className="flex min-w-0 flex-col gap-2">
     <div>
-      <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+      <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
         {title}
       </div>
-      <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="mt-0.5 text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {desc}
       </div>
     </div>
@@ -537,11 +537,11 @@ const CompactPillGroup: React.FC<{
             data-testid={`${testIdPrefix}-${opt.value}`}
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className="mote-focus-ring inline-flex h-8 items-center rounded-[8px] px-2.5 text-xs font-medium cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+            className="motehalo-focus-ring inline-flex h-8 items-center rounded-[8px] px-2.5 text-xs font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
             style={{
-              backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-              border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             {opt.label}
@@ -570,9 +570,9 @@ export const AutoGuardAdvancedSection: React.FC<{
       data-testid="guard-advanced-section"
       className="rounded-[14px]"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       <button
@@ -580,19 +580,19 @@ export const AutoGuardAdvancedSection: React.FC<{
         data-testid="guard-advanced-toggle"
         aria-expanded={open}
         onClick={() => onToggle(!open)}
-        className="mote-focus-ring flex w-full items-center justify-between gap-3 rounded-[14px] px-4 py-3 text-left cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
+        className="motehalo-focus-ring flex w-full items-center justify-between gap-3 rounded-[14px] px-4 py-3 text-left cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
       >
-        <div className="flex min-w-0 items-center gap-2 text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="flex min-w-0 items-center gap-2 text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {open ? (
-            <ChevronDown size={14} style={{ color: "var(--mote-text-tertiary)" }} />
+            <ChevronDown size={14} style={{ color: "var(--motehalo-text-tertiary)" }} />
           ) : (
-            <ChevronRight size={14} style={{ color: "var(--mote-text-tertiary)" }} />
+            <ChevronRight size={14} style={{ color: "var(--motehalo-text-tertiary)" }} />
           )}
-          <Sliders size={13} style={{ color: "var(--mote-accent)" }} />
+          <Sliders size={13} style={{ color: "var(--motehalo-accent)" }} />
           <span className="shrink-0">高级护栏</span>
         </div>
         {!open && (
-          <span className="min-w-0 truncate font-mono text-[11px] font-normal tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="min-w-0 truncate font-mono text-[11px] font-normal tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {summaryText}
           </span>
         )}
@@ -602,7 +602,7 @@ export const AutoGuardAdvancedSection: React.FC<{
         <div
           data-testid="guard-advanced-body"
           className="grid grid-cols-1 gap-4 px-4 pb-4 pt-3.5 md:grid-cols-2"
-          style={{ borderTop: "1px solid var(--mote-border)" }}
+          style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           <CompactPillGroup
             title="切号成功后防抖冷却"

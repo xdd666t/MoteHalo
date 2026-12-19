@@ -9,15 +9,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const skippedVersionTraceKey = "updater.skipped_version"
 
-// Runtime 是 Mote 应用内自动更新的无头状态机运行时。
+// Runtime 是 MoteHalo 应用内自动更新的无头状态机运行时。
 type Runtime struct {
 	mu              sync.RWMutex
 	checkMu         sync.Mutex

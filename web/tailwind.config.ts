@@ -36,9 +36,9 @@ export default {
         danger: "rgb(var(--color-danger) / <alpha-value>)",
       },
       boxShadow: {
-        soft: "var(--mote-shadow-card)",
-        popover: "var(--mote-shadow-float)",
-        modal: "var(--mote-shadow-float)",
+        soft: "var(--motehalo-shadow-card)",
+        popover: "var(--motehalo-shadow-float)",
+        modal: "var(--motehalo-shadow-float)",
       },
       fontFamily: {
         sans: [

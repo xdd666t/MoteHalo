@@ -1,4 +1,4 @@
-import type { DisposableStoreApi } from "@mote/core-foundation";
+import type { DisposableStoreApi } from "@motehalo/core-foundation";
 import type {
   AccountDetailTab,
   AutoSwitchDryRunResult,

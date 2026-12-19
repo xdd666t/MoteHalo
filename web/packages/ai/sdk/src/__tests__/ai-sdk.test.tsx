@@ -27,7 +27,7 @@ import {
   type PlatformDescriptor,
 } from "../index";
 
-describe("@mote/ai-sdk", () => {
+describe("@motehalo/ai-sdk", () => {
   beforeEach(() => {
     clearAIPlatformPlugins();
   });

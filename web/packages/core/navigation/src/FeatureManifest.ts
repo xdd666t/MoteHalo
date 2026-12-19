@@ -1,5 +1,5 @@
 import type React from "react";
-import { classifyFileExt } from "@mote/core-foundation";
+import { classifyFileExt } from "@motehalo/core-foundation";
 
 export type MainRouteId = string;
 

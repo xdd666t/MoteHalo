@@ -93,7 +93,7 @@ const (
 	TaskResumeModeDirectOnly  = "direct_only"
 	TaskResumeModeHandoffOnly = "handoff_only"
 
-	DefaultTaskResumePrompt = "账号已由 Mote 自动切换至新可用账号。请严格基于当前工作区现状与上述交接上下文，无缝继续完成尚未结束的任务，切勿重复已完成步骤。"
+	DefaultTaskResumePrompt = "账号已由 MoteHalo 自动切换至新可用账号。请严格基于当前工作区现状与上述交接上下文，无缝继续完成尚未结束的任务，切勿重复已完成步骤。"
 )
 
 // TaskResumeContext 描述自动切号前捕获的活跃任务上下文（用于切号后无缝续跑）。

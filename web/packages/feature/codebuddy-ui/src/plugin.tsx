@@ -1,5 +1,5 @@
-import type { AIPlatformClientPlugin } from "@mote/ai-sdk";
-import { maskIdentity } from "@mote/ai-sdk";
+import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { maskIdentity } from "@motehalo/ai-sdk";
 import { CodeBuddyAccountCard } from "./CodeBuddyAccountCard";
 import { CodeBuddyDetailBody } from "./CodeBuddyDetailBody";
 import { CodeBuddyIcon } from "./CodeBuddyIcon";

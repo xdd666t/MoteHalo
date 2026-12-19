@@ -10,7 +10,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { MotePopover } from "@mote/core-design-system";
+import { MoteHaloPopover } from "@motehalo/core-design-system";
 import {
   getAIPlatformPlugin,
   normalizeSortBy,
@@ -18,7 +18,7 @@ import {
   type AISortBy,
   type AccountGroup,
   type AccountHealth,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { ConfigPresetBar } from "./ConfigPresetBar";
 import { FilterTagSection } from "./FilterTagSection";
 
@@ -236,7 +236,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
 
   return (
     <div className="relative flex shrink-0 items-center gap-1.5">
-      <MotePopover
+      <MoteHaloPopover
         open={open}
         onOpenChange={setOpen}
         side="bottom"
@@ -247,9 +247,9 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
         testId="filter-popover-panel"
         contentClassName="flex w-[448px] max-w-[94vw] max-h-[min(680px,calc(100vh-88px))] flex-col overflow-hidden rounded-[16px] p-0"
         contentStyle={{
-          backgroundColor: "var(--mote-surface)",
-          border: "1px solid var(--mote-border)",
-          boxShadow: "var(--mote-shadow-float)",
+          backgroundColor: "var(--motehalo-surface)",
+          border: "1px solid var(--motehalo-border)",
+          boxShadow: "var(--motehalo-shadow-float)",
         }}
         trigger={
           <button
@@ -258,11 +258,11 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
             aria-expanded={open}
             aria-haspopup="dialog"
             title={activeCount > 0 ? `列表配置 · 已启用 ${activeCount} 项筛选` : "列表筛选与排序配置"}
-            className="mote-focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
+            className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
             style={{
-              backgroundColor: open || activeCount > 0 ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              color: open || activeCount > 0 ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-              border: open || activeCount > 0 ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: open || activeCount > 0 ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              color: open || activeCount > 0 ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              border: open || activeCount > 0 ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             <SlidersHorizontal size={13} />
@@ -273,19 +273,19 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
         {/* 顶部固定标题栏 */}
         <div
           className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5"
-          style={{ borderBottom: "1px solid var(--mote-border)" }}
+          style={{ borderBottom: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center gap-2">
-            <SlidersHorizontal size={13} style={{ color: "var(--mote-accent)" }} />
-            <span className="text-[12.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <SlidersHorizontal size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <span className="text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               视图配置与筛选
             </span>
             {activeCount > 0 && (
               <span
                 className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums"
                 style={{
-                  backgroundColor: "var(--mote-accent-soft)",
-                  color: "var(--mote-accent)",
+                  backgroundColor: "var(--motehalo-accent-soft)",
+                  color: "var(--motehalo-accent)",
                 }}
               >
                 {activeCount} 项生效
@@ -297,8 +297,8 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="mote-focus-ring inline-flex h-6 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                style={{ color: "var(--mote-text-secondary)", border: "1px solid var(--mote-border)" }}
+                className="motehalo-focus-ring inline-flex h-6 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
               >
                 <RotateCcw size={10} />
                 <span>重置</span>
@@ -308,8 +308,8 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
               type="button"
               aria-label="关闭配置面板"
               onClick={() => setOpen(false)}
-              className="mote-focus-ring inline-flex h-6 w-6 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              className="motehalo-focus-ring inline-flex h-6 w-6 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <X size={13} />
             </button>
@@ -322,8 +322,8 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
             <div
               className="flex flex-col gap-2 rounded-[12px] p-2.5"
               style={{
-                backgroundColor: "var(--mote-surface-subtle)",
-                border: "1px solid var(--mote-border)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                border: "1px solid var(--motehalo-border)",
               }}
             >
               {onSelectPreset && onSavePreset && (
@@ -337,7 +337,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                     onDeletePreset={onDeletePreset}
                   />
                   {sortBy && onSortChange && (
-                    <div style={{ borderTop: "1px solid var(--mote-border)" }} />
+                    <div style={{ borderTop: "1px solid var(--motehalo-border)" }} />
                   )}
                 </>
               )}
@@ -354,11 +354,11 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                         aria-checked={currentFirst}
                         data-testid="filter-current-first"
                         onClick={onToggleCurrentFirst}
-                        className="mote-focus-ring inline-flex h-5 items-center gap-1 rounded-full px-2 text-[10px] font-medium cursor-pointer transition-colors"
+                        className="motehalo-focus-ring inline-flex h-5 items-center gap-1 rounded-full px-2 text-[10px] font-medium cursor-pointer transition-colors"
                         style={{
-                          backgroundColor: currentFirst ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-                          color: currentFirst ? "var(--mote-accent)" : "var(--mote-text-tertiary)",
-                          border: currentFirst ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                          backgroundColor: currentFirst ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+                          color: currentFirst ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+                          border: currentFirst ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                         }}
                       >
                         <Pin size={10} />
@@ -373,7 +373,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                       testId={`sort-option-${opt.value}`}
                       active={normalizedSort === opt.value}
                       label={opt.label}
-                      idleBg="var(--mote-surface)"
+                      idleBg="var(--motehalo-surface)"
                       onClick={() => onSortChange(opt.value)}
                     />
                   ))}
@@ -403,7 +403,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
               ))}
             </FilterSection>
 
-            <div style={{ borderTop: "1px solid var(--mote-border)" }} />
+            <div style={{ borderTop: "1px solid var(--motehalo-border)" }} />
 
             <FilterSection title="套餐类型" icon={<Layers size={12} />}>
               <MultiChip
@@ -427,7 +427,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
 
             {scopedGroups.length > 0 && (
               <>
-                <div style={{ borderTop: "1px solid var(--mote-border)" }} />
+                <div style={{ borderTop: "1px solid var(--motehalo-border)" }} />
                 <FilterSection
                   title="账号分组"
                   icon={<FolderKanban size={12} />}
@@ -440,7 +440,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                         onOpenGroupManager();
                       }}
                       className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-                      style={{ color: "var(--mote-accent)" }}
+                      style={{ color: "var(--motehalo-accent)" }}
                     >
                       管理分组
                     </button>
@@ -476,7 +476,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
 
             {(allTags.length > 0 || Boolean(onOpenTagManager)) && (
               <>
-                <div style={{ borderTop: "1px solid var(--mote-border)" }} />
+                <div style={{ borderTop: "1px solid var(--motehalo-border)" }} />
                 <FilterTagSection
                   allTags={allTags}
                   tagCounts={tagCounts}
@@ -491,7 +491,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
             )}
           </div>
         </div>
-      </MotePopover>
+      </MoteHaloPopover>
     </div>
   );
 };
@@ -505,8 +505,8 @@ const FilterSection: React.FC<{
   <div className="flex flex-col gap-1.5">
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-1.5">
-        {icon && <span style={{ color: "var(--mote-text-tertiary)" }}>{icon}</span>}
-        <span className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+        {icon && <span style={{ color: "var(--motehalo-text-tertiary)" }}>{icon}</span>}
+        <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
           {title}
         </span>
       </div>
@@ -523,19 +523,19 @@ const MultiChip: React.FC<{
   readonly idleBg?: string;
   readonly testId?: string;
   readonly onClick: () => void;
-}> = ({ active, label, count, idleBg = "var(--mote-surface-subtle)", testId, onClick }) => (
+}> = ({ active, label, count, idleBg = "var(--motehalo-surface-subtle)", testId, onClick }) => (
   <button
     type="button"
     data-testid={testId}
     aria-pressed={active}
     onClick={onClick}
-    className={`mote-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors ${
+    className={`motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors ${
       count !== undefined ? "pl-2.5 pr-1.5" : "px-2.5"
     }`}
     style={{
-      backgroundColor: active ? "var(--mote-accent-soft)" : idleBg,
-      color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-      border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+      backgroundColor: active ? "var(--motehalo-accent-soft)" : idleBg,
+      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+      border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
     }}
   >
     {active && <Check size={11} className="shrink-0" />}
@@ -545,9 +545,9 @@ const MultiChip: React.FC<{
         data-testid={testId ? `${testId}-count` : undefined}
         className="ml-0.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold leading-none tabular-nums"
         style={{
-          backgroundColor: active ? "var(--mote-accent)" : "var(--mote-surface)",
-          color: active ? "#fff" : count > 0 ? "var(--mote-text-secondary)" : "var(--mote-text-tertiary)",
-          border: active ? "1px solid transparent" : "1px solid var(--mote-border)",
+          backgroundColor: active ? "var(--motehalo-accent)" : "var(--motehalo-surface)",
+          color: active ? "#fff" : count > 0 ? "var(--motehalo-text-secondary)" : "var(--motehalo-text-tertiary)",
+          border: active ? "1px solid transparent" : "1px solid var(--motehalo-border)",
         }}
       >
         {count}

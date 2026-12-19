@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const accountSelectCols = `id, platform, identity, display_name, partition_key, group_id, tags_json, notes, priority, status, requires_reauth, reauth_reason, quota_error, credentials_sealed, payload_json, quota_json, created_at, last_used_at, last_switched_at, last_refreshed_at, metadata_updated_at`

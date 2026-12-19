@@ -1,5 +1,5 @@
 {
-  "name": "@mote/ai-sdk",
+  "name": "@motehalo/ai-sdk",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,9 +12,9 @@
     }
   },
   "dependencies": {
-    "@mote/app-desktop-ipc": "workspace:*",
-    "@mote/core-foundation": "workspace:*",
-    "@mote/core-persistence": "workspace:*"
+    "@motehalo/app-desktop-ipc": "workspace:*",
+    "@motehalo/core-foundation": "workspace:*",
+    "@motehalo/core-persistence": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.1.0",

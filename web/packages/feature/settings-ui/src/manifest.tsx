@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import { Settings } from "lucide-react";
-import { MainRouteIds, type FeatureManifest } from "@mote/core-navigation";
+import { MainRouteIds, type FeatureManifest } from "@motehalo/core-navigation";
 
 const LazySettingsPage = React.lazy(() =>
   import("./SettingsPage").then((m) => ({ default: m.SettingsPage })),

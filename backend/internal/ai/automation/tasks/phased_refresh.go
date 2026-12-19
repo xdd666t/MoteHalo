@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // LaunchPhasedRefresh 异步启动双轨分阶段批量刷新：先按序刷新当前筛选可见项，再按序刷新已筛选隐藏项。

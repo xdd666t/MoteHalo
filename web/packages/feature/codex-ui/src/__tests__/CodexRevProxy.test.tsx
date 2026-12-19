@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
-import { OperationTraceManager } from "@mote/core-persistence";
-import type { PlatformSnapshot } from "@mote/ai-sdk";
-import { AIStoreBoundary } from "@mote/ai-workbench";
+import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import { OperationTraceManager } from "@motehalo/core-persistence";
+import type { PlatformSnapshot } from "@motehalo/ai-sdk";
+import { AIStoreBoundary } from "@motehalo/ai-workbench";
 import { CodexAccountCard } from "../components/CodexAccountCard";
 import { CodexRevProxyCard } from "../revproxy/CodexRevProxyCard";
 import { CodexRevProxyHost, CodexRevProxyPopoverEntry, CodexRevProxyMoreMenuItem } from "../revproxy/CodexRevProxyHost";
@@ -57,7 +57,7 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
       boundOAuthAccountId: "acc-1",
       autoRestartCodex: true,
       syncWsl: false,
-      apiKeyMasked: "sk-mote-••••9999",
+      apiKeyMasked: "sk-motehalo-••••9999",
       baseUrl: "http://127.0.0.1:8317/v1",
     },
     boundOAuth: {
@@ -70,7 +70,7 @@ function makeMockRevProxySnapshot(overrides: Partial<CodexRevProxySnapshot> = {}
     },
     engine: {
       installed: true,
-      binaryPath: "D:\\mote\\engine\\cli-proxy-api.exe",
+      binaryPath: "D:\\motehalo\\engine\\cli-proxy-api.exe",
       source: "managed",
       version: "v8.1.28",
       latestVersion: "v8.1.28",
@@ -369,7 +369,7 @@ describe("CodexRevProxy UI", () => {
     const card = await screen.findByTestId("codex-revproxy-leading-card");
     await waitFor(() => expect(card.textContent).toContain("今日 0 次"));
     expect(card.getAttribute("aria-current")).toBe("true");
-    expect(card.classList.contains("mote-account-card-active")).toBe(true);
+    expect(card.classList.contains("motehalo-account-card-active")).toBe(true);
     expect(screen.queryByTestId("codex-revproxy-card-stop")).toBeNull();
     Object.assign(snap, { stats, poolQuota: { ...snap.poolQuota, hourlyTotalPct: 81 } });
     notifyProxy();
@@ -506,7 +506,7 @@ describe("CodexRevProxy UI", () => {
           engine: installed
             ? {
                 installed: true,
-                binaryPath: "D:\\mote\\engine\\cli-proxy-api.exe",
+                binaryPath: "D:\\motehalo\\engine\\cli-proxy-api.exe",
                 source: "managed",
                 version: "v8.1.28",
                 updateAvailable: false,
@@ -520,7 +520,7 @@ describe("CodexRevProxy UI", () => {
         installed = true;
         return {
           installed: true,
-          binaryPath: "D:\\mote\\engine\\cli-proxy-api.exe",
+          binaryPath: "D:\\motehalo\\engine\\cli-proxy-api.exe",
           source: "managed",
           version: "v8.1.28",
           updateAvailable: false,
@@ -836,7 +836,7 @@ describe("CodexRevProxy UI", () => {
           boundOAuthAccountId: boundId || undefined,
           autoRestartCodex: true,
           syncWsl: false,
-          apiKeyMasked: "sk-mote-••••9999",
+          apiKeyMasked: "sk-motehalo-••••9999",
           baseUrl: "http://127.0.0.1:8317/v1",
         },
         boundOAuth: boundId

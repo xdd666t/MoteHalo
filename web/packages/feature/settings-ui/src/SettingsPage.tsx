@@ -8,14 +8,14 @@ import {
   Terminal,
 } from "lucide-react";
 import {
-  MoteQueryKeys,
+  MoteHaloQueryKeys,
   useAppEnvironment,
   useQueryClient,
   useRpcQuery,
   useTraceBool,
   useTraceState,
-} from "@mote/app-desktop-ipc";
-import { OperationTraceKeys } from "@mote/core-persistence";
+} from "@motehalo/app-desktop-ipc";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
 import {
   DefaultAppSettings,
   dispatchUpdaterPrompt,
@@ -25,12 +25,12 @@ import {
   type LogEntry,
   type SettingsSnapshot,
   type UpdaterStatus,
-} from "@mote/domain";
+} from "@motehalo/domain";
 import {
-  MoteSegmentedTabs,
-  showMoteToast,
-  useMoteTheme,
-} from "@mote/core-design-system";
+  MoteHaloSegmentedTabs,
+  showMoteHaloToast,
+  useMoteHaloTheme,
+} from "@motehalo/core-design-system";
 import { BackupLocalSection } from "./BackupLocalSection";
 import { AppearanceSettingsSection } from "./sections/AppearanceSettingsSection";
 import { DiagnosticsSettingsSection } from "./sections/DiagnosticsSettingsSection";
@@ -56,7 +56,7 @@ const DIAGNOSTICS_LOG_PARAMS = { limit: 200 } as const;
 export const SettingsPage: React.FC = () => {
   const env = useAppEnvironment();
   const queryClient = useQueryClient();
-  const theme = useMoteTheme();
+  const theme = useMoteHaloTheme();
   const [activeTab, setActiveTab] = useTraceState<SettingsTab>(
     OperationTraceKeys.settingsActiveTab,
     normalizeSettingsTab,
@@ -170,14 +170,14 @@ export const SettingsPage: React.FC = () => {
       if (st.hasUpdate || st.readyToInstall) {
         openUpdaterModal(st);
       } else if (st.phase === "Unsupported") {
-        showMoteToast(st.message || "当前为开发或未打包模式，自更新未启用");
+        showMoteHaloToast(st.message || "当前为开发或未打包模式，自更新未启用");
       } else if (st.phase === "Failed") {
-        showMoteToast(st.message || "检查更新失败，请检查网络或代理设置");
+        showMoteHaloToast(st.message || "检查更新失败，请检查网络或代理设置");
       } else {
-        showMoteToast(`当前已是最新版本 v${st.currentVersion}`);
+        showMoteHaloToast(`当前已是最新版本 v${st.currentVersion}`);
       }
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "检查更新失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "检查更新失败");
     } finally {
       setCheckingUpdate(false);
     }
@@ -201,14 +201,14 @@ export const SettingsPage: React.FC = () => {
         setSnapshot(norm);
         setMirrorDraft(norm.settings.behavior.downloadMirrorPrefix);
       }
-      if (toastMsg) showMoteToast(toastMsg);
+      if (toastMsg) showMoteHaloToast(toastMsg);
     } catch (err) {
       if (seq === saveSeqRef.current) {
         settingsRef.current = prevSettings;
         setSnapshot((prev) => ({ ...prev, settings: prevSettings }));
         theme.applyAppearance(prevSettings.appearance);
       }
-      showMoteToast(err instanceof Error ? err.message : "保存设置失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "保存设置失败");
     }
   };
 
@@ -227,7 +227,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleOpenSystemStartupSettings = () => {
     void env.backend.call("host.openExternal", { url: "ms-settings:startupapps" }).catch((err) => {
-      showMoteToast(err instanceof Error ? err.message : "无法打开系统启动设置");
+      showMoteHaloToast(err instanceof Error ? err.message : "无法打开系统启动设置");
     });
   };
 
@@ -235,25 +235,25 @@ export const SettingsPage: React.FC = () => {
     try {
       await env.backend.call("diagnostics.clearLogs", {});
       queryClient.setQueryData(
-        MoteQueryKeys.rpc("diagnostics.queryLogs", DIAGNOSTICS_LOG_PARAMS),
+        MoteHaloQueryKeys.rpc("diagnostics.queryLogs", DIAGNOSTICS_LOG_PARAMS),
         { entries: [] },
       );
-      showMoteToast("已清空运行日志");
+      showMoteHaloToast("已清空运行日志");
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "清空日志失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "清空日志失败");
     }
   };
 
   const handleCopyLogs = async (text: string) => {
     try {
       await env.backend.call("host.writeClipboard", { text });
-      showMoteToast("已复制当前日志到剪贴板");
+      showMoteHaloToast("已复制当前日志到剪贴板");
     } catch {
       try {
         await navigator.clipboard.writeText(text);
-        showMoteToast("已复制当前日志到剪贴板");
+        showMoteHaloToast("已复制当前日志到剪贴板");
       } catch {
-        showMoteToast("复制失败，请手动选中日志复制");
+        showMoteHaloToast("复制失败，请手动选中日志复制");
       }
     }
   };
@@ -261,7 +261,7 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="flex w-full flex-col gap-3 px-3.5 pt-2 pb-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <MoteSegmentedTabs
+        <MoteHaloSegmentedTabs
           variant="surface"
           value={activeTab}
           onChange={(next) => {
@@ -278,7 +278,7 @@ export const SettingsPage: React.FC = () => {
           ]}
         />
         {activeTab === "backup" && (
-          <MoteSegmentedTabs
+          <MoteHaloSegmentedTabs
             variant="surface"
             value={backupSubTab}
             onChange={setBackupSubTab}
@@ -311,7 +311,7 @@ export const SettingsPage: React.FC = () => {
           onSaveSettings={saveSettings}
           onToggleAutoCheckUpdate={(v) => {
             setAutoCheckUpdate(v);
-            showMoteToast(v ? "已开启自动检查更新" : "已关闭自动检查更新");
+            showMoteHaloToast(v ? "已开启自动检查更新" : "已关闭自动检查更新");
           }}
           onManualCheckUpdate={handleManualCheckUpdate}
           onOpenUpdaterModal={openUpdaterModal}

@@ -4,7 +4,7 @@ import {
   resolveEffectiveWindow,
   type EffectiveWindowQuota,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { CodexPayload, CodexQuota } from "./types";
 
 const HOUR_MS = 3_600_000;

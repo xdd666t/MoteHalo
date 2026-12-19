@@ -10,7 +10,7 @@ import (
 // HandlerFunc 是统一的 JSON-RPC 处理签名。
 type HandlerFunc func(ctx context.Context, rawParams json.RawMessage) (any, error)
 
-// RPCSchemaEntry 描述单条 JSON-RPC 方法的权威契约（供 mote-cli 同步生成 OpenAPI 3.1 与前端强类型映射）。
+// RPCSchemaEntry 描述单条 JSON-RPC 方法的权威契约（供 motehalo-cli 同步生成 OpenAPI 3.1 与前端强类型映射）。
 type RPCSchemaEntry struct {
 	Method   string
 	ReqTS    string

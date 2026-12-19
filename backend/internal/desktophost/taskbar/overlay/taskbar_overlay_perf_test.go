@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestTaskbarOverlayBaseCachePixelIdentical(t *testing.T) {

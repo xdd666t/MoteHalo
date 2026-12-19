@@ -1,8 +1,8 @@
 package pkgbuild
 
 import (
-	"mote/backend/internal/cli/cliutil"
-	"mote/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/release/changelog"
 	"archive/tar"
 	"compress/gzip"
 	"crypto/ed25519"
@@ -25,11 +25,11 @@ const (
 	mygoUpdateKeyFile    = "config/update-keys/mygo-update.key"
 	mygoUpdatePubFile    = "config/update-keys/mygo-update.pub"
 	mygoPackagePrefix    = "github.com/egoist/mygo."
-	mygoAppName          = "Mote"
-	mygoAppIdentifier    = "io.github.xdd666t.mote"
-	mygoAppURLSchemes    = "mote,zcode"
-	mygoUpdateEntryExe   = "Mote.exe"
-	defaultGitHubSlug    = "xdd666t/mote"
+	mygoAppName          = "MoteHalo"
+	mygoAppIdentifier    = "io.github.xdd666t.motehalo"
+	mygoAppURLSchemes    = "motehalo,zcode"
+	mygoUpdateEntryExe   = "MoteHalo.exe"
+	defaultGitHubSlug    = "xdd666t/MoteHalo"
 )
 
 var (
@@ -106,7 +106,7 @@ func MygoUpdateConfig(repoRoot string) (publicKey string, github string, err err
 	pk := mygoUpdatePublicKeyRegex.FindStringSubmatch(string(raw))
 	gh := mygoUpdateGitHubRegex.FindStringSubmatch(string(raw))
 	if len(pk) != 2 || len(gh) != 2 {
-		return "", "", fmt.Errorf("mygo.config.ts 缺少 updates.publicKey 或 updates.github，请先运行 `mote-cli release keygen`")
+		return "", "", fmt.Errorf("mygo.config.ts 缺少 updates.publicKey 或 updates.github，请先运行 `motehalo-cli release keygen`")
 	}
 	return strings.TrimSpace(pk[1]), strings.TrimSpace(gh[1]), nil
 }
@@ -134,7 +134,7 @@ func MygoUpdateLdflagsForTarget(repoRoot, target string) string {
 	}
 	feed := fmt.Sprintf("https://github.com/%s/releases/latest/download/update-%s.json", gh, cleanTarget)
 	return fmt.Sprintf(
-		" -X %sproduction=1 -X %spackageName=%s -X %spackageVersion=%s -X %spackageIdentifier=%s -X %spackageURLSchemes=%s -X %spackageUpdateFeed=%s -X %spackageUpdateKey=%s -X mote/backend/internal/desktophost/updater.updatePublicKey=%s",
+		" -X %sproduction=1 -X %spackageName=%s -X %spackageVersion=%s -X %spackageIdentifier=%s -X %spackageURLSchemes=%s -X %spackageUpdateFeed=%s -X %spackageUpdateKey=%s -X motehalo/backend/internal/desktophost/updater.updatePublicKey=%s",
 		mygoPackagePrefix,
 		mygoPackagePrefix, mygoAppName,
 		mygoPackagePrefix, ver,
@@ -163,7 +163,7 @@ func loadMygoUpdateSigningKey(repoRoot, publicKey string) (ed25519.PrivateKey, e
 		}
 	}
 	if text == "" {
-		return nil, fmt.Errorf("缺少更新签名私钥：请设置 %s 或运行 `mote-cli release keygen` 生成 %s", MygoUpdateKeyEnv, mygoUpdateKeyFile)
+		return nil, fmt.Errorf("缺少更新签名私钥：请设置 %s 或运行 `motehalo-cli release keygen` 生成 %s", MygoUpdateKeyEnv, mygoUpdateKeyFile)
 	}
 	b, err := base64.StdEncoding.DecodeString(text)
 	if err != nil || len(b) != ed25519.PrivateKeySize {
@@ -187,13 +187,13 @@ func resolveUpdateTargetSourceDir(repoRoot, target string) (string, string, bool
 	case "windows-amd64":
 		return filepath.Join(repoRoot, "dist", "windows"), mygoUpdateEntryExe, false, nil
 	case "darwin-arm64":
-		return filepath.Join(repoRoot, "dist", "macos-arm64", "Mote.app"), filepath.Join("Contents", "MacOS", "Mote"), true, nil
+		return filepath.Join(repoRoot, "dist", "macos-arm64", "MoteHalo.app"), filepath.Join("Contents", "MacOS", "MoteHalo"), true, nil
 	case "darwin-amd64":
-		return filepath.Join(repoRoot, "dist", "macos-amd64", "Mote.app"), filepath.Join("Contents", "MacOS", "Mote"), true, nil
+		return filepath.Join(repoRoot, "dist", "macos-amd64", "MoteHalo.app"), filepath.Join("Contents", "MacOS", "MoteHalo"), true, nil
 	case "linux-amd64":
-		return filepath.Join(repoRoot, "dist", "linux-amd64"), "mote", false, nil
+		return filepath.Join(repoRoot, "dist", "linux-amd64"), "motehalo", false, nil
 	case "linux-arm64":
-		return filepath.Join(repoRoot, "dist", "linux-arm64"), "mote", false, nil
+		return filepath.Join(repoRoot, "dist", "linux-arm64"), "motehalo", false, nil
 	default:
 		return "", "", false, fmt.Errorf("不支持的更新目标平台: %s（支持 windows-amd64 / darwin-arm64 / darwin-amd64 / linux-amd64 / linux-arm64）", target)
 	}
@@ -231,7 +231,7 @@ func BuildMygoUpdateBundleForTarget(repoRoot, target, sourceDir, version, notes 
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return nil, err
 	}
-	archiveName := fmt.Sprintf("Mote-%s-%s.tar.gz", version, cleanTarget)
+	archiveName := fmt.Sprintf("MoteHalo-%s-%s.tar.gz", version, cleanTarget)
 	manifestName := fmt.Sprintf("update-%s.json", cleanTarget)
 	archivePath := filepath.Join(outDir, archiveName)
 	size, digest, err := writeTarGz(archivePath, sourceDir, preserveTopDir)
@@ -281,7 +281,7 @@ func BuildUpdateBundleCommand(repoRoot, target, version, notes string, forceUpda
 	return 0
 }
 
-// FinalizeReleaseManifests 汇总给定目录下三端全部安装包与更新归档，生成合并 SHA256SUMS.txt 与真实哈希的 mote.rb Homebrew Cask。
+// FinalizeReleaseManifests 汇总给定目录下三端全部安装包与更新归档，生成合并 SHA256SUMS.txt 与真实哈希的 motehalo.rb Homebrew Cask。
 func FinalizeReleaseManifests(repoRoot, assetsDir, version string) int {
 	ver := strings.TrimPrefix(strings.TrimSpace(version), "v")
 	if ver == "" {
@@ -314,7 +314,7 @@ func FinalizeReleaseManifests(repoRoot, assetsDir, version string) int {
 			continue
 		}
 		name := de.Name()
-		if name == "SHA256SUMS.txt" || name == "mote.rb" || strings.HasSuffix(name, ".json") {
+		if name == "SHA256SUMS.txt" || name == "motehalo.rb" || strings.HasSuffix(name, ".json") {
 			continue
 		}
 		full := filepath.Join(dir, name)
@@ -334,11 +334,11 @@ func FinalizeReleaseManifests(repoRoot, assetsDir, version string) int {
 		fmt.Fprintf(os.Stderr, "[release finalize-manifests] 写入 SHA256SUMS.txt 失败: %v\n", err)
 		return 1
 	}
-	if err := os.WriteFile(filepath.Join(dir, "mote.rb"), []byte(RenderHomebrewCask(ver, arm64SHA, amd64SHA)), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[release finalize-manifests] 写入 mote.rb 失败: %v\n", err)
+	if err := os.WriteFile(filepath.Join(dir, "motehalo.rb"), []byte(RenderHomebrewCask(ver, arm64SHA, amd64SHA)), 0o644); err != nil {
+		fmt.Fprintf(os.Stderr, "[release finalize-manifests] 写入 motehalo.rb 失败: %v\n", err)
 		return 1
 	}
-	fmt.Printf("[release finalize-manifests] 已汇总 %d 份制品 SHA-256 并生成 mote.rb -> %s\n", len(lines), dir)
+	fmt.Printf("[release finalize-manifests] 已汇总 %d 份制品 SHA-256 并生成 motehalo.rb -> %s\n", len(lines), dir)
 	return 0
 }
 
@@ -356,7 +356,7 @@ func sha256FileHex(path string) (string, error) {
 }
 
 // writeTarGz 将 dir 下的全部文件写入 gzip 压缩的 tar，返回归档大小与 SHA-256 摘要。
-// 当 preserveTopDir 为 true 时（macOS .app bundle），归档保留顶层目录名（如 Mote.app/...），
+// 当 preserveTopDir 为 true 时（macOS .app bundle），归档保留顶层目录名（如 MoteHalo.app/...），
 // 以满足 mygo Updater stageBundle 对顶层单一 .app 目录的硬性校验。
 func writeTarGz(archivePath, dir string, preserveTopDir bool) (int64, []byte, error) {
 	cleanDir := filepath.Clean(dir)
@@ -445,7 +445,7 @@ func shouldMarkTarEntryExecutable(slashName string) bool {
 		return true
 	}
 	switch norm {
-	case "mote", "mote-cli", "Mote", "AppRun":
+	case "motehalo", "motehalo-cli", "MoteHalo", "AppRun":
 		return true
 	default:
 		return false

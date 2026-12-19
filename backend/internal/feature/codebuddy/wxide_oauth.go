@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/codebuddy/wxide"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
 
 const (
@@ -64,7 +64,7 @@ func (p *Plugin) resolveWxideQRAppID(ctx context.Context) (string, error) {
 		}
 		return id, nil
 	}
-	return "", errors.New("未发现微信开发者工具扫码 AppID：请安装微信开发者工具，或设置环境变量 MOTE_WXIDE_QR_APP_ID，或在数据目录放置 wxide_oauth.json（{\"qrAppId\":\"...\"}）；也可直接使用 CodeBuddy CN 标准 OAuth 登录")
+	return "", errors.New("未发现微信开发者工具扫码 AppID：请安装微信开发者工具，或设置环境变量 MOTEHALO_WXIDE_QR_APP_ID，或在数据目录放置 wxide_oauth.json（{\"qrAppId\":\"...\"}）；也可直接使用 CodeBuddy CN 标准 OAuth 登录")
 }
 
 func (p *Plugin) startWxIDEOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAuthSessionView, error) {

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/process"
 )
 
 func ClientRunning(st spi.ClientStatus, id string) bool {

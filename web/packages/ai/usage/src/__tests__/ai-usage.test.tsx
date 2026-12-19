@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, act } from "@testing-library/react";
-import { AppEnvironmentProvider, type AppEnvironment } from "@mote/app-desktop-ipc";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
   PlatformUsageStrip,
   PlatformUsageView,
@@ -17,7 +17,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("@mote/ai-usage", () => {
+describe("@motehalo/ai-usage", () => {
   it("builds usage window URLs cleanly for arbitrary platforms", () => {
     expect(buildPlatformUsageWindowURL("alpha", "user@alpha.dev", "requests")).toBe(
       "/?view=platform-usage&platform=alpha&account=user%40alpha.dev&tab=requests",

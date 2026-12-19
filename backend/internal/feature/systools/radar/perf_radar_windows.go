@@ -15,8 +15,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/systools/metrics"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/systools/metrics"
 )
 
 var (

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (

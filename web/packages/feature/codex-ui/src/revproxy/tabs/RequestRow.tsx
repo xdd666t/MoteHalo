@@ -1,5 +1,5 @@
 import React from "react";
-import { maskIdentity } from "@mote/ai-sdk";
+import { maskIdentity } from "@motehalo/ai-sdk";
 import {
   formatCompactTokens as tokens,
   formatShortTime,
@@ -53,14 +53,14 @@ export const RequestRow: React.FC<{
   const isLive = r.outcome === "active";
   const statusColor =
     r.outcome === "ok"
-      ? "var(--mote-success)"
+      ? "var(--motehalo-success)"
       : isLive
-        ? "var(--mote-accent)"
+        ? "var(--motehalo-accent)"
         : r.outcome === "canceled"
-          ? "var(--mote-text-tertiary)"
+          ? "var(--motehalo-text-tertiary)"
           : r.outcome === "rate_limit"
-            ? "var(--mote-warning)"
-            : "var(--mote-danger)";
+            ? "var(--motehalo-warning)"
+            : "var(--motehalo-danger)";
   const proto = transportLabel(r);
   const hitPct = r.inputTokens > 0 ? Math.round((r.cachedTokens * 100) / r.inputTokens) : 0;
   const elapsed = isLive ? Math.max(100, (nowMs ?? Date.now()) - r.timestampMs) : r.latencyMs;
@@ -79,14 +79,14 @@ export const RequestRow: React.FC<{
         <span
           className="inline-flex rounded-[5px] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold"
           style={{
-            backgroundColor: proto === "WS" ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-            color: proto === "WS" ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+            backgroundColor: proto === "WS" ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+            color: proto === "WS" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
           }}
         >
           {proto}
         </span>
       </span>
-      <span className="rp-extra text-[11.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="rp-extra text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
         {client(s, r)}
       </span>
       <span className="flex items-center gap-1" title={r.requestModel && r.requestModel !== r.model ? `${r.requestModel} → ${r.model}` : r.model}>
@@ -94,13 +94,13 @@ export const RequestRow: React.FC<{
         {r.reasoning && (
           <span
             className="shrink-0 rounded-[4px] px-1 font-mono text-[9px]"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
             {r.reasoning}
           </span>
         )}
       </span>
-      <span className="text-[11.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
         {r.accountLabel ? maskIdentity(r.accountLabel, privacy) : "—"}
       </span>
       <span className="rp-wide rp-extra font-mono text-[11px] text-ink-muted">{timing(r.ttftMs)}</span>
@@ -108,7 +108,7 @@ export const RequestRow: React.FC<{
       <span className="rp-medium inline-flex items-center gap-1 font-mono text-[11px]">
         <span>{tokens(r.totalTokens)}</span>
         {hitPct >= 20 && (
-          <span className="text-[9.5px]" style={{ color: "var(--mote-success)" }} title={`提示词缓存命中 ${hitPct}%`}>
+          <span className="text-[9.5px]" style={{ color: "var(--motehalo-success)" }} title={`提示词缓存命中 ${hitPct}%`}>
             {hitPct}%
           </span>
         )}

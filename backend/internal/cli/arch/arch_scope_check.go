@@ -1,7 +1,7 @@
 package arch
 
 import (
-	"mote/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/cliutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,7 +11,7 @@ import (
 )
 
 // CheckScopeBoundaries 校验当前工作区（及可选 base 分支差集）的全部变更文件是否严格落在指定模块边界内。
-// 多 AI 并行开发时通过 `mote-cli arch check --scope <feature>` 物理阻断越界修改其他模块或共享底座。
+// 多 AI 并行开发时通过 `motehalo-cli arch check --scope <feature>` 物理阻断越界修改其他模块或共享底座。
 func CheckScopeBoundaries(repoRoot, scope, baseRef string) []string {
 	scope = strings.TrimSpace(scope)
 	if scope == "" {
@@ -128,7 +128,7 @@ func listGitChangedPaths(repoRoot, baseRef string) ([]string, error) {
 func RunTestFeature(repoRoot, featureID string) int {
 	featureID = strings.TrimSpace(featureID)
 	if featureID == "" {
-		fmt.Fprintln(os.Stderr, "[arch test-feature] 缺少模块 ID，示例: mote-cli arch test-feature codex 或 ai-core")
+		fmt.Fprintln(os.Stderr, "[arch test-feature] 缺少模块 ID，示例: motehalo-cli arch test-feature codex 或 ai-core")
 		return 2
 	}
 

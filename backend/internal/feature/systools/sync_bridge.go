@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // ExportTaskbarConfig 返回规范化后的任务栏监控配置副本（剥离本机网卡名与屏幕坐标），用于跨机 WebDAV 同步与本地备份。

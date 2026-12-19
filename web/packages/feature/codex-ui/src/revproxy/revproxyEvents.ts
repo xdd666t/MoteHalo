@@ -8,9 +8,9 @@ export interface RevProxyRiskRequestDetail {
   readonly launchCodex: boolean;
 }
 
-const OPEN_EVENT = "mote:codex-revproxy-open";
-const RISK_EVENT = "mote:codex-revproxy-risk-start";
-const OAUTH_BIND_EVENT = "mote:codex-revproxy-oauth-bind";
+const OPEN_EVENT = "motehalo:codex-revproxy-open";
+const RISK_EVENT = "motehalo:codex-revproxy-risk-start";
+const OAUTH_BIND_EVENT = "motehalo:codex-revproxy-oauth-bind";
 
 export function dispatchOpenCodexRevProxyConsole(tab?: CodexRevProxyModalTab): void {
   if (typeof window === "undefined") return;

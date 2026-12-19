@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/foundation"
 )
 
 func TestEncryptedBackupExportPreviewAndDecrypt(t *testing.T) {
@@ -18,7 +18,7 @@ func TestEncryptedBackupExportPreviewAndDecrypt(t *testing.T) {
 	rt := NewRuntime(nil, paths, nil)
 
 	encPath, htmlPath, err := rt.ExportBackup("master-secret-2026", map[string]any{
-		"aiBundle": map[string]any{"schema": "mote.ai.bundle.v2", "accounts": []map[string]any{{"id": "a1", "platform": "alpha"}, {"id": "a2", "platform": "beta"}}},
+		"aiBundle": map[string]any{"schema": "motehalo.ai.bundle.v2", "accounts": []map[string]any{{"id": "a1", "platform": "alpha"}, {"id": "a2", "platform": "beta"}}},
 	})
 	if err != nil || encPath == "" || htmlPath == "" {
 		t.Fatalf("ExportBackup failed: enc=%s html=%s err=%v", encPath, htmlPath, err)

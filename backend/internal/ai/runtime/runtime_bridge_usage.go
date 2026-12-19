@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // 事件广播、用量时间线与手工归因的 Runtime 桥接方法。

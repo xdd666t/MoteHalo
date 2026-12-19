@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestUsageTimelineScopeNormalization(t *testing.T) {

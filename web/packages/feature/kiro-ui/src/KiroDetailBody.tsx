@@ -1,14 +1,14 @@
 import React from "react";
 import { Ban } from "lucide-react";
-import { MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
   formatShortDateTime,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
-import { DetailMetaRow } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { DetailMetaRow } from "@motehalo/ai-workbench";
 import type { KiroPayload, KiroQuota } from "./types";
 
 export const KiroDetailBody: React.FC<{
@@ -24,7 +24,7 @@ export const KiroDetailBody: React.FC<{
       {isBanned && (
         <div
           className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-xs font-medium"
-          style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
+          style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
         >
           <Ban size={14} className="shrink-0" />
           <span>
@@ -36,8 +36,8 @@ export const KiroDetailBody: React.FC<{
       <div
         className="flex flex-col gap-1.5 rounded-[11px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <DetailMetaRow
@@ -57,8 +57,8 @@ export const KiroDetailBody: React.FC<{
         <div
           className="flex flex-col gap-2 rounded-[11px] p-3"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
@@ -68,7 +68,7 @@ export const KiroDetailBody: React.FC<{
               {q.remainingPercent}%)
             </span>
           </div>
-          <MoteProgressBar
+          <MoteHaloProgressBar
             percent={q.remainingPercent}
             tone={quotaTone(q.remainingPercent)}
             height={5}
@@ -88,22 +88,22 @@ export const KiroDetailBody: React.FC<{
           {q.breakdowns && q.breakdowns.length > 1 ? (
             <div
               className="mt-1 flex flex-col gap-1.5 border-t pt-2"
-              style={{ borderColor: "var(--mote-border)" }}
+              style={{ borderColor: "var(--motehalo-border)" }}
             >
-              <div className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+              <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
                 资源分项明细 ({q.breakdowns.length})
               </div>
               {q.breakdowns.map((item, idx) => (
                 <div key={`${item.key}-${idx}`} className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+                    <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
                       {item.displayName || item.key}
                     </span>
-                    <span className="font-mono tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {formatCredits(item.remaining)} / {formatCredits(item.total)} ({item.percentage}%)
                     </span>
                   </div>
-                  <MoteProgressBar percent={item.percentage} tone={quotaTone(item.percentage)} height={4} />
+                  <MoteHaloProgressBar percent={item.percentage} tone={quotaTone(item.percentage)} height={4} />
                 </div>
               ))}
             </div>

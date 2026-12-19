@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
 )
 
 type accountProxyCtxKey struct{}
@@ -346,7 +346,7 @@ func (s *Service) ProbeResolved(ctx context.Context, spec spi.ResolvedProxySpec)
 			continue
 		}
 		req.Header.Set("Accept", "application/json")
-		req.Header.Set("User-Agent", "Mote-ProxyCheck/1.0")
+		req.Header.Set("User-Agent", "MoteHalo-ProxyCheck/1.0")
 		resp, err := client.Do(req)
 		if err != nil {
 			lastErr = err

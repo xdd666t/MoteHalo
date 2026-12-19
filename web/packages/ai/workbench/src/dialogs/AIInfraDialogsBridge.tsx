@@ -1,6 +1,6 @@
 import React from "react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
@@ -14,7 +14,7 @@ import {
   type PlatformSnapshot,
   type ProxyBindingConfig,
   type ProxyProfileView,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { FingerprintProfileInput } from "./infra/FingerprintVaultDialog";
 import type { ManagedInstanceForm } from "./infra/InstanceEditorDialog";
 import type { ProxyProfileInput } from "./infra/ProxyPoolDialog";
@@ -95,7 +95,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           onClose={closeDialog}
           onSaveGlobal={async (next) => {
             await updateGlobalSettings(next);
-            showMoteToast("全局设置已保存");
+            showMoteHaloToast("全局设置已保存");
           }}
           onSavePlatformSettings={async (plat, next) => {
             await updatePlatformSettings(plat, next);
@@ -107,7 +107,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           onPickDirectory={pickDirectory}
           onCheckinAllPlatform={async (plat) => {
             const log = await performCheckinAll(plat, "manual");
-            showMoteToast(
+            showMoteHaloToast(
               `签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
             );
           }}
@@ -249,7 +249,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           onSave={async (form: ManagedInstanceForm) => {
             const saved = await env.backend.call("ai.upsertInstance", form);
             await loadPlatform(activeDialog.platform);
-            showMoteToast(form.id ? "实例配置已更新" : "已创建多开实例");
+            showMoteHaloToast(form.id ? "实例配置已更新" : "已创建多开实例");
             return saved;
           }}
           onPickDirectory={pickDirectory}

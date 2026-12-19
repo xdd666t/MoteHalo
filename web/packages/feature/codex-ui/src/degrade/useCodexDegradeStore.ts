@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { BackendClient } from "@mote/app-desktop-ipc";
+import type { BackendClient } from "@motehalo/app-desktop-ipc";
 import {
   isCodexDegradeRunning,
   type CodexDegradeArtifact,

@@ -14,16 +14,16 @@ func TestExtractExePathFromRunCommand(t *testing.T) {
 		want string
 	}{
 		{
-			in:   `"D:\MySoftware\Tool\Mote\Mote.exe" --mygo-opened-at-login`,
-			want: filepath.Clean(`D:\MySoftware\Tool\Mote\Mote.exe`),
+			in:   `"D:\MySoftware\Tool\MoteHalo\MoteHalo.exe" --mygo-opened-at-login`,
+			want: filepath.Clean(`D:\MySoftware\Tool\MoteHalo\MoteHalo.exe`),
 		},
 		{
-			in:   `"C:\Program Files\Mote App\Mote.exe" --mygo-opened-at-login`,
-			want: filepath.Clean(`C:\Program Files\Mote App\Mote.exe`),
+			in:   `"C:\Program Files\MoteHalo App\MoteHalo.exe" --mygo-opened-at-login`,
+			want: filepath.Clean(`C:\Program Files\MoteHalo App\MoteHalo.exe`),
 		},
 		{
-			in:   `D:\Mote\Mote.exe --silent`,
-			want: filepath.Clean(`D:\Mote\Mote.exe`),
+			in:   `D:\MoteHalo\MoteHalo.exe --silent`,
+			want: filepath.Clean(`D:\MoteHalo\MoteHalo.exe`),
 		},
 		{
 			in:   ``,

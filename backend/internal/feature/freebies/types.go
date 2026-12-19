@@ -4,8 +4,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/freebies/feedparse"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/freebies/feedparse"
 )
 
 const (
@@ -229,7 +229,7 @@ type ProxyUpsertInput struct {
 	Enabled       bool   `json:"enabled"`
 }
 
-// OverviewStats 聚合 Mote 已接入 AI 平台今日签到进度与羊毛情报、免费 Key 保险箱摘要。
+// OverviewStats 聚合 MoteHalo 已接入 AI 平台今日签到进度与羊毛情报、免费 Key 保险箱摘要。
 type OverviewStats struct {
 	Date                string                              `json:"date"`
 	AIPlatforms         []contract.AICheckinPlatformSummary `json:"aiPlatforms"`
@@ -264,7 +264,7 @@ type Snapshot struct {
 	UpdatedAtMs int64          `json:"updatedAtMs"`
 }
 
-// PortableBundle 用于 Mote 本地加密备份与 WebDAV 跨机加密同步。
+// PortableBundle 用于 MoteHalo 本地加密备份与 WebDAV 跨机加密同步。
 type PortableBundle struct {
 	Policy       PolicyConfig       `json:"policy"`
 	CustomFeeds  []FeedSource       `json:"customFeeds,omitempty"`

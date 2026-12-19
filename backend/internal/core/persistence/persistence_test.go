@@ -11,7 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/platform"
 )
 
 func TestAtomicWriteAndVaultRoundtrip(t *testing.T) {
@@ -41,11 +42,11 @@ func TestAtomicWriteAndVaultRoundtrip(t *testing.T) {
 		t.Fatalf("Open mismatch: %q, err=%v", opened, err)
 	}
 
-	salt, nonce, ct, iters, err := EncryptWithPassphrase("mote-master-pass", []byte("backup-payload"))
+	salt, nonce, ct, iters, err := EncryptWithPassphrase("motehalo-master-pass", []byte("backup-payload"))
 	if err != nil {
 		t.Fatalf("EncryptWithPassphrase failed: %v", err)
 	}
-	plain, err := DecryptWithPassphrase("mote-master-pass", salt, nonce, ct, iters)
+	plain, err := DecryptWithPassphrase("motehalo-master-pass", salt, nonce, ct, iters)
 	if err != nil || string(plain) != "backup-payload" {
 		t.Fatalf("DecryptWithPassphrase failed: %q, err=%v", string(plain), err)
 	}
@@ -61,11 +62,11 @@ func TestAtomicWriteAndVaultRoundtrip(t *testing.T) {
 	if err != nil || len(gz) >= len(rawBig)/5 {
 		t.Fatalf("GzipCompress ineffective: raw=%d gz=%d err=%v", len(rawBig), len(gz), err)
 	}
-	saltB, nonceB, ctB, itersB, err := EncryptBytesWithPassphrase("mote-bin-pass", gz)
+	saltB, nonceB, ctB, itersB, err := EncryptBytesWithPassphrase("motehalo-bin-pass", gz)
 	if err != nil {
 		t.Fatalf("EncryptBytesWithPassphrase failed: %v", err)
 	}
-	decGz, err := DecryptBytesWithPassphrase("mote-bin-pass", saltB, nonceB, ctB, itersB)
+	decGz, err := DecryptBytesWithPassphrase("motehalo-bin-pass", saltB, nonceB, ctB, itersB)
 	if err != nil {
 		t.Fatalf("DecryptBytesWithPassphrase failed: %v", err)
 	}
@@ -204,10 +205,37 @@ func TestSecretVaultDPAPIProtectionMigrationAndFailClosed(t *testing.T) {
 	if err != nil || !bytes.Equal(afterGarbage, garbagePayload) {
 		t.Fatalf("garbage vault.key must not be overwritten; got %q", string(afterGarbage))
 	}
+
+	// 5. 旧版 Mote DPAPI entropy 加密的 vault.key 必须无损解密并自动升级为 MoteHalo 新 entropy
+	if platform.SupportsDPAPI() {
+		legacyDir := t.TempDir()
+		rawKey := bytes.Repeat([]byte{0x42}, vaultKeyLen)
+		legacyBlob, pErr := platform.DPAPIProtectWithEntropy(rawKey, legacyVaultDPAPIEntropy, "Mote SecretVault Master Key")
+		if pErr != nil {
+			t.Fatalf("protect with legacy entropy failed: %v", pErr)
+		}
+		legacyKeyPath := filepath.Join(legacyDir, "vault.key")
+		encodedLegacy := vaultDPAPIKeyPrefix + base64.StdEncoding.EncodeToString(legacyBlob) + "\n"
+		if err = os.WriteFile(legacyKeyPath, []byte(encodedLegacy), 0o600); err != nil {
+			t.Fatalf("write legacy dpapi vault.key failed: %v", err)
+		}
+		vLegacy, oErr := OpenSecretVault(legacyDir)
+		if oErr != nil {
+			t.Fatalf("OpenSecretVault should migrate legacy DPAPI entropy, got err: %v", oErr)
+		}
+		if !bytes.Equal(vLegacy.key, rawKey) {
+			t.Fatal("migrated vault key mismatch")
+		}
+		// 重封后应可被新 entropy 正常再次打开
+		vReopened, rErr := OpenSecretVault(legacyDir)
+		if rErr != nil || !bytes.Equal(vReopened.key, rawKey) {
+			t.Fatalf("reopened migrated vault mismatch: err=%v", rErr)
+		}
+	}
 }
 
 func TestStoreTraceBatchPersistence(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "mote.db")
+	dbPath := filepath.Join(t.TempDir(), "motehalo.db")
 	store, err := OpenStore(dbPath)
 	if err != nil {
 		t.Fatalf("OpenStore failed: %v", err)

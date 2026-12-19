@@ -3,7 +3,7 @@ package degrade
 import (
 	"strings"
 
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 // ExtractDegradeHTML 严格提取完整闭合的 HTML 或 SVG 文档；永不修补截断或未闭合标签。

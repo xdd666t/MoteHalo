@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const externalReboundWindowMs = 6 * 60 * 60 * 1000
@@ -37,7 +37,7 @@ func (r *SwitchSafety) RecordExternalDrift(
 	}
 	reason := strings.Join(reasonParts, "；")
 	if reason == "" {
-		reason = "后台对账检测到本机客户端凭据发生变化，非 Mote 主动切号"
+		reason = "后台对账检测到本机客户端凭据发生变化，非 MoteHalo 主动切号"
 	}
 
 	if r != nil && r.repo != nil {

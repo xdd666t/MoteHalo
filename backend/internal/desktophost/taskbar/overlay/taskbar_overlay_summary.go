@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func formatCompactRateBytes(bps float64) string {
@@ -82,7 +82,7 @@ func FormatCompactMenuBarTitle(cfg contract.TaskbarMonitorConfig, sample contrac
 
 // FormatLinuxStatusTooltip 生成 Linux 托盘悬停多行实时监控摘要。
 func FormatLinuxStatusTooltip(cfg contract.TaskbarMonitorConfig, sample contract.SystemMetricsSample, snap contract.TaskbarAIQuotaSnapshot, selectedPlatform string) string {
-	lines := []string{"Mote 实时监控"}
+	lines := []string{"MoteHalo 实时监控"}
 	if cfg.EffectiveShowAiQuota() {
 		if item, ok := selectActiveQuotaItem(snap, selectedPlatform); ok {
 			label := strings.TrimSpace(item.ShortName)

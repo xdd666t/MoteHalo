@@ -1,13 +1,13 @@
 import React from "react";
 import { Loader2 } from "lucide-react";
 import {
-  MoteButton,
-  MoteDialogFrame,
-  MoteInlineFeedback,
-  MoteInput,
-  MoteSwitch,
-} from "@mote/core-design-system";
-import { formatShortDateTime, type WakeupHistoryEntry } from "@mote/ai-sdk";
+  MoteHaloButton,
+  MoteHaloDialogFrame,
+  MoteHaloInlineFeedback,
+  MoteHaloInput,
+  MoteHaloSwitch,
+} from "@motehalo/core-design-system";
+import { formatShortDateTime, type WakeupHistoryEntry } from "@motehalo/ai-sdk";
 
 export interface WakeupHistoryListProps {
   readonly isLoading: boolean;
@@ -20,8 +20,8 @@ export const WakeupHistoryList: React.FC<WakeupHistoryListProps> = ({
   isError,
   history,
 }) => (
-  <div className="flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--mote-border)" }}>
-    <div className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+  <div className="flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
+    <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
       最近唤醒历史 ({history.length}/50)
     </div>
     {isLoading ? (
@@ -29,7 +29,7 @@ export const WakeupHistoryList: React.FC<WakeupHistoryListProps> = ({
     ) : isError ? (
       <p role="alert">唤醒记录读取失败，请收起后重试。</p>
     ) : history.length === 0 ? (
-      <div className="py-4 text-center text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="py-4 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         暂无执行记录
       </div>
     ) : (
@@ -38,17 +38,17 @@ export const WakeupHistoryList: React.FC<WakeupHistoryListProps> = ({
           <div
             key={h.id}
             className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]"
-            style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
           >
             <div className="min-w-0 truncate">
-              <span className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {h.taskName}
               </span>
-              <span className="ml-2" style={{ color: "var(--mote-text-secondary)" }}>
+              <span className="ml-2" style={{ color: "var(--motehalo-text-secondary)" }}>
                 {h.summary}
               </span>
             </div>
-            <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {formatShortDateTime(h.executedAt)} ({h.durationMs}ms)
             </span>
           </div>
@@ -97,7 +97,7 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
   onToggleAccountId,
   onSubmit,
 }) => (
-  <MoteDialogFrame
+  <MoteHaloDialogFrame
     open={open}
     onClose={onClose}
     title={editingTaskId ? "编辑唤醒任务" : "新建唤醒任务"}
@@ -106,31 +106,31 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
     fixedHeight="450px"
     footer={
       <div className="flex w-full items-center justify-between gap-3">
-        <MoteInlineFeedback
+        <MoteHaloInlineFeedback
           message={invalidTimes ? "请输入有效的 24 小时时间" : ""}
           tone="danger"
           testId="wakeup-task-times-error"
           title="请输入有效的 24 小时时间，例如 08:00, 13:30"
         />
         <div className="flex shrink-0 items-center gap-2">
-          <MoteButton variant="secondary" onClick={onClose}>
+          <MoteHaloButton variant="secondary" onClick={onClose}>
             取消
-          </MoteButton>
-          <MoteButton variant="primary" disabled={savingTask || !taskName.trim() || invalidTimes} onClick={onSubmit}>
+          </MoteHaloButton>
+          <MoteHaloButton variant="primary" disabled={savingTask || !taskName.trim() || invalidTimes} onClick={onSubmit}>
             {savingTask ? "保存中..." : "保存任务"}
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       </div>
     }
   >
     <div className="flex flex-col gap-3 text-xs">
       <label className="flex flex-col gap-1">
-        <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>任务名称</span>
-        <MoteInput value={taskName} onChange={(e) => onChangeName(e.target.value)} placeholder="如：早间 08:00 预热" />
+        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>任务名称</span>
+        <MoteHaloInput value={taskName} onChange={(e) => onChangeName(e.target.value)} placeholder="如：早间 08:00 预热" />
       </label>
 
       <div className="flex flex-col gap-1">
-        <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>触发模式</span>
+        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>触发模式</span>
         <div className="flex items-center gap-2">
           {(
             [
@@ -144,9 +144,9 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
               onClick={() => onChangeMode(opt.id)}
               className="h-8 flex-1 rounded-[8px] text-xs font-medium cursor-pointer"
               style={{
-                backgroundColor: taskMode === opt.id ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                color: taskMode === opt.id ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                border: taskMode === opt.id ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                backgroundColor: taskMode === opt.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                color: taskMode === opt.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                border: taskMode === opt.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
               }}
             >
               {opt.label}
@@ -157,10 +157,10 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
 
       {taskMode === "schedule" && (
         <label className="flex flex-col gap-1">
-          <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             触发时间点（逗号分隔 24 小时制 HH:MM）
           </span>
-          <MoteInput
+          <MoteHaloInput
             aria-invalid={invalidTimes}
             value={taskTimes}
             onChange={(e) => onChangeTimes(e.target.value)}
@@ -170,15 +170,15 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
       )}
 
       <div className="flex flex-col gap-1">
-        <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
           作用账号（留空表示该平台全部可用账号）
         </span>
         <div
           className="flex max-h-[120px] flex-col gap-1 overflow-y-auto rounded-[9px] p-2"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           {accountOptions.length === 0 ? (
-            <span style={{ color: "var(--mote-text-tertiary)" }}>暂无可选账号</span>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>暂无可选账号</span>
           ) : (
             accountOptions.map((o) => {
               const checked = taskAccountIds.includes(o.id);
@@ -188,7 +188,7 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
                     type="checkbox"
                     checked={checked}
                     onChange={() => onToggleAccountId(o.id)}
-                    className="h-3.5 w-3.5 accent-[var(--mote-accent)]"
+                    className="h-3.5 w-3.5 accent-[var(--motehalo-accent)]"
                   />
                   <span className="truncate">{o.label}</span>
                 </label>
@@ -199,9 +199,9 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
       </div>
 
       <div className="flex items-center justify-between pt-1">
-        <span className="font-medium" style={{ color: "var(--mote-text-secondary)" }}>保存后立即启用</span>
-        <MoteSwitch checked={taskEnabled} onChange={onChangeEnabled} ariaLabel="保存后立即启用" />
+        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>保存后立即启用</span>
+        <MoteHaloSwitch checked={taskEnabled} onChange={onChangeEnabled} ariaLabel="保存后立即启用" />
       </div>
     </div>
-  </MoteDialogFrame>
+  </MoteHaloDialogFrame>
 );

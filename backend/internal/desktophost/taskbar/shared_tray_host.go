@@ -3,7 +3,7 @@ package taskbar
 import (
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // SharedTrayHost 倒置抽象主托盘控制器端口，使 desktophost/taskbar 与桌面壳层零反向耦合。

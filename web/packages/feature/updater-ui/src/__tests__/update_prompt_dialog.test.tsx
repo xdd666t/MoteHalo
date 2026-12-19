@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { dismissMoteDialog, MoteOverlayProvider } from "@mote/core-design-system";
+import { dismissMoteHaloDialog, MoteHaloOverlayProvider } from "@motehalo/core-design-system";
 import { showUpdatePromptDialog, UPDATER_PROMPT_DIALOG_TAG } from "../UpdatePromptDialog";
 import { UpdatePromptModalContent } from "../UpdatePromptModal";
 
@@ -41,8 +41,8 @@ describe("UpdatePromptModalContent", () => {
           readyToInstall: true,
           releaseNotes: [
             "### 核心修复",
-            "- 修复 **图片处理** `X-Mote-Token` 鉴权头缺失问题",
-            "- 查看 [发布说明](https://github.com/xdd666t/mote/releases) 与 [恶意链接](javascript:alert(1))",
+            "- 修复 **图片处理** `X-MoteHalo-Token` 鉴权头缺失问题",
+            "- 查看 [发布说明](https://github.com/xdd666t/MoteHalo/releases) 与 [恶意链接](javascript:alert(1))",
             "",
             "<script>window.__xss = true</script>",
           ].join("\n"),
@@ -55,13 +55,13 @@ describe("UpdatePromptModalContent", () => {
     const notes = screen.getByTestId("updater-release-notes");
     expect(notes.querySelector("h3")?.textContent).toBe("核心修复");
     expect(notes.querySelector("strong")?.textContent).toBe("图片处理");
-    expect(notes.querySelector("code")?.textContent).toBe("X-Mote-Token");
+    expect(notes.querySelector("code")?.textContent).toBe("X-MoteHalo-Token");
     const items = notes.querySelectorAll("ul > li");
     expect(items.length).toBe(2);
 
     const links = notes.querySelectorAll("a");
     expect(links.length).toBe(1);
-    expect(links[0]?.getAttribute("href")).toBe("https://github.com/xdd666t/mote/releases");
+    expect(links[0]?.getAttribute("href")).toBe("https://github.com/xdd666t/MoteHalo/releases");
     expect(links[0]?.getAttribute("target")).toBe("_blank");
     expect(links[0]?.getAttribute("rel")).toBe("noopener noreferrer");
 
@@ -122,15 +122,15 @@ describe("UpdatePromptModalContent", () => {
 
 describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
   afterEach(async () => {
-    await dismissMoteDialog({ tag: UPDATER_PROMPT_DIALOG_TAG, force: true });
+    await dismissMoteHaloDialog({ tag: UPDATER_PROMPT_DIALOG_TAG, force: true });
   });
 
   it("updates in-place without remounting and closes cleanly on Escape when not forced", async () => {
     const onClose = vi.fn();
     render(
-      <MoteOverlayProvider>
+      <MoteHaloOverlayProvider>
         <div>root</div>
-      </MoteOverlayProvider>,
+      </MoteHaloOverlayProvider>,
     );
 
     act(() => {
@@ -148,7 +148,7 @@ describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId("mote-updater-modal")).toBeTruthy();
+      expect(screen.getByTestId("motehalo-updater-modal")).toBeTruthy();
       expect(screen.getByTestId("updater-progress-text").textContent).toBe("40%");
       expect(screen.getByTestId("updater-primary-btn").textContent).toBe("正在下载...");
     });
@@ -183,9 +183,9 @@ describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
   it("blocks Escape and triggers nudge in forceUpdate mode", async () => {
     const onClose = vi.fn();
     render(
-      <MoteOverlayProvider>
+      <MoteHaloOverlayProvider>
         <div>root</div>
-      </MoteOverlayProvider>,
+      </MoteHaloOverlayProvider>,
     );
 
     act(() => {
@@ -203,20 +203,20 @@ describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId("mote-updater-modal")).toBeTruthy();
+      expect(screen.getByTestId("motehalo-updater-modal")).toBeTruthy();
     });
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByTestId("mote-updater-modal").getAttribute("data-nudging")).toBe("true");
+    expect(screen.getByTestId("motehalo-updater-modal").getAttribute("data-nudging")).toBe("true");
   });
 
   it("does not close when clicking backdrop even when not forced", async () => {
     const onClose = vi.fn();
     render(
-      <MoteOverlayProvider>
+      <MoteHaloOverlayProvider>
         <div>root</div>
-      </MoteOverlayProvider>,
+      </MoteHaloOverlayProvider>,
     );
 
     act(() => {
@@ -233,19 +233,19 @@ describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId("mote-updater-modal")).toBeTruthy();
+      expect(screen.getByTestId("motehalo-updater-modal")).toBeTruthy();
     });
 
     // 越过 200ms 开启防误触保护期，验证确实是 closeOnBackdrop: false 阻止关闭
     await new Promise((resolve) => setTimeout(resolve, 250));
 
-    const overlayLayer = document.querySelector('[data-mote-overlay-layer="true"]');
+    const overlayLayer = document.querySelector('[data-motehalo-overlay-layer="true"]');
     expect(overlayLayer).toBeTruthy();
     fireEvent.mouseDown(overlayLayer!);
     fireEvent.click(overlayLayer!);
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByTestId("mote-updater-modal")).toBeTruthy();
-    expect(screen.getByTestId("mote-updater-modal").getAttribute("data-nudging")).toBe("true");
+    expect(screen.getByTestId("motehalo-updater-modal")).toBeTruthy();
+    expect(screen.getByTestId("motehalo-updater-modal").getAttribute("data-nudging")).toBe("true");
   });
 });

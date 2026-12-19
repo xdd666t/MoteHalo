@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // StoredRecycledEntry 包含回收站完整快照（仅后端内部与加密导出使用，严禁直接返回前端）。

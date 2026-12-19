@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/fingerprint"
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/proxy"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/ai/fingerprint"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/proxy"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/foundation"
 )
 
 func TestAuditWindows(t *testing.T) {
-	if os.Getenv("MOTE_AUDIT_CHILD") == "1" {
+	if os.Getenv("MOTEHALO_AUDIT_CHILD") == "1" {
 		time.Sleep(12 * time.Second)
 		return
 	}
@@ -34,7 +34,7 @@ func TestAuditWindows(t *testing.T) {
 		t.Fatal(e)
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestAuditWindows$")
-	cmd.Env = append(os.Environ(), "MOTE_AUDIT_CHILD=1")
+	cmd.Env = append(os.Environ(), "MOTEHALO_AUDIT_CHILD=1")
 	if e = cmd.Start(); e != nil {
 		t.Fatal(e)
 	}

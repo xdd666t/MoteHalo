@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/process"
 )
 
 const (

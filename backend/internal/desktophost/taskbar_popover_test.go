@@ -3,7 +3,7 @@ package desktophost
 import (
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestTaskbarPopoverMultiModeToggleAndSwitch(t *testing.T) {

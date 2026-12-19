@@ -3,7 +3,7 @@ import {
   type CompactAccountItem,
   type PublicAccountEnvelope,
   type UnifiedTableRow,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 export function toggleStringItem(list: readonly string[], item: string): string[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];

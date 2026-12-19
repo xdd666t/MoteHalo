@@ -1,12 +1,12 @@
 import React from "react";
-import { MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatLiveQuotaTooltip,
   formatShortDateTime,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
-import { DetailMetaRow } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { DetailMetaRow } from "@motehalo/ai-workbench";
 import {
   getCodexSubscriptionInfo,
   getEffectiveCodexQuota,
@@ -41,8 +41,8 @@ export const CodexDetailBody: React.FC<{
       <div
         className="flex flex-col gap-1.5 rounded-[11px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <DetailMetaRow
@@ -70,26 +70,26 @@ export const CodexDetailBody: React.FC<{
           {eff.hourly && (
             <div
               className="rounded-[10px] p-3"
-              style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <div className="flex justify-between text-xs font-semibold">
                 <span>5h 主窗口</span>
                 <span className="font-mono tabular-nums">{eff.hourly.percentage}%</span>
               </div>
               <div className="my-1.5">
-                <MoteProgressBar
+                <MoteHaloProgressBar
                   percent={eff.hourly.percentage}
                   tone={quotaTone(eff.hourly.percentage)}
                   height={5}
                 />
               </div>
-              <div className="font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {eff.hourly.resetLabel}
               </div>
               {formatLiveQuotaTooltip(eff.hourly.live) && (
                 <div
                   className="mt-1 text-[10px] leading-4"
-                  style={{ color: "var(--mote-text-secondary)" }}
+                  style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   {formatLiveQuotaTooltip(eff.hourly.live)}
                 </div>
@@ -99,26 +99,26 @@ export const CodexDetailBody: React.FC<{
           {eff.weekly && (
             <div
               className="rounded-[10px] p-3"
-              style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <div className="flex justify-between text-xs font-semibold">
                 <span>7d 周窗口</span>
                 <span className="font-mono tabular-nums">{eff.weekly.percentage}%</span>
               </div>
               <div className="my-1.5">
-                <MoteProgressBar
+                <MoteHaloProgressBar
                   percent={eff.weekly.percentage}
                   tone={quotaTone(eff.weekly.percentage)}
                   height={5}
                 />
               </div>
-              <div className="font-mono text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {eff.weekly.resetLabel}
               </div>
               {formatLiveQuotaTooltip(eff.weekly.live) && (
                 <div
                   className="mt-1 text-[10px] leading-4"
-                  style={{ color: "var(--mote-text-secondary)" }}
+                  style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   {formatLiveQuotaTooltip(eff.weekly.live)}
                 </div>

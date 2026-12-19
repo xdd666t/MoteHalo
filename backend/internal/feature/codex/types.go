@@ -7,16 +7,16 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/codex/appserver"
-	"mote/backend/internal/feature/codex/degrade"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/reset"
-	"mote/backend/internal/feature/codex/rollout"
-	"mote/backend/internal/feature/codex/telemetry"
-	"mote/backend/internal/feature/codex/wakeup"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/degrade"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/reset"
+	"motehalo/backend/internal/feature/codex/rollout"
+	"motehalo/backend/internal/feature/codex/telemetry"
+	"motehalo/backend/internal/feature/codex/wakeup"
 )
 
 const (

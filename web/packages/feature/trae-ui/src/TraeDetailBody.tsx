@@ -1,13 +1,13 @@
 import React from "react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
   formatShortDateTime,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
-import { DetailMetaRow } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { DetailMetaRow } from "@motehalo/ai-workbench";
 import { formatTraeVariantLabel, formatUSD, isTraeCNVariant } from "./traeHelpers";
 import type { TraePayload, TraeQuota } from "./types";
 
@@ -26,8 +26,8 @@ export const TraeDetailBody: React.FC<{
       <div
         className="flex flex-col gap-1.5 rounded-[11px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <DetailMetaRow
@@ -46,15 +46,15 @@ export const TraeDetailBody: React.FC<{
         <div
           className="flex flex-col gap-2 rounded-[11px] p-3"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
             <span>{q.creditsUnlimited ? "无限积分套餐" : "剩余配额"}</span>
             <span className="font-mono tabular-nums">{pct}%</span>
           </div>
-          <MoteProgressBar
+          <MoteHaloProgressBar
             percent={pct}
             tone={q.creditsUnlimited ? "success" : quotaTone(pct)}
             height={5}
@@ -112,15 +112,15 @@ export const TraeDetailBody: React.FC<{
         <div
           className="flex flex-col gap-1.5 rounded-[11px] p-3"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
             <span>Trae CN 每日签到</span>
-            <MoteBadge tone={p.checkin.checkedInToday ? "success" : "neutral"}>
+            <MoteHaloBadge tone={p.checkin.checkedInToday ? "success" : "neutral"}>
               {p.checkin.checkedInToday ? "今日已签" : "待签到"}
-            </MoteBadge>
+            </MoteHaloBadge>
           </div>
           {p.checkin.totalCredits !== undefined && (
             <DetailMetaRow label="累计签到积分" value={formatCredits(p.checkin.totalCredits)} />

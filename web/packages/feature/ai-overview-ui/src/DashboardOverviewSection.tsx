@@ -23,8 +23,8 @@ import {
   type ClientStatus,
   type OverviewPlatformCard,
   type OverviewSnapshot,
-} from "@mote/ai-sdk";
-import { MoteBadge, MoteButton, MoteIconButton } from "@mote/core-design-system";
+} from "@motehalo/ai-sdk";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton } from "@motehalo/core-design-system";
 
 export interface DashboardOverviewSectionProps {
   readonly overview: OverviewSnapshot;
@@ -89,12 +89,12 @@ const FallbackActiveProjectionBody: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(projection.title, privacyMode)}
         </span>
         {projection.planLabel && (
-          <MoteBadge tone={planBadgeTone(projection.planLabel)}>{projection.planLabel}</MoteBadge>
+          <MoteHaloBadge tone={planBadgeTone(projection.planLabel)}>{projection.planLabel}</MoteHaloBadge>
         )}
       </div>
       {chips.length > 0 ? (
@@ -104,13 +104,13 @@ const FallbackActiveProjectionBody: React.FC<{
               key={chip.key ?? `${chip.label}-${idx}`}
               className="flex flex-col gap-1 rounded-[8px] px-2 py-1.5"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                border: "1px solid var(--mote-border)",
+                backgroundColor: "var(--motehalo-surface)",
+                border: "1px solid var(--motehalo-border)",
               }}
               title={chip.tooltip}
             >
               <div className="flex items-center justify-between gap-1 text-[10.5px]">
-                <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+                <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
                   {chip.label}
                 </span>
                 <span
@@ -122,7 +122,7 @@ const FallbackActiveProjectionBody: React.FC<{
               </div>
               <div
                 className="h-1 w-full overflow-hidden rounded-full"
-                style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
               >
                 <div
                   className="h-full rounded-full"
@@ -135,7 +135,7 @@ const FallbackActiveProjectionBody: React.FC<{
               {chip.resetHint && (
                 <div
                   className="truncate font-mono text-[9.5px]"
-                  style={{ color: "var(--mote-text-tertiary)" }}
+                  style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   {chip.resetHint}
                 </div>
@@ -146,7 +146,7 @@ const FallbackActiveProjectionBody: React.FC<{
       ) : (
         <div
           className="font-mono text-xs font-semibold tabular-nums"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           {projection.primaryMetric || "待刷新"}
         </div>
@@ -206,8 +206,8 @@ export const DashboardOverviewSection: React.FC<DashboardOverviewSectionProps> =
         <div
           className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-xs"
           style={{
-            backgroundColor: "var(--mote-surface)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex flex-wrap items-center gap-3">
@@ -230,7 +230,7 @@ export const DashboardOverviewSection: React.FC<DashboardOverviewSectionProps> =
           {checkinButtons.length > 0 && onCheckinAllPlatform && (
             <div className="flex flex-wrap items-center gap-1.5">
               {checkinButtons.map((btn) => (
-                <MoteButton
+                <MoteHaloButton
                   key={btn.platform}
                   size="sm"
                   variant="secondary"
@@ -239,7 +239,7 @@ export const DashboardOverviewSection: React.FC<DashboardOverviewSectionProps> =
                   onClick={() => onCheckinAllPlatform(btn.platform)}
                 >
                   {btn.label} 全签 ({btn.done}/{btn.total})
-                </MoteButton>
+                </MoteHaloButton>
               ))}
             </div>
           )}
@@ -314,15 +314,15 @@ const StatPill: React.FC<{
 }> = ({ label, value, extra, tone = "neutral" }) => {
   const color =
     tone === "success"
-      ? "var(--mote-success)"
+      ? "var(--motehalo-success)"
       : tone === "warning"
-        ? "var(--mote-warning)"
+        ? "var(--motehalo-warning)"
         : tone === "danger"
-          ? "var(--mote-danger)"
-          : "var(--mote-text-primary)";
+          ? "var(--motehalo-danger)"
+          : "var(--motehalo-text-primary)";
   return (
     <div className="inline-flex items-baseline gap-1.5">
-      <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {label}
       </span>
       <span className="font-mono text-[13px] font-bold tabular-nums" style={{ color }}>
@@ -331,7 +331,7 @@ const StatPill: React.FC<{
       {extra && (
         <span
           className="font-mono text-[10px] tabular-nums"
-          style={{ color: "var(--mote-warning)" }}
+          style={{ color: "var(--motehalo-warning)" }}
         >
           ({extra})
         </span>
@@ -379,8 +379,8 @@ const PlatformSplitCard: React.FC<{
   const pid = card.descriptor.id;
   const plugin = getAIPlatformPlugin(pid);
   const label = plugin?.displayName ?? card.descriptor.displayName;
-  const softBg = plugin?.brandSoftBg ?? card.descriptor.brandSoftBg ?? "var(--mote-accent-soft)";
-  const accent = plugin?.brandColorLight ?? card.descriptor.brandColorLight ?? "var(--mote-accent)";
+  const softBg = plugin?.brandSoftBg ?? card.descriptor.brandSoftBg ?? "var(--motehalo-accent-soft)";
+  const accent = plugin?.brandColorLight ?? card.descriptor.brandColorLight ?? "var(--motehalo-accent)";
   const client = card.client;
   const badge = clientStatusBadge(client);
   const canRestart = Boolean(client && (client.clientExeExists || client.installKind === "msix"));
@@ -390,9 +390,9 @@ const PlatformSplitCard: React.FC<{
       data-testid={`overview-card-${pid}`}
       className="flex flex-col justify-between gap-3 rounded-[15px] p-4"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       {/* 头部：品牌 + 状态胶囊 + 平台快捷动作 */}
@@ -408,22 +408,22 @@ const PlatformSplitCard: React.FC<{
             <div className="flex items-center gap-1.5">
               <h3
                 className="truncate text-[14px] font-semibold"
-                style={{ color: "var(--mote-text-primary)" }}
+                style={{ color: "var(--motehalo-text-primary)" }}
               >
                 {label}
               </h3>
             </div>
             <div className="mt-0.5 flex items-center gap-1.5" title={badge.detail}>
-              <MoteBadge tone={badge.tone} dot>
+              <MoteHaloBadge tone={badge.tone} dot>
                 {badge.text}
-              </MoteBadge>
+              </MoteHaloBadge>
             </div>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
           {totalCount > 0 && (
-            <MoteIconButton
+            <MoteHaloIconButton
               size="sm"
               title={`刷新全部 ${label} 配额`}
               aria-label={`刷新 ${label} 配额`}
@@ -431,10 +431,10 @@ const PlatformSplitCard: React.FC<{
               onClick={onRefresh}
             >
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
-            </MoteIconButton>
+            </MoteHaloIconButton>
           )}
           {canRestart && (
-            <MoteIconButton
+            <MoteHaloIconButton
               size="sm"
               data-testid={`overview-restart-${pid}`}
               title={`重启 ${label} 客户端（将关闭当前进程并重新启动）`}
@@ -442,7 +442,7 @@ const PlatformSplitCard: React.FC<{
               onClick={onRestart}
             >
               <Power size={13} />
-            </MoteIconButton>
+            </MoteHaloIconButton>
           )}
         </div>
       </div>
@@ -451,19 +451,19 @@ const PlatformSplitCard: React.FC<{
       <div
         className="flex flex-1 flex-col gap-2 rounded-[12px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <div
           className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <span>当前本机账号</span>
           {client?.syncWarning && (
             <span
               className="inline-flex items-center gap-1 normal-case"
-              style={{ color: "var(--mote-warning)" }}
+              style={{ color: "var(--motehalo-warning)" }}
             >
               <AlertTriangle size={10} />
               存在同步差异
@@ -474,14 +474,14 @@ const PlatformSplitCard: React.FC<{
           currentBody
         ) : (
           <div className="flex flex-1 flex-col items-start justify-center gap-2 py-2">
-            <div className="text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {totalCount === 0
                 ? `尚未导入 ${label} 账号`
                 : "本机当前登录态尚未匹配已纳管账号"}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {client?.detected && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="secondary"
                   disabled={importing}
@@ -495,16 +495,16 @@ const PlatformSplitCard: React.FC<{
                   onClick={onImportLocal}
                 >
                   读取本机登录态
-                </MoteButton>
+                </MoteHaloButton>
               )}
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="ghost"
                 icon={<Plus size={12} />}
                 onClick={onOpenImport}
               >
                 导入 / 添加
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           </div>
         )}
@@ -514,30 +514,30 @@ const PlatformSplitCard: React.FC<{
       <div
         className="flex flex-col gap-2 rounded-[12px] p-3"
         style={{
-          backgroundColor: recommended ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
+          backgroundColor: recommended ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
           border: recommended
-            ? "1px solid var(--mote-accent-ring, var(--mote-border))"
-            : "1px dashed var(--mote-border)",
+            ? "1px solid var(--motehalo-accent-ring, var(--motehalo-border))"
+            : "1px dashed var(--motehalo-border)",
         }}
       >
         <div className="flex items-center justify-between gap-2">
           <span
             className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide"
-            style={{ color: recommended ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+            style={{ color: recommended ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
           >
             <Sparkles size={11} />
             推荐切换
             {filterScoped && (
               <span
                 className="rounded px-1 py-0.5 text-[9px] font-medium normal-case"
-                style={{ backgroundColor: "var(--mote-surface)", color: "var(--mote-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}
               >
                 按筛选范围
               </span>
             )}
           </span>
           {recommended && recommended.tier && (
-            <MoteBadge tone={planBadgeTone(recommended.tier)}>{recommended.tier}</MoteBadge>
+            <MoteHaloBadge tone={planBadgeTone(recommended.tier)}>{recommended.tier}</MoteHaloBadge>
           )}
         </div>
 
@@ -546,18 +546,18 @@ const PlatformSplitCard: React.FC<{
             <div className="min-w-0 flex-1">
               <div
                 className="truncate text-xs font-semibold"
-                style={{ color: "var(--mote-text-primary)" }}
+                style={{ color: "var(--motehalo-text-primary)" }}
               >
                 {recommended.label}
               </div>
               <div
                 className="mt-0.5 truncate font-mono text-[11px] tabular-nums"
-                style={{ color: "var(--mote-text-secondary)" }}
+                style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 {recommended.reason}
               </div>
             </div>
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="primary"
               disabled={recommended.switching}
@@ -572,12 +572,12 @@ const PlatformSplitCard: React.FC<{
               onClick={recommended.onSwitch}
             >
               一键切换
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         ) : (
           <div
             className="flex items-center justify-between gap-2 text-[11px]"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <span>
               {filterScoped
@@ -590,7 +590,7 @@ const PlatformSplitCard: React.FC<{
               type="button"
               onClick={onOpenImport}
               className="shrink-0 font-medium cursor-pointer hover:underline"
-              style={{ color: "var(--mote-accent)" }}
+              style={{ color: "var(--motehalo-accent)" }}
             >
               + 添加
             </button>
@@ -603,11 +603,11 @@ const PlatformSplitCard: React.FC<{
         type="button"
         data-testid={`overview-enter-${pid}`}
         onClick={onOpenAll}
-        className="mote-focus-ring flex items-center justify-between rounded-[9px] px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-        style={{ color: "var(--mote-text-secondary)" }}
+        className="motehalo-focus-ring flex items-center justify-between rounded-[9px] px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ color: "var(--motehalo-text-secondary)" }}
       >
         <span>查看全部账号、多开与自动切号</span>
-        <ArrowRight size={13} style={{ color: "var(--mote-accent)" }} />
+        <ArrowRight size={13} style={{ color: "var(--motehalo-accent)" }} />
       </button>
     </section>
   );

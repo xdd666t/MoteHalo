@@ -2,22 +2,22 @@
 
 <p><strong>简体中文</strong> · <a href="./README_EN.md">English</a> · <a href="./SECURITY.md">安全架构与审计</a></p>
 
-<img src="./docs/assets/readme/01-hero-cockpit.png" alt="Mote — 把主流 AI 编程平台额度原生融合进系统状态栏" width="100%" />
+<img src="./docs/assets/readme/01-hero-cockpit.png" alt="MoteHalo — 把主流 AI 编程平台额度原生融合进系统状态栏" width="100%" />
 
 <br /><br />
 
-# Mote
+# MoteHalo
 
 **把主流 AI 编程平台额度原生融合进系统状态栏：抬眼看额、即时切换满血号、默认直连本地实时算账、纯 Go 零 CGO 轻量常驻。**
 
 <p>
-  <a href="https://github.com/xdd666t/mote/releases"><img src="https://img.shields.io/github/v/release/xdd666t/mote?style=flat-square&color=2563EB&label=Release" alt="Latest Release" /></a>
-  <a href="https://github.com/xdd666t/mote/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xdd666t/mote/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
+  <a href="https://github.com/xdd666t/MoteHalo/releases"><img src="https://img.shields.io/github/v/release/xdd666t/MoteHalo?style=flat-square&color=2563EB&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/xdd666t/MoteHalo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xdd666t/MoteHalo/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
   <img src="https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-0EA5E9?style=flat-square" alt="Windows macOS Linux" />
   <img src="https://img.shields.io/badge/Core-Go%20Zero--CGO-10B981?style=flat-square" alt="Go Zero-CGO" />
   <a href="#安全架构与可审计防线"><img src="https://img.shields.io/badge/Vault-OS%20Keyring%20%2B%20AES--256--GCM-8B5CF6?style=flat-square" alt="OS Keyring + AES-256-GCM" /></a>
   <a href="./SECURITY.md"><img src="https://img.shields.io/badge/Supply%20Chain-SLSA%20%2B%20Ed25519-0F766E?style=flat-square" alt="SLSA Provenance + Ed25519" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/github/license/xdd666t/mote?style=flat-square&color=475569&label=License" alt="MIT License" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/xdd666t/MoteHalo?style=flat-square&color=475569&label=License" alt="MIT License" /></a>
 </p>
 
 <p>
@@ -114,7 +114,7 @@
   <tr>
     <td width="50%" valign="top">
       <strong>零配置智能导入与高效管理</strong><br />
-      粘贴任意平台的 Token、账号 JSON 或 Mote 加密授权文本即可<strong>跨平台自动识别</strong>，加密文本就地展开主密码解密一步入库；导入后仅刷新新增账号，并配常驻搜索、多选批处理、分组标签、回收站与切号历史回滚。
+      粘贴任意平台的 Token、账号 JSON 或 MoteHalo 加密授权文本即可<strong>跨平台自动识别</strong>，加密文本就地展开主密码解密一步入库；导入后仅刷新新增账号，并配常驻搜索、多选批处理、分组标签、回收站与切号历史回滚。
     </td>
     <td width="50%" valign="top">
       <strong>多开深度隔离与粘性指纹</strong><br />
@@ -128,7 +128,7 @@
     </td>
     <td width="50%" valign="top">
       <strong>用户态 CLI 与本机零凭据 MCP</strong><br />
-      内置 <code>mote-cli</code> 与零依赖 <code>stdio MCP</code> 服务，AI Agent 可直接查询脱敏配额与触发安全切号，<strong>全程永不向 Agent 暴露任何 Token 或密钥</strong>。
+      内置 <code>motehalo-cli</code> 与零依赖 <code>stdio MCP</code> 服务，AI Agent 可直接查询脱敏配额与触发安全切号，<strong>全程永不向 Agent 暴露任何 Token 或密钥</strong>。
     </td>
   </tr>
 </table>
@@ -159,22 +159,22 @@
 </details>
 
 <details>
-<summary><strong>展开查看 <code>mote-cli</code> 与本机 <code>stdio MCP</code> 快速参考</strong></summary>
+<summary><strong>展开查看 <code>motehalo-cli</code> 与本机 <code>stdio MCP</code> 快速参考</strong></summary>
 
 <br />
 
 ```powershell
 # 诊断本机守护进程连通性与运行环境
-mote-cli doctor
+motehalo-cli doctor
 
 # 查询已注册平台、脱敏账号列表、实时配额与执行安全切号
-mote-cli account platforms
-mote-cli account list --platform codex
-mote-cli account quota --platform codex --account <id>
-mote-cli account switch --platform codex --account <id>
+motehalo-cli account platforms
+motehalo-cli account list --platform codex
+motehalo-cli account quota --platform codex --account <id>
+motehalo-cli account switch --platform codex --account <id>
 
 # 启动零依赖本机 stdio MCP 服务（也可在设置页一键复制客户端 JSON 配置）
-mote-cli mcp
+motehalo-cli mcp
 ```
 
 MCP 暴露 `check_connection`、`list_platforms`、`list_accounts`、`get_quota`、`switch_account` 等工具：所有读接口仅返回脱敏摘要（零凭据），写切号强制经过本机守护进程快照备份与细粒度并发锁保护。
@@ -206,16 +206,16 @@ MCP 暴露 `check_connection`、`list_platforms`、`list_accounts`、`get_quota`
 
 ## 安全架构与可审计防线
 
-管理多平台 AI 账号与本地凭据，安全不能只靠口号。Mote 的全部核心安全机制均落在纯 Go 源码与公开 CI 流水线中，每一环均可逐文件核验。
+管理多平台 AI 账号与本地凭据，安全不能只靠口号。MoteHalo 的全部核心安全机制均落在纯 Go 源码与公开 CI 流水线中，每一环均可逐文件核验。
 
-<img src="./docs/assets/readme/06-engineered-restraint.png" alt="Mote 工程克制与纵深安全架构：轻量驻留、默认直连防风控、可选本机反代隔离、OS 密钥环加密与 SLSA 透明构建" width="100%" />
+<img src="./docs/assets/readme/06-engineered-restraint.png" alt="MoteHalo 工程克制与纵深安全架构：轻量驻留、默认直连防风控、可选本机反代隔离、OS 密钥环加密与 SLSA 透明构建" width="100%" />
 
 ```mermaid
 flowchart LR
   subgraph LocalHost["本机零信任边界 · 零遥测 · 零云端中转"]
     KR["OS 原生密钥环 (DPAPI / Keychain / Secret Service)"] -->|密封 256-bit 主密钥| Vault["AES-256-GCM 密文金库 · SQLite WAL · HMAC 指纹"]
     Vault --> IPC["进程内 MyGo IPC & 127.0.0.1 + 256-bit Token"]
-    IPC -->|严格脱敏 · 零凭据| MCP["mote-cli / stdio MCP"]
+    IPC -->|严格脱敏 · 零凭据| MCP["motehalo-cli / stdio MCP"]
     Vault -->|切号 / 反代前加密快照| Snap["原子回滚保险 · 文件 / 凭据 / 键级 SQLite"]
     Vault -.->|Codex 可选 · 仅 127.0.0.1 · 风险确认| RevProxy["按需 CLIProxyAPI 白名单反代池 (默认关闭)"]
   end
@@ -242,17 +242,17 @@ flowchart LR
 
 ## 安装与验证
 
-前往 [GitHub Releases](https://github.com/xdd666t/mote/releases) 获取各平台原生安装包：
+前往 [GitHub Releases](https://github.com/xdd666t/MoteHalo/releases) 获取各平台原生安装包：
 
 | 平台 | 发行格式 | 备注 |
 | :--- | :--- | :--- |
-| **Windows 10 / 11** | `Mote-Setup-*.exe` / `portable.zip` | 默认用户态安装至 `%LOCALAPPDATA%\Programs\Mote`，免 UAC 支持原地热更 |
-| **macOS (Apple Silicon / Intel)** | `Mote-*-darwin-*.dmg` / Homebrew Cask (`mote.rb`) | 原生菜单栏常驻与 macOS Keychain 集成 |
+| **Windows 10 / 11** | `MoteHalo-Setup-*.exe` / `portable.zip` | 默认用户态安装至 `%LOCALAPPDATA%\Programs\MoteHalo`，免 UAC 支持原地热更 |
+| **macOS (Apple Silicon / Intel)** | `MoteHalo-*-darwin-*.dmg` / Homebrew Cask (`motehalo.rb`) | 原生菜单栏常驻与 macOS Keychain 集成 |
 | **Linux (amd64 / arm64)** | `.AppImage` / `.deb` / `.rpm` / `.tar.gz` | 支持 Secret Service 密钥环与系统托盘浮窗 |
 
 ```powershell
 # 安装前一键验明 GitHub Actions 公开源码构建来源（SLSA Build Provenance）
-gh attestation verify Mote-Setup-<version>.exe --repo xdd666t/mote
+gh attestation verify MoteHalo-Setup-<version>.exe --repo xdd666t/MoteHalo
 ```
 
 <details>
@@ -263,11 +263,11 @@ gh attestation verify Mote-Setup-<version>.exe --repo xdd666t/mote
 **技术栈**：Pure Go Zero-CGO + MyGo 原生桌面壳 + React 19 / TypeScript / Tailwind CSS / Zustand Vanilla / TanStack Query v5。
 
 ```powershell
-go -C backend run ./cmd/mote-cli arch gen-contracts   # 同步 Go → TS 强类型 RPC / OperationTrace 契约
-go -C backend run ./cmd/mote-cli arch check           # 单向 DAG、零平台硬编码 AST、零豁免质量硬门禁与测试门禁
+go -C backend run ./cmd/motehalo-cli arch gen-contracts   # 同步 Go → TS 强类型 RPC / OperationTrace 契约
+go -C backend run ./cmd/motehalo-cli arch check           # 单向 DAG、零平台硬编码 AST、零豁免质量硬门禁与测试门禁
 go -C backend test -race -count=1 ./...               # Go 竞态单测
 pnpm --dir web install && pnpm --dir web typecheck && pnpm --dir web test && pnpm --dir web build
-go -C backend run ./cmd/mote-cli windows build-exe    # 零 CGO 打包桌面端（亦支持 macos / linux 子命令）
+go -C backend run ./cmd/motehalo-cli windows build-exe    # 零 CGO 打包桌面端（亦支持 macos / linux 子命令）
 ```
 
 </details>

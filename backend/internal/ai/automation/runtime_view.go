@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // BuildAutoSwitchRuntimeView 输出后端单一真相源的自动切号运行态视图（含真实排位、预热状态、隔离/冷却倒计时、监测模式与 ETA），

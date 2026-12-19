@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 type Plugin struct {
@@ -96,7 +96,7 @@ func (p *Plugin) oauthBase() string {
 }
 
 func (p *Plugin) deviceClientID() string {
-	if v := strings.TrimSpace(os.Getenv("MOTE_COPILOT_OAUTH_CLIENT_ID")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("MOTEHALO_COPILOT_OAUTH_CLIENT_ID")); v != "" {
 		return v
 	}
 	if strings.TrimSpace(p.DeviceClientID) != "" {
@@ -279,7 +279,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 			}
 		}
 		if !st.DiskMatched {
-			st.SyncWarning = "本机 VS Code 当前登录的 GitHub 账号 (" + diskLogin + ") 尚未导入 Mote"
+			st.SyncWarning = "本机 VS Code 当前登录的 GitHub 账号 (" + diskLogin + ") 尚未导入 MoteHalo"
 		}
 	}
 	return st, activeID

@@ -1,5 +1,5 @@
 {
-  "name": "@mote/feature-workbuddy-ui",
+  "name": "@motehalo/feature-workbuddy-ui",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,10 +12,10 @@
     }
   },
   "dependencies": {
-    "@mote/ai-sdk": "workspace:*",
-    "@mote/ai-usage": "workspace:*",
-    "@mote/ai-workbench": "workspace:*",
-    "@mote/core-design-system": "workspace:*",
+    "@motehalo/ai-sdk": "workspace:*",
+    "@motehalo/ai-usage": "workspace:*",
+    "@motehalo/ai-workbench": "workspace:*",
+    "@motehalo/core-design-system": "workspace:*",
     "lucide-react": "^0.511.0"
   },
   "peerDependencies": {

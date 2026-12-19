@@ -10,17 +10,17 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/codex/appserver"
-	"mote/backend/internal/feature/codex/degrade"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/reset"
-	"mote/backend/internal/feature/codex/revproxy"
-	"mote/backend/internal/feature/codex/rollout"
-	"mote/backend/internal/feature/codex/telemetry"
-	"mote/backend/internal/feature/codex/wakeup"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/degrade"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/reset"
+	"motehalo/backend/internal/feature/codex/revproxy"
+	"motehalo/backend/internal/feature/codex/rollout"
+	"motehalo/backend/internal/feature/codex/telemetry"
+	"motehalo/backend/internal/feature/codex/wakeup"
 )
 
 // Plugin 是 Codex 平台的自治后端实现，实现全部必需与适用扩展 SPI。
@@ -298,7 +298,7 @@ func (p *Plugin) revproxyDeps() revproxy.Deps {
 	}
 }
 
-// Contract 声明 Codex 专属自治 RPC（codex.*），由 mote-cli 生成至 web/packages/feature/codex-ui/src/generated/。
+// Contract 声明 Codex 专属自治 RPC（codex.*），由 motehalo-cli 生成至 web/packages/feature/codex-ui/src/generated/。
 func (p *Plugin) Contract() contract.FeatureContract {
 	const cliStatusTS = "{ available: boolean; compatible: boolean; compatReason?: string; binaryPath?: string; version?: string; latestVersion?: string; updateAvailable?: boolean; canUpgrade?: boolean; source?: string; message?: string; installDir?: string; installing?: boolean; installPhase?: string; targetVersion?: string; receivedBytes?: number; totalBytes?: number; installError?: string }"
 	const modelCatalogTS = "{ models: Array<{ id: string; displayName: string; description?: string; defaultEffort: string; supportedEfforts: string[]; isDefault?: boolean; hidden?: boolean }>; defaultModel: string; source: string; updatedAt?: number }"

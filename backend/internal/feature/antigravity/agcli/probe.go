@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/hostenv"
 )
 
 type binaryFingerprint struct {
@@ -151,7 +151,7 @@ func statBinaryFingerprint(path string) *binaryFingerprint {
 }
 
 func (m *Manager) probeBinaryVersion(ctx context.Context, binary string, timeout time.Duration) (string, [3]int, bool) {
-	tmpHome, err := os.MkdirTemp("", "mote-agy-probe-*")
+	tmpHome, err := os.MkdirTemp("", "motehalo-agy-probe-*")
 	if err != nil {
 		return "", [3]int{}, false
 	}

@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// FindRepoRoot 向上查找包含 version.properties 与 backend/go.mod 的 Mote 仓库根目录。
+// FindRepoRoot 向上查找包含 version.properties 与 backend/go.mod 的 MoteHalo 仓库根目录。
 func FindRepoRoot(explicit string) (string, error) {
 	if strings.TrimSpace(explicit) != "" {
 		return filepath.Abs(explicit)
@@ -42,7 +42,7 @@ func FindRepoRoot(explicit string) (string, error) {
 		}
 	}
 	wd, _ := os.Getwd()
-	return "", fmt.Errorf("未找到 Mote 仓库根目录 (起始: %s)", wd)
+	return "", fmt.Errorf("未找到 MoteHalo 仓库根目录 (起始: %s)", wd)
 }
 
 func FileExists(p string) bool {

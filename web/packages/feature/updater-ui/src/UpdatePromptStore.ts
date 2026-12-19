@@ -1,9 +1,9 @@
-import { createStore, type StoreApi } from "@mote/core-foundation";
+import { createStore, type StoreApi } from "@motehalo/core-foundation";
 import {
   snoozeUpdaterVersion,
   type UpdatePromptCallbacks,
   type UpdaterPromptInfo,
-} from "@mote/domain";
+} from "@motehalo/domain";
 
 export type UpdatePromptStatusKind = "downloading" | "ready" | "installing" | "failed";
 
@@ -65,7 +65,7 @@ export function deriveUpdatePromptView(
         statusBannerText = "更新包下载或签名校验失败，请重试。";
         break;
       case "installing":
-        statusBannerText = "正在重启 Mote 以应用新版...";
+        statusBannerText = "正在重启 MoteHalo 以应用新版...";
         break;
       case "ready":
         statusBannerText = "已完成 Ed25519 验签与本地热替换，重启即可生效。";

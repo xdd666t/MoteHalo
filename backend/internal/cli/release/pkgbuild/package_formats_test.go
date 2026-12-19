@@ -18,9 +18,9 @@ func TestRenderRPMSpecContainsRequiredMetadata(t *testing.T) {
 		"# TargetArch: aarch64",
 		"%define debug_package %{nil}",
 		"%define __os_install_post %{nil}",
-		"/opt/mote/mote",
-		"/usr/bin/mote-cli",
-		"mote.desktop",
+		"/opt/motehalo/motehalo",
+		"/usr/bin/motehalo-cli",
+		"motehalo.desktop",
 	} {
 		if !strings.Contains(spec, want) {
 			t.Fatalf("rpm spec missing %q:\n%s", want, spec)
@@ -32,12 +32,12 @@ func TestCreatePortableZipPacksBinariesWebDistAndReadme(t *testing.T) {
 	root := t.TempDir()
 	src := filepath.Join(root, "dist", "windows")
 	_ = os.MkdirAll(filepath.Join(src, "web-dist", "assets"), 0o755)
-	_ = os.WriteFile(filepath.Join(src, "Mote.exe"), []byte("exe"), 0o755)
-	_ = os.WriteFile(filepath.Join(src, "mote-cli.exe"), []byte("cli"), 0o755)
+	_ = os.WriteFile(filepath.Join(src, "MoteHalo.exe"), []byte("exe"), 0o755)
+	_ = os.WriteFile(filepath.Join(src, "motehalo-cli.exe"), []byte("cli"), 0o755)
 	_ = os.WriteFile(filepath.Join(src, "web-dist", "index.html"), []byte("<html></html>"), 0o644)
 	_ = os.WriteFile(filepath.Join(src, "web-dist", "assets", "app.js"), []byte("console.log(1)"), 0o644)
 
-	outZip := filepath.Join(root, "Mote-1.2.3-windows-amd64-portable.zip")
+	outZip := filepath.Join(root, "MoteHalo-1.2.3-windows-amd64-portable.zip")
 	if err := createPortableZip(src, "1.2.3", outZip); err != nil {
 		t.Fatalf("createPortableZip failed: %v", err)
 	}
@@ -52,11 +52,11 @@ func TestCreatePortableZipPacksBinariesWebDistAndReadme(t *testing.T) {
 		got[f.Name] = true
 	}
 	for _, want := range []string{
-		"Mote-1.2.3-portable/Mote.exe",
-		"Mote-1.2.3-portable/mote-cli.exe",
-		"Mote-1.2.3-portable/web-dist/index.html",
-		"Mote-1.2.3-portable/web-dist/assets/app.js",
-		"Mote-1.2.3-portable/README-便携版.txt",
+		"MoteHalo-1.2.3-portable/MoteHalo.exe",
+		"MoteHalo-1.2.3-portable/motehalo-cli.exe",
+		"MoteHalo-1.2.3-portable/web-dist/index.html",
+		"MoteHalo-1.2.3-portable/web-dist/assets/app.js",
+		"MoteHalo-1.2.3-portable/README-便携版.txt",
 	} {
 		if !got[want] {
 			t.Fatalf("missing zip entry %q (got=%v)", want, got)

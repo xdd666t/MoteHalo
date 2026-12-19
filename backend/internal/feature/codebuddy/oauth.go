@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type pendingOAuth struct {
@@ -97,7 +97,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		authURL = base + "/login?state=" + url.QueryEscape(state)
 	} else if u, uErr := url.Parse(authURL); uErr == nil {
 		q := u.Query()
-		q.Set("loginSessionId", "mote-"+spi.RandomHex(8))
+		q.Set("loginSessionId", "motehalo-"+spi.RandomHex(8))
 		u.RawQuery = q.Encode()
 		authURL = u.String()
 	}
@@ -109,7 +109,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		Mode:            "browser",
 		LoginID:         loginID,
 		AuthURL:         authURL,
-		CallbackHint:    fmt.Sprintf("请在浏览器完成 %s 登录授权，Mote 将自动轮询获取令牌并同步配额。", spec.DisplayName),
+		CallbackHint:    fmt.Sprintf("请在浏览器完成 %s 登录授权，MoteHalo 将自动轮询获取令牌并同步配额。", spec.DisplayName),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,

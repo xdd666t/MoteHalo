@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -8,8 +8,8 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import type { ZedPayload, ZedQuota } from "./types";
 
 function formatCents(cents?: number): string {
@@ -67,12 +67,12 @@ export const ZedAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -80,31 +80,31 @@ export const ZedAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         {q?.hasTokenSpend ? (
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span style={{ color: "var(--mote-text-tertiary)" }}>Token Spend</span>
-              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>Token Spend</span>
+              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {formatCents(q.tokenSpendUsedCents)} / {formatCents(q.tokenSpendLimitCents)} ({q.tokenSpendPercent}%)
               </span>
             </div>
-            <MoteProgressBar percent={q.tokenSpendPercent} tone={quotaTone(q.tokenSpendPercent)} height={4} />
+            <MoteHaloProgressBar percent={q.tokenSpendPercent} tone={quotaTone(q.tokenSpendPercent)} height={4} />
           </div>
         ) : null}
 
         {q?.hasEditPredictions ? (
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span style={{ color: "var(--mote-text-tertiary)" }}>Edit Predictions</span>
-              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>Edit Predictions</span>
+              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {q.editPredictionsUnlimited
                   ? `已用 ${q.editPredictionsUsed ?? 0} / 无限`
                   : `${q.editPredictionsUsed ?? 0} / ${q.editPredictionsLimitRaw || "--"} (${q.editPredictionsPercent}%)`}
               </span>
             </div>
-            <MoteProgressBar
+            <MoteHaloProgressBar
               percent={q.editPredictionsUnlimited ? 100 : q.editPredictionsPercent}
               tone={q.editPredictionsUnlimited ? "success" : quotaTone(q.editPredictionsPercent)}
               height={4}
@@ -114,8 +114,8 @@ export const ZedAccountCard: React.FC<{
 
         {!q?.hasTokenSpend && !q?.hasEditPredictions ? (
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span style={{ color: "var(--mote-text-tertiary)" }}>Zed 配额</span>
-            <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>Zed 配额</span>
+            <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
               {q?.isUnlimited ? "无限制" : q?.hasUsage ? `${q.remainingPercent}%` : "待刷新"}
             </span>
           </div>
@@ -124,7 +124,7 @@ export const ZedAccountCard: React.FC<{
         {q?.billingPeriodEndMs && q.billingPeriodEndMs > nowMs ? (
           <div
             className="flex items-center justify-end gap-1 font-mono text-[10px] tabular-nums"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
             {formatRemainingDuration(q.billingPeriodEndMs, nowMs)}后周期结束

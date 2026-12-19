@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import type { FeatureManifest } from "@mote/core-navigation";
+import type { FeatureManifest } from "@motehalo/core-navigation";
 import { CodexIcon } from "./CodexIcon";
 const ServiceWindow = React.lazy(() => import("./revproxy/CodexRevProxyHost").then((m) => ({ default: m.ServiceWindow })));
 const LazyCodexPage = React.lazy(() => import("./CodexPage").then((m) => ({ default: m.CodexPage })));

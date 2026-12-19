@@ -12,7 +12,7 @@ import {
   Wifi,
   Zap,
 } from "lucide-react";
-import { MoteSwitch } from "@mote/core-design-system";
+import { MoteHaloSwitch } from "@motehalo/core-design-system";
 import type { LatencyProbeReport, NetworkRadarSnapshot, TaskbarSpeedUnit } from "../types";
 import { formatFileSize, formatSpeed } from "../formatters";
 import { MiniSparkline } from "./MiniSparkline";
@@ -35,7 +35,7 @@ export const NetThroughputCard: React.FC<{
 }> = ({ snap, unit, upSeries, downSeries, peakMax, onToggleUnit, onChangeAdapter }) => (
   <div
     className="flex flex-col gap-2 rounded-[12px] p-2.5"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-card)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
   >
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-3">
@@ -54,8 +54,8 @@ export const NetThroughputCard: React.FC<{
         data-testid="net-unit-toggle"
         title="切换速率单位 (B/s ↔ bps)"
         onClick={onToggleUnit}
-        className="mote-focus-ring inline-flex h-[22px] items-center rounded-[6px] px-1.5 font-mono text-[10px] font-medium cursor-pointer transition-colors hover:opacity-85"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)", color: "var(--mote-text-secondary)" }}
+        className="motehalo-focus-ring inline-flex h-[22px] items-center rounded-[6px] px-1.5 font-mono text-[10px] font-medium cursor-pointer transition-colors hover:opacity-85"
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-secondary)" }}
       >
         {unit === "bytes" ? "B/s" : "bps"}
       </button>
@@ -72,7 +72,7 @@ export const NetThroughputCard: React.FC<{
     />
 
     <div className="flex items-center justify-between gap-2 text-[10.5px]">
-      <span className="truncate font-mono tabular-nums" style={{ color: "var(--mote-text-tertiary)" }} title="本次 Mote 运行会话累计流量">
+      <span className="truncate font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }} title="本次 MoteHalo 运行会话累计流量">
         ↑ {formatFileSize(snap.sessionTxBytes)} · ↓ {formatFileSize(snap.sessionRxBytes)}
       </span>
 
@@ -81,8 +81,8 @@ export const NetThroughputCard: React.FC<{
         data-testid="net-adapter-select"
         value={snap.adapterName}
         onChange={(e) => onChangeAdapter(e.target.value)}
-        className="mote-focus-ring h-[22px] max-w-[138px] truncate rounded-[6px] px-1.5 text-[10.5px] cursor-pointer outline-none"
-        style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)", color: "var(--mote-text-primary)" }}
+        className="motehalo-focus-ring h-[22px] max-w-[138px] truncate rounded-[6px] px-1.5 text-[10.5px] cursor-pointer outline-none"
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
       >
         <option value="">自动聚合网卡</option>
         {snap.adapters.map((a) => (
@@ -105,16 +105,16 @@ export const NetIdentityAndProxyCard: React.FC<{
 }> = ({ snap, copiedIp, proxyBusy, probeReport, onCopyIP, onToggleProxy }) => (
   <div
     className="flex flex-col gap-1.5 rounded-[12px] p-2.5"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-card)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
   >
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span style={{ color: "var(--mote-text-tertiary)" }}>
+        <span style={{ color: "var(--motehalo-text-tertiary)" }}>
           {snap.activeAdapter.isWireless ? <Wifi size={12.5} /> : <Cable size={12.5} />}
         </span>
         <span className="truncate text-[11.5px] font-medium">{snap.activeAdapter.name || "默认网卡"}</span>
         {snap.activeAdapter.speedMbps > 0 && (
-          <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {snap.activeAdapter.speedMbps >= 1000 ? `${(snap.activeAdapter.speedMbps / 1000).toFixed(1)}G` : `${snap.activeAdapter.speedMbps}M`}
           </span>
         )}
@@ -126,24 +126,24 @@ export const NetIdentityAndProxyCard: React.FC<{
           data-testid="net-copy-ip"
           onClick={onCopyIP}
           title="点击复制局域网 IPv4 地址"
-          className="mote-focus-ring inline-flex h-[22px] shrink-0 items-center gap-1 rounded-[6px] px-1.5 font-mono text-[10.5px] tabular-nums cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-          style={{ color: copiedIp ? "#059669" : "var(--mote-text-secondary)", border: "1px solid var(--mote-border)" }}
+          className="motehalo-focus-ring inline-flex h-[22px] shrink-0 items-center gap-1 rounded-[6px] px-1.5 font-mono text-[10.5px] tabular-nums cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ color: copiedIp ? "#059669" : "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
         >
           <span>{snap.activeAdapter.ipv4}</span>
           {copiedIp ? <Check size={10.5} /> : <Copy size={10} />}
         </button>
       ) : (
-        <span className="font-mono text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>无 IPv4</span>
+        <span className="font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>无 IPv4</span>
       )}
     </div>
 
-    <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--mote-border)" }}>
+    <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
       <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
         <ShieldCheck
           size={12.5}
-          style={{ color: snap.proxy.enabled || snap.proxy.activeTunName ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+          style={{ color: snap.proxy.enabled || snap.proxy.activeTunName ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
         />
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {snap.proxy.enabled && snap.proxy.server
             ? `代理 ${snap.proxy.server}`
             : snap.proxy.activeTunName
@@ -155,15 +155,15 @@ export const NetIdentityAndProxyCard: React.FC<{
       </div>
 
       {snap.proxy.canToggle && (
-        <MoteSwitch checked={snap.proxy.enabled} disabled={proxyBusy} onChange={onToggleProxy} ariaLabel="切换系统代理" />
+        <MoteHaloSwitch checked={snap.proxy.enabled} disabled={proxyBusy} onChange={onToggleProxy} ariaLabel="切换系统代理" />
       )}
     </div>
 
     {probeReport && probeReport.items.length > 0 && (
-      <div data-testid="net-latency-strip" className="grid grid-cols-3 gap-1.5 pt-1.5" style={{ borderTop: "1px solid var(--mote-border)" }}>
+      <div data-testid="net-latency-strip" className="grid grid-cols-3 gap-1.5 pt-1.5" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
         {probeReport.items.map((item) => (
-          <div key={item.id} title={item.target} className="flex flex-col items-center rounded-[7px] px-1.5 py-1" style={{ backgroundColor: "var(--mote-surface-subtle)" }}>
-            <span className="text-[9.5px]" style={{ color: "var(--mote-text-tertiary)" }}>{item.label}</span>
+          <div key={item.id} title={item.target} className="flex flex-col items-center rounded-[7px] px-1.5 py-1" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
+            <span className="text-[9.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{item.label}</span>
             <span className="font-mono text-[11px] font-semibold tabular-nums" style={{ color: latencyToneColor(item.ok, item.latencyMs) }}>
               {item.ok ? `${item.latencyMs}ms` : item.error || "超时"}
             </span>
@@ -183,15 +183,15 @@ export const NetPopoverFooterBar: React.FC<{
 }> = ({ dnsBusy, probeBusy, onFlushDNS, onProbeLatency, onOpenPorts }) => (
   <div
     className="grid h-[42px] shrink-0 grid-cols-3 gap-1.5 px-2.5 py-1.5"
-    style={{ backgroundColor: "var(--mote-surface)", borderTop: "1px solid var(--mote-border)" }}
+    style={{ backgroundColor: "var(--motehalo-surface)", borderTop: "1px solid var(--motehalo-border)" }}
   >
     <button
       type="button"
       data-testid="net-action-flush-dns"
       disabled={dnsBusy}
       onClick={onFlushDNS}
-      className="mote-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-      style={{ border: "1px solid var(--mote-border)", color: "var(--mote-text-primary)" }}
+      className="motehalo-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+      style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
     >
       {dnsBusy ? <Loader2 size={11.5} className="animate-spin" /> : <Zap size={11.5} />}
       <span>刷 DNS</span>
@@ -201,8 +201,8 @@ export const NetPopoverFooterBar: React.FC<{
       data-testid="net-action-probe-latency"
       disabled={probeBusy}
       onClick={onProbeLatency}
-      className="mote-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-      style={{ border: "1px solid var(--mote-border)", color: "var(--mote-text-primary)" }}
+      className="motehalo-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+      style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
     >
       {probeBusy ? <Loader2 size={11.5} className="animate-spin" /> : <Gauge size={11.5} />}
       <span>测延迟</span>
@@ -211,8 +211,8 @@ export const NetPopoverFooterBar: React.FC<{
       type="button"
       data-testid="net-action-open-ports"
       onClick={onOpenPorts}
-      className="mote-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-      style={{ border: "1px solid var(--mote-border)", color: "var(--mote-text-primary)" }}
+      className="motehalo-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+      style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
     >
       <Network size={11.5} />
       <span>端口管理</span>

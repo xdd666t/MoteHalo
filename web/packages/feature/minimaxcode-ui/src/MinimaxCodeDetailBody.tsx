@@ -1,11 +1,11 @@
 import React from "react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatShortDateTime,
   maskIdentity,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   formatMinimaxRegionLabel,
   type MinimaxCodePayload,
@@ -24,22 +24,22 @@ export const MinimaxCodeDetailBody: React.FC<{
     <div className="flex flex-col gap-3 text-xs">
       <div
         className="grid grid-cols-2 gap-2 rounded-[10px] p-3"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             区域分区
           </div>
           <div className="mt-0.5 font-semibold">{regLabel === "EN" ? "国际区 (EN)" : "国内区 (CN)"}</div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             套餐计划
           </div>
           <div className="mt-0.5 font-semibold">{q?.plan || p.planType || "FREE"}</div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             账号标识
           </div>
           <div className="mt-0.5 truncate font-mono">
@@ -47,7 +47,7 @@ export const MinimaxCodeDetailBody: React.FC<{
           </div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             每日签到
           </div>
           <div className="mt-0.5 font-semibold">
@@ -60,7 +60,7 @@ export const MinimaxCodeDetailBody: React.FC<{
 
       {q?.buckets && q.buckets.length > 0 && (
         <div className="flex flex-col gap-2">
-          <div className="font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+          <div className="font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
             积分包明细
           </div>
           {q.buckets.map((bucket, idx) => {
@@ -69,16 +69,16 @@ export const MinimaxCodeDetailBody: React.FC<{
               <div
                 key={`${bucket.name}-${idx}`}
                 className="flex flex-col gap-1.5 rounded-[9px] p-2.5"
-                style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium">{bucket.name}</span>
-                  <MoteBadge tone={quotaTone(pct)}>{pct}%</MoteBadge>
+                  <MoteHaloBadge tone={quotaTone(pct)}>{pct}%</MoteHaloBadge>
                 </div>
-                <MoteProgressBar percent={pct} tone={quotaTone(pct)} height={4} />
+                <MoteHaloProgressBar percent={pct} tone={quotaTone(pct)} height={4} />
                 <div
                   className="flex items-center justify-between text-[10px] font-mono"
-                  style={{ color: "var(--mote-text-tertiary)" }}
+                  style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   <span>
                     剩余 {Math.round(bucket.remaining)} / 总额 {Math.round(bucket.granted)}

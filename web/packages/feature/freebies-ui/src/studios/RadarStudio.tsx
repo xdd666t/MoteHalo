@@ -1,18 +1,18 @@
 import React, { useMemo, useState } from "react";
 import { MoreHorizontal, Plus, RefreshCw, Rss, Square, X } from "lucide-react";
-import { useAppEnvironment, useTraceState } from "@mote/app-desktop-ipc";
+import { useAppEnvironment, useTraceState } from "@motehalo/app-desktop-ipc";
 import {
-  MoteButton,
-  MoteCard,
-  MoteDropdownMenu,
-  MoteDropdownMenuContent,
-  MoteDropdownMenuItem,
-  MoteDropdownMenuSeparator,
-  MoteDropdownMenuTrigger,
-  MoteFilterPills,
-  MoteInput,
-  MoteToolbar,
-} from "@mote/core-design-system";
+  MoteHaloButton,
+  MoteHaloCard,
+  MoteHaloDropdownMenu,
+  MoteHaloDropdownMenuContent,
+  MoteHaloDropdownMenuItem,
+  MoteHaloDropdownMenuSeparator,
+  MoteHaloDropdownMenuTrigger,
+  MoteHaloFilterPills,
+  MoteHaloInput,
+  MoteHaloToolbar,
+} from "@motehalo/core-design-system";
 import { FreebiesTraceKeys } from "../generated/traceKeys";
 import { FreebiesStoreContext } from "../store/freebiesStore";
 import { formatShortTime, type OfferCategory, type OfferItem, type TrackStatus } from "../types";
@@ -127,17 +127,17 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
 
   return (
     <div className="flex flex-col gap-3.5 p-4" data-testid="freebies-radar-studio">
-      <MoteToolbar>
+      <MoteHaloToolbar>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="relative min-w-[180px] max-w-[300px] flex-1">
-            <MoteInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索模型、厂商、额度或门槛..." className="h-8 pr-7 text-xs" />
+            <MoteHaloInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索模型、厂商、额度或门槛..." className="h-8 pr-7 text-xs" />
             {query && (
-              <button type="button" aria-label="清空搜索" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer" style={{ color: "var(--mote-text-tertiary)" }}>
+              <button type="button" aria-label="清空搜索" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 <X size={13} />
               </button>
             )}
           </div>
-          <MoteFilterPills
+          <MoteHaloFilterPills
             value={category}
             onChange={setCategory}
             items={[
@@ -150,7 +150,7 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
           />
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             icon={refreshingFeeds ? <Square size={11} fill="currentColor" strokeWidth={0} /> : <RefreshCw size={13} />}
@@ -158,44 +158,44 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
             onClick={() => (refreshingFeeds ? void cancelTask("refresh_feeds") : void refreshFeeds("", true))}
           >
             {refreshingFeeds ? "终止同步" : "同步情报"}
-          </MoteButton>
-          <MoteDropdownMenu>
-            <MoteDropdownMenuTrigger asChild>
-              <MoteButton size="sm" variant="secondary" aria-label="更多操作"><MoreHorizontal size={14} /></MoteButton>
-            </MoteDropdownMenuTrigger>
-            <MoteDropdownMenuContent align="end">
-              <MoteDropdownMenuItem onSelect={() => setOnlyDiffStr(onlyDiff ? "false" : "true")}>
+          </MoteHaloButton>
+          <MoteHaloDropdownMenu>
+            <MoteHaloDropdownMenuTrigger asChild>
+              <MoteHaloButton size="sm" variant="secondary" aria-label="更多操作"><MoreHorizontal size={14} /></MoteHaloButton>
+            </MoteHaloDropdownMenuTrigger>
+            <MoteHaloDropdownMenuContent align="end">
+              <MoteHaloDropdownMenuItem onSelect={() => setOnlyDiffStr(onlyDiff ? "false" : "true")}>
                 <span>{onlyDiff ? "显示全部羊毛" : "仅看新增 / 临期 / 变动"}</span>
-              </MoteDropdownMenuItem>
-              <MoteDropdownMenuItem onSelect={() => setHideIgnored((v) => !v)}>
+              </MoteHaloDropdownMenuItem>
+              <MoteHaloDropdownMenuItem onSelect={() => setHideIgnored((v) => !v)}>
                 <span>{hideIgnored ? "显示已忽略条目" : "隐藏已忽略条目"}</span>
-              </MoteDropdownMenuItem>
-              <MoteDropdownMenuSeparator />
-              <MoteDropdownMenuItem onSelect={() => setCustomOfferOpen(true)}>
+              </MoteHaloDropdownMenuItem>
+              <MoteHaloDropdownMenuSeparator />
+              <MoteHaloDropdownMenuItem onSelect={() => setCustomOfferOpen(true)}>
                 <span className="inline-flex items-center gap-1.5"><Plus size={12} /> 手动收藏一条羊毛</span>
-              </MoteDropdownMenuItem>
-              <MoteDropdownMenuItem onSelect={() => setFeedsDialogOpen(true)}>
+              </MoteHaloDropdownMenuItem>
+              <MoteHaloDropdownMenuItem onSelect={() => setFeedsDialogOpen(true)}>
                 <span className="inline-flex items-center gap-1.5"><Rss size={12} /> 管理情报订阅源 ({snapshot?.feeds?.length ?? 0})</span>
-              </MoteDropdownMenuItem>
-            </MoteDropdownMenuContent>
-          </MoteDropdownMenu>
+              </MoteHaloDropdownMenuItem>
+            </MoteHaloDropdownMenuContent>
+          </MoteHaloDropdownMenu>
         </div>
-      </MoteToolbar>
+      </MoteHaloToolbar>
 
       {filteredOffers.length === 0 ? (
-        <MoteCard className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-          <div className="text-sm font-medium" style={{ color: "var(--mote-text-primary)" }}>
+        <MoteHaloCard className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+          <div className="text-sm font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             {activeOffers.length === 0 ? "尚未拉取全网免费额度清单" : "当前筛选条件下暂无匹配羊毛"}
           </div>
-          <p className="max-w-md text-xs" style={{ color: "var(--mote-text-secondary)" }}>
+          <p className="max-w-md text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
             点击「同步情报」即刻从 aihot.news/free-tokens.md 拉取最新每日可领、新人赠金与限时免费 API（支持 ETag 增量更新）
           </p>
           {activeOffers.length === 0 && (
-            <MoteButton variant="primary" size="sm" disabled={refreshingFeeds} icon={<RefreshCw size={13} />} onClick={() => void refreshFeeds("", true)}>
+            <MoteHaloButton variant="primary" size="sm" disabled={refreshingFeeds} icon={<RefreshCw size={13} />} onClick={() => void refreshFeeds("", true)}>
               立即同步全网羊毛
-            </MoteButton>
+            </MoteHaloButton>
           )}
-        </MoteCard>
+        </MoteHaloCard>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(308px, 1fr))", gap: "12px" }}>
           {filteredOffers.map((offer) => (
@@ -212,7 +212,7 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span>
           情报源归属：
           <button type="button" className="cursor-pointer underline hover:opacity-80" onClick={() => handleOpenExternal(primaryFeed?.attributionUrl || "https://aihot.news/free-tokens")}>

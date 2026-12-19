@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const sampleAihotMD = `# 大模型免费额度与免费 API：Token 羊毛
@@ -144,7 +144,7 @@ func newTestRuntime(t *testing.T, aiProv interface{}) *Runtime {
 	dir := t.TempDir()
 	paths := foundation.AppPaths{
 		DataDir:    dir,
-		DBPath:     filepath.Join(dir, "mote.db"),
+		DBPath:     filepath.Join(dir, "motehalo.db"),
 		TempDir:    filepath.Join(dir, "tmp"),
 		RuntimeDir: filepath.Join(dir, "rt"),
 	}

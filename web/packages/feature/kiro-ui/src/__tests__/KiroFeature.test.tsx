@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext } from "@motehalo/ai-sdk";
 import { kiroAIPlugin, kiroFeatureManifest } from "../index";
 import { KiroAccountCard } from "../KiroAccountCard";
 import { KiroDetailBody } from "../KiroDetailBody";
@@ -8,7 +8,7 @@ import type { KiroPayload, KiroQuota } from "../types";
 
 afterEach(cleanup);
 
-describe("@mote/feature-kiro-ui", () => {
+describe("@motehalo/feature-kiro-ui", () => {
   it("exports autonomous manifest, plugin, and Credits Ledger usage tab", () => {
     expect(kiroFeatureManifest.id).toBe("kiro");
     expect(kiroAIPlugin.id).toBe("kiro");

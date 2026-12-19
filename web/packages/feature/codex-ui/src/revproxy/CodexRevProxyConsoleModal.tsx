@@ -17,8 +17,8 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { useAppEnvironment, useTraceBool, useTraceString } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteDialogFrame, WindowControls, useRetainedPresence } from "@mote/core-design-system";
+import { useAppEnvironment, useTraceBool, useTraceString } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, WindowControls, useRetainedPresence } from "@motehalo/core-design-system";
 import { CODEXTraceKeys as K } from "../generated/traceKeys";
 import { CodexRevProxyAccessTab } from "./tabs/CodexRevProxyAccessTab";
 import { CodexRevProxyAnalysisTab } from "./tabs/CodexRevProxyAnalysisTab";
@@ -61,27 +61,27 @@ const ConsoleHeaderEndpointPill: React.FC<{
 }> = ({ baseUrl, apiKeyMasked, onCopyEndpoint, onCopyApiKey }) => (
   <div
     className="inline-flex max-[1050px]:hidden h-8 shrink-0 items-center overflow-hidden rounded-[9px]"
-    style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+    style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
     <button
       type="button"
       onClick={onCopyEndpoint}
       title={`复制反代端点 ${baseUrl}`}
       aria-label="复制反代端点"
-      className="mote-focus-ring inline-flex h-full cursor-pointer items-center gap-1.5 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--mote-surface)]"
-      style={{ color: "var(--mote-text-primary)" }}
+      className="motehalo-focus-ring inline-flex h-full cursor-pointer items-center gap-1.5 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--motehalo-surface)]"
+      style={{ color: "var(--motehalo-text-primary)" }}
     >
       <span className="max-[849px]:hidden">{baseUrl}</span>
-      <Copy size={11} style={{ color: "var(--mote-text-tertiary)" }} />
+      <Copy size={11} style={{ color: "var(--motehalo-text-tertiary)" }} />
     </button>
-    <span className="h-3.5 w-px shrink-0" style={{ backgroundColor: "var(--mote-border)" }} />
+    <span className="h-3.5 w-px shrink-0" style={{ backgroundColor: "var(--motehalo-border)" }} />
     <button
       type="button"
       onClick={onCopyApiKey}
       title="点击复制本机随机 API Key"
       aria-label="复制本机 API Key"
-      className="mote-focus-ring inline-flex h-full cursor-pointer items-center gap-1 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--mote-surface)]"
-      style={{ color: "var(--mote-text-secondary)" }}
+      className="motehalo-focus-ring inline-flex h-full cursor-pointer items-center gap-1 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--motehalo-surface)]"
+      style={{ color: "var(--motehalo-text-secondary)" }}
     >
       <KeyRound size={11} />
       <span className="max-[959px]:hidden">{apiKeyMasked}</span>
@@ -131,29 +131,29 @@ const ConsoleCustomHeader: React.FC<{
     <div
       className="flex shrink-0 items-center justify-between gap-2 px-4 py-2"
       style={{
-        borderBottom: "1px solid var(--mote-border)",
+        borderBottom: "1px solid var(--motehalo-border)",
         background: running
-          ? "linear-gradient(135deg, color-mix(in srgb, var(--mote-accent) 6%, var(--mote-surface)) 0%, var(--mote-surface) 60%)"
-          : "var(--mote-surface)",
+          ? "linear-gradient(135deg, color-mix(in srgb, var(--motehalo-accent) 6%, var(--motehalo-surface)) 0%, var(--motehalo-surface) 60%)"
+          : "var(--motehalo-surface)",
       }}
     >
       <div
         className="flex min-w-0 flex-1 items-center gap-2"
         style={{ "--app-region": standalone ? "drag" : "no-drag" } as React.CSSProperties}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--mote-accent-soft)] text-accent-ink max-[679px]:hidden">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--motehalo-accent-soft)] text-accent-ink max-[679px]:hidden">
           <Network size={15} />
         </span>
-        <h2 className="truncate text-sm font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
+        <h2 className="truncate text-sm font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
           Codex 反代控制台
         </h2>
-        <MoteBadge tone={running ? "success" : activeMode ? "warning" : "neutral"} dot>
+        <MoteHaloBadge tone={running ? "success" : activeMode ? "warning" : "neutral"} dot>
           {running ? (activeMode ? "已接管" : "运行中") : activeMode ? "待修复" : "待机"}
-        </MoteBadge>
+        </MoteHaloBadge>
         {snapshot && snapshot.active.length > 0 && (
-          <MoteBadge tone="accent" dot>
+          <MoteHaloBadge tone="accent" dot>
             {snapshot.active.length} 活跃
-          </MoteBadge>
+          </MoteHaloBadge>
         )}
       </div>
 
@@ -161,12 +161,12 @@ const ConsoleCustomHeader: React.FC<{
         {snapshot && (
           <>
             {!running && (
-              <MoteButton size="sm" variant="secondary" disabled={Boolean(busyAction)} onClick={onService}>
+              <MoteHaloButton size="sm" variant="secondary" disabled={Boolean(busyAction)} onClick={onService}>
                 {activeMode ? "修复服务" : "仅启动服务"}
-              </MoteButton>
+              </MoteHaloButton>
             )}
             {activeMode ? (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="danger"
                 icon={busyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
@@ -175,9 +175,9 @@ const ConsoleCustomHeader: React.FC<{
                 onClick={onStopProxy}
               >
                 <span className="max-[639px]:sr-only">恢复直连</span>
-              </MoteButton>
+              </MoteHaloButton>
             ) : (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="primary"
                 data-testid="codex-revproxy-console-start"
@@ -187,7 +187,7 @@ const ConsoleCustomHeader: React.FC<{
                 onClick={() => onRequestStart(true)}
               >
                 <span className="max-[639px]:sr-only">接入 Codex</span>
-              </MoteButton>
+              </MoteHaloButton>
             )}
             <ConsoleHeaderEndpointPill
               baseUrl={snapshot.baseUrl}
@@ -204,8 +204,8 @@ const ConsoleCustomHeader: React.FC<{
             type="button"
             aria-label="关闭控制台"
             onClick={onClose}
-            className="mote-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
-            style={{ color: "var(--mote-text-secondary)" }}
+            className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <X size={16} />
           </button>
@@ -258,7 +258,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
   const content = (
     <div className="rp-console flex min-h-0 flex-1 flex-col">
       {!snapshot ? (
-        <div className="flex h-48 items-center justify-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="flex h-48 items-center justify-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
           正在读取反代网关状态...
         </div>
       ) : (
@@ -290,8 +290,8 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
                       <span
                         className="ml-auto rounded-full px-1.5 py-0.5 font-mono text-[10px]"
                         style={{
-                          backgroundColor: active ? "var(--mote-surface)" : "var(--mote-surface-subtle)",
-                          color: active ? "var(--mote-accent)" : "var(--mote-text-tertiary)",
+                          backgroundColor: active ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
+                          color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
                         }}
                       >
                         {badge}
@@ -302,9 +302,9 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
               })}
             </nav>
 
-            <div className="rp-rail-footer flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--mote-border)" }}>
+            <div className="rp-rail-footer flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
               {!collapsed && (
-                <div className="px-2 text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <div className="px-2 text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   <div className="truncate font-mono">{snapshot.engine.version || (snapshot.engine.installed ? "已就绪" : "未安装引擎")}</div>
                   <div className="truncate">
                     {snapshot.config.options.quotaAware ? "配额感知已开" : "静态路由模式"}
@@ -329,9 +329,9 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
               <div
                 className="max-h-20 shrink-0 overflow-y-auto break-words rounded-[10px] px-3 py-2 text-xs"
                 style={{
-                  backgroundColor: "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))",
-                  border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
-                  color: "var(--mote-danger)",
+                  backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
+                  border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
+                  color: "var(--motehalo-danger)",
                 }}
               >
                 {snapshot.lastError || `计量中断 · ${snapshot.meterError}`}
@@ -399,12 +399,12 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
   );
 
   return standalone ? (
-    <main className="rp-console flex h-screen flex-col overflow-hidden bg-[var(--mote-bg)]" data-testid="codex-revproxy-console-window">
+    <main className="rp-console flex h-screen flex-col overflow-hidden bg-[var(--motehalo-bg)]" data-testid="codex-revproxy-console-window">
       {header}
       {content}
     </main>
   ) : (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       size="lg"
@@ -417,6 +417,6 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
       customHeader={header}
     >
       {content}
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

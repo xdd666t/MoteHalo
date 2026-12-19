@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { useAIPlatformPlugin, type UsageCapabilities, type UsageDashboardResult } from "@mote/ai-sdk";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { useAIPlatformPlugin, type UsageCapabilities, type UsageDashboardResult } from "@motehalo/ai-sdk";
 import type { UsageModalTab } from "./openUsageWindow";
 import type { UsageDatePreset } from "./tabs/UsageOverviewTab";
 import { useAccountUsagePrefController } from "./usagePrefs";

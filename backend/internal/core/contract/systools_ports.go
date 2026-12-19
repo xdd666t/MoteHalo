@@ -22,7 +22,7 @@ type TaskbarMonitorConfig struct {
 	Locked           bool     `json:"locked"`                // 锁定位置禁止拖拽
 	ClickThrough     bool     `json:"clickThrough"`          // 鼠标穿透
 	HideOnFullscreen bool     `json:"hideOnFullscreen"`      // 全屏应用/游戏时自动隐藏
-	AutoStart        bool     `json:"autoStart"`             // Mote 启动时自动开启任务栏监控条
+	AutoStart        bool     `json:"autoStart"`             // MoteHalo 启动时自动开启任务栏监控条
 }
 
 // BoolPtr 返回 bool 指针，便于构造可向后兼容序列化的配置项。

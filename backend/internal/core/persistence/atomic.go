@@ -17,7 +17,7 @@ func AtomicWriteFile(targetPath string, data []byte, perm os.FileMode) error {
 		return fmt.Errorf("创建目标目录失败 (%s): %w", dir, err)
 	}
 
-	tmp, err := os.CreateTemp(dir, ".mote-atomic-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".motehalo-atomic-*.tmp")
 	if err != nil {
 		return fmt.Errorf("创建临时文件失败 (%s): %w", dir, err)
 	}

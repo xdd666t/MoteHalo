@@ -1,8 +1,8 @@
 package pkgbuild
 
 import (
-	"mote/backend/internal/cli/cliutil"
-	"mote/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/cli/release/changelog"
 	"archive/zip"
 	"fmt"
 	"io"
@@ -27,45 +27,45 @@ func renderRPMSpec(version, goArch string) string {
 %%define _build_id_links none
 %%define __os_install_post %%{nil}
 # TargetArch: %s (specified via rpmbuild --target %s-linux for cross-arch builds)
-Name:           mote
+Name:           motehalo
 Version:        %s
 Release:        1%%{?dist}
-Summary:        Mote 本地高权限全能硬核工具箱
+Summary:        MoteHalo 本地高权限全能硬核工具箱
 License:        MIT
-URL:            https://github.com/xdd666t/mote
+URL:            https://github.com/xdd666t/MoteHalo
 AutoReqProv:    no
 Requires:       gtk3, libsecret
 
 %%description
-Mote 跨平台 AI 账号额度管理、本地 MCP 自动化与系统工具桌面端。
+MoteHalo 跨平台 AI 账号额度管理、本地 MCP 自动化与系统工具桌面端。
 
 %%install
-mkdir -p %%{buildroot}/opt/mote
+mkdir -p %%{buildroot}/opt/motehalo
 mkdir -p %%{buildroot}/usr/bin
 mkdir -p %%{buildroot}/usr/share/applications
 mkdir -p %%{buildroot}/usr/share/icons/hicolor/256x256/apps
-cp -r %%{_sourcedir}/mote-payload/* %%{buildroot}/opt/mote/
-chmod 0755 %%{buildroot}/opt/mote/mote %%{buildroot}/opt/mote/mote-cli
-cat << 'EOF' > %%{buildroot}/usr/bin/mote
+cp -r %%{_sourcedir}/motehalo-payload/* %%{buildroot}/opt/motehalo/
+chmod 0755 %%{buildroot}/opt/motehalo/motehalo %%{buildroot}/opt/motehalo/motehalo-cli
+cat << 'EOF' > %%{buildroot}/usr/bin/motehalo
 #!/bin/sh
-exec /opt/mote/mote "$@"
+exec /opt/motehalo/motehalo "$@"
 EOF
-cat << 'EOF' > %%{buildroot}/usr/bin/mote-cli
+cat << 'EOF' > %%{buildroot}/usr/bin/motehalo-cli
 #!/bin/sh
-exec /opt/mote/mote-cli "$@"
+exec /opt/motehalo/motehalo-cli "$@"
 EOF
-chmod 0755 %%{buildroot}/usr/bin/mote %%{buildroot}/usr/bin/mote-cli
-cp %%{_sourcedir}/mote.desktop %%{buildroot}/usr/share/applications/mote.desktop
-if [ -f %%{_sourcedir}/mote-payload/mote.png ]; then
-  cp %%{_sourcedir}/mote-payload/mote.png %%{buildroot}/usr/share/icons/hicolor/256x256/apps/mote.png
+chmod 0755 %%{buildroot}/usr/bin/motehalo %%{buildroot}/usr/bin/motehalo-cli
+cp %%{_sourcedir}/motehalo.desktop %%{buildroot}/usr/share/applications/motehalo.desktop
+if [ -f %%{_sourcedir}/motehalo-payload/motehalo.png ]; then
+  cp %%{_sourcedir}/motehalo-payload/motehalo.png %%{buildroot}/usr/share/icons/hicolor/256x256/apps/motehalo.png
 fi
 
 %%files
-/opt/mote
-/usr/bin/mote
-/usr/bin/mote-cli
-/usr/share/applications/mote.desktop
-/usr/share/icons/hicolor/256x256/apps/mote.png
+/opt/motehalo
+/usr/bin/motehalo
+/usr/bin/motehalo-cli
+/usr/share/applications/motehalo.desktop
+/usr/share/icons/hicolor/256x256/apps/motehalo.png
 `, rpmArch, rpmArch, cleanVer)
 }
 
@@ -91,7 +91,7 @@ func BuildLinuxRPM(repoRoot string, opts UnixBuildOptions) int {
 	defer os.RemoveAll(topDir)
 
 	sourcesDir := filepath.Join(topDir, "SOURCES")
-	payloadDir := filepath.Join(sourcesDir, "mote-payload")
+	payloadDir := filepath.Join(sourcesDir, "motehalo-payload")
 	specsDir := filepath.Join(topDir, "SPECS")
 	for _, d := range []string{payloadDir, specsDir, filepath.Join(topDir, "RPMS"), filepath.Join(topDir, "BUILD"), filepath.Join(topDir, "SRPMS")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -103,8 +103,8 @@ func BuildLinuxRPM(repoRoot string, opts UnixBuildOptions) int {
 		fmt.Fprintf(os.Stderr, "[linux build-rpm] 复制产物失败: %v\n", err)
 		return 1
 	}
-	_ = os.WriteFile(filepath.Join(sourcesDir, "mote.desktop"), []byte(renderLinuxDesktopEntry("/usr/bin/mote")), 0o644)
-	specPath := filepath.Join(specsDir, "mote.spec")
+	_ = os.WriteFile(filepath.Join(sourcesDir, "motehalo.desktop"), []byte(renderLinuxDesktopEntry("/usr/bin/motehalo")), 0o644)
+	specPath := filepath.Join(specsDir, "motehalo.spec")
 	if err := os.WriteFile(specPath, []byte(renderRPMSpec(version, arch)), 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "[linux build-rpm] 写入 spec 文件失败: %v\n", err)
 		return 1
@@ -127,7 +127,7 @@ func BuildLinuxRPM(repoRoot string, opts UnixBuildOptions) int {
 		if wErr != nil || d.IsDir() || !strings.HasSuffix(p, ".rpm") {
 			return nil
 		}
-		dst := filepath.Join(outDir, fmt.Sprintf("mote-%s-1.%s.rpm", strings.TrimPrefix(version, "v"), rpmArch))
+		dst := filepath.Join(outDir, fmt.Sprintf("motehalo-%s-1.%s.rpm", strings.TrimPrefix(version, "v"), rpmArch))
 		if cErr := cliutil.CopyFile(p, dst); cErr == nil {
 			fmt.Printf("[linux build-rpm] RPM 打包完成 -> %s\n", dst)
 			copied++
@@ -153,7 +153,7 @@ func createPortableZip(srcDir, version, outZipPath string) error {
 	zw := zip.NewWriter(f)
 	defer zw.Close()
 
-	prefix := fmt.Sprintf("Mote-%s-portable", strings.TrimPrefix(strings.TrimSpace(version), "v"))
+	prefix := fmt.Sprintf("MoteHalo-%s-portable", strings.TrimPrefix(strings.TrimSpace(version), "v"))
 	addFile := func(diskPath, archiveRel string) error {
 		info, err := os.Stat(diskPath)
 		if err != nil {
@@ -178,7 +178,7 @@ func createPortableZip(srcDir, version, outZipPath string) error {
 		return err
 	}
 
-	for _, name := range []string{"Mote.exe", "mote-cli.exe"} {
+	for _, name := range []string{"MoteHalo.exe", "motehalo-cli.exe"} {
 		p := filepath.Join(srcDir, name)
 		if cliutil.FileExists(p) {
 			if err := addFile(p, name); err != nil {
@@ -200,7 +200,7 @@ func createPortableZip(srcDir, version, outZipPath string) error {
 		return err
 	}
 
-	readme := "Mote Windows 便携版使用说明\r\n\r\n1. 解压至任意可写目录后直接双击 Mote.exe 启动（无需管理员权限安装）。\r\n2. 伴生命令行工具 mote-cli.exe 位于同级目录，可加入 PATH 供脚本与 MCP Server 调用。\r\n3. 便携版数据默认存储在 %APPDATA%\\Mote，也可通过 `Mote.exe --data-dir .\\data` 完全便携隔离。\r\n"
+	readme := "MoteHalo Windows 便携版使用说明\r\n\r\n1. 解压至任意可写目录后直接双击 MoteHalo.exe 启动（无需管理员权限安装）。\r\n2. 伴生命令行工具 motehalo-cli.exe 位于同级目录，可加入 PATH 供脚本与 MCP Server 调用。\r\n3. 便携版数据默认存储在 %APPDATA%\\MoteHalo，也可通过 `MoteHalo.exe --data-dir .\\data` 完全便携隔离。\r\n"
 	rw, err := zw.Create(prefix + "/README-便携版.txt")
 	if err != nil {
 		return err
@@ -209,7 +209,7 @@ func createPortableZip(srcDir, version, outZipPath string) error {
 	return err
 }
 
-// BuildWindowsPortable 打包免安装 Windows Portable ZIP（含 Mote.exe、mote-cli.exe 与 web-dist）。
+// BuildWindowsPortable 打包免安装 Windows Portable ZIP（含 MoteHalo.exe、motehalo-cli.exe 与 web-dist）。
 func BuildWindowsPortable(repoRoot string, opts WindowsBuildOptions, skipBuild bool) int {
 	if !skipBuild {
 		if code := BuildWindowsExeWithOptions(repoRoot, opts); code != 0 {
@@ -221,11 +221,11 @@ func BuildWindowsPortable(repoRoot string, opts WindowsBuildOptions, skipBuild b
 		version = "0.1.0"
 	}
 	srcDir := filepath.Join(repoRoot, "dist", "windows")
-	if !cliutil.FileExists(filepath.Join(srcDir, "Mote.exe")) {
-		fmt.Fprintf(os.Stderr, "[windows build-portable] 缺少 %s，请先执行 build-exe\n", filepath.Join(srcDir, "Mote.exe"))
+	if !cliutil.FileExists(filepath.Join(srcDir, "MoteHalo.exe")) {
+		fmt.Fprintf(os.Stderr, "[windows build-portable] 缺少 %s，请先执行 build-exe\n", filepath.Join(srcDir, "MoteHalo.exe"))
 		return 1
 	}
-	outPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("Mote-%s-windows-amd64-portable.zip", strings.TrimPrefix(version, "v")))
+	outPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("MoteHalo-%s-windows-amd64-portable.zip", strings.TrimPrefix(version, "v")))
 	if err := createPortableZip(srcDir, version, outPath); err != nil {
 		fmt.Fprintf(os.Stderr, "[windows build-portable] 打包 ZIP 失败: %v\n", err)
 		return 1

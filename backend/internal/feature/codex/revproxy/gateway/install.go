@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -57,7 +57,7 @@ func Download(client *http.Client, ctx context.Context, url string, maxBytes int
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "mote-codex-revproxy")
+	req.Header.Set("User-Agent", "motehalo-codex-revproxy")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

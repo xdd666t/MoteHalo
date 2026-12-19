@@ -3,7 +3,7 @@ import {
   resolveEffectiveWindow,
   type EffectiveWindowQuota,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type {
   AntigravityPayload,
   AntigravityQuota,

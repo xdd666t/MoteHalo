@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	netutil "mote/backend/internal/core/http"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/spi"
+	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const (
@@ -146,7 +146,7 @@ func (m *Manager) StartCLIInstall() (proto.CodexCLIStatus, error) {
 	}
 	targetPath := m.managedCodexCLIPath()
 	if targetPath == "" {
-		return proto.CodexCLIStatus{}, errors.New("Mote 数据目录不可用，无法确定 Codex CLI 安装路径")
+		return proto.CodexCLIStatus{}, errors.New("MoteHalo 数据目录不可用，无法确定 Codex CLI 安装路径")
 	}
 
 	m.cliInstallMu.Lock()
@@ -241,7 +241,7 @@ func (m *Manager) runCodexCLIInstallJob(ctx context.Context, job *cliInstallJob,
 		m.mu.Unlock()
 		m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
 			s.Available, s.Compatible, s.CompatReason = true, true, ""
-			s.BinaryPath, s.Version, s.LatestVersion, s.UpdateAvailable, s.Source = targetPath, ver, ver, false, "mote_managed"
+			s.BinaryPath, s.Version, s.LatestVersion, s.UpdateAvailable, s.Source = targetPath, ver, ver, false, "motehalo_managed"
 			s.Installing, s.InstallPhase, s.InstallError, s.Message = false, "installed", "", "官方 Codex CLI 已就绪"
 		})
 		if m.deps.Svc.Events != nil {
@@ -273,7 +273,7 @@ func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *cliInstallJob
 		s.Message = fmt.Sprintf("正在从 %s 下载官方 Codex CLI v%s...", asset.SourceName, asset.Version)
 	})
 
-	tmpDir, err := os.MkdirTemp("", "mote-codex-cli-*")
+	tmpDir, err := os.MkdirTemp("", "motehalo-codex-cli-*")
 	if err != nil {
 		return "", "创建临时下载目录失败: " + err.Error(), false
 	}
@@ -304,7 +304,7 @@ func (m *Manager) stageAndPublishCodexBinary(ctx context.Context, archivePath, a
 	if runtime.GOOS == "windows" {
 		stagedExt = ".exe"
 	}
-	stagedPath := filepath.Join(targetDir, ".codex.mote-"+spi.RandomHex(6)+stagedExt)
+	stagedPath := filepath.Join(targetDir, ".codex.motehalo-"+spi.RandomHex(6)+stagedExt)
 	cleanupStaged := true
 	defer func() {
 		if cleanupStaged {
@@ -331,7 +331,7 @@ func (m *Manager) stageAndPublishCodexBinary(ctx context.Context, archivePath, a
 		verifiedVer = match[1]
 	}
 
-	// 优雅排空在途 Mote app-server 子进程，避免 Windows 替换二进制时触发文件占用锁。
+	// 优雅排空在途 MoteHalo app-server 子进程，避免 Windows 替换二进制时触发文件占用锁。
 	m.DrainActiveSessions(4 * time.Second)
 	if err := atomicPublishCodexBinary(stagedPath, targetPath); err != nil {
 		return "", "写入目标目录失败（请确认没有旧版 codex.exe 正在占用）: " + err.Error(), false
@@ -479,7 +479,7 @@ func fetchSmallJSON(ctx context.Context, client *http.Client, rawURL string) ([]
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Mote-Codex-Installer/1.0")
+	req.Header.Set("User-Agent", "MoteHalo-Codex-Installer/1.0")
 	req.Header.Set("Accept", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {

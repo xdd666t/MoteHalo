@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/rollout"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/rollout"
 )
 
 func (e *Engine) BoundInstanceRoots(ctx context.Context) []rollout.BoundRolloutRoot {

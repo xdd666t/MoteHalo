@@ -1,24 +1,24 @@
-import { registerFeatureManifests, type FeatureManifest } from "@mote/core-navigation";
-import { registerAIPlatformPlugins, type AnyAIPlatformClientPlugin } from "@mote/ai-sdk";
-import { aiOverviewFeatureManifest } from "@mote/feature-ai-overview-ui";
-import { antigravityAIPlugin, antigravityFeatureManifest } from "@mote/feature-antigravity-ui";
-import { codebuddyAIPlugin, codebuddyFeatureManifest } from "@mote/feature-codebuddy-ui";
-import { codexAIPlugin, codexFeatureManifest } from "@mote/feature-codex-ui";
-import { copilotAIPlugin, copilotFeatureManifest } from "@mote/feature-copilot-ui";
-import { cursorAIPlugin, cursorFeatureManifest } from "@mote/feature-cursor-ui";
-import { freebiesFeatureManifest } from "@mote/feature-freebies-ui";
-import { grokAIPlugin, grokFeatureManifest } from "@mote/feature-grok-ui";
-import { kiroAIPlugin, kiroFeatureManifest } from "@mote/feature-kiro-ui";
-import { minimaxcodeAIPlugin, minimaxcodeFeatureManifest } from "@mote/feature-minimaxcode-ui";
-import { qoderAIPlugin, qoderFeatureManifest } from "@mote/feature-qoder-ui";
-import { settingsFeatureManifest } from "@mote/feature-settings-ui";
-import { systoolsFeatureManifest } from "@mote/feature-systools-ui";
-import { t3codeAIPlugin, t3codeFeatureManifest } from "@mote/feature-t3code-ui";
-import { traeAIPlugin, traeFeatureManifest } from "@mote/feature-trae-ui";
-import { windsurfAIPlugin, windsurfFeatureManifest } from "@mote/feature-windsurf-ui";
-import { workbuddyAIPlugin, workbuddyFeatureManifest } from "@mote/feature-workbuddy-ui";
-import { zcodeAIPlugin, zcodeFeatureManifest } from "@mote/feature-zcode-ui";
-import { zedAIPlugin, zedFeatureManifest } from "@mote/feature-zed-ui";
+import { registerFeatureManifests, type FeatureManifest } from "@motehalo/core-navigation";
+import { registerAIPlatformPlugins, type AnyAIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { aiOverviewFeatureManifest } from "@motehalo/feature-ai-overview-ui";
+import { antigravityAIPlugin, antigravityFeatureManifest } from "@motehalo/feature-antigravity-ui";
+import { codebuddyAIPlugin, codebuddyFeatureManifest } from "@motehalo/feature-codebuddy-ui";
+import { codexAIPlugin, codexFeatureManifest } from "@motehalo/feature-codex-ui";
+import { copilotAIPlugin, copilotFeatureManifest } from "@motehalo/feature-copilot-ui";
+import { cursorAIPlugin, cursorFeatureManifest } from "@motehalo/feature-cursor-ui";
+import { freebiesFeatureManifest } from "@motehalo/feature-freebies-ui";
+import { grokAIPlugin, grokFeatureManifest } from "@motehalo/feature-grok-ui";
+import { kiroAIPlugin, kiroFeatureManifest } from "@motehalo/feature-kiro-ui";
+import { minimaxcodeAIPlugin, minimaxcodeFeatureManifest } from "@motehalo/feature-minimaxcode-ui";
+import { qoderAIPlugin, qoderFeatureManifest } from "@motehalo/feature-qoder-ui";
+import { settingsFeatureManifest } from "@motehalo/feature-settings-ui";
+import { systoolsFeatureManifest } from "@motehalo/feature-systools-ui";
+import { t3codeAIPlugin, t3codeFeatureManifest } from "@motehalo/feature-t3code-ui";
+import { traeAIPlugin, traeFeatureManifest } from "@motehalo/feature-trae-ui";
+import { windsurfAIPlugin, windsurfFeatureManifest } from "@motehalo/feature-windsurf-ui";
+import { workbuddyAIPlugin, workbuddyFeatureManifest } from "@motehalo/feature-workbuddy-ui";
+import { zcodeAIPlugin, zcodeFeatureManifest } from "@motehalo/feature-zcode-ui";
+import { zedAIPlugin, zedFeatureManifest } from "@motehalo/feature-zed-ui";
 
 /**
  * 桌面应用静态内置侧边栏 Tab 清单装配表：

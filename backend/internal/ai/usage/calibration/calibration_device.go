@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // RecordLocalCycleSummary 记录本机在当前活跃周期的轻量汇总，供 WebDAV/备份跨机无缝拼合（不修改任何校准记忆）。

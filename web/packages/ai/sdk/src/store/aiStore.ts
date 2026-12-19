@@ -1,5 +1,5 @@
-import { createScopedStoreContext, createStore } from "@mote/core-foundation";
-import type { BackendClient } from "@mote/app-desktop-ipc";
+import { createScopedStoreContext, createStore } from "@motehalo/core-foundation";
+import type { BackendClient } from "@motehalo/app-desktop-ipc";
 import type { AIStoreApi, AIStoreState } from "./aiStoreTypes";
 import { createAccountActionsSlice } from "./accountActionsSlice";
 import { createSettingsAndUiSlice } from "./settingsAndUiSlice";

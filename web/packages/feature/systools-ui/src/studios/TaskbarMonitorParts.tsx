@@ -16,13 +16,13 @@ import {
   Wifi,
 } from "lucide-react";
 import {
-  MoteBadge,
-  MoteButton,
-  MoteCard,
-  MoteFilterPills,
-  MoteSelect,
-  MoteSwitch,
-} from "@mote/core-design-system";
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloCard,
+  MoteHaloFilterPills,
+  MoteHaloSelect,
+  MoteHaloSwitch,
+} from "@motehalo/core-design-system";
 import { formatMemGb, formatSpeed } from "../formatters";
 import type {
   NetworkAdapterInfo,
@@ -56,51 +56,51 @@ export const TaskbarMetricsGrid: React.FC<{
   const memPct = Math.round(latest.memPercent || 0);
   return (
     <div className="grid shrink-0 grid-cols-1 gap-3.5 lg:grid-cols-12">
-      <MoteCard className="flex flex-col gap-2.5 p-4 lg:col-span-7">
+      <MoteHaloCard className="flex flex-col gap-2.5 p-4 lg:col-span-7">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-semibold">
-            <Activity size={13} style={{ color: "var(--mote-accent)" }} />
+            <Activity size={13} style={{ color: "var(--motehalo-accent)" }} />
             <span>近 60 秒实时吞吐曲线</span>
           </div>
           <div className="flex items-center gap-3 text-[11px]">
             <span className="inline-flex items-center gap-1" style={{ color: "#10B981" }}><ArrowDown size={11} /> 下载</span>
             <span className="inline-flex items-center gap-1" style={{ color: "#6366F1" }}><ArrowUp size={11} /> 上传</span>
-            <MoteBadge tone="neutral">{latest.adapterName || "自动聚合"}</MoteBadge>
+            <MoteHaloBadge tone="neutral">{latest.adapterName || "自动聚合"}</MoteHaloBadge>
           </div>
         </div>
         <ThroughputSparkline history={[...history]} />
-      </MoteCard>
+      </MoteHaloCard>
 
       <div className="grid grid-cols-2 gap-2.5 lg:col-span-5">
-        <MoteCard className="flex flex-col justify-between p-3.5">
-          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <MoteHaloCard className="flex flex-col justify-between p-3.5">
+          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <span>实时下载</span><ArrowDown size={13} style={{ color: "#10B981" }} />
           </div>
           <span className="font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.downloadBps, unit)}</span>
-        </MoteCard>
-        <MoteCard className="flex flex-col justify-between p-3.5">
-          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        </MoteHaloCard>
+        <MoteHaloCard className="flex flex-col justify-between p-3.5">
+          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <span>实时上传</span><ArrowUp size={13} style={{ color: "#6366F1" }} />
           </div>
           <span className="font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.uploadBps, unit)}</span>
-        </MoteCard>
-        <MoteCard className="flex flex-col justify-between gap-1.5 p-3.5">
-          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            <span>处理器 CPU</span><Cpu size={13} style={{ color: "var(--mote-accent)" }} />
+        </MoteHaloCard>
+        <MoteHaloCard className="flex flex-col justify-between gap-1.5 p-3.5">
+          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            <span>处理器 CPU</span><Cpu size={13} style={{ color: "var(--motehalo-accent)" }} />
           </div>
           <span className="font-mono text-[15px] font-bold tabular-nums">{cpuPct}%</span>
-        </MoteCard>
-        <MoteCard className="flex flex-col justify-between gap-1.5 p-3.5">
-          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
-            <span>物理内存</span><HardDrive size={13} style={{ color: "var(--mote-accent)" }} />
+        </MoteHaloCard>
+        <MoteHaloCard className="flex flex-col justify-between gap-1.5 p-3.5">
+          <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            <span>物理内存</span><HardDrive size={13} style={{ color: "var(--motehalo-accent)" }} />
           </div>
           <div className="flex items-baseline justify-between gap-1">
             <span className="font-mono text-[15px] font-bold tabular-nums">{memPct}%</span>
-            <span className="truncate font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="truncate font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {formatMemGb(latest.memUsedMb)} / {formatMemGb(latest.memTotalMb)}
             </span>
           </div>
-        </MoteCard>
+        </MoteHaloCard>
       </div>
     </div>
   );
@@ -135,10 +135,10 @@ export const TaskbarModulesConfigCard: React.FC<{
   onToggleModule,
   onTogglePinnedPlatform,
 }) => (
-  <MoteCard className="flex flex-col gap-3.5 p-4 lg:col-span-7">
+  <MoteHaloCard className="flex flex-col gap-3.5 p-4 lg:col-span-7">
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2 text-xs font-semibold">
-        <Layers size={13} style={{ color: "var(--mote-accent)" }} />
+        <Layers size={13} style={{ color: "var(--motehalo-accent)" }} />
         <span>自定义显示模块与 AI 额度</span>
       </div>
       <div className="flex items-center gap-1.5">
@@ -148,10 +148,10 @@ export const TaskbarModulesConfigCard: React.FC<{
             type="button"
             data-testid={`taskbar-style-${preset.id}`}
             onClick={() => onApplyPatch(preset.patch)}
-            className="rounded-[6px] px-2 py-0.5 text-[10.5px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-accent-soft)]"
+            className="rounded-[6px] px-2 py-0.5 text-[10.5px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-accent-soft)]"
             style={{
-              backgroundColor: cfg.style === preset.id ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              color: cfg.style === preset.id ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+              backgroundColor: cfg.style === preset.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              color: cfg.style === preset.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
             }}
           >
             {preset.title}
@@ -171,31 +171,31 @@ export const TaskbarModulesConfigCard: React.FC<{
           type="button"
           data-testid={`taskbar-module-${mod.key}`}
           onClick={() => onToggleModule(mod.key)}
-          className="mote-focus-ring flex flex-col items-start gap-1 rounded-[10px] p-3 text-left cursor-pointer transition-all"
+          className="motehalo-focus-ring flex flex-col items-start gap-1 rounded-[10px] p-3 text-left cursor-pointer transition-all"
           style={{
-            backgroundColor: mod.active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-            border: mod.active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+            backgroundColor: mod.active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+            border: mod.active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex w-full items-center justify-between">
-            <span className="text-xs font-semibold" style={{ color: mod.active ? "var(--mote-accent)" : "var(--mote-text-primary)" }}>{mod.title}</span>
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full" style={{ backgroundColor: mod.active ? "var(--mote-accent)" : "transparent", border: mod.active ? "none" : "1px solid var(--mote-border)", color: "var(--mote-on-accent)" }}>
+            <span className="text-xs font-semibold" style={{ color: mod.active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}>{mod.title}</span>
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full" style={{ backgroundColor: mod.active ? "var(--motehalo-accent)" : "transparent", border: mod.active ? "none" : "1px solid var(--motehalo-border)", color: "var(--motehalo-on-accent)" }}>
               {mod.active && <Check size={10} strokeWidth={3} />}
             </span>
           </div>
-          <span className="text-[10.5px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>{mod.desc}</span>
+          <span className="text-[10.5px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>{mod.desc}</span>
         </button>
       ))}
     </div>
 
     {showAiQuota && (
-      <div className="flex flex-col gap-2.5 rounded-[10px] p-3" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
+      <div className="flex flex-col gap-2.5 rounded-[10px] p-3" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
-            <Sparkles size={12} style={{ color: "var(--mote-accent)" }} />
+          <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
+            <Sparkles size={12} style={{ color: "var(--motehalo-accent)" }} />
             展示 AI 平台（最多固定 2 个，留空自动轮换）
           </span>
-          <MoteFilterPills<TaskbarAiQuotaMode>
+          <MoteHaloFilterPills<TaskbarAiQuotaMode>
             value={aiQuotaMode}
             onChange={(mode) => onApplyPatch({ aiQuotaMode: mode })}
             items={[{ id: "compact", label: "超紧凑微点" }, { id: "ring", label: "微圆环仪表" }]}
@@ -208,9 +208,9 @@ export const TaskbarModulesConfigCard: React.FC<{
             onClick={() => onApplyPatch({ aiPlatforms: [] })}
             className="rounded-[7px] px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors"
             style={{
-              backgroundColor: pinnedPlatforms.length === 0 ? "var(--mote-accent)" : "var(--mote-surface)",
-              color: pinnedPlatforms.length === 0 ? "var(--mote-on-accent)" : "var(--mote-text-secondary)",
-              border: "1px solid var(--mote-border)",
+              backgroundColor: pinnedPlatforms.length === 0 ? "var(--motehalo-accent)" : "var(--motehalo-surface)",
+              color: pinnedPlatforms.length === 0 ? "var(--motehalo-on-accent)" : "var(--motehalo-text-secondary)",
+              border: "1px solid var(--motehalo-border)",
             }}
           >
             自动活跃（滚轮切换）
@@ -226,9 +226,9 @@ export const TaskbarModulesConfigCard: React.FC<{
                 onClick={() => onTogglePinnedPlatform(p.id)}
                 className="inline-flex items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-                  color: selected ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                  border: selected ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                  backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+                  color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  border: selected ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   opacity: hasAcc || selected ? 1 : 0.6,
                 }}
               >
@@ -242,13 +242,13 @@ export const TaskbarModulesConfigCard: React.FC<{
     )}
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>外观材质</span>
-      <MoteFilterPills<TaskbarMonitorSurface> value={surface} onChange={(s) => onApplyPatch({ surface: s })} items={[{ id: "seamless", label: "原生无缝融合" }, { id: "glass", label: "通透微玻璃" }]} />
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>外观材质</span>
+      <MoteHaloFilterPills<TaskbarMonitorSurface> value={surface} onChange={(s) => onApplyPatch({ surface: s })} items={[{ id: "seamless", label: "原生无缝融合" }, { id: "glass", label: "通透微玻璃" }]} />
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>停靠位置</span>
-      <MoteFilterPills<TaskbarMonitorDock>
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>停靠位置</span>
+      <MoteHaloFilterPills<TaskbarMonitorDock>
         value={cfg.dock}
         onChange={(dock) => onApplyPatch({ dock })}
         items={[{ id: "left", label: "任务栏左下角" }, { id: "tray-left", label: "托盘区左侧" }, { id: "floating", label: "桌面自由悬浮" }]}
@@ -257,16 +257,16 @@ export const TaskbarModulesConfigCard: React.FC<{
 
     {cfg.dock !== "floating" && (
       <div className="flex items-center gap-3">
-        <span className="w-20 shrink-0 text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>水平偏移</span>
-        <input type="range" min={0} max={480} step={2} value={cfg.offsetX} onChange={(e) => onSchedulePatch({ offsetX: Number(e.target.value) })} className="flex-1 cursor-pointer accent-[var(--mote-accent)]" />
-        <span className="w-12 text-right font-mono text-xs tabular-nums" style={{ color: "var(--mote-text-secondary)" }}>{cfg.offsetX}px</span>
-        <MoteButton size="sm" variant="ghost" icon={<RotateCcw size={11} />} onClick={() => onApplyPatch({ offsetX: 10 })}>重置</MoteButton>
+        <span className="w-20 shrink-0 text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>水平偏移</span>
+        <input type="range" min={0} max={480} step={2} value={cfg.offsetX} onChange={(e) => onSchedulePatch({ offsetX: Number(e.target.value) })} className="flex-1 cursor-pointer accent-[var(--motehalo-accent)]" />
+        <span className="w-12 text-right font-mono text-xs tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>{cfg.offsetX}px</span>
+        <MoteHaloButton size="sm" variant="ghost" icon={<RotateCcw size={11} />} onClick={() => onApplyPatch({ offsetX: 10 })}>重置</MoteHaloButton>
       </div>
     )}
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>浅深主题适配</span>
-      <MoteFilterPills<TaskbarMonitorTheme>
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>浅深主题适配</span>
+      <MoteHaloFilterPills<TaskbarMonitorTheme>
         value={cfg.theme}
         onChange={(theme) => onApplyPatch({ theme })}
         items={[{ id: "auto", label: "跟随系统任务栏" }, { id: "light", label: "浅色墨" }, { id: "dark", label: "深色墨" }]}
@@ -274,10 +274,10 @@ export const TaskbarModulesConfigCard: React.FC<{
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>速率单位</span>
-      <MoteFilterPills<TaskbarSpeedUnit> value={cfg.unit} onChange={(unit) => onApplyPatch({ unit })} items={[{ id: "bytes", label: "KB/s · MB/s" }, { id: "bits", label: "Kbps · Mbps" }]} />
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>速率单位</span>
+      <MoteHaloFilterPills<TaskbarSpeedUnit> value={cfg.unit} onChange={(unit) => onApplyPatch({ unit })} items={[{ id: "bytes", label: "KB/s · MB/s" }, { id: "bits", label: "Kbps · Mbps" }]} />
     </div>
-  </MoteCard>
+  </MoteHaloCard>
 );
 
 export const TaskbarBehaviorCard: React.FC<{
@@ -285,46 +285,46 @@ export const TaskbarBehaviorCard: React.FC<{
   readonly adapters: readonly NetworkAdapterInfo[];
   readonly onApplyPatch: (patch: Partial<TaskbarMonitorConfig>) => void;
 }> = ({ cfg, adapters, onApplyPatch }) => (
-  <MoteCard className="flex flex-col gap-3 p-4 lg:col-span-5">
+  <MoteHaloCard className="flex flex-col gap-3 p-4 lg:col-span-5">
     <div className="flex items-center gap-2 text-xs font-semibold">
-      <Wifi size={13} style={{ color: "var(--mote-accent)" }} />
+      <Wifi size={13} style={{ color: "var(--motehalo-accent)" }} />
       <span>监听网卡与交互策略</span>
     </div>
 
     <div className="flex flex-col gap-1.5">
-      <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>网络接口</span>
-      <MoteSelect value={cfg.adapterName} onChange={(e) => onApplyPatch({ adapterName: e.target.value })}>
+      <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>网络接口</span>
+      <MoteHaloSelect value={cfg.adapterName} onChange={(e) => onApplyPatch({ adapterName: e.target.value })}>
         <option value="">自动聚合活跃物理网卡（推荐）</option>
         {adapters.map((a) => (
           <option key={a.name} value={a.name}>
             {`${a.name}${a.up ? "" : " (未连接)"}${a.speedMbps ? ` · ${a.speedMbps} Mbps` : ""}`}
           </option>
         ))}
-      </MoteSelect>
+      </MoteHaloSelect>
     </div>
 
-    <div className="flex flex-col divide-y" style={{ borderColor: "var(--mote-border)" }}>
+    <div className="flex flex-col divide-y" style={{ borderColor: "var(--motehalo-border)" }}>
       {[
         { icon: <MonitorOff size={13} />, label: "全屏自动隐藏", sub: "玩游戏或全屏播放视频时自动避让", checked: cfg.hideOnFullscreen, onChange: (v: boolean) => onApplyPatch({ hideOnFullscreen: v }) },
         { icon: <Lock size={13} />, label: "锁定位置", sub: "防止鼠标误拖拽改变停靠偏移", checked: cfg.locked, onChange: (v: boolean) => onApplyPatch({ locked: v }) },
         { icon: <MousePointerClick size={13} />, label: "鼠标穿透", sub: "点击直接穿透到底层任务栏", checked: cfg.clickThrough, onChange: (v: boolean) => onApplyPatch({ clickThrough: v }) },
-        { icon: <Gauge size={13} />, label: "随 Mote 启动自动显示", sub: "桌面就绪后自动恢复任务栏监控", checked: cfg.autoStart, onChange: (v: boolean) => onApplyPatch({ autoStart: v }) },
+        { icon: <Gauge size={13} />, label: "随 MoteHalo 启动自动显示", sub: "桌面就绪后自动恢复任务栏监控", checked: cfg.autoStart, onChange: (v: boolean) => onApplyPatch({ autoStart: v }) },
       ].map((row) => (
         <div key={row.label} className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span style={{ color: "var(--mote-text-tertiary)" }}>{row.icon}</span>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>{row.icon}</span>
             <div className="flex min-w-0 flex-col">
               <span className="text-xs font-medium">{row.label}</span>
-              <span className="truncate text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>{row.sub}</span>
+              <span className="truncate text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{row.sub}</span>
             </div>
           </div>
-          <MoteSwitch checked={row.checked} onChange={row.onChange} ariaLabel={row.label} />
+          <MoteHaloSwitch checked={row.checked} onChange={row.onChange} ariaLabel={row.label} />
         </div>
       ))}
     </div>
 
-    <p className="rounded-[9px] px-3 py-2 text-[11px] leading-4" style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-tertiary)" }}>
+    <p className="rounded-[9px] px-3 py-2 text-[11px] leading-4" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}>
       交互提示：单击 AI 额度位弹出快捷切号浮层；滚轮在额度位滚动切平台；右键弹出零延迟原生切号菜单与模块开关；未锁定时可直接拖拽微调位置。
     </p>
-  </MoteCard>
+  </MoteHaloCard>
 );

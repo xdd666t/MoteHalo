@@ -15,8 +15,8 @@ import {
   WebdavProviderPresets,
   type WebdavOperation,
   type WebdavStatusSnapshot,
-} from "@mote/domain";
-import { MoteBadge, MoteButton, MoteInput, MoteSwitch } from "@mote/core-design-system";
+} from "@motehalo/domain";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
 
 export interface WebdavConfigFormProps {
   readonly snapshot: WebdavStatusSnapshot;
@@ -85,28 +85,28 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       <div
         className="flex items-center justify-between gap-2.5 rounded-[11px] px-3 py-2 text-xs"
         style={{
-          backgroundColor: hasSyncKey ? "var(--mote-success-soft)" : "var(--mote-warning-soft)",
-          color: hasSyncKey ? "var(--mote-success)" : "var(--mote-warning)",
-          border: `1px solid color-mix(in srgb, ${hasSyncKey ? "var(--mote-success)" : "var(--mote-warning)"} 28%, transparent)`,
+          backgroundColor: hasSyncKey ? "var(--motehalo-success-soft)" : "var(--motehalo-warning-soft)",
+          color: hasSyncKey ? "var(--motehalo-success)" : "var(--motehalo-warning)",
+          border: `1px solid color-mix(in srgb, ${hasSyncKey ? "var(--motehalo-success)" : "var(--motehalo-warning)"} 28%, transparent)`,
         }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <ShieldCheck size={15} className="shrink-0" />
-          <span className="truncate font-medium" title={hasSyncKey ? "全量端到端加密已就绪：PBKDF2-SHA256 + AES-256-GCM 密文上云，凭据由本机 SecretVault 托管" : "请先设置下方「同步加密主密码」：Mote 严禁明文凭据上云，设置后即可启用手动及 24h 自动加密同步"}>
+          <span className="truncate font-medium" title={hasSyncKey ? "全量端到端加密已就绪：PBKDF2-SHA256 + AES-256-GCM 密文上云，凭据由本机 SecretVault 托管" : "请先设置下方「同步加密主密码」：MoteHalo 严禁明文凭据上云，设置后即可启用手动及 24h 自动加密同步"}>
             {hasSyncKey
               ? "全量端到端加密已就绪：PBKDF2-SHA256 + AES-256-GCM 密文上云，凭据由本机 SecretVault 托管"
-              : "请先设置下方「同步加密主密码」：Mote 严禁明文凭据上云，设置后即可启用手动及 24h 自动加密同步"}
+              : "请先设置下方「同步加密主密码」：MoteHalo 严禁明文凭据上云，设置后即可启用手动及 24h 自动加密同步"}
           </span>
         </div>
-        <MoteBadge tone={hasSyncKey ? "success" : "warning"}>
+        <MoteHaloBadge tone={hasSyncKey ? "success" : "warning"}>
           {hasSyncKey ? "E2EE 已保护" : "待设主密码"}
-        </MoteBadge>
+        </MoteHaloBadge>
       </div>
 
       {/* 快捷服务商预设 */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
             网盘模板：
           </span>
           {WebdavProviderPresets.map((preset) => {
@@ -117,11 +117,11 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
                 type="button"
                 data-testid={`webdav-preset-${preset.id}`}
                 onClick={() => onApplyPreset(preset.url, preset.remoteDir)}
-                className="mote-focus-ring rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-all"
+                className="motehalo-focus-ring rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-all"
                 style={{
-                  backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                  color: selected ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                  border: selected ? "1px solid var(--mote-accent-ring)" : "1px solid transparent",
+                  backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                  color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  border: selected ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                 }}
               >
                 {preset.label}
@@ -130,7 +130,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           })}
         </div>
         {activePreset && (
-          <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {activePreset.hint}
           </span>
         )}
@@ -138,10 +138,10 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
 
       {/* 服务地址 */}
       <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+        <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
           WebDAV 服务地址（支持公网 HTTPS 与局域网 NAS，自动复用系统代理）
         </label>
-        <MoteInput
+        <MoteHaloInput
           type="url"
           data-testid="webdav-url-input"
           value={url}
@@ -151,7 +151,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           className="font-mono text-xs"
         />
         {urlHint && (
-          <span className="text-[11px] font-medium" style={{ color: "var(--mote-danger)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-danger)" }}>
             {urlHint}
           </span>
         )}
@@ -160,10 +160,10 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       {/* 账号 & 应用专用密码 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             账号 / 用户名
           </label>
-          <MoteInput
+          <MoteHaloInput
             type="text"
             data-testid="webdav-username-input"
             value={username}
@@ -175,7 +175,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
 
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               应用专用密码
             </label>
             <span
@@ -183,15 +183,15 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               style={{
                 color:
                   snapshot.config.hasPassword && !passwordDraft
-                    ? "var(--mote-success)"
-                    : "var(--mote-text-tertiary)",
+                    ? "var(--motehalo-success)"
+                    : "var(--motehalo-text-tertiary)",
               }}
             >
               {snapshot.config.hasPassword && !passwordDraft ? "已保存 · SecretVault" : "AES-256-GCM 托管"}
             </span>
           </div>
           <div className="relative">
-            <MoteInput
+            <MoteHaloInput
               type={showPass ? "text" : "password"}
               data-testid="webdav-password-input"
               value={passwordDraft}
@@ -206,7 +206,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               aria-label={showPass ? "隐藏密码" : "显示密码"}
               onClick={() => setShowPass((v) => !v)}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer opacity-60 hover:opacity-100"
-              style={{ color: "var(--mote-text-secondary)" }}
+              style={{ color: "var(--motehalo-text-secondary)" }}
             >
               {showPass ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
@@ -220,7 +220,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           <div className="flex items-center justify-between gap-2">
             <label
               className="inline-flex items-center gap-1 text-xs font-medium"
-              style={{ color: "var(--mote-text-secondary)" }}
+              style={{ color: "var(--motehalo-text-secondary)" }}
             >
               <KeyRound size={12} />
               同步加密主密码
@@ -230,10 +230,10 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               style={{
                 color:
                   snapshot.config.hasSyncPassphrase && !syncPassDraft
-                    ? "var(--mote-success)"
+                    ? "var(--motehalo-success)"
                     : !hasSyncKey
-                      ? "var(--mote-warning)"
-                      : "var(--mote-text-tertiary)",
+                      ? "var(--motehalo-warning)"
+                      : "var(--motehalo-text-tertiary)",
               }}
             >
               {snapshot.config.hasSyncPassphrase && !syncPassDraft
@@ -244,7 +244,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
             </span>
           </div>
           <div className="relative">
-            <MoteInput
+            <MoteHaloInput
               type={showSyncPass ? "text" : "password"}
               data-testid="webdav-sync-pass-input"
               value={syncPassDraft}
@@ -257,7 +257,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               style={
                 !hasSyncKey
                   ? {
-                      border: "1px solid var(--mote-warning)",
+                      border: "1px solid var(--motehalo-warning)",
                     }
                   : undefined
               }
@@ -268,7 +268,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               aria-label={showSyncPass ? "隐藏同步主密码" : "显示同步主密码"}
               onClick={() => setShowSyncPass((v) => !v)}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer opacity-60 hover:opacity-100"
-              style={{ color: "var(--mote-text-secondary)" }}
+              style={{ color: "var(--motehalo-text-secondary)" }}
             >
               {showSyncPass ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
@@ -276,16 +276,16 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             远端目录路径
           </label>
-          <MoteInput
+          <MoteHaloInput
             type="text"
             data-testid="webdav-dir-input"
             value={remoteDir}
             onChange={(e) => onChangeRemoteDir(e.target.value)}
             onBlur={onBlurPersist}
-            placeholder="MoteBackups"
+            placeholder="MoteHaloBackups"
             className="font-mono text-xs"
           />
         </div>
@@ -293,12 +293,12 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
         <div className="flex flex-col gap-1">
           <label
             className="text-xs font-medium"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
             title="超过保留天数的历史云端备份将在新备份上传后自动清理，填 0 表示永久保留"
           >
             保留天数（0 不清理）
           </label>
-          <MoteInput
+          <MoteHaloInput
             type="number"
             min={0}
             max={3650}
@@ -326,18 +326,18 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       {/* 24h 自动备份开关 */}
       <div
         className="flex items-center justify-between gap-4 rounded-[11px] px-3.5 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-            <Lock size={13} style={{ color: "var(--mote-accent)" }} />
+          <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+            <Lock size={13} style={{ color: "var(--motehalo-accent)" }} />
             <span>开启 24 小时后台静默加密同步（SHA-256 指纹去重）</span>
           </div>
-          <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             启动或托盘常驻期间每 24 小时自动检测；若设置、AIHub 账号与 Hosts 均未变更则自动跳过上传。
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={autoSync}
           disabled={!hasSyncKey && !autoSync}
           ariaLabel="开启 24 小时后台静默加密同步"
@@ -350,8 +350,8 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
         <div
           className="flex flex-col gap-1 rounded-[10px] px-3 py-2 text-[11px]"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-secondary)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-secondary)",
           }}
         >
           {snapshot.lastSyncAt && (
@@ -359,7 +359,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               上次同步：{formatWebdavDateTime(snapshot.lastSyncAt)} ·{" "}
               <span
                 style={{
-                  color: snapshot.lastSyncStatus === "error" ? "var(--mote-danger)" : "var(--mote-success)",
+                  color: snapshot.lastSyncStatus === "error" ? "var(--motehalo-danger)" : "var(--motehalo-success)",
                   fontWeight: 600,
                 }}
               >
@@ -384,7 +384,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
 
       {/* 动作按钮组 */}
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        <MoteButton
+        <MoteHaloButton
           size="sm"
           variant="secondary"
           disabled={busy}
@@ -393,8 +393,8 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           onClick={onTest}
         >
           {operation === "testing" ? "校验连接中..." : "保存并测试连接"}
-        </MoteButton>
-        <MoteButton
+        </MoteHaloButton>
+        <MoteHaloButton
           size="sm"
           variant="primary"
           disabled={busy || Boolean(urlHint) || !hasSyncKey}
@@ -404,8 +404,8 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           onClick={onUploadNow}
         >
           {operation === "uploading" ? "加密同步中..." : "立即加密同步"}
-        </MoteButton>
-        <MoteButton
+        </MoteHaloButton>
+        <MoteHaloButton
           size="sm"
           variant="soft"
           disabled={busy}
@@ -414,12 +414,12 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           onClick={onPreviewLatest}
         >
           {operation === "restoring" ? "拉取预览中..." : "从最新快照恢复"}
-        </MoteButton>
+        </MoteHaloButton>
         {!hasSyncKey && (
           <span
             data-testid="webdav-upload-passphrase-hint"
             className="inline-flex items-center gap-1 text-[11px] font-medium"
-            style={{ color: "var(--mote-warning)" }}
+            style={{ color: "var(--motehalo-warning)" }}
           >
             <Lock size={12} />
             上传前必须先设置同步加密主密码

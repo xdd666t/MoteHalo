@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // OverlayRect 表示屏幕像素坐标矩形。

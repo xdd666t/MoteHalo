@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 type aiCheckinIface = contract.AICheckinSummaryProvider
@@ -59,7 +59,7 @@ func TestAICheckinAggregationVaultProxyTrayAndPortableSync(t *testing.T) {
 	rt := newTestRuntime(t, aiMock)
 	ctx := context.Background()
 
-	// 1. 聚合 Mote 内置 AI 平台签到进度并一键补签
+	// 1. 聚合 MoteHalo 内置 AI 平台签到进度并一键补签
 	snap0, err := rt.Snapshot(ctx)
 	if err != nil {
 		t.Fatalf("Snapshot failed: %v", err)

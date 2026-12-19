@@ -12,12 +12,12 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/process"
 )
 
 // TestHelperHoldFileLock 作为子进程由 TestRealFileLockScanGentleUnlockAndPermanentDelete 启动，独占锁定指定文件。
 func TestHelperHoldFileLock(t *testing.T) {
-	target := os.Getenv("MOTE_TEST_HOLD_LOCK_FILE")
+	target := os.Getenv("MOTEHALO_TEST_HOLD_LOCK_FILE")
 	if target == "" {
 		return
 	}
@@ -34,7 +34,7 @@ func TestHelperHoldFileLock(t *testing.T) {
 		t.Fatalf("helper CreateFile failed: %v", err)
 	}
 	defer windows.CloseHandle(h)
-	if flagFile := os.Getenv("MOTE_TEST_HOLD_READY_FILE"); flagFile != "" {
+	if flagFile := os.Getenv("MOTEHALO_TEST_HOLD_READY_FILE"); flagFile != "" {
 		_ = os.WriteFile(flagFile, []byte("ok"), 0o644)
 	}
 	time.Sleep(15 * time.Second)
@@ -43,7 +43,7 @@ func TestHelperHoldFileLock(t *testing.T) {
 func TestRealFileLockScanGentleUnlockAndPermanentDelete(t *testing.T) {
 	dir := t.TempDir()
 	lockedFile := filepath.Join(dir, "locked_sample.txt")
-	if err := os.WriteFile(lockedFile, []byte("mote-lock-test"), 0o644); err != nil {
+	if err := os.WriteFile(lockedFile, []byte("motehalo-lock-test"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,8 +59,8 @@ func TestRealFileLockScanGentleUnlockAndPermanentDelete(t *testing.T) {
 		testBin,
 		[]string{"-test.run=^TestHelperHoldFileLock$"},
 		[]string{
-			"MOTE_TEST_HOLD_LOCK_FILE=" + lockedFile,
-			"MOTE_TEST_HOLD_READY_FILE=" + readyFile,
+			"MOTEHALO_TEST_HOLD_LOCK_FILE=" + lockedFile,
+			"MOTEHALO_TEST_HOLD_READY_FILE=" + readyFile,
 		},
 		dir,
 	)

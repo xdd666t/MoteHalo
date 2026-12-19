@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
 )
 
 type stubDataPort struct {
@@ -125,10 +125,10 @@ func TestValidationAndProxyCompatibility(t *testing.T) {
 			t.Fatalf("expected error for invalid remoteDir %q", d)
 		}
 	}
-	if !IsBackupFileName("mote-backup-2026-12-05_18-30-00.enc.zip") {
+	if !IsBackupFileName("motehalo-backup-2026-12-05_18-30-00.enc.zip") {
 		t.Fatal("expected valid backup file name")
 	}
-	if IsBackupFileName("../evil.zip") || IsBackupFileName("mote-backup-2026-99-05_18-30-00.enc.zip") {
+	if IsBackupFileName("../evil.zip") || IsBackupFileName("motehalo-backup-2026-99-05_18-30-00.enc.zip") {
 		t.Fatal("expected invalid backup file name rejection")
 	}
 }
@@ -208,7 +208,7 @@ func TestNutstoreRootFallbackAndPropfindXML(t *testing.T) {
 			}
 			w.WriteHeader(http.StatusNotFound)
 		case "MKCOL":
-			if p == "/dav/MoteBackups/" {
+			if p == "/dav/MoteHaloBackups/" {
 				w.WriteHeader(http.StatusMethodNotAllowed)
 				return
 			}
@@ -250,7 +250,7 @@ func TestNutstoreRootFallbackAndPropfindXML(t *testing.T) {
 		Username:       "alice@example.com",
 		Password:       "app-secret",
 		SyncPassphrase: "master-sync-password",
-		RemoteDir:      "MoteBackups",
+		RemoteDir:      "MoteHaloBackups",
 		RetentionDays:  30,
 		IntervalHours:  24,
 	})
@@ -262,7 +262,7 @@ func TestNutstoreRootFallbackAndPropfindXML(t *testing.T) {
 	if err != nil {
 		t.Fatalf("test connection: %v", err)
 	}
-	if testRes.RemoteDir != "我的坚果云/MoteBackups" {
+	if testRes.RemoteDir != "我的坚果云/MoteHaloBackups" {
 		t.Fatalf("expected Nutstore fallback remoteDir, got %q", testRes.RemoteDir)
 	}
 
@@ -301,7 +301,7 @@ func TestNutstoreRootFallbackAndPropfindXML(t *testing.T) {
 		t.Fatalf("export offline decryptor: %v", err)
 	}
 	htmlBytes, _ := os.ReadFile(htmlPath)
-	if !strings.Contains(string(htmlBytes), "Mote 离线加密备份解密器") || !strings.Contains(string(htmlBytes), `"compression":"gzip"`) || !strings.Contains(string(htmlBytes), "DecompressionStream") {
+	if !strings.Contains(string(htmlBytes), "MoteHalo 离线加密备份解密器") || !strings.Contains(string(htmlBytes), `"compression":"gzip"`) || !strings.Contains(string(htmlBytes), "DecompressionStream") {
 		t.Fatalf("unexpected decryptor html content")
 	}
 
@@ -321,21 +321,21 @@ func TestNutstoreRootFallbackAndPropfindXML(t *testing.T) {
 
 func TestDetectNewerRemoteBackup(t *testing.T) {
 	items := []RemoteBackupItem{{
-		FileName:  "mote-backup-2026-12-05_19-00-00.enc.zip",
+		FileName:  "motehalo-backup-2026-12-05_19-00-00.enc.zip",
 		CreatedAt: time.Date(2026, 12, 5, 19, 0, 0, 0, time.Local).UnixMilli(),
 		SizeBytes: 2048,
 		Encrypted: true,
 	}}
 	notice := detectNewerRemoteBackup(items, persistedSyncState{
 		LastSyncAt:         time.Date(2026, 12, 5, 18, 0, 0, 0, time.Local).UnixMilli(),
-		LastUploadFileName: "mote-backup-2026-12-05_18-00-00.enc.zip",
-	}, "MoteBackups")
+		LastUploadFileName: "motehalo-backup-2026-12-05_18-00-00.enc.zip",
+	}, "MoteHaloBackups")
 	if notice == nil || notice.FileName != items[0].FileName {
 		t.Fatalf("expected remote notice for newer backup, got %+v", notice)
 	}
 	dismissed := detectNewerRemoteBackup(items, persistedSyncState{
 		DismissedRemoteFileName: items[0].FileName,
-	}, "MoteBackups")
+	}, "MoteHaloBackups")
 	if dismissed != nil {
 		t.Fatalf("expected nil notice when dismissed, got %+v", dismissed)
 	}

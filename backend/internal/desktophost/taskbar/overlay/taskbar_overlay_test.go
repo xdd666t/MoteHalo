@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestComputeTaskbarOverlayRectAndFormat(t *testing.T) {

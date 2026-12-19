@@ -14,10 +14,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/foundation"
 )
 
-// EndpointInfo 描述本机运行中 Mote 后台 IPC 服务的回环连接信息。
+// EndpointInfo 描述本机运行中 MoteHalo 后台 IPC 服务的回环连接信息。
 type EndpointInfo struct {
 	BaseURL      string
 	Token        string
@@ -45,13 +45,13 @@ func isLoopbackBaseURL(raw string) bool {
 	return host == "127.0.0.1" || host == "::1" || host == "localhost"
 }
 
-// DiscoverLocalEndpoint 从数据目录读取 mote-ipc.endpoint.json，并严格校验仅允许回环地址。
+// DiscoverLocalEndpoint 从数据目录读取 motehalo-ipc.endpoint.json，并严格校验仅允许回环地址。
 func DiscoverLocalEndpoint(dataDir string) (EndpointInfo, error) {
 	resolvedDir := strings.TrimSpace(dataDir)
 	if resolvedDir == "" {
 		paths, err := foundation.ResolveAppPaths("")
 		if err != nil {
-			return EndpointInfo{}, fmt.Errorf("解析 Mote 数据目录失败: %w", err)
+			return EndpointInfo{}, fmt.Errorf("解析 MoteHalo 数据目录失败: %w", err)
 		}
 		resolvedDir = paths.DataDir
 	} else {
@@ -67,7 +67,7 @@ func DiscoverLocalEndpoint(dataDir string) (EndpointInfo, error) {
 		return EndpointInfo{
 			DataDir:      resolvedDir,
 			EndpointPath: epPath,
-		}, fmt.Errorf("未检测到运行中的 Mote 后台实例（缺少或无法解析 %s），请先启动 Mote", epPath)
+		}, fmt.Errorf("未检测到运行中的 MoteHalo 后台实例（缺少或无法解析 %s），请先启动 MoteHalo", epPath)
 	}
 	baseURL := strings.TrimRight(strings.TrimSpace(meta.BaseURL), "/")
 	if !isLoopbackBaseURL(baseURL) {
@@ -86,7 +86,7 @@ func DiscoverLocalEndpoint(dataDir string) (EndpointInfo, error) {
 	}, nil
 }
 
-// Client 封装面向本机 Mote 后台的带会话令牌 JSON-RPC HTTP 客户端。
+// Client 封装面向本机 MoteHalo 后台的带会话令牌 JSON-RPC HTTP 客户端。
 type Client struct {
 	endpoint   EndpointInfo
 	httpClient *http.Client
@@ -127,11 +127,11 @@ func (c *Client) Health(ctx context.Context) (HealthStatus, error) {
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return HealthStatus{}, fmt.Errorf("无法连接本机 Mote 后台 (%s): %w", c.endpoint.BaseURL, err)
+		return HealthStatus{}, fmt.Errorf("无法连接本机 MoteHalo 后台 (%s): %w", c.endpoint.BaseURL, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return HealthStatus{}, fmt.Errorf("本机 Mote 后台健康检查返回 HTTP %d", resp.StatusCode)
+		return HealthStatus{}, fmt.Errorf("本机 MoteHalo 后台健康检查返回 HTTP %d", resp.StatusCode)
 	}
 	var status HealthStatus
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&status); err != nil {
@@ -180,11 +180,11 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if c.endpoint.Token != "" {
-		req.Header.Set("X-Mote-Token", c.endpoint.Token)
+		req.Header.Set("X-MoteHalo-Token", c.endpoint.Token)
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("调用 %s 失败（无法连接本机 Mote 后台）: %w", cleanMethod, err)
+		return fmt.Errorf("调用 %s 失败（无法连接本机 MoteHalo 后台）: %w", cleanMethod, err)
 	}
 	defer resp.Body.Close()
 

@@ -2,22 +2,22 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import {
   AppEnvironmentProvider,
   BackendClient,
-  createMoteQueryClient,
+  createMoteHaloQueryClient,
   useAppEnvironment,
-} from "@mote/app-desktop-ipc";
+} from "@motehalo/app-desktop-ipc";
 import {
   installChunkLoadRecovery,
-  MoteErrorBoundary,
-  MoteOverlayProvider,
-  MoteThemeProvider,
-  useMoteTheme,
-} from "@mote/core-design-system";
-import { getRegisteredExtraView, registerFeatureManifests } from "@mote/core-navigation";
-import { OperationTraceKeys, OperationTraceManager } from "@mote/core-persistence";
+  MoteHaloErrorBoundary,
+  MoteHaloOverlayProvider,
+  MoteHaloThemeProvider,
+  useMoteHaloTheme,
+} from "@motehalo/core-design-system";
+import { getRegisteredExtraView, registerFeatureManifests } from "@motehalo/core-navigation";
+import { OperationTraceKeys, OperationTraceManager } from "@motehalo/core-persistence";
 import {
   normalizeSettingsSnapshot,
   registerUpdaterSnoozeStorage,
-} from "@mote/domain";
+} from "@motehalo/domain";
 
 const LazyMainShellRoot = React.lazy(() =>
   import("./MainShellRoot").then((m) => ({ default: m.MainShellRoot })),
@@ -40,7 +40,7 @@ async function ensureExtraViewRegistered(viewKey: string): Promise<void> {
   if (getRegisteredExtraView(viewKey)) return;
   if (SYSTOOLS_EXTRA_VIEWS.has(viewKey)) {
     if (!loadedExtraBuckets.has("systools")) {
-      const mod = await import("@mote/feature-systools-ui");
+      const mod = await import("@motehalo/feature-systools-ui");
       registerFeatureManifests([mod.systoolsFeatureManifest]);
       loadedExtraBuckets.add("systools");
     }
@@ -63,7 +63,7 @@ async function ensureExtraViewRegistered(viewKey: string): Promise<void> {
 
 const ThemeSynchronizer: React.FC<{ readonly children: React.ReactNode }> = ({ children }) => {
   const env = useAppEnvironment();
-  const { applyAppearance } = useMoteTheme();
+  const { applyAppearance } = useMoteHaloTheme();
 
   useEffect(() => {
     let cancelled = false;
@@ -122,7 +122,7 @@ export const App: React.FC = () => {
   const env = useMemo(() => {
     const backend = new BackendClient();
     const traceManager = new OperationTraceManager({ backend });
-    const queryClient = createMoteQueryClient();
+    const queryClient = createMoteHaloQueryClient();
     return { backend, traceManager, queryClient };
   }, []);
 
@@ -201,15 +201,15 @@ export const App: React.FC = () => {
 
   return (
     <AppEnvironmentProvider value={env}>
-      <MoteThemeProvider
+      <MoteHaloThemeProvider
         initialThemeMode={initialAppearance.themeMode}
         initialAccentColor={initialAppearance.accentColor}
         initialFontSize={initialAppearance.fontSize}
         initialUIScale={initialAppearance.uiScale}
       >
         <ThemeSynchronizer>
-          <MoteOverlayProvider>
-            <MoteErrorBoundary
+          <MoteHaloOverlayProvider>
+            <MoteHaloErrorBoundary
               title="应用界面渲染异常"
               description="窗口遇到意外错误，点击下方按钮即可重新加载恢复。"
               fallbackActionLabel="重新加载窗口"
@@ -223,9 +223,9 @@ export const App: React.FC = () => {
                 isTaskbarPopoverHost ? (
                   <div
                     className="h-screen w-screen overflow-hidden"
-                    style={{ backgroundColor: "var(--mote-app-bg)" }}
+                    style={{ backgroundColor: "var(--motehalo-app-bg)" }}
                   >
-                    <div key={extraViewKey} className="mote-popover-stage h-full w-full">
+                    <div key={extraViewKey} className="motehalo-popover-stage h-full w-full">
                       {extraViewRenderer ? extraViewRenderer() : null}
                     </div>
                   </div>
@@ -237,10 +237,10 @@ export const App: React.FC = () => {
                   <LazyMainShellRoot />
                 </Suspense>
               )}
-            </MoteErrorBoundary>
-          </MoteOverlayProvider>
+            </MoteHaloErrorBoundary>
+          </MoteHaloOverlayProvider>
         </ThemeSynchronizer>
-      </MoteThemeProvider>
+      </MoteHaloThemeProvider>
     </AppEnvironmentProvider>
   );
 };

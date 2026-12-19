@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
 // ClientSpendSnapshot 描述单个客户端当前的日/月累计消耗。

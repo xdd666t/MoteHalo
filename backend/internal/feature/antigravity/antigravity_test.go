@@ -18,18 +18,18 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/antigravity/agcli"
-	"mote/backend/internal/feature/antigravity/convdb"
-	"mote/backend/internal/feature/antigravity/proto"
-	"mote/backend/internal/feature/antigravity/telemetry"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/antigravity/agcli"
+	"motehalo/backend/internal/feature/antigravity/convdb"
+	"motehalo/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/feature/antigravity/telemetry"
 )
 
 func newTestAntigravityPlugin(t *testing.T) (*Plugin, *runtime.Runtime, string) {
@@ -1380,7 +1380,7 @@ func TestMatchesDarwinTargetProcHandlesCustomBundleAndExcludesIsolatedInstances(
 	}
 	if matchesDarwinTargetProc(process.ProcessSnapshotEntry{
 		Exe:     "/Applications/Antigravity.app/Contents/MacOS/Electron",
-		Cmdline: "/Applications/Antigravity.app/Contents/MacOS/Electron --user-data-dir=/Users/dev/Library/Application Support/Mote/ai_instances/inst1",
+		Cmdline: "/Applications/Antigravity.app/Contents/MacOS/Electron --user-data-dir=/Users/dev/Library/Application Support/MoteHalo/ai_instances/inst1",
 	}, "desktop", customPrefix) {
 		t.Fatal("expected isolated /ai_instances/ process not to match main desktop target")
 	}

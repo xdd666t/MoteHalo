@@ -15,28 +15,31 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
-	webdavManifestFormat  = "mote-webdav-sync-v1"
-	webdavBundleFormat    = "mote-sync-bundle-v1"
-	webdavEnvelopeFormat  = "mote-encrypted-backup-v1"
-	manifestEntryName     = "manifest.json"
-	encryptedPayloadEntry = "payload.mote.enc"
-	maxArchiveEntries     = 32
-	maxArchiveEntryBytes  = 32 * 1024 * 1024
-	maxArchiveTotalBytes  = 64 * 1024 * 1024
+	webdavManifestFormat        = "motehalo-webdav-sync-v1"
+	legacyWebdavManifestFormat  = "mote-webdav-sync-v1"
+	webdavBundleFormat          = "motehalo-sync-bundle-v1"
+	webdavEnvelopeFormat        = "motehalo-encrypted-backup-v1"
+	manifestEntryName           = "manifest.json"
+	encryptedPayloadEntry       = "payload.motehalo.enc"
+	legacyEncryptedPayloadEntry = "payload.mote.enc"
+	maxArchiveEntries           = 32
+	maxArchiveEntryBytes        = 32 * 1024 * 1024
+	maxArchiveTotalBytes        = 64 * 1024 * 1024
 
 	// 二进制加密信封帧格式（零 Base64 膨胀）：
-	// Magic(8B="MOTEENC1") | Version(1B=1) | Flags(1B: bit0=gzip) | Iterations(4B BE) | Salt(16B) | Nonce(12B) | Ciphertext(...)
-	binaryEnvelopeMagic      = "MOTEENC1"
-	binaryEnvelopeVersion    = byte(1)
-	binaryEnvelopeFlagGzip   = byte(1 << 0)
-	binaryEnvelopeSaltLen    = 16
-	binaryEnvelopeNonceLen   = 12
-	binaryEnvelopeHeaderSize = 8 + 1 + 1 + 4 + binaryEnvelopeSaltLen + binaryEnvelopeNonceLen
+	// Magic(8B="MTHLENC1" | 旧版兼容 "MOTEENC1") | Version(1B=1) | Flags(1B: bit0=gzip) | Iterations(4B BE) | Salt(16B) | Nonce(12B) | Ciphertext(...)
+	binaryEnvelopeMagic       = "MTHLENC1"
+	legacyBinaryEnvelopeMagic = "MOTEENC1"
+	binaryEnvelopeVersion     = byte(1)
+	binaryEnvelopeFlagGzip    = byte(1 << 0)
+	binaryEnvelopeSaltLen     = 16
+	binaryEnvelopeNonceLen    = 12
+	binaryEnvelopeHeaderSize  = 8 + 1 + 1 + 4 + binaryEnvelopeSaltLen + binaryEnvelopeNonceLen
 )
 
 type encryptedEnvelope struct {
@@ -73,7 +76,8 @@ func decodeBinaryEnvelope(raw []byte) (flags byte, iterations int, salt, nonce, 
 	if len(raw) < binaryEnvelopeHeaderSize+16 {
 		return 0, 0, nil, nil, nil, errors.New("加密载荷不完整或已损坏")
 	}
-	if string(raw[0:8]) != binaryEnvelopeMagic {
+	magic := string(raw[0:8])
+	if magic != binaryEnvelopeMagic && magic != legacyBinaryEnvelopeMagic {
 		return 0, 0, nil, nil, nil, errors.New("不支持的加密载荷格式（魔数不匹配）")
 	}
 	if raw[8] != binaryEnvelopeVersion {
@@ -254,7 +258,7 @@ func InspectArchive(zipBytes []byte) (Manifest, []byte, error) {
 		if f.FileInfo().IsDir() {
 			continue
 		}
-		if cleanName != manifestEntryName && cleanName != encryptedPayloadEntry {
+		if cleanName != manifestEntryName && cleanName != encryptedPayloadEntry && cleanName != legacyEncryptedPayloadEntry {
 			continue
 		}
 		rc, openErr := f.Open()
@@ -275,7 +279,7 @@ func InspectArchive(zipBytes []byte) (Manifest, []byte, error) {
 		}
 		if cleanName == manifestEntryName {
 			manifestRaw = data
-		} else if cleanName == encryptedPayloadEntry {
+		} else if cleanName == encryptedPayloadEntry || cleanName == legacyEncryptedPayloadEntry {
 			envRaw = data
 		}
 	}
@@ -287,7 +291,7 @@ func InspectArchive(zipBytes []byte) (Manifest, []byte, error) {
 	if err = json.Unmarshal(manifestRaw, &man); err != nil {
 		return Manifest{}, nil, fmt.Errorf("解析 manifest.json 失败: %w", err)
 	}
-	if man.Format != webdavManifestFormat {
+	if man.Format != webdavManifestFormat && man.Format != legacyWebdavManifestFormat {
 		return Manifest{}, nil, fmt.Errorf("不支持的云端快照格式: %s", man.Format)
 	}
 	return man, envRaw, nil

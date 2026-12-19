@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
-import { MoteButton, MoteDialogFrame, MoteInput } from "@mote/core-design-system";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput } from "@motehalo/core-design-system";
 import type { RevProxyClient, RevProxyClientPatch } from "../types";
 
 export interface ClientPolicyModalProps {
@@ -50,7 +50,7 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={Boolean(client)}
       onClose={onClose}
       size="sm"
@@ -60,22 +60,22 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
       icon={<Shield size={16} className="text-accent-ink" />}
       footer={
         <div className="flex items-center justify-end gap-2">
-          <MoteButton size="sm" variant="secondary" disabled={busy} onClick={onClose}>
+          <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onClose}>
             取消
-          </MoteButton>
-          <MoteButton size="sm" variant="primary" disabled={busy} onClick={() => void handleSubmit()}>
+          </MoteHaloButton>
+          <MoteHaloButton size="sm" variant="primary" disabled={busy} onClick={() => void handleSubmit()}>
             保存策略
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       }
     >
       <div className="flex flex-col gap-3 text-xs">
         <div className="grid grid-cols-3 gap-2.5">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               日费用上限 ($)
             </span>
-            <MoteInput
+            <MoteHaloInput
               type="number"
               min={0}
               step="0.5"
@@ -86,10 +86,10 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               月费用上限 ($)
             </span>
-            <MoteInput
+            <MoteHaloInput
               type="number"
               min={0}
               step="1"
@@ -100,10 +100,10 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               日 Token 上限
             </span>
-            <MoteInput
+            <MoteHaloInput
               type="number"
               min={0}
               step="10000"
@@ -116,10 +116,10 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
         </div>
 
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             允许模型白名单（逗号分隔，支持前缀通配如 gpt-5*，留空不限）
           </span>
-          <MoteInput
+          <MoteHaloInput
             placeholder="例如 gpt-5*, o3-mini"
             value={allowedModels}
             onChange={(e) => setAllowedModels(e.target.value)}
@@ -129,7 +129,7 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
 
         <div className="grid grid-cols-2 gap-2.5">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               专属推理强度覆写
             </span>
             <select className="rp-select w-full" value={reasoning} onChange={(e) => setReasoning(e.target.value)}>
@@ -142,7 +142,7 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               专属服务层级（Fast Mode）
             </span>
             <select className="rp-select w-full" value={tier} onChange={(e) => setTier(e.target.value)}>
@@ -154,6 +154,6 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
           </label>
         </div>
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

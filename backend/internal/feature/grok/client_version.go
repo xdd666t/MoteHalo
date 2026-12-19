@@ -100,7 +100,7 @@ func fetchGrokLatestVersion(ctx context.Context, client *http.Client, endpoint s
 		return "", err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Mote-Grok-VersionCheck")
+	req.Header.Set("User-Agent", "MoteHalo-Grok-VersionCheck")
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err

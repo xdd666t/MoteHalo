@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // Store 封装账号用量偏好、恢复引导状态与手动会话归并的持久化与读缓存。

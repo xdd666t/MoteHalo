@@ -3,10 +3,10 @@ package zed
 import (
 	"encoding/json"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/platformkit"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/platformkit"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 func (p *Plugin) ExportCockpitItem(acc spi.StoredAccount, rawCreds json.RawMessage) (map[string]any, bool) {

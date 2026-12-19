@@ -137,7 +137,7 @@ func MatchPIDsByImageAndCmdline(entries []Entry, want map[string]struct{}, lower
 	return append(roots, children...)
 }
 
-// CollectStopTreeTargets 收集 Unix 待停启主客户端进程树，自动排除 Mote 多开 `/ai_instances/` 隔离进程及其后代。
+// CollectStopTreeTargets 收集 Unix 待停启主客户端进程树，自动排除 MoteHalo 多开 `/ai_instances/` 隔离进程及其后代。
 func CollectStopTreeTargets(entries []Entry, want map[string]struct{}, pathFilters []string) []uint32 {
 	_, all := CollectStopTreeRootsAndAll(entries, want, pathFilters)
 	return all

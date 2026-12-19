@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-export type MoteThemeMode = "system" | "light" | "dark";
+export type MoteHaloThemeMode = "system" | "light" | "dark";
 
 export interface AccentPreset {
   readonly id: string;
@@ -17,14 +17,14 @@ export const AccentPresets: readonly AccentPreset[] = [
   { id: "amber", label: "琥珀暖金", hex: "#D97706" },
 ];
 
-export interface MoteThemeState {
-  readonly themeMode: MoteThemeMode;
+export interface MoteHaloThemeState {
+  readonly themeMode: MoteHaloThemeMode;
   readonly resolvedDark: boolean;
   readonly accentColor: string;
   readonly fontSize: 14 | 16 | 18;
   readonly uiScale: number;
   readonly applyAppearance: (patch: {
-    themeMode?: MoteThemeMode;
+    themeMode?: MoteHaloThemeMode;
     accentColor?: string;
     fontSize?: 14 | 16 | 18;
     uiScale?: number;
@@ -87,10 +87,10 @@ export function hexWithAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-const ThemeContext = createContext<MoteThemeState | null>(null);
+const ThemeContext = createContext<MoteHaloThemeState | null>(null);
 
-export const MoteThemeProvider: React.FC<{
-  readonly initialThemeMode?: MoteThemeMode;
+export const MoteHaloThemeProvider: React.FC<{
+  readonly initialThemeMode?: MoteHaloThemeMode;
   readonly initialAccentColor?: string;
   readonly initialFontSize?: 14 | 16 | 18;
   readonly initialUIScale?: number;
@@ -102,7 +102,7 @@ export const MoteThemeProvider: React.FC<{
   initialUIScale = 100,
   children,
 }) => {
-  const [themeMode, setThemeMode] = useState<MoteThemeMode>(initialThemeMode);
+  const [themeMode, setThemeMode] = useState<MoteHaloThemeMode>(initialThemeMode);
   const [accentColor, setAccentColor] = useState<string>(initialAccentColor);
   const [fontSize, setFontSize] = useState<14 | 16 | 18>(initialFontSize);
   const [uiScale, setUIScale] = useState<number>(initialUIScale);
@@ -128,14 +128,14 @@ export const MoteThemeProvider: React.FC<{
     root.classList.toggle("dark", resolvedDark);
     const hoverHex = adjustHexBrightness(accentColor, resolvedDark ? 1.12 : 0.88);
     const onAccentHex = computeOnAccentColor(accentColor);
-    root.style.setProperty("--mote-accent", accentColor);
-    root.style.setProperty("--mote-accent-hover", hoverHex);
-    root.style.setProperty("--mote-accent-soft", hexWithAlpha(accentColor, resolvedDark ? 0.2 : 0.1));
-    root.style.setProperty("--mote-accent-soft-strong", hexWithAlpha(accentColor, resolvedDark ? 0.3 : 0.16));
-    root.style.setProperty("--mote-accent-ring", hexWithAlpha(accentColor, resolvedDark ? 0.44 : 0.28));
-    root.style.setProperty("--mote-on-accent", onAccentHex);
-    root.style.setProperty("--mote-font-size-base", `${fontSize}px`);
-    // 同步 RGB 通道语义变量，使所有界面元素统一跟随 Mote 单骨架与 360° 色轮
+    root.style.setProperty("--motehalo-accent", accentColor);
+    root.style.setProperty("--motehalo-accent-hover", hoverHex);
+    root.style.setProperty("--motehalo-accent-soft", hexWithAlpha(accentColor, resolvedDark ? 0.2 : 0.1));
+    root.style.setProperty("--motehalo-accent-soft-strong", hexWithAlpha(accentColor, resolvedDark ? 0.3 : 0.16));
+    root.style.setProperty("--motehalo-accent-ring", hexWithAlpha(accentColor, resolvedDark ? 0.44 : 0.28));
+    root.style.setProperty("--motehalo-on-accent", onAccentHex);
+    root.style.setProperty("--motehalo-font-size-base", `${fontSize}px`);
+    // 同步 RGB 通道语义变量，使所有界面元素统一跟随 MoteHalo 单骨架与 360° 色轮
     root.style.setProperty("--color-accent", rgbTriplet(accentColor));
     root.style.setProperty("--color-accent-hover", rgbTriplet(hoverHex));
     root.style.setProperty("--color-accent-contrast", rgbTriplet(onAccentHex));
@@ -154,7 +154,7 @@ export const MoteThemeProvider: React.FC<{
 
   const applyAppearance = React.useCallback(
     (patch: {
-      themeMode?: MoteThemeMode;
+      themeMode?: MoteHaloThemeMode;
       accentColor?: string;
       fontSize?: 14 | 16 | 18;
       uiScale?: number;
@@ -167,7 +167,7 @@ export const MoteThemeProvider: React.FC<{
     [],
   );
 
-  const value = useMemo<MoteThemeState>(
+  const value = useMemo<MoteHaloThemeState>(
     () => ({
       themeMode,
       resolvedDark,
@@ -182,14 +182,14 @@ export const MoteThemeProvider: React.FC<{
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
-export function useOptionalMoteTheme(): MoteThemeState | null {
+export function useOptionalMoteHaloTheme(): MoteHaloThemeState | null {
   return useContext(ThemeContext);
 }
 
-export function useMoteTheme(): MoteThemeState {
+export function useMoteHaloTheme(): MoteHaloThemeState {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
-    throw new Error("useMoteTheme must be used inside MoteThemeProvider");
+    throw new Error("useMoteHaloTheme must be used inside MoteHaloThemeProvider");
   }
   return ctx;
 }

@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
 	stagedUpdateDirName      = "staged-update"
 	stagedApplyPrefix        = "apply-"
 	stagedDownloadPrefix     = "dl-"
-	stagedHelperExeName      = "mote-update-helper.exe"
+	stagedHelperExeName      = "motehalo-update-helper.exe"
 	stagedJobFileName        = "job.json"
 	stagedApplyLogName       = "apply.log"
 	stagedParentWaitTimeout  = 30 * time.Second
@@ -50,15 +50,15 @@ type windowsStagedSession struct {
 	job       StagedUpdateJob
 }
 
-// stagedUpdateRootDir 返回当前用户专属且始终可写的暂存根目录（优先 %LOCALAPPDATA%\Mote\staged-update）。
+// stagedUpdateRootDir 返回当前用户专属且始终可写的暂存根目录（优先 %LOCALAPPDATA%\MoteHalo\staged-update）。
 func stagedUpdateRootDir() (string, error) {
 	if base, err := os.UserCacheDir(); err == nil && strings.TrimSpace(base) != "" {
-		dir := filepath.Join(base, "Mote", stagedUpdateDirName)
+		dir := filepath.Join(base, "MoteHalo", stagedUpdateDirName)
 		if mkErr := os.MkdirAll(dir, 0o755); mkErr == nil {
 			return dir, nil
 		}
 	}
-	dir := filepath.Join(os.TempDir(), "Mote", stagedUpdateDirName)
+	dir := filepath.Join(os.TempDir(), "MoteHalo", stagedUpdateDirName)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
@@ -288,7 +288,7 @@ func moveEntryIntoTarget(src, targetDir, name, suffix string) error {
 	if err := renameWithRetry(src, dst, 6); err == nil {
 		return nil
 	}
-	// 跨盘符（如 C:\Users\... -> D:\APP\Mote）无法直接 os.Rename：
+	// 跨盘符（如 C:\Users\... -> D:\APP\MoteHalo）无法直接 os.Rename：
 	// 先复制到目标同目录隐藏临时节点，关闭全部句柄后再同盘原子重命名。
 	tmpDst := filepath.Join(targetDir, "."+name+".new"+suffix)
 	_ = os.RemoveAll(tmpDst)

@@ -14,7 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/hostenv"
 )
 
 const wbAIMacBundleID = "com.workbuddy.workbuddy-ai"

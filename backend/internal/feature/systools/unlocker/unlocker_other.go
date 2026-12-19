@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/foundation"
 )
 
 func IsCurrentProcessElevated() bool {

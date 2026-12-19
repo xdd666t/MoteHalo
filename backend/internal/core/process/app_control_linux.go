@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/process/unixparse"
+	"motehalo/backend/internal/core/process/unixparse"
 )
 
 func snapshotUnixProcesses() []unixparse.Entry {

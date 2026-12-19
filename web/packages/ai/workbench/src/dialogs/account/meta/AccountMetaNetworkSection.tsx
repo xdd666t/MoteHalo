@@ -9,13 +9,13 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteInput, MoteSwitch } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
 import type {
   DeviceFingerprintProfile,
   ProxyBindingConfig,
   ProxyProbeResult,
   ProxyProfileView,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 type AccountProxyMode = "inherit" | "direct" | "profile" | "custom";
 
@@ -96,9 +96,9 @@ export function validateProxyDraft(draft: AccountProxyDraft): string | null {
 }
 
 const selectStyle: React.CSSProperties = {
-  backgroundColor: "var(--mote-surface)",
-  color: "var(--mote-text-primary)",
-  border: "1px solid var(--mote-border)",
+  backgroundColor: "var(--motehalo-surface)",
+  color: "var(--motehalo-text-primary)",
+  border: "1px solid var(--motehalo-border)",
 };
 
 const fpSourceLabel: Readonly<Record<DeviceFingerprintProfile["source"], string>> = {
@@ -193,13 +193,13 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
         <section
           className="flex flex-col gap-2 rounded-[11px] p-2.5"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              <Globe size={13} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
+            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+              <Globe size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
               <span>同源网络代理</span>
             </div>
             {onOpenProxyPool && (
@@ -208,7 +208,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                 data-testid="meta-open-proxy-pool"
                 onClick={onOpenProxyPool}
                 className="text-[11px] font-medium cursor-pointer hover:underline"
-                style={{ color: "var(--mote-accent)" }}
+                style={{ color: "var(--motehalo-accent)" }}
               >
                 管理代理池
               </button>
@@ -216,7 +216,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
           </div>
 
           <div>
-            <label htmlFor="meta-proxy-mode" className="mb-1 block text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+            <label htmlFor="meta-proxy-mode" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               账号绑定代理
             </label>
             <select
@@ -225,7 +225,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
               disabled={disabled}
               value={proxyDraft.mode}
               onChange={(e) => handleModeChange(e.target.value as AccountProxyMode)}
-              className="mote-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
+              className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
               style={selectStyle}
             >
               <option value="inherit">跟随平台默认 / 系统代理</option>
@@ -237,7 +237,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
 
           {proxyDraft.mode === "profile" && (
             <div>
-              <label htmlFor="meta-proxy-profile" className="mb-1 block text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+              <label htmlFor="meta-proxy-profile" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 选择代理节点
               </label>
               <select
@@ -246,7 +246,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                 disabled={disabled}
                 value={proxyDraft.profileId}
                 onChange={(e) => patchProxy({ profileId: e.target.value })}
-                className="mote-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
+                className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
                 style={selectStyle}
               >
                 <option value="">{proxyProfiles.length === 0 ? "代理池暂无节点（可改用自定义地址）" : "请选择代理池节点"}</option>
@@ -265,10 +265,10 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
 
           {proxyDraft.mode === "custom" && (
             <div>
-              <label htmlFor="meta-proxy-custom-url" className="mb-1 block text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+              <label htmlFor="meta-proxy-custom-url" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 自定义代理 URI（http / https / socks5 / socks5h）
               </label>
-              <MoteInput
+              <MoteHaloInput
                 id="meta-proxy-custom-url"
                 data-testid="meta-proxy-custom-url"
                 disabled={disabled}
@@ -287,10 +287,10 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
             <>
               <div className="grid grid-cols-12 gap-2">
                 <div className="col-span-4">
-                  <label htmlFor="meta-proxy-country" className="mb-1 block text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+                  <label htmlFor="meta-proxy-country" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                     预期国家码
                   </label>
-                  <MoteInput
+                  <MoteHaloInput
                     id="meta-proxy-country"
                     data-testid="meta-proxy-country"
                     disabled={disabled}
@@ -301,10 +301,10 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                   />
                 </div>
                 <div className="col-span-8">
-                  <label htmlFor="meta-proxy-bypass" className="mb-1 block text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+                  <label htmlFor="meta-proxy-bypass" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                     绕过列表 NO_PROXY
                   </label>
-                  <MoteInput
+                  <MoteHaloInput
                     id="meta-proxy-bypass"
                     data-testid="meta-proxy-bypass"
                     disabled={disabled}
@@ -317,35 +317,35 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
 
               <div
                 className="flex flex-col gap-1.5 rounded-[9px] px-2.5 py-1.5"
-                style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+                style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px]" style={{ color: "var(--mote-text-primary)" }}>
+                  <span className="text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
                     Fail-Closed（断网 / 错区拦截）
                   </span>
-                  <MoteSwitch
+                  <MoteHaloSwitch
                     checked={proxyDraft.failClosed}
                     disabled={disabled}
                     onChange={(v) => patchProxy({ failClosed: v })}
                     ariaLabel="Fail-Closed 门禁"
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--mote-border)" }}>
-                  <span className="text-[11px]" style={{ color: "var(--mote-text-primary)" }}>
+                <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
+                  <span className="text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
                     严格远端 DNS 防泄露
                   </span>
-                  <MoteSwitch
+                  <MoteHaloSwitch
                     checked={proxyDraft.strictDnsGuard}
                     disabled={disabled}
                     onChange={(v) => patchProxy({ strictDnsGuard: v })}
                     ariaLabel="严格远端 DNS 防泄露"
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--mote-border)" }}>
-                  <span className="text-[11px]" style={{ color: "var(--mote-text-primary)" }}>
+                <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
+                  <span className="text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
                     WebRTC IP 防泄露
                   </span>
-                  <MoteSwitch
+                  <MoteHaloSwitch
                     checked={proxyDraft.webrtcLeakGuard}
                     disabled={disabled}
                     onChange={(v) => patchProxy({ webrtcLeakGuard: v })}
@@ -357,14 +357,14 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
           )}
 
           {proxyError && (
-            <div className="text-[10.5px]" style={{ color: "var(--mote-danger)" }}>
+            <div className="text-[10.5px]" style={{ color: "var(--motehalo-danger)" }}>
               {proxyError}
             </div>
           )}
 
           {onProbeProxy && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 disabled={disabled || probing || Boolean(proxyError)}
@@ -373,7 +373,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                 onClick={() => void handleProbe()}
               >
                 测试出口 IP
-              </MoteButton>
+              </MoteHaloButton>
               {probeResult && <ProbeResultBadge result={probeResult} />}
             </div>
           )}
@@ -384,13 +384,13 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
         <section
           className="flex flex-col gap-2 rounded-[11px] p-2.5"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              <Fingerprint size={13} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
+            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+              <Fingerprint size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
               <span>粘性设备指纹</span>
             </div>
             <div className="flex items-center gap-2">
@@ -401,7 +401,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                   disabled={disabled || generatingFp}
                   onClick={() => void handleGenerateFp()}
                   className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline disabled:opacity-50"
-                  style={{ color: "var(--mote-accent)" }}
+                  style={{ color: "var(--motehalo-accent)" }}
                 >
                   {generatingFp ? <Loader2 size={11} className="animate-spin" /> : <Plus size={11} />}
                   <span>生成新指纹</span>
@@ -413,7 +413,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                   data-testid="meta-open-fp-vault"
                   onClick={onOpenFingerprintVault}
                   className="text-[11px] font-medium cursor-pointer hover:underline"
-                  style={{ color: "var(--mote-text-secondary)" }}
+                  style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   指纹库
                 </button>
@@ -422,7 +422,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
           </div>
 
           <div>
-            <label htmlFor="meta-fingerprint-select" className="mb-1 block text-[10.5px]" style={{ color: "var(--mote-text-secondary)" }}>
+            <label htmlFor="meta-fingerprint-select" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               账号绑定设备指纹
             </label>
             <select
@@ -431,7 +431,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
               disabled={disabled}
               value={fingerprintSelect}
               onChange={(e) => onChangeFingerprintSelect(e.target.value)}
-              className="mote-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
+              className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
               style={selectStyle}
             >
               <option value="">默认（按多开实例各自自动隔离）</option>
@@ -448,24 +448,24 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
               data-testid="meta-fp-preview"
               className="flex flex-col gap-0.5 rounded-[9px] px-2.5 py-1.5 font-mono text-[10px] leading-4"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                border: "1px solid var(--mote-border)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface)",
+                border: "1px solid var(--motehalo-border)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               <div className="flex items-center justify-between gap-2 font-sans">
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-                  <Sparkles size={10} style={{ color: "var(--mote-accent)" }} />
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+                  <Sparkles size={10} style={{ color: "var(--motehalo-accent)" }} />
                   {selectedFp.name}
                 </span>
-                <MoteBadge tone="neutral">{fpSourceLabel[selectedFp.source] ?? selectedFp.source}</MoteBadge>
+                <MoteHaloBadge tone="neutral">{fpSourceLabel[selectedFp.source] ?? selectedFp.source}</MoteHaloBadge>
               </div>
               <div className="truncate">machineId: {selectedFp.machineId}</div>
               <div className="truncate">devDeviceId: {selectedFp.devDeviceId}</div>
               <div className="truncate">sqmId: {selectedFp.sqmId}</div>
             </div>
           ) : (
-            <div className="text-[10.5px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[10.5px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
               未绑定时由各多开实例自动生成独立隔离指纹；绑定后将在后台查额与多开时保持一致。
             </div>
           )}
@@ -479,22 +479,22 @@ const ProbeResultBadge: React.FC<{ readonly result: ProxyProbeResult }> = ({ res
   if (!result.reachable) {
     return (
       <span data-testid="meta-proxy-probe-result">
-        <MoteBadge tone="danger">
+        <MoteHaloBadge tone="danger">
           <XCircle size={11} className="mr-1 inline" />
           {result.error || "探测失败"}
-        </MoteBadge>
+        </MoteHaloBadge>
       </span>
     );
   }
   return (
     <span data-testid="meta-proxy-probe-result">
-      <MoteBadge tone={result.countryMatched ? "success" : "warning"}>
+      <MoteHaloBadge tone={result.countryMatched ? "success" : "warning"}>
         <CheckCircle2 size={11} className="mr-1 inline" />
         {result.exitIp}
         {result.countryCode ? ` · ${result.countryCode}` : ""}
         {` · ${result.latencyMs}ms`}
         {!result.countryMatched ? "（国家不符）" : ""}
-      </MoteBadge>
+      </MoteHaloBadge>
     </span>
   );
 };

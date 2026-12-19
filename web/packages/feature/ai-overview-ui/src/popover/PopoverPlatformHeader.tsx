@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, RefreshCw, X } from "lucide-react";
-import { PlatformBrandIcon, getAIPlatformPlugin, type PlatformDescriptor } from "@mote/ai-sdk";
-import { useRetainedPresence } from "@mote/core-design-system";
+import { PlatformBrandIcon, getAIPlatformPlugin, type PlatformDescriptor } from "@motehalo/ai-sdk";
+import { useRetainedPresence } from "@motehalo/core-design-system";
 import { PopoverPlatformOverflowPanel } from "./PopoverPlatformOverflowPanel";
 
 export interface PopoverPlatformHeaderProps {
@@ -158,9 +158,9 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
   const resolveLabel = (pid: string) => getAIPlatformPlugin(pid)?.displayName ?? descById.get(pid)?.displayName ?? pid;
   const resolveShort = (pid: string) => getAIPlatformPlugin(pid)?.shortName ?? descById.get(pid)?.shortName ?? pid;
   const resolveSoftBg = (pid: string) =>
-    getAIPlatformPlugin(pid)?.brandSoftBg ?? descById.get(pid)?.brandSoftBg ?? "var(--mote-accent-soft)";
+    getAIPlatformPlugin(pid)?.brandSoftBg ?? descById.get(pid)?.brandSoftBg ?? "var(--motehalo-accent-soft)";
   const resolveAccent = (pid: string) =>
-    getAIPlatformPlugin(pid)?.brandColorLight ?? descById.get(pid)?.brandColorLight ?? "var(--mote-accent)";
+    getAIPlatformPlugin(pid)?.brandColorLight ?? descById.get(pid)?.brandColorLight ?? "var(--motehalo-accent)";
   const activeLabel = resolveLabel(activePlatform);
   const menuPresence = useRetainedPresence(menuOpen ? true : null, "popover");
 
@@ -168,23 +168,23 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
     <div
       data-testid="popover-header"
       className="relative flex h-[44px] shrink-0 items-center justify-between gap-1.5 px-2.5"
-      style={{ backgroundColor: "var(--mote-surface)", borderBottom: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-surface)", borderBottom: "1px solid var(--motehalo-border)" }}
     >
       {initialLoading ? (
         <div
           data-testid="popover-header-skeleton-tabs"
           className="inline-flex h-[30px] items-center gap-1 rounded-full p-[3px]"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
-          <span className="mote-shimmer h-[22px] w-[52px] rounded-full" />
-          <span className="mote-shimmer-accent h-[22px] w-[42px] rounded-full" />
-          <span className="mote-shimmer h-[22px] w-[42px] rounded-full" />
-          <span className="mote-shimmer h-[22px] w-[22px] rounded-full" />
+          <span className="motehalo-shimmer h-[22px] w-[52px] rounded-full" />
+          <span className="motehalo-shimmer-accent h-[22px] w-[42px] rounded-full" />
+          <span className="motehalo-shimmer h-[22px] w-[42px] rounded-full" />
+          <span className="motehalo-shimmer h-[22px] w-[22px] rounded-full" />
         </div>
       ) : (
         <div
           className="inline-flex h-[30px] min-w-0 max-w-full items-center gap-0.5 rounded-full p-[3px]"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="relative flex min-w-0 flex-1 items-center overflow-hidden rounded-full">
             {scrollOverflow.left && (
@@ -194,8 +194,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
                 aria-label="向左滚动平台标签"
                 title="向左查看更多平台"
                 onClick={() => scrollTabsBy(-1)}
-                className="mote-focus-ring absolute left-0 top-0 bottom-0 z-10 inline-flex w-[22px] items-center justify-start rounded-l-full pl-0.5 cursor-pointer transition-opacity"
-                style={{ background: "linear-gradient(90deg, var(--mote-surface-subtle) 62%, transparent 100%)", color: "var(--mote-text-secondary)" }}
+                className="motehalo-focus-ring absolute left-0 top-0 bottom-0 z-10 inline-flex w-[22px] items-center justify-start rounded-l-full pl-0.5 cursor-pointer transition-opacity"
+                style={{ background: "linear-gradient(90deg, var(--motehalo-surface-subtle) 62%, transparent 100%)", color: "var(--motehalo-text-secondary)" }}
               >
                 <ChevronLeft size={12} className="shrink-0" />
               </button>
@@ -224,12 +224,12 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
                     data-testid={`popover-tab-${pid}`}
                     title={`${resolveLabel(pid)} · ${count} 账号`}
                     onClick={() => onSelectPlatform(pid)}
-                    className="mote-focus-ring inline-flex h-[24px] shrink-0 items-center gap-1 rounded-full px-2 text-[11px] whitespace-nowrap cursor-pointer transition-all"
+                    className="motehalo-focus-ring inline-flex h-[24px] shrink-0 items-center gap-1 rounded-full px-2 text-[11px] whitespace-nowrap cursor-pointer transition-all"
                     style={{
-                      backgroundColor: active ? "var(--mote-surface)" : "transparent",
-                      color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
+                      backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
+                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                       fontWeight: active ? 600 : 500,
-                      boxShadow: active ? "var(--mote-shadow-pill)" : "none",
+                      boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
                     }}
                   >
                     <PlatformBrandIcon platformId={pid} descriptor={desc} size={11.5} />
@@ -245,8 +245,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
                 aria-label="向右滚动平台标签"
                 title="向右查看更多平台"
                 onClick={() => scrollTabsBy(1)}
-                className="mote-focus-ring absolute right-0 top-0 bottom-0 z-10 inline-flex w-[22px] items-center justify-end rounded-r-full pr-0.5 cursor-pointer transition-opacity"
-                style={{ background: "linear-gradient(270deg, var(--mote-surface-subtle) 62%, transparent 100%)", color: "var(--mote-text-secondary)" }}
+                className="motehalo-focus-ring absolute right-0 top-0 bottom-0 z-10 inline-flex w-[22px] items-center justify-end rounded-r-full pr-0.5 cursor-pointer transition-opacity"
+                style={{ background: "linear-gradient(270deg, var(--motehalo-surface-subtle) 62%, transparent 100%)", color: "var(--motehalo-text-secondary)" }}
               >
                 <ChevronRight size={12} className="shrink-0" />
               </button>
@@ -262,11 +262,11 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
             aria-label="切换全部平台与管理侧边栏固定"
             title={unpinnedCount > 0 ? `切换其他平台或固定到侧边栏（${unpinnedCount} 个未固定）` : "切换平台或管理侧边栏固定"}
             onClick={() => setMenuOpen((v) => !v)}
-            className={`mote-focus-ring inline-flex h-[24px] shrink-0 items-center justify-center gap-1 rounded-full text-[11px] whitespace-nowrap cursor-pointer transition-all ${activeInOverflow ? "px-2 font-semibold" : "w-[24px]"}`}
+            className={`motehalo-focus-ring inline-flex h-[24px] shrink-0 items-center justify-center gap-1 rounded-full text-[11px] whitespace-nowrap cursor-pointer transition-all ${activeInOverflow ? "px-2 font-semibold" : "w-[24px]"}`}
             style={{
-              backgroundColor: activeInOverflow || menuOpen ? "var(--mote-surface)" : "transparent",
-              color: activeInOverflow || menuOpen ? "var(--mote-accent)" : "var(--mote-text-tertiary)",
-              boxShadow: activeInOverflow || menuOpen ? "var(--mote-shadow-pill)" : "none",
+              backgroundColor: activeInOverflow || menuOpen ? "var(--motehalo-surface)" : "transparent",
+              color: activeInOverflow || menuOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+              boxShadow: activeInOverflow || menuOpen ? "var(--motehalo-shadow-pill)" : "none",
             }}
           >
             <LayoutGrid size={11.5} className="shrink-0" />
@@ -283,8 +283,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
           aria-label="刷新当前平台配额"
           disabled={refreshing || initialLoading}
           onClick={onRefresh}
-          className="mote-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)] disabled:opacity-45"
-          style={{ color: "var(--mote-text-secondary)" }}
+          className="motehalo-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-45"
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <RefreshCw size={12.5} className={refreshing || initialLoading ? "animate-spin" : ""} />
         </button>
@@ -294,8 +294,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
           title={`在主窗打开 ${activeLabel}`}
           aria-label="打开主界面"
           onClick={onOpenMainWindow}
-          className="mote-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-          style={{ color: "var(--mote-text-secondary)" }}
+          className="motehalo-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <ExternalLink size={12.5} />
         </button>
@@ -304,8 +304,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
           title="收起 (Esc)"
           aria-label="收起快捷切号浮层"
           onClick={onClose}
-          className="mote-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--mote-danger-soft)] hover:text-[var(--mote-danger)]"
-          style={{ color: "var(--mote-text-secondary)" }}
+          className="motehalo-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <X size={13} />
         </button>

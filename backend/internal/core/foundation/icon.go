@@ -16,7 +16,7 @@ var (
 	iconPNG256Data []byte
 )
 
-// RenderAppIconImage 生成抗锯齿高清 Mote 品牌圆角图标 NRGBA 位图（四角透明无白底）。
+// RenderAppIconImage 生成抗锯齿高清 MoteHalo 品牌圆角图标 NRGBA 位图（四角透明无白底）。
 func RenderAppIconImage(size int) *image.NRGBA {
 	if size < 16 {
 		size = 64
@@ -72,7 +72,7 @@ func RenderAppIconImage(size int) *image.NRGBA {
 					minDist = d
 				}
 			}
-			// 顶部悬浮微尘光点（Mote 意象）
+			// 顶部悬浮微尘光点（MoteHalo 意象）
 			dotDist := math.Hypot(nx-0.0, ny-(-0.46)) - 0.095
 			glyphDistPx := (minDist - strokeHalf) * boxHalf
 			dotDistPx := dotDist * boxHalf
@@ -101,7 +101,7 @@ func RenderAppIconImage(size int) *image.NRGBA {
 	return img
 }
 
-// BuildAppIconPNG 动态生成抗锯齿高清 Mote 品牌圆角图标 PNG（64/256 常用尺寸自动缓存）。
+// BuildAppIconPNG 动态生成抗锯齿高清 MoteHalo 品牌圆角图标 PNG（64/256 常用尺寸自动缓存）。
 func BuildAppIconPNG(size int) []byte {
 	switch size {
 	case 64:

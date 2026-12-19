@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/systools/metrics"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/systools/metrics"
 )
 
 // ActiveAdapterDetail 描述当前主活跃网卡的身份与链路信息。

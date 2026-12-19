@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
   filterAccountProjections,
   hasActiveAccountFilter,

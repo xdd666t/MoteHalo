@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, KeyRound, ShieldCheck } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -8,8 +8,8 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import { formatZCodeProviderLabel, type ZCodePayload, type ZCodeQuota } from "./types";
 
 export const ZCodeAccountCard: React.FC<{
@@ -76,13 +76,13 @@ export const ZCodeAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(p.email || rawIdentity)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone="neutral">{provLabel}</MoteBadge>
-            <MoteBadge tone={isApiKey ? "neutral" : planBadgeTone(planBadge)}>{planBadge}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone="neutral">{provLabel}</MoteHaloBadge>
+            <MoteHaloBadge tone={isApiKey ? "neutral" : planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -90,32 +90,32 @@ export const ZCodeAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         {isApiKey ? (
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="flex items-center gap-1" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="flex items-center gap-1" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <KeyRound size={11} />
               config.json API Key 模式
             </span>
-            <span className="font-mono font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="font-mono font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {p.apiKeyHint || "已托管"}
             </span>
           </div>
         ) : (
           <>
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span style={{ color: "var(--mote-text-tertiary)" }}>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {q?.isTeam ? "团队周期额度" : "账单余额配额"}
               </span>
-              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {q?.hasUsage ? `${Math.round(q.remaining)} / ${Math.round(q.total)} (${pct}%)` : "待刷新"}
               </span>
             </div>
-            {q?.hasUsage ? <MoteProgressBar percent={pct} tone={tone} height={5} /> : null}
+            {q?.hasUsage ? <MoteHaloProgressBar percent={pct} tone={tone} height={5} /> : null}
             <div
               className="flex items-center justify-between gap-2 text-[10px]"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <span className="flex items-center gap-1">
                 <ShieldCheck size={10} />

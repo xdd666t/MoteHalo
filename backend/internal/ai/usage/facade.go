@@ -1,11 +1,11 @@
 package usage
 
 import (
-	"mote/backend/internal/ai/usage/analytics"
-	"mote/backend/internal/ai/usage/calibration"
+	"motehalo/backend/internal/ai/usage/analytics"
+	"motehalo/backend/internal/ai/usage/calibration"
 )
 
-// Public Facade 类型别名：保持 @mote ai/usage 稳定对外边界，零运行时转发开销。
+// Public Facade 类型别名：保持 @motehalo ai/usage 稳定对外边界，零运行时转发开销。
 type (
 	DateWindow            = analytics.DateWindow
 	DashboardMetrics      = analytics.DashboardMetrics

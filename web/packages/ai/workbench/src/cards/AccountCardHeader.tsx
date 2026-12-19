@@ -1,7 +1,7 @@
 import React from "react";
 import { Copy } from "lucide-react";
-import { MoteTooltip } from "@mote/core-design-system";
-import { PlatformBrandIcon, getAIPlatformPlugin } from "@mote/ai-sdk";
+import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { PlatformBrandIcon, getAIPlatformPlugin } from "@motehalo/ai-sdk";
 import { CardSelectionContext } from "./CardSelectionSupport";
 
 export interface AccountCardErrorIconProps {
@@ -20,22 +20,22 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
     <div className="flex max-w-[300px] flex-col gap-1">
       <div
         className="flex items-center gap-1.5 text-[11px] font-semibold leading-4"
-        style={{ color: "var(--mote-danger)" }}
+        style={{ color: "var(--motehalo-danger)" }}
       >
         <span
           className="h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: "var(--mote-danger)" }}
+          style={{ backgroundColor: "var(--motehalo-danger)" }}
         />
         <span>异常 / 风控原因</span>
       </div>
       <div
         className="text-[11.5px] leading-[1.45] break-words whitespace-pre-wrap"
-        style={{ color: "var(--mote-text-primary)" }}
+        style={{ color: "var(--motehalo-text-primary)" }}
       >
         {reason}
       </div>
       {handleClick && (
-        <div className="pt-0.5 text-[10.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="pt-0.5 text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           点击查看完整风控时间线
         </div>
       )}
@@ -43,7 +43,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
   );
 
   return (
-    <MoteTooltip
+    <MoteHaloTooltip
       variant="card"
       side="top"
       delayMs={120}
@@ -64,14 +64,14 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
               }
             : undefined
         }
-        className={`mote-focus-ring inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 ${
+        className={`motehalo-focus-ring inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 ${
           handleClick ? "cursor-pointer" : "cursor-help"
         }`}
         style={{
-          backgroundColor: "var(--mote-danger-soft)",
-          border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, transparent)",
-          color: "var(--mote-danger)",
-          boxShadow: "0 1px 2px color-mix(in srgb, var(--mote-danger) 10%, transparent)",
+          backgroundColor: "var(--motehalo-danger-soft)",
+          border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
+          color: "var(--motehalo-danger)",
+          boxShadow: "0 1px 2px color-mix(in srgb, var(--motehalo-danger) 10%, transparent)",
         }}
       >
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -79,7 +79,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
           <circle cx="8" cy="11.9" r="1.2" fill="currentColor" />
         </svg>
       </button>
-    </MoteTooltip>
+    </MoteHaloTooltip>
   );
 };
 
@@ -113,8 +113,8 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
   onCopyIdentity,
 }) => {
   const plugin = getAIPlatformPlugin(platform);
-  const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
-  const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+  const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
+  const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
   const hasTags = Boolean(subtitleRight || groupName || (tags && tags.length > 0));
 
   return (
@@ -131,7 +131,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {title}
             </span>
             <button
@@ -141,7 +141,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={onCopyIdentity}
               className="shrink-0 rounded p-0.5 opacity-60 cursor-pointer hover:opacity-100"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <Copy size={11} />
             </button>
@@ -155,7 +155,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
         </div>
 
         <div className="mt-1 flex items-start justify-between gap-2">
-          <div className="min-w-[64px] flex-1 truncate text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="min-w-[64px] flex-1 truncate text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {subtitle}
           </div>
           {hasTags && (
@@ -164,7 +164,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
               {groupName && (
                 <span
                   className="rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-semibold"
-                  style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
+                  style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
                 >
                   {groupName}
                 </span>
@@ -173,7 +173,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
                 <span
                   key={t}
                   className="rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-medium"
-                  style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)" }}
+                  style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
                 >
                   #{t}
                 </span>

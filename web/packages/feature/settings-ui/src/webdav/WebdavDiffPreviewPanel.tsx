@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { WebdavModuleDiff, WebdavSyncDiffPreview } from "@mote/domain";
+import type { WebdavModuleDiff, WebdavSyncDiffPreview } from "@motehalo/domain";
 
 export interface WebdavDiffPreviewPanelProps {
   readonly diff: WebdavSyncDiffPreview | null | undefined;
@@ -31,40 +31,40 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
     <div
       className="flex flex-col gap-2 rounded-[11px] p-3 text-xs"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             差异预览：
           </span>
           {isMerge ? (
             <>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                style={{ backgroundColor: "var(--mote-success-soft)", color: "var(--mote-success)" }}
+                style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success)" }}
               >
                 预计新增 +{diff.totalAdded}
               </span>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
               >
                 更新 {diff.totalUpdated}
               </span>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px]"
                 style={{
-                  backgroundColor: "var(--mote-surface-subtle)",
-                  color: "var(--mote-text-secondary)",
+                  backgroundColor: "var(--motehalo-surface-subtle)",
+                  color: "var(--motehalo-text-secondary)",
                 }}
               >
                 保留本地 {diff.totalKept}
               </span>
               {noEffectiveChanges && (
-                <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   （本地已包含全部最新配置）
                 </span>
               )}
@@ -73,14 +73,14 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
             <>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
               >
                 预计写入 {diff.totalAdded + diff.totalUpdated} 项
               </span>
               {diff.totalRemoved > 0 && (
                 <span
                   className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                  style={{ backgroundColor: "var(--mote-danger-soft)", color: "var(--mote-danger)" }}
+                  style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
                 >
                   移除本地独有 {diff.totalRemoved} 项
                 </span>
@@ -94,7 +94,7 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
             type="button"
             onClick={() => setExpanded((v) => !v)}
             className="inline-flex items-center gap-0.5 text-[11px] font-medium cursor-pointer hover:underline"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             {expanded ? "收起明细" : `模块明细 (${diff.modules.length})`}
@@ -105,14 +105,14 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
       {expanded && diff.modules.length > 0 && (
         <div
           className="flex flex-col gap-1.5 pt-2 text-[11px]"
-          style={{ borderTop: "1px solid var(--mote-border)" }}
+          style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           {diff.modules.map((m) => (
             <div key={m.label} className="flex items-center justify-between gap-2">
-              <span className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                 {m.label}
               </span>
-              <span style={{ color: "var(--mote-text-secondary)" }}>
+              <span style={{ color: "var(--motehalo-text-secondary)" }}>
                 {formatModuleSummary(m, diff.mode)}
               </span>
             </div>

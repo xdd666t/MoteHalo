@@ -67,8 +67,8 @@ var (
 )
 
 const (
-	ovClassName             = "MoteTaskbarNetSpeedOverlay"
-	ovSentinelClassName     = "MoteTaskbarOverlaySentinel"
+	ovClassName             = "MoteHaloTaskbarNetSpeedOverlay"
+	ovSentinelClassName     = "MoteHaloTaskbarOverlaySentinel"
 	ovMsgSync               = 0x0400 + 41 // WM_USER + 41
 	ovMsgClose              = 0x0400 + 42
 	ovTimerWatchdog         = 1

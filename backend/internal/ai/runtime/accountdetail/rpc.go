@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/store"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/contract"
 )
 
 // PluginLookup 抽象按平台 ID 查找已注册插件的只读端口。

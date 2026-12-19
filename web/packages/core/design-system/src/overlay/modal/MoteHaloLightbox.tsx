@@ -1,8 +1,8 @@
 import React from "react";
-import { MoteOverlayPortal } from "../MoteOverlayPortal";
+import { MoteHaloOverlayPortal } from "../MoteHaloOverlayPortal";
 import { useRetainedValue } from "../overlayStack";
 
-export interface MoteLightboxProps {
+export interface MoteHaloLightboxProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly ariaLabel: string;
@@ -16,7 +16,7 @@ export interface MoteLightboxProps {
  * 声明式全屏媒体预览灯箱（基于 @radix-ui/react-dialog）：
  * 深幕布双程平滑淡入/缩放，点击空白舞台安全关闭（防拖出误关 + 200ms 防穿透护盾），退场自动冻结内容。
  */
-export const MoteLightbox: React.FC<MoteLightboxProps> = ({
+export const MoteHaloLightbox: React.FC<MoteHaloLightboxProps> = ({
   open,
   onClose,
   ariaLabel,
@@ -29,7 +29,7 @@ export const MoteLightbox: React.FC<MoteLightboxProps> = ({
   const retainedLabel = useRetainedValue(ariaLabel, open);
 
   return (
-    <MoteOverlayPortal
+    <MoteHaloOverlayPortal
       open={open}
       onClose={onClose}
       ariaLabel={retainedLabel}
@@ -42,10 +42,10 @@ export const MoteLightbox: React.FC<MoteLightboxProps> = ({
     >
       <div
         data-lightbox-stage="true"
-        className="mote-overlay-surface relative z-[1] flex h-full w-full flex-col items-center justify-center"
+        className="motehalo-overlay-surface relative z-[1] flex h-full w-full flex-col items-center justify-center"
       >
         {retainedChildren}
       </div>
-    </MoteOverlayPortal>
+    </MoteHaloOverlayPortal>
   );
 };

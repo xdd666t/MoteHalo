@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	spiinfra "mote/backend/internal/ai/spi/infra"
+	spiinfra "motehalo/backend/internal/ai/spi/infra"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 	ExtensionsModeShared   = spiinfra.ExtensionsModeShared
 	ExtensionsModeIsolated = spiinfra.ExtensionsModeIsolated
 
-	BundleSchemaV2 = "mote.ai.bundle.v2"
+	BundleSchemaV2 = "motehalo.ai.bundle.v2"
 )
 
 type (
@@ -62,7 +62,7 @@ type InstanceLaunchPrepReq struct {
 	UnboundBootstrap  bool
 }
 
-// --- 导入导出与 WebDAV 同步（全新 mote.ai.bundle.v2 零平台分支结构）---
+// --- 导入导出与 WebDAV 同步（全新 motehalo.ai.bundle.v2 零平台分支结构）---
 
 type PortableAccount struct {
 	ID                string          `json:"id"`

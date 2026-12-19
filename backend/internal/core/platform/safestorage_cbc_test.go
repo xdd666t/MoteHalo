@@ -67,7 +67,7 @@ func TestSafeStorageCBCVectorsAndRoundtrip(t *testing.T) {
 	}
 
 	// Explicit app hints must override generated multi-instance folder names (inst_<plat>_<hex>)
-	instNames := resolveSafeStorageAppNames("/Users/dev/.mote/ai_instances/copilot/inst_copilot_a1b2c3", []string{"Code", "Code - Insiders"})
+	instNames := resolveSafeStorageAppNames("/Users/dev/.motehalo/ai_instances/copilot/inst_copilot_a1b2c3", []string{"Code", "Code - Insiders"})
 	if len(instNames) < 2 || instNames[0] != "Code" {
 		t.Fatalf("unexpected explicit hint names: %+v", instNames)
 	}

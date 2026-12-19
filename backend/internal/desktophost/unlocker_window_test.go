@@ -7,7 +7,7 @@ func TestBuildUnlockerWindowOptionsAlwaysOnTop(t *testing.T) {
 	if !opts.AlwaysOnTop {
 		t.Fatalf("expected unlocker standalone window to enable AlwaysOnTop by default")
 	}
-	if opts.Title != "Mote 文件解除占用" {
+	if opts.Title != "MoteHalo 文件解除占用" {
 		t.Fatalf("unexpected title: %q", opts.Title)
 	}
 	if opts.URL != "http://127.0.0.1:18180/?view=file-unlocker&target=D%3A%5CDocs%5Clocked.txt" {

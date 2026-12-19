@@ -1,5 +1,5 @@
 import React from "react";
-import { showMoteToast } from "@mote/core-design-system";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   resolvePlatformRefreshStrategy,
   toggleExcludeTagFilter,
@@ -7,8 +7,8 @@ import {
   useAIStore,
   type AccountHealth,
   type PlatformSubTab,
-} from "@mote/ai-sdk";
-import { openPlatformUsageWindow, usageLastAccountTraceKey } from "@mote/ai-usage";
+} from "@motehalo/ai-sdk";
+import { openPlatformUsageWindow, usageLastAccountTraceKey } from "@motehalo/ai-usage";
 import { AIHubLoadingSkeleton } from "./components/AIHubLoadingSkeleton";
 import { BatchActionBar } from "./components/BatchActionBar";
 import { ClientSyncWarningBanner } from "./components/ClientSyncWarningBanner";
@@ -211,8 +211,8 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
           canRestartClient={canRestartClient}
           onRestartClient={() =>
             void restartClient(cleanPlatform)
-              .then(() => showMoteToast("已重启客户端"))
-              .catch((e) => showMoteToast(e instanceof Error ? e.message : "重启客户端失败"))
+              .then(() => showMoteHaloToast("已重启客户端"))
+              .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "重启客户端失败"))
           }
           onOpenPlatformUsage={
             snapshot?.descriptor.supportsUsage !== false
@@ -256,11 +256,11 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
             }
             onSelectInvalidVisible={() => {
               if (invalidVisibleIds.length === 0) {
-                showMoteToast("当前筛选下暂无失效账号");
+                showMoteHaloToast("当前筛选下暂无失效账号");
                 return;
               }
               selectAll(cleanPlatform, invalidVisibleIds);
-              showMoteToast(`已选中当前筛选下 ${invalidVisibleIds.length} 个失效账号`);
+              showMoteHaloToast(`已选中当前筛选下 ${invalidVisibleIds.length} 个失效账号`);
             }}
             onInvertSelection={() => {
               const selectedSet = new Set(selectedIds);

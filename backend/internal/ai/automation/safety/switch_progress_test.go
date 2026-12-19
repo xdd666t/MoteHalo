@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestSwitchProgressTimelineTransitionsAndFailure(t *testing.T) {

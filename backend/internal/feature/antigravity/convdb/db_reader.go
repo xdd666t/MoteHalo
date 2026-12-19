@@ -11,8 +11,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
 func hasActiveSQLiteSidecar(dbPath string) bool {
@@ -50,7 +50,7 @@ func openDirectReadOnlySQLite(dbPath string) (*sql.DB, func(), error) {
 }
 
 func openReadOnlySQLiteCopy(dbPath string) (*sql.DB, func(), error) {
-	tmpDir, err := os.MkdirTemp("", "mote-ag-sqlite-*")
+	tmpDir, err := os.MkdirTemp("", "motehalo-ag-sqlite-*")
 	if err != nil {
 		return nil, nil, err
 	}

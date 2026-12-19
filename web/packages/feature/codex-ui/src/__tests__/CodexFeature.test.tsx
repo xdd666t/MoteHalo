@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
-import type { OperationTraceManager } from "@mote/core-persistence";
-import type { PlatformCardRenderContext, PlatformSnapshot } from "@mote/ai-sdk";
-import { AIStoreBoundary } from "@mote/ai-workbench";
+import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import type { OperationTraceManager } from "@motehalo/core-persistence";
+import type { PlatformCardRenderContext, PlatformSnapshot } from "@motehalo/ai-sdk";
+import { AIStoreBoundary } from "@motehalo/ai-workbench";
 import { codexAIPlugin, codexFeatureManifest } from "../index";
 import { CodexAccountCard } from "../components/CodexAccountCard";
 import { CodexSessionRepairModal } from "../components/CodexSessionRepairModal";
@@ -16,7 +16,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe("@mote/feature-codex-ui", () => {
+describe("@motehalo/feature-codex-ui", () => {
   it("exports autonomous manifest and aligned AI platform plugin metadata", () => {
     expect(codexFeatureManifest.id).toBe("codex");
     expect(codexAIPlugin.id).toBe("codex");
@@ -822,10 +822,10 @@ describe("@mote/feature-codex-ui", () => {
             updatedRollouts: 0,
             providerCounts: [
               { provider: "openai", count: 79 },
-              { provider: "mote_custom", count: 6 },
+              { provider: "motehalo_custom", count: 6 },
             ],
             encryptedContentCount: 6,
-            encryptedContentWarning: "检测到 6 个待迁移会话包含来自 mote_custom 的 encrypted_content 推理密文。",
+            encryptedContentWarning: "检测到 6 个待迁移会话包含来自 motehalo_custom 的 encrypted_content 推理密文。",
             clientRunning: true,
           };
         }
@@ -841,7 +841,7 @@ describe("@mote/feature-codex-ui", () => {
           updatedCatalog: 6,
           updatedRollouts: 6,
           providerCounts: [{ provider: "openai", count: 85 }],
-          backupDir: "C:/mote/backups/codex-sessions/20261217",
+          backupDir: "C:/motehalo/backups/codex-sessions/20261217",
           clientRunning: true,
           clientRestarted: true,
         };

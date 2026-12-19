@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 type fakeDesktopBridge struct {
@@ -65,15 +65,15 @@ func (b *fakeDesktopBridge) SetOpenAtLogin(enabled bool) error {
 		b.status = foundation.StartupStatus{
 			State:          foundation.StartupStateEnabled,
 			Enabled:        true,
-			RegisteredPath: `D:\Mote\Mote.exe`,
-			CurrentExePath: `D:\Mote\Mote.exe`,
+			RegisteredPath: `D:\MoteHalo\MoteHalo.exe`,
+			CurrentExePath: `D:\MoteHalo\MoteHalo.exe`,
 			Detail:         "已生效",
 		}
 	} else {
 		b.status = foundation.StartupStatus{
 			State:          foundation.StartupStateDisabled,
 			Enabled:        false,
-			CurrentExePath: `D:\Mote\Mote.exe`,
+			CurrentExePath: `D:\MoteHalo\MoteHalo.exe`,
 			Detail:         "未启用",
 		}
 	}
@@ -162,8 +162,8 @@ func TestSettingsReconcileAutoHealsStalePath(t *testing.T) {
 		status: foundation.StartupStatus{
 			State:          foundation.StartupStateStalePath,
 			Enabled:        false,
-			RegisteredPath: `C:\OldDir\Mote.exe`,
-			CurrentExePath: `D:\Mote\Mote.exe`,
+			RegisteredPath: `C:\OldDir\MoteHalo.exe`,
+			CurrentExePath: `D:\MoteHalo\MoteHalo.exe`,
 			Detail:         "旧路径",
 		},
 	}
@@ -204,8 +204,8 @@ func TestSettingsSnapshotLiveReflectsSystemBlockedAndRepairWorks(t *testing.T) {
 		status: foundation.StartupStatus{
 			State:          foundation.StartupStateBlockedBySystem,
 			Enabled:        false,
-			RegisteredPath: `D:\Mote\Mote.exe`,
-			CurrentExePath: `D:\Mote\Mote.exe`,
+			RegisteredPath: `D:\MoteHalo\MoteHalo.exe`,
+			CurrentExePath: `D:\MoteHalo\MoteHalo.exe`,
 			Detail:         "已被任务管理器禁用",
 		},
 	}

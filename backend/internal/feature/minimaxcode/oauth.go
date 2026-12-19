@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type pendingOAuth struct {
@@ -156,7 +156,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		LoginID:         loginID,
 		AuthURL:         verifyURI,
 		UserCode:        userCode,
-		CallbackHint:    fmt.Sprintf("请在浏览器完成 MiniMax Code (%s) 授权确认，Mote 将自动轮询完成登录。", regionDisplayName(region)),
+		CallbackHint:    fmt.Sprintf("请在浏览器完成 MiniMax Code (%s) 授权确认，MoteHalo 将自动轮询完成登录。", regionDisplayName(region)),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAtMs,

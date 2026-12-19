@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Plus, Save, Settings2, Trash2 } from "lucide-react";
-import type { AIConfigPreset } from "@mote/ai-sdk";
+import type { AIConfigPreset } from "@motehalo/ai-sdk";
 
 export interface ConfigPresetBarProps {
   readonly presets: readonly AIConfigPreset[];
@@ -75,7 +75,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
   return (
     <div className="flex flex-col gap-1.5" data-testid="config-preset-bar">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
           {managing ? "管理配置方案" : "配置方案"}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -84,8 +84,8 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
               type="button"
               data-testid="config-preset-manage-done"
               onClick={exitManage}
-              className="mote-focus-ring inline-flex h-5 items-center gap-1 rounded-[6px] px-2 text-[10px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
-              style={{ backgroundColor: "var(--mote-accent)", color: "#fff" }}
+              className="motehalo-focus-ring inline-flex h-5 items-center gap-1 rounded-[6px] px-2 text-[10px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
+              style={{ backgroundColor: "var(--motehalo-accent)", color: "#fff" }}
             >
               <Check size={10} />
               <span>退出管理</span>
@@ -97,8 +97,8 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                   type="button"
                   data-testid="config-preset-save-current"
                   onClick={() => onSavePreset(activePreset.name, activePreset.id)}
-                  className="mote-focus-ring inline-flex h-5 items-center gap-1 rounded-[6px] px-2 text-[10px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: "var(--mote-accent)", color: "#fff" }}
+                  className="motehalo-focus-ring inline-flex h-5 items-center gap-1 rounded-[6px] px-2 text-[10px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: "var(--motehalo-accent)", color: "#fff" }}
                 >
                   <Save size={10} />
                   <span>保存</span>
@@ -109,8 +109,8 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                   type="button"
                   data-testid="config-preset-manage-trigger"
                   onClick={enterManage}
-                  className="mote-focus-ring inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1.5 text-[10px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                  style={{ color: "var(--mote-text-secondary)", border: "1px solid var(--mote-border)" }}
+                  className="motehalo-focus-ring inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1.5 text-[10px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                  style={{ color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
                 >
                   <Settings2 size={10} />
                   <span>管理</span>
@@ -123,8 +123,8 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                   setCreating((v) => !v);
                   setDraftName("");
                 }}
-                className="mote-focus-ring inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1.5 text-[10px] font-medium cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                style={{ color: "var(--mote-accent)", border: "1px solid var(--mote-border)" }}
+                className="motehalo-focus-ring inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1.5 text-[10px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                style={{ color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}
               >
                 <Plus size={10} />
                 <span>另存方案</span>
@@ -150,13 +150,13 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
           onClick={() => {
             if (!managing) onSelectPreset("");
           }}
-          className={`mote-focus-ring inline-flex h-6 items-center rounded-[7px] px-2 text-[11px] font-medium transition-colors ${
+          className={`motehalo-focus-ring inline-flex h-6 items-center rounded-[7px] px-2 text-[11px] font-medium transition-colors ${
             managing ? "cursor-default opacity-50" : "cursor-pointer"
           }`}
           style={{
-            backgroundColor: !activePresetId ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-            color: !activePresetId ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-            border: !activePresetId ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+            backgroundColor: !activePresetId ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+            color: !activePresetId ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+            border: !activePresetId ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
           默认
@@ -174,11 +174,11 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                 aria-selected={active}
                 data-testid={`config-preset-tab-${p.id}`}
                 onClick={() => onSelectPreset(p.id)}
-                className="mote-focus-ring inline-flex h-6 max-w-[132px] items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
+                className="motehalo-focus-ring inline-flex h-6 max-w-[132px] items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                  color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                  border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                  backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >
                 <span className="truncate">{p.name}</span>
@@ -187,7 +187,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                     data-testid={`config-preset-dirty-${p.id}`}
                     title="当前修改尚未保存"
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: "var(--mote-warning)" }}
+                    style={{ backgroundColor: "var(--motehalo-warning)" }}
                   />
                 )}
               </button>
@@ -200,9 +200,9 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
               data-testid={`config-preset-manage-item-${p.id}`}
               className="inline-flex h-6 max-w-[144px] items-center gap-1 rounded-[7px] pl-2 pr-1 text-[11px] font-medium transition-colors"
               style={{
-                backgroundColor: confirming ? "var(--mote-danger-soft)" : "var(--mote-surface-subtle)",
-                color: confirming ? "var(--mote-danger)" : "var(--mote-text-primary)",
-                border: confirming ? "1px solid var(--mote-danger)" : "1px dashed var(--mote-border)",
+                backgroundColor: confirming ? "var(--motehalo-danger-soft)" : "var(--motehalo-surface-subtle)",
+                color: confirming ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)",
+                border: confirming ? "1px solid var(--motehalo-danger)" : "1px dashed var(--motehalo-border)",
               }}
             >
               <span className="truncate">{p.name}</span>
@@ -213,8 +213,8 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                   title={`删除方案 ${p.name}`}
                   aria-label={`删除方案 ${p.name}`}
                   onClick={() => setPendingDeleteId(p.id)}
-                  className="mote-focus-ring inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] cursor-pointer transition-colors hover:bg-[var(--mote-danger-soft)]"
-                  style={{ color: "var(--mote-danger)" }}
+                  className="motehalo-focus-ring inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)]"
+                  style={{ color: "var(--motehalo-danger)" }}
                 >
                   <Trash2 size={10} />
                 </button>
@@ -229,9 +229,9 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
           data-testid="config-preset-delete-confirm-bar"
           className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]"
           style={{
-            backgroundColor: "var(--mote-danger-soft)",
-            border: "1px solid var(--mote-danger)",
-            color: "var(--mote-danger)",
+            backgroundColor: "var(--motehalo-danger-soft)",
+            border: "1px solid var(--motehalo-danger)",
+            color: "var(--motehalo-danger)",
           }}
         >
           <span className="min-w-0 truncate font-medium">确认删除方案「{pendingDeletePreset.name}」？</span>
@@ -240,8 +240,8 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
               type="button"
               data-testid="config-preset-delete-confirm"
               onClick={confirmDelete}
-              className="mote-focus-ring h-6 rounded-[6px] px-2 text-[10px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
-              style={{ backgroundColor: "var(--mote-danger)", color: "#fff" }}
+              className="motehalo-focus-ring h-6 rounded-[6px] px-2 text-[10px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
+              style={{ backgroundColor: "var(--motehalo-danger)", color: "#fff" }}
             >
               确认删除
             </button>
@@ -249,11 +249,11 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
               type="button"
               data-testid="config-preset-delete-cancel"
               onClick={() => setPendingDeleteId(null)}
-              className="mote-focus-ring h-6 rounded-[6px] px-2 text-[10px] font-medium cursor-pointer"
+              className="motehalo-focus-ring h-6 rounded-[6px] px-2 text-[10px] font-medium cursor-pointer"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-text-secondary)",
-                border: "1px solid var(--mote-border)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-secondary)",
+                border: "1px solid var(--motehalo-border)",
               }}
             >
               取消
@@ -284,9 +284,9 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             }}
             className="h-7 min-w-0 flex-1 rounded-[7px] px-2 text-[11px] outline-none"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-primary)",
-              border: "1px solid var(--mote-accent)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              color: "var(--motehalo-text-primary)",
+              border: "1px solid var(--motehalo-accent)",
             }}
           />
           <button
@@ -295,7 +295,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             disabled={!draftName.trim()}
             onClick={submitNew}
             className="h-7 shrink-0 rounded-[7px] px-2.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45"
-            style={{ backgroundColor: "var(--mote-accent)", color: "#fff" }}
+            style={{ backgroundColor: "var(--motehalo-accent)", color: "#fff" }}
           >
             保存
           </button>
@@ -306,7 +306,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
               setDraftName("");
             }}
             className="h-7 shrink-0 rounded-[7px] px-2 text-[11px] cursor-pointer"
-            style={{ color: "var(--mote-text-tertiary)", border: "1px solid var(--mote-border)" }}
+            style={{ color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}
           >
             取消
           </button>

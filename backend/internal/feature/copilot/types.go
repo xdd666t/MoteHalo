@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 const (
@@ -19,7 +19,7 @@ const (
 	defaultGitHubOAuthBase = "https://github.com"
 	defaultDeviceClientID  = "Iv1.b507a08c87ecfe98"
 	githubAPIVersion       = "2025-04-01"
-	copilotUserAgent       = "Mote-Copilot-Client/1.0"
+	copilotUserAgent       = "MoteHalo-Copilot-Client/1.0"
 
 	vscodeGitHubAuthExtID     = "vscode.github-authentication"
 	vscodeGitHubAuthSecretKey = "github.auth"

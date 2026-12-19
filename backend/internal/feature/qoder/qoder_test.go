@@ -14,10 +14,10 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func TestQoderV10AndCLICryptoRoundtrip(t *testing.T) {
@@ -181,7 +181,7 @@ func TestQoderSwitchReconcileAndUsageScanner(t *testing.T) {
 	_, err = db.Exec(`
 		CREATE TABLE chat_session (id TEXT, title TEXT);
 		CREATE TABLE chat_message (id TEXT, session_id TEXT, gmt_create INTEGER, model_info TEXT, token_info TEXT, content TEXT);
-		INSERT INTO chat_session VALUES ('s1', 'Mote Refactor');
+		INSERT INTO chat_session VALUES ('s1', 'MoteHalo Refactor');
 		INSERT INTO chat_message VALUES ('m1', 's1', ?, '{"model":"claude-3-7-sonnet"}', '{"prompt_tokens":1000,"cached_tokens":400,"completion_tokens":200}', 'SECRET_BODY');
 	`, time.Now().UnixMilli())
 	_ = db.Close()

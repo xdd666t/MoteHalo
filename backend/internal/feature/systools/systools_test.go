@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/systools/metrics"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/systools/metrics"
 )
 
 func TestHostsMigrationAndTaskbarPersistence(t *testing.T) {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
-import { MoteButton, MoteDialogFrame } from "@mote/core-design-system";
-import { maskIdentity } from "@mote/ai-sdk";
+import { MoteHaloButton, MoteHaloDialogFrame } from "@motehalo/core-design-system";
+import { maskIdentity } from "@motehalo/ai-sdk";
 
 export interface CodexRevProxyRiskModalProps {
   readonly open: boolean;
@@ -38,7 +38,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
   }, [open]);
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onCancel}
       tier="confirm"
@@ -51,8 +51,8 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
           style={{
-            backgroundColor: "color-mix(in srgb, var(--mote-danger) 14%, transparent)",
-            color: "var(--mote-danger)",
+            backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 14%, transparent)",
+            color: "var(--motehalo-danger)",
           }}
         >
           <ShieldAlert size={17} />
@@ -60,10 +60,10 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
       }
       footer={
         <div className="flex items-center justify-end gap-2">
-          <MoteButton size="sm" variant="secondary" onClick={onCancel} disabled={busy}>
+          <MoteHaloButton size="sm" variant="secondary" onClick={onCancel} disabled={busy}>
             暂不开启
-          </MoteButton>
-          <MoteButton
+          </MoteHaloButton>
+          <MoteHaloButton
             size="sm"
             variant="danger"
             data-testid="codex-revproxy-risk-confirm"
@@ -72,7 +72,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             onClick={onConfirm}
           >
             {launchCodex ? "我已知晓后果，启动并打开 Codex" : "我已知晓后果，确认开启反代"}
-          </MoteButton>
+          </MoteHaloButton>
         </div>
       }
     >
@@ -80,14 +80,14 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
         <div
           className="flex items-start gap-2.5 rounded-[12px] p-3"
           style={{
-            backgroundColor: "color-mix(in srgb, var(--mote-danger) 8%, var(--mote-surface-subtle))",
-            border: "1px solid color-mix(in srgb, var(--mote-danger) 30%, var(--mote-border))",
+            backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 8%, var(--motehalo-surface-subtle))",
+            border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, var(--motehalo-border))",
           }}
         >
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: "var(--mote-danger)" }} />
-          <div style={{ color: "var(--mote-text-primary)" }}>
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-danger)" }} />
+          <div style={{ color: "var(--motehalo-text-primary)" }}>
             <div className="font-semibold">免责声明与风险边界（后果自负）</div>
-            <p className="mt-1" style={{ color: "var(--mote-text-secondary)" }}>
+            <p className="mt-1" style={{ color: "var(--motehalo-text-secondary)" }}>
               本次将仅使用你在白名单中手动勾选的 <strong>{poolHealthyCount}</strong> 个健康 Codex 账号，通过独立开源子进程{" "}
               <code>CLIProxyAPI</code> 监听本机回环 <code>127.0.0.1:{port}</code> 进行转发。
             </p>
@@ -97,20 +97,20 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
         <ul
           className="flex flex-col gap-2 rounded-[12px] p-3.5"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
-            color: "var(--mote-text-secondary)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
+            color: "var(--motehalo-text-secondary)",
           }}
         >
           <li>
-            <strong style={{ color: "var(--mote-text-primary)" }}>1. 账号风控与封禁风险：</strong>
+            <strong style={{ color: "var(--motehalo-text-primary)" }}>1. 账号风控与封禁风险：</strong>
             反代聚合属于非官方客户端直连行为，高频调度、多号切换或上游风控升级可能触发限流（429）、模型降智、授权撤销甚至封号。
           </li>
           {serviceOnly ? (
             <li>仅启动本地服务，保留 Codex 当前登录与连接方式。</li>
           ) : (
             <li>
-              <strong style={{ color: "var(--mote-text-primary)" }}>2. 双轨配置与 OAuth 绑定：</strong>
+              <strong style={{ color: "var(--motehalo-text-primary)" }}>2. 双轨配置与 OAuth 绑定：</strong>
               开启后会自动留存加密快照，<code>auth.json</code> 保留绑定 OAuth 身份
               {boundOAuthEmail ? (
                 <>
@@ -121,8 +121,8 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             </li>
           )}
           <li>
-            <strong style={{ color: "var(--mote-text-primary)" }}>3. 责任归属：</strong>
-            Mote 仅做本地受管进程与配置联动，不对上游服务稳定性或账号处罚承担责任，开启即表示由你本人自行承担全部风险与后果。
+            <strong style={{ color: "var(--motehalo-text-primary)" }}>3. 责任归属：</strong>
+            MoteHalo 仅做本地受管进程与配置联动，不对上游服务稳定性或账号处罚承担责任，开启即表示由你本人自行承担全部风险与后果。
           </li>
         </ul>
 
@@ -131,11 +131,11 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
           className="flex cursor-pointer items-start gap-2.5 rounded-[10px] px-3 py-2.5 transition-colors select-none"
           style={{
             backgroundColor: acknowledged
-              ? "color-mix(in srgb, var(--mote-danger) 10%, var(--mote-surface))"
-              : "var(--mote-surface)",
+              ? "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))"
+              : "var(--motehalo-surface)",
             border: acknowledged
-              ? "1px solid color-mix(in srgb, var(--mote-danger) 45%, var(--mote-border))"
-              : "1px solid var(--mote-border)",
+              ? "1px solid color-mix(in srgb, var(--motehalo-danger) 45%, var(--motehalo-border))"
+              : "1px solid var(--motehalo-border)",
           }}
         >
           <input
@@ -143,13 +143,13 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             data-testid="codex-revproxy-risk-checkbox"
             checked={acknowledged}
             onChange={(e) => setAcknowledged(e.target.checked)}
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--mote-danger)]"
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--motehalo-danger)]"
           />
-          <span className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             我已完整阅读并理解上述风险，确认仅使用自选白名单账号开启本地反代，一切后果自负。
           </span>
         </label>
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

@@ -1,5 +1,5 @@
 import React from "react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCentsUSD,
   formatRemainingDuration,
@@ -7,8 +7,8 @@ import {
   planBadgeTone,
   quotaTone,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
-import { DetailMetaRow } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { DetailMetaRow } from "@motehalo/ai-workbench";
 import type { CursorPayload, CursorQuota } from "./types";
 
 export const CursorDetailBody: React.FC<{
@@ -25,15 +25,15 @@ export const CursorDetailBody: React.FC<{
       <div
         className="flex flex-col gap-1.5 rounded-[11px] p-3"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <div className="flex items-center justify-between pb-1">
           <span className="text-xs font-semibold">订阅概况</span>
-          <MoteBadge tone={planBadgeTone(q?.planBadge || p.membershipType)}>
+          <MoteHaloBadge tone={planBadgeTone(q?.planBadge || p.membershipType)}>
             {q?.planLabel || p.membershipType || "FREE"}
-          </MoteBadge>
+          </MoteHaloBadge>
         </div>
         <DetailMetaRow label="订阅状态" value={p.subscriptionStatus} />
         <DetailMetaRow
@@ -50,8 +50,8 @@ export const CursorDetailBody: React.FC<{
         <div
           className="flex flex-col gap-2 rounded-[11px] p-3"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
@@ -61,7 +61,7 @@ export const CursorDetailBody: React.FC<{
             </span>
           </div>
           {(q.hasUsage || q.isUnlimited) && (
-            <MoteProgressBar
+            <MoteHaloProgressBar
               percent={pct}
               tone={q.isUnlimited ? "success" : quotaTone(pct)}
               height={5}

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck2, Link2, Settings2 } from "lucide-react";
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteButton, MoteDialogFrame, MoteSegmentedTabs } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
   getAIPlatformPlugin,
@@ -10,7 +10,7 @@ import {
   type ClientStatus,
   type GlobalAISettings,
   type PlatformDescriptor,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { SettingsCheckinTab, SettingsGeneralTab, type AutoCheckinDraft } from "./AIHubSettingsTabs";
 
 function readAutoCheckinDraft(settings?: Record<string, unknown>): AutoCheckinDraft {
@@ -238,7 +238,7 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title="AI 中心设置"
@@ -247,7 +247,7 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
       scrollResetKey={tab}
       testId="aihub-settings-dialog"
       headerExtra={
-        <MoteSegmentedTabs
+        <MoteHaloSegmentedTabs
           variant="subtle"
           size="sm"
           value={tab}
@@ -261,10 +261,10 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
       }
       footer={
         <>
-          <MoteButton variant="secondary" onClick={onClose}>取消</MoteButton>
-          <MoteButton variant="primary" disabled={saving} data-testid="aihub-settings-save" onClick={() => void handleSave()}>
+          <MoteHaloButton variant="secondary" onClick={onClose}>取消</MoteHaloButton>
+          <MoteHaloButton variant="primary" disabled={saving} data-testid="aihub-settings-save" onClick={() => void handleSave()}>
             保存设置
-          </MoteButton>
+          </MoteHaloButton>
         </>
       }
     >
@@ -285,7 +285,7 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
         {tab === "linkage" && (
           <div className="flex flex-col gap-3.5">
             {linkagePlugins.length === 0 ? (
-              <div className="py-10 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 当前已注册平台暂无额外的多端联动设置项
               </div>
             ) : (
@@ -317,6 +317,6 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
           />
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // --- 定时本地托管备份 ---
@@ -63,9 +63,9 @@ func inspectBackupMeta(fullPath, fileName string) (format, trigger string, accCo
 			AccountCount int    `json:"accountCount"`
 		}
 		if json.Unmarshal(raw, &head) == nil {
-			if head.Format == EncryptedEnvelopeFormatV2 {
+			if head.Format == EncryptedEnvelopeFormatV2 || head.Format == legacyEncryptedEnvelopeFormatV2 {
 				format = "encrypted"
-			} else if head.Format == "mote-ai-vault-v2" {
+			} else if head.Format == "motehalo-ai-vault-v2" || head.Format == "mote-ai-vault-v2" {
 				format = "vault"
 			} else if head.Format != "" {
 				format = head.Format
@@ -130,7 +130,7 @@ func (s *Service) CreateBackup(ctx context.Context, trigger, format, passphrase 
 			return spi.AutoBackupEntry{}, sErr
 		}
 		data, err = json.Marshal(map[string]any{
-			"format":       "mote-ai-vault-v2",
+			"format":       "motehalo-ai-vault-v2",
 			"compression":  "gzip",
 			"trigger":      spi.NonEmptyOr(trigger, "manual"),
 			"accountCount": len(bundle.Accounts),
@@ -143,7 +143,7 @@ func (s *Service) CreateBackup(ctx context.Context, trigger, format, passphrase 
 		return spi.AutoBackupEntry{}, err
 	}
 	trig := spi.NonEmptyOr(trigger, "manual")
-	name := fmt.Sprintf("mote_ai_%s_%s.json", trig, time.Now().Format("20060102_150405"))
+	name := fmt.Sprintf("motehalo_ai_%s_%s.json", trig, time.Now().Format("20060102_150405"))
 	fullPath := filepath.Join(dir, name)
 	if err = persistence.AtomicWriteFile(fullPath, data, 0o600); err != nil {
 		return spi.AutoBackupEntry{}, err

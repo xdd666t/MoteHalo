@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MOTE_OVERLAY_RANK } from "../overlayStack";
+import { MOTEHALO_OVERLAY_RANK } from "../overlayStack";
 
-export type MoteTooltipVariant = "pill" | "card";
-export type MoteTooltipSide = "top" | "bottom" | "left" | "right";
+export type MoteHaloTooltipVariant = "pill" | "card";
+export type MoteHaloTooltipSide = "top" | "bottom" | "left" | "right";
 
 interface TooltipPosition {
   readonly left: number;
   readonly top: number;
-  readonly placement: MoteTooltipSide;
+  readonly placement: MoteHaloTooltipSide;
 }
 
 const DEFAULT_OPEN_DELAY_MS = 340;
@@ -37,7 +37,7 @@ function dismissGlobalTooltipIfAny(): void {
 function computeTooltipPosition(
   anchorRect: DOMRect,
   tipRect: DOMRect,
-  preferredSide: MoteTooltipSide,
+  preferredSide: MoteHaloTooltipSide,
 ): TooltipPosition {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;
@@ -48,7 +48,7 @@ function computeTooltipPosition(
     const fitsLeft = leftX >= VIEWPORT_MARGIN;
     const fitsRight = rightX + tipRect.width <= vw - VIEWPORT_MARGIN;
 
-    let placement: MoteTooltipSide = preferredSide;
+    let placement: MoteHaloTooltipSide = preferredSide;
     if (preferredSide === "right") {
       if (!fitsRight && (fitsLeft || anchorRect.left > vw - anchorRect.right)) {
         placement = "left";
@@ -73,7 +73,7 @@ function computeTooltipPosition(
   const fitsAbove = aboveTop >= VIEWPORT_MARGIN;
   const fitsBelow = belowTop + tipRect.height <= vh - VIEWPORT_MARGIN;
 
-  let placement: MoteTooltipSide = preferredSide;
+  let placement: MoteHaloTooltipSide = preferredSide;
   if (preferredSide === "top") {
     if (!fitsAbove && (fitsBelow || vh - anchorRect.bottom > anchorRect.top)) {
       placement = "bottom";
@@ -95,16 +95,16 @@ function computeTooltipPosition(
   return { left, top, placement };
 }
 
-interface MoteTooltipPortalProps {
+interface MoteHaloTooltipPortalProps {
   readonly anchorEl: HTMLElement;
   readonly content: React.ReactNode;
-  readonly variant: MoteTooltipVariant;
-  readonly side: MoteTooltipSide;
+  readonly variant: MoteHaloTooltipVariant;
+  readonly side: MoteHaloTooltipSide;
   readonly maxWidth?: string;
   readonly testId?: string;
 }
 
-const MoteTooltipPortal: React.FC<MoteTooltipPortalProps> = ({
+const MoteHaloTooltipPortal: React.FC<MoteHaloTooltipPortalProps> = ({
   anchorEl,
   content,
   variant,
@@ -130,24 +130,24 @@ const MoteTooltipPortal: React.FC<MoteTooltipPortalProps> = ({
 
   const surfaceStyle: React.CSSProperties = isCard
     ? {
-        zIndex: MOTE_OVERLAY_RANK.tooltip,
-        backgroundColor: "var(--mote-tooltip-card-bg, var(--mote-surface, #ffffff))",
-        color: "var(--mote-text-primary, #111827)",
-        border: "1px solid var(--mote-tooltip-card-border, var(--mote-border-strong, #d0d7e2))",
+        zIndex: MOTEHALO_OVERLAY_RANK.tooltip,
+        backgroundColor: "var(--motehalo-tooltip-card-bg, var(--motehalo-surface, #ffffff))",
+        color: "var(--motehalo-text-primary, #111827)",
+        border: "1px solid var(--motehalo-tooltip-card-border, var(--motehalo-border-strong, #d0d7e2))",
         boxShadow:
-          "var(--mote-tooltip-card-shadow, var(--mote-shadow-float, 0 16px 38px -10px rgba(15, 23, 42, 0.18)))",
+          "var(--motehalo-tooltip-card-shadow, var(--motehalo-shadow-float, 0 16px 38px -10px rgba(15, 23, 42, 0.18)))",
         maxWidth: maxWidth ?? "min(316px, calc(100vw - 16px))",
         left: measured ? pos.left : -9999,
         top: measured ? pos.top : -9999,
         visibility: measured ? "visible" : "hidden",
       }
     : {
-        zIndex: MOTE_OVERLAY_RANK.tooltip,
-        backgroundColor: "var(--mote-tooltip-bg, rgba(20, 26, 38, 0.96))",
-        color: "var(--mote-tooltip-text, #f8fafc)",
-        border: "1px solid var(--mote-tooltip-border, rgba(255, 255, 255, 0.1))",
+        zIndex: MOTEHALO_OVERLAY_RANK.tooltip,
+        backgroundColor: "var(--motehalo-tooltip-bg, rgba(20, 26, 38, 0.96))",
+        color: "var(--motehalo-tooltip-text, #f8fafc)",
+        border: "1px solid var(--motehalo-tooltip-border, rgba(255, 255, 255, 0.1))",
         boxShadow:
-          "var(--mote-tooltip-shadow, 0 12px 28px -8px rgba(15, 23, 42, 0.24))",
+          "var(--motehalo-tooltip-shadow, 0 12px 28px -8px rgba(15, 23, 42, 0.24))",
         maxWidth: maxWidth ?? "min(280px, calc(100vw - 16px))",
         left: measured ? pos.left : -9999,
         top: measured ? pos.top : -9999,
@@ -155,15 +155,15 @@ const MoteTooltipPortal: React.FC<MoteTooltipPortalProps> = ({
       };
 
   const className = isCard
-    ? `${measured ? "mote-tooltip-enter " : ""}pointer-events-none fixed rounded-[11px] p-2.5 text-[11.5px] leading-[1.45] break-words`
-    : `${measured ? "mote-tooltip-enter " : ""}pointer-events-none fixed rounded-[8px] px-2.5 py-1.5 text-[11.5px] leading-[1.45] font-medium break-words`;
+    ? `${measured ? "motehalo-tooltip-enter " : ""}pointer-events-none fixed rounded-[11px] p-2.5 text-[11.5px] leading-[1.45] break-words`
+    : `${measured ? "motehalo-tooltip-enter " : ""}pointer-events-none fixed rounded-[8px] px-2.5 py-1.5 text-[11.5px] leading-[1.45] font-medium break-words`;
 
   return createPortal(
     <div
       ref={tipRef}
       role="tooltip"
       data-testid={testId}
-      data-mote-tooltip="true"
+      data-motehalo-tooltip="true"
       data-variant={variant}
       data-placement={pos?.placement ?? side}
       className={className}
@@ -175,10 +175,10 @@ const MoteTooltipPortal: React.FC<MoteTooltipPortalProps> = ({
   );
 };
 
-export interface MoteTooltipProps {
+export interface MoteHaloTooltipProps {
   readonly content: React.ReactNode;
-  readonly variant?: MoteTooltipVariant;
-  readonly side?: MoteTooltipSide;
+  readonly variant?: MoteHaloTooltipVariant;
+  readonly side?: MoteHaloTooltipSide;
   readonly delayMs?: number;
   readonly maxWidth?: string;
   readonly disabled?: boolean;
@@ -187,12 +187,12 @@ export interface MoteTooltipProps {
 }
 
 /**
- * 声明式 Mote 悬浮提示组件（支持紧凑暗色胶囊 pill 与结构化悬浮卡片 card 双形态）：
+ * 声明式 MoteHalo 悬浮提示组件（支持紧凑暗色胶囊 pill 与结构化悬浮卡片 card 双形态）：
  * - Portal 挂载 document.body，独立顶层（z=5360），不受局部 overflow/transform 裁切
  * - 测量前保持 visibility: hidden 杜绝 (0,0) 首帧闪现，自动视口边缘夹紧并外侧避让不遮当前项
  * - 悬停响应克制（冷启 340ms / 连续扫过 90ms），点击、滚动、按键或离焦即时消失
  */
-export const MoteTooltip: React.FC<MoteTooltipProps> = ({
+export const MoteHaloTooltip: React.FC<MoteHaloTooltipProps> = ({
   content,
   variant = "pill",
   side = "top",
@@ -278,7 +278,7 @@ export const MoteTooltip: React.FC<MoteTooltipProps> = ({
   const trigger = React.cloneElement(
     children as React.ReactElement<Record<string, unknown>>,
     {
-      "data-mote-custom-tooltip": "true",
+      "data-motehalo-custom-tooltip": "true",
       onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
         origProps.onMouseEnter?.(e);
         scheduleOpen(e.currentTarget);
@@ -306,7 +306,7 @@ export const MoteTooltip: React.FC<MoteTooltipProps> = ({
     <>
       {trigger}
       {anchorEl && !disabled && (
-        <MoteTooltipPortal
+        <MoteHaloTooltipPortal
           anchorEl={anchorEl}
           content={content}
           variant={variant}
@@ -325,19 +325,19 @@ export const MoteTooltip: React.FC<MoteTooltipProps> = ({
 
 function findTitleHost(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
-  if (target.closest('[data-mote-custom-tooltip="true"], [data-mote-tooltip-ignore="true"]')) {
+  if (target.closest('[data-motehalo-custom-tooltip="true"], [data-motehalo-tooltip-ignore="true"]')) {
     return null;
   }
   const matched = target.closest("[title]");
   if (!(matched instanceof HTMLElement)) return null;
-  if (matched.closest('[data-mote-custom-tooltip="true"], [data-mote-tooltip-ignore="true"]')) {
+  if (matched.closest('[data-motehalo-custom-tooltip="true"], [data-motehalo-tooltip-ignore="true"]')) {
     return null;
   }
   const text = matched.getAttribute("title")?.trim();
   return text ? matched : null;
 }
 
-function renderTitleText(text: string): { readonly content: React.ReactNode; readonly variant: MoteTooltipVariant } {
+function renderTitleText(text: string): { readonly content: React.ReactNode; readonly variant: MoteHaloTooltipVariant } {
   const lines = text
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -354,7 +354,7 @@ function renderTitleText(text: string): { readonly content: React.ReactNode; rea
             key={idx}
             className={idx === 0 ? "text-[11.5px] font-semibold" : "text-[11px]"}
             style={{
-              color: idx === 0 ? "var(--mote-text-primary, #111827)" : "var(--mote-text-secondary, #4b5563)",
+              color: idx === 0 ? "var(--motehalo-text-primary, #111827)" : "var(--motehalo-text-secondary, #4b5563)",
             }}
           >
             {line}
@@ -371,10 +371,10 @@ interface GlobalTooltipState {
 }
 
 /**
- * 挂载在 MoteOverlayProvider 内的全局原生 title 托管宿主：
- * 自动接管主窗、任务栏浮层与独立统计窗内所有 HTML [title] 元素，抑制丑陋的系统原生提示框并渲染统一 Mote 悬浮提示。
+ * 挂载在 MoteHaloOverlayProvider 内的全局原生 title 托管宿主：
+ * 自动接管主窗、任务栏浮层与独立统计窗内所有 HTML [title] 元素，抑制丑陋的系统原生提示框并渲染统一 MoteHalo 悬浮提示。
  */
-export const MoteGlobalTooltipHost: React.FC = () => {
+export const MoteHaloGlobalTooltipHost: React.FC = () => {
   const [visible, setVisible] = useState<GlobalTooltipState | null>(null);
   const activeElRef = useRef<HTMLElement | null>(null);
   const stashedTitleRef = useRef<string | null>(null);
@@ -526,12 +526,12 @@ export const MoteGlobalTooltipHost: React.FC = () => {
   if (!visible) return null;
   const rendered = renderTitleText(visible.text);
   return (
-    <MoteTooltipPortal
+    <MoteHaloTooltipPortal
       anchorEl={visible.anchorEl}
       content={rendered.content}
       variant={rendered.variant}
       side="top"
-      testId="mote-global-tooltip"
+      testId="motehalo-global-tooltip"
     />
   );
 };

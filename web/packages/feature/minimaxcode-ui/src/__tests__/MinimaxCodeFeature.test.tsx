@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { minimaxcodeAIPlugin, minimaxcodeFeatureManifest } from "../index";
 import { MinimaxCodeAccountCard } from "../MinimaxCodeAccountCard";
 import { MinimaxCodeDetailBody } from "../MinimaxCodeDetailBody";
@@ -82,7 +82,7 @@ function makeMinimaxCtx(
   };
 }
 
-describe("@mote/feature-minimaxcode-ui", () => {
+describe("@motehalo/feature-minimaxcode-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(minimaxcodeFeatureManifest.id).toBe("minimaxcode");
     expect(minimaxcodeAIPlugin.id).toBe("minimaxcode");

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func weightedQuantileImplied(segs []cleanCalibSeg, q float64) float64 {

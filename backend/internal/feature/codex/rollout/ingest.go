@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // IngestChangedPaths 仅按字节偏移增量解析 OS 内核上报的 1-2 个变更 .jsonl 文件（零 WalkDir）。

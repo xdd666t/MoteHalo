@@ -8,12 +8,12 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/systools/metrics"
-	"mote/backend/internal/feature/systools/radar"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/systools/metrics"
+	"motehalo/backend/internal/feature/systools/radar"
 )
 
 const (
@@ -480,14 +480,14 @@ func (r *Runtime) ComposeEnabledHosts() string {
 	profs := append([]HostsProfile(nil), r.hostsProfiles...)
 	r.mu.RUnlock()
 	var b strings.Builder
-	b.WriteString("# Managed by Mote Hosts Studio\n127.0.0.1 localhost\n::1 localhost\n")
+	b.WriteString("# Managed by MoteHalo Hosts Studio\n127.0.0.1 localhost\n::1 localhost\n")
 	for _, p := range profs {
 		if !p.Enabled {
 			continue
 		}
-		b.WriteString("\n# >>> MOTE PROFILE: " + p.Name + "\n")
+		b.WriteString("\n# >>> MOTEHALO PROFILE: " + p.Name + "\n")
 		b.WriteString(strings.TrimSpace(p.Content))
-		b.WriteString("\n# <<< MOTE PROFILE: " + p.Name + "\n")
+		b.WriteString("\n# <<< MOTEHALO PROFILE: " + p.Name + "\n")
 	}
 	return b.String()
 }

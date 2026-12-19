@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"mote/backend/internal/app/desktopipc"
+	"motehalo/backend/internal/app/desktopipc"
 )
 
 func (g *RuntimeGraph) registerUpdaterRPC() {

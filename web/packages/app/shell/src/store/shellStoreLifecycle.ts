@@ -1,5 +1,5 @@
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import type { StoreApi } from "@mote/core-foundation";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import type { StoreApi } from "@motehalo/core-foundation";
 import {
   getRouteMetaById,
   MainRouteIds,
@@ -8,8 +8,8 @@ import {
   parsePinnedRouteIds,
   subscribeFeatureManifests,
   subscribePurgedFeatureRoutes,
-} from "@mote/core-navigation";
-import { OperationTraceKeys } from "@mote/core-persistence";
+} from "@motehalo/core-navigation";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
 import { normalizeShellSidebarMode } from "../ShellContracts";
 import { ShellLayoutSpec } from "../ShellSpecs";
 import {

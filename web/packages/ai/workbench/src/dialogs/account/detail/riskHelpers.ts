@@ -1,4 +1,4 @@
-import { formatShortDateTime, type PublicAccountEnvelope } from "@mote/ai-sdk";
+import { formatShortDateTime, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 
 export interface RiskKindVisual {
   readonly label: string;
@@ -9,15 +9,15 @@ export interface RiskKindVisual {
 export function getRiskKindVisual(kind: string): RiskKindVisual {
   switch (kind) {
     case "banned":
-      return { label: "封禁 / 停用", tone: "danger", dotColor: "var(--mote-danger)" };
+      return { label: "封禁 / 停用", tone: "danger", dotColor: "var(--motehalo-danger)" };
     case "risk_triggered":
-      return { label: "风控受限", tone: "danger", dotColor: "var(--mote-danger)" };
+      return { label: "风控受限", tone: "danger", dotColor: "var(--motehalo-danger)" };
     case "reauth_required":
-      return { label: "需重新授权", tone: "warning", dotColor: "var(--mote-warning)" };
+      return { label: "需重新授权", tone: "warning", dotColor: "var(--motehalo-warning)" };
     case "recovered":
-      return { label: "解除风控 / 恢复", tone: "success", dotColor: "var(--mote-success)" };
+      return { label: "解除风控 / 恢复", tone: "success", dotColor: "var(--motehalo-success)" };
     default:
-      return { label: "手动备注", tone: "neutral", dotColor: "var(--mote-text-tertiary)" };
+      return { label: "手动备注", tone: "neutral", dotColor: "var(--motehalo-text-tertiary)" };
   }
 }
 

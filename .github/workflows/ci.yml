@@ -54,9 +54,9 @@ jobs:
 
       - name: Architecture, lint, changelog & parallel frontend verification + build
         run: |
-          go -C backend build -o /tmp/mote-cli ./cmd/mote-cli
-          /tmp/mote-cli arch check & PID_ARCH=$!
-          /tmp/mote-cli changelog check & PID_CL=$!
+          go -C backend build -o /tmp/motehalo-cli ./cmd/motehalo-cli
+          /tmp/motehalo-cli arch check & PID_ARCH=$!
+          /tmp/motehalo-cli changelog check & PID_CL=$!
           (cd backend && golangci-lint run ./...) & PID_GOLINT=$!
           pnpm --dir web typecheck & PID_TC=$!
           pnpm --dir web lint:knip & PID_KNIP=$!
@@ -82,7 +82,7 @@ jobs:
       - name: Upload shared web-dist artifact
         uses: actions/upload-artifact@v7
         with:
-          name: mote-web-dist-${{ github.sha }}
+          name: motehalo-web-dist-${{ github.sha }}
           retention-days: 1
           compression-level: 1
           path: web/dist
@@ -123,7 +123,7 @@ jobs:
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
-          name: mote-web-dist-${{ github.sha }}
+          name: motehalo-web-dist-${{ github.sha }}
           path: web/dist
 
       - name: Ensure MinGW gcc on PATH for Go race detector
@@ -161,15 +161,15 @@ jobs:
           }
           "ISCC_EXE=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      - name: Build Zero-CGO Mote.exe & mote-cli.exe, run DPAPI smoke-verify, and build installer
-        run: go -C backend run ./cmd/mote-cli windows build-installer --skip-tests --skip-web --compression fast
+      - name: Build Zero-CGO MoteHalo.exe & motehalo-cli.exe, run DPAPI smoke-verify, and build installer
+        run: go -C backend run ./cmd/motehalo-cli windows build-installer --skip-tests --skip-web --compression fast
 
       - name: Compute artifact SHA-256 summary
         run: |
           $files = @()
-          $files += Get-Item "dist\windows\Mote.exe"
-          $files += Get-Item "dist\windows\mote-cli.exe"
-          $files += Get-ChildItem "dist\installer\Mote-Setup-*.exe"
+          $files += Get-Item "dist\windows\MoteHalo.exe"
+          $files += Get-Item "dist\windows\motehalo-cli.exe"
+          $files += Get-ChildItem "dist\installer\MoteHalo-Setup-*.exe"
           $lines = @()
           $md = @(
             '### Windows CI Build Artifacts',
@@ -188,12 +188,12 @@ jobs:
       - name: Upload Windows CI artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: mote-windows-ci-${{ github.sha }}
+          name: motehalo-windows-ci-${{ github.sha }}
           retention-days: 14
           path: |
-            dist/windows/Mote.exe
-            dist/windows/mote-cli.exe
-            dist/installer/Mote-Setup-*.exe
+            dist/windows/MoteHalo.exe
+            dist/windows/motehalo-cli.exe
+            dist/installer/MoteHalo-Setup-*.exe
             dist/installer/SHA256SUMS.txt
 
   verify-and-build-macos:
@@ -228,42 +228,42 @@ jobs:
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
-          name: mote-web-dist-${{ github.sha }}
+          name: motehalo-web-dist-${{ github.sha }}
           path: web/dist
 
       - name: Go backend race tests on macOS (native)
         env:
           CGO_ENABLED: "1"
-          MOTE_DISABLE_OS_KEYRING: "1"
+          MOTEHALO_DISABLE_OS_KEYRING: "1"
         run: go -C backend test -race -count=1 ./...
 
-      - name: Build Zero-CGO macOS Mote.app & DMG (arm64 + amd64)
+      - name: Build Zero-CGO macOS MoteHalo.app & DMG (arm64 + amd64)
         run: |
-          go -C backend build -o /tmp/mote-cli ./cmd/mote-cli
-          /tmp/mote-cli macos build-dmg --arch arm64 --skip-web
-          /tmp/mote-cli macos build-dmg --arch amd64 --skip-web
+          go -C backend build -o /tmp/motehalo-cli ./cmd/motehalo-cli
+          /tmp/motehalo-cli macos build-dmg --arch arm64 --skip-web
+          /tmp/motehalo-cli macos build-dmg --arch amd64 --skip-web
 
-      - name: Smoke-verify macOS Mote.app bundle resource resolution (native)
+      - name: Smoke-verify macOS MoteHalo.app bundle resource resolution (native)
         env:
-          MOTE_DISABLE_OS_KEYRING: "1"
+          MOTEHALO_DISABLE_OS_KEYRING: "1"
         run: |
           HOST_ARCH="amd64"
           if [ "$(uname -m)" = "arm64" ]; then HOST_ARCH="arm64"; fi
           TMP_DATA="$(mktemp -d)"
-          OUT="$(dist/macos-${HOST_ARCH}/Mote.app/Contents/MacOS/Mote --smoke-verify --data-dir "$TMP_DATA")"
+          OUT="$(dist/macos-${HOST_ARCH}/MoteHalo.app/Contents/MacOS/MoteHalo --smoke-verify --data-dir "$TMP_DATA")"
           echo "$OUT"
-          echo "$OUT" | grep -q "MOTE_SMOKE_OK"
+          echo "$OUT" | grep -q "MOTEHALO_SMOKE_OK"
           rm -rf "$TMP_DATA"
 
       - name: Upload macOS CI artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: mote-macos-ci-${{ github.sha }}
+          name: motehalo-macos-ci-${{ github.sha }}
           retention-days: 14
           path: |
-            dist/installer/Mote-*-darwin-arm64.dmg
-            dist/installer/Mote-*-darwin-amd64.dmg
-            dist/installer/mote.rb
+            dist/installer/MoteHalo-*-darwin-arm64.dmg
+            dist/installer/MoteHalo-*-darwin-amd64.dmg
+            dist/installer/motehalo.rb
 
   verify-and-build-linux:
     name: Linux (${{ matrix.arch }} · Zero-CGO tar.gz + .deb)
@@ -304,35 +304,35 @@ jobs:
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
-          name: mote-web-dist-${{ github.sha }}
+          name: motehalo-web-dist-${{ github.sha }}
           path: web/dist
 
       - name: Go backend race tests on Linux (amd64 native)
         if: matrix.arch == 'amd64'
         env:
           CGO_ENABLED: "1"
-          MOTE_DISABLE_OS_KEYRING: "1"
+          MOTEHALO_DISABLE_OS_KEYRING: "1"
         run: go -C backend test -race -count=1 ./...
 
       - name: Build Zero-CGO Linux tar.gz & .deb
-        run: go -C backend run ./cmd/mote-cli linux build-deb --arch ${{ matrix.arch }} --skip-web
+        run: go -C backend run ./cmd/motehalo-cli linux build-deb --arch ${{ matrix.arch }} --skip-web
 
-      - name: Smoke-verify Linux mote binary (amd64 native)
+      - name: Smoke-verify Linux motehalo binary (amd64 native)
         if: matrix.arch == 'amd64'
         env:
-          MOTE_DISABLE_OS_KEYRING: "1"
+          MOTEHALO_DISABLE_OS_KEYRING: "1"
         run: |
           TMP_DATA="$(mktemp -d)"
-          OUT="$(dist/linux-amd64/mote --smoke-verify --data-dir "$TMP_DATA")"
+          OUT="$(dist/linux-amd64/motehalo --smoke-verify --data-dir "$TMP_DATA")"
           echo "$OUT"
-          echo "$OUT" | grep -q "MOTE_SMOKE_OK"
+          echo "$OUT" | grep -q "MOTEHALO_SMOKE_OK"
           rm -rf "$TMP_DATA"
 
       - name: Upload Linux CI artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: mote-linux-${{ matrix.arch }}-ci-${{ github.sha }}
+          name: motehalo-linux-${{ matrix.arch }}-ci-${{ github.sha }}
           retention-days: 14
           path: |
-            dist/installer/Mote-*-linux-${{ matrix.arch }}.tar.gz
-            dist/installer/mote_*_${{ matrix.arch }}.deb
+            dist/installer/MoteHalo-*-linux-${{ matrix.arch }}.tar.gz
+            dist/installer/motehalo_*_${{ matrix.arch }}.deb

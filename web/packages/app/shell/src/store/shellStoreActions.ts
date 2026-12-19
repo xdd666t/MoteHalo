@@ -1,5 +1,5 @@
-import type { AppEnvironment } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
+import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   getDefaultHomeRouteId,
   getDefaultPinnedRouteIds,
@@ -9,8 +9,8 @@ import {
   normalizePinnedRouteIds,
   type FileRelayPayload,
   type MainRouteId,
-} from "@mote/core-navigation";
-import { OperationTraceKeys } from "@mote/core-persistence";
+} from "@motehalo/core-navigation";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
 import {
   nextShellSidebarMode,
   reorderVisiblePinnedRoutes,
@@ -194,14 +194,14 @@ function buildFileRelayAndWindowActions(
         return refs;
       } catch (err) {
         set({ stagingDrop: false });
-        showMoteToast(err instanceof Error ? err.message : "暂存本地文件失败");
+        showMoteHaloToast(err instanceof Error ? err.message : "暂存本地文件失败");
         return [];
       }
     },
     pickNativeFiles: async (openDropPicker = true) => {
       try {
         const res = await env.backend.call("host.pickFiles", {
-          title: "选择本地文件投递到 Mote",
+          title: "选择本地文件投递到 MoteHalo",
         });
         if (!res.paths || res.paths.length === 0) return [];
         const refs = await env.backend.registerLocalFiles(res.paths);

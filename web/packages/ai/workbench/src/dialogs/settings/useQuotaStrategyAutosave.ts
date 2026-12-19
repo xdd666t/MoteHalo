@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { showMoteToast } from "@mote/core-design-system";
-import type { PlatformQuotaStrategyEntry } from "@mote/ai-sdk";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
+import type { PlatformQuotaStrategyEntry } from "@motehalo/ai-sdk";
 
 type SaveStatus = "saving" | "saved";
 type Draft = {
@@ -53,7 +53,7 @@ export function useQuotaStrategyAutosave(
           latest.current.delete(platform);
           setStatus(platform, undefined);
         }
-        showMoteToast("保存刷新与本地计算策略失败", { tone: "error" });
+        showMoteHaloToast("保存刷新与本地计算策略失败", { tone: "error" });
       }
     });
   }, [setStatus]);

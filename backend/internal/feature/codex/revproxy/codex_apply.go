@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/sessionfix"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/sessionfix"
 )
 
 // WriteCodexProxyFiles 将本地反代端点与密钥原子写入 Codex auth.json、config.toml 及可选 WSL 目录。
@@ -68,7 +68,7 @@ func WriteCodexProxyFiles(
 	return nil
 }
 
-// SanitizeProxyAPIKeyFromAuth 清理 auth.json 中可能残留的本地反代 sk-mote-codex- 密钥，防止请求直连官方时报 401。
+// SanitizeProxyAPIKeyFromAuth 清理 auth.json 中可能残留的本地反代 sk-motehalo-codex- 密钥，防止请求直连官方时报 401。
 func SanitizeProxyAPIKeyFromAuth(host spi.HostServices, codexHome, wslDir string, syncWSL bool) {
 	sanitizeOne := func(authPath string, writeCredStore bool) {
 		var raw []byte
@@ -86,7 +86,7 @@ func SanitizeProxyAPIKeyFromAuth(host spi.HostServices, codexHome, wslDir string
 			return
 		}
 		key, _ := doc["OPENAI_API_KEY"].(string)
-		if !strings.HasPrefix(strings.TrimSpace(key), "sk-mote-codex-") {
+		if !strings.HasPrefix(strings.TrimSpace(key), "sk-motehalo-codex-") {
 			return
 		}
 		delete(doc, "OPENAI_API_KEY")
@@ -163,7 +163,7 @@ func ApplyProxySwitchOrchestration(
 	if strings.TrimRight(actual, "/") != strings.TrimRight(req.BaseURL, "/") {
 		return res, fmt.Errorf("写入后网关地址核验失败")
 	}
-	alignWarns := syncProxySessionProviders(ctx, host, codexHome, wslDir, req.SyncWSL, proto.MoteCustomProviderID, req.AutoRestart && stopClient != nil, req.IsClientRunning)
+	alignWarns := syncProxySessionProviders(ctx, host, codexHome, wslDir, req.SyncWSL, proto.MoteHaloCustomProviderID, req.AutoRestart && stopClient != nil, req.IsClientRunning)
 	if req.AutoRestart && restartClient != nil {
 		if rw := strings.TrimSpace(restartClient(ctx)); rw != "" {
 			alignWarns = append(alignWarns, rw)

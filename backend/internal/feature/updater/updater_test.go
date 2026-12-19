@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/persistence"
 )
 
 type mockDesktopProvider struct {

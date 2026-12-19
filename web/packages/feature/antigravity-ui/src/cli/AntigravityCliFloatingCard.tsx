@@ -10,8 +10,8 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteButton, MoteProgressBar } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import type { AgyCLIInstallStatus } from "../types";
 import {
   useAgyCliController,
@@ -117,11 +117,11 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
       data-testid="agy-cli-install-floating"
       role="status"
       aria-live="polite"
-      className="mote-animate-panel pointer-events-auto flex w-[348px] max-w-[calc(100vw-32px)] flex-col gap-2.5 rounded-[13px] p-3.5 backdrop-blur-md"
+      className="motehalo-animate-panel pointer-events-auto flex w-[348px] max-w-[calc(100vw-32px)] flex-col gap-2.5 rounded-[13px] p-3.5 backdrop-blur-md"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: `1px solid ${failed ? "var(--mote-danger)" : justInstalled ? "var(--mote-success)" : "var(--mote-border-strong)"}`,
-        boxShadow: "var(--mote-shadow-float)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: `1px solid ${failed ? "var(--motehalo-danger)" : justInstalled ? "var(--motehalo-success)" : "var(--motehalo-border-strong)"}`,
+        boxShadow: "var(--motehalo-shadow-float)",
       }}
     >
       <div className="flex items-start justify-between gap-2">
@@ -130,15 +130,15 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
             style={{
               backgroundColor: justInstalled
-                ? "var(--mote-success-soft)"
+                ? "var(--motehalo-success-soft)"
                 : failed
-                  ? "var(--mote-danger-soft)"
-                  : "var(--mote-accent-soft)",
+                  ? "var(--motehalo-danger-soft)"
+                  : "var(--motehalo-accent-soft)",
               color: justInstalled
-                ? "var(--mote-success)"
+                ? "var(--motehalo-success)"
                 : failed
-                  ? "var(--mote-danger)"
-                  : "var(--mote-accent)",
+                  ? "var(--motehalo-danger)"
+                  : "var(--motehalo-accent)",
             }}
           >
             {justInstalled ? (
@@ -154,7 +154,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
           <div className="min-w-0">
             <div
               className="truncate text-xs font-semibold"
-              style={{ color: "var(--mote-text-primary)" }}
+              style={{ color: "var(--motehalo-text-primary)" }}
             >
               {justInstalled
                 ? `官方 agy CLI ${status.installedVersion ? `v${status.installedVersion} ` : ""}已安装就绪`
@@ -162,7 +162,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
                   ? `agy CLI 版本过旧（当前 v${status.installedVersion || "?"}，需 ≥ v${status.minimumVersion}）`
                   : "未检测到官方 Antigravity CLI (agy)"}
             </div>
-            <div className="text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {justInstalled
                 ? "现在查额将自动走官方签名 CLI 隔离通道，更稳更安全。"
                 : failed
@@ -177,8 +177,8 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
             data-testid="agy-cli-floating-dismiss"
             aria-label="关闭 agy CLI 安装提示"
             onClick={() => ctrl.dismiss()}
-            className="shrink-0 rounded p-0.5 cursor-pointer hover:bg-[var(--mote-surface-subtle)]"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            className="shrink-0 rounded p-0.5 cursor-pointer hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <X size={13} />
           </button>
@@ -188,12 +188,12 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
       {busy && (
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
               {phaseLabel(status)}
             </span>
             <span
               className="shrink-0 font-mono tabular-nums"
-              style={{ color: "var(--mote-text-tertiary)" }}
+              style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               {status.phase === "downloading" && status.totalBytes
                 ? `${formatBytes(status.receivedBytes)} / ${formatBytes(status.totalBytes)}`
@@ -204,14 +204,14 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
                     : "..."}
             </span>
           </div>
-          <MoteProgressBar percent={pct ?? 18} tone="accent" height={4} />
+          <MoteHaloProgressBar percent={pct ?? 18} tone="accent" height={4} />
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-1.5">
         {justInstalled ? (
           onRefreshAfterInstall && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="primary"
               icon={<RefreshCw size={12} />}
@@ -221,51 +221,51 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
               }}
             >
               立即刷新额度
-            </MoteButton>
+            </MoteHaloButton>
           )
         ) : busy ? (
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             data-testid="agy-cli-cancel-btn"
             onClick={() => void ctrl.cancelInstall()}
           >
             取消安装
-          </MoteButton>
+          </MoteHaloButton>
         ) : (
           <>
             {failed && (
               <>
                 {status.installCommand && (
-                  <MoteButton
+                  <MoteHaloButton
                     size="sm"
                     variant="ghost"
                     icon={<Copy size={12} />}
                     onClick={() => void onCopyText(status.installCommand!, "官方安装命令")}
                   >
                     复制命令
-                  </MoteButton>
+                  </MoteHaloButton>
                 )}
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="ghost"
                   icon={<RefreshCw size={12} />}
                   onClick={() => void ctrl.fetchStatus(true)}
                 >
                   重检
-                </MoteButton>
+                </MoteHaloButton>
               </>
             )}
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               icon={<FolderOpen size={12} />}
               onClick={() => void handlePickManual()}
             >
               手动指定
-            </MoteButton>
+            </MoteHaloButton>
             {status.supported && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="primary"
                 data-testid="agy-cli-install-btn"
@@ -273,7 +273,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
                 onClick={() => void ctrl.startInstall()}
               >
                 {failed ? "重试安装" : isOutdated ? "一键升级" : "一键安装"}
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </>
         )}

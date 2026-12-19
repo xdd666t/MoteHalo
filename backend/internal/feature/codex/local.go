@@ -7,19 +7,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"mote/backend/internal/feature/codex/revproxy"
+	"motehalo/backend/internal/feature/codex/revproxy"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 func (p *Plugin) authJSONPath() string   { return filepath.Join(p.codexHomeDir(), "auth.json") }
@@ -479,8 +479,8 @@ func (p *Plugin) launchOpenCodeAndClawSync(
 func (p *Plugin) syncOpenCodeEntry(ctx context.Context, accID string, pl Payload, creds Credentials, cfg Settings, expMs int64, addTarget, addWarn func(string)) {
 	usedV2, v2Target, v2Err := hostenv.SyncOpenCodeV2Credential(ctx, hostenv.OpenCodeV2SyncParams{
 		HomeDir: p.svc.Host.HomeDir(), AppDataDir: p.svc.Host.AppDataDir(), Isolated: p.svc.Host.IsolatedHost(),
-		IntegrationID: "openai", AccountKey: accID, ManagedPrefix: "cred_mote_codex_",
-		Label: "Mote", MethodID: "chatgpt-browser", RefreshToken: creds.RefreshToken,
+		IntegrationID: "openai", AccountKey: accID, ManagedPrefix: "cred_motehalo_codex_",
+		Label: "MoteHalo", MethodID: "chatgpt-browser", RefreshToken: creds.RefreshToken,
 		AccessToken: creds.AccessToken, ExpiresMs: expMs, MetadataAccountID: pl.AccountID,
 	})
 	ocSynced := false

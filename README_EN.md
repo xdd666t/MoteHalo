@@ -2,22 +2,22 @@
 
 <p><a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="./SECURITY.md">Security &amp; Audit</a></p>
 
-<img src="./docs/assets/readme/01-hero-cockpit.png" alt="Mote — Pin Major AI Coding Platform Quotas to Your OS Status Bar" width="100%" />
+<img src="./docs/assets/readme/01-hero-cockpit.png" alt="MoteHalo — Pin Major AI Coding Platform Quotas to Your OS Status Bar" width="100%" />
 
 <br /><br />
 
-# Mote
+# MoteHalo
 
 **Pin major AI coding platform quotas directly into your OS status bar: glance at live limits, switch full accounts instantly, track local usage from read-only logs, powered by a pure Go zero-CGO core.**
 
 <p>
-  <a href="https://github.com/xdd666t/mote/releases"><img src="https://img.shields.io/github/v/release/xdd666t/mote?style=flat-square&color=2563EB&label=Release" alt="Latest Release" /></a>
-  <a href="https://github.com/xdd666t/mote/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xdd666t/mote/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
+  <a href="https://github.com/xdd666t/MoteHalo/releases"><img src="https://img.shields.io/github/v/release/xdd666t/MoteHalo?style=flat-square&color=2563EB&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/xdd666t/MoteHalo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xdd666t/MoteHalo/ci.yml?style=flat-square&label=CI" alt="CI" /></a>
   <img src="https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-0EA5E9?style=flat-square" alt="Windows macOS Linux" />
   <img src="https://img.shields.io/badge/Core-Go%20Zero--CGO-10B981?style=flat-square" alt="Go Zero-CGO" />
   <a href="#security-architecture--verifiable-guards"><img src="https://img.shields.io/badge/Vault-OS%20Keyring%20%2B%20AES--256--GCM-8B5CF6?style=flat-square" alt="OS Keyring + AES-256-GCM" /></a>
   <a href="./SECURITY.md"><img src="https://img.shields.io/badge/Supply%20Chain-SLSA%20%2B%20Ed25519-0F766E?style=flat-square" alt="SLSA Provenance + Ed25519" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/github/license/xdd666t/mote?style=flat-square&color=475569&label=License" alt="MIT License" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/xdd666t/MoteHalo?style=flat-square&color=475569&label=License" alt="MIT License" /></a>
 </p>
 
 <p>
@@ -114,7 +114,7 @@ Built on a zero-hardcoded SPI microkernel that continuously scales to major AI c
   <tr>
     <td width="50%" valign="top">
       <strong>Zero-Config Auto-Detect Import &amp; Workbench</strong><br />
-      Paste any platform Token, account JSON, or Mote encrypted payload for <strong>cross-platform auto-detection</strong>—encrypted blobs expand inline decryption to import in one step and refresh only newly imported accounts. Paired with live search, multi-select batch actions, tags, recycle bin, and rollback history.
+      Paste any platform Token, account JSON, or MoteHalo encrypted payload for <strong>cross-platform auto-detection</strong>—encrypted blobs expand inline decryption to import in one step and refresh only newly imported accounts. Paired with live search, multi-select batch actions, tags, recycle bin, and rollback history.
     </td>
     <td width="50%" valign="top">
       <strong>Deep Multi-Instance Isolation &amp; Proxy Bridge</strong><br />
@@ -128,7 +128,7 @@ Built on a zero-hardcoded SPI microkernel that continuously scales to major AI c
     </td>
     <td width="50%" valign="top">
       <strong>User CLI &amp; Zero-Credential Local MCP</strong><br />
-      Ships with <code>mote-cli</code> and a zero-dependency local <code>stdio MCP</code> server so AI agents can inspect redacted quotas and trigger safe switches <strong>without ever seeing raw tokens or secrets</strong>.
+      Ships with <code>motehalo-cli</code> and a zero-dependency local <code>stdio MCP</code> server so AI agents can inspect redacted quotas and trigger safe switches <strong>without ever seeing raw tokens or secrets</strong>.
     </td>
   </tr>
 </table>
@@ -159,22 +159,22 @@ Built on a zero-hardcoded SPI microkernel that continuously scales to major AI c
 </details>
 
 <details>
-<summary><strong>Expand <code>mote-cli</code> &amp; local <code>stdio MCP</code> quick reference</strong></summary>
+<summary><strong>Expand <code>motehalo-cli</code> &amp; local <code>stdio MCP</code> quick reference</strong></summary>
 
 <br />
 
 ```powershell
 # Diagnose local daemon connectivity and runtime environment
-mote-cli doctor
+motehalo-cli doctor
 
 # Query registered platforms, redacted accounts, live quotas, and safe switch
-mote-cli account platforms
-mote-cli account list --platform codex
-mote-cli account quota --platform codex --account <id>
-mote-cli account switch --platform codex --account <id>
+motehalo-cli account platforms
+motehalo-cli account list --platform codex
+motehalo-cli account quota --platform codex --account <id>
+motehalo-cli account switch --platform codex --account <id>
 
 # Launch the zero-dependency local stdio MCP server (or copy client JSON in Settings)
-mote-cli mcp
+motehalo-cli mcp
 ```
 
 MCP exposes `check_connection`, `list_platforms`, `list_accounts`, `get_quota`, and `switch_account`: all read tools return strictly redacted summaries (zero secrets), and account switches route through the local daemon with pre-switch encrypted snapshots and concurrency locks.
@@ -206,7 +206,7 @@ High-frequency utilities distilled into a lightweight native workbench—tucked 
 
 ## Security Architecture & Verifiable Guards
 
-Handling multi-platform AI accounts and local credentials demands verifiable engineering, not vague promises. Every defense in Mote lives in auditable Go source code and public CI pipelines.
+Handling multi-platform AI accounts and local credentials demands verifiable engineering, not vague promises. Every defense in MoteHalo lives in auditable Go source code and public CI pipelines.
 
 <img src="./docs/assets/readme/06-engineered-restraint.png" alt="Engineered Restraint & Defense-in-Depth Security: Zero-Bloat Daemon, Default-Direct Anti-Risk, Opt-In Loopback Proxy Isolation, OS Keyring Vault, and SLSA CI" width="100%" />
 
@@ -215,7 +215,7 @@ flowchart LR
   subgraph LocalHost["Local Zero-Trust Boundary · Zero Telemetry · No Cloud Relay"]
     KR["OS Keyring (DPAPI / Keychain / Secret Service)"] -->|Seals 256-bit Master Key| Vault["AES-256-GCM Vault · SQLite WAL · HMAC Fingerprints"]
     Vault --> IPC["In-Process MyGo IPC & 127.0.0.1 + 256-bit Token"]
-    IPC -->|Redacted · Zero Secrets| MCP["mote-cli / stdio MCP"]
+    IPC -->|Redacted · Zero Secrets| MCP["motehalo-cli / stdio MCP"]
     Vault -->|Pre-Switch / Pre-Proxy Encrypted Snapshot| Snap["Atomic Rollback · Files / Creds / Key-Level SQLite"]
     Vault -.->|Codex Opt-In · 127.0.0.1 Only · Risk Prompt| RevProxy["On-Demand CLIProxyAPI Whitelist Pool (Off by Default)"]
   end
@@ -242,17 +242,17 @@ flowchart LR
 
 ## Install & Verify
 
-Download native binaries from [GitHub Releases](https://github.com/xdd666t/mote/releases):
+Download native binaries from [GitHub Releases](https://github.com/xdd666t/MoteHalo/releases):
 
 | OS | Package Formats | Notes |
 | :--- | :--- | :--- |
-| **Windows 10 / 11** | `Mote-Setup-*.exe` / `portable.zip` | User-space install (`%LOCALAPPDATA%\Programs\Mote`), UAC-free in-place updates |
-| **macOS (Apple Silicon / Intel)** | `Mote-*-darwin-*.dmg` / Homebrew Cask (`mote.rb`) | Native Menu Bar presence & macOS Keychain integration |
+| **Windows 10 / 11** | `MoteHalo-Setup-*.exe` / `portable.zip` | User-space install (`%LOCALAPPDATA%\Programs\MoteHalo`), UAC-free in-place updates |
+| **macOS (Apple Silicon / Intel)** | `MoteHalo-*-darwin-*.dmg` / Homebrew Cask (`motehalo.rb`) | Native Menu Bar presence & macOS Keychain integration |
 | **Linux (amd64 / arm64)** | `.AppImage` / `.deb` / `.rpm` / `.tar.gz` | Secret Service keyring support & system tray switcher |
 
 ```powershell
 # Verify build provenance directly against public GitHub Actions source
-gh attestation verify Mote-Setup-<version>.exe --repo xdd666t/mote
+gh attestation verify MoteHalo-Setup-<version>.exe --repo xdd666t/MoteHalo
 ```
 
 <details>
@@ -263,11 +263,11 @@ gh attestation verify Mote-Setup-<version>.exe --repo xdd666t/mote
 **Stack**: Pure Go Zero-CGO + MyGo native host + React 19 / TypeScript / Tailwind CSS / Zustand Vanilla / TanStack Query v5.
 
 ```powershell
-go -C backend run ./cmd/mote-cli arch gen-contracts   # Sync Go → TS strongly-typed RPC & OperationTrace contracts
-go -C backend run ./cmd/mote-cli arch check           # Enforce DAG layers, zero-platform-leak AST & line ratchet
+go -C backend run ./cmd/motehalo-cli arch gen-contracts   # Sync Go → TS strongly-typed RPC & OperationTrace contracts
+go -C backend run ./cmd/motehalo-cli arch check           # Enforce DAG layers, zero-platform-leak AST & line ratchet
 go -C backend test -race -count=1 ./...               # Go race-detector test suite
 pnpm --dir web install && pnpm --dir web typecheck && pnpm --dir web test && pnpm --dir web build
-go -C backend run ./cmd/mote-cli windows build-exe    # Zero-CGO desktop package (also supports macos / linux)
+go -C backend run ./cmd/motehalo-cli windows build-exe    # Zero-CGO desktop package (also supports macos / linux)
 ```
 
 </details>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { zedAIPlugin, zedFeatureManifest } from "../index";
 import { ZedAccountCard } from "../ZedAccountCard";
 import { ZedDetailBody } from "../ZedDetailBody";
@@ -84,7 +84,7 @@ function makeZedCtx(
   };
 }
 
-describe("@mote/feature-zed-ui", () => {
+describe("@motehalo/feature-zed-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(zedFeatureManifest.id).toBe("zed");
     expect(zedAIPlugin.id).toBe("zed");

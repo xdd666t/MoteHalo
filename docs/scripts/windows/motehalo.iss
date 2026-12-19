@@ -15,7 +15,7 @@
 #endif
 
 #ifndef OutputBaseName
-  #define OutputBaseName "Mote-Setup-" + MyAppVersion
+  #define OutputBaseName "MoteHalo-Setup-" + MyAppVersion
 #endif
 
 #ifndef CompressionMode
@@ -26,10 +26,10 @@
   #define CompressionThreads "8"
 #endif
 
-#define MyAppName "Mote"
-#define MyAppExeName "Mote.exe"
-#define MyAppPublisher "Mote"
-#define MyAppURL "https://github.com/xdd666t/mote"
+#define MyAppName "MoteHalo"
+#define MyAppExeName "MoteHalo.exe"
+#define MyAppPublisher "MoteHalo"
+#define MyAppURL "https://github.com/xdd666t/MoteHalo"
 
 [Setup]
 AppId={{6D7A1E4C-9B25-4D18-9F42-5E1C8A3D7B61}
@@ -40,7 +40,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={localappdata}\Programs\Mote
+DefaultDirName={localappdata}\Programs\MoteHalo
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
@@ -71,17 +71,18 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Mote.ico"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Mote.ico"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\MoteHalo.ico"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\MoteHalo.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
 
 [Code]
-procedure StopRunningMoteProcesses();
+procedure StopRunningMoteHaloProcesses();
 var
   ResultCode: Integer;
 begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM MoteHalo.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Mote.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(1000);
 end;
@@ -121,19 +122,21 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopRunningMoteProcesses();
+  StopRunningMoteHaloProcesses();
   CleanupMyGoUpdateTempDirs();
   Result := '';
 end;
 
 function InitializeUninstall(): Boolean;
 begin
-  StopRunningMoteProcesses();
+  StopRunningMoteHaloProcesses();
   Result := True;
 end;
 
 procedure CleanupAutoStartRegistry();
 begin
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'io.github.xdd666t.motehalo');
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'io.github.xdd666t.motehalo');
   RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'io.github.xdd666t.mote');
   RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'io.github.xdd666t.mote');
 end;

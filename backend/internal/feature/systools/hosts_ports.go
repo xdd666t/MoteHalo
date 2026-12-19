@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/systools/metrics"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/systools/metrics"
 )
 
 type HostsProfile struct {
@@ -71,7 +71,7 @@ func (r *Runtime) ApplyHostsContent(ctx context.Context, content string) (string
 		return "", fmt.Errorf("写入 %s 需要 root 权限，请使用 sudo 授权", hostsPath)
 	}
 
-	stagedPath := filepath.Join(r.paths.TempDir, fmt.Sprintf("mote-hosts-%d.txt", time.Now().UnixNano()))
+	stagedPath := filepath.Join(r.paths.TempDir, fmt.Sprintf("motehalo-hosts-%d.txt", time.Now().UnixNano()))
 	if err := persistence.AtomicWriteFile(stagedPath, []byte(content), 0o644); err != nil {
 		return "", err
 	}
@@ -285,10 +285,10 @@ func parsePortFromAddr(addr string) int {
 	return p
 }
 
-// KillProcessByPID 安全终止指定非系统关键进程（严禁终止 PID <= 4 或 Mote 自身）。
+// KillProcessByPID 安全终止指定非系统关键进程（严禁终止 PID <= 4 或 MoteHalo 自身）。
 func (r *Runtime) KillProcessByPID(ctx context.Context, pid int) error {
 	if pid <= 4 || pid == os.Getpid() {
-		return fmt.Errorf("出于安全保护，禁止终止系统核心进程或 Mote 自身 (PID=%d)", pid)
+		return fmt.Errorf("出于安全保护，禁止终止系统核心进程或 MoteHalo 自身 (PID=%d)", pid)
 	}
 	if runtime.GOOS == "windows" {
 		out, err := process.RunOneShot(ctx, process.StartOptions{

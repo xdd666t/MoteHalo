@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { MoteButton } from "../../controls";
-import { MoteDialogSurface, type MoteDialogSize } from "./MoteDialogSurface";
-import { MoteOverlayPortal } from "../MoteOverlayPortal";
-import { useRetainedValue, type MoteOverlayTier } from "../overlayStack";
+import { MoteHaloButton } from "../../controls";
+import { MoteHaloDialogSurface, type MoteHaloDialogSize } from "./MoteHaloDialogSurface";
+import { MoteHaloOverlayPortal } from "../MoteHaloOverlayPortal";
+import { useRetainedValue, type MoteHaloOverlayTier } from "../overlayStack";
 
-export interface MoteDialogFrameProps {
+export interface MoteHaloDialogFrameProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: string;
@@ -13,8 +13,8 @@ export interface MoteDialogFrameProps {
   readonly headerExtra?: React.ReactNode;
   readonly customHeader?: React.ReactNode;
   readonly hideHeader?: boolean;
-  readonly size?: MoteDialogSize;
-  readonly tier?: MoteOverlayTier;
+  readonly size?: MoteHaloDialogSize;
+  readonly tier?: MoteHaloOverlayTier;
   readonly maxWidth?: string;
   readonly fixedHeight?: string;
   readonly maxHeight?: string;
@@ -35,7 +35,7 @@ export interface MoteDialogFrameProps {
  * 声明式居中标准弹窗（基于 @radix-ui/react-dialog）：
  * 内置退场内容快照冻结，避免 open={Boolean(item)} 关闭退场期间内容闪白。
  */
-export const MoteDialogFrame: React.FC<MoteDialogFrameProps> = ({
+export const MoteHaloDialogFrame: React.FC<MoteHaloDialogFrameProps> = ({
   open,
   onClose,
   title,
@@ -84,7 +84,7 @@ export const MoteDialogFrame: React.FC<MoteDialogFrameProps> = ({
   const usesDefaultHeader = !retainedHeader && !retainedHideHeader;
 
   return (
-    <MoteOverlayPortal
+    <MoteHaloOverlayPortal
       open={open}
       onClose={onClose}
       ariaLabel={retainedTitle}
@@ -96,7 +96,7 @@ export const MoteDialogFrame: React.FC<MoteDialogFrameProps> = ({
       srOnlyTitle={!usesDefaultHeader}
       onNudgeChange={setNudging}
     >
-      <MoteDialogSurface
+      <MoteHaloDialogSurface
         title={retainedTitle}
         subtitle={retainedSubtitle}
         icon={retainedIcon}
@@ -120,12 +120,12 @@ export const MoteDialogFrame: React.FC<MoteDialogFrameProps> = ({
         onClose={onClose}
       >
         {retainedChildren}
-      </MoteDialogSurface>
-    </MoteOverlayPortal>
+      </MoteHaloDialogSurface>
+    </MoteHaloOverlayPortal>
   );
 };
 
-export interface MoteConfirmDialogProps {
+export interface MoteHaloConfirmDialogProps {
   readonly open: boolean;
   readonly title: string;
   readonly description: string;
@@ -137,7 +137,7 @@ export interface MoteConfirmDialogProps {
   readonly onConfirm: () => void;
 }
 
-export const MoteConfirmDialog: React.FC<MoteConfirmDialogProps> = ({
+export const MoteHaloConfirmDialog: React.FC<MoteHaloConfirmDialogProps> = ({
   open,
   title,
   description,
@@ -151,7 +151,7 @@ export const MoteConfirmDialog: React.FC<MoteConfirmDialogProps> = ({
   const retainedDesc = useRetainedValue(description, open);
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onCancel}
       title={title}
@@ -160,18 +160,18 @@ export const MoteConfirmDialog: React.FC<MoteConfirmDialogProps> = ({
       dismissible={!busy}
       footer={
         <>
-          <MoteButton variant="secondary" disabled={busy} onClick={onCancel}>
+          <MoteHaloButton variant="secondary" disabled={busy} onClick={onCancel}>
             {cancelLabel}
-          </MoteButton>
-          <MoteButton variant={danger ? "danger" : "primary"} disabled={busy} onClick={onConfirm}>
+          </MoteHaloButton>
+          <MoteHaloButton variant={danger ? "danger" : "primary"} disabled={busy} onClick={onConfirm}>
             {confirmLabel}
-          </MoteButton>
+          </MoteHaloButton>
         </>
       }
     >
-      <p className="text-[13px] leading-6" style={{ color: "var(--mote-text-secondary)" }}>
+      <p className="text-[13px] leading-6" style={{ color: "var(--motehalo-text-secondary)" }}>
         {retainedDesc}
       </p>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useAppEnvironment, useRpcQuery } from "@mote/app-desktop-ipc";
-import { showMoteToast, useRetainedPresence } from "@mote/core-design-system";
+import { useAppEnvironment, useRpcQuery } from "@motehalo/app-desktop-ipc";
+import { showMoteHaloToast, useRetainedPresence } from "@motehalo/core-design-system";
 import {
   AIStoreContext,
   DefaultGlobalAISettings,
@@ -13,7 +13,7 @@ import {
   useOptionalAIStoreApi,
   type AIDialogRequest,
   type ClientStatus,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { AIProgressBannerHost } from "./AIProgressBannerHost";
 import { AIAccountDialogsBridge } from "./dialogs/AIAccountDialogsBridge";
 import { AIInfraDialogsBridge } from "./dialogs/AIInfraDialogsBridge";
@@ -170,14 +170,14 @@ const AIWorkbenchDialogsHostInner: React.FC<{
   const copyText = (text: string, label = "内容") => {
     void env.backend
       .call("host.writeClipboard", { text })
-      .then(() => showMoteToast(`已复制${label}`))
-      .catch(() => showMoteToast("复制失败"));
+      .then(() => showMoteHaloToast(`已复制${label}`))
+      .catch(() => showMoteHaloToast("复制失败"));
   };
   const openExternal = (url: string) => {
-    void env.backend.call("host.openExternal", { url }).catch(() => showMoteToast("无法打开外部链接"));
+    void env.backend.call("host.openExternal", { url }).catch(() => showMoteHaloToast("无法打开外部链接"));
   };
   const openPath = (p: string) => {
-    void env.backend.call("host.openPath", { path: p }).catch(() => showMoteToast("无法打开路径"));
+    void env.backend.call("host.openPath", { path: p }).catch(() => showMoteHaloToast("无法打开路径"));
   };
   const pickClientExe = async (label: string): Promise<string | null> => {
     try {
@@ -276,7 +276,7 @@ export const AIRuntimeProvider: React.FC<{ readonly children: React.ReactNode }>
         ? `${ev.displayName} 账号被外部进程回弹为 ${toText}`
         : `${ev.displayName} 客户端凭据已外部变更为 ${toText}`;
       const suffix = ev.detail ? `（${ev.detail}）` : "";
-      showMoteToast(`${headline}${suffix}`);
+      showMoteHaloToast(`${headline}${suffix}`);
     });
     void store
       .getState()

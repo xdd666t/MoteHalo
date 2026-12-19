@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 // overlayBaseCache 缓存任务栏胶囊的 Layer 0 静态+低频底图（Fluent 底板、悬停高亮、矢量箭头、分割线、

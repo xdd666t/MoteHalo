@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 func TestMenuBarFormattingAndUnixPopoverPosition(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 
 // DefaultOperationTraceValues 定义平台壳与核心底座的轻量现场记忆键表。
 // 各业务模块（codex / antigravity / systools 等）的私有键在各自 internal/feature/<id>/ 中自声明，
-// 由 mote-cli arch gen-trace 同步至对应前端包并经 arch check 强制校验。
+// 由 motehalo-cli arch gen-trace 同步至对应前端包并经 arch check 强制校验。
 var DefaultOperationTraceValues = map[string]string{
 	"shell.active_route":   "ai-overview",
 	"shell.sidebar_mode":   "expanded",

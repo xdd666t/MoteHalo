@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	airuntime "mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
+	airuntime "motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func buildTestCockpitZip(t *testing.T, files map[string]any) []byte {
@@ -45,7 +45,7 @@ func newTestFullAIRuntime(t *testing.T) *airuntime.Runtime {
 	root := t.TempDir()
 	paths := foundation.AppPaths{
 		DataDir:    filepath.Join(root, "data"),
-		DBPath:     filepath.Join(root, "data", "mote.db"),
+		DBPath:     filepath.Join(root, "data", "motehalo.db"),
 		BackupsDir: filepath.Join(root, "backups"),
 		TempDir:    filepath.Join(root, "tmp"),
 	}

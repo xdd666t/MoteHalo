@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/core/process/unixparse"
+	"motehalo/backend/internal/core/process/unixparse"
 )
 
 var rePlistBundleID = regexp.MustCompile(`(?s)<key>\s*CFBundleIdentifier\s*</key>\s*<string>\s*([^<\s]+)\s*</string>`)
@@ -291,7 +291,7 @@ func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []
 	}
 
 	if _, err := os.Stat("/Applications/Warp.app"); err == nil {
-		tmpFile, fErr := os.CreateTemp("", "mote-warp-*.command")
+		tmpFile, fErr := os.CreateTemp("", "motehalo-warp-*.command")
 		if fErr == nil {
 			_, _ = tmpFile.WriteString("#!/bin/sh\nrm -f \"$0\"\n" + interactiveScript + "\n")
 			_ = tmpFile.Chmod(0o700)

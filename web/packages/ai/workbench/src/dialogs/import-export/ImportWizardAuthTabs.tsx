@@ -8,8 +8,8 @@ import {
   Loader2,
   XCircle,
 } from "lucide-react";
-import { MoteButton, MoteInput } from "@mote/core-design-system";
-import { getAIPlatformPlugin, type OAuthSessionView } from "@mote/ai-sdk";
+import { MoteHaloButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { getAIPlatformPlugin, type OAuthSessionView } from "@motehalo/ai-sdk";
 
 export interface StartOAuthOptions {
   readonly autoOpenBrowser?: boolean;
@@ -169,16 +169,16 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
       {authExtras}
 
       <div className="flex flex-wrap items-center gap-2">
-        <MoteButton
+        <MoteHaloButton
           variant="primary"
           disabled={startingAction !== null}
           icon={startingAction === "open" ? <Loader2 size={14} className="animate-spin" /> : <Globe size={14} />}
           onClick={() => void handleOpenOAuth()}
         >
           {plugin?.oauthButtonLabel ?? `打开 ${label} 浏览器授权`}
-        </MoteButton>
+        </MoteHaloButton>
         {!isQrMode && (
-          <MoteButton
+          <MoteHaloButton
             variant="secondary"
             data-testid="oauth-copy-link-btn"
             disabled={startingAction !== null}
@@ -186,26 +186,26 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
             onClick={() => void handleCopyAuthLink()}
           >
             复制授权链接
-          </MoteButton>
+          </MoteHaloButton>
         )}
         {activeOAuth && activeOAuth.status === "pending" && (
-          <MoteButton variant="ghost" onClick={() => void onCancelOAuth(activeOAuth.loginId)}>
+          <MoteHaloButton variant="ghost" onClick={() => void onCancelOAuth(activeOAuth.loginId)}>
             取消授权
-          </MoteButton>
+          </MoteHaloButton>
         )}
       </div>
 
       {activeOAuth ? (
         <div
           className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              {activeOAuth.status === "pending" && <Loader2 size={13} className="animate-spin" style={{ color: "var(--mote-accent)" }} />}
-              {activeOAuth.status === "completed" && !activeOAuth.warning && <CheckCircle2 size={13} style={{ color: "var(--mote-success)" }} />}
-              {activeOAuth.status === "completed" && activeOAuth.warning && <AlertTriangle size={13} style={{ color: "var(--mote-warning)" }} />}
-              {activeOAuth.status === "failed" && <XCircle size={13} style={{ color: "var(--mote-danger)" }} />}
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+              {activeOAuth.status === "pending" && <Loader2 size={13} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />}
+              {activeOAuth.status === "completed" && !activeOAuth.warning && <CheckCircle2 size={13} style={{ color: "var(--motehalo-success)" }} />}
+              {activeOAuth.status === "completed" && activeOAuth.warning && <AlertTriangle size={13} style={{ color: "var(--motehalo-warning)" }} />}
+              {activeOAuth.status === "failed" && <XCircle size={13} style={{ color: "var(--motehalo-danger)" }} />}
               {activeOAuth.status === "pending"
                 ? activeOAuth.builtinWindow
                   ? "等待内置授权窗口完成登录..."
@@ -230,27 +230,27 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
             <div
               data-testid="oauth-completed-warning"
               className="flex flex-col gap-2 rounded-[9px] px-3 py-2 text-[11px] leading-4"
-              style={{ backgroundColor: "var(--mote-warning-soft)", color: "var(--mote-warning)" }}
+              style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
             >
               <span>{activeOAuth.warning}</span>
               {activeOAuth.validationUrl && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <MoteButton
+                  <MoteHaloButton
                     size="sm"
                     variant="secondary"
                     icon={<ExternalLink size={12} />}
                     onClick={() => onOpenExternal(activeOAuth.validationUrl!)}
                   >
                     去验证
-                  </MoteButton>
-                  <MoteButton
+                  </MoteHaloButton>
+                  <MoteHaloButton
                     size="sm"
                     variant="ghost"
                     icon={<Copy size={12} />}
                     onClick={() => onCopyText(activeOAuth.validationUrl!, "验证链接（可粘贴到其他浏览器打开）")}
                   >
                     复制验证链接
-                  </MoteButton>
+                  </MoteHaloButton>
                 </div>
               )}
             </div>
@@ -258,21 +258,21 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
           {activeOAuth.userCode && (
             <div
               className="flex items-center justify-between rounded-[9px] px-3 py-2"
-              style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+              style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
             >
               <div>
-                <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>一次性设备授权码</div>
-                <div className="font-mono text-lg font-bold tracking-widest" style={{ color: "var(--mote-accent)" }}>
+                <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>一次性设备授权码</div>
+                <div className="font-mono text-lg font-bold tracking-widest" style={{ color: "var(--motehalo-accent)" }}>
                   {activeOAuth.userCode}
                 </div>
               </div>
-              <MoteButton size="sm" variant="soft" icon={<Copy size={12} />} onClick={() => onCopyText(activeOAuth.userCode!, "设备码")}>
+              <MoteHaloButton size="sm" variant="soft" icon={<Copy size={12} />} onClick={() => onCopyText(activeOAuth.userCode!, "设备码")}>
                 复制设备码
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           )}
           {activeOAuth.callbackHint && (
-            <p className="text-[11px] leading-4" style={{ color: "var(--mote-text-secondary)" }}>
+            <p className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-secondary)" }}>
               {activeOAuth.callbackHint}
             </p>
           )}
@@ -280,12 +280,12 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
             (activeOAuth.mode === "browser" || activeOAuth.mode === "callback" || activeOAuth.mode === "webview") &&
             plugin?.supportsManualOAuthCallback !== false && (
               <div className="flex items-center gap-2 pt-1">
-                <MoteInput
+                <MoteHaloInput
                   value={callbackUrl}
                   onChange={(e) => setCallbackUrl(e.target.value)}
                   placeholder="若未自动回调，粘贴浏览器或客户端回调链接"
                 />
-                <MoteButton
+                <MoteHaloButton
                   variant="secondary"
                   disabled={submitting || !callbackUrl.trim()}
                   onClick={async () => {
@@ -299,14 +299,14 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
                   }}
                 >
                   提交
-                </MoteButton>
+                </MoteHaloButton>
               </div>
             )}
         </div>
       ) : (
         <div
           className="rounded-[12px] p-3.5 text-xs leading-5"
-          style={{ backgroundColor: "var(--mote-surface-subtle)", color: "var(--mote-text-secondary)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
         >
           点击上方按钮可在系统默认浏览器打开官方登录页，或直接复制授权链接粘贴到任意浏览器 / 独立配置文件中完成登录；所有 Token 直接与官方服务器交换并经本机 AES-256-GCM 加密存储，不经过任何第三方中转。
           {plugin?.oauthNote ? `（${plugin.oauthNote}）` : ""}

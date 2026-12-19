@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	contextMenuVerbName = "MoteFileUnlocker"
-	contextMenuLabel    = "使用 Mote 解除占用 / 强制删除"
+	contextMenuVerbName = "MoteHaloFileUnlocker"
+	contextMenuLabel    = "使用 MoteHalo 解除占用 / 强制删除"
 	contextMenuFileKey  = `Software\Classes\*\shell\` + contextMenuVerbName
 	contextMenuDirKey   = `Software\Classes\Directory\shell\` + contextMenuVerbName
 )
@@ -51,7 +51,7 @@ func SetContextMenuEnabled(enabled bool) (ContextMenuStatus, error) {
 	exe := resolveCurrentDesktopExePath()
 	if enabled {
 		if exe == "" {
-			return GetContextMenuStatus(), fmt.Errorf("无法定位当前 Mote 可执行文件路径")
+			return GetContextMenuStatus(), fmt.Errorf("无法定位当前 MoteHalo 可执行文件路径")
 		}
 		if err := installContextMenuAt(registry.CURRENT_USER, contextMenuFileKey, contextMenuDirKey, exe); err != nil {
 			return GetContextMenuStatus(), err

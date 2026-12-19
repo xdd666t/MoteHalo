@@ -8,7 +8,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import { MoteBadge, MoteButton, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import type { CodexCLIStatus } from "../types";
 
 export function isCliInstallBusy(st: CodexCLIStatus | null): boolean {
@@ -92,14 +92,14 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
         data-testid={`${testIdPrefix}-cli-installing`}
         className="flex flex-col gap-1.5 rounded-[10px] px-3 py-2 text-[11px]"
         style={{
-          backgroundColor: "var(--mote-accent-soft)",
-          border: "1px solid var(--mote-border)",
-          color: "var(--mote-text-primary)",
+          backgroundColor: "var(--motehalo-accent-soft)",
+          border: "1px solid var(--motehalo-border)",
+          color: "var(--motehalo-text-primary)",
         }}
       >
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 font-medium">
-            <Loader2 size={12} className="shrink-0 animate-spin" style={{ color: "var(--mote-accent)" }} />
+            <Loader2 size={12} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             <span className="truncate">
               {cliStatus.installPhase === "downloading"
                 ? `正在下载官方 Codex CLI${cliStatus.targetVersion ? ` v${cliStatus.targetVersion}` : ""}（${formatMB(cliStatus.receivedBytes)}${cliStatus.totalBytes ? ` / ${formatMB(cliStatus.totalBytes)}` : ""}）`
@@ -111,12 +111,12 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             data-testid={`${testIdPrefix}-cancel-install-btn`}
             onClick={onCancelInstallCli}
             className="shrink-0 cursor-pointer font-semibold underline"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             取消{verb}
           </button>
         </div>
-        <MoteProgressBar percent={calcInstallPercent(cliStatus)} tone="accent" height={4} />
+        <MoteHaloProgressBar percent={calcInstallPercent(cliStatus)} tone="accent" height={4} />
       </div>
     );
   }
@@ -144,9 +144,9 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
         data-testid={`${testIdPrefix}-cli-missing`}
         className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11px]"
         style={{
-          backgroundColor: "var(--mote-warning-soft)",
-          border: "1px solid var(--mote-border)",
-          color: "var(--mote-warning)",
+          backgroundColor: "var(--motehalo-warning-soft)",
+          border: "1px solid var(--motehalo-border)",
+          color: "var(--motehalo-warning)",
         }}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -156,12 +156,12 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
           </span>
           <span className="pl-5 text-[10px] opacity-90">
             {isIncompatible
-              ? "将免 Node.js 自动下载最新官方独立二进制至 Mote 工具目录（SHA-512 校验，安全排空在途任务后原子切换，不改动系统全局环境）"
+              ? "将免 Node.js 自动下载最新官方独立二进制至 MoteHalo 工具目录（SHA-512 校验，安全排空在途任务后原子切换，不改动系统全局环境）"
               : "点击一键免 Node.js 安装官方二进制（SHA-512 校验），自动配置隔离沙盒环境"}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="primary"
             data-testid={`${testIdPrefix}-install-cli-btn`}
@@ -169,7 +169,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             onClick={onInstallCli}
           >
             {actionLabel}
-          </MoteButton>
+          </MoteHaloButton>
           <button
             type="button"
             onClick={onProbeCli}
@@ -189,29 +189,29 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
       data-testid={`${testIdPrefix}-cli-ready`}
       className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11px]"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
       <div className="flex min-w-0 items-center gap-2">
         {checkingCli ? (
-          <Loader2 size={13} className="shrink-0 animate-spin" style={{ color: "var(--mote-accent)" }} />
+          <Loader2 size={13} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
         ) : (
-          <ShieldCheck size={14} className="shrink-0" style={{ color: "var(--mote-success)" }} />
+          <ShieldCheck size={14} className="shrink-0" style={{ color: "var(--motehalo-success)" }} />
         )}
-        <span className="truncate font-medium" style={{ color: "var(--mote-text-primary)" }}>
+        <span className="truncate font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
           {readyTitle}
         </span>
         {compatible && (
-          <MoteBadge tone="success">
+          <MoteHaloBadge tone="success">
             <span className="inline-flex items-center gap-1">
               <CheckCircle2 size={10} />
               {cliStatus?.version ? `CLI v${cliStatus.version}` : "已就绪"}
             </span>
-          </MoteBadge>
+          </MoteHaloBadge>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2.5 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+      <div className="flex shrink-0 items-center gap-2.5 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span className="hidden sm:inline">{readyHint}</span>
         {compatible && cliStatus?.updateAvailable && cliStatus.latestVersion ? (
           <button
@@ -219,7 +219,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             data-testid={`${testIdPrefix}-upgrade-cli-btn`}
             onClick={onInstallCli}
             className="inline-flex cursor-pointer items-center gap-1 font-medium underline"
-            style={{ color: "var(--mote-accent)" }}
+            style={{ color: "var(--motehalo-accent)" }}
           >
             <ArrowUpCircle size={11} />
             升级至 v{cliStatus.latestVersion}
@@ -231,7 +231,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             data-testid={`${testIdPrefix}-check-update-btn`}
             onClick={onCheckUpdate}
             className="inline-flex cursor-pointer items-center gap-1 hover:underline disabled:opacity-50"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <RefreshCw size={10} className={checkingUpdate ? "animate-spin" : ""} />
             {checkingUpdate ? "检查中..." : "检查 CLI 更新"}

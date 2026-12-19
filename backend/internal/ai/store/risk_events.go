@@ -3,9 +3,9 @@ package store
 import (
 	"context"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/spi/risk"
-	"mote/backend/internal/ai/store/riskstore"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi/risk"
+	"motehalo/backend/internal/ai/store/riskstore"
 )
 
 func (r *Repository) ListAccountRiskEvents(ctx context.Context, platform, accountID string, limit int) ([]spi.AccountRiskEvent, error) {

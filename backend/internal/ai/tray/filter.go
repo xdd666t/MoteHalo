@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 type tabFilterState struct {

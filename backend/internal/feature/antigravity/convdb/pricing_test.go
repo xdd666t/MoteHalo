@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
 )
 
 func TestGeminiHeliumPricingAndNormalization(t *testing.T) {

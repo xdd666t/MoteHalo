@@ -68,7 +68,7 @@ func pickFreeLoopbackAddr(t *testing.T) string {
 	return addr
 }
 
-// TestRealDesktopExeMyGoPublicUpdateE2E 编译真实零 CGO Mote.exe (v0.1.0) 在独立安装目录运行，
+// TestRealDesktopExeMyGoPublicUpdateE2E 编译真实零 CGO MoteHalo.exe (v0.1.0) 在独立安装目录运行，
 // 连接零 Token 公开更新源执行真实 MyGo Ed25519 验签与原地热更新，验证 forceUpdate 透传与磁盘文件真实替换。
 func TestRealDesktopExeMyGoPublicUpdateE2E(t *testing.T) {
 	if testing.Short() {
@@ -83,7 +83,7 @@ func TestRealDesktopExeMyGoPublicUpdateE2E(t *testing.T) {
 
 	installDir := t.TempDir()
 	dataDir := t.TempDir()
-	exePath := filepath.Join(installDir, "Mote.exe")
+	exePath := filepath.Join(installDir, "MoteHalo.exe")
 	webDistDir := filepath.Join(installDir, "web-dist")
 	if err := os.MkdirAll(filepath.Join(webDistDir, "assets"), 0o755); err != nil {
 		t.Fatal(err)
@@ -102,19 +102,19 @@ func TestRealDesktopExeMyGoPublicUpdateE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 	ldflags := fmt.Sprintf(
-		"-s -w -X mote/backend/internal/core/foundation.BuildVersion=0.1.0 -X github.com/egoist/mygo.production=1 -X github.com/egoist/mygo.packageUpdateFeed=https://github.com/xdd666t/mote/releases/latest/download/update-windows-amd64.json -X github.com/egoist/mygo.packageUpdateKey=%s -X mote/backend/internal/desktophost/updater.updatePublicKey=%s",
+		"-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=0.1.0 -X github.com/egoist/mygo.production=1 -X github.com/egoist/mygo.packageUpdateFeed=https://github.com/xdd666t/MoteHalo/releases/latest/download/update-windows-amd64.json -X github.com/egoist/mygo.packageUpdateKey=%s -X motehalo/backend/internal/desktophost/updater.updatePublicKey=%s",
 		pubB64, pubB64,
 	)
-	buildCmd := exec.Command("go", "build", "-ldflags="+ldflags, "-o", exePath, "./cmd/mote-desktop")
+	buildCmd := exec.Command("go", "build", "-ldflags="+ldflags, "-o", exePath, "./cmd/motehalo-desktop")
 	buildCmd.Dir = backendDir
 	buildCmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, bErr := buildCmd.CombinedOutput(); bErr != nil {
-		t.Fatalf("compile real Mote.exe failed: %v\n%s", bErr, string(out))
+		t.Fatalf("compile real MoteHalo.exe failed: %v\n%s", bErr, string(out))
 	}
 
 	newIndexBytes := []byte("<html>updated-v0.1.2-public</html>")
 	newChunkBytes := []byte("export const CodexPage = () => 'v0.1.2';")
-	newMarkerBytes := []byte("mote-hot-updated-0.1.2")
+	newMarkerBytes := []byte("motehalo-hot-updated-0.1.2")
 	archiveBytes, sig := buildSignedTestTarGz(t, priv, map[string][]byte{
 		"web-dist/index.html":                  newIndexBytes,
 		"web-dist/assets/CodexPage-NEWHASH9.js": newChunkBytes,
@@ -133,13 +133,13 @@ func TestRealDesktopExeMyGoPublicUpdateE2E(t *testing.T) {
 				"version":     "0.1.2",
 				"notes":       "- 公开免 Token MyGo 原地热更新端到端验证",
 				"date":        time.Now().UTC().Format(time.RFC3339),
-				"url":         srv.URL + "/Mote-0.1.2-windows-amd64.tar.gz",
+				"url":         srv.URL + "/MoteHalo-0.1.2-windows-amd64.tar.gz",
 				"size":        len(archiveBytes),
 				"signature":   sig,
 				"forceUpdate": true,
 			}
 			_ = json.NewEncoder(w).Encode(manifestObj)
-		case "/Mote-0.1.2-windows-amd64.tar.gz":
+		case "/MoteHalo-0.1.2-windows-amd64.tar.gz":
 			_, _ = w.Write(archiveBytes)
 		default:
 			http.NotFound(w, r)
@@ -160,14 +160,14 @@ func TestRealDesktopExeMyGoPublicUpdateE2E(t *testing.T) {
 		updateFeedEnvKey+"="+srv.URL+"/update-windows-amd64.json",
 	)
 	if err := proc.Start(); err != nil {
-		t.Fatalf("start Mote.exe failed: %v", err)
+		t.Fatalf("start MoteHalo.exe failed: %v", err)
 	}
 	defer func() {
 		_ = proc.Process.Kill()
 		_, _ = proc.Process.Wait()
 	}()
 
-	endpointFile := filepath.Join(dataDir, "mote-ipc.endpoint.json")
+	endpointFile := filepath.Join(dataDir, "motehalo-ipc.endpoint.json")
 	var sessionToken string
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
@@ -183,16 +183,16 @@ func TestRealDesktopExeMyGoPublicUpdateE2E(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if sessionToken == "" {
-		t.Fatalf("Mote backend endpoint metadata not ready within timeout")
+		t.Fatalf("MoteHalo backend endpoint metadata not ready within timeout")
 	}
 
-	rpcReqBody := `{"requestId":"mote-e2e-1","method":"updater.check","params":{"manual":false}}`
+	rpcReqBody := `{"requestId":"motehalo-e2e-1","method":"updater.check","params":{"manual":false}}`
 	req, err := http.NewRequest(http.MethodPost, "http://"+listenAddr+"/api/rpc", strings.NewReader(rpcReqBody))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Mote-Token", sessionToken)
+	req.Header.Set("X-MoteHalo-Token", sessionToken)
 	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
 	if err != nil {
 		t.Fatalf("RPC updater.check failed: %v", err)
@@ -289,13 +289,13 @@ func waitForEndpointMeta(t *testing.T, endpointFile string, excludePID int, time
 
 func callUpdaterRPC(t *testing.T, listenAddr, token, method string, params string) []byte {
 	t.Helper()
-	body := fmt.Sprintf(`{"requestId":"mote-e2e-%s","method":"%s","params":%s}`, method, method, params)
+	body := fmt.Sprintf(`{"requestId":"motehalo-e2e-%s","method":"%s","params":%s}`, method, method, params)
 	req, err := http.NewRequest(http.MethodPost, "http://"+listenAddr+"/api/rpc", strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Mote-Token", token)
+	req.Header.Set("X-MoteHalo-Token", token)
 	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
 	if err != nil {
 		t.Fatalf("RPC %s failed: %v", method, err)
@@ -308,14 +308,14 @@ func callUpdaterRPC(t *testing.T, listenAddr, token, method string, params strin
 func buildRealDesktopTestExe(t *testing.T, backendDir, outPath, version, pubB64 string) {
 	t.Helper()
 	ldflags := fmt.Sprintf(
-		"-s -w -X mote/backend/internal/core/foundation.BuildVersion=%s -X github.com/egoist/mygo.production=1 -X github.com/egoist/mygo.packageUpdateFeed=https://github.com/xdd666t/mote/releases/latest/download/update-windows-amd64.json -X github.com/egoist/mygo.packageUpdateKey=%s -X mote/backend/internal/desktophost/updater.updatePublicKey=%s",
+		"-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=%s -X github.com/egoist/mygo.production=1 -X github.com/egoist/mygo.packageUpdateFeed=https://github.com/xdd666t/MoteHalo/releases/latest/download/update-windows-amd64.json -X github.com/egoist/mygo.packageUpdateKey=%s -X motehalo/backend/internal/desktophost/updater.updatePublicKey=%s",
 		version, pubB64, pubB64,
 	)
-	cmd := exec.Command("go", "build", "-ldflags="+ldflags, "-o", outPath, "./cmd/mote-desktop")
+	cmd := exec.Command("go", "build", "-ldflags="+ldflags, "-o", outPath, "./cmd/motehalo-desktop")
 	cmd.Dir = backendDir
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("compile Mote.exe v%s failed: %v\n%s", version, err, string(out))
+		t.Fatalf("compile MoteHalo.exe v%s failed: %v\n%s", version, err, string(out))
 	}
 }
 
@@ -325,7 +325,7 @@ func openDeleteLockHandle(t *testing.T, path string) windows.Handle {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 仅共享 READ（刻意不带 FILE_SHARE_DELETE），精确复现外部进程/杀软阻止原地重命名 Mote.exe 的场景。
+	// 仅共享 READ（刻意不带 FILE_SHARE_DELETE），精确复现外部进程/杀软阻止原地重命名 MoteHalo.exe 的场景。
 	h, err := windows.CreateFile(
 		ptr,
 		windows.GENERIC_READ,
@@ -341,8 +341,8 @@ func openDeleteLockHandle(t *testing.T, path string) windows.Handle {
 	return h
 }
 
-// TestRealDesktopExeWindowsLockedFallbackE2E 真实复现 Windows 原地重命名 Mote.exe 被锁定/拒绝访问
-// （rename Mote.exe .Mote.exe.old-*: Access is denied / sharing violation），验证自动转入退出后
+// TestRealDesktopExeWindowsLockedFallbackE2E 真实复现 Windows 原地重命名 MoteHalo.exe 被锁定/拒绝访问
+// （rename MoteHalo.exe .MoteHalo.exe.old-*: Access is denied / sharing violation），验证自动转入退出后
 // Ed25519 验签暂存更新、独立 helper 等待旧进程退出后清除只读属性完成替换并重启到 v0.1.2 全闭环。
 func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 	if testing.Short() {
@@ -358,8 +358,8 @@ func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 	installDir := t.TempDir()
 	dataDir := t.TempDir()
 	buildDir := t.TempDir()
-	exePath := filepath.Join(installDir, "Mote.exe")
-	newExeBuilt := filepath.Join(buildDir, "Mote-new.exe")
+	exePath := filepath.Join(installDir, "MoteHalo.exe")
+	newExeBuilt := filepath.Join(buildDir, "MoteHalo-new.exe")
 	webDistDir := filepath.Join(installDir, "web-dist")
 	if err := os.MkdirAll(webDistDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -381,7 +381,7 @@ func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 	}
 	newIndexBytes := []byte("<html>v0.1.2-staged-replaced</html>")
 	archiveBytes, sig := buildSignedTestTarGz(t, priv, map[string][]byte{
-		"Mote.exe":            newExeBytes,
+		"MoteHalo.exe":            newExeBytes,
 		"web-dist/index.html": newIndexBytes,
 	})
 
@@ -393,11 +393,11 @@ func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 				"version":   "0.1.2",
 				"notes":     "- Windows 锁定目录退出后自动替换回归验证",
 				"date":      time.Now().UTC().Format(time.RFC3339),
-				"url":       srv.URL + "/Mote-0.1.2-windows-amd64.tar.gz",
+				"url":       srv.URL + "/MoteHalo-0.1.2-windows-amd64.tar.gz",
 				"size":      len(archiveBytes),
 				"signature": sig,
 			})
-		case "/Mote-0.1.2-windows-amd64.tar.gz":
+		case "/MoteHalo-0.1.2-windows-amd64.tar.gz":
 			_, _ = w.Write(archiveBytes)
 		default:
 			http.NotFound(w, r)
@@ -410,7 +410,7 @@ func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 	proc.Dir = installDir
 	proc.Env = append(os.Environ(), updateFeedEnvKey+"="+srv.URL+"/update-windows-amd64.json")
 	if err := proc.Start(); err != nil {
-		t.Fatalf("start Mote.exe v0.1.0 failed: %v", err)
+		t.Fatalf("start MoteHalo.exe v0.1.0 failed: %v", err)
 	}
 	var relaunchedPID int
 	t.Cleanup(func() {
@@ -425,7 +425,7 @@ func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 		}
 	})
 
-	endpointFile := filepath.Join(dataDir, "mote-ipc.endpoint.json")
+	endpointFile := filepath.Join(dataDir, "motehalo-ipc.endpoint.json")
 	oldEP := waitForEndpointMeta(t, endpointFile, 0, 15*time.Second)
 
 	// 制造只读属性 + 禁止删除共享锁，使 mygo 原地 swapFiles 必然触发重命名失败
@@ -460,7 +460,7 @@ func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 		t.Fatalf("expected staged fallback to reach Ready, got %+v (raw=%s)", checkEnv.Result, string(rawCheck))
 	}
 
-	// 释放外部文件锁并触发「立即重启」：旧进程启动外部 helper 后退出，helper 替换 Mote.exe 并拉起 v0.1.2
+	// 释放外部文件锁并触发「立即重启」：旧进程启动外部 helper 后退出，helper 替换 MoteHalo.exe 并拉起 v0.1.2
 	releaseLock()
 	_ = callUpdaterRPC(t, listenAddr, oldEP.Token, "updater.install", `{}`)
 

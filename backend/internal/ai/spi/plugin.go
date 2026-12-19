@@ -8,16 +8,16 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/platform"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/platform"
+	"motehalo/backend/internal/core/process"
 )
 
 // ErrSwitchStateNotSaved means the client was switched but local bookkeeping failed.
-var ErrSwitchStateNotSaved = errors.New("客户端已切号，但 Mote 未能保存当前账号，请核对客户端登录状态")
+var ErrSwitchStateNotSaved = errors.New("客户端已切号，但 MoteHalo 未能保存当前账号，请核对客户端登录状态")
 
 // CredentialStore 抽象跨平台操作系统凭据库（生产用 OS 实现，单测用纯内存实现）。
 type CredentialStore interface {

@@ -6,7 +6,7 @@ import {
   type ClientStatus,
   type GlobalAISettings,
   type PlatformDescriptor,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { AIHubSettingsDialog } from "../dialogs/settings/AIHubSettingsDialog";
 import { PlatformToolbar } from "../components/PlatformToolbar";
 

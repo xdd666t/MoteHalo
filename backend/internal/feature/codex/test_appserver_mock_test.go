@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"mote/backend/internal/core/process"
-	"mote/backend/internal/feature/codex/appserver"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 type fakeAppServerSession struct {

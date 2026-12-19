@@ -11,7 +11,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { MoteBadge, MoteInput, MoteSwitch } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -22,7 +22,7 @@ import {
   type PlatformSnapshot,
   type TaskResumeMode,
   type TaskResumeResult,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 const RESUME_MODE_OPTIONS: readonly {
   readonly id: TaskResumeMode;
@@ -118,9 +118,9 @@ export const AutoSwitchTaskResumeCard: React.FC<{
       data-testid="autoswitch-task-resume-card"
       className="flex min-w-0 flex-col gap-3 rounded-[14px] p-4"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       <div className="flex items-center justify-between gap-3">
@@ -128,25 +128,25 @@ export const AutoSwitchTaskResumeCard: React.FC<{
           <span
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
             style={{
-              backgroundColor: enabled ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-              color: enabled ? "var(--mote-accent)" : "var(--mote-text-tertiary)",
+              backgroundColor: enabled ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+              color: enabled ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
             }}
           >
             <PlayCircle size={14} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
+              <span className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
                 切号后任务自动续跑
               </span>
-              {enabled && <MoteBadge tone={resumeBadge.tone}>{resumeBadge.text}</MoteBadge>}
+              {enabled && <MoteHaloBadge tone={resumeBadge.tone}>{resumeBadge.text}</MoteHaloBadge>}
             </div>
-            <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               如 {displayName} 在强切时打断当前任务，自动交接上下文给新号继续执行
             </div>
           </div>
         </div>
-        <MoteSwitch
+        <MoteHaloSwitch
           checked={enabled}
           ariaLabel="开启切号后任务自动续跑"
           onChange={(autoResumeEnabled) => onPatchImmediate({ autoResumeEnabled })}
@@ -158,22 +158,22 @@ export const AutoSwitchTaskResumeCard: React.FC<{
           data-testid="autoswitch-last-resume-status"
           className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] px-3 py-2 text-[11px]"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex min-w-0 items-center gap-1.5">
             {lastResume.succeeded ? (
-              <CheckCircle2 size={12} style={{ color: "var(--mote-success)" }} className="shrink-0" />
+              <CheckCircle2 size={12} style={{ color: "var(--motehalo-success)" }} className="shrink-0" />
             ) : (
-              <ShieldAlert size={12} style={{ color: "var(--mote-warning)" }} className="shrink-0" />
+              <ShieldAlert size={12} style={{ color: "var(--motehalo-warning)" }} className="shrink-0" />
             )}
-            <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
               {lastResume.error || lastResume.message}
             </span>
           </div>
           {lastResume.executedAtMs ? (
-            <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {formatShortDateTime(lastResume.executedAtMs)}
             </span>
           ) : null}
@@ -185,7 +185,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
         <div
           data-testid="autoswitch-task-resume-options"
           className="flex flex-col gap-3.5 pt-3.5"
-          style={{ borderTop: "1px solid var(--mote-border)" }}
+          style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="任务续跑模式">
             {RESUME_MODE_OPTIONS.map((opt) => {
@@ -198,17 +198,17 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                   aria-checked={active}
                   data-testid={`resume-mode-${opt.id}`}
                   onClick={() => onPatchImmediate({ autoResumeMode: opt.id })}
-                  className="mote-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+                  className="motehalo-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
                   style={{
-                    backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                    border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                    backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                    border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   }}
                 >
                   <div className="flex w-full items-center justify-between gap-1.5">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span
                         className="truncate text-xs font-semibold"
-                        style={{ color: active ? "var(--mote-accent)" : "var(--mote-text-primary)" }}
+                        style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
                       >
                         {opt.label}
                       </span>
@@ -216,9 +216,9 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                         <span
                           className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-semibold leading-none"
                           style={{
-                            backgroundColor: active ? "var(--mote-accent)" : "var(--mote-surface)",
-                            color: active ? "var(--mote-on-accent)" : "var(--mote-text-tertiary)",
-                            border: active ? "1px solid transparent" : "1px solid var(--mote-border)",
+                            backgroundColor: active ? "var(--motehalo-accent)" : "var(--motehalo-surface)",
+                            color: active ? "var(--motehalo-on-accent)" : "var(--motehalo-text-tertiary)",
+                            border: active ? "1px solid transparent" : "1px solid var(--motehalo-border)",
                           }}
                         >
                           {opt.badge}
@@ -229,15 +229,15 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                       aria-hidden="true"
                       className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
                       style={{
-                        backgroundColor: active ? "var(--mote-accent)" : "transparent",
-                        border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border-strong)",
-                        color: "var(--mote-on-accent)",
+                        backgroundColor: active ? "var(--motehalo-accent)" : "transparent",
+                        border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border-strong)",
+                        color: "var(--motehalo-on-accent)",
                       }}
                     >
                       {active && <Check size={10} strokeWidth={2.5} />}
                     </span>
                   </div>
-                  <span className="text-[11px] leading-4" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {opt.desc}
                   </span>
                 </button>
@@ -248,10 +248,10 @@ export const AutoSwitchTaskResumeCard: React.FC<{
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex h-5 items-center justify-between gap-2 text-xs">
-                <span className="truncate font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                <span className="truncate font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
                   30 分钟连续接力熔断上限
                 </span>
-                <span className="shrink-0 text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <span className="shrink-0 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   防止死循环耗尽号池
                 </span>
               </div>
@@ -269,11 +269,11 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                         setCustomRelayDraft("");
                         onPatchImmediate({ autoResumeMaxRelays: p.value });
                       }}
-                      className="mote-focus-ring inline-flex h-8 items-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-medium cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+                      className="motehalo-focus-ring inline-flex h-8 items-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
                       style={{
-                        backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                        color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                        border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                        backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                        color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                        border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                       }}
                     >
                       {p.label}
@@ -283,11 +283,11 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                 <label
                   data-testid="resume-max-relays-custom-box"
                   title="自定义 1-100 次"
-                  className="inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-xs font-medium cursor-text transition-colors focus-within:ring-2 focus-within:ring-[var(--mote-accent)]/25"
+                  className="inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-xs font-medium cursor-text transition-colors focus-within:ring-2 focus-within:ring-[var(--motehalo-accent)]/25"
                   style={{
-                    backgroundColor: !isPresetRelay ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                    color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                    border: !isPresetRelay ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                    backgroundColor: !isPresetRelay ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                    color: !isPresetRelay ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    border: !isPresetRelay ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   }}
                 >
                   <input
@@ -338,14 +338,14 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                         e.currentTarget.blur();
                       }
                     }}
-                    className="w-10 bg-transparent text-center font-mono text-xs font-medium tabular-nums outline-none placeholder:font-sans placeholder:text-[var(--mote-text-tertiary)]"
+                    className="w-10 bg-transparent text-center font-mono text-xs font-medium tabular-nums outline-none placeholder:font-sans placeholder:text-[var(--motehalo-text-tertiary)]"
                     style={{
-                      color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-primary)",
+                      color: !isPresetRelay ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)",
                     }}
                   />
                   <span
                     className="select-none text-[11px]"
-                    style={{ color: !isPresetRelay ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+                    style={{ color: !isPresetRelay ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
                   >
                     次
                   </span>
@@ -355,16 +355,16 @@ export const AutoSwitchTaskResumeCard: React.FC<{
 
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex h-5 items-center justify-between gap-2 text-xs">
-                <span className="truncate font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                <span className="truncate font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
                   交接附带工作区 Git 变更摘要
                 </span>
-                <MoteSwitch
+                <MoteHaloSwitch
                   checked={includeGit}
                   ariaLabel="交接上下文附带 Git 变更文件清单"
                   onChange={(autoResumeIncludeGit) => onPatchImmediate({ autoResumeIncludeGit })}
                 />
               </div>
-              <MoteInput
+              <MoteHaloInput
                 data-testid="resume-prompt-input"
                 className="h-8 text-xs"
                 value={tunables.autoResumePrompt ?? ""}
@@ -436,21 +436,21 @@ export const AutoSwitchRelayQueue: React.FC<{
     ? "flex flex-col gap-2.5 px-4 py-3.5"
     : "flex flex-col gap-2.5 rounded-[14px] p-4";
   const wrapperStyle: React.CSSProperties = embedded
-    ? { borderTop: "1px solid var(--mote-border)" }
+    ? { borderTop: "1px solid var(--motehalo-border)" }
     : {
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       };
 
   return (
     <div data-testid="autoswitch-relay-queue" className={wrapperClass} style={wrapperStyle}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-          <UserCheck size={13} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
+        <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+          <UserCheck size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
           <span>实时接力顺位</span>
           {view.triggerHint && (
-            <span className="truncate text-[11px] font-normal" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="truncate text-[11px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
               · {view.triggerHint}
             </span>
           )}
@@ -462,16 +462,16 @@ export const AutoSwitchRelayQueue: React.FC<{
               data-testid="relay-candidates-picker-btn"
               title="点击自定义自动切号候选账号池"
               onClick={onOpenCandidatePicker}
-              className="mote-focus-ring inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors hover:brightness-95"
+              className="motehalo-focus-ring inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors hover:brightness-95"
               style={{
                 backgroundColor:
                   candidates.length > 0
-                    ? "var(--mote-success-soft, rgba(22,163,74,0.11))"
-                    : "var(--mote-warning-soft, rgba(217,119,6,0.12))",
+                    ? "var(--motehalo-success-soft, rgba(22,163,74,0.11))"
+                    : "var(--motehalo-warning-soft, rgba(217,119,6,0.12))",
                 color:
                   candidates.length > 0
-                    ? "var(--mote-success, #16A34A)"
-                    : "var(--mote-warning, #D97706)",
+                    ? "var(--motehalo-success, #16A34A)"
+                    : "var(--motehalo-warning, #D97706)",
                 border:
                   candidates.length > 0
                     ? "1px solid rgba(22,163,74,0.24)"
@@ -482,23 +482,23 @@ export const AutoSwitchRelayQueue: React.FC<{
               <span className="opacity-75">· 自定义</span>
             </button>
           ) : (
-            <MoteBadge tone={candidates.length > 0 ? "success" : "warning"}>
+            <MoteHaloBadge tone={candidates.length > 0 ? "success" : "warning"}>
               可用候补 {candidates.length}
-            </MoteBadge>
+            </MoteHaloBadge>
           )}
           {(view.quarantinedCount ?? 0) > 0 && (
-            <MoteBadge tone="warning">临时隔离 {view.quarantinedCount}</MoteBadge>
+            <MoteHaloBadge tone="warning">临时隔离 {view.quarantinedCount}</MoteHaloBadge>
           )}
           {skipped.length > 0 && (
             <button
               type="button"
               data-testid="relay-skipped-toggle"
               onClick={() => setShowSkippedDetail((prev) => !prev)}
-              className="mote-focus-ring inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] cursor-pointer transition-colors hover:border-[var(--mote-border-strong)]"
+              className="motehalo-focus-ring inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
               style={{
-                color: "var(--mote-text-secondary)",
-                backgroundColor: "var(--mote-surface-subtle)",
-                border: "1px solid var(--mote-border)",
+                color: "var(--motehalo-text-secondary)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                border: "1px solid var(--motehalo-border)",
               }}
             >
               <span>已跳过 {skipped.length}</span>
@@ -513,25 +513,25 @@ export const AutoSwitchRelayQueue: React.FC<{
         <div
           className="flex min-w-0 flex-col justify-between gap-1.5 rounded-[10px] px-3 py-2.5 sm:w-[224px] sm:shrink-0"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between gap-1.5">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <span
                 className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: view.activeTitle || activeAccount ? "var(--mote-success)" : "var(--mote-border-strong)" }}
+                style={{ backgroundColor: view.activeTitle || activeAccount ? "var(--motehalo-success)" : "var(--motehalo-border-strong)" }}
               />
               当前值守
             </span>
             {activeAccount?.projection.planLabel && (
-              <MoteBadge tone="accent">{activeAccount.projection.planLabel}</MoteBadge>
+              <MoteHaloBadge tone="accent">{activeAccount.projection.planLabel}</MoteHaloBadge>
             )}
           </div>
           {view.activeTitle || activeAccount ? (
             <>
-              <div className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+              <div className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {maskIdentity(
                   view.activeTitle || activeAccount?.projection.title || activeAccount?.identity || "",
                   privacy,
@@ -539,18 +539,18 @@ export const AutoSwitchRelayQueue: React.FC<{
               </div>
               <div
                 className="flex items-center justify-between gap-1.5 font-mono text-[11px] tabular-nums"
-                style={{ color: "var(--mote-text-secondary)" }}
+                style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 <span>余量 {view.activeMetric || activeAccount?.projection.primaryMetric || "--"}</span>
                 {activeAccount?.projection.resetHint && (
-                  <span className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {activeAccount.projection.resetHint}
                   </span>
                 )}
               </div>
             </>
           ) : (
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               尚未绑定活跃账号
             </div>
           )}
@@ -560,9 +560,9 @@ export const AutoSwitchRelayQueue: React.FC<{
           <span
             className="flex h-6 w-6 items-center justify-center rounded-full"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
-              color: "var(--mote-text-tertiary)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
+              color: "var(--motehalo-text-tertiary)",
             }}
           >
             <ArrowRight size={12} />
@@ -574,16 +574,16 @@ export const AutoSwitchRelayQueue: React.FC<{
           <div
             className="flex min-h-[72px] min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[10px] px-4 py-3 text-left"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px dashed var(--mote-border-strong)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px dashed var(--motehalo-border-strong)",
             }}
           >
-            <Users size={15} className="shrink-0" style={{ color: "var(--mote-text-tertiary)" }} />
+            <Users size={15} className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
             <div className="min-w-0">
-              <div className="text-xs font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+              <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
                 当前规则下暂无可用健康候补
               </div>
-              <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 可导入更多账号，或在「高级护栏」放宽最低起跳余量
               </div>
             </div>
@@ -596,14 +596,14 @@ export const AutoSwitchRelayQueue: React.FC<{
                 data-testid={`relay-candidate-${idx + 1}`}
                 className="flex min-w-0 flex-col justify-between gap-1.5 rounded-[10px] px-3 py-2.5"
                 style={{
-                  backgroundColor: idx === 0 ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                  border: idx === 0 ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+                  backgroundColor: idx === 0 ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                  border: idx === 0 ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
                     className="inline-flex min-w-0 items-center gap-1 text-[10px] font-semibold"
-                    style={{ color: idx === 0 ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+                    style={{ color: idx === 0 ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
                   >
                     <span className="shrink-0">{idx === 0 ? "下一棒 #1" : `顺位 #${idx + 1}`}</span>
                     {item.prewarmed && (
@@ -611,7 +611,7 @@ export const AutoSwitchRelayQueue: React.FC<{
                         data-testid={`relay-prewarmed-${idx + 1}`}
                         title="OAuth 令牌与余额已提前预热，触阈 0 RTT 接管"
                         className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[9px] leading-none"
-                        style={{ backgroundColor: "var(--mote-success-soft, rgba(22,163,74,0.12))", color: "var(--mote-success)" }}
+                        style={{ backgroundColor: "var(--motehalo-success-soft, rgba(22,163,74,0.12))", color: "var(--motehalo-success)" }}
                       >
                         <Flame size={9} />
                         已预热
@@ -620,15 +620,15 @@ export const AutoSwitchRelayQueue: React.FC<{
                   </span>
                   <span
                     className="shrink-0 font-mono text-[11px] font-semibold tabular-nums"
-                    style={{ color: "var(--mote-text-primary)" }}
+                    style={{ color: "var(--motehalo-text-primary)" }}
                   >
                     {item.primaryMetric}
                   </span>
                 </div>
-                <div className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                <div className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                   {maskIdentity(item.title, privacy)}
                 </div>
-                <div className="truncate text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                <div className="truncate text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {item.reasonTag}
                 </div>
               </div>
@@ -638,14 +638,14 @@ export const AutoSwitchRelayQueue: React.FC<{
       </div>
 
       {restCount > 0 && (
-        <div className="flex items-center justify-end gap-2 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="flex items-center justify-end gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           <span>另有 {restCount} 个健康备用号在池待命（失败时按序自动降级）</span>
           {onOpenCandidatePicker && (
             <button
               type="button"
               onClick={onOpenCandidatePicker}
               className="cursor-pointer font-medium hover:underline"
-              style={{ color: "var(--mote-accent)" }}
+              style={{ color: "var(--motehalo-accent)" }}
             >
               管理候选池 ›
             </button>
@@ -657,20 +657,20 @@ export const AutoSwitchRelayQueue: React.FC<{
         <div
           data-testid="relay-skipped-list"
           className="flex flex-wrap gap-1.5 pt-2.5 text-[11px]"
-          style={{ borderTop: "1px solid var(--mote-border)" }}
+          style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           {skipped.map((sk) => (
             <span
               key={sk.id}
               className="inline-flex items-center gap-1 rounded-[8px] px-2 py-0.5"
               style={{
-                backgroundColor: "var(--mote-surface-subtle)",
-                border: "1px solid var(--mote-border)",
-                color: "var(--mote-text-secondary)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                border: "1px solid var(--motehalo-border)",
+                color: "var(--motehalo-text-secondary)",
               }}
             >
               <span className="max-w-[120px] truncate font-medium">{maskIdentity(sk.title, privacy)}</span>
-              <span style={{ color: "var(--mote-text-tertiary)" }}>· {sk.detail || sk.reason}</span>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>· {sk.detail || sk.reason}</span>
             </span>
           ))}
         </div>

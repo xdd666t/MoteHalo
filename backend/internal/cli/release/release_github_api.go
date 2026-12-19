@@ -309,10 +309,10 @@ func uploadReleaseAssetOnce(uploadClient *http.Client, fullURL, token, filePath 
 }
 
 func isReleaseManifestAsset(name string) bool {
-	return name == "SHA256SUMS.txt" || name == "mote.rb" || (strings.HasPrefix(name, "update-") && strings.HasSuffix(name, ".json"))
+	return name == "SHA256SUMS.txt" || name == "motehalo.rb" || (strings.HasPrefix(name, "update-") && strings.HasSuffix(name, ".json"))
 }
 
-// uploadGitHubReleaseAssetsConcurrent 并发上传二进制/安装包大文件，全部完成后再按安全顺序串行上传清单资产（SHA256SUMS.txt / mote.rb / update-*.json）。
+// uploadGitHubReleaseAssetsConcurrent 并发上传二进制/安装包大文件，全部完成后再按安全顺序串行上传清单资产（SHA256SUMS.txt / motehalo.rb / update-*.json）。
 func uploadGitHubReleaseAssetsConcurrent(
 	apiClient *http.Client,
 	uploadClient *http.Client,

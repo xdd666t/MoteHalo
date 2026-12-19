@@ -7,7 +7,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/process"
 )
 
 func TestWaitDesktopExit(t *testing.T) {

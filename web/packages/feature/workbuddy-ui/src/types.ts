@@ -1,4 +1,4 @@
-import type { AutoSwitchGuardTunables } from "@mote/ai-sdk";
+import type { AutoSwitchGuardTunables } from "@motehalo/ai-sdk";
 
 export interface WorkBuddyCheckinInfo {
   readonly checkedInToday: boolean;

@@ -1,8 +1,8 @@
 # Build artifacts
 dist/
-backend/mote-desktop.exe
-backend/mote-desktop
-backend/cmd/mote-desktop/*.syso
+backend/motehalo-desktop.exe
+backend/motehalo-desktop
+backend/cmd/motehalo-desktop/*.syso
 docs/installer/*.exe
 config/update-keys/
 local.properties
@@ -17,7 +17,7 @@ web/.tsbuild/
 *.tsbuildinfo
 
 # Local runtime & user data
-.mote-data/
+.motehalo-data/
 *.db
 *.db-shm
 *.db-wal

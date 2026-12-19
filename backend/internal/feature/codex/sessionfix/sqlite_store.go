@@ -296,7 +296,7 @@ func copyFileAtomic(srcPath, dstPath string) error {
 	}
 	defer func() { _ = src.Close() }()
 
-	tmpPath := dstPath + ".mote-restore.tmp"
+	tmpPath := dstPath + ".motehalo-restore.tmp"
 	dst, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err

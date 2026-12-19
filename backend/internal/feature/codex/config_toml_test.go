@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 func makeTestJWT(email, accountID, plan string) string {
@@ -64,7 +64,7 @@ func TestCodexSwitchBetweenOAuthAndCustomAPIAutoManagesConfigTOML(t *testing.T) 
 		`[mcp_servers.demo]`,
 		`base_url = "https://mcp.internal.local"`,
 		``,
-		`[projects.'D:\Develop\GitHub\mote']`,
+		`[projects.'D:\Develop\GitHub\motehalo']`,
 		`trust_level = "trusted"`,
 		``,
 	}, "\n")
@@ -116,7 +116,7 @@ func TestCodexSwitchBetweenOAuthAndCustomAPIAutoManagesConfigTOML(t *testing.T) 
 
 	switchOpts := spi.SwitchOptions{Trigger: "auto", AutoIdleWriteOnly: true}
 
-	// 1. 官网 -> 自定义 API A：自动写入 model_provider="mote_custom" 和 [model_providers.mote_custom]
+	// 1. 官网 -> 自定义 API A：自动写入 model_provider="motehalo_custom" 和 [model_providers.motehalo_custom]
 	res, err := plug.SwitchAccount(ctx, customAPIA, switchOpts)
 	if err != nil {
 		t.Fatalf("switch to customAPIA: %v", err)
@@ -132,17 +132,17 @@ func TestCodexSwitchBetweenOAuthAndCustomAPIAutoManagesConfigTOML(t *testing.T) 
 	}
 	rawCfg, _ := os.ReadFile(cfgPath)
 	cfgText := string(rawCfg)
-	if !strings.Contains(cfgText, `model_provider = "mote_custom"`) {
-		t.Fatalf("expected model_provider=mote_custom, got:\n%s", cfgText)
+	if !strings.Contains(cfgText, `model_provider = "motehalo_custom"`) {
+		t.Fatalf("expected model_provider=motehalo_custom, got:\n%s", cfgText)
 	}
 	if !strings.Contains(cfgText, `model = "gpt-5.3-codex"`) {
 		t.Fatalf("expected top-level model updated, got:\n%s", cfgText)
 	}
-	if !strings.Contains(cfgText, "[model_providers.mote_custom]") ||
+	if !strings.Contains(cfgText, "[model_providers.motehalo_custom]") ||
 		!strings.Contains(cfgText, `base_url = "https://relay-a.example.com/v1"`) ||
 		!strings.Contains(cfgText, `wire_api = "responses"`) ||
 		!strings.Contains(cfgText, "requires_openai_auth = true") {
-		t.Fatalf("expected complete [model_providers.mote_custom] block, got:\n%s", cfgText)
+		t.Fatalf("expected complete [model_providers.motehalo_custom] block, got:\n%s", cfgText)
 	}
 	if !strings.Contains(cfgText, `base_url = "https://mcp.internal.local"`) {
 		t.Fatalf("must preserve unrelated [mcp_servers.demo].base_url, got:\n%s", cfgText)
@@ -153,14 +153,14 @@ func TestCodexSwitchBetweenOAuthAndCustomAPIAutoManagesConfigTOML(t *testing.T) 
 		t.Fatalf("parseConfigTOML mismatch: url=%q model=%q", gotURL, gotModel)
 	}
 
-	// 2. 自定义 API A -> 自定义 API B：原地更新 [model_providers.mote_custom] 不重复
+	// 2. 自定义 API A -> 自定义 API B：原地更新 [model_providers.motehalo_custom] 不重复
 	if _, err := plug.SwitchAccount(ctx, customAPIB, switchOpts); err != nil {
 		t.Fatalf("switch to customAPIB: %v", err)
 	}
 	rawCfg, _ = os.ReadFile(cfgPath)
 	cfgText = string(rawCfg)
-	if strings.Count(cfgText, "[model_providers.mote_custom]") != 1 {
-		t.Fatalf("expected single [model_providers.mote_custom] section, got:\n%s", cfgText)
+	if strings.Count(cfgText, "[model_providers.motehalo_custom]") != 1 {
+		t.Fatalf("expected single [model_providers.motehalo_custom] section, got:\n%s", cfgText)
 	}
 	if !strings.Contains(cfgText, `base_url = "https://relay-b.example.com/v1"`) || strings.Contains(cfgText, "relay-a.example.com") {
 		t.Fatalf("expected provider updated to relay-b, got:\n%s", cfgText)
@@ -178,10 +178,10 @@ func TestCodexSwitchBetweenOAuthAndCustomAPIAutoManagesConfigTOML(t *testing.T) 
 	}
 	rawCfg, _ = os.ReadFile(cfgPath)
 	cfgText = string(rawCfg)
-	if strings.Contains(cfgText, "model_provider") || strings.Contains(cfgText, "mote_custom") || strings.Contains(cfgText, "relay-b.example.com") {
+	if strings.Contains(cfgText, "model_provider") || strings.Contains(cfgText, "motehalo_custom") || strings.Contains(cfgText, "relay-b.example.com") {
 		t.Fatalf("expected model_provider and [model_providers.*] completely removed on switch to OAuth, got:\n%s", cfgText)
 	}
-	if !strings.Contains(cfgText, `[desktop]`) || !strings.Contains(cfgText, `[projects.'D:\Develop\GitHub\mote']`) || !strings.Contains(cfgText, `base_url = "https://mcp.internal.local"`) {
+	if !strings.Contains(cfgText, `[desktop]`) || !strings.Contains(cfgText, `[projects.'D:\Develop\GitHub\motehalo']`) || !strings.Contains(cfgText, `base_url = "https://mcp.internal.local"`) {
 		t.Fatalf("expected user sections preserved, got:\n%s", cfgText)
 	}
 
@@ -194,7 +194,7 @@ func TestCodexSwitchBetweenOAuthAndCustomAPIAutoManagesConfigTOML(t *testing.T) 
 	}
 	rawCfg, _ = os.ReadFile(cfgPath)
 	cfgText = string(rawCfg)
-	if strings.Contains(cfgText, "model_provider") || strings.Contains(cfgText, "mote_custom") {
+	if strings.Contains(cfgText, "model_provider") || strings.Contains(cfgText, "motehalo_custom") {
 		t.Fatalf("expected model_provider and custom provider removed for official API Key, got:\n%s", cfgText)
 	}
 }
@@ -218,7 +218,7 @@ func TestCodexSwitchCleansUserManualProviderAndLegacyBrokenBaseURL(t *testing.T)
 		``,
 		`[projects.'D:\test']`,
 		`trust_level = "trusted"`,
-		`base_url = "https://broken-old-mote.example.com/v1"`,
+		`base_url = "https://broken-old-motehalo.example.com/v1"`,
 		``,
 	}, "\n")
 	if err := os.WriteFile(cfgPath, []byte(manualTOML), 0o600); err != nil {
@@ -241,7 +241,7 @@ func TestCodexSwitchCleansUserManualProviderAndLegacyBrokenBaseURL(t *testing.T)
 	if strings.Contains(out, "model_provider") || strings.Contains(out, "crs.example.com") {
 		t.Fatalf("expected model_provider and [model_providers.crs] removed, got:\n%s", out)
 	}
-	if strings.Contains(out, "preferred_auth_method") || strings.Contains(out, "openai_base_url") || strings.Contains(out, "broken-old-mote.example.com") {
+	if strings.Contains(out, "preferred_auth_method") || strings.Contains(out, "openai_base_url") || strings.Contains(out, "broken-old-motehalo.example.com") {
 		t.Fatalf("expected stale custom API overrides cleaned, got:\n%s", out)
 	}
 	// 再次切 OAuth 应幂等不重写
@@ -301,7 +301,7 @@ func TestCodexSwitchSyncsWSLandInstanceConfigTOML(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read wsl config.toml: %v", err)
 	}
-	if !strings.Contains(string(wslCfg), "[model_providers.mote_custom]") || !strings.Contains(string(wslCfg), "https://wsl-relay.example.com/v1") {
+	if !strings.Contains(string(wslCfg), "[model_providers.motehalo_custom]") || !strings.Contains(string(wslCfg), "https://wsl-relay.example.com/v1") {
 		t.Fatalf("expected WSL config.toml to have custom provider, got:\n%s", string(wslCfg))
 	}
 
@@ -310,7 +310,7 @@ func TestCodexSwitchSyncsWSLandInstanceConfigTOML(t *testing.T) {
 		t.Fatalf("switch oauthAcc: %v", err)
 	}
 	wslCfg, _ = os.ReadFile(wslCfgPath)
-	if strings.Contains(string(wslCfg), "model_provider") || strings.Contains(string(wslCfg), "mote_custom") {
+	if strings.Contains(string(wslCfg), "model_provider") || strings.Contains(string(wslCfg), "motehalo_custom") {
 		t.Fatalf("expected WSL config.toml cleaned on OAuth switch, got:\n%s", string(wslCfg))
 	}
 
@@ -324,14 +324,14 @@ func TestCodexSwitchSyncsWSLandInstanceConfigTOML(t *testing.T) {
 		t.Fatalf("PrepareInstanceLaunch api: %v", err)
 	}
 	instCfg, _ := os.ReadFile(filepath.Join(instDir, "config.toml"))
-	if !strings.Contains(string(instCfg), "[model_providers.mote_custom]") {
+	if !strings.Contains(string(instCfg), "[model_providers.motehalo_custom]") {
 		t.Fatalf("expected instance config.toml to add custom provider, got:\n%s", string(instCfg))
 	}
 	if _, err := plug.PrepareInstanceLaunch(ctx, spi.InstanceLaunchPrepReq{Instance: inst, BoundAccount: &oauthAcc}); err != nil {
 		t.Fatalf("PrepareInstanceLaunch oauth: %v", err)
 	}
 	instCfg, _ = os.ReadFile(filepath.Join(instDir, "config.toml"))
-	if strings.Contains(string(instCfg), "model_provider") || strings.Contains(string(instCfg), "mote_custom") {
+	if strings.Contains(string(instCfg), "model_provider") || strings.Contains(string(instCfg), "motehalo_custom") {
 		t.Fatalf("expected instance config.toml cleaned on OAuth rebind, got:\n%s", string(instCfg))
 	}
 

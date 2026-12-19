@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
 )
 
 const deviceGrantType = "urn:ietf:params:oauth:grant-type:device_code"
@@ -220,7 +220,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		LoginID:         loginID,
 		AuthURL:         authURL,
 		UserCode:        strings.TrimSpace(dc.UserCode),
-		CallbackHint:    "请在浏览器打开 xAI 验证页完成登录并确认设备码，Mote 将自动轮询并同步 Grok 账单配额。",
+		CallbackHint:    "请在浏览器打开 xAI 验证页完成登录并确认设备码，MoteHalo 将自动轮询并同步 Grok 账单配额。",
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,

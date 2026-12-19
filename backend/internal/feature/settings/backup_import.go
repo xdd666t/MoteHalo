@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // BackupPreviewResult 向前端展示恢复前备份文件的元数据与包含内容统计（强制二次确认）。
@@ -71,7 +71,7 @@ func PreviewBackup(filePath, passphrase string) (BackupPreviewResult, *DecodedBa
 		ExportedAt string `json:"exportedAt"`
 	}
 	if err = json.Unmarshal(raw, &probe); err != nil {
-		return BackupPreviewResult{}, nil, fmt.Errorf("不是合法的 Mote JSON 备份文件: %w", err)
+		return BackupPreviewResult{}, nil, fmt.Errorf("不是合法的 MoteHalo JSON 备份文件: %w", err)
 	}
 
 	res := BackupPreviewResult{
@@ -83,7 +83,7 @@ func PreviewBackup(filePath, passphrase string) (BackupPreviewResult, *DecodedBa
 	}
 
 	plainBytes := raw
-	if probe.Format == "mote-encrypted-backup-v1" {
+	if probe.Format == "motehalo-encrypted-backup-v1" {
 		res.Encrypted = true
 		if strings.TrimSpace(passphrase) == "" {
 			res.NeedsPassword = true
@@ -104,7 +104,7 @@ func PreviewBackup(filePath, passphrase string) (BackupPreviewResult, *DecodedBa
 			}
 		}
 		plainBytes = dec
-	} else if probe.Format != "mote-backup-v1" {
+	} else if probe.Format != "motehalo-backup-v1" {
 		return res, nil, fmt.Errorf("不支持的备份格式: %s", probe.Format)
 	}
 

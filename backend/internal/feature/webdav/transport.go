@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	netutil "mote/backend/internal/core/http"
+	netutil "motehalo/backend/internal/core/http"
 )
 
 const (
@@ -167,7 +167,7 @@ func (c *transportClient) send(ctx context.Context, username, password string, s
 			cancel()
 			return httpResponseData{}, err
 		}
-		req.Header.Set("User-Agent", "Mote-Desktop-WebDAV/1.0")
+		req.Header.Set("User-Agent", "MoteHalo-Desktop-WebDAV/1.0")
 		if username != "" || password != "" {
 			req.Header.Set("Authorization", buildBasicAuthHeader(username, password))
 		}

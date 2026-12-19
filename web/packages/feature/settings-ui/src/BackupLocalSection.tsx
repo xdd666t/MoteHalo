@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Download, FolderOpen, Shield, Upload } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { formatBytes } from "@mote/core-foundation";
-import type { BackupPreviewResult } from "@mote/domain";
-import { MoteBadge, MoteButton, MoteCard, MoteInput, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { formatBytes } from "@motehalo/core-foundation";
+import type { BackupPreviewResult } from "@motehalo/domain";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloCard, MoteHaloInput, showMoteHaloToast } from "@motehalo/core-design-system";
 
 export interface BackupLocalSectionProps {
   readonly dataDir: string;
@@ -34,7 +34,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   const handleExportBackup = async (encrypted: boolean) => {
     if (exportBusy) return;
     if (encrypted && !backupPassphrase.trim()) {
-      showMoteToast("请先输入加密主密码");
+      showMoteHaloToast("请先输入加密主密码");
       return;
     }
     setExportBusy(true);
@@ -44,9 +44,9 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       });
       setLastBackupResult(res);
       setBackupPassphrase("");
-      showMoteToast(encrypted ? "已导出加密快照及离线单 HTML 解密器" : "已导出明文 JSON 备份");
+      showMoteHaloToast(encrypted ? "已导出加密快照及离线单 HTML 解密器" : "已导出明文 JSON 备份");
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "导出备份失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "导出备份失败");
     } finally {
       setExportBusy(false);
     }
@@ -55,7 +55,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   const handlePreviewBackup = async (targetPath?: string, withPassword = false) => {
     const clean = (targetPath ?? importPath).trim();
     if (!clean) {
-      showMoteToast("请先选择或输入备份文件路径");
+      showMoteHaloToast("请先选择或输入备份文件路径");
       return;
     }
     const effectivePass = withPassword ? importPass.trim() : "";
@@ -71,7 +71,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       });
       setImportPreview(prev);
       if (prev.needsPassword) {
-        showMoteToast("检测到加密备份，请输入主密码后点击「验证解密」");
+        showMoteHaloToast("检测到加密备份，请输入主密码后点击「验证解密」");
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "解析备份失败";
@@ -80,7 +80,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       } else {
         setImportPreview(null);
       }
-      showMoteToast(msg);
+      showMoteHaloToast(msg);
     } finally {
       setImportBusy(false);
     }
@@ -99,9 +99,9 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       setImportPreview(null);
       setImportPass("");
       await onRestored?.();
-      showMoteToast(`恢复成功：已合并 ${res.restoredAccounts} 个 AI 账号`);
+      showMoteHaloToast(`恢复成功：已合并 ${res.restoredAccounts} 个 AI 账号`);
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "恢复备份失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "恢复备份失败");
     } finally {
       setImportBusy(false);
     }
@@ -109,7 +109,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
 
   return (
     <div className="flex flex-col gap-3.5" data-testid="settings-local-backup-section">
-      <MoteCard className="flex flex-col gap-3 p-5">
+      <MoteHaloCard className="flex flex-col gap-3 p-5">
         <div className="text-[14px] font-semibold">本地数据目录</div>
         <div className="grid gap-2.5 text-xs sm:grid-cols-3">
           {[
@@ -120,43 +120,43 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
             <div
               key={row.label}
               className="flex flex-col justify-between gap-2.5 rounded-[12px] p-3.5"
-              style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
-              <span style={{ color: "var(--mote-text-tertiary)" }}>{row.label}</span>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>{row.label}</span>
               <span className="truncate font-mono text-[11px]" title={row.path}>
                 {row.path || "--"}
               </span>
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 disabled={!row.path}
                 icon={<FolderOpen size={12} />}
                 onClick={() =>
                   void env.backend.call("host.openPath", { path: row.path }).catch((err) => {
-                    showMoteToast(err instanceof Error ? err.message : "打开目录失败");
+                    showMoteHaloToast(err instanceof Error ? err.message : "打开目录失败");
                   })
                 }
               >
                 打开目录
-              </MoteButton>
+              </MoteHaloButton>
             </div>
           ))}
         </div>
-      </MoteCard>
+      </MoteHaloCard>
 
-      <MoteCard className="flex flex-col gap-3.5 p-5">
+      <MoteHaloCard className="flex flex-col gap-3.5 p-5">
         <div className="flex items-center gap-2">
-          <Shield size={16} style={{ color: "var(--mote-accent)" }} />
+          <Shield size={16} style={{ color: "var(--motehalo-accent)" }} />
           <span className="text-[14px] font-semibold">
             加密备份与离线解密器
           </span>
         </div>
-        <p className="text-xs leading-5" style={{ color: "var(--mote-text-secondary)" }}>
+        <p className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
           使用主密码本地加密导出全部配置与凭据，并同目录生成单文件离线 .html 解密页，换机断网也能完整还原。
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[240px] flex-1">
-            <MoteInput
+            <MoteHaloInput
               type="password"
               value={backupPassphrase}
               onChange={(e) => setBackupPassphrase(e.target.value)}
@@ -169,17 +169,17 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
               placeholder="设置加密主密码（留空可明文导出）"
             />
           </div>
-          <MoteButton variant="primary" disabled={exportBusy} icon={<Download size={14} />} onClick={() => void handleExportBackup(true)}>
+          <MoteHaloButton variant="primary" disabled={exportBusy} icon={<Download size={14} />} onClick={() => void handleExportBackup(true)}>
             {exportBusy ? "导出中..." : "加密导出 + 解密器"}
-          </MoteButton>
-          <MoteButton variant="secondary" disabled={exportBusy} onClick={() => void handleExportBackup(false)}>
+          </MoteHaloButton>
+          <MoteHaloButton variant="secondary" disabled={exportBusy} onClick={() => void handleExportBackup(false)}>
             明文 JSON
-          </MoteButton>
+          </MoteHaloButton>
         </div>
         {lastBackupResult && (
           <div
             className="rounded-[11px] p-3 text-xs"
-            style={{ backgroundColor: "var(--mote-success-soft)", color: "var(--mote-success)" }}
+            style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success)" }}
           >
             <div>备份文件：{lastBackupResult.backupPath}</div>
             {lastBackupResult.decryptorHtmlPath && (
@@ -187,16 +187,16 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
             )}
           </div>
         )}
-      </MoteCard>
+      </MoteHaloCard>
 
-      <MoteCard className="flex flex-col gap-3.5 p-5">
+      <MoteHaloCard className="flex flex-col gap-3.5 p-5">
         <div className="flex items-center gap-2">
-          <Upload size={16} style={{ color: "var(--mote-accent)" }} />
+          <Upload size={16} style={{ color: "var(--motehalo-accent)" }} />
           <span className="text-[14px] font-semibold">导入与恢复备份（恢复前强制校验预览）</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[240px] flex-1">
-            <MoteInput
+            <MoteHaloInput
               value={importPath}
               onChange={(e) => {
                 setImportPath(e.target.value);
@@ -210,15 +210,15 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                   void handlePreviewBackup(undefined, false);
                 }
               }}
-              placeholder="选择 .json 或 .mote.enc.json 备份文件路径..."
+              placeholder="选择 .json 或 .motehalo.enc.json 备份文件路径..."
             />
           </div>
-          <MoteButton
+          <MoteHaloButton
             variant="secondary"
             icon={<FolderOpen size={13} />}
             onClick={async () => {
               try {
-                const res = await env.backend.call("host.pickFile", { title: "选择 Mote 备份文件" });
+                const res = await env.backend.call("host.pickFile", { title: "选择 MoteHalo 备份文件" });
                 if (res.path) {
                   setImportPath(res.path);
                   setImportPass("");
@@ -226,22 +226,22 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                   void handlePreviewBackup(res.path, false);
                 }
               } catch (err) {
-                showMoteToast(err instanceof Error ? err.message : "选择备份文件失败");
+                showMoteHaloToast(err instanceof Error ? err.message : "选择备份文件失败");
               }
             }}
           >
             选择备份
-          </MoteButton>
-          <MoteButton variant="secondary" disabled={importBusy || !importPath.trim()} onClick={() => void handlePreviewBackup(undefined, false)}>
+          </MoteHaloButton>
+          <MoteHaloButton variant="secondary" disabled={importBusy || !importPath.trim()} onClick={() => void handlePreviewBackup(undefined, false)}>
             校验预览
-          </MoteButton>
+          </MoteHaloButton>
         </div>
 
         {importPreview?.needsPassword && (
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-[220px] flex-1">
-                <MoteInput
+                <MoteHaloInput
                   type="password"
                   value={importPass}
                   onChange={(e) => {
@@ -257,12 +257,12 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                   placeholder="输入该加密备份的主密码进行解密预览..."
                 />
               </div>
-              <MoteButton variant="primary" disabled={importBusy || !importPass.trim()} onClick={() => void handlePreviewBackup(undefined, true)}>
+              <MoteHaloButton variant="primary" disabled={importBusy || !importPass.trim()} onClick={() => void handlePreviewBackup(undefined, true)}>
                 验证解密
-              </MoteButton>
+              </MoteHaloButton>
             </div>
             {importError && (
-              <div className="text-xs font-medium" style={{ color: "var(--mote-danger)" }}>
+              <div className="text-xs font-medium" style={{ color: "var(--motehalo-danger)" }}>
                 {importError}
               </div>
             )}
@@ -272,19 +272,19 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
         {importPreview && !importPreview.needsPassword && (
           <div
             className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] p-3.5 text-xs"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2 font-semibold">
                 <span>{importPreview.fileName}</span>
-                <MoteBadge tone={importPreview.encrypted ? "accent" : "neutral"}>
+                <MoteHaloBadge tone={importPreview.encrypted ? "accent" : "neutral"}>
                   {importPreview.encrypted ? "已解密验证" : "明文备份"}
-                </MoteBadge>
-                <span className="font-mono text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                </MoteHaloBadge>
+                <span className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {formatBytes(importPreview.sizeBytes)}
                 </span>
               </div>
-              <div style={{ color: "var(--mote-text-secondary)" }}>
+              <div style={{ color: "var(--motehalo-text-secondary)" }}>
                 导出时间：{importPreview.exportedAt || "--"} · 包含设置：{importPreview.hasSettings ? "是" : "否"}
                 {importPreview.hasTaskbarConfig ? " · 任务栏配置：是" : ""} · AI 账号：{importPreview.accountCount} 个
                 {importPreview.hostsProfileCount ? ` · Hosts ${importPreview.hostsProfileCount} 套` : ""}
@@ -294,12 +294,12 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                 {importPreview.traceKeyCount ? ` · 操作记忆 ${importPreview.traceKeyCount} 项` : ""}
               </div>
             </div>
-            <MoteButton variant="primary" size="sm" disabled={importBusy} onClick={() => void handleConfirmImport()}>
+            <MoteHaloButton variant="primary" size="sm" disabled={importBusy} onClick={() => void handleConfirmImport()}>
               确认合并恢复
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         )}
-      </MoteCard>
+      </MoteHaloCard>
     </div>
   );
 };

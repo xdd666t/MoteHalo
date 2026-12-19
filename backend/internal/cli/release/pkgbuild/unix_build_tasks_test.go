@@ -14,29 +14,29 @@ import (
 
 func TestUnixPackagingTemplates(t *testing.T) {
 	plist := renderMacOSInfoPlist("0.1.77")
-	if !strings.Contains(plist, "<string>io.github.xdd666t.mote</string>") ||
+	if !strings.Contains(plist, "<string>io.github.xdd666t.motehalo</string>") ||
 		!strings.Contains(plist, "<string>0.1.77</string>") ||
-		!strings.Contains(plist, "<string>Mote.icns</string>") ||
+		!strings.Contains(plist, "<string>MoteHalo.icns</string>") ||
 		!strings.Contains(plist, "<string>zcode</string>") {
 		t.Fatalf("unexpected Info.plist:\n%s", plist)
 	}
-	desk := renderLinuxDesktopEntry("/usr/bin/mote")
-	if !strings.Contains(desk, "Exec=/usr/bin/mote %u") || !strings.Contains(desk, "Icon=mote") || !strings.Contains(desk, "MimeType=x-scheme-handler/mote;x-scheme-handler/zcode;") {
+	desk := renderLinuxDesktopEntry("/usr/bin/motehalo")
+	if !strings.Contains(desk, "Exec=/usr/bin/motehalo %u") || !strings.Contains(desk, "Icon=motehalo") || !strings.Contains(desk, "MimeType=x-scheme-handler/motehalo;x-scheme-handler/zcode;") {
 		t.Fatalf("unexpected .desktop:\n%s", desk)
 	}
-	portableDesk := renderLinuxDesktopEntry("mote")
-	if !strings.Contains(portableDesk, "Exec=mote %u") {
-		t.Fatalf("expected bare Exec=mote %%u for portable tarball, got:\n%s", portableDesk)
+	portableDesk := renderLinuxDesktopEntry("motehalo")
+	if !strings.Contains(portableDesk, "Exec=motehalo %u") {
+		t.Fatalf("expected bare Exec=motehalo %%u for portable tarball, got:\n%s", portableDesk)
 	}
-	if !shouldMarkTarEntryExecutable("Mote.app/Contents/MacOS/Mote") || !shouldMarkTarEntryExecutable("mote") || shouldMarkTarEntryExecutable("web-dist/index.html") {
+	if !shouldMarkTarEntryExecutable("MoteHalo.app/Contents/MacOS/MoteHalo") || !shouldMarkTarEntryExecutable("motehalo") || shouldMarkTarEntryExecutable("web-dist/index.html") {
 		t.Fatalf("unexpected shouldMarkTarEntryExecutable results")
 	}
 	ctrl := renderDebianControl("0.1.77", "amd64")
-	if !strings.Contains(ctrl, "Package: mote") || !strings.Contains(ctrl, "Architecture: amd64") || !strings.Contains(ctrl, "libwebkit2gtk") {
+	if !strings.Contains(ctrl, "Package: motehalo") || !strings.Contains(ctrl, "Architecture: amd64") || !strings.Contains(ctrl, "libwebkit2gtk") {
 		t.Fatalf("unexpected DEBIAN/control:\n%s", ctrl)
 	}
 	cask := RenderHomebrewCask("0.1.77", "aaa", "bbb")
-	if !strings.Contains(cask, `version "0.1.77"`) || !strings.Contains(cask, `binary "#{appdir}/Mote.app/Contents/MacOS/mote-cli"`) {
+	if !strings.Contains(cask, `version "0.1.77"`) || !strings.Contains(cask, `binary "#{appdir}/MoteHalo.app/Contents/MacOS/motehalo-cli"`) {
 		t.Fatalf("unexpected Homebrew Cask:\n%s", cask)
 	}
 }
@@ -67,18 +67,18 @@ func TestEncodeICNSFromPNGAndFinalizeManifests(t *testing.T) {
 	}
 
 	tmp := t.TempDir()
-	_ = os.WriteFile(filepath.Join(tmp, "Mote-0.1.77-darwin-arm64.dmg"), []byte("arm64-dmg"), 0o644)
-	_ = os.WriteFile(filepath.Join(tmp, "Mote-0.1.77-darwin-amd64.dmg"), []byte("amd64-dmg"), 0o644)
-	_ = os.WriteFile(filepath.Join(tmp, "Mote-Setup-0.1.77.exe"), []byte("win-exe"), 0o644)
+	_ = os.WriteFile(filepath.Join(tmp, "MoteHalo-0.1.77-darwin-arm64.dmg"), []byte("arm64-dmg"), 0o644)
+	_ = os.WriteFile(filepath.Join(tmp, "MoteHalo-0.1.77-darwin-amd64.dmg"), []byte("amd64-dmg"), 0o644)
+	_ = os.WriteFile(filepath.Join(tmp, "MoteHalo-Setup-0.1.77.exe"), []byte("win-exe"), 0o644)
 	if code := FinalizeReleaseManifests(tmp, tmp, "0.1.77"); code != 0 {
 		t.Fatalf("FinalizeReleaseManifests failed: code=%d", code)
 	}
 	sums, err := os.ReadFile(filepath.Join(tmp, "SHA256SUMS.txt"))
-	if err != nil || !strings.Contains(string(sums), "Mote-0.1.77-darwin-arm64.dmg") || !strings.Contains(string(sums), "Mote-Setup-0.1.77.exe") {
+	if err != nil || !strings.Contains(string(sums), "MoteHalo-0.1.77-darwin-arm64.dmg") || !strings.Contains(string(sums), "MoteHalo-Setup-0.1.77.exe") {
 		t.Fatalf("unexpected SHA256SUMS.txt: %s err=%v", string(sums), err)
 	}
-	cask, err := os.ReadFile(filepath.Join(tmp, "mote.rb"))
+	cask, err := os.ReadFile(filepath.Join(tmp, "motehalo.rb"))
 	if err != nil || strings.Contains(string(cask), "REPLACE_WITH_") {
-		t.Fatalf("unexpected mote.rb with placeholder: %s err=%v", string(cask), err)
+		t.Fatalf("unexpected motehalo.rb with placeholder: %s err=%v", string(cask), err)
 	}
 }

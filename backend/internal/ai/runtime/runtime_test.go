@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	aiproxy "mote/backend/internal/ai/proxy"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	aiproxy "motehalo/backend/internal/ai/proxy"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 type fakePlugin struct {
@@ -591,7 +591,7 @@ func TestCommitImportRefreshesOnlyImportedAccounts(t *testing.T) {
 		t.Fatalf("seed old2: %v", err)
 	}
 
-	bundleJSON := `{"schema":"mote.ai.bundle.v2","platform":"alpha","accounts":[{"id":"imp_only_1","platform":"alpha","identity":"imported@alpha.test"}]}`
+	bundleJSON := `{"schema":"motehalo.ai.bundle.v2","platform":"alpha","accounts":[{"id":"imp_only_1","platform":"alpha","identity":"imported@alpha.test"}]}`
 	prev, err := rt.Transfer.PreviewImportBytes(ctx, "single.json", []byte(bundleJSON), "alpha", "")
 	if err != nil {
 		t.Fatalf("PreviewImportBytes: %v", err)

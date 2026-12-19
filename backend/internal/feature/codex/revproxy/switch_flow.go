@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/revproxy/gateway"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
 func (m *Manager) emitProgressPhase(taskID, phase, label, detail string) {

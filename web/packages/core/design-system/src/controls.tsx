@@ -7,8 +7,8 @@ import { cn } from "./cn";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "soft";
 export type ButtonSize = "sm" | "md";
 
-const moteButtonVariants = cva(
-  "mote-focus-ring inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-[10px] font-medium transition-[background-color,border-color,color,box-shadow] duration-150",
+const motehaloButtonVariants = cva(
+  "motehalo-focus-ring inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-[10px] font-medium transition-[background-color,border-color,color,box-shadow] duration-150",
   {
     variants: {
       size: {
@@ -30,13 +30,13 @@ const moteButtonVariants = cva(
   },
 );
 
-export interface MoteButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface MoteHaloButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
   readonly icon?: React.ReactNode;
 }
 
-export const MoteButton: React.FC<MoteButtonProps> = ({
+export const MoteHaloButton: React.FC<MoteHaloButtonProps> = ({
   variant = "secondary",
   size = "md",
   icon,
@@ -49,33 +49,33 @@ export const MoteButton: React.FC<MoteButtonProps> = ({
   const variantStyle: React.CSSProperties =
     variant === "primary"
       ? {
-          backgroundColor: "var(--mote-accent)",
-          color: "var(--mote-on-accent)",
+          backgroundColor: "var(--motehalo-accent)",
+          color: "var(--motehalo-on-accent)",
           border: "1px solid transparent",
           boxShadow: "0 1px 2px rgba(15, 23, 42, 0.12)",
         }
       : variant === "soft"
         ? {
-            backgroundColor: "var(--mote-accent-soft)",
-            color: "var(--mote-accent)",
+            backgroundColor: "var(--motehalo-accent-soft)",
+            color: "var(--motehalo-accent)",
             border: "1px solid transparent",
           }
         : variant === "danger"
           ? {
-              backgroundColor: "var(--mote-danger-soft)",
-              color: "var(--mote-danger)",
+              backgroundColor: "var(--motehalo-danger-soft)",
+              color: "var(--motehalo-danger)",
               border: "1px solid transparent",
             }
           : variant === "ghost"
             ? {
                 backgroundColor: "transparent",
-                color: "var(--mote-text-secondary)",
+                color: "var(--motehalo-text-secondary)",
                 border: "1px solid transparent",
               }
             : {
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-text-primary)",
-                border: "1px solid var(--mote-border)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-primary)",
+                border: "1px solid var(--motehalo-border)",
                 boxShadow: "0 1px 2px rgba(15, 23, 42, 0.03)",
               };
 
@@ -84,11 +84,11 @@ export const MoteButton: React.FC<MoteButtonProps> = ({
       type="button"
       disabled={disabled}
       className={cn(
-        moteButtonVariants({ size, variant }),
+        motehaloButtonVariants({ size, variant }),
         disabled
           ? "cursor-not-allowed opacity-45"
           : variant === "ghost"
-            ? "cursor-pointer hover:bg-[var(--mote-surface-subtle)] hover:text-[var(--mote-text-primary)] active:scale-[0.985]"
+            ? "cursor-pointer hover:bg-[var(--motehalo-surface-subtle)] hover:text-[var(--motehalo-text-primary)] active:scale-[0.985]"
             : "cursor-pointer hover:brightness-[0.97] active:scale-[0.985]",
         className,
       )}
@@ -103,7 +103,7 @@ export const MoteButton: React.FC<MoteButtonProps> = ({
 
 export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger" | "purple";
 
-export const MoteBadge: React.FC<{
+export const MoteHaloBadge: React.FC<{
   readonly tone?: BadgeTone;
   readonly dot?: boolean;
   readonly className?: string;
@@ -111,34 +111,34 @@ export const MoteBadge: React.FC<{
 }> = ({ tone = "neutral", dot = false, className, children }) => {
   const palette: Record<BadgeTone, { bg: string; fg: string; dotColor: string }> = {
     neutral: {
-      bg: "var(--mote-surface-subtle)",
-      fg: "var(--mote-text-secondary)",
-      dotColor: "var(--mote-text-tertiary)",
+      bg: "var(--motehalo-surface-subtle)",
+      fg: "var(--motehalo-text-secondary)",
+      dotColor: "var(--motehalo-text-tertiary)",
     },
     accent: {
-      bg: "var(--mote-accent-soft)",
-      fg: "var(--mote-accent)",
-      dotColor: "var(--mote-accent)",
+      bg: "var(--motehalo-accent-soft)",
+      fg: "var(--motehalo-accent)",
+      dotColor: "var(--motehalo-accent)",
     },
     success: {
-      bg: "var(--mote-success-soft)",
-      fg: "var(--mote-success)",
-      dotColor: "var(--mote-success)",
+      bg: "var(--motehalo-success-soft)",
+      fg: "var(--motehalo-success)",
+      dotColor: "var(--motehalo-success)",
     },
     warning: {
-      bg: "var(--mote-warning-soft)",
-      fg: "var(--mote-warning)",
-      dotColor: "var(--mote-warning)",
+      bg: "var(--motehalo-warning-soft)",
+      fg: "var(--motehalo-warning)",
+      dotColor: "var(--motehalo-warning)",
     },
     danger: {
-      bg: "var(--mote-danger-soft)",
-      fg: "var(--mote-danger)",
-      dotColor: "var(--mote-danger)",
+      bg: "var(--motehalo-danger-soft)",
+      fg: "var(--motehalo-danger)",
+      dotColor: "var(--motehalo-danger)",
     },
     purple: {
-      bg: "var(--mote-purple-soft)",
-      fg: "var(--mote-purple)",
-      dotColor: "var(--mote-purple)",
+      bg: "var(--motehalo-purple-soft)",
+      fg: "var(--motehalo-purple)",
+      dotColor: "var(--motehalo-purple)",
     },
   };
   const colors = palette[tone];
@@ -161,7 +161,7 @@ export const MoteBadge: React.FC<{
   );
 };
 
-export const MoteCard: React.FC<
+export const MoteHaloCard: React.FC<
   React.HTMLAttributes<HTMLDivElement> & {
     readonly active?: boolean;
     readonly interactive?: boolean;
@@ -171,15 +171,15 @@ export const MoteCard: React.FC<
     {...rest}
     className={cn(
       "rounded-[16px] transition-all duration-150",
-      interactive && "mote-card-interactive",
+      interactive && "motehalo-card-interactive",
       className,
     )}
     style={{
-      backgroundColor: "var(--mote-surface)",
-      border: active ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+      backgroundColor: "var(--motehalo-surface)",
+      border: active ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
       boxShadow: active
-        ? "0 0 0 3px var(--mote-accent-soft), var(--mote-shadow-card)"
-        : "var(--mote-shadow-card)",
+        ? "0 0 0 3px var(--motehalo-accent-soft), var(--motehalo-shadow-card)"
+        : "var(--motehalo-shadow-card)",
       ...style,
     }}
   >
@@ -187,7 +187,7 @@ export const MoteCard: React.FC<
   </div>
 );
 
-export const MoteSwitch: React.FC<{
+export const MoteHaloSwitch: React.FC<{
   readonly checked: boolean;
   readonly onChange: (next: boolean) => void;
   readonly disabled?: boolean;
@@ -199,11 +199,11 @@ export const MoteSwitch: React.FC<{
     disabled={disabled}
     aria-label={ariaLabel}
     className={cn(
-      "mote-focus-ring relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200",
+      "motehalo-focus-ring relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200",
       disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer",
     )}
     style={{
-      backgroundColor: checked ? "var(--mote-accent)" : "var(--mote-border-strong)",
+      backgroundColor: checked ? "var(--motehalo-accent)" : "var(--motehalo-border-strong)",
     }}
   >
     <Switch.Thumb
@@ -213,27 +213,27 @@ export const MoteSwitch: React.FC<{
   </Switch.Root>
 );
 
-export const MoteInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({
+export const MoteHaloInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({
   className,
   style,
   ...rest
 }) => (
   <input
     className={cn(
-      "mote-focus-ring h-9 w-full rounded-[10px] px-3 text-[13px] transition-colors placeholder:text-[var(--mote-text-tertiary)]",
+      "motehalo-focus-ring h-9 w-full rounded-[10px] px-3 text-[13px] transition-colors placeholder:text-[var(--motehalo-text-tertiary)]",
       className,
     )}
     style={{
-      backgroundColor: "var(--mote-surface-subtle)",
-      color: "var(--mote-text-primary)",
-      border: "1px solid var(--mote-border)",
+      backgroundColor: "var(--motehalo-surface-subtle)",
+      color: "var(--motehalo-text-primary)",
+      border: "1px solid var(--motehalo-border)",
       ...style,
     }}
     {...rest}
   />
 );
 
-export const MoteProgressBar: React.FC<{
+export const MoteHaloProgressBar: React.FC<{
   readonly percent: number;
   readonly tone?: "accent" | "success" | "warning" | "danger";
   readonly height?: number;
@@ -241,16 +241,16 @@ export const MoteProgressBar: React.FC<{
   const clamped = Math.max(0, Math.min(100, percent));
   const colorVar =
     tone === "success"
-      ? "var(--mote-success)"
+      ? "var(--motehalo-success)"
       : tone === "warning"
-        ? "var(--mote-warning)"
+        ? "var(--motehalo-warning)"
         : tone === "danger"
-          ? "var(--mote-danger)"
-          : "var(--mote-accent)";
+          ? "var(--motehalo-danger)"
+          : "var(--motehalo-accent)";
   return (
     <div
       className="w-full overflow-hidden rounded-full"
-      style={{ height, backgroundColor: "var(--mote-border)" }}
+      style={{ height, backgroundColor: "var(--motehalo-border)" }}
     >
       <div
         className="h-full rounded-full transition-all duration-300"
@@ -291,8 +291,8 @@ export const WindowControls: React.FC<{
       type="button"
       aria-label="最小化"
       onClick={onMinimize}
-      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-      style={{ color: "var(--mote-text-secondary)" }}
+      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+      style={{ color: "var(--motehalo-text-secondary)" }}
     >
       <Minus size={13} strokeWidth={1.75} />
     </button>
@@ -303,8 +303,8 @@ export const WindowControls: React.FC<{
       title={maximized ? "还原" : "最大化"}
       aria-pressed={maximized}
       onClick={onMaximize}
-      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
-      style={{ color: "var(--mote-text-secondary)" }}
+      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+      style={{ color: "var(--motehalo-text-secondary)" }}
     >
       {maximized ? <WindowRestoreIcon /> : <Square size={11} strokeWidth={1.75} />}
     </button>
@@ -312,8 +312,8 @@ export const WindowControls: React.FC<{
       type="button"
       aria-label="关闭窗口"
       onClick={onClose}
-      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--mote-danger)] hover:text-white"
-      style={{ color: "var(--mote-text-secondary)" }}
+      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger)] hover:text-white"
+      style={{ color: "var(--motehalo-text-secondary)" }}
     >
       <X size={14} strokeWidth={1.75} />
     </button>

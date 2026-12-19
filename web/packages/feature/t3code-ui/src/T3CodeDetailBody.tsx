@@ -3,7 +3,7 @@ import {
   formatShortDateTime,
   maskIdentity,
   type PlatformDetailRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import type { T3CodePayload, T3CodeQuota } from "./types";
 
 export const T3CodeDetailBody: React.FC<{
@@ -17,10 +17,10 @@ export const T3CodeDetailBody: React.FC<{
     <div className="flex flex-col gap-3 text-xs">
       <div
         className="grid grid-cols-2 gap-2 rounded-[10px] p-3"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             账号标识
           </div>
           <div className="mt-0.5 truncate font-mono">
@@ -28,25 +28,25 @@ export const T3CodeDetailBody: React.FC<{
           </div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             Clerk User ID
           </div>
           <div className="mt-0.5 truncate font-mono">{p.userId || "--"}</div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             Session ID
           </div>
           <div className="mt-0.5 truncate font-mono">{p.sessionId || "--"}</div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             JWT 过期时间
           </div>
           <div className="mt-0.5 font-mono">{p.expiresAt ? formatShortDateTime(p.expiresAt) : "未知"}</div>
         </div>
         <div className="col-span-2">
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             已绑定 Provider 槽位
           </div>
           <div className="mt-0.5 font-semibold">
@@ -55,7 +55,7 @@ export const T3CodeDetailBody: React.FC<{
         </div>
         {p.stateDir ? (
           <div className="col-span-2">
-            <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               数据目录
             </div>
             <div className="mt-0.5 break-all font-mono text-[11px]">{p.stateDir}</div>

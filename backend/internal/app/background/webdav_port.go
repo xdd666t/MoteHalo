@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/freebies"
-	"mote/backend/internal/feature/settings"
-	"mote/backend/internal/feature/systools"
-	"mote/backend/internal/feature/webdav"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/freebies"
+	"motehalo/backend/internal/feature/settings"
+	"motehalo/backend/internal/feature/systools"
+	"motehalo/backend/internal/feature/webdav"
 )
 
 func (p *backgroundWebdavPort) filterPortableTrace(all map[string]string) map[string]string {

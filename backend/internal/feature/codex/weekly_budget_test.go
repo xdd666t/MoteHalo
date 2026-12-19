@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/runtime"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/feature/codex/appserver"
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/rollout"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/runtime"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/rollout"
 )
 
 func TestCodexWeeklyRatioAndConvergence(t *testing.T) {
@@ -88,7 +88,7 @@ func TestCodexWeeklyRolloutStreamAndHomeToOfficeGap(t *testing.T) {
 
 	now := time.Now().Truncate(time.Second)
 	reset := now.Add(72 * time.Hour).Unix()
-	// 场景：家里电脑已用掉 40%（本地无日志），换到公司电脑后 Mote 远端快照仍停留在 60% 剩余（40% 已用），
+	// 场景：家里电脑已用掉 40%（本地无日志），换到公司电脑后 MoteHalo 远端快照仍停留在 60% 剩余（40% 已用），
 	// 随后用户在公司电脑跑了多笔会话请求，rollout JSONL 内置 rate_limits 忠实记录了 40% -> 45% -> 50% -> 55% 的连续变化，
 	// 每 5% 消耗 $10（真实周额 $200）。最后 1 笔 $2 在读数之后无新读数。
 	q := Quota{WeeklyPresent: true, WeeklyPercentage: 60, WeeklyUsedPercent: 40, WeeklyResetAt: reset * 1000, UpdatedAt: now.Add(-10 * time.Minute).UnixMilli()}

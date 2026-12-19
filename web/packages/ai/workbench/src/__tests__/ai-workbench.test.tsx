@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
-import type { OperationTraceManager } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import type { OperationTraceManager } from "@motehalo/core-persistence";
 import {
   clearAIPlatformPlugins,
   DefaultGlobalAISettings,
@@ -10,7 +10,7 @@ import {
   type PlatformDescriptor,
   type PlatformSnapshot,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   AccountCardFooter,
   AccountCardHeader,
@@ -184,7 +184,7 @@ const fakeTraceManager = {
   subscribe: () => () => {},
 } as unknown as OperationTraceManager;
 
-describe("@mote/ai-workbench", () => {
+describe("@motehalo/ai-workbench", () => {
   it("renders StandardPlatformWorkbench with plugin-provided card", async () => {
     clearAIPlatformPlugins();
     registerAIPlatformPlugin({
@@ -331,12 +331,12 @@ describe("@mote/ai-workbench", () => {
     const backendCall = vi.fn(async (method: string) => {
       if (method === "ai.getOverview") return MOCK_OVERVIEW;
       if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
-      if (method === "host.pickSavePath") return { path: "D:\\exports\\mote-backup.json" };
+      if (method === "host.pickSavePath") return { path: "D:\\exports\\motehalo-backup.json" };
       if (method === "ai.exportData") {
         return {
           payload: "{}",
-          savedPath: "D:\\exports\\mote-backup.json",
-          decryptorPath: "D:\\exports\\mote-offline-decryptor.html",
+          savedPath: "D:\\exports\\motehalo-backup.json",
+          decryptorPath: "D:\\exports\\motehalo-offline-decryptor.html",
           count: 1,
         };
       }
@@ -372,7 +372,7 @@ describe("@mote/ai-workbench", () => {
       );
       expect(backendCall).toHaveBeenCalledWith(
         "ai.exportData",
-        expect.objectContaining({ savePath: "D:\\exports\\mote-backup.json" }),
+        expect.objectContaining({ savePath: "D:\\exports\\motehalo-backup.json" }),
       );
     });
   });
@@ -1509,14 +1509,14 @@ describe("@mote/ai-workbench", () => {
     const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
       if (method === "ai.getOverview") return makeFreshOverview();
       if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
-      if (method === "host.pickFiles") return { paths: ["C:\\Downloads\\mote_ai_encrypted_test.json"] };
+      if (method === "host.pickFiles") return { paths: ["C:\\Downloads\\motehalo_ai_encrypted_test.json"] };
       if (method === "ai.previewImport") {
         const pass = String(params?.passphrase ?? "");
         if (!pass) {
           return {
             previewId: "",
-            detectedFormat: "mote-ai-encrypted-v2",
-            sourceLabel: "mote_ai_encrypted_test.json",
+            detectedFormat: "motehalo-ai-encrypted-v2",
+            sourceLabel: "motehalo_ai_encrypted_test.json",
             encrypted: true,
             needsPassphrase: true,
             totalAccounts: 0,
@@ -1529,8 +1529,8 @@ describe("@mote/ai-workbench", () => {
         }
         return {
           previewId: "imp_test_1",
-          detectedFormat: "mote-ai-encrypted-v2",
-          sourceLabel: "mote_ai_encrypted_test.json",
+          detectedFormat: "motehalo-ai-encrypted-v2",
+          sourceLabel: "motehalo_ai_encrypted_test.json",
           encrypted: true,
           needsPassphrase: false,
           totalAccounts: 1,
@@ -2931,7 +2931,7 @@ describe("@mote/ai-workbench", () => {
       expect(screen.getByTestId("demo-card-acc-2-select-badge").getAttribute("aria-checked")).toBe("false");
 
       // 多选态下点击卡片内部「切号」按钮不误触选中，直接点击卡片本体可勾选第二张
-      const switchBtn = card2.querySelector("button.mote-card-switch-main") as HTMLButtonElement;
+      const switchBtn = card2.querySelector("button.motehalo-card-switch-main") as HTMLButtonElement;
       fireEvent.click(switchBtn);
       expect(card2.getAttribute("data-selected")).toBeNull();
 
@@ -3017,7 +3017,7 @@ describe("@mote/ai-workbench", () => {
 
     const compactCard = screen.getByTestId("compact-card-demo-c1");
     expect(compactCard.getAttribute("data-selection-mode")).toBe("true");
-    fireEvent.click(compactCard.querySelector("button.mote-card-switch-main") as HTMLButtonElement);
+    fireEvent.click(compactCard.querySelector("button.motehalo-card-switch-main") as HTMLButtonElement);
     expect(onCompactSwitch).toHaveBeenCalledTimes(1);
     expect(onCompactToggle).not.toHaveBeenCalled();
 
@@ -3030,7 +3030,7 @@ describe("@mote/ai-workbench", () => {
 
   it("removes sanitized export track, uses single 6-char passphrase with visibility toggle, keeps password on copy, and shows copied state", async () => {
     const encryptedEnvelope = JSON.stringify({
-      format: "mote-ai-encrypted-v2",
+      format: "motehalo-ai-encrypted-v2",
       kdf: "PBKDF2-SHA256",
       cipher: "AES-256-GCM",
       iterations: 200000,
@@ -3043,7 +3043,7 @@ describe("@mote/ai-workbench", () => {
       if (method === "ai.getPlatformSnapshot") return MOCK_SNAP;
       if (method === "ai.listBackups") return { backupDir: "", items: [] };
       if (method === "ai.exportData") {
-        return { mode: "encrypted", format: "mote-ai-encrypted-v2", accountCount: 1, encrypted: true, content: encryptedEnvelope };
+        return { mode: "encrypted", format: "motehalo-ai-encrypted-v2", accountCount: 1, encrypted: true, content: encryptedEnvelope };
       }
       if (method === "host.writeClipboard") return { ok: true };
       return {};
@@ -3113,7 +3113,7 @@ describe("@mote/ai-workbench", () => {
 
   it("hides platform grid in Token/Key tab, auto-detects encrypted text with passphrase prompt, renders platform result card, and offers fallback on error", async () => {
     const encryptedEnvelope = JSON.stringify({
-      format: "mote-ai-encrypted-v2",
+      format: "motehalo-ai-encrypted-v2",
       kdf: "PBKDF2-SHA256",
       cipher: "AES-256-GCM",
       iterations: 200000,
@@ -3461,7 +3461,7 @@ describe("@mote/ai-workbench", () => {
         stormLevel: 1,
         stormReason: "10 分钟内已连续自动重启 2 次，触发指数退避熔断",
         debugLogEnabled: true,
-        debugLogPath: "C:\\Mote\\logs\\ai-autoswitch-debug.jsonl",
+        debugLogPath: "C:\\MoteHalo\\logs\\ai-autoswitch-debug.jsonl",
         lastEvent: {
           kind: "verify_failed",
           reason: "切前候选验活未通过",
@@ -3503,13 +3503,13 @@ describe("@mote/ai-workbench", () => {
 
     fireEvent.click(screen.getByTestId("guard-open-debug-log-dir-btn"));
     await waitFor(() => {
-      expect(backendCall).toHaveBeenCalledWith("host.openPath", { path: "C:\\Mote\\logs" });
+      expect(backendCall).toHaveBeenCalledWith("host.openPath", { path: "C:\\MoteHalo\\logs" });
     });
 
     fireEvent.click(screen.getByTestId("guard-copy-debug-log-btn"));
     await waitFor(() => {
       expect(backendCall).toHaveBeenCalledWith("host.writeClipboard", {
-        text: "C:\\Mote\\logs\\ai-autoswitch-debug.jsonl",
+        text: "C:\\MoteHalo\\logs\\ai-autoswitch-debug.jsonl",
       });
     });
 

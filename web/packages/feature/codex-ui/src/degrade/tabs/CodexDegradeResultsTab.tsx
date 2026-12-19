@@ -13,9 +13,9 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteProgressBar, showMoteToast } from "@mote/core-design-system";
-import { maskIdentity, planBadgeTone, useAIStore } from "@mote/ai-sdk";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { maskIdentity, planBadgeTone, useAIStore } from "@motehalo/ai-sdk";
 import {
   countCodexDegradeCompleted,
   isCodexDegradeRunning,
@@ -184,7 +184,7 @@ const DegradeItemCard: React.FC<{
     try {
       await retryDegradeBatchItem(env.backend, batch.id, item.id);
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "重测失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "重测失败");
     } finally {
       setRetrying(false);
     }
@@ -195,40 +195,40 @@ const DegradeItemCard: React.FC<{
       data-testid={`codex-degrade-card-${item.accountId}`}
       className="flex flex-col gap-2 rounded-[12px] p-3"
       style={{
-        backgroundColor: "var(--mote-surface)",
+        backgroundColor: "var(--motehalo-surface)",
         border:
           item.status === "failed"
-            ? "1px solid var(--mote-danger)"
+            ? "1px solid var(--motehalo-danger)"
             : item.status === "running"
-              ? "1px solid var(--mote-accent)"
-              : "1px solid var(--mote-border)",
+              ? "1px solid var(--motehalo-accent)"
+              : "1px solid var(--motehalo-border)",
       }}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             {accountLabel}
           </div>
           {item.workspaceName && (
-            <div className="truncate text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="truncate text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {item.workspaceName}
             </div>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {isTaggedDegraded && <MoteBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteBadge>}
+          {isTaggedDegraded && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
           {item.planType && (
-            <MoteBadge tone={planBadgeTone(item.planType.toUpperCase())}>
+            <MoteHaloBadge tone={planBadgeTone(item.planType.toUpperCase())}>
               {item.planType.toUpperCase()}
-            </MoteBadge>
+            </MoteHaloBadge>
           )}
-          <MoteBadge tone={stBadge.tone}>{stBadge.label}</MoteBadge>
+          <MoteHaloBadge tone={stBadge.tone}>{stBadge.label}</MoteHaloBadge>
         </div>
       </div>
 
       <div
         className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10px] tabular-nums"
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <span className="inline-flex items-center gap-1">
           <Clock size={10} />
@@ -238,7 +238,7 @@ const DegradeItemCard: React.FC<{
         {item.responseModel ? (
           <span
             style={{
-              color: item.reroutedFrom || modelMismatch ? "var(--mote-warning)" : "var(--mote-text-secondary)",
+              color: item.reroutedFrom || modelMismatch ? "var(--motehalo-warning)" : "var(--motehalo-text-secondary)",
             }}
             title={item.reroutedFrom ? `服务端重路由：${item.reroutedFrom} → ${item.responseModel}` : undefined}
           >
@@ -259,14 +259,14 @@ const DegradeItemCard: React.FC<{
         <div
           className="flex h-[132px] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-[11px]"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            color: "var(--mote-text-secondary)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-secondary)",
           }}
         >
           <Loader2
             size={16}
             className={item.status === "running" ? "shrink-0 animate-spin" : "shrink-0 opacity-50"}
-            style={{ color: "var(--mote-accent)" }}
+            style={{ color: "var(--motehalo-accent)" }}
           />
           <span className="truncate font-medium">
             {item.status === "queued" ? "排队等待安全间隔..." : formatRunningStageLabel(item)}
@@ -275,8 +275,8 @@ const DegradeItemCard: React.FC<{
             <pre
               className="line-clamp-3 w-full overflow-hidden rounded-[6px] px-2 py-1 font-mono text-[10px] leading-4 whitespace-pre-wrap"
               style={{
-                backgroundColor: "var(--mote-surface)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               {item.replyPreview.slice(-220)}
@@ -287,8 +287,8 @@ const DegradeItemCard: React.FC<{
         <div
           className="flex h-[132px] flex-col justify-between gap-2 rounded-[9px] p-2.5 text-[11px]"
           style={{
-            backgroundColor: "var(--mote-danger-soft)",
-            color: "var(--mote-danger)",
+            backgroundColor: "var(--motehalo-danger-soft)",
+            color: "var(--motehalo-danger)",
           }}
         >
           <div className="flex items-start gap-1.5 overflow-y-auto">
@@ -296,7 +296,7 @@ const DegradeItemCard: React.FC<{
             <span className="break-words">{item.error || "检测未完成"}</span>
           </div>
           {canRetry && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               disabled={retrying}
@@ -304,7 +304,7 @@ const DegradeItemCard: React.FC<{
               onClick={() => void handleRetry()}
             >
               重测此账号
-            </MoteButton>
+            </MoteHaloButton>
           )}
         </div>
       ) : artifact?.html ? (
@@ -312,7 +312,7 @@ const DegradeItemCard: React.FC<{
           type="button"
           onClick={() => onOpenDetail(item, artifact, traceReport)}
           className="group relative h-[132px] w-full cursor-pointer overflow-hidden rounded-[9px] bg-white text-left"
-          style={{ border: "1px solid var(--mote-border)" }}
+          style={{ border: "1px solid var(--motehalo-border)" }}
         >
           <iframe
             title={`${accountLabel} 沙盒预览`}
@@ -329,36 +329,36 @@ const DegradeItemCard: React.FC<{
       ) : batch.benchmarkId === "modeltrace" ? (
         <div
           className="flex h-[132px] flex-col justify-between rounded-[9px] p-2.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
           {traceErr ? (
-            <div style={{ color: "var(--mote-warning)" }}>{traceErr}</div>
+            <div style={{ color: "var(--motehalo-warning)" }}>{traceErr}</div>
           ) : traceReport ? (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                <span className="truncate font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                   命中：{traceReport.predictionName}
                 </span>
-                <MoteBadge tone={traceReport.familyPrediction === "gpt" ? "success" : "warning"}>
+                <MoteHaloBadge tone={traceReport.familyPrediction === "gpt" ? "success" : "warning"}>
                   {traceReport.familyPredictionName} {(traceReport.familyProbability * 100).toFixed(0)}%
-                </MoteBadge>
+                </MoteHaloBadge>
               </div>
               <div className="flex flex-col gap-1">
                 {traceReport.results.slice(0, 3).map((r) => (
                   <div key={r.model} className="flex items-center gap-2 text-[10px]">
-                    <span className="w-28 truncate font-mono" style={{ color: "var(--mote-text-secondary)" }}>
+                    <span className="w-28 truncate font-mono" style={{ color: "var(--motehalo-text-secondary)" }}>
                       {r.displayName}
                     </span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--mote-border)" }}>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-border)" }}>
                       <div
                         className="h-full rounded-full"
                         style={{
                           width: `${Math.round(r.probability * 100)}%`,
-                          backgroundColor: "var(--mote-accent)",
+                          backgroundColor: "var(--motehalo-accent)",
                         }}
                       />
                     </div>
-                    <span className="w-9 text-right font-mono tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <span className="w-9 text-right font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {(r.probability * 100).toFixed(0)}%
                     </span>
                   </div>
@@ -366,7 +366,7 @@ const DegradeItemCard: React.FC<{
               </div>
             </>
           ) : (
-            <div className="flex h-full items-center justify-center gap-1.5" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="flex h-full items-center justify-center gap-1.5" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <Loader2 size={13} className="animate-spin" />
               <span>正在分析 ModelTrace 指纹...</span>
             </div>
@@ -375,7 +375,7 @@ const DegradeItemCard: React.FC<{
       ) : (
         <div
           className="flex h-[132px] flex-col gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-[11px]"
-          style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
           {score && (
             <div className="flex items-center justify-between gap-1.5">
@@ -384,10 +384,10 @@ const DegradeItemCard: React.FC<{
                 style={{
                   color:
                     score.status === "passed"
-                      ? "var(--mote-success)"
+                      ? "var(--motehalo-success)"
                       : score.status === "partial"
-                        ? "var(--mote-warning)"
-                        : "var(--mote-danger)",
+                        ? "var(--motehalo-warning)"
+                        : "var(--motehalo-danger)",
                 }}
               >
                 {score.status === "passed" ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
@@ -399,14 +399,14 @@ const DegradeItemCard: React.FC<{
                       ? "格式不符"
                       : "答案未通过"}
               </span>
-              <span className="font-mono text-[10px]" style={{ color: "var(--mote-text-secondary)" }}>
+              <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 {score.passed}/{score.total}
               </span>
             </div>
           )}
           <div
             className="min-h-0 flex-1 overflow-hidden font-mono text-[10.5px] leading-4 whitespace-pre-wrap break-words"
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             {rawReply || "已完成回复"}
           </div>
@@ -421,18 +421,18 @@ const DegradeItemCard: React.FC<{
               disabled={tagBusy}
               data-testid={`codex-degrade-tag-btn-${item.accountId}`}
               onClick={() => onToggleDegradeTag(item.accountId, accountLabel, isTaggedDegraded)}
-              className="mote-focus-ring inline-flex h-7 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors disabled:opacity-50"
+              className="motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors disabled:opacity-50"
               style={
                 isTaggedDegraded
                   ? {
-                      backgroundColor: "var(--mote-danger-soft)",
-                      color: "var(--mote-danger)",
-                      border: "1px solid var(--mote-danger)",
+                      backgroundColor: "var(--motehalo-danger-soft)",
+                      color: "var(--motehalo-danger)",
+                      border: "1px solid var(--motehalo-danger)",
                     }
                   : {
-                      backgroundColor: "var(--mote-surface-subtle)",
-                      color: "var(--mote-text-secondary)",
-                      border: "1px solid var(--mote-border)",
+                      backgroundColor: "var(--motehalo-surface-subtle)",
+                      color: "var(--motehalo-text-secondary)",
+                      border: "1px solid var(--motehalo-border)",
                     }
               }
             >
@@ -441,24 +441,24 @@ const DegradeItemCard: React.FC<{
               ) : isTaggedDegraded ? (
                 <X size={11} />
               ) : (
-                <ShieldAlert size={11} style={{ color: "var(--mote-danger)" }} />
+                <ShieldAlert size={11} style={{ color: "var(--motehalo-danger)" }} />
               )}
               <span>{isTaggedDegraded ? `清除${CODEX_DEGRADE_TAG}` : `打标${CODEX_DEGRADE_TAG}`}</span>
             </button>
           ) : (
-            <span className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {artifact?.html ? "可点击预览窗口放大" : score ? "可展开明细核对" : "账号已移除"}
             </span>
           )}
           {item.status === "completed" && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               icon={<Eye size={11} />}
               onClick={() => onOpenDetail(item, artifact, traceReport)}
             >
               查看详情
-            </MoteButton>
+            </MoteHaloButton>
           )}
         </div>
       )}
@@ -613,25 +613,25 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
       <div
         className="flex flex-col gap-2 rounded-[11px] px-3.5 py-2.5"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="truncate text-[13px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+            <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {benchmark?.title ?? batch.benchmarkId}
             </span>
-            <MoteBadge tone="neutral">{batch.model}</MoteBadge>
-            <MoteBadge tone="neutral">{batch.effort}</MoteBadge>
-            <MoteBadge tone={running ? "accent" : failedCount > 0 ? "warning" : "success"}>
+            <MoteHaloBadge tone="neutral">{batch.model}</MoteHaloBadge>
+            <MoteHaloBadge tone="neutral">{batch.effort}</MoteHaloBadge>
+            <MoteHaloBadge tone={running ? "accent" : failedCount > 0 ? "warning" : "success"}>
               {doneCount}/{totalCount} · {running ? "检测进行中" : batch.status === "cancelled" ? "已终止" : "已完成"}
-            </MoteBadge>
+            </MoteHaloBadge>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
             {running ? (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="danger"
                 disabled={batch.status === "cancelling"}
@@ -640,26 +640,26 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                 onClick={onCancel}
               >
                 {batch.status === "cancelling" ? "终止中..." : "终止检测"}
-              </MoteButton>
+              </MoteHaloButton>
             ) : (
-              <MoteButton size="sm" variant="secondary" onClick={onNewTest}>
+              <MoteHaloButton size="sm" variant="secondary" onClick={onNewTest}>
                 新建检测
-              </MoteButton>
+              </MoteHaloButton>
             )}
             {isActiveBatch && !running && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 data-testid="codex-degrade-dismiss-active-btn"
                 onClick={onDismissActive}
               >
                 彻底关闭浮窗
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </div>
         </div>
 
-        <MoteProgressBar
+        <MoteHaloProgressBar
           percent={pct}
           tone={running ? "accent" : failedCount > 0 ? "warning" : "success"}
           height={4}
@@ -668,10 +668,10 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         {finishedExistingAccountIds.length > 0 && (
           <div
             className="flex flex-wrap items-center justify-between gap-2 pt-1"
-            style={{ borderTop: "1px solid var(--mote-border)" }}
+            style={{ borderTop: "1px solid var(--motehalo-border)" }}
           >
-            <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
-              <Tag size={11} style={{ color: "var(--mote-danger)" }} />
+            <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+              <Tag size={11} style={{ color: "var(--motehalo-danger)" }} />
               <span>
                 「{CODEX_DEGRADE_TAG}」标签快捷操作
                 {taggedBatchIds.length > 0 ? `（当前已标 ${taggedBatchIds.length} 个）` : ""}
@@ -679,7 +679,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {suspiciousUntaggedIds.length > 0 && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="danger"
                   disabled={batchTagBusy}
@@ -688,10 +688,10 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                   onClick={() => void handleBatchTag(suspiciousUntaggedIds, "add")}
                 >
                   异常项打「{CODEX_DEGRADE_TAG}」({suspiciousUntaggedIds.length})
-                </MoteButton>
+                </MoteHaloButton>
               )}
               {untaggedBatchIds.length > 0 && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="secondary"
                   disabled={batchTagBusy}
@@ -700,10 +700,10 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                   onClick={() => void handleBatchTag(untaggedBatchIds, "add")}
                 >
                   {untaggedBatchIds.length === 1 ? `一键标${CODEX_DEGRADE_TAG}` : `全标${CODEX_DEGRADE_TAG} (${untaggedBatchIds.length})`}
-                </MoteButton>
+                </MoteHaloButton>
               )}
               {taggedBatchIds.length > 0 && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="secondary"
                   disabled={batchTagBusy}
@@ -712,7 +712,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                   onClick={() => void handleBatchTag(taggedBatchIds, "remove")}
                 >
                   清除{CODEX_DEGRADE_TAG} ({taggedBatchIds.length})
-                </MoteButton>
+                </MoteHaloButton>
               )}
             </div>
           </div>
@@ -781,7 +781,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
             : undefined
         }
         onCopyText={(text) => {
-          void env.backend.call("host.writeClipboard", { text }).then(() => showMoteToast("已复制到剪贴板"));
+          void env.backend.call("host.writeClipboard", { text }).then(() => showMoteHaloToast("已复制到剪贴板"));
         }}
       />
     </div>

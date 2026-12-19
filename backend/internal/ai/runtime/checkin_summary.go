@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 // SummarizeCheckins 动态汇总所有支持每日签到的 AI 平台当日进度（严格零平台硬编码）。

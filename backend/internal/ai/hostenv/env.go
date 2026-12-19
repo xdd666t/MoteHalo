@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/core/persistence"
 )
 
 // Env 统一封装 AI 微内核对宿主机目录、凭据库、进程控制、密钥库、HTTP、风控与细粒度并发锁的可注入依赖。

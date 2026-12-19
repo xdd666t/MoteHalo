@@ -1,6 +1,6 @@
 import React from "react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
-import { formatShortDateTime, maskIdentity, planBadgeTone, quotaTone, type PlatformDetailRenderContext } from "@mote/ai-sdk";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { formatShortDateTime, maskIdentity, planBadgeTone, quotaTone, type PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import type { CopilotPayload, CopilotQuota, CopilotQuotaMetric } from "./types";
 
 export const CopilotDetailBody: React.FC<{
@@ -18,32 +18,32 @@ export const CopilotDetailBody: React.FC<{
     <div className="flex flex-col gap-3">
       <div
         className="grid grid-cols-2 gap-2 rounded-[10px] p-3 text-xs"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             GitHub 用户名
           </div>
           <div className="mt-0.5 font-semibold">{maskIdentity(p.githubLogin || account.identity, privacyMode)}</div>
         </div>
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             订阅计划
           </div>
           <div className="mt-0.5">
-            <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+            <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
           </div>
         </div>
         {p.githubEmail && (
           <div>
-            <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               邮箱
             </div>
             <div className="mt-0.5 truncate">{maskIdentity(p.githubEmail, privacyMode)}</div>
           </div>
         )}
         <div>
-          <div className="text-[10px]" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             重置时间
           </div>
           <div className="mt-0.5 font-mono text-[11px]">
@@ -60,7 +60,7 @@ export const CopilotDetailBody: React.FC<{
               <div
                 key={m.key}
                 className="flex flex-col gap-1.5 rounded-[10px] p-3"
-                style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium">{m.label}</span>
@@ -72,7 +72,7 @@ export const CopilotDetailBody: React.FC<{
                         : `${pct}%`}
                   </span>
                 </div>
-                <MoteProgressBar percent={pct} tone={m.unlimited ? "success" : quotaTone(pct)} height={5} />
+                <MoteHaloProgressBar percent={pct} tone={m.unlimited ? "success" : quotaTone(pct)} height={5} />
               </div>
             );
           })}

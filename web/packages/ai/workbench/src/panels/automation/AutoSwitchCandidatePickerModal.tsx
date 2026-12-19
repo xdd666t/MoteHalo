@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, UserCheck, Users } from "lucide-react";
-import { MoteButton, MoteDialogFrame } from "@mote/core-design-system";
+import { MoteHaloButton, MoteHaloDialogFrame } from "@motehalo/core-design-system";
 import type {
   AccountGroup,
   AccountTag,
@@ -8,7 +8,7 @@ import type {
   AutoSwitchRuntimeView,
   AutoSwitchSkippedAccount,
   PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   buildGroupFilterOptions,
   buildInitialDraftSelection,
@@ -179,7 +179,7 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
   ];
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title={`自定义 ${displayName} 候选账号池`}
@@ -193,15 +193,15 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span style={{ color: "var(--mote-text-secondary)" }}>
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>
               已选{" "}
-              <strong className="font-mono tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+              <strong className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {draftIds.length}
               </strong>{" "}
               / {counts.switchable} 个可切换账号
             </span>
             {scopeMode !== "all" && (
-              <MoteButton
+              <MoteHaloButton
                 size="sm"
                 variant="ghost"
                 data-testid="candidate-picker-reset-all"
@@ -212,14 +212,14 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
                 }}
               >
                 恢复全部健康账号
-              </MoteButton>
+              </MoteHaloButton>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <MoteButton size="sm" variant="secondary" onClick={onClose}>
+            <MoteHaloButton size="sm" variant="secondary" onClick={onClose}>
               取消
-            </MoteButton>
-            <MoteButton
+            </MoteHaloButton>
+            <MoteHaloButton
               size="sm"
               variant="primary"
               disabled={draftIds.length === 0}
@@ -230,7 +230,7 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
               }}
             >
               应用所选 ({draftIds.length})
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       }
@@ -261,14 +261,14 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
           onClearSelection={() => setDraftIds([])}
         />
 
-        <div className="mote-scroll-stable min-h-0 flex-1 overflow-y-auto pr-0.5">
+        <div className="motehalo-scroll-stable min-h-0 flex-1 overflow-y-auto pr-0.5">
           {filteredAccounts.length === 0 ? (
             <div
               className="flex h-full flex-col items-center justify-center gap-1.5 rounded-[12px] px-4 py-10 text-center text-xs"
               style={{
-                backgroundColor: "var(--mote-surface-subtle)",
-                border: "1px dashed var(--mote-border)",
-                color: "var(--mote-text-tertiary)",
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                border: "1px dashed var(--motehalo-border)",
+                color: "var(--motehalo-text-tertiary)",
               }}
             >
               <Users size={18} />
@@ -293,6 +293,6 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
           )}
         </div>
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

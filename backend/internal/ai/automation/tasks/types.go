@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 // ResetDueGraceMs 为重置到期窗口的触发核验宽限期（与 live_quota 对齐）。

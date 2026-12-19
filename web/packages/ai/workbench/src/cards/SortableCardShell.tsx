@@ -42,8 +42,8 @@ export const SortableCardShell: React.FC<{
   };
 
   const stateClass = [
-    isActive ? "mote-account-card-active" : "",
-    selected ? "mote-account-card-selected" : "",
+    isActive ? "motehalo-account-card-active" : "",
+    selected ? "motehalo-account-card-selected" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -66,7 +66,7 @@ export const SortableCardShell: React.FC<{
             }
           : undefined
       }
-      className={`group/card mote-account-card ${stateClass} ${isDragging ? "mote-account-card-dragging" : ""} relative flex flex-col justify-between gap-3 rounded-[14px] p-4${
+      className={`group/card motehalo-account-card ${stateClass} ${isDragging ? "motehalo-account-card-dragging" : ""} relative flex flex-col justify-between gap-3 rounded-[14px] p-4${
         canClickSelect
           ? " cursor-pointer select-none"
           : effectiveSortable

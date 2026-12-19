@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
-import { useRpcMutation, useRpcQuery } from "@mote/app-desktop-ipc";
+import { MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { useRpcMutation, useRpcQuery } from "@motehalo/app-desktop-ipc";
 import {
   type AccountDetailTab,
   type AccountDetailView,
@@ -9,7 +9,7 @@ import {
   type ProxyBindingConfig,
   type ProxyProfileView,
   type PublicAccountEnvelope,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { DetailHeaderBar } from "./detail/DetailHeaderBar";
 import { DetailLocalActivityTab } from "./detail/DetailLocalActivityTab";
 import { DetailProfileEnvTab } from "./detail/DetailProfileEnvTab";
@@ -104,10 +104,10 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         note: input.note,
       });
       setDetailOverride(next);
-      showMoteToast("风控时间线节点已添加");
+      showMoteHaloToast("风控时间线节点已添加");
       return true;
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "添加记录失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "添加记录失败");
       return false;
     }
   };
@@ -122,10 +122,10 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         note,
       });
       setDetailOverride(next);
-      showMoteToast("备注已更新");
+      showMoteHaloToast("备注已更新");
       return true;
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "更新备注失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "更新备注失败");
       return false;
     }
   };
@@ -139,16 +139,16 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         eventId,
       });
       setDetailOverride(next);
-      showMoteToast("已删除手动记录");
+      showMoteHaloToast("已删除手动记录");
       return true;
     } catch (err) {
-      showMoteToast(err instanceof Error ? err.message : "删除记录失败");
+      showMoteHaloToast(err instanceof Error ? err.message : "删除记录失败");
       return false;
     }
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={isOpen}
       onClose={onClose}
       title={identity ? `${identity} 账号详情` : "账号详情"}
@@ -221,6 +221,6 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
           />
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

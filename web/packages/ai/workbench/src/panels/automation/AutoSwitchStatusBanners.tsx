@@ -1,13 +1,13 @@
 import React from "react";
 import { Copy, FileText, FolderOpen, Info, Loader2, RotateCcw, ShieldAlert } from "lucide-react";
-import { MoteBadge, MoteButton, MoteSwitch, showMoteToast } from "@mote/core-design-system";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
   formatShortDateTime,
   maskIdentity,
   type AutoSwitchEventSummary,
   type AutoSwitchRuntimeView,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 
 function formatCompactDuration(sec?: number): string {
   if (!sec || sec <= 0) return "0s";
@@ -58,13 +58,13 @@ export const AutoSwitchStormBanner: React.FC<{
       data-testid="guard-storm-banner"
       className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] px-3 py-2.5 text-xs"
       style={{
-        backgroundColor: "var(--mote-warning-soft)",
-        border: "1px solid var(--mote-warning)",
-        color: "var(--mote-text-primary)",
+        backgroundColor: "var(--motehalo-warning-soft)",
+        border: "1px solid var(--motehalo-warning)",
+        color: "var(--motehalo-text-primary)",
       }}
     >
       <div className="flex min-w-0 flex-1 items-start gap-2">
-        <ShieldAlert size={14} className="mt-0.5 shrink-0" style={{ color: "var(--mote-warning)" }} />
+        <ShieldAlert size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-warning)" }} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 font-semibold">
             <span>
@@ -77,18 +77,18 @@ export const AutoSwitchStormBanner: React.FC<{
                     : "防重启风暴熔断退避中"}
             </span>
             {(retry || view.stormActive) && !paused && (
-              <MoteBadge tone="warning">
+              <MoteHaloBadge tone="warning">
                 {retry ? "复查" : `第 ${level} 档`} · 剩 {formatCompactDuration(view.cooldownRemainingSec)}
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </div>
-          <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+          <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             {view.guardDetail || view.stormReason || "短时连续自动重启已达阈值，已自动拉长冷却以保护客户端；可排查后手动解除。"}
           </div>
         </div>
       </div>
       {(paused || view.stormActive) && (
-        <MoteButton
+        <MoteHaloButton
           size="sm"
           variant="secondary"
           disabled={resetting}
@@ -97,7 +97,7 @@ export const AutoSwitchStormBanner: React.FC<{
           onClick={onReset}
         >
           {paused ? "检查后重置保护" : "立即解除熔断"}
-        </MoteButton>
+        </MoteHaloButton>
       )}
     </div>
   );
@@ -116,23 +116,23 @@ export const AutoSwitchLastEventStrip: React.FC<{
       data-testid="guard-last-event-strip"
       className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] px-3 py-2 text-[11px]"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-        <Info size={12} className="shrink-0" style={{ color: "var(--mote-text-tertiary)" }} />
-        <MoteBadge tone={meta.tone}>{meta.label}</MoteBadge>
+        <Info size={12} className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
+        <MoteHaloBadge tone={meta.tone}>{meta.label}</MoteHaloBadge>
         {target && (
-          <span className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
+          <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
             {target}
           </span>
         )}
-        <span className="min-w-0 truncate" style={{ color: "var(--mote-text-secondary)" }} title={ev.detail || ev.reason}>
+        <span className="min-w-0 truncate" style={{ color: "var(--motehalo-text-secondary)" }} title={ev.detail || ev.reason}>
           {ev.detail || ev.reason}
         </span>
       </div>
-      <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+      <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {formatShortDateTime(ev.atMs)}
       </span>
     </div>
@@ -152,13 +152,13 @@ export const AutoSwitchDebugLogRow: React.FC<{
     if (!logPath) return;
     try {
       await env.backend.call("host.writeClipboard", { text: logPath });
-      showMoteToast("已复制排障日志路径");
+      showMoteHaloToast("已复制排障日志路径");
     } catch {
       try {
         await navigator.clipboard?.writeText(logPath);
-        showMoteToast("已复制排障日志路径");
+        showMoteHaloToast("已复制排障日志路径");
       } catch {
-        showMoteToast("复制路径失败");
+        showMoteHaloToast("复制路径失败");
       }
     }
   };
@@ -166,7 +166,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
   const handleOpenDir = () => {
     if (!logDir) return;
     void env.backend.call("host.openPath", { path: logDir }).catch(() => {
-      showMoteToast("无法打开日志目录");
+      showMoteHaloToast("无法打开日志目录");
     });
   };
 
@@ -179,14 +179,14 @@ export const AutoSwitchDebugLogRow: React.FC<{
             <FileText
               size={12}
               className="shrink-0"
-              style={{ color: enabled ? "var(--mote-accent)" : "var(--mote-text-tertiary)" }}
+              style={{ color: enabled ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
             />
-            <span className="whitespace-nowrap" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="whitespace-nowrap" style={{ color: "var(--motehalo-text-secondary)" }}>
               排障日志收集
             </span>
-            <MoteBadge tone={enabled ? "accent" : "neutral"}>{enabled ? "记录中" : "默认关闭"}</MoteBadge>
+            <MoteHaloBadge tone={enabled ? "accent" : "neutral"}>{enabled ? "记录中" : "默认关闭"}</MoteHaloBadge>
           </div>
-          <MoteSwitch
+          <MoteHaloSwitch
             checked={enabled}
             ariaLabel="开启自动切号排障日志收集"
             onChange={onToggle}
@@ -199,19 +199,19 @@ export const AutoSwitchDebugLogRow: React.FC<{
           data-testid="guard-debug-log-pathbar"
           className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] px-3 py-2"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <span
             className="min-w-0 flex-1 truncate font-mono text-[11px]"
             title={logPath}
-            style={{ color: "var(--mote-text-secondary)" }}
+            style={{ color: "var(--motehalo-text-secondary)" }}
           >
             {logPath}
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="ghost"
               data-testid="guard-copy-debug-log-btn"
@@ -219,8 +219,8 @@ export const AutoSwitchDebugLogRow: React.FC<{
               onClick={() => void handleCopyPath()}
             >
               复制
-            </MoteButton>
-            <MoteButton
+            </MoteHaloButton>
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               data-testid="guard-open-debug-log-dir-btn"
@@ -228,7 +228,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
               onClick={handleOpenDir}
             >
               打开目录
-            </MoteButton>
+            </MoteHaloButton>
           </div>
         </div>
       )}

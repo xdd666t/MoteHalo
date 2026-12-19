@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"mote/backend/internal/ai/automation/safety"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/ai/automation/safety"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/process"
 )
 
 const (

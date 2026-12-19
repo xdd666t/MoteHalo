@@ -1,7 +1,7 @@
 import React from "react";
 import { AlertTriangle, History, RefreshCw, X } from "lucide-react";
-import { MoteButton } from "@mote/core-design-system";
-import { maskIdentity, type ClientStatus, type ExternalDriftEvent } from "@mote/ai-sdk";
+import { MoteHaloButton } from "@motehalo/core-design-system";
+import { maskIdentity, type ClientStatus, type ExternalDriftEvent } from "@motehalo/ai-sdk";
 
 export interface ClientSyncWarningBannerProps {
   readonly client?: ClientStatus;
@@ -53,9 +53,9 @@ export const ClientSyncWarningBanner: React.FC<ClientSyncWarningBannerProps> = (
       data-testid="client-sync-warning-banner"
       className="flex flex-wrap items-center justify-between gap-2.5 rounded-[11px] px-3.5 py-2.5 text-xs"
       style={{
-        backgroundColor: "var(--mote-warning-soft)",
-        border: "1px solid var(--mote-warning)",
-        color: "var(--mote-warning)",
+        backgroundColor: "var(--motehalo-warning-soft)",
+        border: "1px solid var(--motehalo-warning)",
+        color: "var(--motehalo-warning)",
       }}
     >
       <div className="flex min-w-0 flex-1 items-start gap-2">
@@ -72,7 +72,7 @@ export const ClientSyncWarningBanner: React.FC<ClientSyncWarningBannerProps> = (
 
       <div className="flex shrink-0 items-center gap-1.5">
         {effectiveAlignId && onAlignAccount && (
-          <MoteButton
+          <MoteHaloButton
             size="sm"
             variant="secondary"
             disabled={busyAlign}
@@ -85,9 +85,9 @@ export const ClientSyncWarningBanner: React.FC<ClientSyncWarningBannerProps> = (
                 ? `切回 ${effectiveAlignLabel}`
                 : "重新对齐凭据"}
             </span>
-          </MoteButton>
+          </MoteHaloButton>
         )}
-        <MoteButton
+        <MoteHaloButton
           size="sm"
           variant="ghost"
           data-testid="client-sync-history-btn"
@@ -95,7 +95,7 @@ export const ClientSyncWarningBanner: React.FC<ClientSyncWarningBannerProps> = (
         >
           <History size={12} />
           <span>切号历史</span>
-        </MoteButton>
+        </MoteHaloButton>
         {externalDrift && !syncWarning && onDismissDrift && (
           <button
             type="button"

@@ -78,7 +78,7 @@ jobs:
           fi
           if [ "${{ inputs.prerelease }}" = "true" ]; then ARGS+=(--prerelease); fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS+=(--dry-run); fi
-          go -C backend run ./cmd/mote-cli "${ARGS[@]}"
+          go -C backend run ./cmd/motehalo-cli "${ARGS[@]}"
 
   build-web:
     name: Build & Test Shared Web Bundle
@@ -112,7 +112,7 @@ jobs:
       - name: Upload shared web-dist
         uses: actions/upload-artifact@v7
         with:
-          name: mote-release-web-dist-${{ github.sha }}
+          name: motehalo-release-web-dist-${{ github.sha }}
           retention-days: 1
           compression-level: 1
           path: web/dist
@@ -132,13 +132,13 @@ jobs:
 
       - name: Cross-compile all Windows / macOS / Linux zero-CGO binaries & icons
         run: |
-          go -C backend build -o /tmp/mote-cli ./cmd/mote-cli
-          /tmp/mote-cli release cross-compile --concurrency 4
+          go -C backend build -o /tmp/motehalo-cli ./cmd/motehalo-cli
+          /tmp/motehalo-cli release cross-compile --concurrency 4
 
       - name: Upload Windows binaries
         uses: actions/upload-artifact@v7
         with:
-          name: mote-bin-windows-${{ github.sha }}
+          name: motehalo-bin-windows-${{ github.sha }}
           retention-days: 1
           compression-level: 1
           path: |
@@ -148,7 +148,7 @@ jobs:
       - name: Upload macOS binaries (arm64 + amd64)
         uses: actions/upload-artifact@v7
         with:
-          name: mote-bin-darwin-${{ github.sha }}
+          name: motehalo-bin-darwin-${{ github.sha }}
           retention-days: 1
           compression-level: 1
           path: |
@@ -159,7 +159,7 @@ jobs:
       - name: Upload Linux binaries (amd64 + arm64)
         uses: actions/upload-artifact@v7
         with:
-          name: mote-bin-linux-${{ github.sha }}
+          name: motehalo-bin-linux-${{ github.sha }}
           retention-days: 1
           compression-level: 1
           path: |
@@ -167,13 +167,13 @@ jobs:
             dist/cross/linux-arm64
             dist/cross/assets
 
-      - name: Upload lightweight Linux mote-cli for atomic-publish
+      - name: Upload lightweight Linux motehalo-cli for atomic-publish
         uses: actions/upload-artifact@v7
         with:
-          name: mote-cli-linux-${{ github.sha }}
+          name: motehalo-cli-linux-${{ github.sha }}
           retention-days: 1
           compression-level: 1
-          path: dist/cross/linux-amd64/mote-cli
+          path: dist/cross/linux-amd64/motehalo-cli
 
   gate-go-linux:
     name: Gate · Arch, Changelog & Full Go Race Tests (Linux)
@@ -206,11 +206,11 @@ jobs:
       - name: Run architecture, changelog & full Go race test gates
         env:
           CGO_ENABLED: "1"
-          MOTE_DISABLE_OS_KEYRING: "1"
+          MOTEHALO_DISABLE_OS_KEYRING: "1"
         run: |
-          go -C backend build -o /tmp/mote-cli ./cmd/mote-cli
-          /tmp/mote-cli arch check
-          /tmp/mote-cli changelog check
+          go -C backend build -o /tmp/motehalo-cli ./cmd/motehalo-cli
+          /tmp/motehalo-cli arch check
+          /tmp/motehalo-cli changelog check
           go -C backend test -race -count=1 ./...
 
   gate-go-windows:
@@ -276,13 +276,13 @@ jobs:
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
-          name: mote-release-web-dist-${{ github.sha }}
+          name: motehalo-release-web-dist-${{ github.sha }}
           path: web/dist
 
       - name: Download cross-compiled Windows binaries
         uses: actions/download-artifact@v8
         with:
-          name: mote-bin-windows-${{ github.sha }}
+          name: motehalo-bin-windows-${{ github.sha }}
           path: dist/cross
 
       - name: Ensure Inno Setup 6
@@ -316,7 +316,7 @@ jobs:
             "--skip-build"
           )
           if ("${{ inputs.force_update }}" -eq "true") { $cliArgs += "--force-update" }
-          & .\dist\windows\mote-cli.exe @cliArgs
+          & .\dist\windows\motehalo-cli.exe @cliArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Attest SLSA Build Provenance (Windows)
@@ -324,11 +324,11 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
-            dist/windows/Mote.exe
-            dist/windows/mote-cli.exe
-            dist/installer/Mote-Setup-*.exe
-            dist/installer/Mote-*-windows-amd64-portable.zip
-            dist/update/Mote-*-windows-amd64.tar.gz
+            dist/windows/MoteHalo.exe
+            dist/windows/motehalo-cli.exe
+            dist/installer/MoteHalo-Setup-*.exe
+            dist/installer/MoteHalo-*-windows-amd64-portable.zip
+            dist/update/MoteHalo-*-windows-amd64.tar.gz
 
       - name: Concurrently upload Windows assets & emit checksums metadata
         env:
@@ -346,18 +346,18 @@ jobs:
           )
           if ("${{ inputs.dry_run }}" -eq "true") { $upArgs += "--dry-run" }
           $upArgs += @(
-            "dist/installer/Mote-Setup-*.exe",
-            "dist/installer/Mote-*-windows-amd64-portable.zip",
-            "dist/update/Mote-*-windows-amd64.tar.gz"
+            "dist/installer/MoteHalo-Setup-*.exe",
+            "dist/installer/MoteHalo-*-windows-amd64-portable.zip",
+            "dist/update/MoteHalo-*-windows-amd64.tar.gz"
           )
-          & .\dist\windows\mote-cli.exe @upArgs
+          & .\dist\windows\motehalo-cli.exe @upArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item -Force dist\update\update-windows-amd64.json dist\meta\
 
       - name: Upload lightweight Windows metadata
         uses: actions/upload-artifact@v7
         with:
-          name: mote-meta-windows-${{ github.sha }}
+          name: motehalo-meta-windows-${{ github.sha }}
           retention-days: 1
           path: dist/meta
 
@@ -372,13 +372,13 @@ jobs:
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
-          name: mote-release-web-dist-${{ github.sha }}
+          name: motehalo-release-web-dist-${{ github.sha }}
           path: web/dist
 
       - name: Download cross-compiled macOS binaries
         uses: actions/download-artifact@v8
         with:
-          name: mote-bin-darwin-${{ github.sha }}
+          name: motehalo-bin-darwin-${{ github.sha }}
           path: dist/cross
 
       - name: Assemble, codesign, DMG & sign update bundles (arm64 + amd64)
@@ -390,21 +390,21 @@ jobs:
           chmod +x dist/cross/darwin-arm64/* dist/cross/darwin-amd64/*
           HOST_ARCH="amd64"
           if [ "$(uname -m)" = "arm64" ]; then HOST_ARCH="arm64"; fi
-          MOTE_CLI="dist/cross/darwin-${HOST_ARCH}/mote-cli"
-          echo "MOTE_CLI=$MOTE_CLI" >> "$GITHUB_ENV"
+          MOTEHALO_CLI="dist/cross/darwin-${HOST_ARCH}/motehalo-cli"
+          echo "MOTEHALO_CLI=$MOTEHALO_CLI" >> "$GITHUB_ENV"
           echo "HOST_ARCH=$HOST_ARCH" >> "$GITHUB_ENV"
           FORCE_FLAG=""
           if [ "${{ inputs.force_update }}" = "true" ]; then FORCE_FLAG="--force-update"; fi
-          "$MOTE_CLI" macos package-all --archs arm64,amd64 --skip-web --skip-build --version "${{ needs.prepare.outputs.version }}" $FORCE_FLAG
+          "$MOTEHALO_CLI" macos package-all --archs arm64,amd64 --skip-web --skip-build --version "${{ needs.prepare.outputs.version }}" $FORCE_FLAG
 
-      - name: Smoke-verify macOS Mote.app bundle resource resolution (native)
+      - name: Smoke-verify macOS MoteHalo.app bundle resource resolution (native)
         env:
-          MOTE_DISABLE_OS_KEYRING: "1"
+          MOTEHALO_DISABLE_OS_KEYRING: "1"
         run: |
           TMP_DATA="$(mktemp -d)"
-          OUT="$(dist/macos-${HOST_ARCH}/Mote.app/Contents/MacOS/Mote --smoke-verify --data-dir "$TMP_DATA")"
+          OUT="$(dist/macos-${HOST_ARCH}/MoteHalo.app/Contents/MacOS/MoteHalo --smoke-verify --data-dir "$TMP_DATA")"
           echo "$OUT"
-          echo "$OUT" | grep -q "MOTE_SMOKE_OK"
+          echo "$OUT" | grep -q "MOTEHALO_SMOKE_OK"
           rm -rf "$TMP_DATA"
 
       - name: Attest SLSA Build Provenance (macOS)
@@ -412,10 +412,10 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
-            dist/installer/Mote-*-darwin-arm64.dmg
-            dist/installer/Mote-*-darwin-amd64.dmg
-            dist/update/Mote-*-darwin-arm64.tar.gz
-            dist/update/Mote-*-darwin-amd64.tar.gz
+            dist/installer/MoteHalo-*-darwin-arm64.dmg
+            dist/installer/MoteHalo-*-darwin-amd64.dmg
+            dist/update/MoteHalo-*-darwin-arm64.tar.gz
+            dist/update/MoteHalo-*-darwin-amd64.tar.gz
 
       - name: Concurrently upload macOS assets & emit checksums metadata
         env:
@@ -424,7 +424,7 @@ jobs:
           mkdir -p dist/meta
           DRY_FLAG=""
           if [ "${{ inputs.dry_run }}" = "true" ]; then DRY_FLAG="--dry-run"; fi
-          "$MOTE_CLI" release upload-assets \
+          "$MOTEHALO_CLI" release upload-assets \
             --release-id="${{ needs.prepare.outputs.release_id }}" \
             --upload-url="${{ needs.prepare.outputs.upload_url }}" \
             --repo-owner="${{ github.repository_owner }}" \
@@ -432,16 +432,16 @@ jobs:
             --overwrite-existing \
             --checksums-out=dist/meta/checksums-macos.json \
             $DRY_FLAG \
-            "dist/installer/Mote-*-darwin-arm64.dmg" \
-            "dist/installer/Mote-*-darwin-amd64.dmg" \
-            "dist/update/Mote-*-darwin-arm64.tar.gz" \
-            "dist/update/Mote-*-darwin-amd64.tar.gz"
+            "dist/installer/MoteHalo-*-darwin-arm64.dmg" \
+            "dist/installer/MoteHalo-*-darwin-amd64.dmg" \
+            "dist/update/MoteHalo-*-darwin-arm64.tar.gz" \
+            "dist/update/MoteHalo-*-darwin-amd64.tar.gz"
           cp -f dist/update/update-darwin-*.json dist/meta/
 
       - name: Upload lightweight macOS metadata
         uses: actions/upload-artifact@v7
         with:
-          name: mote-meta-macos-${{ github.sha }}
+          name: motehalo-meta-macos-${{ github.sha }}
           retention-days: 1
           path: dist/meta
 
@@ -456,32 +456,32 @@ jobs:
       - name: Download shared web-dist
         uses: actions/download-artifact@v8
         with:
-          name: mote-release-web-dist-${{ github.sha }}
+          name: motehalo-release-web-dist-${{ github.sha }}
           path: web/dist
 
       - name: Download cross-compiled Linux binaries
         uses: actions/download-artifact@v8
         with:
-          name: mote-bin-linux-${{ github.sha }}
+          name: motehalo-bin-linux-${{ github.sha }}
           path: dist/cross
 
       - name: Restore cached appimagetool
         id: cache-appimage
         uses: actions/cache@v6
         with:
-          path: ~/.cache/mote-tools/appimagetool
+          path: ~/.cache/motehalo-tools/appimagetool
           key: appimagetool-x86_64-v1
 
       - name: Ensure rpmbuild and appimagetool
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends rpm
-          mkdir -p ~/.cache/mote-tools
-          if [ ! -x ~/.cache/mote-tools/appimagetool ]; then
-            curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o ~/.cache/mote-tools/appimagetool
-            chmod +x ~/.cache/mote-tools/appimagetool
+          mkdir -p ~/.cache/motehalo-tools
+          if [ ! -x ~/.cache/motehalo-tools/appimagetool ]; then
+            curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o ~/.cache/motehalo-tools/appimagetool
+            chmod +x ~/.cache/motehalo-tools/appimagetool
           fi
-          sudo install -m 0755 ~/.cache/mote-tools/appimagetool /usr/local/bin/appimagetool
+          sudo install -m 0755 ~/.cache/motehalo-tools/appimagetool /usr/local/bin/appimagetool
 
       - name: Parallel package Linux .deb, .rpm, .AppImage & signed update bundles (amd64 + arm64)
         env:
@@ -491,16 +491,16 @@ jobs:
           chmod +x dist/cross/linux-amd64/* dist/cross/linux-arm64/*
           FORCE_FLAG=""
           if [ "${{ inputs.force_update }}" = "true" ]; then FORCE_FLAG="--force-update"; fi
-          dist/cross/linux-amd64/mote-cli linux package-all --archs amd64,arm64 --skip-web --skip-build --version "${{ needs.prepare.outputs.version }}" $FORCE_FLAG
+          dist/cross/linux-amd64/motehalo-cli linux package-all --archs amd64,arm64 --skip-web --skip-build --version "${{ needs.prepare.outputs.version }}" $FORCE_FLAG
 
-      - name: Smoke-verify Linux mote binary (amd64 native)
+      - name: Smoke-verify Linux motehalo binary (amd64 native)
         env:
-          MOTE_DISABLE_OS_KEYRING: "1"
+          MOTEHALO_DISABLE_OS_KEYRING: "1"
         run: |
           TMP_DATA="$(mktemp -d)"
-          OUT="$(dist/linux-amd64/mote --smoke-verify --data-dir "$TMP_DATA")"
+          OUT="$(dist/linux-amd64/motehalo --smoke-verify --data-dir "$TMP_DATA")"
           echo "$OUT"
-          echo "$OUT" | grep -q "MOTE_SMOKE_OK"
+          echo "$OUT" | grep -q "MOTEHALO_SMOKE_OK"
           rm -rf "$TMP_DATA"
 
       - name: Attest SLSA Build Provenance (Linux amd64 + arm64)
@@ -508,12 +508,12 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
-            dist/installer/mote_*_amd64.deb
-            dist/installer/mote_*_arm64.deb
-            dist/installer/mote-*.rpm
-            dist/installer/Mote-*-linux-amd64.AppImage
-            dist/update/Mote-*-linux-amd64.tar.gz
-            dist/update/Mote-*-linux-arm64.tar.gz
+            dist/installer/motehalo_*_amd64.deb
+            dist/installer/motehalo_*_arm64.deb
+            dist/installer/motehalo-*.rpm
+            dist/installer/MoteHalo-*-linux-amd64.AppImage
+            dist/update/MoteHalo-*-linux-amd64.tar.gz
+            dist/update/MoteHalo-*-linux-arm64.tar.gz
 
       - name: Concurrently upload Linux assets & emit checksums metadata
         env:
@@ -522,7 +522,7 @@ jobs:
           mkdir -p dist/meta
           DRY_FLAG=""
           if [ "${{ inputs.dry_run }}" = "true" ]; then DRY_FLAG="--dry-run"; fi
-          dist/cross/linux-amd64/mote-cli release upload-assets \
+          dist/cross/linux-amd64/motehalo-cli release upload-assets \
             --release-id="${{ needs.prepare.outputs.release_id }}" \
             --upload-url="${{ needs.prepare.outputs.upload_url }}" \
             --repo-owner="${{ github.repository_owner }}" \
@@ -530,18 +530,18 @@ jobs:
             --overwrite-existing \
             --checksums-out=dist/meta/checksums-linux.json \
             $DRY_FLAG \
-            "dist/installer/mote_*_amd64.deb" \
-            "dist/installer/mote_*_arm64.deb" \
-            "dist/installer/mote-*.rpm" \
-            "dist/installer/Mote-*-linux-amd64.AppImage" \
-            "dist/update/Mote-*-linux-amd64.tar.gz" \
-            "dist/update/Mote-*-linux-arm64.tar.gz"
+            "dist/installer/motehalo_*_amd64.deb" \
+            "dist/installer/motehalo_*_arm64.deb" \
+            "dist/installer/motehalo-*.rpm" \
+            "dist/installer/MoteHalo-*-linux-amd64.AppImage" \
+            "dist/update/MoteHalo-*-linux-amd64.tar.gz" \
+            "dist/update/MoteHalo-*-linux-arm64.tar.gz"
           cp -f dist/update/update-linux-*.json dist/meta/
 
       - name: Upload lightweight Linux metadata
         uses: actions/upload-artifact@v7
         with:
-          name: mote-meta-linux-${{ github.sha }}
+          name: motehalo-meta-linux-${{ github.sha }}
           retention-days: 1
           path: dist/meta
 
@@ -557,20 +557,20 @@ jobs:
       - name: Download lightweight platform checksums & update manifests
         uses: actions/download-artifact@v8
         with:
-          pattern: mote-meta-*-${{ github.sha }}
+          pattern: motehalo-meta-*-${{ github.sha }}
           path: dist/meta
           merge-multiple: true
 
-      - name: Download lightweight Linux mote-cli
+      - name: Download lightweight Linux motehalo-cli
         uses: actions/download-artifact@v8
         with:
-          name: mote-cli-linux-${{ github.sha }}
+          name: motehalo-cli-linux-${{ github.sha }}
           path: dist/bin
 
       - name: Merge 3-OS SHA256SUMS.txt & real-SHA Homebrew Cask (zero artifact download)
         run: |
-          chmod +x dist/bin/mote-cli
-          dist/bin/mote-cli release atomic-publish \
+          chmod +x dist/bin/motehalo-cli
+          dist/bin/motehalo-cli release atomic-publish \
             --version "${{ needs.prepare.outputs.version }}" \
             --checksums "dist/meta/checksums-*.json" \
             --out-dir dist/final-manifests \
@@ -602,12 +602,12 @@ jobs:
           if [ "${{ inputs.draft }}" = "true" ]; then ARGS+=(--keep-draft); fi
           if [ "${{ inputs.prerelease }}" = "true" ]; then ARGS+=(--prerelease); fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS+=(--dry-run); fi
-          dist/bin/mote-cli "${ARGS[@]}"
+          dist/bin/motehalo-cli "${ARGS[@]}"
 
       - name: Publish Step Summary & Archive Manifests
         run: |
           {
-            echo "### Mote v${{ needs.prepare.outputs.version }} Release Checksums (14 Binaries/Installers + 7 Manifests)"
+            echo "### MoteHalo v${{ needs.prepare.outputs.version }} Release Checksums (14 Binaries/Installers + 7 Manifests)"
             echo '```'
             cat dist/final-manifests/SHA256SUMS.txt
             echo '```'
@@ -616,9 +616,9 @@ jobs:
       - name: Upload finalized manifests archive
         uses: actions/upload-artifact@v7
         with:
-          name: mote-release-manifests-v${{ needs.prepare.outputs.version }}
+          name: motehalo-release-manifests-v${{ needs.prepare.outputs.version }}
           retention-days: 30
           path: |
             dist/final-manifests/SHA256SUMS.txt
-            dist/final-manifests/mote.rb
+            dist/final-manifests/motehalo.rb
             dist/meta/update-*.json

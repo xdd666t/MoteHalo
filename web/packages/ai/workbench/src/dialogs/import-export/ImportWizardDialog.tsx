@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FileArchive, FolderInput, Globe, KeyRound } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteDialogFrame, MoteSegmentedTabs, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloDialogFrame, MoteHaloSegmentedTabs, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
   PlatformBrandIcon,
@@ -11,7 +11,7 @@ import {
   type ImportPreviewResult,
   type OAuthSessionView,
   type PlatformSnapshot,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { ImportWizardOAuthTab, ImportWizardTokenTab } from "./ImportWizardAuthTabs";
 import { ImportWizardFileTab, ImportWizardLocalTab } from "./ImportWizardFileAndLocalTabs";
 
@@ -153,8 +153,8 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
   const handlePickFiles = async (fallbackClick: () => void) => {
     try {
       const res = await env.backend.call("host.pickFiles", {
-        title: "选择 cockpit-tools 或 Mote 备份文件",
-        extensions: ["zip", "json", "txt", "mote"],
+        title: "选择 cockpit-tools 或 MoteHalo 备份文件",
+        extensions: ["zip", "json", "txt", "motehalo"],
       });
       if (!res || !Array.isArray(res.paths)) {
         fallbackClick();
@@ -192,7 +192,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
         refreshAfter,
       });
       await Promise.all([loadOverview(), ...chosen.map((p) => loadPlatform(p))]);
-      showMoteToast(
+      showMoteHaloToast(
         `导入完成：新增 ${res.importedCount}，更新 ${res.updatedCount}${res.groupCount > 0 ? `，同步 ${res.groupCount} 个分组` : ""}`,
       );
       onClose();
@@ -222,7 +222,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
   const registeredNames = plugins.map((p) => p.displayName).filter(Boolean).join("、");
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title="导入与添加"
@@ -231,7 +231,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
       scrollResetKey={tab}
       testId="ai-import-wizard-dialog"
       headerExtra={
-        <MoteSegmentedTabs
+        <MoteHaloSegmentedTabs
           variant="subtle"
           size="sm"
           value={tab}
@@ -283,18 +283,18 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                     setPlatform(pid);
                     setPartitionKey("");
                   }}
-                  className="mote-focus-ring flex items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left transition-colors cursor-pointer"
+                  className="motehalo-focus-ring flex items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left transition-colors cursor-pointer"
                   style={{
-                    backgroundColor: selected ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                    border: selected ? "1.5px solid var(--mote-accent)" : "1px solid var(--mote-border)",
-                    color: "var(--mote-text-primary)",
+                    backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                    border: selected ? "1.5px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
+                    color: "var(--motehalo-text-primary)",
                   }}
                 >
                   <span
                     className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px]"
                     style={{
-                      backgroundColor: pPlugin?.brandSoftBg ?? "var(--mote-accent-soft)",
-                      color: pPlugin?.brandColorLight ?? "var(--mote-accent)",
+                      backgroundColor: pPlugin?.brandSoftBg ?? "var(--motehalo-accent-soft)",
+                      color: pPlugin?.brandColorLight ?? "var(--motehalo-accent)",
                     }}
                   >
                     <PlatformBrandIcon platformId={pid} size={13} />
@@ -302,7 +302,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                   <div className="min-w-0">
                     <div className="truncate text-[11px] font-semibold">{pPlugin?.displayName ?? pid}</div>
                     {pPlugin?.shortHint && (
-                      <div className="truncate text-[9px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                      <div className="truncate text-[9px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                         {pPlugin.shortHint}
                       </div>
                     )}
@@ -326,22 +326,22 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             onImportLocal={() => {
               void importLocal(platform, partitionKey || undefined)
                 .then(() => {
-                  showMoteToast(`已导入本机 ${currentLabel} 账号`);
+                  showMoteHaloToast(`已导入本机 ${currentLabel} 账号`);
                   onClose();
                 })
-                .catch((err) => showMoteToast(err instanceof Error ? err.message : "读取本机登录态失败"));
+                .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "读取本机登录态失败"));
             }}
             onImportAllLocal={() => {
               setImportingAllLocal(true);
               void importAllLocal()
                 .then(async (res) => {
-                  showMoteToast(
+                  showMoteHaloToast(
                     res.importedCount > 0 ? `已一键导入 ${res.importedCount} 个本机账号` : "未检测到新的本机账号",
                   );
                   if (platform) await loadPlatform(platform);
                   if (res.importedCount > 0) onClose();
                 })
-                .catch((err) => showMoteToast(err instanceof Error ? err.message : "一键导入失败"))
+                .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "一键导入失败"))
                 .finally(() => setImportingAllLocal(false));
             }}
             onClose={onClose}
@@ -370,7 +370,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 }
                 return sess;
               } catch (err) {
-                showMoteToast(err instanceof Error ? err.message : "启动 OAuth 授权失败");
+                showMoteHaloToast(err instanceof Error ? err.message : "启动 OAuth 授权失败");
                 return null;
               }
             }}
@@ -378,10 +378,10 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
               try {
                 await submitOAuthCallback(p, loginId, callbackUrl);
                 await loadPlatform(p);
-                showMoteToast("授权回调提交成功");
+                showMoteHaloToast("授权回调提交成功");
                 return true;
               } catch (err) {
-                showMoteToast(err instanceof Error ? err.message : "回调解析失败");
+                showMoteHaloToast(err instanceof Error ? err.message : "回调解析失败");
                 return false;
               }
             }}
@@ -393,8 +393,8 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             onCopyText={(text, lbl) => {
               void env.backend
                 .call("host.writeClipboard", { text })
-                .then(() => showMoteToast(`已复制${lbl || ""}`))
-                .catch(() => showMoteToast("复制失败"));
+                .then(() => showMoteHaloToast(`已复制${lbl || ""}`))
+                .catch(() => showMoteHaloToast("复制失败"));
             }}
             onClose={onClose}
           />
@@ -419,6 +419,6 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
           />
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

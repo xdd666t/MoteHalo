@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { MoteOverlayPortal } from "../MoteOverlayPortal";
-import { useRetainedValue, type MoteOverlayTier } from "../overlayStack";
+import { MoteHaloOverlayPortal } from "../MoteHaloOverlayPortal";
+import { useRetainedValue, type MoteHaloOverlayTier } from "../overlayStack";
 
-export interface MoteDrawerProps {
+export interface MoteHaloDrawerProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: string;
@@ -14,7 +14,7 @@ export interface MoteDrawerProps {
   readonly headerActions?: React.ReactNode;
   readonly customHeader?: React.ReactNode;
   readonly side?: "right" | "left";
-  readonly tier?: MoteOverlayTier;
+  readonly tier?: MoteHaloOverlayTier;
   readonly width?: string;
   readonly dismissible?: boolean;
   readonly scrollable?: boolean;
@@ -29,7 +29,7 @@ export interface MoteDrawerProps {
  * 声明式侧边滑出抽屉（基于 @radix-ui/react-dialog）：
  * 统一左/右边缘滑入滑出双程动效、标准头栏与关闭按钮、防穿透护盾与退场内容冻结。
  */
-export const MoteDrawer: React.FC<MoteDrawerProps> = ({
+export const MoteHaloDrawer: React.FC<MoteHaloDrawerProps> = ({
   open,
   onClose,
   title,
@@ -70,7 +70,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
   const usesDefaultHeader = !retainedHeader;
 
   return (
-    <MoteOverlayPortal
+    <MoteHaloOverlayPortal
       open={open}
       onClose={onClose}
       ariaLabel={retainedTitle}
@@ -85,14 +85,14 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
         data-modal-surface="true"
         data-nudging={nudging ? "true" : undefined}
         data-testid={testId}
-        className={`mote-overlay-surface relative z-[1] flex h-full w-full flex-col ${retainedSurfaceClassName}`}
+        className={`motehalo-overlay-surface relative z-[1] flex h-full w-full flex-col ${retainedSurfaceClassName}`}
         style={{
           maxWidth: `min(${retainedWidth}, 94vw)`,
-          backgroundColor: "var(--mote-surface)",
-          color: "var(--mote-text-primary)",
-          borderLeft: isLeft ? undefined : "1px solid var(--mote-border)",
-          borderRight: isLeft ? "1px solid var(--mote-border)" : undefined,
-          boxShadow: "var(--mote-shadow-float)",
+          backgroundColor: "var(--motehalo-surface)",
+          color: "var(--motehalo-text-primary)",
+          borderLeft: isLeft ? undefined : "1px solid var(--motehalo-border)",
+          borderRight: isLeft ? "1px solid var(--motehalo-border)" : undefined,
+          boxShadow: "var(--motehalo-shadow-float)",
         }}
       >
         {retainedHeader ? (
@@ -100,7 +100,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
         ) : (
           <div
             className="flex shrink-0 items-center justify-between gap-2 px-4 py-3"
-            style={{ borderBottom: "1px solid var(--mote-border)" }}
+            style={{ borderBottom: "1px solid var(--motehalo-border)" }}
           >
             <div className="flex min-w-0 items-center gap-2">
               {retainedIcon && <span className="shrink-0">{retainedIcon}</span>}
@@ -109,7 +109,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
                   <Dialog.Title asChild>
                     <span
                       className="truncate text-[14px] font-semibold"
-                      style={{ color: "var(--mote-text-primary)" }}
+                      style={{ color: "var(--motehalo-text-primary)" }}
                     >
                       {retainedTitle}
                     </span>
@@ -117,7 +117,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
                   {retainedBadge}
                 </div>
                 {retainedSubtitle && (
-                  <p className="mt-0.5 truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                  <p className="mt-0.5 truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {retainedSubtitle}
                   </p>
                 )}
@@ -130,8 +130,8 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
                   type="button"
                   aria-label="关闭抽屉"
                   onClick={onClose}
-                  className="mote-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--mote-surface-subtle)]"
-                  style={{ color: "var(--mote-text-secondary)" }}
+                  className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                  style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   <X size={16} />
                 </button>
@@ -143,7 +143,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
         <div
           data-drawer-body="true"
           className={`min-h-0 flex-1 ${
-            retainedScrollable ? "mote-scroll-stable overflow-y-auto" : "flex flex-col overflow-hidden"
+            retainedScrollable ? "motehalo-scroll-stable overflow-y-auto" : "flex flex-col overflow-hidden"
           } ${retainedBodyClassName}`}
         >
           {retainedChildren}
@@ -153,14 +153,14 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
           <div
             className="shrink-0 px-4 py-3"
             style={{
-              borderTop: "1px solid var(--mote-border)",
-              backgroundColor: "var(--mote-app-bg)",
+              borderTop: "1px solid var(--motehalo-border)",
+              backgroundColor: "var(--motehalo-app-bg)",
             }}
           >
             {retainedFooter}
           </div>
         )}
       </div>
-    </MoteOverlayPortal>
+    </MoteHaloOverlayPortal>
   );
 };

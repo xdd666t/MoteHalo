@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"mote/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestTokenKeepalivePlatformIsolationMatrix(t *testing.T) {
 	dir := t.TempDir()
 	g, err := NewRuntimeGraph(Config{
-		CustomDataRoot: filepath.Join(dir, "mote-data"),
+		CustomDataRoot: filepath.Join(dir, "motehalo-data"),
 		ListenAddr:     "127.0.0.1:0",
 		SessionToken:   "keepalive-matrix-token",
 		RequireToken:   true,

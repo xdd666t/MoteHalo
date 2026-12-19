@@ -60,8 +60,8 @@ func cleanupStagedUpdateEntries(rootDir, excludeWorkDir string) int {
 }
 
 // resolveUpdateTargetDir 归一化 MyGo 热更新的安装根目录：
-// macOS `.app` bundle（如 `/Applications/Mote.app/Contents/MacOS/Mote`）的更新目标是 `.app` 目录本身，
-// 其 staged 更新目录位于父目录 `/Applications/.Mote.app.update-*`；其他平台为可执行文件所在目录。
+// macOS `.app` bundle（如 `/Applications/MoteHalo.app/Contents/MacOS/MoteHalo`）的更新目标是 `.app` 目录本身，
+// 其 staged 更新目录位于父目录 `/Applications/.MoteHalo.app.update-*`；其他平台为可执行文件所在目录。
 func resolveUpdateTargetDir(exePath string) string {
 	clean := filepath.Clean(strings.TrimSpace(exePath))
 	if clean == "" || clean == "." {

@@ -110,9 +110,9 @@ export function healthLabel(health: AccountHealth): string {
 }
 
 export function quotaColor(pct: number): string {
-  if (pct <= 20) return "var(--mote-danger)";
-  if (pct <= 50) return "var(--mote-warning)";
-  return "var(--mote-success)";
+  if (pct <= 20) return "var(--motehalo-danger)";
+  if (pct <= 50) return "var(--motehalo-warning)";
+  return "var(--motehalo-success)";
 }
 
 /** 2f31a4b 精确配额进度色语义（<=20 danger / <=50 warning / else success）。 */
@@ -256,11 +256,11 @@ export function formatTtftShort(ms: number | null | undefined): string {
 }
 
 export function cacheHitColor(pct: number | null | undefined, hasAnomaly = false): string {
-  if (hasAnomaly) return "var(--mote-danger)";
-  if (pct == null || !Number.isFinite(pct)) return "var(--mote-text-tertiary)";
-  if (pct >= 80) return "var(--mote-success)";
-  if (pct >= 50) return "var(--mote-warning)";
-  return "var(--mote-danger)";
+  if (hasAnomaly) return "var(--motehalo-danger)";
+  if (pct == null || !Number.isFinite(pct)) return "var(--motehalo-text-tertiary)";
+  if (pct >= 80) return "var(--motehalo-success)";
+  if (pct >= 50) return "var(--motehalo-warning)";
+  return "var(--motehalo-danger)";
 }
 
 export function predictionSourceLabel(source: string, confidence: string): string {

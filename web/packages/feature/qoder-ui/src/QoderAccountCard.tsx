@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
-import { MoteBadge, MoteProgressBar } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -9,9 +9,9 @@ import {
   quotaTone,
   resolveAccountAuthAlert,
   type PlatformCardRenderContext,
-} from "@mote/ai-sdk";
-import { PlatformUsageStrip } from "@mote/ai-usage";
-import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@mote/ai-workbench";
+} from "@motehalo/ai-sdk";
+import { PlatformUsageStrip } from "@motehalo/ai-usage";
+import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableCardShell } from "@motehalo/ai-workbench";
 import { formatQoderChannelLabel, isQoderCNChannel } from "./qoderHelpers";
 import type { QoderPayload, QoderQuota } from "./types";
 
@@ -70,13 +70,13 @@ export const QoderAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(copyId)}
         badges={
           <>
-            {authAlert && <MoteBadge tone="danger">{authAlert.badgeLabel}</MoteBadge>}
-            <MoteBadge tone={isCN ? "warning" : "neutral"}>{channelLabel}</MoteBadge>
-            <MoteBadge tone={planBadgeTone(planTag)}>{planTag}</MoteBadge>
+            {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
+            <MoteHaloBadge tone={isCN ? "warning" : "neutral"}>{channelLabel}</MoteHaloBadge>
+            <MoteHaloBadge tone={planBadgeTone(planTag)}>{planTag}</MoteHaloBadge>
             {ctx.isActive && (
-              <MoteBadge tone="success" dot>
+              <MoteHaloBadge tone="success" dot>
                 当前
-              </MoteBadge>
+              </MoteHaloBadge>
             )}
           </>
         }
@@ -84,48 +84,48 @@ export const QoderAccountCard: React.FC<{
 
       <div
         className="flex flex-col gap-2 rounded-[10px] px-3 py-2.5"
-        style={{ backgroundColor: "var(--mote-surface-subtle)" }}
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: "var(--mote-text-tertiary)" }}>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>
             {q?.isEnterpriseManaged ? "企业配额余量" : "综合配额余量"}
           </span>
           <span
             className="font-mono font-bold tabular-nums"
             style={{
               color: !q?.hasUsage
-                ? "var(--mote-text-tertiary)"
+                ? "var(--motehalo-text-tertiary)"
                 : tone === "danger"
-                  ? "var(--mote-danger)"
+                  ? "var(--motehalo-danger)"
                   : tone === "warning"
-                    ? "var(--mote-warning)"
-                    : "var(--mote-text-primary)",
+                    ? "var(--motehalo-warning)"
+                    : "var(--motehalo-text-primary)",
             }}
           >
             {q?.hasUsage ? `${pct}%` : "待刷新"}
           </span>
         </div>
-        {q?.hasUsage && <MoteProgressBar percent={pct} tone={tone} height={5} />}
+        {q?.hasUsage && <MoteHaloProgressBar percent={pct} tone={tone} height={5} />}
 
         {q?.userQuota?.present && (
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-            <span style={{ color: "var(--mote-text-secondary)" }}>套餐额度</span>
-            <span style={{ color: "var(--mote-text-primary)" }}>
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>套餐额度</span>
+            <span style={{ color: "var(--motehalo-text-primary)" }}>
               剩 {formatCredits(q.userQuota.remaining)} / {formatCredits(q.userQuota.total)}
             </span>
           </div>
         )}
         {q?.addOnQuota?.present && (
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-            <span style={{ color: "var(--mote-text-secondary)" }}>加量包</span>
-            <span style={{ color: "var(--mote-text-primary)" }}>
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>加量包</span>
+            <span style={{ color: "var(--motehalo-text-primary)" }}>
               剩 {formatCredits(q.addOnQuota.remaining)} / {formatCredits(q.addOnQuota.total)}
             </span>
           </div>
         )}
         <div
           className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono"
-          style={{ color: "var(--mote-text-tertiary)" }}
+          style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <span>
             {q?.sharedCreditPackageUsed

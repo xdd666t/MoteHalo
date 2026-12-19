@@ -8,7 +8,7 @@ import type {
   AutoSwitchSelectionStrategy,
   PercentAutoSwitchConfig,
   PlatformSnapshot,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   AutoGuardAdvancedSection,
   AutoGuardExecutionModeSelector,
@@ -82,9 +82,9 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
     {/* 核心切号策略与时机：三段等宽分层，杜绝左右高度失衡与大片留白 */}
     <AutoGuardSettingCard
       title="切号策略与时机"
-      icon={<SlidersHorizontal size={14} style={{ color: "var(--mote-accent)" }} />}
+      icon={<SlidersHorizontal size={14} style={{ color: "var(--motehalo-accent)" }} />}
       extra={
-        <span className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           修改即时自动保存
         </span>
       }
@@ -136,7 +136,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
       </div>
 
       {/* 第二段：选号策略（三列全宽卡） */}
-      <div className="pt-3.5" style={{ borderTop: "1px solid var(--mote-border)" }}>
+      <div className="pt-3.5" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
         <AutoGuardStrategySelector
           value={selectionStrategy}
           onChange={(nextStrategy) => onPatchImmediate({ selectionStrategy: nextStrategy })}
@@ -144,26 +144,26 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
       </div>
 
       {/* 第三段：重启切号时机（双列全宽卡 / 平台能力提示条） */}
-      <div className="pt-3.5" style={{ borderTop: "1px solid var(--mote-border)" }}>
+      <div className="pt-3.5" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
         {snapshot.autoSwitchView?.credentialsOnly ? (
           <div
             className="flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
-              color: "var(--mote-text-secondary)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
+              color: "var(--motehalo-text-secondary)",
             }}
           >
-            <Info size={14} className="shrink-0" style={{ color: "var(--mote-accent)" }} />
+            <Info size={14} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
             <span>只同步并核对 CLI 凭据，不重启客户端。</span>
           </div>
         ) : snapshot.autoSwitchView?.turnAware === false ? (
           <div
             className="flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-xs"
             style={{
-              backgroundColor: "var(--mote-warning-soft)",
-              border: "1px solid var(--mote-warning)",
-              color: "var(--mote-warning)",
+              backgroundColor: "var(--motehalo-warning-soft)",
+              border: "1px solid var(--motehalo-warning)",
+              color: "var(--motehalo-warning)",
             }}
           >
             <ShieldAlert size={14} className="shrink-0" />
@@ -201,9 +201,9 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
     <section
       className="rounded-[14px] px-4 py-3"
       style={{
-        backgroundColor: "var(--mote-surface)",
-        border: "1px solid var(--mote-border)",
-        boxShadow: "var(--mote-shadow-card)",
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px solid var(--motehalo-border)",
+        boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
       <AutoSwitchDebugLogRow
@@ -213,22 +213,22 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
         leading={
           <>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5" style={{ color: "var(--mote-text-secondary)" }}>
+              <span className="inline-flex items-center gap-1.5" style={{ color: "var(--motehalo-text-secondary)" }}>
                 <Activity
                   size={13}
                   className="shrink-0"
-                  style={{ color: isRealtimeWatcher ? "var(--mote-success)" : "var(--mote-text-tertiary)" }}
+                  style={{ color: isRealtimeWatcher ? "var(--motehalo-success)" : "var(--motehalo-text-tertiary)" }}
                 />
                 <span>监测通道：</span>
-                <span className="font-medium" style={{ color: "var(--mote-text-primary)" }}>
+                <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                   {isRealtimeWatcher ? "内核文件实时监听 (<50ms)" : "自适应频率轮询"}
                 </span>
               </span>
               <button
                 type="button"
                 onClick={onOpenRefreshStrategy}
-                className="mote-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
-                style={{ color: "var(--mote-accent)" }}
+                className="motehalo-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
+                style={{ color: "var(--motehalo-accent)" }}
               >
                 调整频率 ›
               </button>
@@ -239,21 +239,21 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
                 <span
                   aria-hidden="true"
                   className="hidden h-3.5 w-px sm:inline-block"
-                  style={{ backgroundColor: "var(--mote-border)" }}
+                  style={{ backgroundColor: "var(--motehalo-border)" }}
                 />
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5" style={{ color: "var(--mote-text-secondary)" }}>
+                  <span className="inline-flex items-center gap-1.5" style={{ color: "var(--motehalo-text-secondary)" }}>
                     <CalendarCheck2 size={13} className="shrink-0" />
                     <span>错峰签到：</span>
-                    <span className="font-mono font-medium tabular-nums" style={{ color: "var(--mote-text-primary)" }}>
+                    <span className="font-mono font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                       {autoCheckin.enabled ? `${autoCheckin.startTime} - ${autoCheckin.endTime}` : "未开启"}
                     </span>
                   </span>
                   <button
                     type="button"
                     onClick={onOpenCheckinSettings}
-                    className="mote-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
-                    style={{ color: "var(--mote-accent)" }}
+                    className="motehalo-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
+                    style={{ color: "var(--motehalo-accent)" }}
                   >
                     配置窗口 ›
                   </button>

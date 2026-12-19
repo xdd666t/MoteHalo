@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Zap } from "lucide-react";
-import { showMoteToast } from "@mote/core-design-system";
-import { useAIStore, type PlatformToolbarRenderContext } from "@mote/ai-sdk";
+import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { useAIStore, type PlatformToolbarRenderContext } from "@motehalo/ai-sdk";
 import { CodexWakeupDialog, isCodexWakeupEligible } from "./CodexWakeupDialog";
 import { CodexDegradeToolbarButton } from "../degrade/CodexDegradeToolbarButton";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
@@ -21,7 +21,7 @@ export const CodexWakeupToolbarExtra: React.FC<{
 
   const handleOpen = () => {
     if (eligibleCount <= 0) {
-      showMoteToast("当前列表没有可唤醒的 Codex OAuth 账号");
+      showMoteHaloToast("当前列表没有可唤醒的 Codex OAuth 账号");
       return;
     }
     setDialogOpen(true);
@@ -34,11 +34,11 @@ export const CodexWakeupToolbarExtra: React.FC<{
         data-testid="codex-wakeup-toolbar-btn"
         title="一键唤醒 Codex 账号（首选本机官方 Codex CLI 真机唤醒，备选 API 直连；默认按 5h 额度从高到低排序）"
         onClick={handleOpen}
-        className="mote-focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
+        className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          color: "var(--mote-text-secondary)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          color: "var(--motehalo-text-secondary)",
+          border: "1px solid var(--motehalo-border)",
         }}
       >
         <Zap size={13} />

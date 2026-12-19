@@ -8,7 +8,7 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232563EB'/%3E%3Cpath d='M18 45V19l14 14 14-14v26' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='15' r='3.5' fill='%2367E8F9'/%3E%3C/svg%3E"
     />
-    <title>Mote</title>
+    <title>MoteHalo</title>
     <script>
       (function () {
         var root = document.documentElement;
@@ -27,7 +27,7 @@
         var mode = "system";
         var accent = "";
         try {
-          var raw = window.localStorage.getItem("mote.operation_trace.v1");
+          var raw = window.localStorage.getItem("motehalo.operation_trace.v1") || window.localStorage.getItem("mote.operation_trace.v1");
           if (raw) {
             var parsed = JSON.parse(raw);
             if (parsed && typeof parsed === "object") {
@@ -91,26 +91,26 @@
         overflow: hidden;
         background: var(--boot-bg);
       }
-      @keyframes moteBootShimmer {
+      @keyframes motehaloBootShimmer {
         0% { background-position: 100% 0; }
         100% { background-position: -100% 0; }
       }
-      @keyframes moteBootBar {
+      @keyframes motehaloBootBar {
         0% { transform: translateX(-100%); }
         100% { transform: translateX(260%); }
       }
-      .mote-boot-shimmer {
+      .motehalo-boot-shimmer {
         background: linear-gradient(105deg, var(--boot-sk-base) 25%, var(--boot-sk-hi) 48%, var(--boot-sk-base) 72%);
         background-size: 240% 100%;
-        animation: moteBootShimmer 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        animation: motehaloBootShimmer 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
-      .mote-boot-shimmer-accent {
+      .motehalo-boot-shimmer-accent {
         background: linear-gradient(105deg, var(--boot-accent-pill) 25%, var(--boot-accent-ring) 48%, var(--boot-accent-pill) 72%);
         background-size: 240% 100%;
-        animation: moteBootShimmer 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        animation: motehaloBootShimmer 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
-      .mote-boot-popover,
-      .mote-boot-app {
+      .motehalo-boot-popover,
+      .motehalo-boot-app {
         display: none;
         box-sizing: border-box;
         width: 100%;
@@ -118,19 +118,19 @@
         background: var(--boot-bg);
         user-select: none;
       }
-      :root[data-boot-view="taskbar-popover"] .mote-boot-popover {
+      :root[data-boot-view="taskbar-popover"] .motehalo-boot-popover {
         display: flex;
         flex-direction: column;
         border: 1px solid var(--boot-border);
       }
-      :root:not([data-boot-view="taskbar-popover"]) .mote-boot-app {
+      :root:not([data-boot-view="taskbar-popover"]) .motehalo-boot-app {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 14px;
       }
-      .mote-boot-header {
+      .motehalo-boot-header {
         height: 44px;
         flex-shrink: 0;
         display: flex;
@@ -141,7 +141,7 @@
         border-bottom: 1px solid var(--boot-border);
         box-sizing: border-box;
       }
-      .mote-boot-pill-track {
+      .motehalo-boot-pill-track {
         height: 30px;
         padding: 3px;
         border-radius: 999px;
@@ -152,7 +152,7 @@
         gap: 4px;
         box-sizing: border-box;
       }
-      .mote-boot-body {
+      .motehalo-boot-body {
         flex: 1;
         min-height: 0;
         display: flex;
@@ -162,7 +162,7 @@
         overflow: hidden;
         box-sizing: border-box;
       }
-      .mote-boot-card {
+      .motehalo-boot-card {
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -172,12 +172,12 @@
         border: 1px solid var(--boot-border);
         box-shadow: var(--boot-card-shadow);
       }
-      .mote-boot-grid {
+      .motehalo-boot-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
       }
-      .mote-boot-meter {
+      .motehalo-boot-meter {
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -185,7 +185,7 @@
         border-radius: 7px;
         background: var(--boot-subtle);
       }
-      .mote-boot-rec {
+      .motehalo-boot-rec {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -195,7 +195,7 @@
         background: var(--boot-accent-soft);
         border: 1px solid var(--boot-accent-ring);
       }
-      .mote-boot-row {
+      .motehalo-boot-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -205,7 +205,7 @@
         background: var(--boot-surface);
         border: 1px solid var(--boot-border);
       }
-      .mote-boot-logo-wrap {
+      .motehalo-boot-logo-wrap {
         width: 44px;
         height: 44px;
         border-radius: 13px;
@@ -215,24 +215,24 @@
         background: var(--boot-accent);
         box-shadow: 0 10px 26px -8px var(--boot-accent-ring);
       }
-      .mote-boot-progress-track {
+      .motehalo-boot-progress-track {
         width: 112px;
         height: 3px;
         border-radius: 999px;
         overflow: hidden;
         background: var(--boot-border);
       }
-      .mote-boot-progress-bar {
+      .motehalo-boot-progress-bar {
         width: 42%;
         height: 100%;
         border-radius: 999px;
         background: var(--boot-accent);
-        animation: moteBootBar 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        animation: motehaloBootBar 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
       @media (prefers-reduced-motion: reduce) {
-        .mote-boot-shimmer,
-        .mote-boot-shimmer-accent,
-        .mote-boot-progress-bar {
+        .motehalo-boot-shimmer,
+        .motehalo-boot-shimmer-accent,
+        .motehalo-boot-progress-bar {
           animation: none !important;
         }
       }
@@ -240,109 +240,109 @@
   </head>
   <body>
     <div id="root">
-      <div class="mote-boot-popover" aria-busy="true" aria-label="正在加载 AI 快捷切号">
-        <div class="mote-boot-header">
-          <div class="mote-boot-pill-track">
-            <span class="mote-boot-shimmer" style="width:52px;height:22px;border-radius:999px"></span>
-            <span class="mote-boot-shimmer-accent" style="width:42px;height:22px;border-radius:999px"></span>
-            <span class="mote-boot-shimmer" style="width:42px;height:22px;border-radius:999px"></span>
-            <span class="mote-boot-shimmer" style="width:22px;height:22px;border-radius:999px"></span>
+      <div class="motehalo-boot-popover" aria-busy="true" aria-label="正在加载 AI 快捷切号">
+        <div class="motehalo-boot-header">
+          <div class="motehalo-boot-pill-track">
+            <span class="motehalo-boot-shimmer" style="width:52px;height:22px;border-radius:999px"></span>
+            <span class="motehalo-boot-shimmer-accent" style="width:42px;height:22px;border-radius:999px"></span>
+            <span class="motehalo-boot-shimmer" style="width:42px;height:22px;border-radius:999px"></span>
+            <span class="motehalo-boot-shimmer" style="width:22px;height:22px;border-radius:999px"></span>
           </div>
           <div style="display:flex;align-items:center;gap:4px">
-            <span class="mote-boot-shimmer" style="width:24px;height:24px;border-radius:7px"></span>
-            <span class="mote-boot-shimmer" style="width:24px;height:24px;border-radius:7px"></span>
-            <span class="mote-boot-shimmer" style="width:24px;height:24px;border-radius:7px"></span>
+            <span class="motehalo-boot-shimmer" style="width:24px;height:24px;border-radius:7px"></span>
+            <span class="motehalo-boot-shimmer" style="width:24px;height:24px;border-radius:7px"></span>
+            <span class="motehalo-boot-shimmer" style="width:24px;height:24px;border-radius:7px"></span>
           </div>
         </div>
-        <div class="mote-boot-body">
-          <div class="mote-boot-card">
+        <div class="motehalo-boot-body">
+          <div class="motehalo-boot-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-              <span class="mote-boot-shimmer" style="width:136px;height:14px;border-radius:5px;animation-delay:50ms"></span>
-              <span class="mote-boot-shimmer-accent" style="width:44px;height:20px;border-radius:999px;animation-delay:50ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:136px;height:14px;border-radius:5px;animation-delay:50ms"></span>
+              <span class="motehalo-boot-shimmer-accent" style="width:44px;height:20px;border-radius:999px;animation-delay:50ms"></span>
             </div>
-            <div class="mote-boot-grid">
-              <div class="mote-boot-meter">
+            <div class="motehalo-boot-grid">
+              <div class="motehalo-boot-meter">
                 <div style="display:flex;justify-content:space-between;gap:6px">
-                  <span class="mote-boot-shimmer" style="width:54px;height:10px;border-radius:4px;animation-delay:80ms"></span>
-                  <span class="mote-boot-shimmer" style="width:26px;height:10px;border-radius:4px;animation-delay:80ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:54px;height:10px;border-radius:4px;animation-delay:80ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:26px;height:10px;border-radius:4px;animation-delay:80ms"></span>
                 </div>
-                <span class="mote-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:80ms"></span>
-                <span class="mote-boot-shimmer" style="width:72%;height:8px;border-radius:4px;animation-delay:80ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:80ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:72%;height:8px;border-radius:4px;animation-delay:80ms"></span>
               </div>
-              <div class="mote-boot-meter">
+              <div class="motehalo-boot-meter">
                 <div style="display:flex;justify-content:space-between;gap:6px">
-                  <span class="mote-boot-shimmer" style="width:62px;height:10px;border-radius:4px;animation-delay:110ms"></span>
-                  <span class="mote-boot-shimmer" style="width:26px;height:10px;border-radius:4px;animation-delay:110ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:62px;height:10px;border-radius:4px;animation-delay:110ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:26px;height:10px;border-radius:4px;animation-delay:110ms"></span>
                 </div>
-                <span class="mote-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:110ms"></span>
-                <span class="mote-boot-shimmer" style="width:68%;height:8px;border-radius:4px;animation-delay:110ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:110ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:68%;height:8px;border-radius:4px;animation-delay:110ms"></span>
               </div>
-              <div class="mote-boot-meter">
+              <div class="motehalo-boot-meter">
                 <div style="display:flex;justify-content:space-between;gap:6px">
-                  <span class="mote-boot-shimmer" style="width:52px;height:10px;border-radius:4px;animation-delay:140ms"></span>
-                  <span class="mote-boot-shimmer" style="width:30px;height:10px;border-radius:4px;animation-delay:140ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:52px;height:10px;border-radius:4px;animation-delay:140ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:30px;height:10px;border-radius:4px;animation-delay:140ms"></span>
                 </div>
-                <span class="mote-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:140ms"></span>
-                <span class="mote-boot-shimmer" style="width:40%;height:8px;border-radius:4px;animation-delay:140ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:140ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:40%;height:8px;border-radius:4px;animation-delay:140ms"></span>
               </div>
-              <div class="mote-boot-meter">
+              <div class="motehalo-boot-meter">
                 <div style="display:flex;justify-content:space-between;gap:6px">
-                  <span class="mote-boot-shimmer" style="width:64px;height:10px;border-radius:4px;animation-delay:170ms"></span>
-                  <span class="mote-boot-shimmer" style="width:30px;height:10px;border-radius:4px;animation-delay:170ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:64px;height:10px;border-radius:4px;animation-delay:170ms"></span>
+                  <span class="motehalo-boot-shimmer" style="width:30px;height:10px;border-radius:4px;animation-delay:170ms"></span>
                 </div>
-                <span class="mote-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:170ms"></span>
-                <span class="mote-boot-shimmer" style="width:42%;height:8px;border-radius:4px;animation-delay:170ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:100%;height:4px;border-radius:999px;animation-delay:170ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:42%;height:8px;border-radius:4px;animation-delay:170ms"></span>
               </div>
             </div>
             <div style="height:28px;border-radius:8px;background:var(--boot-subtle);padding:0 10px;display:flex;align-items:center;justify-content:space-between">
-              <span class="mote-boot-shimmer" style="width:94px;height:10px;border-radius:4px;animation-delay:190ms"></span>
-              <span class="mote-boot-shimmer" style="width:76px;height:10px;border-radius:4px;animation-delay:190ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:94px;height:10px;border-radius:4px;animation-delay:190ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:76px;height:10px;border-radius:4px;animation-delay:190ms"></span>
             </div>
           </div>
 
-          <div class="mote-boot-rec">
+          <div class="motehalo-boot-rec">
             <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0">
-              <span class="mote-boot-shimmer-accent" style="width:82px;height:10px;border-radius:4px;animation-delay:210ms"></span>
-              <span class="mote-boot-shimmer" style="width:142px;height:12px;border-radius:4px;animation-delay:210ms"></span>
-              <span class="mote-boot-shimmer" style="width:108px;height:9px;border-radius:4px;animation-delay:210ms"></span>
+              <span class="motehalo-boot-shimmer-accent" style="width:82px;height:10px;border-radius:4px;animation-delay:210ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:142px;height:12px;border-radius:4px;animation-delay:210ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:108px;height:9px;border-radius:4px;animation-delay:210ms"></span>
             </div>
-            <span class="mote-boot-shimmer-accent" style="width:60px;height:28px;border-radius:8px;flex-shrink:0;animation-delay:210ms"></span>
+            <span class="motehalo-boot-shimmer-accent" style="width:60px;height:28px;border-radius:8px;flex-shrink:0;animation-delay:210ms"></span>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:6px">
             <div style="display:flex;justify-content:space-between;padding:0 2px">
-              <span class="mote-boot-shimmer" style="width:96px;height:10px;border-radius:4px;animation-delay:240ms"></span>
-              <span class="mote-boot-shimmer" style="width:24px;height:10px;border-radius:4px;animation-delay:240ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:96px;height:10px;border-radius:4px;animation-delay:240ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:24px;height:10px;border-radius:4px;animation-delay:240ms"></span>
             </div>
-            <div class="mote-boot-row">
+            <div class="motehalo-boot-row">
               <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
-                <span class="mote-boot-shimmer" style="width:16px;height:16px;border-radius:999px;flex-shrink:0;animation-delay:260ms"></span>
-                <span class="mote-boot-shimmer" style="width:104px;height:11px;border-radius:4px;animation-delay:260ms"></span>
-                <span class="mote-boot-shimmer-accent" style="width:34px;height:16px;border-radius:999px;animation-delay:260ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:16px;height:16px;border-radius:999px;flex-shrink:0;animation-delay:260ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:104px;height:11px;border-radius:4px;animation-delay:260ms"></span>
+                <span class="motehalo-boot-shimmer-accent" style="width:34px;height:16px;border-radius:999px;animation-delay:260ms"></span>
               </div>
-              <span class="mote-boot-shimmer" style="width:74px;height:11px;border-radius:4px;flex-shrink:0;animation-delay:260ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:74px;height:11px;border-radius:4px;flex-shrink:0;animation-delay:260ms"></span>
             </div>
-            <div class="mote-boot-row" style="opacity:0.78">
+            <div class="motehalo-boot-row" style="opacity:0.78">
               <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
-                <span class="mote-boot-shimmer" style="width:16px;height:16px;border-radius:999px;flex-shrink:0;animation-delay:290ms"></span>
-                <span class="mote-boot-shimmer" style="width:92px;height:11px;border-radius:4px;animation-delay:290ms"></span>
-                <span class="mote-boot-shimmer" style="width:46px;height:16px;border-radius:999px;animation-delay:290ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:16px;height:16px;border-radius:999px;flex-shrink:0;animation-delay:290ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:92px;height:11px;border-radius:4px;animation-delay:290ms"></span>
+                <span class="motehalo-boot-shimmer" style="width:46px;height:16px;border-radius:999px;animation-delay:290ms"></span>
               </div>
-              <span class="mote-boot-shimmer" style="width:70px;height:11px;border-radius:4px;flex-shrink:0;animation-delay:290ms"></span>
+              <span class="motehalo-boot-shimmer" style="width:70px;height:11px;border-radius:4px;flex-shrink:0;animation-delay:290ms"></span>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="mote-boot-app" aria-busy="true" aria-label="正在启动 Mote">
-        <div class="mote-boot-logo-wrap">
+      <div class="motehalo-boot-app" aria-busy="true" aria-label="正在启动 MoteHalo">
+        <div class="motehalo-boot-logo-wrap">
           <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
             <path d="M18 45V19l14 14 14-14v26" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
             <circle cx="32" cy="15" r="3.5" fill="#67e8f9" />
           </svg>
         </div>
-        <div class="mote-boot-progress-track">
-          <div class="mote-boot-progress-bar"></div>
+        <div class="motehalo-boot-progress-track">
+          <div class="motehalo-boot-progress-bar"></div>
         </div>
       </div>
     </div>

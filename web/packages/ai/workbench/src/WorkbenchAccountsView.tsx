@@ -1,6 +1,6 @@
 import React from "react";
-import type { PlatformSnapshot } from "@mote/ai-sdk";
-import { openPlatformUsageWindow } from "@mote/ai-usage";
+import type { PlatformSnapshot } from "@motehalo/ai-sdk";
+import { openPlatformUsageWindow } from "@motehalo/ai-usage";
 import { AIEmptyState } from "./components/AIEmptyState";
 import { SortableAccountGrid } from "./components/SortableAccountGrid";
 import { CompactAccountGrid } from "./views/CompactAccountGrid";
@@ -284,7 +284,7 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
           <div
             key={acc.id}
             className="rounded-[14px] p-3 text-xs"
-            style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             {acc.projection.title || acc.identity || acc.id}
           </div>

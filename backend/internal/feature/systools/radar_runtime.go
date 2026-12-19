@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/systools/radar"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/systools/radar"
 )
 
 // OpenMainTool 收起任务栏浮窗，唤起主窗并直达系统工具指定子页面。

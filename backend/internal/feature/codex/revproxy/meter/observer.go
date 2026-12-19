@@ -18,8 +18,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"mote/backend/internal/core/logging"
-	"mote/backend/internal/feature/codex/revproxy/policy"
+	"motehalo/backend/internal/core/logging"
+	"motehalo/backend/internal/feature/codex/revproxy/policy"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/core/contract"
 )
 
 const (
@@ -24,11 +24,11 @@ func popoverDimensionsForKind(_ string) (int, int) {
 func popoverTitleForKind(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "net":
-		return "Mote 网络雷达"
+		return "MoteHalo 网络雷达"
 	case "perf":
-		return "Mote 性能与进程"
+		return "MoteHalo 性能与进程"
 	default:
-		return "Mote AI 快捷切号"
+		return "MoteHalo AI 快捷切号"
 	}
 }
 
@@ -299,7 +299,7 @@ func buildTaskbarPopoverWindowOptions(baseURL string, target contract.TaskbarPop
 		AlwaysOnTop:     true,
 		SkipTaskbar:     true,
 		DisableMaximize: true,
-		StateKey:        "mote_taskbar_ai_popover",
+		StateKey:        "motehalo_taskbar_ai_popover",
 		BackgroundColor: "light-dark(#f6f7f9, #0f131b)",
 		Page: mygo.PageOptions{
 			TrustedOrigins: trustedLocalOrigins(baseURL),

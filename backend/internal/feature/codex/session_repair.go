@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"mote/backend/internal/feature/codex/proto"
-	"mote/backend/internal/feature/codex/sessionfix"
+	"motehalo/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/feature/codex/sessionfix"
 )
 
 // RepairSessionProvidersInput 控制手动扫描或修复 Codex 本地历史会话 model_provider。

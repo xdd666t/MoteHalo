@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 func (r *Runtime) registerInfraRPC(reg contract.RPCRegistrar) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@mote/ai-sdk";
+import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { copilotAIPlugin, copilotFeatureManifest } from "../index";
 import { CopilotAccountCard } from "../CopilotAccountCard";
 import { CopilotDetailBody } from "../CopilotDetailBody";
@@ -76,7 +76,7 @@ function makeCopilotCtx(
   };
 }
 
-describe("@mote/feature-copilot-ui", () => {
+describe("@motehalo/feature-copilot-ui", () => {
   it("exports autonomous manifest and AI platform plugin", () => {
     expect(copilotFeatureManifest.id).toBe("copilot");
     expect(copilotAIPlugin.id).toBe("copilot");

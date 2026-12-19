@@ -2,9 +2,9 @@ import React, { useMemo } from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "./cn";
-import { MOTE_OVERLAY_Z } from "./overlay/overlayStack";
+import { MOTEHALO_OVERLAY_Z } from "./overlay/overlayStack";
 
-const EMPTY_VALUE_SENTINEL = "__mote_select_empty__";
+const EMPTY_VALUE_SENTINEL = "__motehalo_select_empty__";
 
 function ensureRadixSelectDomApis(): void {
   if (typeof Element === "undefined") return;
@@ -20,7 +20,7 @@ function ensureRadixSelectDomApis(): void {
   }
 }
 
-export interface MoteSelectOption {
+export interface MoteHaloSelectOption {
   readonly value: string;
   readonly label: React.ReactNode;
   readonly disabled?: boolean;
@@ -34,8 +34,8 @@ function decodeValue(encoded: string): string {
   return encoded === EMPTY_VALUE_SENTINEL ? "" : encoded;
 }
 
-function extractOptionsFromChildren(children: React.ReactNode): MoteSelectOption[] {
-  const result: MoteSelectOption[] = [];
+function extractOptionsFromChildren(children: React.ReactNode): MoteHaloSelectOption[] {
+  const result: MoteHaloSelectOption[] = [];
   const visit = (nodes: React.ReactNode) => {
     React.Children.forEach(nodes, (child) => {
       if (!React.isValidElement(child)) return;
@@ -63,17 +63,17 @@ function extractOptionsFromChildren(children: React.ReactNode): MoteSelectOption
   return result;
 }
 
-export interface MoteSelectChangeEvent {
+export interface MoteHaloSelectChangeEvent {
   readonly target: { readonly value: string; readonly name: string };
   readonly currentTarget: { readonly value: string; readonly name: string };
 }
 
-export interface MoteSelectProps {
+export interface MoteHaloSelectProps {
   readonly value?: string | number;
   readonly defaultValue?: string | number;
-  readonly options?: readonly MoteSelectOption[];
+  readonly options?: readonly MoteHaloSelectOption[];
   readonly onValueChange?: (value: string) => void;
-  readonly onChange?: (event: MoteSelectChangeEvent) => void;
+  readonly onChange?: (event: MoteHaloSelectChangeEvent) => void;
   readonly compact?: boolean;
   readonly disabled?: boolean;
   readonly placeholder?: string;
@@ -89,9 +89,9 @@ export interface MoteSelectProps {
 
 /**
  * 统一外观 Radix Select 封装（彻底告别 Windows WebView2 深色模式下原生白底下拉框）：
- * 支持声明式 options 数组与标准 <option> 子节点双写法，透明兼容空字符串选项值，与 MoteInput 严格等高。
+ * 支持声明式 options 数组与标准 <option> 子节点双写法，透明兼容空字符串选项值，与 MoteHaloInput 严格等高。
  */
-export const MoteSelect: React.FC<MoteSelectProps> = ({
+export const MoteHaloSelect: React.FC<MoteHaloSelectProps> = ({
   value,
   defaultValue,
   options,
@@ -142,15 +142,15 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
         aria-label={ariaLabel}
         data-testid={testId}
         className={cn(
-          "mote-focus-ring inline-flex w-full items-center justify-between gap-2 rounded-[10px] pl-3 pr-2.5 text-left font-medium transition-colors",
+          "motehalo-focus-ring inline-flex w-full items-center justify-between gap-2 rounded-[10px] pl-3 pr-2.5 text-left font-medium transition-colors",
           compact ? "h-8 text-xs" : "h-9 text-[13px]",
-          disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer hover:border-[var(--mote-border-strong)]",
+          disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer hover:border-[var(--motehalo-border-strong)]",
           className,
         )}
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          color: "var(--mote-text-primary)",
-          border: "1px solid var(--mote-border)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          color: "var(--motehalo-text-primary)",
+          border: "1px solid var(--motehalo-border)",
           ...style,
         }}
       >
@@ -161,7 +161,7 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
           <ChevronDown
             size={13}
             className="shrink-0"
-            style={{ color: "var(--mote-text-tertiary)" }}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
           />
         </Select.Icon>
       </Select.Trigger>
@@ -172,14 +172,14 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
           sideOffset={4}
           collisionPadding={8}
           className={cn(
-            "mote-popover-surface max-h-[280px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[12px] p-1",
-            MOTE_OVERLAY_Z.modalPopover,
+            "motehalo-popover-surface max-h-[280px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[12px] p-1",
+            MOTEHALO_OVERLAY_Z.modalPopover,
           )}
           style={{
-            backgroundColor: "var(--mote-surface)",
-            color: "var(--mote-text-primary)",
-            border: "1px solid var(--mote-border)",
-            boxShadow: "var(--mote-shadow-float)",
+            backgroundColor: "var(--motehalo-surface)",
+            color: "var(--motehalo-text-primary)",
+            border: "1px solid var(--motehalo-border)",
+            boxShadow: "var(--motehalo-shadow-float)",
             transformOrigin: "var(--radix-select-content-transform-origin)",
           }}
         >
@@ -193,12 +193,12 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
                   "relative flex select-none items-center justify-between gap-2 rounded-[8px] py-1.5 pl-2.5 pr-7 text-xs font-medium outline-none transition-colors",
                   opt.disabled
                     ? "cursor-not-allowed opacity-45"
-                    : "cursor-pointer data-[highlighted]:bg-[var(--mote-surface-subtle)] data-[state=checked]:text-[var(--mote-accent)]",
+                    : "cursor-pointer data-[highlighted]:bg-[var(--motehalo-surface-subtle)] data-[state=checked]:text-[var(--motehalo-accent)]",
                 )}
               >
                 <Select.ItemText>{opt.label}</Select.ItemText>
                 <Select.ItemIndicator className="absolute right-2 inline-flex items-center">
-                  <Check size={12} style={{ color: "var(--mote-accent)" }} />
+                  <Check size={12} style={{ color: "var(--motehalo-accent)" }} />
                 </Select.ItemIndicator>
               </Select.Item>
             ))}
@@ -209,8 +209,8 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
   );
 };
 
-export const MoteSelectRoot = Select.Root;
-export const MoteSelectTrigger = Select.Trigger;
-export const MoteSelectContent = Select.Content;
-export const MoteSelectItem = Select.Item;
-export const MoteSelectValue = Select.Value;
+export const MoteHaloSelectRoot = Select.Root;
+export const MoteHaloSelectTrigger = Select.Trigger;
+export const MoteHaloSelectContent = Select.Content;
+export const MoteHaloSelectItem = Select.Item;
+export const MoteHaloSelectValue = Select.Value;

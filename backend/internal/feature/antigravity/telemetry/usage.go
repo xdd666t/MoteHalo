@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/usage"
-	"mote/backend/internal/feature/antigravity/convdb"
-	"mote/backend/internal/feature/antigravity/proto"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/feature/antigravity/convdb"
+	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
 const (

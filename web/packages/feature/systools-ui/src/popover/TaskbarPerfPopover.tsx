@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cpu, RefreshCw } from "lucide-react";
-import { useAppEnvironment, useTraceState, useTraceString } from "@mote/app-desktop-ipc";
-import { MoteBadge } from "@mote/core-design-system";
+import { useAppEnvironment, useTraceState, useTraceString } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge } from "@motehalo/core-design-system";
 import { SysToolsTraceKeys } from "../generated/traceKeys";
 import type { PerfRadarSnapshot } from "../types";
 import { formatMemMbCompact, formatUptime } from "../formatters";
@@ -156,13 +156,13 @@ export const TaskbarPerfPopover: React.FC = () => {
     <div
       data-testid="taskbar-perf-popover"
       className="relative flex h-screen w-screen flex-col overflow-hidden select-none"
-      style={{ backgroundColor: "var(--mote-app-bg)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-app-bg)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
     >
       <PopoverPureHeader
         testId="perf-popover-header"
         icon={<Cpu size={13.5} />}
         title="性能与进程"
-        badge={snap && snap.uptimeSec > 0 ? <MoteBadge tone="neutral">运行 {formatUptime(snap.uptimeSec)}</MoteBadge> : undefined}
+        badge={snap && snap.uptimeSec > 0 ? <MoteHaloBadge tone="neutral">运行 {formatUptime(snap.uptimeSec)}</MoteHaloBadge> : undefined}
         refreshing={refreshing}
         onRefresh={() => void loadSnapshot(sortBy, false)}
         onOpenMainWindow={() => void env.backend.call("systools.openMainTool", { tool: "taskbar-monitor" }).catch(() => {})}
@@ -173,12 +173,12 @@ export const TaskbarPerfPopover: React.FC = () => {
         <SysToolsPopoverSkeleton />
       ) : !snap ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-5 text-center">
-          <p className="text-xs" style={{ color: "var(--mote-text-secondary)" }}>未能读取系统性能指标</p>
+          <p className="text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>未能读取系统性能指标</p>
           <button
             type="button"
             onClick={() => void loadSnapshot(sortBy, false)}
             className="inline-flex h-7 items-center gap-1 rounded-[8px] px-2.5 text-xs font-medium cursor-pointer"
-            style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             <RefreshCw size={11} />
             重试
@@ -186,7 +186,7 @@ export const TaskbarPerfPopover: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="mote-animate-fade flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
+          <div className="motehalo-animate-fade flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
             <PerfCpuRamCard snap={snap} cpuSeries={cpuSeries} memSeries={memSeries} commitPct={commitPct} />
             <PerfProcessGroupsCard
               processGroups={snap.processGroups}

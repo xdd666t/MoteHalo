@@ -7,9 +7,9 @@ import (
 	"strings"
 	"sync"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/feature/codex/appserver"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const (

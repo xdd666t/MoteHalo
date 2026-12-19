@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
-import { useAppEnvironment, useTraceState, useTraceString } from "@mote/app-desktop-ipc";
-import { MoteBadge } from "@mote/core-design-system";
+import { useAppEnvironment, useTraceState, useTraceString } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge } from "@motehalo/core-design-system";
 import { SysToolsTraceKeys } from "../generated/traceKeys";
 import type {
   LatencyProbeReport,
@@ -227,16 +227,16 @@ export const TaskbarNetPopover: React.FC = () => {
 
   const proxyBadge = useMemo(() => {
     if (!snap) return null;
-    if (snap.proxy.activeTunName) return <MoteBadge tone="accent">TUN</MoteBadge>;
-    if (snap.proxy.enabled) return <MoteBadge tone="warning">代理</MoteBadge>;
-    return <MoteBadge tone="success">直连</MoteBadge>;
+    if (snap.proxy.activeTunName) return <MoteHaloBadge tone="accent">TUN</MoteHaloBadge>;
+    if (snap.proxy.enabled) return <MoteHaloBadge tone="warning">代理</MoteHaloBadge>;
+    return <MoteHaloBadge tone="success">直连</MoteHaloBadge>;
   }, [snap]);
 
   return (
     <div
       data-testid="taskbar-net-popover"
       className="relative flex h-screen w-screen flex-col overflow-hidden select-none"
-      style={{ backgroundColor: "var(--mote-app-bg)", color: "var(--mote-text-primary)", border: "1px solid var(--mote-border)" }}
+      style={{ backgroundColor: "var(--motehalo-app-bg)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
     >
       <PopoverPureHeader
         testId="net-popover-header"
@@ -256,12 +256,12 @@ export const TaskbarNetPopover: React.FC = () => {
         <SysToolsPopoverSkeleton />
       ) : !snap ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-5 text-center">
-          <p className="text-xs" style={{ color: "var(--mote-text-secondary)" }}>未能读取实时网络状态</p>
+          <p className="text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>未能读取实时网络状态</p>
           <button
             type="button"
             onClick={() => void loadSnapshot(false)}
             className="inline-flex h-7 items-center gap-1 rounded-[8px] px-2.5 text-xs font-medium cursor-pointer"
-            style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             <RefreshCw size={11} />
             重试
@@ -269,7 +269,7 @@ export const TaskbarNetPopover: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="mote-animate-fade flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
+          <div className="motehalo-animate-fade flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
             <NetThroughputCard
               snap={snap}
               unit={unit}

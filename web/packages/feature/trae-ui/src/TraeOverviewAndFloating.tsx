@@ -1,6 +1,6 @@
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
-import { MoteBadge, MoteProgressBar, MoteSwitch, showMoteToast } from "@mote/core-design-system";
+import { MoteHaloBadge, MoteHaloProgressBar, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -11,12 +11,12 @@ import {
   type PlatformOverviewBodyContext,
   type PlatformSettingsRenderContext,
   type PlatformToolbarRenderContext,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import {
   PlatformCheckinAllButton,
   RegionFilterPill,
   type RegionFilterValue,
-} from "@mote/ai-workbench";
+} from "@motehalo/ai-workbench";
 import { formatTraeVariantLabel, isTraeCNVariant, TraeVariantOptions } from "./traeHelpers";
 import type { TraePayload, TraeQuota, TraeSettings } from "./types";
 
@@ -29,10 +29,10 @@ const MiniCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--mote-danger)"
+      ? "var(--motehalo-danger)"
       : tone === "warning"
-        ? "var(--mote-warning)"
-        : "var(--mote-text-primary)";
+        ? "var(--motehalo-warning)"
+        : "var(--motehalo-text-primary)";
   return (
     <div
       className={
@@ -41,23 +41,23 @@ const MiniCell: React.FC<{
           : "flex flex-col gap-1 rounded-[8px] px-2.5 py-1.5"
       }
       style={{
-        backgroundColor: compact ? "var(--mote-surface-subtle)" : "var(--mote-surface)",
+        backgroundColor: compact ? "var(--motehalo-surface-subtle)" : "var(--motehalo-surface)",
       }}
     >
       <div
         className={`flex items-center justify-between gap-1 ${compact ? "text-[10px]" : "text-[11px]"}`}
       >
-        <span className="truncate" style={{ color: "var(--mote-text-secondary)" }}>
+        <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {label}
         </span>
         <span className="font-mono font-bold tabular-nums" style={{ color }}>
           {pct}%
         </span>
       </div>
-      <MoteProgressBar percent={pct} tone={tone} height={3} />
+      <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
         className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
-        style={{ color: "var(--mote-text-tertiary)" }}
+        style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
         <span className="truncate">{hint}</span>
@@ -83,13 +83,13 @@ export const ActiveTraeSummary: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate text-[13px] font-semibold"
-          style={{ color: "var(--mote-text-primary)" }}
+          style={{ color: "var(--motehalo-text-primary)" }}
         >
           {maskIdentity(p.nickname || account.identity || p.userId, privacyMode)}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <MoteBadge tone="neutral">{vLabel}</MoteBadge>
-          <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+          <MoteHaloBadge tone="neutral">{vLabel}</MoteHaloBadge>
+          <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
         </div>
       </div>
       {q?.hasUsage || q?.creditsUnlimited ? (
@@ -105,7 +105,7 @@ export const ActiveTraeSummary: React.FC<{
           }
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           尚未拉取配额，点击右上角刷新
         </div>
       )}
@@ -139,11 +139,11 @@ export const FloatingTraeBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             </span>
           )}
         </div>
-        <MoteBadge tone={planBadgeTone(plan)}>{plan}</MoteBadge>
+        <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       {q?.hasUsage || q?.creditsUnlimited ? (
         <MiniCell
@@ -153,7 +153,7 @@ export const FloatingTraeBody: React.FC<{
           compact
         />
       ) : (
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           待刷新配额
         </div>
       )}
@@ -205,11 +205,11 @@ export const TraeCheckinToolbarExtra: React.FC<{
         onCheckinAll: () =>
           void performCheckinAll("trae", "manual")
             .then((log) =>
-              showMoteToast(
+              showMoteHaloToast(
                 `Trae CN 批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
               ),
             )
-            .catch((e) => showMoteToast(e instanceof Error ? e.message : "批量签到失败")),
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败")),
       }}
     />
   );
@@ -222,7 +222,7 @@ export const TraeVariantPickerExtra: React.FC<{
   const cur = ctx.partitionKey || (allowAll ? "" : "trae_cn");
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         Trae 变体：
       </span>
       {allowAll && (
@@ -231,9 +231,9 @@ export const TraeVariantPickerExtra: React.FC<{
           onClick={() => ctx.onChangePartitionKey("")}
           className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
           style={{
-            backgroundColor: cur === "" ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-            color: cur === "" ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-            border: cur === "" ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+            backgroundColor: cur === "" ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+            color: cur === "" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+            border: cur === "" ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
           全部已装变体
@@ -248,9 +248,9 @@ export const TraeVariantPickerExtra: React.FC<{
             onClick={() => ctx.onChangePartitionKey(opt.id)}
             className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
             style={{
-              backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface)",
-              color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-              border: active ? "1px solid var(--mote-accent)" : "1px solid var(--mote-border)",
+              backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
             {opt.label}
@@ -269,19 +269,19 @@ export const TraeLinkageSection: React.FC<{
     <div
       className="flex items-center justify-between gap-3 rounded-[12px] p-3.5"
       style={{
-        backgroundColor: "var(--mote-surface-subtle)",
-        border: "1px solid var(--mote-border)",
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
       }}
     >
       <div>
-        <div className="text-xs font-medium" style={{ color: "var(--mote-text-primary)" }}>
+        <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
           切号时共享工作区会话索引（实验性）
         </div>
-        <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+        <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           合并 workspaceStorage/state.vscdb 会话关系与 Memento（最多 30 条），只读对待加密正文库
         </div>
       </div>
-      <MoteSwitch
+      <MoteHaloSwitch
         checked={Boolean(s.shareSessionsOnSwitch)}
         onChange={(v) => ctx.onChange({ ...s, shareSessionsOnSwitch: v })}
         ariaLabel="Trae 切号时共享工作区会话索引"

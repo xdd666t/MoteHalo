@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/core/platform"
 )
 
 func TestVSCodeItemsAndSecretStorageRoundtrip(t *testing.T) {

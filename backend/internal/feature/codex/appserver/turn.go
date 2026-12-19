@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/feature/codex/proto"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/feature/codex/proto"
 )
 
 func (s *stdioSession) RunTurn(ctx context.Context, req TurnRequest) (TurnResult, error) {

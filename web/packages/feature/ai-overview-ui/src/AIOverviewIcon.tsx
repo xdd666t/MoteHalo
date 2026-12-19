@@ -13,7 +13,7 @@ export const AIOverviewIcon: React.FC<{
     viewBox="0 0 24 24"
     fill="currentColor"
     aria-hidden="true"
-    data-mote-icon="ai-overview"
+    data-motehalo-icon="ai-overview"
   >
     {/* 主星：居左下偏中的大号柔弧四角 AI 星芒 */}
     <path d="M10.4 3.4c.38 0 .71.26.8.63l1.36 5.27 5.27 1.36a.83.83 0 0 1 0 1.6l-5.27 1.36-1.36 5.27a.83.83 0 0 1-1.6 0l-1.36-5.27-5.27-1.36a.83.83 0 0 1 0-1.6l5.27-1.36L9.6 4.03c.09-.37.42-.63.8-.63Z" />

@@ -1,5 +1,5 @@
 import React from "react";
-import type { PlatformIconProps } from "@mote/ai-sdk";
+import type { PlatformIconProps } from "@motehalo/ai-sdk";
 
 export const WorkBuddyIcon: React.FC<PlatformIconProps> = ({ size = 16, className }) => (
   <svg

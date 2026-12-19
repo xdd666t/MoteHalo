@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"mote/backend/internal/core/process/unixparse"
+	"motehalo/backend/internal/core/process/unixparse"
 )
 
 func configureDetachedCommand(cmd *exec.Cmd) {

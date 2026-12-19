@@ -1,7 +1,7 @@
 import React from "react";
 import { Check, Edit3, Plus, Trash2, X } from "lucide-react";
-import { MoteButton, MoteIconButton, MoteInput } from "@mote/core-design-system";
-import type { AccountGroup, AccountTag } from "@mote/ai-sdk";
+import { MoteHaloButton, MoteHaloIconButton, MoteHaloInput } from "@motehalo/core-design-system";
+import type { AccountGroup, AccountTag } from "@motehalo/ai-sdk";
 
 export interface GroupsManagerTabProps {
   readonly activeLabel: string;
@@ -37,7 +37,7 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
   <>
     <div className="flex items-center gap-2">
       <div className="flex-1">
-        <MoteInput
+        <MoteHaloInput
           data-testid="group-manager-create-input"
           value={newName}
           onChange={(e) => onChangeNewName(e.target.value)}
@@ -50,7 +50,7 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
           placeholder={`新建 ${activeLabel} 分组名称`}
         />
       </div>
-      <MoteButton
+      <MoteHaloButton
         variant="primary"
         size="sm"
         data-testid="group-manager-create-btn"
@@ -59,16 +59,16 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
         onClick={onCreateGroup}
       >
         新建
-      </MoteButton>
+      </MoteHaloButton>
     </div>
 
     {scopedGroups.length === 0 ? (
       <div
         className="flex flex-1 items-center justify-center rounded-[10px] px-5 py-6 text-center text-xs leading-5"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px dashed var(--mote-border)",
-          color: "var(--mote-text-tertiary)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px dashed var(--motehalo-border)",
+          color: "var(--motehalo-text-tertiary)",
         }}
       >
         该平台暂无分组，可在上方新建或导入备份自动同步（删除分组不会移除账号）。
@@ -80,11 +80,11 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
             key={g.id}
             data-testid={`group-manager-row-${g.id}`}
             className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2"
-            style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             {editingId === g.id ? (
               <div className="flex flex-1 items-center gap-1.5">
-                <MoteInput
+                <MoteHaloInput
                   data-testid={`group-manager-rename-input-${g.id}`}
                   value={editingName}
                   onChange={(e) => onChangeEditingName(e.target.value)}
@@ -97,25 +97,25 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
                     }
                   }}
                 />
-                <MoteIconButton size="sm" title="确认重命名" aria-label="确认重命名" onClick={() => onRenameGroup(g.id)}>
+                <MoteHaloIconButton size="sm" title="确认重命名" aria-label="确认重命名" onClick={() => onRenameGroup(g.id)}>
                   <Check size={13} />
-                </MoteIconButton>
-                <MoteIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
+                </MoteHaloIconButton>
+                <MoteHaloIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
                   <X size={13} />
-                </MoteIconButton>
+                </MoteHaloIconButton>
               </div>
             ) : (
               <>
-                <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                   {g.name}
                 </span>
                 <div className="flex shrink-0 items-center gap-1">
-                  <MoteIconButton size="sm" title="重命名" aria-label="重命名" onClick={() => onStartEdit(g.id, g.name)}>
+                  <MoteHaloIconButton size="sm" title="重命名" aria-label="重命名" onClick={() => onStartEdit(g.id, g.name)}>
                     <Edit3 size={12} />
-                  </MoteIconButton>
-                  <MoteIconButton size="sm" variant="danger" title="删除分组" aria-label="删除分组" onClick={() => onDeleteGroup(g.id)}>
+                  </MoteHaloIconButton>
+                  <MoteHaloIconButton size="sm" variant="danger" title="删除分组" aria-label="删除分组" onClick={() => onDeleteGroup(g.id)}>
                     <Trash2 size={12} />
-                  </MoteIconButton>
+                  </MoteHaloIconButton>
                 </div>
               </>
             )}
@@ -166,7 +166,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
   <>
     <div className="flex items-center gap-2">
       <div className="flex-1">
-        <MoteInput
+        <MoteHaloInput
           data-testid="tag-manager-create-input"
           value={newName}
           onChange={(e) => onChangeNewName(e.target.value)}
@@ -179,7 +179,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
           placeholder={`新建 ${activeLabel} 标签名称`}
         />
       </div>
-      <MoteButton
+      <MoteHaloButton
         variant="primary"
         size="sm"
         data-testid="tag-manager-create-btn"
@@ -188,16 +188,16 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
         onClick={onCreateTag}
       >
         新建
-      </MoteButton>
+      </MoteHaloButton>
     </div>
 
     {scopedTags.length === 0 ? (
       <div
         className="flex flex-1 items-center justify-center rounded-[10px] px-5 py-6 text-center text-xs leading-5"
         style={{
-          backgroundColor: "var(--mote-surface-subtle)",
-          border: "1px dashed var(--mote-border)",
-          color: "var(--mote-text-tertiary)",
+          backgroundColor: "var(--motehalo-surface-subtle)",
+          border: "1px dashed var(--motehalo-border)",
+          color: "var(--motehalo-text-tertiary)",
         }}
       >
         该平台暂无自定义标签，可在上方新建后用于账号编辑、批量打标与筛选。
@@ -212,11 +212,11 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
               key={tag.id}
               data-testid={`tag-manager-row-${tag.id}`}
               className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2"
-              style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
             >
               {editingId === tag.id ? (
                 <div className="flex flex-1 items-center gap-1.5">
-                  <MoteInput
+                  <MoteHaloInput
                     data-testid={`tag-manager-rename-input-${tag.id}`}
                     value={editingName}
                     onChange={(e) => onChangeEditingName(e.target.value)}
@@ -229,7 +229,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                       }
                     }}
                   />
-                  <MoteIconButton
+                  <MoteHaloIconButton
                     size="sm"
                     title="确认重命名"
                     aria-label="确认重命名"
@@ -237,21 +237,21 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                     onClick={() => onRenameTag(tag.id)}
                   >
                     <Check size={13} />
-                  </MoteIconButton>
-                  <MoteIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
+                  </MoteHaloIconButton>
+                  <MoteHaloIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
                     <X size={13} />
-                  </MoteIconButton>
+                  </MoteHaloIconButton>
                 </div>
               ) : isConfirming ? (
                 <div
                   className="flex flex-1 items-center justify-between gap-2"
                   data-testid={`tag-manager-delete-confirm-${tag.id}`}
                 >
-                  <span className="truncate text-[11px] font-medium" style={{ color: "var(--mote-danger)" }}>
+                  <span className="truncate text-[11px] font-medium" style={{ color: "var(--motehalo-danger)" }}>
                     删除 #{tag.name} 并从 {count} 个账号移除？
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
-                    <MoteButton
+                    <MoteHaloButton
                       size="sm"
                       variant="danger"
                       disabled={saving}
@@ -259,32 +259,32 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                       onClick={() => onConfirmDeleteTag(tag.id)}
                     >
                       确认删除
-                    </MoteButton>
-                    <MoteButton size="sm" variant="ghost" disabled={saving} onClick={() => onRequestDelete(null)}>
+                    </MoteHaloButton>
+                    <MoteHaloButton size="sm" variant="ghost" disabled={saving} onClick={() => onRequestDelete(null)}>
                       取消
-                    </MoteButton>
+                    </MoteHaloButton>
                   </div>
                 </div>
               ) : (
                 <>
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-xs font-semibold" style={{ color: "var(--mote-text-primary)" }}>
+                    <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                       #{tag.name}
                     </span>
                     <span
                       data-testid={`tag-manager-count-${tag.id}`}
                       className="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums"
                       style={{
-                        backgroundColor: "var(--mote-surface)",
-                        color: count > 0 ? "var(--mote-text-secondary)" : "var(--mote-text-tertiary)",
-                        border: "1px solid var(--mote-border)",
+                        backgroundColor: "var(--motehalo-surface)",
+                        color: count > 0 ? "var(--motehalo-text-secondary)" : "var(--motehalo-text-tertiary)",
+                        border: "1px solid var(--motehalo-border)",
                       }}
                     >
                       {count > 0 ? `${count} 个账号` : "未使用"}
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <MoteIconButton
+                    <MoteHaloIconButton
                       size="sm"
                       title="重命名标签"
                       aria-label="重命名标签"
@@ -292,8 +292,8 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                       onClick={() => onStartEdit(tag.id, tag.name)}
                     >
                       <Edit3 size={12} />
-                    </MoteIconButton>
-                    <MoteIconButton
+                    </MoteHaloIconButton>
+                    <MoteHaloIconButton
                       size="sm"
                       variant="danger"
                       title="删除标签"
@@ -302,7 +302,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                       onClick={() => onRequestDelete(tag.id)}
                     >
                       <Trash2 size={12} />
-                    </MoteIconButton>
+                    </MoteHaloIconButton>
                   </div>
                 </>
               )}

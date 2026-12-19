@@ -1,8 +1,8 @@
 import React from "react";
 import { ChevronDown, Download, FileCode2, RefreshCw, Trash2 } from "lucide-react";
-import { formatBytes } from "@mote/core-foundation";
-import { formatWebdavDateTime, type WebdavBackupItem } from "@mote/domain";
-import { MoteBadge, MoteButton } from "@mote/core-design-system";
+import { formatBytes } from "@motehalo/core-foundation";
+import { formatWebdavDateTime, type WebdavBackupItem } from "@motehalo/domain";
+import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
 
 export interface WebdavBackupListProps {
   readonly open: boolean;
@@ -36,8 +36,8 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
   <div
     className="overflow-hidden rounded-[12px]"
     style={{
-      backgroundColor: "var(--mote-surface-subtle)",
-      border: "1px solid var(--mote-border)",
+      backgroundColor: "var(--motehalo-surface-subtle)",
+      border: "1px solid var(--motehalo-border)",
     }}
   >
     <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
@@ -46,7 +46,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
         onClick={onToggle}
         aria-expanded={open}
         className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-semibold cursor-pointer"
-        style={{ color: "var(--mote-text-primary)" }}
+        style={{ color: "var(--motehalo-text-primary)" }}
       >
         <span>远端历史快照 ({backups.length})</span>
       </button>
@@ -56,7 +56,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
           disabled={busy || loading}
           onClick={onRefresh}
           className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer hover:underline disabled:opacity-50"
-          style={{ color: "var(--mote-accent)" }}
+          style={{ color: "var(--motehalo-accent)" }}
         >
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
           刷新列表
@@ -66,7 +66,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
           onClick={onToggle}
           aria-label={open ? "收起云端快照列表" : "展开云端快照列表"}
           className="rounded p-0.5 cursor-pointer"
-          style={{ color: "var(--mote-text-secondary)" }}
+          style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <ChevronDown size={15} className={open ? "rotate-180 transition-transform" : "transition-transform"} />
         </button>
@@ -74,9 +74,9 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
     </div>
 
     {open && (
-      <div className="p-2.5" style={{ borderTop: "1px solid var(--mote-border)" }}>
+      <div className="p-2.5" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
         {backups.length === 0 ? (
-          <div className="py-5 text-center text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="py-5 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
             远端目录中暂无加密快照记录
           </div>
         ) : (
@@ -89,27 +89,27 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
                   key={item.fileName}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5 text-xs"
                   style={{
-                    backgroundColor: "var(--mote-surface)",
-                    border: "1px solid var(--mote-border)",
+                    backgroundColor: "var(--motehalo-surface)",
+                    border: "1px solid var(--motehalo-border)",
                   }}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className="truncate font-mono font-semibold"
-                        style={{ color: "var(--mote-text-primary)" }}
+                        style={{ color: "var(--motehalo-text-primary)" }}
                       >
                         {item.fileName}
                       </span>
-                      <MoteBadge tone="success">PBKDF2 · AES-256</MoteBadge>
+                      <MoteHaloBadge tone="success">PBKDF2 · AES-256</MoteHaloBadge>
                     </div>
-                    <div className="mt-0.5 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+                    <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {formatWebdavDateTime(item.createdAt ?? item.lastModified)} · {formatBytes(item.sizeBytes)}
                     </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <MoteButton
+                    <MoteHaloButton
                       size="sm"
                       variant="ghost"
                       disabled={busy || Boolean(exportingFile)}
@@ -118,8 +118,8 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
                       onClick={() => onExportDecryptor(item)}
                     >
                       {isExporting ? "生成中..." : "离线解密器"}
-                    </MoteButton>
-                    <MoteButton
+                    </MoteHaloButton>
+                    <MoteHaloButton
                       size="sm"
                       variant="secondary"
                       disabled={busy}
@@ -127,8 +127,8 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
                       onClick={() => onRestoreItem(item)}
                     >
                       恢复预览
-                    </MoteButton>
-                    <MoteButton
+                    </MoteHaloButton>
+                    <MoteHaloButton
                       size="sm"
                       variant={isConfirmDel ? "danger" : "secondary"}
                       disabled={busy}
@@ -142,7 +142,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
                       }}
                     >
                       {isConfirmDel ? "确认删除" : "删除"}
-                    </MoteButton>
+                    </MoteHaloButton>
                   </div>
                 </div>
               );

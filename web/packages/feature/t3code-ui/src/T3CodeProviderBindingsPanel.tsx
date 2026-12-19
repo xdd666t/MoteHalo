@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Layers, Loader2, RefreshCw, Unlink } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
 import type {
   T3CodeProviderInstanceView,
   T3CodeProviderWorkspaceView,
@@ -36,7 +36,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
       }
       setSelectedAccounts(nextDraft);
     } catch (err) {
-      showMoteToast(
+      showMoteHaloToast(
         `读取 T3 Code Provider 工作区失败：${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
@@ -53,7 +53,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
   const handleBind = async (prov: T3CodeProviderInstanceView) => {
     const accountId = selectedAccounts[prov.instanceId];
     if (!accountId) {
-      showMoteToast("请先选择要绑定的账号");
+      showMoteHaloToast("请先选择要绑定的账号");
       return;
     }
     setBusyId(prov.instanceId);
@@ -66,9 +66,9 @@ export const T3CodeProviderBindingsModal: React.FC<{
         accountId,
       });
       setWorkspace(ws);
-      showMoteToast(`已绑定 ${prov.displayName} Provider 凭据`);
+      showMoteHaloToast(`已绑定 ${prov.displayName} Provider 凭据`);
     } catch (err) {
-      showMoteToast(`绑定 Provider 失败：${err instanceof Error ? err.message : String(err)}`);
+      showMoteHaloToast(`绑定 Provider 失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setBusyId(null);
     }
@@ -82,44 +82,44 @@ export const T3CodeProviderBindingsModal: React.FC<{
         providerInstanceId: prov.instanceId,
       });
       setWorkspace(ws);
-      showMoteToast(`已解除 ${prov.displayName} 绑定`);
+      showMoteHaloToast(`已解除 ${prov.displayName} 绑定`);
     } catch (err) {
-      showMoteToast(`解除绑定失败：${err instanceof Error ? err.message : String(err)}`);
+      showMoteHaloToast(`解除绑定失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <MoteDialogFrame
+    <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
       title="T3 Code Provider 绑定与只读用量"
-      subtitle="将 Mote 中的 Codex / Antigravity 账号一键落盘绑定到 T3 Code 的 settings.json 与独立 shadow/acp 目录。"
+      subtitle="将 MoteHalo 中的 Codex / Antigravity 账号一键落盘绑定到 T3 Code 的 settings.json 与独立 shadow/acp 目录。"
       maxWidth="min(580px, 94vw)"
       fixedHeight="450px"
     >
       <div className="flex min-h-full flex-col gap-4">
         <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="truncate font-mono" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="truncate font-mono" style={{ color: "var(--motehalo-text-tertiary)" }}>
             状态目录：{workspace?.stateDir || "--"}
           </div>
-          <MoteButton size="sm" variant="secondary" disabled={loading} onClick={() => void loadData()}>
+          <MoteHaloButton size="sm" variant="secondary" disabled={loading} onClick={() => void loadData()}>
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
             刷新
-          </MoteButton>
+          </MoteHaloButton>
         </div>
 
         {loading && !workspace ? (
           <div
             className="flex flex-1 items-center justify-center gap-2 rounded-[10px] border p-6 text-xs"
             style={{
-              borderColor: "var(--mote-border)",
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-secondary)",
+              borderColor: "var(--motehalo-border)",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              color: "var(--motehalo-text-secondary)",
             }}
           >
-            <Loader2 size={14} className="animate-spin" style={{ color: "var(--mote-accent)" }} />
+            <Loader2 size={14} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             <span>正在加载 T3 Code Provider 工作区...</span>
           </div>
         ) : (
@@ -134,23 +134,23 @@ export const T3CodeProviderBindingsModal: React.FC<{
                 key={prov.instanceId}
                 className="flex flex-col gap-2 rounded-[10px] border p-3"
                 style={{
-                  borderColor: "var(--mote-border)",
-                  backgroundColor: "var(--mote-surface-subtle)",
+                  borderColor: "var(--motehalo-border)",
+                  backgroundColor: "var(--motehalo-surface-subtle)",
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Layers size={14} style={{ color: "var(--mote-accent)" }} />
+                    <Layers size={14} style={{ color: "var(--motehalo-accent)" }} />
                     <span className="text-xs font-semibold">{prov.displayName}</span>
-                    <MoteBadge tone="neutral">{prov.driver}</MoteBadge>
+                    <MoteHaloBadge tone="neutral">{prov.driver}</MoteHaloBadge>
                     {prov.boundAccountId ? (
-                      <MoteBadge tone="success">已绑定：{prov.boundAccountName || prov.boundAccountId}</MoteBadge>
+                      <MoteHaloBadge tone="success">已绑定：{prov.boundAccountName || prov.boundAccountId}</MoteHaloBadge>
                     ) : (
-                      <MoteBadge tone="warning">未绑定</MoteBadge>
+                      <MoteHaloBadge tone="warning">未绑定</MoteHaloBadge>
                     )}
                   </div>
                   {prov.boundAccountId ? (
-                    <MoteButton
+                    <MoteHaloButton
                       size="sm"
                       variant="ghost"
                       disabled={busy}
@@ -158,7 +158,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
                     >
                       <Unlink size={12} />
                       解绑
-                    </MoteButton>
+                    </MoteHaloButton>
                   ) : null}
                 </div>
 
@@ -171,9 +171,9 @@ export const T3CodeProviderBindingsModal: React.FC<{
                     }
                     className="h-8 flex-1 rounded-[8px] border px-2.5 text-xs outline-none"
                     style={{
-                      borderColor: "var(--mote-border)",
-                      backgroundColor: "var(--mote-surface)",
-                      color: "var(--mote-text-primary)",
+                      borderColor: "var(--motehalo-border)",
+                      backgroundColor: "var(--motehalo-surface)",
+                      color: "var(--motehalo-text-primary)",
                     }}
                   >
                     <option value="">
@@ -187,7 +187,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
                       </option>
                     ))}
                   </select>
-                  <MoteButton
+                  <MoteHaloButton
                     size="sm"
                     variant="primary"
                     disabled={busy || !selectedAccounts[prov.instanceId]}
@@ -195,7 +195,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
                   >
                     {busy ? <Loader2 size={12} className="animate-spin" /> : null}
                     应用绑定
-                  </MoteButton>
+                  </MoteHaloButton>
                 </div>
               </div>
             );
@@ -204,14 +204,14 @@ export const T3CodeProviderBindingsModal: React.FC<{
 
         <div
           className="flex flex-col gap-1.5 rounded-[10px] border p-3 text-xs"
-          style={{ borderColor: "var(--mote-border)", backgroundColor: "var(--mote-surface-subtle)" }}
+          style={{ borderColor: "var(--motehalo-border)", backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
           <div className="flex items-center justify-between">
             <span className="font-semibold">只读本地用量与模型快照</span>
-            {usage?.fromCache ? <MoteBadge tone="neutral">离线缓存</MoteBadge> : null}
+            {usage?.fromCache ? <MoteHaloBadge tone="neutral">离线缓存</MoteHaloBadge> : null}
           </div>
           {usage?.summary?.providers && usage.summary.providers.length > 0 ? (
-            <div className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--mote-text-secondary)" }}>
+            <div className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               <div>
                 已探测 {usage.summary.providerCount ?? usage.summary.providers.length} 个 Provider · 共{" "}
                 {usage.summary.totalModels ?? 0} 个可用模型
@@ -228,7 +228,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
               ))}
             </div>
           ) : (
-            <div className="text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {usage?.error || "暂无本地 T3 Code 用量缓存"}
             </div>
           )}
@@ -236,6 +236,6 @@ export const T3CodeProviderBindingsModal: React.FC<{
         </>
         )}
       </div>
-    </MoteDialogFrame>
+    </MoteHaloDialogFrame>
   );
 };

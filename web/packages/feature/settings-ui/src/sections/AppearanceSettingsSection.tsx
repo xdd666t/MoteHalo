@@ -1,8 +1,8 @@
 import React from "react";
 import { HexColorPicker } from "react-colorful";
 import { Check, Monitor, Moon, RotateCcw, Sun } from "lucide-react";
-import type { AppSettings, ThemeMode } from "@mote/domain";
-import { AccentPresets, MoteBadge, MoteButton, MoteCard } from "@mote/core-design-system";
+import type { AppSettings, ThemeMode } from "@motehalo/domain";
+import { AccentPresets, MoteHaloBadge, MoteHaloButton, MoteHaloCard } from "@motehalo/core-design-system";
 
 export interface AppearanceSettingsSectionProps {
   readonly settings: AppSettings;
@@ -23,7 +23,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
   return (
     <div className="grid gap-3.5 md:grid-cols-2" data-testid="settings-appearance-section">
       {/* 左栏：主题与 360° 强调色 */}
-      <MoteCard className="flex flex-col gap-5 p-5">
+      <MoteHaloCard className="flex flex-col gap-5 p-5">
         <div>
           <div className="text-[14px] font-semibold">明暗主题</div>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -46,11 +46,11 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                       appearance: { ...appearance, themeMode: item.id as ThemeMode },
                     })
                   }
-                  className="mote-focus-ring flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-xs font-medium cursor-pointer transition-all"
+                  className="motehalo-focus-ring flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-xs font-medium cursor-pointer transition-all"
                   style={{
-                    backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                    color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                    border: active ? "1px solid var(--mote-accent-ring)" : "1px solid transparent",
+                    backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                    color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                   }}
                 >
                   {item.icon}
@@ -61,17 +61,17 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 pt-4" style={{ borderTop: "1px solid var(--mote-border)" }}>
+        <div className="flex flex-col gap-3 pt-4" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-[14px] font-semibold">360° 强调色</div>
-              <div className="text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+              <div className="text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 自动适配对比度与柔和底纹
               </div>
             </div>
             <div className="flex items-center gap-1.5">
               {accentUpper !== DEFAULT_ACCENT && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="ghost"
                   icon={<RotateCcw size={12} />}
@@ -83,11 +83,11 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                   }
                 >
                   默认
-                </MoteButton>
+                </MoteHaloButton>
               )}
               <span
                 className="rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold"
-                style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
               >
                 {accentUpper}
               </span>
@@ -123,7 +123,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                   className="flex h-8 items-center justify-center rounded-[9px] cursor-pointer transition-transform hover:scale-105"
                   style={{
                     backgroundColor: preset.hex,
-                    boxShadow: selected ? "0 0 0 2px var(--mote-surface), 0 0 0 4px var(--mote-text-primary)" : "none",
+                    boxShadow: selected ? "0 0 0 2px var(--motehalo-surface), 0 0 0 4px var(--motehalo-text-primary)" : "none",
                   }}
                 >
                   {selected && <Check size={14} strokeWidth={2.8} color="#ffffff" />}
@@ -132,14 +132,14 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
             })}
           </div>
         </div>
-      </MoteCard>
+      </MoteHaloCard>
 
       {/* 右栏：字号、界面缩放与实时预览 */}
-      <MoteCard className="flex flex-col gap-5 p-5">
+      <MoteHaloCard className="flex flex-col gap-5 p-5">
         <div>
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-semibold">正文基准字号</span>
-            <span className="font-mono text-xs tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span className="font-mono text-xs tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {appearance.fontSize}px
             </span>
           </div>
@@ -156,11 +156,11 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                       appearance: { ...appearance, fontSize: sz },
                     })
                   }
-                  className="mote-focus-ring h-9 rounded-[10px] text-xs font-medium cursor-pointer transition-all"
+                  className="motehalo-focus-ring h-9 rounded-[10px] text-xs font-medium cursor-pointer transition-all"
                   style={{
-                    backgroundColor: active ? "var(--mote-accent-soft)" : "var(--mote-surface-subtle)",
-                    color: active ? "var(--mote-accent)" : "var(--mote-text-secondary)",
-                    border: active ? "1px solid var(--mote-accent-ring)" : "1px solid transparent",
+                    backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                    color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                   }}
                 >
                   {sz === 14 ? "紧凑 14px" : sz === 16 ? "舒适 16px" : "大字 18px"}
@@ -170,12 +170,12 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
           </div>
         </div>
 
-        <div className="pt-4" style={{ borderTop: "1px solid var(--mote-border)" }}>
+        <div className="pt-4" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold">界面比例缩放</span>
             <div className="flex items-center gap-1.5">
               {appearance.uiScale !== 100 && (
-                <MoteButton
+                <MoteHaloButton
                   size="sm"
                   variant="ghost"
                   icon={<RotateCcw size={12} />}
@@ -187,9 +187,9 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                   }
                 >
                   重置
-                </MoteButton>
+                </MoteHaloButton>
               )}
-              <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--mote-accent)" }}>
+              <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--motehalo-accent)" }}>
                 {appearance.uiScale}%
               </span>
             </div>
@@ -208,9 +208,9 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
               })
             }
             className="mt-3 w-full cursor-pointer"
-            style={{ accentColor: "var(--mote-accent)" }}
+            style={{ accentColor: "var(--motehalo-accent)" }}
           />
-          <div className="mt-1 flex justify-between text-[11px] tabular-nums" style={{ color: "var(--mote-text-tertiary)" }}>
+          <div className="mt-1 flex justify-between text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <span>90%</span>
             <span>100% 标准</span>
             <span>125%</span>
@@ -221,40 +221,40 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
         <div
           className="mt-auto flex flex-col gap-2.5 rounded-[12px] p-4"
           style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold" style={{ color: "var(--mote-text-secondary)" }}>
+            <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
               实时视觉预览
             </span>
-            <MoteBadge tone="accent" dot>
+            <MoteHaloBadge tone="accent" dot>
               强调色生效
-            </MoteBadge>
+            </MoteHaloBadge>
           </div>
-          <div className="text-xs leading-5" style={{ color: "var(--mote-text-primary)" }}>
+          <div className="text-xs leading-5" style={{ color: "var(--motehalo-text-primary)" }}>
             切换强调色、字号与缩放后，所有工具栏、徽标与交互按钮会立即同步生效。
           </div>
           <div className="flex items-center gap-2 pt-0.5">
             <span
               className="inline-flex h-7 items-center rounded-[8px] px-3 text-xs font-medium"
-              style={{ backgroundColor: "var(--mote-accent)", color: "var(--mote-on-accent)" }}
+              style={{ backgroundColor: "var(--motehalo-accent)", color: "var(--motehalo-on-accent)" }}
             >
               主操作按钮
             </span>
             <span
               className="inline-flex h-7 items-center rounded-[8px] px-3 text-xs font-medium"
               style={{
-                backgroundColor: "var(--mote-accent-soft)",
-                color: "var(--mote-accent)",
+                backgroundColor: "var(--motehalo-accent-soft)",
+                color: "var(--motehalo-accent)",
               }}
             >
               次级高亮态
             </span>
           </div>
         </div>
-      </MoteCard>
+      </MoteHaloCard>
     </div>
   );
 };

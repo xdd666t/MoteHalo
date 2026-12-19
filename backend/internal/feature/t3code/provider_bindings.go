@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
-	bindingsMetaFile       = "t3code_mote_bindings.json"
+	bindingsMetaFile       = "t3code_motehalo_bindings.json"
 	legacyCockpitMetaFile  = "t3code_cockpit_bindings.json"
 )
 
@@ -438,11 +438,11 @@ func writeAntigravityACPProfile(stateDir, instID string, acc spi.StoredAccount, 
 		_ = json.Unmarshal(prevRaw, &existingACP)
 	}
 	clientID := spi.NonEmptyOr(
-		strings.TrimSpace(os.Getenv("MOTE_ANTIGRAVITY_OAUTH_CLIENT_ID")),
+		strings.TrimSpace(os.Getenv("MOTEHALO_ANTIGRAVITY_OAUTH_CLIENT_ID")),
 		spi.NonEmptyOr(hostenv.FirstString(creds, "clientId", "client_id"), hostenv.FirstString(existingACP, "client_id")),
 	)
 	clientSecret := spi.NonEmptyOr(
-		strings.TrimSpace(os.Getenv("MOTE_ANTIGRAVITY_OAUTH_CLIENT_SECRET")),
+		strings.TrimSpace(os.Getenv("MOTEHALO_ANTIGRAVITY_OAUTH_CLIENT_SECRET")),
 		spi.NonEmptyOr(hostenv.FirstString(creds, "clientSecret", "client_secret"), hostenv.FirstString(existingACP, "client_secret")),
 	)
 

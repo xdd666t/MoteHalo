@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/platform"
-	"mote/backend/internal/feature/freebies"
-	"mote/backend/internal/feature/settings"
-	"mote/backend/internal/feature/systools"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/platform"
+	"motehalo/backend/internal/feature/freebies"
+	"motehalo/backend/internal/feature/settings"
+	"motehalo/backend/internal/feature/systools"
 )
 
 func (g *RuntimeGraph) resolveDialogDefaultDir(explicitDir, traceKey string) string {
@@ -530,25 +530,25 @@ type hostAutomationInfo struct {
 }
 
 func (g *RuntimeGraph) buildAutomationInfo() hostAutomationInfo {
-	binName := "mote-cli"
+	binName := "motehalo-cli"
 	if runtime.GOOS == "windows" {
-		binName = "mote-cli.exe"
+		binName = "motehalo-cli.exe"
 	}
 	var candidates []string
 	if exe, err := os.Executable(); err == nil && strings.TrimSpace(exe) != "" {
 		candidates = append(candidates, filepath.Join(filepath.Dir(exe), binName))
 	}
-	resolved := platform.FindExecutable([]string{"mote-cli"}, candidates)
+	resolved := platform.FindExecutable([]string{"motehalo-cli"}, candidates)
 	detected := resolved != ""
 	cmdPath := resolved
 	if cmdPath == "" {
-		cmdPath = "mote-cli"
+		cmdPath = "motehalo-cli"
 	}
 
 	args := []string{"mcp", "serve"}
 	doctorCmd := fmt.Sprintf("%q doctor --json", cmdPath)
 	if !detected {
-		doctorCmd = "mote-cli doctor --json"
+		doctorCmd = "motehalo-cli doctor --json"
 	}
 	defaultPaths, defErr := foundation.ResolveAppPaths("")
 	if defErr == nil && strings.TrimSpace(g.Paths.DataDir) != "" && !strings.EqualFold(filepath.Clean(g.Paths.DataDir), filepath.Clean(defaultPaths.DataDir)) {
@@ -558,7 +558,7 @@ func (g *RuntimeGraph) buildAutomationInfo() hostAutomationInfo {
 
 	cfg := map[string]any{
 		"mcpServers": map[string]any{
-			"mote": map[string]any{
+			"motehalo": map[string]any{
 				"command": cmdPath,
 				"args":    args,
 			},

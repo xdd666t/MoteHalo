@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/ai/spi/risk"
-	"mote/backend/internal/ai/store"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/core/foundation"
-	"mote/backend/internal/core/persistence"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/spi/risk"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/persistence"
 )
 
 const (
@@ -58,7 +58,7 @@ type pendingPreview struct {
 	Warnings       []string
 }
 
-// Service 统一编排全新 mote.ai.bundle.v2 导出、插件认领式导入、定时加密备份与 WebDAV 跨机同步（零平台分支）。
+// Service 统一编排全新 motehalo.ai.bundle.v2 导出、插件认领式导入、定时加密备份与 WebDAV 跨机同步（零平台分支）。
 type Service struct {
 	repo     *store.Repository
 	env      *hostenv.Env
@@ -88,7 +88,7 @@ func (s *Service) BackupDir() string {
 	return filepath.Join(base, "ai_backups")
 }
 
-// BuildPortableBundle 构建全新 mote.ai.bundle.v2 统一导出包（0 个 switch platform）。
+// BuildPortableBundle 构建全新 motehalo.ai.bundle.v2 统一导出包（0 个 switch platform）。
 func (s *Service) BuildPortableBundle(ctx context.Context, platformFilter string, idFilter []string, mode string, stripPersonalMeta bool) (spi.PortableBundleV2, error) {
 	plat := strings.ToLower(strings.TrimSpace(platformFilter))
 	idSet := make(map[string]struct{}, len(idFilter))
@@ -193,9 +193,9 @@ func (s *Service) ExportData(ctx context.Context, req spi.ExportRequest) (spi.Ex
 		return s.exportCockpitJSON(ctx, req)
 	}
 	if mode == "sanitized" {
-		return spi.ExportResult{}, errors.New("零凭据脱敏清单导出已移除，请改用 Mote 加密压缩备份或 Cockpit 通用迁移")
+		return spi.ExportResult{}, errors.New("零凭据脱敏清单导出已移除，请改用 MoteHalo 加密压缩备份或 Cockpit 通用迁移")
 	}
-	if mode == "mote_json" && strings.TrimSpace(req.Passphrase) == "" {
+	if mode == "motehalo_json" && strings.TrimSpace(req.Passphrase) == "" {
 		return spi.ExportResult{}, errors.New("含凭据导出必须通过主密码加密，请使用 encrypted 模式并提供主密码")
 	}
 	bundle, err := s.BuildPortableBundle(ctx, req.Platform, req.AccountIDs, mode, req.StripPersonalMeta)
@@ -221,7 +221,7 @@ func (s *Service) ExportData(ctx context.Context, req spi.ExportRequest) (spi.Ex
 			return spi.ExportResult{}, fmt.Errorf("写入导出文件失败: %w", err)
 		}
 		res.SavedPath = savePath
-		decPath := filepath.Join(filepath.Dir(savePath), "mote-offline-decryptor.html")
+		decPath := filepath.Join(filepath.Dir(savePath), "motehalo-offline-decryptor.html")
 		html := persistence.BuildOfflineDecryptorHTML(string(output))
 		if persistence.AtomicWriteFile(decPath, []byte(html), 0o600) == nil {
 			res.DecryptorPath = decPath

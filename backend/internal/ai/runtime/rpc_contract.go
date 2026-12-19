@@ -1,9 +1,9 @@
 package runtime
 
 import (
-	"mote/backend/internal/ai/runtime/accountdetail"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
+	"motehalo/backend/internal/ai/runtime/accountdetail"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
 )
 
 func coreTSImports() []string {
@@ -196,7 +196,7 @@ func CoreContract() contract.FeatureContract {
 		RPCSchemas:       rpcs,
 		EventTopics:      coreEventTopics(),
 		Trace:            coreTraceNamespace(),
-		CORSHeaders:      []string{"X-Mote-Import-Hint", "X-Mote-Import-Passphrase", "X-Mote-File-Name"},
+		CORSHeaders:      []string{"X-MoteHalo-Import-Hint", "X-MoteHalo-Import-Passphrase", "X-MoteHalo-File-Name"},
 		FrontendPkg:      "ai/sdk",
 		TraceConstPrefix: "AI",
 		TSImports:        coreTSImports(),

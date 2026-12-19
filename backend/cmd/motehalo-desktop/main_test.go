@@ -6,15 +6,15 @@ import (
 )
 
 func TestStaticFSCandidatesIncludesMacOSResourcesAndLinuxOpt(t *testing.T) {
-	cands := staticFSCandidates("", filepath.FromSlash("/Applications/Mote.app/Contents/MacOS/Mote"))
-	wantMacRes := filepath.Clean(filepath.FromSlash("/Applications/Mote.app/Contents/Resources/web-dist"))
+	cands := staticFSCandidates("", filepath.FromSlash("/Applications/MoteHalo.app/Contents/MacOS/MoteHalo"))
+	wantMacRes := filepath.Clean(filepath.FromSlash("/Applications/MoteHalo.app/Contents/Resources/web-dist"))
 	foundMac := false
 	foundOpt := false
 	for _, c := range cands {
 		if filepath.Clean(c) == wantMacRes {
 			foundMac = true
 		}
-		if c == "/opt/mote/web-dist" {
+		if c == "/opt/motehalo/web-dist" {
 			foundOpt = true
 		}
 	}
@@ -22,7 +22,7 @@ func TestStaticFSCandidatesIncludesMacOSResourcesAndLinuxOpt(t *testing.T) {
 		t.Fatalf("expected macOS Resources/web-dist candidate %q in %v", wantMacRes, cands)
 	}
 	if !foundOpt {
-		t.Fatalf("expected Linux /opt/mote/web-dist candidate in %v", cands)
+		t.Fatalf("expected Linux /opt/motehalo/web-dist candidate in %v", cands)
 	}
 }
 

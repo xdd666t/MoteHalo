@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AppEnvironmentProvider, type BackendClient } from "@mote/app-desktop-ipc";
-import type { OperationTraceManager } from "@mote/core-persistence";
+import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import type { OperationTraceManager } from "@motehalo/core-persistence";
 import {
   AITraceKeys,
   currentFirstTraceKey,
@@ -9,10 +9,10 @@ import {
   tabFilterTraceKey,
   unregisterAIPlatformPlugin,
   type OverviewSnapshot,
-} from "@mote/ai-sdk";
+} from "@motehalo/ai-sdk";
 import { TaskbarQuickSwitcherPopover } from "../popover/TaskbarQuickSwitcherPopover";
 import { PopoverPlatformHeader } from "../popover/PopoverPlatformHeader";
-import type { PlatformDescriptor } from "@mote/ai-sdk";
+import type { PlatformDescriptor } from "@motehalo/ai-sdk";
 
 afterEach(() => {
   cleanup();

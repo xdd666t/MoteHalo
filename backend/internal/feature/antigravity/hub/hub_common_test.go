@@ -3,7 +3,7 @@ package hub
 import (
 	"testing"
 
-	"mote/backend/internal/core/process"
+	"motehalo/backend/internal/core/process"
 )
 
 func TestHubCommonArgParsing(t *testing.T) {
@@ -18,7 +18,7 @@ func TestHubCommonArgParsing(t *testing.T) {
 	if !IsMainAppDataLanguageServerArgs(lsCmd) {
 		t.Fatal("expected main antigravity language_server args to match")
 	}
-	isoCmd := `"C:\Users\me\AppData\Local\Programs\antigravity\resources\bin\language_server.exe" --app_data_dir antigravity --user-data-dir="C:\Users\me\AppData\Local\Mote\ai_instances\ag-1"`
+	isoCmd := `"C:\Users\me\AppData\Local\Programs\antigravity\resources\bin\language_server.exe" --app_data_dir antigravity --user-data-dir="C:\Users\me\AppData\Local\MoteHalo\ai_instances\ag-1"`
 	if IsMainAppDataLanguageServerArgs(isoCmd) {
 		t.Fatal("expected isolated ai_instances language_server to be excluded")
 	}
@@ -30,9 +30,9 @@ func TestHubCommonArgParsing(t *testing.T) {
 	}
 }
 
-func TestFindExternalSharedProcessesDetectsAndroidStudioACPAndExcludesMote(t *testing.T) {
+func TestFindExternalSharedProcessesDetectsAndroidStudioACPAndExcludesMoteHalo(t *testing.T) {
 	entries := []process.ProcessSnapshotEntry{
-		{PID: 100, PPID: 1, Name: "Mote.exe", Exe: `D:\MySoftware\AI\Mote\Mote.exe`},
+		{PID: 100, PPID: 1, Name: "MoteHalo.exe", Exe: `D:\MySoftware\AI\MoteHalo\MoteHalo.exe`},
 		{PID: 101, PPID: 100, Name: "agy.exe", Exe: `C:\Users\me\.gemini\bin\agy.exe`, Cmdline: `"C:\Users\me\.gemini\bin\agy.exe" usage --json`},
 		{PID: 102, PPID: 101, Name: "cli_windows_x64.exe", Exe: `C:\Users\me\antigravity-acp\cli_windows_x64.exe`, Cmdline: `cli_windows_x64.exe acp --stdio`},
 		{PID: 23156, PPID: 1, Name: "studio64.exe", Exe: `C:\Program Files\Android\Android Studio\bin\studio64.exe`},
@@ -51,10 +51,10 @@ func TestFindExternalSharedProcessesDetectsAndroidStudioACPAndExcludesMote(t *te
 		byPID[p.PID] = p
 	}
 	if _, ok := byPID[101]; ok {
-		t.Fatal("must exclude Mote direct child agy.exe")
+		t.Fatal("must exclude MoteHalo direct child agy.exe")
 	}
 	if _, ok := byPID[102]; ok {
-		t.Fatal("must exclude Mote nested descendant ACP process")
+		t.Fatal("must exclude MoteHalo nested descendant ACP process")
 	}
 	if _, ok := byPID[501]; ok {
 		t.Fatal("must exclude read-only agy --version probe")

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"mote/backend/internal/ai/hostenv"
-	"mote/backend/internal/ai/spi"
-	"mote/backend/internal/core/contract"
-	"mote/backend/internal/feature/codebuddy/session"
-	"mote/backend/internal/feature/codebuddy/wxide"
+	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/feature/codebuddy/session"
+	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
 
 const (

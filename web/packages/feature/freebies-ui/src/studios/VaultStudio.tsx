@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Activity, Loader2, MoreHorizontal, SlidersHorizontal, Sparkles, Square } from "lucide-react";
-import { useAppEnvironment } from "@mote/app-desktop-ipc";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
-  MoteButton,
-  MoteCard,
-  MoteDropdownMenu,
-  MoteDropdownMenuContent,
-  MoteDropdownMenuItem,
-  MoteDropdownMenuTrigger,
-  MoteInput,
-  MoteToolbar,
-} from "@mote/core-design-system";
+  MoteHaloButton,
+  MoteHaloCard,
+  MoteHaloDropdownMenu,
+  MoteHaloDropdownMenuContent,
+  MoteHaloDropdownMenuItem,
+  MoteHaloDropdownMenuTrigger,
+  MoteHaloInput,
+  MoteHaloToolbar,
+} from "@motehalo/core-design-system";
 import { FreebiesStoreContext } from "../store/freebiesStore";
 import type { OfferItem, VaultKeyView, VaultProviderHint } from "../types";
 import {
@@ -185,9 +185,9 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
 
   return (
     <div className="flex flex-col gap-3.5 p-4" data-testid="freebies-vault-studio">
-      <MoteToolbar>
+      <MoteHaloToolbar>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <MoteInput
+          <MoteHaloInput
             data-testid="freebies-smart-key-input"
             value={pasteInput}
             onChange={(e) => setPasteInput(e.target.value)}
@@ -195,7 +195,7 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
             placeholder="直接粘贴 API Key、.env 配置或 curl，自动识别平台、模型与余额..."
             className="h-8 flex-1 text-xs"
           />
-          <MoteButton
+          <MoteHaloButton
             data-testid="freebies-smart-key-submit"
             size="sm"
             variant="primary"
@@ -204,11 +204,11 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
             onClick={() => void handleSmartImport()}
           >
             {importingKey ? "识别探活中..." : "智能收纳"}
-          </MoteButton>
+          </MoteHaloButton>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {keys.length > 0 && (
-            <MoteButton
+            <MoteHaloButton
               size="sm"
               variant="secondary"
               icon={runningBatch ? <Square size={11} fill="currentColor" strokeWidth={0} /> : <Activity size={13} />}
@@ -216,20 +216,20 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
               onClick={() => (runningBatch ? void cancelTask("probe_all_vault_keys") : void probeAllVaultKeys())}
             >
               {runningBatch ? "终止探活" : "全部探活"}
-            </MoteButton>
+            </MoteHaloButton>
           )}
-          <MoteDropdownMenu>
-            <MoteDropdownMenuTrigger asChild>
-              <MoteButton size="sm" variant="secondary" aria-label="更多操作"><MoreHorizontal size={14} /></MoteButton>
-            </MoteDropdownMenuTrigger>
-            <MoteDropdownMenuContent align="end">
-              <MoteDropdownMenuItem onSelect={() => { setForm(EMPTY_FORM); setDialogOpen(true); }}>
+          <MoteHaloDropdownMenu>
+            <MoteHaloDropdownMenuTrigger asChild>
+              <MoteHaloButton size="sm" variant="secondary" aria-label="更多操作"><MoreHorizontal size={14} /></MoteHaloButton>
+            </MoteHaloDropdownMenuTrigger>
+            <MoteHaloDropdownMenuContent align="end">
+              <MoteHaloDropdownMenuItem onSelect={() => { setForm(EMPTY_FORM); setDialogOpen(true); }}>
                 <span className="inline-flex items-center gap-1.5"><SlidersHorizontal size={12} /> 高级手动填写表单</span>
-              </MoteDropdownMenuItem>
-            </MoteDropdownMenuContent>
-          </MoteDropdownMenu>
+              </MoteHaloDropdownMenuItem>
+            </MoteHaloDropdownMenuContent>
+          </MoteHaloDropdownMenu>
         </div>
-      </MoteToolbar>
+      </MoteHaloToolbar>
 
       <VaultAssistStrips
         offerAssist={offerAssist}
@@ -248,12 +248,12 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
       />
 
       {keys.length === 0 ? (
-        <MoteCard className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+        <MoteHaloCard className="flex flex-col items-center justify-center gap-2 py-12 text-center">
           <div className="text-sm font-medium">粘贴任意免费 API Key 即可一键加密收纳</div>
-          <p className="max-w-md text-xs" style={{ color: "var(--mote-text-secondary)" }}>
+          <p className="max-w-md text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
             支持直接粘贴 OpenRouter / Gemini / Groq / 硅基流动 / 阿里云百炼 / 公益站的 Key、.env 或 curl，自动识别厂商、拉取可用免费模型与余额，全程系统密钥加密。
           </p>
-        </MoteCard>
+        </MoteHaloCard>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "12px" }}>
           {keys.map((k) => (

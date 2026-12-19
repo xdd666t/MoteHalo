@@ -16,8 +16,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"mote/backend/internal/core/persistence"
-	"mote/backend/internal/core/platform"
+	"motehalo/backend/internal/core/persistence"
+	"motehalo/backend/internal/core/platform"
 )
 
 var (
@@ -420,8 +420,8 @@ func RunElevatedUnlockerAction(ctx context.Context, tempDir string, req Unlocker
 	}
 
 	stamp := time.Now().UnixNano()
-	jobPath := filepath.Join(tempDir, fmt.Sprintf("mote-unlocker-job-%d.json", stamp))
-	resPath := filepath.Join(tempDir, fmt.Sprintf("mote-unlocker-res-%d.json", stamp))
+	jobPath := filepath.Join(tempDir, fmt.Sprintf("motehalo-unlocker-job-%d.json", stamp))
+	resPath := filepath.Join(tempDir, fmt.Sprintf("motehalo-unlocker-res-%d.json", stamp))
 	defer func() {
 		_ = os.Remove(jobPath)
 		_ = os.Remove(resPath)
@@ -475,7 +475,7 @@ func RunElevatedUnlockerAction(ctx context.Context, tempDir string, req Unlocker
 	return out, nil
 }
 
-// ExecuteElevatedUnlockerJobFile 供 Mote.exe --elevated-unlocker-op <jobFile> 无头单次提权模式调用。
+// ExecuteElevatedUnlockerJobFile 供 MoteHalo.exe --elevated-unlocker-op <jobFile> 无头单次提权模式调用。
 func ExecuteElevatedUnlockerJobFile(jobPath string) error {
 	raw, err := os.ReadFile(jobPath)
 	if err != nil {
