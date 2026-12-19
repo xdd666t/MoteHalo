@@ -124,7 +124,6 @@ describe("@mote/feature-qoder-ui", () => {
     const onOpenExternal = vi.fn();
     const detailCtx: PlatformDetailRenderContext<QoderPayload, QoderQuota> = {
       account: makeQoderCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
       onOpenExternal,

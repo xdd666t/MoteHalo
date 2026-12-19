@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { MoteOverlayPortal } from "../MoteOverlayPortal";
-import { useRetainedValue } from "../overlayStack";
+import { useRetainedValue, type MoteOverlayTier } from "../overlayStack";
 
 export interface MoteDrawerProps {
   readonly open: boolean;
@@ -14,6 +14,7 @@ export interface MoteDrawerProps {
   readonly headerActions?: React.ReactNode;
   readonly customHeader?: React.ReactNode;
   readonly side?: "right" | "left";
+  readonly tier?: MoteOverlayTier;
   readonly width?: string;
   readonly dismissible?: boolean;
   readonly scrollable?: boolean;
@@ -38,6 +39,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
   headerActions,
   customHeader,
   side = "right",
+  tier = "drawer",
   width = "440px",
   dismissible = true,
   scrollable = true,
@@ -51,12 +53,20 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
 
   const retainedTitle = useRetainedValue(title, open);
   const retainedSubtitle = useRetainedValue(subtitle, open);
+  const retainedIcon = useRetainedValue(icon, open);
+  const retainedBadge = useRetainedValue(badge, open);
   const retainedHeader = useRetainedValue(customHeader, open);
   const retainedHeaderActions = useRetainedValue(headerActions, open);
+  const retainedSide = useRetainedValue(side, open);
+  const retainedWidth = useRetainedValue(width, open);
+  const retainedDismissible = useRetainedValue(dismissible, open);
+  const retainedScrollable = useRetainedValue(scrollable, open);
+  const retainedBodyClassName = useRetainedValue(bodyClassName, open);
+  const retainedSurfaceClassName = useRetainedValue(surfaceClassName, open);
   const retainedFooter = useRetainedValue(footer, open);
   const retainedChildren = useRetainedValue(children, open);
 
-  const isLeft = side === "left";
+  const isLeft = retainedSide === "left";
   const usesDefaultHeader = !retainedHeader;
 
   return (
@@ -64,7 +74,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
       open={open}
       onClose={onClose}
       ariaLabel={retainedTitle}
-      tier="drawer"
+      tier={tier}
       motion={isLeft ? "drawer-left" : "drawer-right"}
       dismissible={dismissible}
       srOnlyTitle={!usesDefaultHeader}
@@ -75,9 +85,9 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
         data-modal-surface="true"
         data-nudging={nudging ? "true" : undefined}
         data-testid={testId}
-        className={`mote-overlay-surface relative z-[1] flex h-full w-full flex-col ${surfaceClassName}`}
+        className={`mote-overlay-surface relative z-[1] flex h-full w-full flex-col ${retainedSurfaceClassName}`}
         style={{
-          maxWidth: `min(${width}, 94vw)`,
+          maxWidth: `min(${retainedWidth}, 94vw)`,
           backgroundColor: "var(--mote-surface)",
           color: "var(--mote-text-primary)",
           borderLeft: isLeft ? undefined : "1px solid var(--mote-border)",
@@ -93,7 +103,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
             style={{ borderBottom: "1px solid var(--mote-border)" }}
           >
             <div className="flex min-w-0 items-center gap-2">
-              {icon && <span className="shrink-0">{icon}</span>}
+              {retainedIcon && <span className="shrink-0">{retainedIcon}</span>}
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Dialog.Title asChild>
@@ -104,7 +114,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
                       {retainedTitle}
                     </span>
                   </Dialog.Title>
-                  {badge}
+                  {retainedBadge}
                 </div>
                 {retainedSubtitle && (
                   <p className="mt-0.5 truncate text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
@@ -115,7 +125,7 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {retainedHeaderActions}
-              {dismissible && (
+              {retainedDismissible && (
                 <button
                   type="button"
                   aria-label="关闭抽屉"
@@ -133,8 +143,8 @@ export const MoteDrawer: React.FC<MoteDrawerProps> = ({
         <div
           data-drawer-body="true"
           className={`min-h-0 flex-1 ${
-            scrollable ? "mote-scroll-stable overflow-y-auto" : "flex flex-col overflow-hidden"
-          } ${bodyClassName}`}
+            retainedScrollable ? "mote-scroll-stable overflow-y-auto" : "flex flex-col overflow-hidden"
+          } ${retainedBodyClassName}`}
         >
           {retainedChildren}
         </div>

@@ -7,7 +7,6 @@ import {
   Download,
   Edit3,
   Info,
-  LayoutList,
   Loader2,
   MoreHorizontal,
   Play,
@@ -27,12 +26,12 @@ export interface AccountOverflowMenuProps {
   readonly moreButtonTestId?: string;
   readonly menuTestId?: string;
   readonly checkin?: OverflowCheckinAction;
-  readonly modelsCount?: number;
-  readonly modelsTestId?: string;
-  readonly onOpenModels?: () => void;
+  readonly exportTestId?: string;
+  readonly exportTitle?: string;
+  readonly onExport?: () => void;
   readonly detailLabel?: string;
   readonly detailTestId?: string;
-  readonly onOpenDetail: () => void;
+  readonly onOpenDetail?: () => void;
   readonly selected?: boolean;
   readonly selectTestId?: string;
   readonly onToggleSelect?: () => void;
@@ -44,9 +43,9 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
   moreButtonTestId,
   menuTestId,
   checkin,
-  modelsCount,
-  modelsTestId,
-  onOpenModels,
+  exportTestId,
+  exportTitle = "导出此账号（安全加密 / 脱敏配置）",
+  onExport,
   detailLabel = "查看详情",
   detailTestId,
   onOpenDetail,
@@ -62,6 +61,8 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
     setOpen(false);
     fn();
   };
+
+  const hasItemsBeforeDelete = Boolean(checkin || onOpenDetail || onExport || onToggleSelect);
 
   return (
     <div className="relative inline-flex shrink-0" onPointerDown={(e) => e.stopPropagation()}>
@@ -106,21 +107,23 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
             onClick={() => runAction(checkin.onClick)}
           />
         )}
-        {onOpenModels && (
+        {onOpenDetail && (
           <OverflowMenuItem
-            icon={<LayoutList size={13} />}
-            label="查看模型列表"
-            badge={modelsCount && modelsCount > 0 ? String(modelsCount) : undefined}
-            testId={modelsTestId}
-            onClick={() => runAction(onOpenModels)}
+            icon={<Info size={13} />}
+            label={detailLabel}
+            testId={detailTestId}
+            onClick={() => runAction(onOpenDetail)}
           />
         )}
-        <OverflowMenuItem
-          icon={<Info size={13} />}
-          label={detailLabel}
-          testId={detailTestId}
-          onClick={() => runAction(onOpenDetail)}
-        />
+        {onExport && (
+          <OverflowMenuItem
+            icon={<Download size={13} />}
+            label="导出账号"
+            title={exportTitle}
+            testId={exportTestId}
+            onClick={() => runAction(onExport)}
+          />
+        )}
         {onToggleSelect && (
           <OverflowMenuItem
             icon={<CheckSquare size={13} />}
@@ -133,7 +136,9 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         )}
         {onDelete && (
           <>
-            <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+            {hasItemsBeforeDelete && (
+              <div className="my-0.5" style={{ borderTop: "1px solid var(--mote-border)" }} />
+            )}
             <OverflowMenuItem
               icon={<Trash2 size={13} />}
               label="移入回收站"
@@ -151,17 +156,19 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
 const OverflowMenuItem: React.FC<{
   readonly icon: React.ReactNode;
   readonly label: string;
+  readonly title?: string;
   readonly badge?: string;
   readonly badgeTone?: "accent" | "success";
   readonly danger?: boolean;
   readonly disabled?: boolean;
   readonly testId?: string;
   readonly onClick: () => void;
-}> = ({ icon, label, badge, badgeTone = "accent", danger = false, disabled = false, testId, onClick }) => (
+}> = ({ icon, label, title, badge, badgeTone = "accent", danger = false, disabled = false, testId, onClick }) => (
   <button
     type="button"
     role="menuitem"
     disabled={disabled}
+    title={title}
     data-testid={testId}
     onClick={onClick}
     className={`flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
@@ -202,15 +209,13 @@ export interface AccountCardFooterProps extends AccountOverflowMenuProps {
   readonly launchOptionsAriaLabel?: string;
   readonly launchOptionsDisabled?: boolean;
   readonly onOpenLaunchOptions?: () => void;
-  readonly exportTestId?: string;
-  readonly exportTitle?: string;
-  readonly onExport?: () => void;
   readonly refreshTitle?: string;
   readonly refreshAriaLabel?: string;
   readonly onRefresh?: () => void;
   readonly editLabel?: string;
   readonly editTestId?: string;
   readonly onEdit?: () => void;
+  readonly onOpenDetail: () => void;
 }
 
 export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
@@ -224,15 +229,15 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
   launchOptionsAriaLabel = "切号与重启选项",
   launchOptionsDisabled,
   onOpenLaunchOptions,
-  exportTestId,
-  exportTitle = "导出此账号（安全加密 / 脱敏配置）",
-  onExport,
   refreshTitle = "刷新配额",
   refreshAriaLabel = "刷新配额",
   onRefresh,
   editLabel = "编辑备注与标签",
   editTestId,
   onEdit,
+  detailLabel = "查看详情",
+  detailTestId,
+  onOpenDetail,
   ...overflowProps
 }) => (
   <div
@@ -282,18 +287,16 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
       )}
     </div>
     <div className="flex shrink-0 items-center gap-0.5 opacity-80 transition-opacity duration-150 group-hover/card:opacity-100">
-      {onExport && (
-        <MoteIconButton
-          size="sm"
-          variant="ghost"
-          data-testid={exportTestId}
-          title={exportTitle}
-          aria-label="导出账号"
-          onClick={onExport}
-        >
-          <Download size={13} />
-        </MoteIconButton>
-      )}
+      <MoteIconButton
+        size="sm"
+        variant="ghost"
+        data-testid={detailTestId}
+        title={detailLabel}
+        aria-label={detailLabel}
+        onClick={onOpenDetail}
+      >
+        <Info size={13} />
+      </MoteIconButton>
       {onRefresh && (
         <MoteIconButton
           size="sm"

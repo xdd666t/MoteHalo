@@ -20,8 +20,7 @@ import type { AntigravityPayload, AntigravityQuota } from "./types";
 export const AntigravityDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<AntigravityPayload, AntigravityQuota>;
 }> = ({ ctx }) => {
-  const { account, section, nowMs, onOpenExternal, onCopyText } = ctx;
-  const modelsOnly = section === "models";
+  const { account, nowMs, onOpenExternal, onCopyText } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const effBuckets = getEffectiveAntigravityQuota(q?.buckets, nowMs, { isForbidden: q?.isForbidden }).buckets;
@@ -30,23 +29,21 @@ export const AntigravityDetailBody: React.FC<{
 
   return (
     <div className="flex flex-col gap-3">
-      {!modelsOnly && (
-        <div
-          className="flex flex-col gap-1.5 rounded-[11px] p-3"
-          style={{
-            backgroundColor: "var(--mote-surface-subtle)",
-            border: "1px solid var(--mote-border)",
-          }}
-        >
-          <DetailMetaRow label="订阅等级" value={formatAntigravityTier(q?.subscriptionTier)} />
-          <DetailMetaRow label="GCP Project ID" value={p.projectId || q?.projectId} />
-          <DetailMetaRow label="GCP Terms of Service" value={p.isGcpTos || q?.isGcpTos ? "是" : "否"} />
-          <DetailMetaRow label="Refresh Token" value={account.hasCredentials ? "已加密存储" : "缺失"} />
-          <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
-          <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
-          {p.agyError ? <DetailMetaRow label="agy CLI 诊断" value={p.agyError} /> : null}
-        </div>
-      )}
+      <div
+        className="flex flex-col gap-1.5 rounded-[11px] p-3"
+        style={{
+          backgroundColor: "var(--mote-surface-subtle)",
+          border: "1px solid var(--mote-border)",
+        }}
+      >
+        <DetailMetaRow label="订阅等级" value={formatAntigravityTier(q?.subscriptionTier)} />
+        <DetailMetaRow label="GCP Project ID" value={p.projectId || q?.projectId} />
+        <DetailMetaRow label="GCP Terms of Service" value={p.isGcpTos || q?.isGcpTos ? "是" : "否"} />
+        <DetailMetaRow label="Refresh Token" value={account.hasCredentials ? "已加密存储" : "缺失"} />
+        <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
+        <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
+        {p.agyError ? <DetailMetaRow label="agy CLI 诊断" value={p.agyError} /> : null}
+      </div>
 
       {p.validationUrl ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -93,7 +90,7 @@ export const AntigravityDetailBody: React.FC<{
         </div>
       )}
 
-      {!modelsOnly && effBuckets.length > 0 && (
+      {effBuckets.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
           {effBuckets.map(({ bucket, effective }) => {
             const liveLine = formatLiveQuotaTooltip(effective.live);

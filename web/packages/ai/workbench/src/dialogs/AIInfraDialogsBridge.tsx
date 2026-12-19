@@ -29,6 +29,7 @@ import {
 
 export interface InfraDialogBridgeProps {
   readonly env: AppEnvironment;
+  readonly open?: boolean;
   readonly activeDialog: AIDialogRequest;
   readonly snapshot?: PlatformSnapshot;
   readonly platforms: Readonly<Record<string, PlatformSnapshot>>;
@@ -50,6 +51,7 @@ export interface InfraDialogBridgeProps {
 
 export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
   env,
+  open = true,
   activeDialog,
   snapshot,
   platforms,
@@ -82,7 +84,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
     case "settings":
       return (
         <AIHubSettingsDialog
-          open
+          open={open}
           initialTab={activeDialog.initialTab}
           initialCheckinPlatform={activeDialog.platform}
           traceManager={env.traceManager}
@@ -122,7 +124,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
     case "refresh_strategy":
       return (
         <QuotaRefreshStrategyDialog
-          open
+          open={open}
           initialPlatform={activeDialog.scope}
           traceManager={env.traceManager}
           catalog={catalog}
@@ -143,7 +145,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
       const targetPlat = activeDialog.platform || catalog[0]?.id || getAllAIPlatformPlugins()[0]?.id || "";
       return (
         <ProxyPoolDialog
-          open
+          open={open}
           platform={targetPlat}
           proxyProfiles={proxyProfiles}
           platformDefaultProxy={platforms[targetPlat]?.platformProxy}
@@ -183,7 +185,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
       const defaultPlat = catalog[0]?.id ?? getAllAIPlatformPlugins()[0]?.id ?? "";
       return (
         <FingerprintVaultDialog
-          open
+          open={open}
           platform={defaultPlat}
           profiles={fpProfiles}
           onClose={closeDialog}
@@ -214,7 +216,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
     case "usage_recovery":
       return (
         <LocalUsageScanDialog
-          open
+          open={open}
           scope={activeDialog.scope ?? "all"}
           privacyMode={privacy}
           onClose={closeDialog}
@@ -235,7 +237,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
       const platLabel = getAIPlatformPlugin(activeDialog.platform)?.displayName ?? activeDialog.platform;
       return (
         <InstanceEditorDialog
-          open
+          open={open}
           platform={activeDialog.platform}
           traceManager={env.traceManager}
           editingInstance={editingInst}

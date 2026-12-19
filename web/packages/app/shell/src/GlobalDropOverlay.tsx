@@ -1,9 +1,14 @@
 import React from "react";
-import { createPortal } from "react-dom";
-import { ArrowRight, FileUp, Loader2, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, FileUp, Loader2, ShieldCheck } from "lucide-react";
 import { formatBytes, type LocalFileRef } from "@mote/core-foundation";
 import { analyzeDroppedFiles, useFeatureRegistryRevision, type DropActionSuggestion } from "@mote/core-navigation";
-import { MoteBadge, MoteButton } from "@mote/core-design-system";
+import {
+  MoteBadge,
+  MoteButton,
+  MoteDialogFrame,
+  MoteOverlayPortal,
+  useRetainedPresence,
+} from "@mote/core-design-system";
 
 export const GlobalDropOverlay: React.FC<{
   readonly dragActive: boolean;
@@ -13,95 +18,83 @@ export const GlobalDropOverlay: React.FC<{
   readonly onPickAction: (action: DropActionSuggestion, files: readonly LocalFileRef[]) => void;
 }> = ({ dragActive, staging, droppedFiles, onClear, onPickAction }) => {
   useFeatureRegistryRevision();
-  if (typeof document === "undefined") return null;
-  if (!dragActive && !staging && droppedFiles.length === 0) return null;
+  const dragPresence = useRetainedPresence(
+    dragActive || staging ? (staging ? "staging" : "drag") : null,
+    "modal",
+  );
+  const dialogPresence = useRetainedPresence(
+    droppedFiles.length > 0 ? droppedFiles : null,
+    "modal",
+  );
 
-  if (dragActive || staging) {
-    return createPortal(
-      <div
-        data-testid="global-drag-overlay"
-        className="pointer-events-none fixed inset-0 z-[950] flex items-center justify-center p-6"
-        style={{ backgroundColor: "rgba(14, 18, 27, 0.56)", backdropFilter: "blur(6px)" }}
+  const isStaging = dragPresence.value === "staging";
+  const files = dialogPresence.value ?? [];
+  const analysis = files.length > 0 ? analyzeDroppedFiles(files.map((f) => f.name)) : null;
+  const totalBytes = files.reduce((acc, f) => acc + f.sizeBytes, 0);
+  const filePreviewText =
+    files.length > 0
+      ? `${files.slice(0, 3).map((f) => f.name).join("、")}${files.length > 3 ? ` 等 ${files.length} 项` : ""}`
+      : "";
+
+  return (
+    <>
+      <MoteOverlayPortal
+        open={dragPresence.open}
+        onClose={() => {}}
+        ariaLabel={isStaging ? "正在安全暂存到本地文件总线" : "拖拽投递文件"}
+        tier="modal"
+        motion="modal"
+        passive
+        backdropClassName="backdrop-blur-[6px]"
+        containerClassName="items-center justify-center p-6"
+        testId="global-drag-overlay"
       >
         <div
-          className="mote-animate-panel flex flex-col items-center gap-3 rounded-[16px] px-12 py-10 text-center"
+          className="mote-overlay-surface relative z-[1] flex flex-col items-center gap-3 rounded-[16px] px-12 py-10 text-center"
           style={{
             backgroundColor: "var(--mote-surface)",
             border: "2px dashed var(--mote-accent)",
+            boxShadow: "var(--mote-shadow-float)",
           }}
         >
           <div
             className="flex h-14 w-14 items-center justify-center rounded-2xl"
             style={{ backgroundColor: "var(--mote-accent-soft)", color: "var(--mote-accent)" }}
           >
-            {staging ? <Loader2 size={28} className="animate-spin" /> : <FileUp size={28} strokeWidth={1.8} />}
+            {isStaging ? <Loader2 size={28} className="animate-spin" /> : <FileUp size={28} strokeWidth={1.8} />}
           </div>
           <div className="text-[16px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-            {staging ? "正在安全暂存到本地文件总线..." : "松手即投入 Mote 万能本地处理台"}
+            {isStaging ? "正在安全暂存到本地文件总线..." : "松手即投入 Mote 万能本地处理台"}
           </div>
           <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--mote-text-secondary)" }}>
             <ShieldCheck size={14} />
             100% 本机磁盘流式暂存并直接送入目标功能，绝不上传云端
           </div>
         </div>
-      </div>,
-      document.body,
-    );
-  }
+      </MoteOverlayPortal>
 
-  const analysis = analyzeDroppedFiles(droppedFiles.map((f) => f.name));
-  const totalBytes = droppedFiles.reduce((acc, f) => acc + f.sizeBytes, 0);
-
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="万能文件投递路由"
-      className="mote-animate-fade fixed inset-0 z-[950] flex items-center justify-center p-4"
-      style={{ backgroundColor: "rgba(14, 18, 27, 0.52)" }}
-      onMouseDown={onClear}
-    >
-      <div
-        className="mote-animate-panel w-full max-w-[560px] overflow-hidden rounded-[12px] shadow-2xl"
-        style={{
-          backgroundColor: "var(--mote-surface)",
-          border: "1px solid var(--mote-border)",
-        }}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div
-          className="flex items-center justify-between px-5 py-3.5"
-          style={{ borderBottom: "1px solid var(--mote-border)" }}
-        >
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[15px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              <span>已装载 {analysis.summary}</span>
-              <span className="font-mono text-xs font-normal" style={{ color: "var(--mote-text-tertiary)" }}>
-                {formatBytes(totalBytes)}
-              </span>
-            </div>
-            <div className="mt-0.5 truncate text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
-              {droppedFiles.slice(0, 3).map((f) => f.name).join("、")}
-              {droppedFiles.length > 3 ? ` 等 ${droppedFiles.length} 项` : ""}
-            </div>
+      <MoteDialogFrame
+        open={dialogPresence.open}
+        onClose={onClear}
+        size="md"
+        maxWidth="560px"
+        title={analysis ? `已装载 ${analysis.summary}` : "万能文件投递路由"}
+        subtitle={analysis ? `${formatBytes(totalBytes)} · ${filePreviewText}` : undefined}
+        footer={
+          <div className="flex w-full items-center justify-between text-xs" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span>文件仅在本地流式处理，绝不上传云端</span>
+            <MoteButton size="sm" variant="ghost" onClick={onClear}>
+              取消
+            </MoteButton>
           </div>
-          <button
-            type="button"
-            aria-label="关闭投递面板"
-            onClick={onClear}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] cursor-pointer hover:bg-[var(--mote-surface-subtle)]"
-            style={{ color: "var(--mote-text-secondary)" }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-2 p-4">
-          {analysis.suggestions.map((item) => (
+        }
+      >
+        <div className="flex flex-col gap-2">
+          {analysis?.suggestions.map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => onPickAction(item, droppedFiles)}
+              onClick={() => onPickAction(item, files)}
               className="mote-focus-ring group flex w-full items-center justify-between gap-3 rounded-[10px] px-3.5 py-3 text-left cursor-pointer transition-colors hover:bg-[var(--mote-surface-subtle)]"
               style={{ border: "1px solid var(--mote-border)" }}
             >
@@ -124,22 +117,7 @@ export const GlobalDropOverlay: React.FC<{
             </button>
           ))}
         </div>
-
-        <div
-          className="flex items-center justify-between px-5 py-2.5 text-xs"
-          style={{
-            borderTop: "1px solid var(--mote-border)",
-            backgroundColor: "var(--mote-app-bg)",
-            color: "var(--mote-text-tertiary)",
-          }}
-        >
-          <span>文件仅在本地流式处理，绝不上传云端</span>
-          <MoteButton size="sm" variant="ghost" onClick={onClear}>
-            取消
-          </MoteButton>
-        </div>
-      </div>
-    </div>,
-    document.body,
+      </MoteDialogFrame>
+    </>
   );
 };

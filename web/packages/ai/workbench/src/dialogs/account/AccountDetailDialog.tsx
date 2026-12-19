@@ -19,7 +19,6 @@ import { DetailRiskTimelineTab } from "./detail/DetailRiskTimelineTab";
 export interface AccountDetailDialogProps {
   readonly open?: boolean;
   readonly account: PublicAccountEnvelope | null | undefined;
-  readonly section?: "all" | "models";
   readonly initialTab?: AccountDetailTab;
   readonly groupName?: string;
   readonly proxyBinding?: ProxyBindingConfig;
@@ -37,7 +36,6 @@ export interface AccountDetailDialogProps {
 export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
   open,
   account,
-  section = "all",
   initialTab = "quota",
   groupName,
   proxyBinding,
@@ -183,7 +181,6 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         {account && activeTab === "quota" && (
           <DetailQuotaTab
             account={account}
-            section={section}
             privacyMode={privacyMode}
             nowMs={nowMs}
             onCopyText={onCopyText}

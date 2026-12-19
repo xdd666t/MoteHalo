@@ -146,7 +146,6 @@ describe("@mote/feature-minimaxcode-ui", () => {
     };
     const detailCtx: PlatformDetailRenderContext<MinimaxCodePayload, MinimaxCodeQuota> = {
       account: enAccount,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };

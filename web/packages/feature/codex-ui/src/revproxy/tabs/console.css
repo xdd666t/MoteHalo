@@ -226,31 +226,10 @@
 .rp-content > .rp-panel:not(.rp-requests) {
   flex: none;
 }
-.rp-drawer {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: min(430px, 94%);
-  padding: 18px;
-  overflow: auto;
-  box-shadow: var(--mote-shadow-float);
-  background: var(--panel);
-  border-left: 1px solid var(--line);
-  animation: rp-slide 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: 5;
-}
-.rp-drawer[aria-hidden="true"] {
-  display: none;
-}
 @keyframes rp-in {
   from {
     opacity: 0.45;
     transform: translateY(3px);
-  }
-}
-@keyframes rp-slide {
-  from {
-    opacity: 0.6;
-    transform: translateX(14px);
   }
 }
 @media (max-width: 1080px) {
@@ -309,7 +288,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rp-content,
-  .rp-drawer,
   .rp-rail {
     animation: none;
     transition: none;

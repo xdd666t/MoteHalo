@@ -48,7 +48,6 @@ export const zcodeAIPlugin: AIPlatformClientPlugin<ZCodePayload, ZCodeQuota, ZCo
   refreshSkipRuleDesc: "自动跳过 API Key 模式账号与需重新授权的账号。",
   autoGuardSwitchDesc: "严格在同服务分区（BigModel / Z.ai）内挑选剩余配额最高 OAuth 账号接管",
   clientPathEntries: [{ key: "zcode", label: "ZCode 客户端" }],
-  getDetailTitle: () => "ZCode 分区与配额详情",
   order: 105,
   defaultPinned: false,
   renderIcon: (props) => <ZCodeIcon {...props} />,

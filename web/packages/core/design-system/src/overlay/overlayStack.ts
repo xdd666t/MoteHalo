@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { getOverlayExitMs, prefersReducedMotion, type MoteOverlayMotion } from "./motionTokens";
 
 /**
  * 全仓唯一顶层弹层层级阶梯（声明式 Radix 与命令式 Zustand 队列同源经由 MoteOverlayPortal 渲染，互不遮挡）。
@@ -127,8 +128,10 @@ export function getActiveDeclarativeOverlayCount(): number {
 
 export function useOverlayStackOrder(open: boolean): number {
   const tokenRef = useRef<{ readonly id: number; readonly order: number } | null>(null);
+  const lastOrderRef = useRef<number>(1);
   if (open && !tokenRef.current) {
     tokenRef.current = acquireOverlayStackOrder();
+    lastOrderRef.current = tokenRef.current.order;
   }
   useEffect(() => {
     if (!open && tokenRef.current) {
@@ -147,7 +150,7 @@ export function useOverlayStackOrder(open: boolean): number {
     [],
   );
 
-  return tokenRef.current?.order ?? 1;
+  return tokenRef.current?.order ?? lastOrderRef.current;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -243,6 +246,50 @@ export function useRetainedValue<T>(value: T, active: boolean): T {
     retainedRef.current = value;
   }
   return active ? value : retainedRef.current;
+}
+
+export interface RetainedPresenceResult<T> {
+  readonly present: boolean;
+  readonly open: boolean;
+  readonly value: T | null;
+}
+
+/**
+ * 统一退场驻留钩子：供按数据存在性切换的弹窗/浮层宿主复用。
+ * 当 value 从非空变为 null/undefined 时，在退场动画期间保留最后快照并输出 open=false，
+ * 播完对应动效时长后再真正卸载，彻底杜绝“打开有动画、关闭瞬间消失”。
+ */
+export function useRetainedPresence<T>(
+  value: T | null | undefined,
+  motion: MoteOverlayMotion = "modal",
+): RetainedPresenceResult<T> {
+  const hasValue = value !== null && value !== undefined;
+  const retainedRef = useRef<T | null>(hasValue ? value : null);
+  if (hasValue) {
+    retainedRef.current = value;
+  }
+  const [retainedPresent, setRetainedPresent] = useState<boolean>(hasValue);
+
+  useEffect(() => {
+    if (hasValue) {
+      setRetainedPresent(true);
+      return;
+    }
+    if (!retainedPresent) return;
+    const waitMs = prefersReducedMotion() ? 16 : getOverlayExitMs(motion) + 60;
+    const timer = setTimeout(() => {
+      retainedRef.current = null;
+      setRetainedPresent(false);
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [hasValue, retainedPresent, motion]);
+
+  const present = hasValue || retainedPresent;
+  return {
+    present,
+    open: hasValue,
+    value: hasValue ? value : present ? retainedRef.current : null,
+  };
 }
 
 /* -------------------------------------------------------------------------- */

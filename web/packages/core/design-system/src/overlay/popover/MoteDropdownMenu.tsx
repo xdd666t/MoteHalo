@@ -22,7 +22,7 @@ export const MoteDropdownMenuContent = React.forwardRef<
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
       className={cn(
-        "mote-animate-panel flex min-w-[168px] flex-col gap-0.5 rounded-[12px] p-1.5 outline-none",
+        "mote-popover-surface flex min-w-[168px] flex-col gap-0.5 rounded-[12px] p-1.5 outline-none",
         insideModal ? MOTE_OVERLAY_Z.modalPopover : MOTE_OVERLAY_Z.popover,
         className,
       )}
@@ -31,6 +31,7 @@ export const MoteDropdownMenuContent = React.forwardRef<
         border: "1px solid var(--mote-border)",
         boxShadow: "var(--mote-shadow-float)",
         color: "var(--mote-text-primary)",
+        transformOrigin: "var(--radix-dropdown-menu-content-transform-origin)",
         ...style,
       }}
       {...props}

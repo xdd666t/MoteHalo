@@ -56,7 +56,6 @@ describe("@mote/feature-kiro-ui", () => {
             lastUsedAt: 1,
             lastRefreshedAt: 1,
           } as never,
-          section: "all",
           privacyMode: false,
           nowMs: Date.now(),
         }}

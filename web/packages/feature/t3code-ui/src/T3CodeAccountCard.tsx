@@ -114,7 +114,7 @@ export const T3CodeAccountCard: React.FC<{
         selected={ctx.isSelected}
         selectTestId={`t3code-select-${account.id}`}
         onToggleSelect={ctx.onToggleSelect}
-        onOpenDetail={() => ctx.onOpenDetail("all")}
+        onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}
       />

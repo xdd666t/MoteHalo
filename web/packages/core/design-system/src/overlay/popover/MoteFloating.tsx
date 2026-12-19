@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { cn } from "../../cn";
-import { MOTE_OVERLAY_Z, useMoteEscapeLayer } from "../overlayStack";
+import { MOTE_OVERLAY_Z, useMoteEscapeLayer, useRetainedPresence, useRetainedValue } from "../overlayStack";
 
 export type FloatingAnchor =
   | DOMRect
@@ -225,7 +225,10 @@ export const MotePopover: React.FC<MotePopoverProps> = ({
           data-testid={testId}
           data-floating-depth={0}
           data-popover-surface="true"
-          style={contentStyle}
+          style={{
+            transformOrigin: "var(--radix-popover-content-transform-origin)",
+            ...contentStyle,
+          }}
           onOpenAutoFocus={(e) => {
             if (!autoFocusContent) e.preventDefault();
           }}
@@ -248,7 +251,7 @@ export const MotePopover: React.FC<MotePopoverProps> = ({
           }}
           onKeyDown={role === "menu" ? handleMenuKeyboardNavigation : undefined}
           className={cn(
-            "pointer-events-auto mote-animate-panel outline-none",
+            "pointer-events-auto mote-popover-surface outline-none",
             overlayZClass,
             contentClassName,
           )}
@@ -303,12 +306,15 @@ export const MoteAnchoredSurface: React.FC<MoteAnchoredSurfaceProps> = ({
   surfaceTag,
   testId,
 }) => {
-  const virtualRef = useVirtualAnchorRef(open, anchor);
-  useWindowEscapeBridge(open && Boolean(anchor), onClose);
+  const presence = useRetainedPresence(open && anchor ? anchor : null, "popover");
+  const retainedAnchor = presence.value;
+  const retainedChildren = useRetainedValue(children, presence.open);
+  const virtualRef = useVirtualAnchorRef(presence.present, retainedAnchor);
+  useWindowEscapeBridge(presence.open, onClose);
 
-  if (!open || !anchor) return null;
+  if (!presence.present || !retainedAnchor) return null;
 
-  const anchorEl = anchor instanceof HTMLElement ? anchor : null;
+  const anchorEl = retainedAnchor instanceof HTMLElement ? retainedAnchor : null;
   const floatingDepth = getElementFloatingDepth(anchorEl) + 1;
   const enclosingDialog =
     anchorEl?.closest<HTMLElement>('[role="dialog"][aria-modal="true"]') ?? null;
@@ -342,7 +348,7 @@ export const MoteAnchoredSurface: React.FC<MoteAnchoredSurfaceProps> = ({
 
   return (
     <Popover.Root
-      open
+      open={presence.open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -361,7 +367,10 @@ export const MoteAnchoredSurface: React.FC<MoteAnchoredSurfaceProps> = ({
           data-floating-depth={floatingDepth}
           data-floating-surface={surfaceTag}
           data-popover-surface="true"
-          style={style}
+          style={{
+            transformOrigin: "var(--radix-popover-content-transform-origin)",
+            ...style,
+          }}
           onOpenAutoFocus={(e) => {
             if (!autoFocusContent) e.preventDefault();
           }}
@@ -371,12 +380,12 @@ export const MoteAnchoredSurface: React.FC<MoteAnchoredSurfaceProps> = ({
           onInteractOutside={handleOutsideEvent}
           onKeyDown={role === "menu" ? handleMenuKeyboardNavigation : undefined}
           className={cn(
-            "pointer-events-auto mote-animate-panel outline-none",
+            "pointer-events-auto mote-popover-surface outline-none",
             overlayZClass,
             className,
           )}
         >
-          {children}
+          {retainedChildren}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

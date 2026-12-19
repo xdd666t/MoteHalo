@@ -28,6 +28,7 @@ import {
   StandardPlatformWorkbench,
 } from "../index";
 import { AccountMetaDialog } from "../dialogs/account/AccountMetaDialog";
+import { AccountMetaWithSubDialogs } from "../dialogs/account/meta/AccountMetaSubDialogs";
 import { AutoSwitchStormBanner } from "../panels/automation/AutoSwitchStatusBanners";
 import { AutoSwitchCandidatePickerModal } from "../panels/automation/AutoSwitchCandidatePickerModal";
 
@@ -805,8 +806,223 @@ describe("@mote/ai-workbench", () => {
         accountProxy={{ mode: "direct" }}
       />,
     );
-    expect((screen.getByDisplayValue("updated-note") as HTMLInputElement).value).toBe("updated-note");
+    expect((screen.getByDisplayValue("updated-note") as HTMLTextAreaElement).value).toBe("updated-note");
     expect((screen.getByLabelText("账号绑定代理") as HTMLSelectElement).value).toBe("direct");
+  });
+
+  it("supports inline group creation, full custom proxy config + probe, fingerprint generation, and dirty-only Ctrl+Enter save", async () => {
+    const onSaveMeta = vi.fn(async () => true);
+    const onSaveAccountProxy = vi.fn(async () => true);
+    const onSaveAccountFingerprint = vi.fn(async () => true);
+    const onCreateGroup = vi.fn(async () => "grp-new");
+    const onProbeProxy = vi.fn(async () => ({
+      reachable: true,
+      exitIp: "1.2.3.4",
+      countryCode: "US",
+      countryMatched: true,
+      latencyMs: 88,
+      checkedAt: Date.now(),
+    }));
+    const onGenerateFingerprint = vi.fn(async () => ({
+      id: "fp-gen-1",
+      name: "demo 专用指纹",
+      source: "generated" as const,
+      machineId: "mach-1234567890",
+      macMachineId: "mac-1",
+      devDeviceId: "dev-1",
+      sqmId: "sqm-1",
+      serviceMachineId: "svc-1",
+      cliMachineId: "cli-1",
+      createdAt: 1,
+      updatedAt: 1,
+    }));
+    const onClose = vi.fn();
+    const baseProps = {
+      account: { ...MOCK_ACC, notes: "note-a", groupId: "" },
+      groups: [],
+      tags: [],
+      fallbackTags: [],
+      proxyProfiles: [],
+      fingerprintProfiles: [],
+      accountProxy: { mode: "inherit" as const },
+      accountFingerprintId: "",
+      onClose,
+      onSaveMeta,
+      onSaveAccountProxy,
+      onSaveAccountFingerprint,
+      onCreateGroup,
+      onProbeProxy,
+      onGenerateFingerprint,
+    };
+
+    const { rerender } = render(<AccountMetaDialog {...baseProps} open />);
+    const saveBtn = screen.getByTestId("meta-save-btn") as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    // Inline group creation preserves draft edits
+    fireEvent.change(screen.getByTestId("meta-notes-input"), { target: { value: "note-updated" } });
+    fireEvent.click(screen.getByTestId("meta-toggle-new-group"));
+    fireEvent.change(screen.getByTestId("meta-new-group-input"), { target: { value: "工作组" } });
+    fireEvent.click(screen.getByTestId("meta-create-group-btn"));
+    await waitFor(() => expect(onCreateGroup).toHaveBeenCalledWith("demo", "工作组"));
+    rerender(
+      <AccountMetaDialog
+        {...baseProps}
+        open
+        groups={[{ id: "grp-new", platform: "demo", name: "工作组", order: 1, createdAt: 1 }]}
+      />,
+    );
+    expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("note-updated");
+    expect((screen.getByLabelText("所属分组") as HTMLSelectElement).value).toBe("grp-new");
+
+    // Custom proxy mode + guards + live probe
+    fireEvent.change(screen.getByLabelText("账号绑定代理"), { target: { value: "custom" } });
+    fireEvent.change(screen.getByTestId("meta-proxy-custom-url"), {
+      target: { value: "socks5h://127.0.0.1:7890" },
+    });
+    fireEvent.change(screen.getByTestId("meta-proxy-country"), { target: { value: "us" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Fail-Closed 门禁" }));
+    fireEvent.click(screen.getByTestId("meta-probe-proxy-btn"));
+    await waitFor(() => expect(onProbeProxy).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("meta-proxy-probe-result").textContent).toContain("1.2.3.4 · US · 88ms");
+
+    // Generate fingerprint inline and auto-select with preview
+    fireEvent.click(screen.getByTestId("meta-generate-fp-btn"));
+    await waitFor(() => expect(onGenerateFingerprint).toHaveBeenCalledTimes(1));
+    const genFp = {
+      id: "fp-gen-1",
+      name: "demo 专用指纹",
+      source: "generated" as const,
+      machineId: "mach-1234567890",
+      macMachineId: "mac-1",
+      devDeviceId: "dev-1",
+      sqmId: "sqm-1",
+      serviceMachineId: "svc-1",
+      cliMachineId: "cli-1",
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    rerender(
+      <AccountMetaDialog
+        {...baseProps}
+        open
+        groups={[{ id: "grp-new", platform: "demo", name: "工作组", order: 1, createdAt: 1 }]}
+        fingerprintProfiles={[genFp]}
+      />,
+    );
+    expect(screen.getByTestId("meta-fp-preview").textContent).toContain("mach-1234567890");
+    expect(screen.getByTestId("meta-dirty-hint").textContent).toContain("3 项未保存更改");
+
+    // Save via Ctrl+Enter
+    fireEvent.keyDown(screen.getByTestId("meta-notes-input"), { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onSaveMeta).toHaveBeenCalledWith("note-updated", [], "grp-new");
+    expect(onSaveAccountProxy).toHaveBeenCalledWith(
+      "demo",
+      MOCK_ACC.id,
+      expect.objectContaining({
+        mode: "custom",
+        customUrl: "socks5h://127.0.0.1:7890",
+        expectedCountry: "US",
+        failClosed: true,
+      }),
+    );
+    expect(onSaveAccountFingerprint).toHaveBeenCalledWith("demo", MOCK_ACC.id, "fp-gen-1");
+
+    // Dirty-only save skips untouched proxy and fingerprint RPCs
+    onSaveMeta.mockClear();
+    onSaveAccountProxy.mockClear();
+    onSaveAccountFingerprint.mockClear();
+    rerender(<AccountMetaDialog {...baseProps} open={false} />);
+    rerender(
+      <AccountMetaDialog
+        {...baseProps}
+        open
+        accountProxy={{ mode: "custom", customUrlRedacted: "socks5h://***@127.0.0.1:7890", failClosed: true }}
+        accountFingerprintId="fp-gen-1"
+      />,
+    );
+    fireEvent.change(screen.getByTestId("meta-notes-input"), { target: { value: "only-note" } });
+    fireEvent.click(screen.getByTestId("meta-save-btn"));
+    await waitFor(() => expect(onSaveMeta).toHaveBeenCalledWith("only-note", [], ""));
+    expect(onSaveAccountProxy).not.toHaveBeenCalled();
+    expect(onSaveAccountFingerprint).not.toHaveBeenCalled();
+  });
+
+  it("stacks proxy pool, fingerprint vault, and tag manager dialogs over AccountMetaDialog without closing it or losing drafts", async () => {
+    const backend: BackendClient = {
+      call: vi.fn(async (method: string) => {
+        if (method === "ai.getOverview") {
+          return {
+            revision: 1,
+            catalog: [],
+            platforms: [],
+            globalSettings: DefaultGlobalAISettings,
+            updatedAtMs: 1,
+          };
+        }
+        if (method === "ai.listProxyProfiles" || method === "ai.listFingerprintProfiles") return [];
+        return {};
+      }),
+      subscribe: vi.fn(() => () => {}),
+    } as unknown as BackendClient;
+    const traceManager = {
+      get: vi.fn(() => undefined),
+      set: vi.fn(),
+      hydrateFromBackend: vi.fn(async () => {}),
+      subscribePrefix: vi.fn(() => () => {}),
+    } as unknown as OperationTraceManager;
+    const onClose = vi.fn();
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIRuntimeProvider>
+          <AccountMetaWithSubDialogs
+            env={{ backend, traceManager }}
+            account={{ ...MOCK_ACC, notes: "keep-my-draft" }}
+            platformId="demo"
+            privacy={false}
+            allGroups={[]}
+            allTags={[]}
+            tagUsageCountsByPlatform={{}}
+            proxyProfiles={[]}
+            fpProfiles={[]}
+            copyText={vi.fn()}
+            onClose={onClose}
+          />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    const noteInput = (await screen.findByTestId("meta-notes-input")) as HTMLTextAreaElement;
+    fireEvent.change(noteInput, { target: { value: "unsaved-draft-123" } });
+
+    // Open Proxy Pool on top
+    fireEvent.click(screen.getByTestId("meta-open-proxy-pool"));
+    expect(await screen.findByText("代理池暂无节点")).toBeTruthy();
+    expect(screen.getByTestId("account-meta-dialog")).toBeTruthy();
+    expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("unsaved-draft-123");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("代理池暂无节点")).toBeNull());
+    expect(screen.getByTestId("account-meta-dialog")).toBeTruthy();
+    expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("unsaved-draft-123");
+
+    // Open Fingerprint Vault on top
+    fireEvent.click(screen.getByTestId("meta-open-fp-vault"));
+    expect(await screen.findByText(/设备指纹库/)).toBeTruthy();
+    expect(screen.getByTestId("account-meta-dialog")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText(/设备指纹库/)).toBeNull());
+    expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("unsaved-draft-123");
+
+    // Open Tag Manager on top
+    fireEvent.click(screen.getByTestId("meta-open-tag-manager"));
+    expect(await screen.findByText(/分组与标签/)).toBeTruthy();
+    expect(screen.getByTestId("account-meta-dialog")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText(/分组与标签/)).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+    expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("unsaved-draft-123");
   });
 
   it("drives LocalUsageScanDialog probe, scan calibration, and 1-click unattributed assignment", async () => {
@@ -2496,6 +2712,10 @@ describe("@mote/ai-workbench", () => {
           isSwitching={false}
           switchTitle="切号"
           onSwitch={vi.fn()}
+          onEdit={vi.fn()}
+          exportTestId="footer-export-1"
+          onExport={vi.fn()}
+          detailTestId="footer-detail-1"
           moreButtonTestId="footer-more-1"
           selected={false}
           selectTestId="footer-select-1"
@@ -2534,11 +2754,18 @@ describe("@mote/ai-workbench", () => {
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
     expect(screen.getByTestId("compact-card-demo-c1").getAttribute("data-selected")).toBe("true");
 
+    expect(screen.queryByTestId("footer-export-1")).toBeNull();
+    const footerDetailBtn = screen.getByTestId("footer-detail-1");
+    expect(footerDetailBtn.parentElement?.firstElementChild).toBe(footerDetailBtn);
+
     fireEvent.click(screen.getByTestId("footer-more-1"));
+    expect(screen.queryByRole("menuitem", { name: "查看详情" })).toBeNull();
+    expect(screen.getByTestId("footer-export-1")).toBeTruthy();
     fireEvent.click(screen.getByTestId("footer-select-1"));
     expect(onHeaderSelect).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByTestId("compact-more-demo-c1"));
+    expect(screen.getByRole("menuitem", { name: "查看详情" })).toBeTruthy();
     const compactSelect = screen.getByTestId("compact-select-demo-c1");
     expect(compactSelect.textContent).toContain("多选");
     expect(compactSelect.textContent).toContain("已选");
@@ -2670,7 +2897,7 @@ describe("@mote/ai-workbench", () => {
             selected={ctx.isSelected}
             selectTestId={`demo-select-${ctx.account.id}`}
             onToggleSelect={ctx.onToggleSelect}
-            onOpenDetail={() => ctx.onOpenDetail("all")}
+            onOpenDetail={() => ctx.onOpenDetail()}
           />
         </SortableCardShell>
       ),

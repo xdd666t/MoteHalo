@@ -11,7 +11,6 @@ import { extractCurrentDiagnostic } from "./riskHelpers";
 
 export interface DetailQuotaTabProps {
   readonly account: PublicAccountEnvelope;
-  readonly section: "all" | "models";
   readonly privacyMode: boolean;
   readonly nowMs: number;
   readonly onCopyText: (text: string, label?: string) => void;
@@ -75,7 +74,6 @@ function renderFallbackQuotaBody(account: PublicAccountEnvelope, privacyMode: bo
 
 export const DetailQuotaTab: React.FC<DetailQuotaTabProps> = ({
   account,
-  section,
   privacyMode,
   nowMs,
   onCopyText,
@@ -140,7 +138,6 @@ export const DetailQuotaTab: React.FC<DetailQuotaTabProps> = ({
       {plugin?.renderDetailBody
         ? plugin.renderDetailBody({
             account,
-            section,
             privacyMode,
             nowMs,
             onCopyText,

@@ -22,6 +22,7 @@ export interface MoteOverlayPortalProps {
   readonly dismissible?: boolean;
   readonly closeOnBackdrop?: boolean;
   readonly closeOnEscape?: boolean;
+  readonly passive?: boolean;
   readonly backdropKind?: "default" | "lightbox";
   readonly backdropClassName?: string;
   readonly containerClassName?: string;
@@ -51,6 +52,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
   dismissible = true,
   closeOnBackdrop = true,
   closeOnEscape = true,
+  passive = false,
   backdropKind = "default",
   backdropClassName = "",
   containerClassName = "items-center justify-center p-4",
@@ -67,8 +69,8 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
   const nudgeAnimRef = useRef<Animation | null>(null);
   const [, setNudging] = useState(false);
 
-  const stackOrder = useOverlayStackOrder(open);
-  useFocusRestore(open);
+  const stackOrder = useOverlayStackOrder(open && !passive);
+  useFocusRestore(open && !passive);
 
   const triggerNudge = useCallback(() => {
     if (nudgeTimerRef.current !== null) clearTimeout(nudgeTimerRef.current);
@@ -118,10 +120,10 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
 
   const backdropDismiss = useBackdropDismiss(open, onClose);
 
-  const canCloseByEscape = dismissible && closeOnEscape;
-  const canCloseByBackdrop = dismissible && closeOnBackdrop;
+  const canCloseByEscape = !passive && dismissible && closeOnEscape;
+  const canCloseByBackdrop = !passive && dismissible && closeOnBackdrop;
 
-  useMoteEscapeLayer(open, () => {
+  useMoteEscapeLayer(open && !passive, () => {
     if (canCloseByEscape) {
       onClose();
     } else {
@@ -154,7 +156,7 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
         modal={false}
         open={open}
         onOpenChange={(next) => {
-          if (!next && dismissible) onClose();
+          if (!next && !passive && dismissible) onClose();
         }}
       >
         <Dialog.Portal>
@@ -165,11 +167,15 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
             data-overlay-motion={motion}
             data-overlay-rank={String(zIndex)}
             data-testid={testId}
-            aria-modal="true"
+            aria-modal={passive ? undefined : "true"}
             aria-label={ariaLabel}
             aria-describedby={undefined}
             style={{ zIndex }}
             onOpenAutoFocus={(e) => {
+              if (passive) {
+                e.preventDefault();
+                return;
+              }
               onOpenAutoFocus?.(e);
               if (!e.defaultPrevented) {
                 e.preventDefault();
@@ -184,12 +190,12 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
             onFocusOutside={(e) => e.preventDefault()}
             onInteractOutside={(e) => e.preventDefault()}
             onMouseDown={(e) => {
-              if (!isWithinLayer(e.target)) return;
+              if (passive || !isWithinLayer(e.target)) return;
               e.stopPropagation();
               startedInsideRef.current = !isBackdropTarget(e.target);
             }}
             onClick={(e) => {
-              if (!isWithinLayer(e.target)) return;
+              if (passive || !isWithinLayer(e.target)) return;
               e.stopPropagation();
               const startedInside = startedInsideRef.current;
               startedInsideRef.current = false;
@@ -202,14 +208,14 @@ export const MoteOverlayPortal: React.FC<MoteOverlayPortalProps> = ({
               }
             }}
             onKeyDown={(e) => {
-              if (!isWithinLayer(e.target)) return;
+              if (passive || !isWithinLayer(e.target)) return;
               e.stopPropagation();
               onKeyDown?.(e);
               if (!e.defaultPrevented) {
                 trapFocusOnTabKeyDown(e, contentRef.current);
               }
             }}
-            className={`mote-overlay-layer fixed inset-0 flex outline-none ${containerClassName}`}
+            className={`mote-overlay-layer fixed inset-0 flex outline-none ${passive ? "pointer-events-none" : ""} ${containerClassName}`}
           >
             <div
               aria-hidden="true"

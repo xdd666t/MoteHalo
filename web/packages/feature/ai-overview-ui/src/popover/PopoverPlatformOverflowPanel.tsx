@@ -3,6 +3,7 @@ import { Check, Pin, PinOff } from "lucide-react";
 import { PlatformBrandIcon, type PlatformDescriptor } from "@mote/ai-sdk";
 
 export interface PopoverPlatformOverflowPanelProps {
+  readonly open: boolean;
   readonly panelRef: React.RefObject<HTMLDivElement | null>;
   readonly allPlatformIds: readonly string[];
   readonly descById: ReadonlyMap<string, PlatformDescriptor>;
@@ -19,6 +20,7 @@ export interface PopoverPlatformOverflowPanelProps {
 }
 
 export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanelProps> = ({
+  open,
   panelRef,
   allPlatformIds,
   descById,
@@ -38,8 +40,15 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
     role="dialog"
     aria-label="切换平台与侧边栏固定管理"
     data-testid="popover-platform-overflow-panel"
-    className="mote-animate-panel absolute left-2.5 right-2.5 top-[42px] z-50 flex flex-col gap-2 rounded-[12px] p-2.5"
-    style={{ backgroundColor: "var(--mote-surface)", border: "1px solid var(--mote-border)", boxShadow: "var(--mote-shadow-float)" }}
+    data-state={open ? "open" : "closed"}
+    data-side="bottom"
+    className="mote-popover-surface absolute left-2.5 right-2.5 top-[42px] z-50 flex flex-col gap-2 rounded-[12px] p-2.5"
+    style={{
+      backgroundColor: "var(--mote-surface)",
+      border: "1px solid var(--mote-border)",
+      boxShadow: "var(--mote-shadow-float)",
+      transformOrigin: "top right",
+    }}
   >
     <div className="flex items-center justify-between gap-2 px-1">
       <span className="text-[11px] font-semibold" style={{ color: "var(--mote-text-secondary)" }}>侧栏与浮窗固定平台</span>

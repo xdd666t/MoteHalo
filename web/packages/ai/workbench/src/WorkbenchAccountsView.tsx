@@ -100,7 +100,7 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
         }
         onCopyIdentity={(id) => copyText(id, "账号标识")}
         onOpenDetail={(p, id, initialTab) =>
-          openDialog({ kind: "detail", platform: p, accountId: id, section: "all", initialTab })
+          openDialog({ kind: "detail", platform: p, accountId: id, initialTab })
         }
         onSwitch={(_p, id) => void handleSwitch(id)}
         onOpenLaunchOptions={(p, id, label) =>
@@ -152,7 +152,7 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
         onToggleSelect={(p, id) => toggleSelect(p, id)}
         onCopyIdentity={(id) => copyText(id, "账号标识")}
         onOpenDetail={(p, id, initialTab) =>
-          openDialog({ kind: "detail", platform: p, accountId: id, section: "all", initialTab })
+          openDialog({ kind: "detail", platform: p, accountId: id, initialTab })
         }
         onSwitch={(_p, id) => void handleSwitch(id)}
         onOpenLaunchOptions={(p, id, label) =>
@@ -197,7 +197,6 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
           kind: "detail",
           platform: cleanPlatform,
           accountId: id,
-          section: "all",
           initialTab: "risk",
         })
       }
@@ -249,8 +248,8 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
               ids: [acc.id],
               label: label || acc.projection.title || acc.identity || acc.id,
             }),
-          onOpenDetail: (section: "all" | "models" = "all", initialTab?: "quota" | "risk" | "profile" | "local") =>
-            openDialog({ kind: "detail", platform: cleanPlatform, accountId: acc.id, section, initialTab }),
+          onOpenDetail: (initialTab?: "quota" | "risk" | "profile" | "local") =>
+            openDialog({ kind: "detail", platform: cleanPlatform, accountId: acc.id, initialTab }),
           onOpenMeta: () => openDialog({ kind: "meta", platform: cleanPlatform, accountId: acc.id }),
           onOpenLaunch: (label?: string) =>
             openDialog({

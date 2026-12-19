@@ -40,7 +40,6 @@ export const windsurfAIPlugin: AIPlatformClientPlugin<WindsurfPayload, WindsurfQ
   refreshSkipRuleDesc: "自动跳过需重新授权或已停用的账号。",
   autoGuardSwitchDesc: "自动跳过需重登账号，挑选剩余 Prompt 积分比例最高账号接管",
   clientPathEntries: [{ key: "windsurf", label: "Windsurf" }],
-  getDetailTitle: () => "Windsurf 积分与认证详情",
   order: 85,
   defaultPinned: false,
   renderIcon: (props) => <WindsurfIcon {...props} />,

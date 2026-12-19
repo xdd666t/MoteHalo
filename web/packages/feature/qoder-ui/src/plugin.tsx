@@ -62,7 +62,6 @@ export const qoderAIPlugin: AIPlatformClientPlugin<QoderPayload, QoderQuota, Qod
     { key: "qoder", label: "Qoder 国际版" },
     { key: "qoder_cli", label: "Qoder CLI (qodercli)" },
   ],
-  getDetailTitle: () => "Qoder 渠道隔离与配额详情",
   order: 50,
   defaultPinned: false,
   renderIcon: (props) => <QoderIcon {...props} />,

@@ -375,9 +375,9 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
           </div>
         </div>
       </div>
-      {restartConfirmOpen && onRestartClient && (
+      {onRestartClient && (
         <MoteConfirmDialog
-          open
+          open={restartConfirmOpen}
           title={`重启 ${platformLabel} 客户端`}
           description={`将关闭当前正在运行的 ${platformLabel} 客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？`}
           confirmLabel="确认重启"

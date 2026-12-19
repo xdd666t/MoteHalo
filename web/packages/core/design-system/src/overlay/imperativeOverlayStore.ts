@@ -1,6 +1,6 @@
 import type React from "react";
 import { createStore } from "zustand/vanilla";
-import { MOTE_MOTION, type MoteOverlayMotion } from "./motionTokens";
+import { getOverlayExitMs, prefersReducedMotion, type MoteOverlayMotion } from "./motionTokens";
 import type { MoteDialogSize } from "./modal/MoteDialogSurface";
 import { getActiveDeclarativeOverlayCount } from "./overlayStack";
 
@@ -101,9 +101,10 @@ export function closeImperativeEntry(
   const latest = imperativeOverlayStore.getState().entries.find((e) => e.instanceId === instanceId);
   if (!latest) return;
   clearExitTimer(latest);
+  const exitWaitMs = prefersReducedMotion() ? 16 : getOverlayExitMs(latest.options.motion ?? "modal") + 60;
   latest.exitTimer = setTimeout(() => {
     removeEntryNow(instanceId);
-  }, MOTE_MOTION.modalExitMs + 45);
+  }, exitWaitMs);
 }
 
 /**

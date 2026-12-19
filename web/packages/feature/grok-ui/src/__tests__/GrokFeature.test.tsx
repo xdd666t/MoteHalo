@@ -44,7 +44,6 @@ describe("@mote/feature-grok-ui", () => {
             lastUsedAt: 1,
             lastRefreshedAt: 1,
           } as never,
-          section: "all",
           privacyMode: false,
           nowMs: Date.now(),
         }}

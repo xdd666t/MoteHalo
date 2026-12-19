@@ -140,7 +140,7 @@ export const CodeBuddyAccountCard: React.FC<{
         <AccountCardAlertBanner
           message={alertMessage}
           detail={alertDetail}
-          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
           actions={
             <button
               type="button"
@@ -179,7 +179,7 @@ export const CodeBuddyAccountCard: React.FC<{
               }
             : undefined
         }
-        onOpenDetail={() => ctx.onOpenDetail("all")}
+        onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}
       />

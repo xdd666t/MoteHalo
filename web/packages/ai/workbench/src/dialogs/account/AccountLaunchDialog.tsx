@@ -29,6 +29,7 @@ export interface LaunchDialogTarget {
 }
 
 export interface AccountLaunchDialogProps {
+  readonly open?: boolean;
   readonly target: LaunchDialogTarget | null;
   readonly traceManager?: AppEnvironment["traceManager"];
   readonly client: ClientStatus | undefined;
@@ -49,6 +50,7 @@ const normalizeLaunchMode = (raw: string | undefined): LaunchModeKey =>
   raw === "ide" || raw === "cli" || raw === "specified" ? raw : "restart";
 
 export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
+  open,
   target,
   traceManager,
   client,
@@ -159,7 +161,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
 
   return (
     <MoteDialogFrame
-      open={Boolean(target)}
+      open={open ?? Boolean(target)}
       onClose={onClose}
       title={`切号与启动选项 · ${label}`}
       subtitle={target ? `目标账号：${target.accountLabel}` : undefined}

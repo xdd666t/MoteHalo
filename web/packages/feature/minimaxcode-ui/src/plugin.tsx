@@ -50,7 +50,6 @@ export const minimaxcodeAIPlugin: AIPlatformClientPlugin<
   checkinTabLabel: "MiniMax Code",
   autoGuardSwitchDesc: "按同区域（CN / EN）挑选套餐积分剩余比例最高的账号接管",
   clientPathEntries: [{ key: "minimaxcode", label: "MiniMax Code 客户端" }],
-  getDetailTitle: () => "MiniMax Code 套餐与积分详情",
   order: 110,
   defaultPinned: false,
   renderIcon: (props) => <MinimaxCodeIcon {...props} />,

@@ -172,7 +172,7 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
           sideOffset={4}
           collisionPadding={8}
           className={cn(
-            "mote-animate-panel max-h-[280px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[12px] p-1",
+            "mote-popover-surface max-h-[280px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[12px] p-1",
             MOTE_OVERLAY_Z.modalPopover,
           )}
           style={{
@@ -180,6 +180,7 @@ export const MoteSelect: React.FC<MoteSelectProps> = ({
             color: "var(--mote-text-primary)",
             border: "1px solid var(--mote-border)",
             boxShadow: "var(--mote-shadow-float)",
+            transformOrigin: "var(--radix-select-content-transform-origin)",
           }}
         >
           <Select.Viewport className="flex flex-col gap-0.5">

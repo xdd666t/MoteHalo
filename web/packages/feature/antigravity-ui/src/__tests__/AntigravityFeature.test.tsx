@@ -360,7 +360,6 @@ describe("@mote/feature-antigravity-ui", () => {
             lastUsedAt: 1,
             lastRefreshedAt: 1,
           } as never,
-          section: "all",
           privacyMode: false,
           nowMs,
         }}
@@ -383,5 +382,78 @@ describe("@mote/feature-antigravity-ui", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle);
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ stopExternalAcp: false }));
+  });
+
+  it("merges model list into detail view, places detail button on far left of actions, and moves export into overflow menu", () => {
+    const onOpenDetail = vi.fn();
+    const onOpenMeta = vi.fn();
+    const onExport = vi.fn();
+    const acc = {
+      id: "ag-merged",
+      platform: "antigravity",
+      identity: "merged@example.com",
+      priority: 1,
+      requiresReauth: false,
+      hasCredentials: true,
+      payload: {},
+      quota: {
+        subscriptionTier: "PRO",
+        buckets: [{ key: "gemini:5h", group: "gemini", period: "5h", label: "Gemini · 5h", percentage: 80 }],
+        models: [
+          { name: "gemini-4-hydrogen-high", displayName: "Gemini 4 Hydrogen (High)", percentage: 80, resetAt: 5_000_000 },
+        ],
+        credits: [],
+        updatedAt: 2_000_000,
+      },
+      projection: {} as never,
+      createdAt: 1,
+      lastUsedAt: 1,
+      lastRefreshedAt: 1,
+    };
+    render(
+      <AntigravityAccountCard
+        ctx={{
+          account: acc as never,
+          isActive: false,
+          isSelected: false,
+          isRecommended: false,
+          isBusy: false,
+          privacyMode: false,
+          nowMs: 2_000_000,
+          onToggleSelect: vi.fn(),
+          onSwitch: vi.fn(),
+          onRefresh: vi.fn(),
+          onDelete: vi.fn(),
+          onOpenMeta,
+          onOpenDetail,
+          onExport,
+          onOpenLaunch: vi.fn(),
+        }}
+      />,
+    );
+
+    expect(screen.queryByTestId("ag-export-ag-merged")).toBeNull();
+    const detailBtn = screen.getByTestId("ag-detail-ag-merged");
+    expect(detailBtn.parentElement?.firstElementChild).toBe(detailBtn);
+    fireEvent.click(detailBtn);
+    expect(onOpenDetail).toHaveBeenCalledWith();
+
+    fireEvent.click(screen.getByTestId("ag-more-ag-merged"));
+    expect(screen.queryByText("查看模型列表")).toBeNull();
+    expect(screen.queryByText("查看详情")).toBeNull();
+    expect(screen.getByText("多选")).toBeTruthy();
+    expect(screen.getByText("移入回收站")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("ag-export-ag-merged"));
+    expect(onExport).toHaveBeenCalledWith("merged@example.com");
+    cleanup();
+
+    render(
+      <AntigravityDetailBody
+        ctx={{ account: acc as never, privacyMode: false, nowMs: 2_000_000 }}
+      />,
+    );
+    expect(screen.getByText("订阅等级")).toBeTruthy();
+    expect(screen.getByText("全部模型配额明细 (1)")).toBeTruthy();
+    expect(screen.getByText("Gemini 4 Hydrogen (High)")).toBeTruthy();
   });
 });

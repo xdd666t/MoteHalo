@@ -63,7 +63,6 @@ export const traeAIPlugin: AIPlatformClientPlugin<TraePayload, TraeQuota, TraeSe
     { key: "trae_solo_cn", label: "TRAE SOLO CN" },
     { key: "trae_solo", label: "TRAE SOLO（国际版）" },
   ],
-  getDetailTitle: () => "Trae 账号与配额详情",
   order: 40,
   defaultPinned: false,
   renderIcon: (props) => <TraeIcon {...props} />,

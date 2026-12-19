@@ -120,7 +120,6 @@ describe("@mote/feature-copilot-ui", () => {
 
     const detailCtx: PlatformDetailRenderContext<CopilotPayload, CopilotQuota> = {
       account: makeCopilotCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };

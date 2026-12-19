@@ -36,7 +36,6 @@ export const copilotAIPlugin: AIPlatformClientPlugin<CopilotPayload, CopilotQuot
   refreshSkipRuleDesc: "自动跳过需重新授权或已停用的账号。",
   autoGuardSwitchDesc: "自动跳过需重登账号，挑选剩余配额最高账号接管 VS Code",
   clientPathEntries: [{ key: "copilot", label: "VS Code" }],
-  getDetailTitle: () => "GitHub Copilot 配额与订阅详情",
   order: 80,
   defaultPinned: false,
   renderIcon: (props) => <CopilotIcon {...props} />,

@@ -1,16 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Tags } from "lucide-react";
-import { MoteButton, MoteDialogFrame, MoteInput } from "@mote/core-design-system";
+import { Eraser, FolderPlus, Plus, RotateCcw, Tags, X } from "lucide-react";
+import { MoteBadge, MoteButton, MoteDialogFrame, MoteInput, showMoteToast } from "@mote/core-design-system";
 import {
+  PlatformBrandIcon,
   getAIPlatformPlugin,
+  maskIdentity,
+  planBadgeTone,
   type AccountGroup,
   type AccountTag,
   type DeviceFingerprintProfile,
   type ProxyBindingConfig,
+  type ProxyProbeResult,
   type ProxyProfileView,
   type PublicAccountEnvelope,
 } from "@mote/ai-sdk";
 import { TagSelector } from "../../components/TagSelector";
+import {
+  AccountMetaNetworkSection,
+  areProxyDraftsEqual,
+  proxyConfigFromDraft,
+  proxyDraftFromConfig,
+  validateProxyDraft,
+  type AccountProxyDraft,
+} from "./meta/AccountMetaNetworkSection";
 
 export interface AccountMetaDialogProps {
   readonly open?: boolean;
@@ -22,6 +34,7 @@ export interface AccountMetaDialogProps {
   readonly fingerprintProfiles?: readonly DeviceFingerprintProfile[];
   readonly accountProxy?: ProxyBindingConfig;
   readonly accountFingerprintId?: string;
+  readonly privacyMode?: boolean;
   readonly onClose: () => void;
   readonly onSaveMeta: (notes: string, tags: string[], groupId: string) => Promise<boolean>;
   readonly onSaveAccountProxy?: (
@@ -35,8 +48,221 @@ export interface AccountMetaDialogProps {
     fingerprintId: string,
   ) => Promise<boolean>;
   readonly onCreateTag?: (platform: string, name: string) => Promise<string | null>;
+  readonly onCreateGroup?: (platform: string, name: string) => Promise<string | null>;
+  readonly onProbeProxy?: (binding: ProxyBindingConfig) => Promise<ProxyProbeResult | null>;
+  readonly onGenerateFingerprint?: (name: string) => Promise<DeviceFingerprintProfile | null>;
   readonly onOpenTagManager?: () => void;
+  readonly onOpenProxyPool?: () => void;
+  readonly onOpenFingerprintVault?: () => void;
 }
+
+interface InitialSnapshot {
+  readonly notes: string;
+  readonly tags: readonly string[];
+  readonly groupId: string;
+  readonly proxy: AccountProxyDraft;
+  readonly fingerprintId: string;
+}
+
+function areTagSetsEqual(a: readonly string[], b: readonly string[]): boolean {
+  const norm = (list: readonly string[]) =>
+    Array.from(new Set(list.map((t) => t.trim().toLowerCase()).filter(Boolean))).sort();
+  const na = norm(a);
+  const nb = norm(b);
+  return na.length === nb.length && na.every((v, idx) => v === nb[idx]);
+}
+
+function reconcileTagsAfterRegistryChange(
+  current: readonly string[],
+  prev: readonly AccountTag[],
+  next: readonly AccountTag[],
+): string[] | null {
+  if (prev.length === 0) return null;
+  const nextById = new Map(next.map((t) => [t.id, t.name]));
+  const renamed = new Map<string, string>();
+  const deleted = new Set<string>();
+  for (const oldTag of prev) {
+    const nextName = nextById.get(oldTag.id);
+    if (!nextName) deleted.add(oldTag.name.toLowerCase());
+    else if (nextName !== oldTag.name) renamed.set(oldTag.name.toLowerCase(), nextName);
+  }
+  if (renamed.size === 0 && deleted.size === 0) return null;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of current) {
+    const lower = item.toLowerCase();
+    if (deleted.has(lower)) continue;
+    const mapped = renamed.get(lower) ?? item;
+    const mk = mapped.toLowerCase();
+    if (!seen.has(mk)) {
+      seen.add(mk);
+      out.push(mapped);
+    }
+  }
+  return out;
+}
+
+const selectStyle: React.CSSProperties = {
+  backgroundColor: "var(--mote-surface-subtle)",
+  color: "var(--mote-text-primary)",
+  border: "1px solid var(--mote-border)",
+};
+
+const MetaDialogHeader: React.FC<{
+  readonly title: string;
+  readonly account: PublicAccountEnvelope;
+  readonly privacyMode: boolean;
+  readonly onClose: () => void;
+}> = ({ title, account, privacyMode, onClose }) => {
+  const plugin = getAIPlatformPlugin(account.platform);
+  const rawIdentity = account.projection.title || account.identity || account.id;
+  const softBg = plugin?.brandSoftBg ?? "var(--mote-accent-soft)";
+  const accent = plugin?.brandColorLight ?? "var(--mote-accent)";
+  return (
+    <div
+      className="flex items-center justify-between gap-3 px-5 py-3.5"
+      style={{ borderBottom: "1px solid var(--mote-border)" }}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+          style={{ backgroundColor: softBg, color: accent }}
+        >
+          <PlatformBrandIcon platformId={account.platform} size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h2 className="text-[14.5px] font-semibold tracking-tight" style={{ color: "var(--mote-text-primary)" }}>
+              {title}
+            </h2>
+            {account.projection.planLabel && (
+              <MoteBadge tone={planBadgeTone(account.projection.planLabel)}>
+                {account.projection.planLabel}
+              </MoteBadge>
+            )}
+          </div>
+          <div className="mt-0.5 truncate text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            {maskIdentity(rawIdentity, privacyMode)}
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="关闭弹窗"
+        data-testid="meta-dialog-close"
+        className="mote-focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors cursor-pointer"
+        style={{ color: "var(--mote-text-tertiary)" }}
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
+};
+
+const GroupField: React.FC<{
+  readonly platform: string;
+  readonly groupId: string;
+  readonly scopedGroups: readonly AccountGroup[];
+  readonly disabled: boolean;
+  readonly onChangeGroupId: (id: string) => void;
+  readonly onCreateGroup?: (platform: string, name: string) => Promise<string | null>;
+}> = ({ platform, groupId, scopedGroups, disabled, onChangeGroupId, onCreateGroup }) => {
+  const [adding, setAdding] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const handleCreate = async () => {
+    const clean = draftName.trim();
+    if (!onCreateGroup || !clean || creating) return;
+    setCreating(true);
+    try {
+      const createdId = await onCreateGroup(platform, clean);
+      if (createdId) {
+        onChangeGroupId(createdId);
+        setDraftName("");
+        setAdding(false);
+      }
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label htmlFor="meta-group-select" className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+          所属分组
+        </label>
+        {onCreateGroup && (
+          <button
+            type="button"
+            data-testid="meta-toggle-new-group"
+            disabled={disabled}
+            onClick={() => setAdding((v) => !v)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline disabled:opacity-50"
+            style={{ color: "var(--mote-accent)" }}
+          >
+            <FolderPlus size={11} />
+            <span>{adding ? "收起" : "新建分组"}</span>
+          </button>
+        )}
+      </div>
+      <select
+        id="meta-group-select"
+        aria-label="所属分组"
+        disabled={disabled}
+        value={groupId}
+        onChange={(e) => onChangeGroupId(e.target.value)}
+        className="mote-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
+        style={selectStyle}
+      >
+        <option value="">未分组</option>
+        {scopedGroups.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </select>
+      {adding && onCreateGroup && (
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <div className="min-w-0 flex-1">
+            <MoteInput
+              autoFocus
+              data-testid="meta-new-group-input"
+              value={draftName}
+              disabled={disabled || creating}
+              placeholder="输入分组名，回车创建并选中"
+              onChange={(e) => setDraftName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setAdding(false);
+                  return;
+                }
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  void handleCreate();
+                }
+              }}
+            />
+          </div>
+          <MoteButton
+            size="sm"
+            variant="secondary"
+            data-testid="meta-create-group-btn"
+            disabled={disabled || creating || !draftName.trim()}
+            icon={<Plus size={12} />}
+            onClick={() => void handleCreate()}
+          >
+            创建
+          </MoteButton>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   open,
@@ -48,21 +274,37 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   fingerprintProfiles = [],
   accountProxy,
   accountFingerprintId = "",
+  privacyMode = false,
   onClose,
   onSaveMeta,
   onSaveAccountProxy,
   onSaveAccountFingerprint,
   onCreateTag,
+  onCreateGroup,
+  onProbeProxy,
+  onGenerateFingerprint,
   onOpenTagManager,
+  onOpenProxyPool,
+  onOpenFingerprintVault,
 }) => {
+  const isOpen = Boolean((open ?? Boolean(account)) && account);
+  const accountKey = account ? `${account.platform}:${account.id}` : "";
   const [notes, setNotes] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [groupId, setGroupId] = useState("");
-  const [proxySelect, setProxySelect] = useState("inherit");
+  const [proxyDraft, setProxyDraft] = useState<AccountProxyDraft>(() => proxyDraftFromConfig(accountProxy));
   const [fingerprintSelect, setFingerprintSelect] = useState("");
+  const [initial, setInitial] = useState<InitialSnapshot>(() => ({
+    notes: "",
+    tags: [],
+    groupId: "",
+    proxy: proxyDraftFromConfig(accountProxy),
+    fingerprintId: "",
+  }));
   const [saving, setSaving] = useState(false);
   const prevScopedTagsRef = useRef<readonly AccountTag[]>([]);
   const extraSubmitRef = useRef<(() => Promise<boolean>) | null>(null);
+  const wasOpenKeyRef = useRef("");
 
   const registerSubmit = useCallback((fn: (() => Promise<boolean>) | null) => {
     extraSubmitRef.current = fn;
@@ -74,6 +316,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
     ? plugin?.renderAccountMetaExtra?.({ account, notes, registerSubmit })
     : null;
   const hasExtra = Boolean(extraNode);
+  const hasNetworkSection = Boolean(onSaveAccountProxy || onSaveAccountFingerprint);
 
   const scopedGroups = account ? groups.filter((g) => g.platform === account.platform) : [];
   const scopedRegisteredTags = useMemo(
@@ -88,10 +331,9 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   );
   const availableTags = useMemo(() => {
     if (!account) return [];
-    const registered = scopedRegisteredTags.map((t) => t.name);
     const out: string[] = [];
     const seen = new Set<string>();
-    for (const t of [...registered, ...fallbackTags]) {
+    for (const t of [...scopedRegisteredTags.map((x) => x.name), ...fallbackTags]) {
       const lower = t.toLowerCase();
       if (seen.has(lower)) continue;
       seen.add(lower);
@@ -101,77 +343,72 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   }, [account, scopedRegisteredTags, fallbackTags]);
 
   useEffect(() => {
-    if (!open || !account) return;
-    setNotes(account.notes ?? "");
-    setSelectedTags([...(account.tags ?? [])]);
-    setGroupId(account.groupId ?? "");
-    if (accountProxy?.mode === "direct") {
-      setProxySelect("direct");
-    } else if (accountProxy?.mode === "profile" && accountProxy.profileId) {
-      setProxySelect(`profile:${accountProxy.profileId}`);
-    } else {
-      setProxySelect("inherit");
+    if (!isOpen || !account) {
+      wasOpenKeyRef.current = "";
+      return;
     }
-    setFingerprintSelect(accountFingerprintId || "");
+    if (wasOpenKeyRef.current === accountKey) return;
+    wasOpenKeyRef.current = accountKey;
+    const snap: InitialSnapshot = {
+      notes: account.notes ?? "",
+      tags: [...(account.tags ?? [])],
+      groupId: account.groupId ?? "",
+      proxy: proxyDraftFromConfig(accountProxy),
+      fingerprintId: accountFingerprintId || "",
+    };
+    setInitial(snap);
+    setNotes(snap.notes);
+    setSelectedTags([...snap.tags]);
+    setGroupId(snap.groupId);
+    setProxyDraft(snap.proxy);
+    setFingerprintSelect(snap.fingerprintId);
     prevScopedTagsRef.current = scopedRegisteredTags;
     extraSubmitRef.current = null;
-  }, [open, account?.id, account?.platform, accountProxy, accountFingerprintId]);
+  }, [isOpen, accountKey, account, accountProxy, accountFingerprintId, scopedRegisteredTags]);
 
   useEffect(() => {
     if (!account) return;
     const prev = prevScopedTagsRef.current;
     prevScopedTagsRef.current = scopedRegisteredTags;
-    if (prev.length === 0) return;
-    const nextById = new Map(scopedRegisteredTags.map((t) => [t.id, t.name]));
-    const renamed = new Map<string, string>();
-    const deleted = new Set<string>();
-    for (const oldTag of prev) {
-      const nextName = nextById.get(oldTag.id);
-      if (!nextName) {
-        deleted.add(oldTag.name.toLowerCase());
-      } else if (nextName !== oldTag.name) {
-        renamed.set(oldTag.name.toLowerCase(), nextName);
-      }
-    }
-    if (renamed.size === 0 && deleted.size === 0) return;
-    setSelectedTags((cur) => {
-      const out: string[] = [];
-      const seen = new Set<string>();
-      for (const item of cur) {
-        const lower = item.toLowerCase();
-        if (deleted.has(lower)) continue;
-        const mapped = renamed.get(lower) ?? item;
-        const mk = mapped.toLowerCase();
-        if (!seen.has(mk)) {
-          seen.add(mk);
-          out.push(mapped);
-        }
-      }
-      return out;
-    });
+    setSelectedTags((cur) => reconcileTagsAfterRegistryChange(cur, prev, scopedRegisteredTags) ?? cur);
   }, [account, scopedRegisteredTags]);
 
+  const metaDirty =
+    notes.trim() !== initial.notes.trim() ||
+    groupId !== initial.groupId ||
+    !areTagSetsEqual(selectedTags, initial.tags);
+  const proxyDirty = Boolean(onSaveAccountProxy && !areProxyDraftsEqual(proxyDraft, initial.proxy));
+  const fpDirty = Boolean(onSaveAccountFingerprint && fingerprintSelect !== initial.fingerprintId);
+  const dirtyCount = (metaDirty ? 1 : 0) + (proxyDirty ? 1 : 0) + (fpDirty ? 1 : 0);
+  const proxyValidationError = proxyDirty ? validateProxyDraft(proxyDraft) : null;
+  const canSubmit = !saving && !proxyValidationError && (dirtyCount > 0 || hasExtra);
+
+  const handleReset = () => {
+    setNotes(initial.notes);
+    setSelectedTags([...initial.tags]);
+    setGroupId(initial.groupId);
+    setProxyDraft(initial.proxy);
+    setFingerprintSelect(initial.fingerprintId);
+  };
+
   const handleSubmit = async () => {
-    if (!account) return;
+    if (!account || saving) return;
+    if (proxyValidationError) {
+      showMoteToast(proxyValidationError);
+      return;
+    }
+    if (dirtyCount === 0 && !hasExtra) return;
     setSaving(true);
     try {
       let ok = true;
-      if (extraSubmitRef.current) {
-        ok = await extraSubmitRef.current();
-      }
-      if (ok) {
+      if (extraSubmitRef.current) ok = await extraSubmitRef.current();
+      if (ok && (metaDirty || !hasNetworkSection)) {
         ok = await onSaveMeta(notes.trim(), selectedTags, groupId);
       }
-      if (ok && onSaveAccountProxy) {
-        const nextProxy: ProxyBindingConfig =
-          proxySelect === "direct"
-            ? { mode: "direct" }
-            : proxySelect.startsWith("profile:")
-              ? { mode: "profile", profileId: proxySelect.slice("profile:".length) }
-              : { mode: "inherit" };
-        ok = await onSaveAccountProxy(account.platform, account.id, nextProxy);
+      if (ok && proxyDirty && onSaveAccountProxy) {
+        ok = await onSaveAccountProxy(account.platform, account.id, proxyConfigFromDraft(proxyDraft));
       }
-      if (ok && onSaveAccountFingerprint) {
+      if (ok && fpDirty && onSaveAccountFingerprint) {
         ok = await onSaveAccountFingerprint(account.platform, account.id, fingerprintSelect);
       }
       if (ok) onClose();
@@ -180,168 +417,187 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
     }
   };
 
-  const isOpen = open ?? Boolean(account);
-  const label = account ? account.projection.title || account.identity || account.id : undefined;
+  const title = customTitle || "编辑账号资料与隔离配置";
+  const label = account ? account.projection.title || account.identity || account.id : "";
 
   return (
     <MoteDialogFrame
-      open={Boolean(isOpen && account)}
+      open={isOpen}
       onClose={onClose}
-      title={customTitle || "编辑账号备注、标签与分组"}
-      subtitle={label}
-      size="sm"
-      fixedHeight={hasExtra ? "590px" : onSaveAccountProxy ? "530px" : "430px"}
-      footer={
-        <>
-          <MoteButton variant="secondary" onClick={onClose}>
-            取消
-          </MoteButton>
-          <MoteButton variant="primary" disabled={saving} onClick={() => void handleSubmit()}>
-            保存
-          </MoteButton>
-        </>
+      title={title}
+      size={hasNetworkSection ? undefined : "sm"}
+      maxWidth={hasNetworkSection ? "min(820px, 94vw)" : undefined}
+      surfaceStyle={hasNetworkSection ? { width: "min(820px, 94vw)" } : undefined}
+      scrollable={!hasNetworkSection}
+      bodyClassName={hasNetworkSection ? "flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-3.5" : undefined}
+      fixedHeight={
+        hasNetworkSection
+          ? hasExtra
+            ? "min(660px, 90vh)"
+            : "min(640px, 90vh)"
+          : hasExtra
+            ? "520px"
+            : "420px"
       }
-    >
-      <div className="flex flex-col gap-3">
-        {extraNode}
-        <div>
-          <label
-            className="mb-1 block text-[11px] font-medium"
-            style={{ color: "var(--mote-text-secondary)" }}
-          >
-            所属分组
-          </label>
-          <select
-            value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
-            className="mote-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-            style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              color: "var(--mote-text-primary)",
-              border: "1px solid var(--mote-border)",
-            }}
-          >
-            <option value="">未分组</option>
-            {scopedGroups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label
-            className="mb-1 block text-[11px] font-medium"
-            style={{ color: "var(--mote-text-secondary)" }}
-          >
-            备注
-          </label>
-          <MoteInput
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="如：主力工作号 / 备用号"
+      testId="account-meta-dialog"
+      customHeader={
+        account ? (
+          <MetaDialogHeader
+            title={title}
+            account={account}
+            privacyMode={privacyMode}
+            onClose={onClose}
           />
-        </div>
-        <div>
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <label
-              className="text-[11px] font-medium"
-              style={{ color: "var(--mote-text-secondary)" }}
-            >
-              自定义标签（直接点选或新建）
-            </label>
-            {onOpenTagManager && (
+        ) : undefined
+      }
+      footer={
+        <div className="flex w-full items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2 text-[11px]" style={{ color: "var(--mote-text-tertiary)" }}>
+            <span data-testid="meta-dirty-hint">
+              {dirtyCount > 0 ? `有 ${dirtyCount} 项未保存更改 · Ctrl+Enter 保存` : "Ctrl+Enter 保存"}
+            </span>
+            {dirtyCount > 0 && (
               <button
                 type="button"
-                data-testid="meta-open-tag-manager"
-                onClick={onOpenTagManager}
-                className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-                style={{ color: "var(--mote-accent)" }}
+                data-testid="meta-reset-btn"
+                disabled={saving}
+                onClick={handleReset}
+                className="inline-flex items-center gap-1 font-medium cursor-pointer hover:underline disabled:opacity-50"
+                style={{ color: "var(--mote-text-secondary)" }}
               >
-                <Tags size={11} />
-                管理标签
+                <RotateCcw size={11} />
+                <span>重置</span>
               </button>
             )}
           </div>
-          <TagSelector
-            availableTags={availableTags}
-            selectedTags={selectedTags}
-            onChangeSelected={setSelectedTags}
-            onCreateTag={
-              account && onCreateTag ? (tagName) => onCreateTag(account.platform, tagName) : undefined
-            }
-            disabled={saving}
-            testIdPrefix="meta-tag-selector"
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            <MoteButton variant="secondary" onClick={onClose}>
+              取消
+            </MoteButton>
+            <MoteButton
+              variant="primary"
+              data-testid="meta-save-btn"
+              disabled={!canSubmit}
+              onClick={() => void handleSubmit()}
+            >
+              保存
+            </MoteButton>
+          </div>
         </div>
-        {(onSaveAccountProxy || onSaveAccountFingerprint) && (
-          <div
-            className="flex flex-col gap-2 rounded-[10px] p-2.5"
-            style={{
-              backgroundColor: "var(--mote-surface-subtle)",
-              border: "1px solid var(--mote-border)",
-            }}
-          >
-            <div className="text-[11px] font-semibold" style={{ color: "var(--mote-text-primary)" }}>
-              同源代理与粘性设备指纹（后台刷新 / 查额 / 多开默认）
+      }
+    >
+      <div
+        className={
+          hasNetworkSection
+            ? "grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-12 md:overflow-hidden"
+            : "flex flex-col gap-3"
+        }
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && canSubmit) {
+            e.preventDefault();
+            void handleSubmit();
+          }
+        }}
+      >
+        <div
+          className={
+            hasNetworkSection
+              ? "flex min-h-0 flex-col gap-3 md:col-span-6 md:overflow-y-auto md:pr-1"
+              : "flex flex-col gap-3"
+          }
+        >
+          {extraNode}
+          {account && (
+            <GroupField
+              platform={account.platform}
+              groupId={groupId}
+              scopedGroups={scopedGroups}
+              disabled={saving}
+              onChangeGroupId={setGroupId}
+              onCreateGroup={onCreateGroup}
+            />
+          )}
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor="meta-notes-input" className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                备注
+              </label>
+              {notes && (
+                <button
+                  type="button"
+                  data-testid="meta-clear-notes-btn"
+                  disabled={saving}
+                  onClick={() => setNotes("")}
+                  className="inline-flex items-center gap-1 text-[10.5px] cursor-pointer hover:underline disabled:opacity-50"
+                  style={{ color: "var(--mote-text-tertiary)" }}
+                >
+                  <Eraser size={10} />
+                  <span>清空</span>
+                </button>
+              )}
             </div>
-            {onSaveAccountProxy && (
-              <div>
-                <label
-                  className="mb-1 block text-[10px]"
-                  style={{ color: "var(--mote-text-secondary)" }}
+            <textarea
+              id="meta-notes-input"
+              aria-label="备注"
+              data-testid="meta-notes-input"
+              rows={3}
+              disabled={saving}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="如：主力工作号 / 购买渠道 / 到期日期 / 风控说明"
+              className="mote-focus-ring w-full resize-none rounded-[8px] px-2.5 py-2 text-xs leading-5 outline-none"
+              style={selectStyle}
+            />
+          </div>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label className="text-[11px] font-medium" style={{ color: "var(--mote-text-secondary)" }}>
+                自定义标签（直接点选或新建）
+              </label>
+              {onOpenTagManager && (
+                <button
+                  type="button"
+                  data-testid="meta-open-tag-manager"
+                  onClick={onOpenTagManager}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
+                  style={{ color: "var(--mote-accent)" }}
                 >
-                  账号绑定代理
-                </label>
-                <select
-                  aria-label="账号绑定代理"
-                  value={proxySelect}
-                  onChange={(e) => setProxySelect(e.target.value)}
-                  className="mote-focus-ring h-7 w-full rounded-[7px] px-2 text-[11px] outline-none"
-                  style={{
-                    backgroundColor: "var(--mote-surface)",
-                    color: "var(--mote-text-primary)",
-                    border: "1px solid var(--mote-border)",
-                  }}
-                >
-                  <option value="inherit">跟随平台默认 / 系统代理</option>
-                  <option value="direct">强制直连</option>
-                  {proxyProfiles.map((p) => (
-                    <option key={p.id} value={`profile:${p.id}`}>
-                      {p.name} ({p.displayEndpoint})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            {onSaveAccountFingerprint && (
-              <div>
-                <label
-                  className="mb-1 block text-[10px]"
-                  style={{ color: "var(--mote-text-secondary)" }}
-                >
-                  账号绑定设备指纹
-                </label>
-                <select
-                  aria-label="账号绑定设备指纹"
-                  value={fingerprintSelect}
-                  onChange={(e) => setFingerprintSelect(e.target.value)}
-                  className="mote-focus-ring h-7 w-full rounded-[7px] px-2 text-[11px] outline-none"
-                  style={{
-                    backgroundColor: "var(--mote-surface)",
-                    color: "var(--mote-text-primary)",
-                    border: "1px solid var(--mote-border)",
-                  }}
-                >
-                  <option value="">默认（按多开实例各自自动隔离）</option>
-                  {fingerprintProfiles.map((fp) => (
-                    <option key={fp.id} value={fp.id}>
-                      {fp.name} ({fp.machineId.slice(0, 8)}…)
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+                  <Tags size={11} />
+                  <span>管理标签</span>
+                </button>
+              )}
+            </div>
+            <TagSelector
+              availableTags={availableTags}
+              selectedTags={selectedTags}
+              onChangeSelected={setSelectedTags}
+              onCreateTag={
+                account && onCreateTag ? (tagName) => onCreateTag(account.platform, tagName) : undefined
+              }
+              disabled={saving}
+              testIdPrefix="meta-tag-selector"
+            />
+          </div>
+        </div>
+
+        {hasNetworkSection && (
+          <div className="min-h-0 md:col-span-6 md:overflow-y-auto md:pr-1">
+            <AccountMetaNetworkSection
+              accountLabel={label}
+              showProxy={Boolean(onSaveAccountProxy)}
+              showFingerprint={Boolean(onSaveAccountFingerprint)}
+              proxyDraft={proxyDraft}
+              proxyProfiles={proxyProfiles}
+              fingerprintSelect={fingerprintSelect}
+              fingerprintProfiles={fingerprintProfiles}
+              disabled={saving}
+              onChangeProxyDraft={setProxyDraft}
+              onChangeFingerprintSelect={setFingerprintSelect}
+              onProbeProxy={onProbeProxy}
+              onGenerateFingerprint={onGenerateFingerprint}
+              onOpenProxyPool={onOpenProxyPool}
+              onOpenFingerprintVault={onOpenFingerprintVault}
+            />
           </div>
         )}
       </div>

@@ -37,7 +37,6 @@ export const kiroAIPlugin: AIPlatformClientPlugin<KiroPayload, KiroQuota, KiroSe
   refreshSkipRuleDesc: "自动跳过上游已暂停（TemporarilySuspended）与需重新授权的账号。",
   autoGuardSwitchDesc: "自动跳过封禁/需重登账号，挑选剩余配额最高账号接管",
   clientPathEntries: [{ key: "kiro", label: "Kiro" }],
-  getDetailTitle: () => "Kiro Credits 与 AWS 授权详情",
   order: 60,
   defaultPinned: false,
   renderIcon: (props) => <KiroIcon {...props} />,

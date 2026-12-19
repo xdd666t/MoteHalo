@@ -18,7 +18,7 @@ import {
   Square,
   KeyRound,
 } from "lucide-react";
-import { MoteButton, MoteDialogFrame } from "@mote/core-design-system";
+import { MoteButton, MoteDialogFrame, useRetainedPresence } from "@mote/core-design-system";
 import { maskIdentity, useAIStore, type SwitchProgressStep, type SwitchSessionState } from "@mote/ai-sdk";
 
 const AUTO_CLOSE_MS = 1800;
@@ -226,6 +226,8 @@ function resolveHeaderMeta(session: SwitchSessionState): {
 
 export const SwitchProgressDialog: React.FC = () => {
   const session = useAIStore((s) => s.switchSession);
+  const sessionPresence = useRetainedPresence(session, "modal");
+  const renderedSession = sessionPresence.value;
   const privacyMode = useAIStore((s) => s.overview?.globalSettings.privacyMode ?? false);
   const minimizeSwitchSession = useAIStore((s) => s.minimizeSwitchSession);
   const dismissSwitchSession = useAIStore((s) => s.dismissSwitchSession);
@@ -258,26 +260,26 @@ export const SwitchProgressDialog: React.FC = () => {
   }, [open, isCleanSuccess, session?.finishedAtMs, dismissSwitchSession]);
 
   const visibleSteps = useMemo(() => {
-    if (!session) return [];
-    return session.steps.filter((st) => st.status !== "skipped");
-  }, [session]);
+    if (!renderedSession) return [];
+    return renderedSession.steps.filter((st) => st.status !== "skipped");
+  }, [renderedSession]);
 
-  if (!session) return null;
+  if (!sessionPresence.present || !renderedSession) return null;
 
   const doneCount = visibleSteps.filter((st) => st.status === "done" || st.status === "warning").length;
   const pct =
-    session.status === "completed"
+    renderedSession.status === "completed"
       ? 100
       : visibleSteps.length > 0
         ? Math.max(8, Math.round((doneCount / visibleSteps.length) * 100))
         : 10;
 
-  const elapsedMs = (session.finishedAtMs ?? nowMs) - session.startedAtMs;
+  const elapsedMs = (renderedSession.finishedAtMs ?? nowMs) - renderedSession.startedAtMs;
   const remainingAutoCloseMs =
-    isCleanSuccess && session.finishedAtMs ? Math.max(0, AUTO_CLOSE_MS - (nowMs - session.finishedAtMs)) : 0;
-  const maskedAccount = maskIdentity(session.accountLabel, privacyMode);
-  const header = resolveHeaderMeta(session);
-  const diagnosticText = session.error || session.warning || "";
+    isCleanSuccess && renderedSession.finishedAtMs ? Math.max(0, AUTO_CLOSE_MS - (nowMs - renderedSession.finishedAtMs)) : 0;
+  const maskedAccount = maskIdentity(renderedSession.accountLabel, privacyMode);
+  const header = resolveHeaderMeta(renderedSession);
+  const diagnosticText = renderedSession.error || renderedSession.warning || "";
   const needsPathConfig = diagnosticText.includes("路径");
 
   const handleCloseRequest = () => {
@@ -289,12 +291,12 @@ export const SwitchProgressDialog: React.FC = () => {
   };
 
   const handleRetry = () => {
-    if (session.customRetry) {
-      void Promise.resolve(session.customRetry()).catch(() => {});
+    if (renderedSession.customRetry) {
+      void Promise.resolve(renderedSession.customRetry()).catch(() => {});
       return;
     }
-    if (session.retryOpts) {
-      void switchAccount(session.retryOpts).catch(() => {});
+    if (renderedSession.retryOpts) {
+      void switchAccount(renderedSession.retryOpts).catch(() => {});
     }
   };
 
@@ -303,7 +305,7 @@ export const SwitchProgressDialog: React.FC = () => {
       <div className="min-w-0 flex-1 text-[11.5px]" style={{ color: "var(--mote-text-tertiary)" }}>
         {isRunning ? (
           <span className="truncate block">
-            {session.customTitles?.footerHint || "遵循正常退出与自然冷却流程，防止孤儿进程与风控异常"}
+            {renderedSession.customTitles?.footerHint || "遵循正常退出与自然冷却流程，防止孤儿进程与风控异常"}
           </span>
         ) : isCleanSuccess ? (
           <span className="inline-flex items-center gap-1 font-mono tabular-nums">
@@ -340,14 +342,14 @@ export const SwitchProgressDialog: React.FC = () => {
           </MoteButton>
         )}
 
-        {session.status === "failed" && (
+        {renderedSession.status === "failed" && (
           <>
             <MoteButton
               variant="secondary"
               size="sm"
               onClick={() => {
                 dismissSwitchSession();
-                openDialog({ kind: "history", platform: session.platform });
+                openDialog({ kind: "history", platform: renderedSession.platform });
               }}
             >
               <History size={13} />
@@ -362,7 +364,7 @@ export const SwitchProgressDialog: React.FC = () => {
 
         {!isRunning && (
           <MoteButton
-            variant={session.status === "failed" ? "secondary" : "primary"}
+            variant={renderedSession.status === "failed" ? "secondary" : "primary"}
             size="sm"
             data-testid="switch-progress-close"
             onClick={dismissSwitchSession}
@@ -379,7 +381,7 @@ export const SwitchProgressDialog: React.FC = () => {
       open={open}
       onClose={handleCloseRequest}
       title={header.title}
-      subtitle={`${session.platformLabel} · ${maskedAccount}`}
+      subtitle={`${renderedSession.platformLabel} · ${maskedAccount}`}
       icon={header.icon}
       size="sm"
       maxWidth="472px"
@@ -392,7 +394,7 @@ export const SwitchProgressDialog: React.FC = () => {
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 text-[11.5px]">
           <span className="truncate font-medium" style={{ color: "var(--mote-text-secondary)" }}>
-            {session.detail || session.message || "正在执行切号流程"}
+            {renderedSession.detail || renderedSession.message || "正在执行切号流程"}
           </span>
           <span
             className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums"
@@ -435,9 +437,9 @@ export const SwitchProgressDialog: React.FC = () => {
             data-testid="switch-progress-diagnostic"
             className="rounded-[10px] px-3 py-2 text-[12px] leading-5"
             style={{
-              backgroundColor: session.status === "failed" ? "var(--mote-danger-soft)" : "var(--mote-warning-soft)",
-              color: session.status === "failed" ? "var(--mote-danger)" : "var(--mote-warning)",
-              border: `1px solid ${session.status === "failed" ? "var(--mote-danger)" : "var(--mote-warning)"}`,
+              backgroundColor: renderedSession.status === "failed" ? "var(--mote-danger-soft)" : "var(--mote-warning-soft)",
+              color: renderedSession.status === "failed" ? "var(--mote-danger)" : "var(--mote-warning)",
+              border: `1px solid ${renderedSession.status === "failed" ? "var(--mote-danger)" : "var(--mote-warning)"}`,
             }}
           >
             {diagnosticText}

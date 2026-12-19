@@ -129,7 +129,7 @@ export const GrokAccountCard: React.FC<{
         <AccountCardAlertBanner
           message={alertMessage}
           detail={alertDetail}
-          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
           actions={
             <button
               type="button"
@@ -158,7 +158,7 @@ export const GrokAccountCard: React.FC<{
         selected={ctx.isSelected}
         selectTestId={`grok-select-${account.id}`}
         onToggleSelect={ctx.onToggleSelect}
-        onOpenDetail={() => ctx.onOpenDetail("all")}
+        onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}
       />

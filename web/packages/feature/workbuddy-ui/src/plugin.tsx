@@ -70,7 +70,6 @@ export const workbuddyAIPlugin: AIPlatformClientPlugin<
     { key: "workbuddy", label: "WorkBuddy 国内版" },
     { key: "workbuddy_ai", label: "WorkBuddy AI 国际版" },
   ],
-  getDetailTitle: () => "WorkBuddy 积分包与签到详情",
   order: 30,
   defaultPinned: true,
   renderIcon: (props) => <WorkBuddyIcon {...props} />,

@@ -76,7 +76,10 @@ describe("Unified Radix/shadcn design-system primitives", () => {
 
     render(<Harness />);
     fireEvent.click(screen.getByTestId("pop-trigger"));
-    expect(screen.getByTestId("demo-popover")).toBeTruthy();
+    const pop = screen.getByTestId("demo-popover");
+    expect(pop).toBeTruthy();
+    expect(pop.className).toContain("mote-popover-surface");
+    expect(pop.getAttribute("data-state")).toBe("open");
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("demo-popover")).toBeNull();

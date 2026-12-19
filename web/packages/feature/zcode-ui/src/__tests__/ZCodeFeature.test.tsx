@@ -140,7 +140,6 @@ describe("@mote/feature-zcode-ui", () => {
 
     const detailCtx: PlatformDetailRenderContext<ZCodePayload, ZCodeQuota> = {
       account: makeZCodeCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };

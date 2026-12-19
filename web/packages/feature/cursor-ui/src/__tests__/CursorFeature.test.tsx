@@ -133,7 +133,6 @@ describe("@mote/feature-cursor-ui", () => {
 
     const detailCtx: PlatformDetailRenderContext<CursorPayload, CursorQuota> = {
       account: makeCursorCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };

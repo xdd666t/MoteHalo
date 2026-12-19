@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useAppEnvironment, useRpcQuery } from "@mote/app-desktop-ipc";
-import { showMoteToast } from "@mote/core-design-system";
+import { showMoteToast, useRetainedPresence } from "@mote/core-design-system";
 import {
   AIStoreContext,
   DefaultGlobalAISettings,
@@ -11,6 +11,7 @@ import {
   maskIdentity,
   useAIStore,
   useOptionalAIStoreApi,
+  type AIDialogRequest,
   type ClientStatus,
 } from "@mote/ai-sdk";
 import { AIProgressBannerHost } from "./AIProgressBannerHost";
@@ -20,10 +21,11 @@ import { SwitchProgressDialog } from "./dialogs/account/SwitchProgressDialog";
 
 export const AIWorkbenchDialogsHost: React.FC = () => {
   const activeDialog = useAIStore((s) => s.activeDialog);
-  if (!activeDialog) return null;
+  const dialogPresence = useRetainedPresence(activeDialog, "modal");
+  if (!dialogPresence.present || !dialogPresence.value) return null;
   return (
     <React.Suspense fallback={null}>
-      <AIWorkbenchDialogsHostInner />
+      <AIWorkbenchDialogsHostInner activeDialog={dialogPresence.value} open={dialogPresence.open} />
     </React.Suspense>
   );
 };
@@ -37,9 +39,11 @@ const INFRA_DIALOG_KINDS = new Set([
   "instance_editor",
 ]);
 
-const AIWorkbenchDialogsHostInner: React.FC = () => {
+const AIWorkbenchDialogsHostInner: React.FC<{
+  readonly activeDialog: AIDialogRequest;
+  readonly open: boolean;
+}> = ({ activeDialog, open }) => {
   const env = useAppEnvironment();
-  const activeDialog = useAIStore((s) => s.activeDialog);
   const overview = useAIStore((s) => s.overview);
   const platforms = useAIStore((s) => s.platforms);
   const loadPlatform = useAIStore((s) => s.loadPlatform);
@@ -50,9 +54,9 @@ const AIWorkbenchDialogsHostInner: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const dialogPlatform = activeDialog && "platform" in activeDialog ? activeDialog.platform : undefined;
+  const dialogPlatform = "platform" in activeDialog ? activeDialog.platform : undefined;
   useEffect(() => {
-    if (!activeDialog) return;
+    if (!open) return;
     if (
       activeDialog.kind === "settings" ||
       activeDialog.kind === "refresh_strategy" ||
@@ -80,10 +84,10 @@ const AIWorkbenchDialogsHostInner: React.FC = () => {
     ) {
       if (!platforms[dialogPlatform]) void loadPlatform(dialogPlatform);
     }
-  }, [activeDialog?.kind, dialogPlatform, overview?.catalog]);
+  }, [open, activeDialog.kind, dialogPlatform, overview?.catalog]);
 
-  const proxyQuery = useRpcQuery("ai.listProxyProfiles", {}, { enabled: activeDialog?.kind === "proxies" });
-  const fpQuery = useRpcQuery("ai.listFingerprintProfiles", {}, { enabled: activeDialog?.kind === "fingerprints" });
+  const proxyQuery = useRpcQuery("ai.listProxyProfiles", {}, { enabled: open && activeDialog.kind === "proxies" });
+  const fpQuery = useRpcQuery("ai.listFingerprintProfiles", {}, { enabled: open && activeDialog.kind === "fingerprints" });
   const proxyProfiles = Array.isArray(proxyQuery.data) ? proxyQuery.data : [];
   const fpProfiles = Array.isArray(fpQuery.data) ? fpQuery.data : [];
 
@@ -158,8 +162,6 @@ const AIWorkbenchDialogsHostInner: React.FC = () => {
     return out;
   }, [platforms, overview?.platforms]);
 
-  if (!activeDialog) return null;
-
   const globalSettings = overview?.globalSettings ?? DefaultGlobalAISettings;
   const privacy = globalSettings.privacyMode;
   const catalog = overview?.catalog ?? [];
@@ -196,6 +198,7 @@ const AIWorkbenchDialogsHostInner: React.FC = () => {
     return (
       <AIInfraDialogsBridge
         env={env}
+        open={open}
         activeDialog={activeDialog}
         snapshot={snapshot}
         platforms={platforms}
@@ -220,6 +223,7 @@ const AIWorkbenchDialogsHostInner: React.FC = () => {
   return (
     <AIAccountDialogsBridge
       env={env}
+      open={open}
       activeDialog={activeDialog}
       snapshot={snapshot}
       globalSettings={globalSettings}
@@ -231,6 +235,8 @@ const AIWorkbenchDialogsHostInner: React.FC = () => {
       tagUsageCountsByPlatform={tagUsageCountsByPlatform}
       proxyProfiles={proxyProfiles}
       fpProfiles={fpProfiles}
+      onRefreshProxies={() => proxyQuery.refetch()}
+      onRefreshFingerprints={() => fpQuery.refetch()}
       copyText={copyText}
       openExternal={openExternal}
       pickClientExe={pickClientExe}

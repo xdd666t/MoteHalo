@@ -118,7 +118,7 @@ export const WorkBuddyAccountCard: React.FC<{
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => ctx.onOpenDetail("all")}
+              onClick={() => ctx.onOpenDetail()}
               className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
               style={{ color: "var(--mote-accent)" }}
             >
@@ -183,7 +183,7 @@ export const WorkBuddyAccountCard: React.FC<{
         <AccountCardAlertBanner
           message={alertMessage}
           detail={alertDetail}
-          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
           actions={
             <button
               type="button"
@@ -244,7 +244,7 @@ export const WorkBuddyAccountCard: React.FC<{
             : undefined
         }
         detailLabel="查看详情"
-        onOpenDetail={() => ctx.onOpenDetail("all")}
+        onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}
       />

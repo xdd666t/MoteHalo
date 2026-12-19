@@ -17,16 +17,17 @@ import {
 import {
   AccountDetailDialog,
   AccountLaunchDialog,
-  AccountMetaDialog,
   BackupExportDialog,
   GroupTagManagerDialog,
   ImportWizardDialog,
   RecycleBinDialog,
   SwitchHistoryDialog,
 } from "../lazyDialogs";
+import { AccountMetaWithSubDialogs } from "./account/meta/AccountMetaSubDialogs";
 
 export interface DialogBridgeCommonProps {
   readonly env: AppEnvironment;
+  readonly open?: boolean;
   readonly activeDialog: AIDialogRequest;
   readonly snapshot?: PlatformSnapshot;
   readonly globalSettings: GlobalAISettings;
@@ -38,6 +39,8 @@ export interface DialogBridgeCommonProps {
   readonly tagUsageCountsByPlatform: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly proxyProfiles: readonly ProxyProfileView[];
   readonly fpProfiles: readonly DeviceFingerprintProfile[];
+  readonly onRefreshProxies?: () => void;
+  readonly onRefreshFingerprints?: () => void;
   readonly copyText: (text: string, label?: string) => void;
   readonly openExternal: (url: string) => void;
   readonly pickClientExe: (label: string) => Promise<string | null>;
@@ -46,6 +49,7 @@ export interface DialogBridgeCommonProps {
 
 export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
   env,
+  open = true,
   activeDialog,
   snapshot,
   globalSettings,
@@ -57,6 +61,8 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
   tagUsageCountsByPlatform,
   proxyProfiles,
   fpProfiles,
+  onRefreshProxies,
+  onRefreshFingerprints,
   copyText,
   openExternal,
   pickClientExe,
@@ -68,10 +74,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
   const loadPlatform = useAIStore((s) => s.loadPlatform);
   const switchAccount = useAIStore((s) => s.switchAccount);
   const deleteAccounts = useAIStore((s) => s.deleteAccounts);
-  const updateAccountMeta = useAIStore((s) => s.updateAccountMeta);
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
-  const setAccountProxy = useAIStore((s) => s.setAccountProxy);
-  const setAccountFingerprint = useAIStore((s) => s.setAccountFingerprint);
   const upsertGroup = useAIStore((s) => s.upsertGroup);
   const deleteGroup = useAIStore((s) => s.deleteGroup);
   const upsertTag = useAIStore((s) => s.upsertTag);
@@ -85,7 +88,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
     case "import":
       return (
         <ImportWizardDialog
-          open
+          open={open}
           platform={activeDialog.platform}
           initialTab={activeDialog.initialTab}
           snapshot={snapshot}
@@ -95,7 +98,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
     case "export":
       return (
         <BackupExportDialog
-          open
+          open={open}
           initialTab={activeDialog.initialTab}
           platform={activeDialog.platform}
           accountIds={activeDialog.accountIds}
@@ -107,9 +110,8 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
       const groupName = account?.groupId ? snapshot?.groups.find((g) => g.id === account.groupId)?.name : undefined;
       return (
         <AccountDetailDialog
-          open
+          open={open}
           account={account}
-          section={activeDialog.section ?? "all"}
           initialTab={activeDialog.initialTab ?? "quota"}
           groupName={groupName}
           proxyBinding={account ? snapshot?.accountProxies?.[account.id] : undefined}
@@ -127,70 +129,30 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
         />
       );
     }
-    case "meta": {
-      const fallbackTags = platformId ? Object.keys(tagUsageCountsByPlatform[platformId] ?? {}) : [];
+    case "meta":
       return (
-        <AccountMetaDialog
-          open
+        <AccountMetaWithSubDialogs
+          env={env}
+          open={open}
           account={account}
-          groups={snapshot?.groups ?? allGroups}
-          tags={snapshot?.tags ?? allTags}
-          fallbackTags={fallbackTags}
-          proxyProfiles={snapshot?.proxyProfiles ?? proxyProfiles}
-          fingerprintProfiles={snapshot?.fingerprintProfiles ?? fpProfiles}
-          accountProxy={account ? snapshot?.accountProxies?.[account.id] : undefined}
-          accountFingerprintId={account ? snapshot?.accountFingerprints?.[account.id] : undefined}
+          snapshot={snapshot}
+          platformId={platformId ?? catalog[0]?.id ?? ""}
+          privacy={privacy}
+          allGroups={allGroups}
+          allTags={allTags}
+          tagUsageCountsByPlatform={tagUsageCountsByPlatform}
+          proxyProfiles={proxyProfiles}
+          fpProfiles={fpProfiles}
+          onRefreshProxies={onRefreshProxies}
+          onRefreshFingerprints={onRefreshFingerprints}
+          copyText={copyText}
           onClose={closeDialog}
-          onSaveMeta={async (notes, tags, groupId) => {
-            if (!account) return false;
-            try {
-              await updateAccountMeta(account.platform, account.id, { notes, tags, groupId });
-              showMoteToast("账号资料已保存");
-              return true;
-            } catch (err) {
-              showMoteToast(err instanceof Error ? err.message : "保存资料失败");
-              return false;
-            }
-          }}
-          onSaveAccountProxy={async (plat, id, binding) => {
-            try {
-              await setAccountProxy(plat, id, binding);
-              return true;
-            } catch (err) {
-              showMoteToast(err instanceof Error ? err.message : "保存代理绑定失败");
-              return false;
-            }
-          }}
-          onSaveAccountFingerprint={async (plat, id, fpId) => {
-            try {
-              await setAccountFingerprint(plat, id, fpId);
-              return true;
-            } catch (err) {
-              showMoteToast(err instanceof Error ? err.message : "保存设备指纹绑定失败");
-              return false;
-            }
-          }}
-          onCreateTag={async (plat, name) => {
-            try {
-              await upsertTag(plat, name);
-              return name;
-            } catch {
-              return null;
-            }
-          }}
-          onOpenTagManager={() =>
-            openDialog({
-              kind: "group_tags",
-              platform: account?.platform ?? catalog[0]?.id ?? "",
-              initialTab: "tags",
-            })
-          }
         />
       );
-    }
     case "launch":
       return (
         <AccountLaunchDialog
+          open={open}
           target={{
             platform: activeDialog.platform,
             accountId: activeDialog.accountId,
@@ -241,7 +203,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
       const platLabel = getAIPlatformPlugin(activeDialog.platform)?.displayName ?? activeDialog.platform;
       return (
         <MoteConfirmDialog
-          open
+          open={open}
           title="移入加密回收站"
           description={`确定将 ${platLabel}「${maskIdentity(activeDialog.label, privacy)}」移入加密回收站吗？凭据副本将被保留，可随时在回收站无损恢复，不会影响本机官方客户端登录文件。`}
           confirmLabel="移入回收站"
@@ -259,7 +221,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
     case "group_tags":
       return (
         <GroupTagManagerDialog
-          open
+          open={open}
           initialPlatform={activeDialog.platform}
           initialTab={activeDialog.initialTab}
           traceManager={env.traceManager}
@@ -306,7 +268,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
     case "recycle":
       return (
         <RecycleBinDialog
-          open
+          open={open}
           initialPlatform={activeDialog.platform}
           privacyMode={privacy}
           onClose={closeDialog}
@@ -315,7 +277,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
     case "history":
       return (
         <SwitchHistoryDialog
-          open
+          open={open}
           initialPlatform={activeDialog.platform}
           privacyMode={privacy}
           onClose={closeDialog}

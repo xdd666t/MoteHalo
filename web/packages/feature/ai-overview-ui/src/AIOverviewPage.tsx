@@ -278,7 +278,7 @@ const AIOverviewPageContent: React.FC = () => {
             onToggleSelectAll={() => {}}
             onCopyIdentity={(id) => copyText(id, "账号标识")}
             onOpenDetail={(p, id) =>
-              openDialog({ kind: "detail", platform: p, accountId: id, section: "all" })
+              openDialog({ kind: "detail", platform: p, accountId: id })
             }
             onOpenPlatformTab={navigateToPlatform}
             onSwitch={(p, id) => void handleSwitch(p, id)}
@@ -307,26 +307,27 @@ const AIOverviewPageContent: React.FC = () => {
           />
         )}
       </div>
-      {restartConfirmPlatform && (
-        <MoteConfirmDialog
-          open
-          title={`重启 ${
-            overview?.platforms.find((c) => c.descriptor.id === restartConfirmPlatform)?.descriptor
-              .displayName ?? restartConfirmPlatform
-          } 客户端`}
-          description="将关闭当前正在运行的客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？"
-          confirmLabel="确认重启"
-          danger
-          onCancel={() => setRestartConfirmPlatform(null)}
-          onConfirm={() => {
-            const target = restartConfirmPlatform;
-            setRestartConfirmPlatform(null);
-            void restartClient(target)
-              .then(() => showMoteToast("已重启客户端"))
-              .catch((e) => showMoteToast(e instanceof Error ? e.message : "重启失败"));
-          }}
-        />
-      )}
+      <MoteConfirmDialog
+        open={Boolean(restartConfirmPlatform)}
+        title={`重启 ${
+          restartConfirmPlatform
+            ? overview?.platforms.find((c) => c.descriptor.id === restartConfirmPlatform)?.descriptor
+                .displayName ?? restartConfirmPlatform
+            : ""
+        } 客户端`}
+        description="将关闭当前正在运行的客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？"
+        confirmLabel="确认重启"
+        danger
+        onCancel={() => setRestartConfirmPlatform(null)}
+        onConfirm={() => {
+          if (!restartConfirmPlatform) return;
+          const target = restartConfirmPlatform;
+          setRestartConfirmPlatform(null);
+          void restartClient(target)
+            .then(() => showMoteToast("已重启客户端"))
+            .catch((e) => showMoteToast(e instanceof Error ? e.message : "重启失败"));
+        }}
+      />
     </div>
   );
 };

@@ -268,7 +268,7 @@ describe("StandardPlatformWorkbench batch select invalid visible accounts", () =
             selected={ctx.isSelected}
             selectTestId={`demo-select-${ctx.account.id}`}
             onToggleSelect={ctx.onToggleSelect}
-            onOpenDetail={() => ctx.onOpenDetail("all")}
+            onOpenDetail={() => ctx.onOpenDetail()}
           />
         </SortableCardShell>
       ),

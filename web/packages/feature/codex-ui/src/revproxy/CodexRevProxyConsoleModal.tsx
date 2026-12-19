@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppEnvironment, useTraceBool, useTraceString } from "@mote/app-desktop-ipc";
-import { MoteBadge, MoteButton, MoteDialogFrame, WindowControls } from "@mote/core-design-system";
+import { MoteBadge, MoteButton, MoteDialogFrame, WindowControls, useRetainedPresence } from "@mote/core-design-system";
 import { CODEXTraceKeys as K } from "../generated/traceKeys";
 import { CodexRevProxyAccessTab } from "./tabs/CodexRevProxyAccessTab";
 import { CodexRevProxyAnalysisTab } from "./tabs/CodexRevProxyAnalysisTab";
@@ -232,7 +232,9 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
   const [, setSearch] = useTraceString(K.codexRevproxyPoolSearch);
   const [, setFilters] = useTraceString(K.codexRevproxyFilters);
 
-  if (!open) return null;
+  const modalPresence = useRetainedPresence(!standalone && open ? true : null, "modal");
+
+  if (!standalone && !modalPresence.present) return null;
 
   const header = (
     <ConsoleCustomHeader

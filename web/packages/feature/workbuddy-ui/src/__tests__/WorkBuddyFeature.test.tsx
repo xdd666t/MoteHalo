@@ -117,7 +117,7 @@ describe("@mote/feature-workbuddy-ui", () => {
     expect(card.textContent).toContain("WorkBuddy 登录已过期");
 
     fireEvent.click(screen.getByRole("button", { name: /查看 2 个积分包/ }));
-    expect(onOpenDetail).toHaveBeenCalledWith("all");
+    expect(onOpenDetail).toHaveBeenCalledWith();
 
     fireEvent.click(screen.getByRole("button", { name: "重新登录" }));
     expect(onReauth).toHaveBeenCalledTimes(1);
@@ -126,7 +126,6 @@ describe("@mote/feature-workbuddy-ui", () => {
   it("renders WorkBuddyDetailBody package list and handles empty packages state", () => {
     const detailCtx: PlatformDetailRenderContext<WorkBuddyPayload, WorkBuddyQuota> = {
       account: makeWorkBuddyCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };
@@ -140,7 +139,7 @@ describe("@mote/feature-workbuddy-ui", () => {
       ...makeWorkBuddyCtx().account,
       quota: { planLabel: "FREE", planBadge: "FREE", dosageNormal: true, totalLeft: 0, hasTotalLeft: false, packages: [], updatedAt: 1 },
     };
-    render(<WorkBuddyDetailBody ctx={{ account: emptyAcc, section: "all", privacyMode: false, nowMs: 1_700_000_000_000 }} />);
+    render(<WorkBuddyDetailBody ctx={{ account: emptyAcc, privacyMode: false, nowMs: 1_700_000_000_000 }} />);
     expect(screen.getByText(/暂无活跃积分包明细/)).toBeTruthy();
   });
 });

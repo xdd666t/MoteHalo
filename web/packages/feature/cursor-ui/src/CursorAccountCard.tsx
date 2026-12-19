@@ -96,7 +96,7 @@ export const CursorAccountCard: React.FC<{
         <AccountCardAlertBanner
           variant="banned"
           message={p.statusReason || "账号当前不可用或已封禁"}
-          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
         />
       )}
 
@@ -211,7 +211,7 @@ export const CursorAccountCard: React.FC<{
         <AccountCardAlertBanner
           message={alertMessage}
           detail={alertDetail}
-          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
           actions={
             <button
               type="button"
@@ -258,7 +258,7 @@ export const CursorAccountCard: React.FC<{
         selected={ctx.isSelected}
         selectTestId={`cursor-select-${account.id}`}
         onToggleSelect={ctx.onToggleSelect}
-        onOpenDetail={() => ctx.onOpenDetail("all")}
+        onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}
       />

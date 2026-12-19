@@ -128,7 +128,6 @@ describe("@mote/feature-trae-ui", () => {
   it("renders TraeDetailBody USD mode and Trae CN checkin status cleanly", () => {
     const detailCtx: PlatformDetailRenderContext<TraePayload, TraeQuota> = {
       account: makeTraeCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };
@@ -155,7 +154,7 @@ describe("@mote/feature-trae-ui", () => {
         updatedAt: 1_700_000_000_000,
       },
     };
-    render(<TraeDetailBody ctx={{ account: usdAcc, section: "all", privacyMode: false, nowMs: 1_700_000_000_000 }} />);
+    render(<TraeDetailBody ctx={{ account: usdAcc, privacyMode: false, nowMs: 1_700_000_000_000 }} />);
     expect(screen.getByText("USD 总额度")).toBeTruthy();
     expect(screen.getByText("按量付费")).toBeTruthy();
   });

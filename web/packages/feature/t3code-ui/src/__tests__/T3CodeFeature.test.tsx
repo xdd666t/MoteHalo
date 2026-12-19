@@ -120,7 +120,6 @@ describe("@mote/feature-t3code-ui", () => {
 
     const detailCtx: PlatformDetailRenderContext<T3CodePayload, T3CodeQuota> = {
       account: makeT3Ctx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };

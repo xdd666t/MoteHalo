@@ -65,12 +65,23 @@ export const MoteDialogFrame: React.FC<MoteDialogFrameProps> = ({
 
   const retainedTitle = useRetainedValue(title, open);
   const retainedSubtitle = useRetainedValue(subtitle, open);
+  const retainedIcon = useRetainedValue(icon, open);
   const retainedFooter = useRetainedValue(footer, open);
   const retainedChildren = useRetainedValue(children, open);
   const retainedHeader = useRetainedValue(customHeader, open);
   const retainedHeaderExtra = useRetainedValue(headerExtra, open);
+  const retainedHideHeader = useRetainedValue(hideHeader, open);
+  const retainedSize = useRetainedValue(size, open);
+  const retainedMaxWidth = useRetainedValue(maxWidth, open);
+  const retainedFixedHeight = useRetainedValue(fixedHeight, open);
+  const retainedMaxHeight = useRetainedValue(maxHeight, open);
+  const retainedDismissible = useRetainedValue(dismissible, open);
+  const retainedScrollable = useRetainedValue(scrollable, open);
+  const retainedSurfaceClassName = useRetainedValue(surfaceClassName, open);
+  const retainedSurfaceStyle = useRetainedValue(surfaceStyle, open);
+  const retainedBodyClassName = useRetainedValue(bodyClassName, open);
 
-  const usesDefaultHeader = !retainedHeader && !hideHeader;
+  const usesDefaultHeader = !retainedHeader && !retainedHideHeader;
 
   return (
     <MoteOverlayPortal
@@ -88,22 +99,22 @@ export const MoteDialogFrame: React.FC<MoteDialogFrameProps> = ({
       <MoteDialogSurface
         title={retainedTitle}
         subtitle={retainedSubtitle}
-        icon={icon}
+        icon={retainedIcon}
         headerExtra={retainedHeaderExtra}
         customHeader={retainedHeader}
-        hideHeader={hideHeader}
-        size={size}
-        maxWidth={maxWidth}
-        fixedHeight={fixedHeight}
-        maxHeight={maxHeight}
-        dismissible={dismissible}
+        hideHeader={retainedHideHeader}
+        size={retainedSize}
+        maxWidth={retainedMaxWidth}
+        fixedHeight={retainedFixedHeight}
+        maxHeight={retainedMaxHeight}
+        dismissible={retainedDismissible}
         asRadixTitle={usesDefaultHeader}
         nudging={nudging}
-        scrollable={scrollable}
+        scrollable={retainedScrollable}
         scrollResetKey={scrollResetKey}
-        surfaceClassName={surfaceClassName}
-        surfaceStyle={surfaceStyle}
-        bodyClassName={bodyClassName}
+        surfaceClassName={retainedSurfaceClassName}
+        surfaceStyle={retainedSurfaceStyle}
+        bodyClassName={retainedBodyClassName}
         footer={retainedFooter}
         testId={testId}
         onClose={onClose}

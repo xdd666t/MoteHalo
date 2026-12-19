@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Download, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
+import { Download, Pause, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { maskIdentity } from "@mote/ai-sdk";
-import { MoteBadge, MoteButton, MoteDialogFrame, showMoteToast } from "@mote/core-design-system";
+import { MoteBadge, MoteButton, MoteDialogFrame, MoteDrawer, showMoteToast } from "@mote/core-design-system";
 import { useTraceString } from "@mote/app-desktop-ipc";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { LatencyWaterfallBar, TokenBreakdownBar } from "../charts/LatencyWaterfallBar";
@@ -336,26 +336,23 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
         </div>
       </div>
 
-      <aside className="rp-drawer flex flex-col gap-3" aria-hidden={!selected} inert={!selected}>
+      <MoteDrawer
+        open={Boolean(selected)}
+        onClose={() => select(null)}
+        title="请求诊断详情"
+        badge={
+          selected ? (
+            <MoteBadge tone={selected.outcome === "ok" ? "success" : selected.outcome === "active" ? "accent" : "danger"}>
+              {outcomes[selected.outcome] ?? selected.outcome}
+            </MoteBadge>
+          ) : undefined
+        }
+        tier="modal"
+        width="430px"
+        bodyClassName="flex flex-col gap-3 p-4"
+      >
         {selected && (
           <>
-            <div className="rp-title">
-              <div className="flex items-center gap-2">
-                <h3>请求诊断详情</h3>
-                <MoteBadge tone={selected.outcome === "ok" ? "success" : selected.outcome === "active" ? "accent" : "danger"}>
-                  {outcomes[selected.outcome] ?? selected.outcome}
-                </MoteBadge>
-              </div>
-              <button
-                type="button"
-                aria-label="关闭详情"
-                onClick={() => select(null)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[7px] hover:bg-[var(--mote-surface-subtle)]"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
             <div className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--mote-surface-subtle)", border: "1px solid var(--mote-border)" }}>
               <div className="font-mono text-[11px] text-ink-muted">{selected.method} {selected.path}</div>
               <div className="mt-0.5 break-all font-semibold">
@@ -403,7 +400,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             </MoteButton>
           </>
         )}
-      </aside>
+      </MoteDrawer>
 
       <MoteDialogFrame
         open={confirm}

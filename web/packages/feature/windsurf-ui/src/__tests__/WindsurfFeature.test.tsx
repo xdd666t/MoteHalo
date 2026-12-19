@@ -119,7 +119,6 @@ describe("@mote/feature-windsurf-ui", () => {
 
     const detailCtx: PlatformDetailRenderContext<WindsurfPayload, WindsurfQuota> = {
       account: makeWindsurfCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };

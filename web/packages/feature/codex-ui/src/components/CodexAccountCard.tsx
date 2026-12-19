@@ -286,7 +286,7 @@ export const CodexAccountCard: React.FC<{
           message={alertMessage}
           detail={alertDetail}
           testId={`codex-alert-banner-${account.id}`}
-          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
           actions={
             <button
               type="button"
@@ -353,7 +353,7 @@ export const CodexAccountCard: React.FC<{
         selected={ctx.isSelected}
         selectTestId={`codex-select-${account.id}`}
         onToggleSelect={ctx.onToggleSelect}
-        onOpenDetail={() => ctx.onOpenDetail("all")}
+        onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}
       />

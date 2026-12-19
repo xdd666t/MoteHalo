@@ -5,16 +5,20 @@ import { MoteInlineFeedback } from "../MoteInlineFeedback";
 import {
   checkMoteOverlayExist,
   dismissMoteDialog,
+  getOverlayExitMs,
+  imperativeOverlayStore,
   MoteConfirmDialog,
   MoteDialogFrame,
   MoteDrawer,
   MoteLightbox,
+  MoteOverlayPortal,
   MoteOverlayProvider,
   moteToast,
   showMoteConfirm,
   showMoteDialog,
   showMoteToast,
   updateMoteDialog,
+  useRetainedPresence,
 } from "../dialog";
 
 describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonner)", () => {
@@ -351,5 +355,93 @@ describe("Unified Mote Overlay & Toast System (Radix + Zustand Imperative + Sonn
       />,
     );
     expect(screen.getByTestId("fb-pill").getAttribute("role")).toBe("status");
+  });
+
+  it("retains closing dialog snapshot via useRetainedPresence until exit duration completes and cancels on reopen", () => {
+    vi.useFakeTimers();
+
+    const Probe: React.FC<{ readonly item: { readonly label: string } | null }> = ({ item }) => {
+      const presence = useRetainedPresence(item, "modal");
+      if (!presence.present || !presence.value) return null;
+      return (
+        <div data-testid="presence-probe" data-open={String(presence.open)}>
+          {presence.value.label}
+        </div>
+      );
+    };
+
+    const { rerender } = render(<Probe item={{ label: "账号详情" }} />);
+    expect(screen.getByTestId("presence-probe").getAttribute("data-open")).toBe("true");
+    expect(screen.getByTestId("presence-probe").textContent).toBe("账号详情");
+
+    // 关闭时保留最后快照并输出 open=false，供退出动画完整播放
+    rerender(<Probe item={null} />);
+    expect(screen.getByTestId("presence-probe").getAttribute("data-open")).toBe("false");
+    expect(screen.getByTestId("presence-probe").textContent).toBe("账号详情");
+
+    // 退场完成前快速重新打开，取消卸载定时器并立即切回 open=true
+    act(() => {
+      vi.advanceTimersByTime(getOverlayExitMs("modal") - 20);
+    });
+    rerender(<Probe item={{ label: "账号资料" }} />);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByTestId("presence-probe").getAttribute("data-open")).toBe("true");
+    expect(screen.getByTestId("presence-probe").textContent).toBe("账号资料");
+
+    // 再次关闭并等足退场时长 + 60ms 缓冲后彻底卸载
+    rerender(<Probe item={null} />);
+    expect(screen.getByTestId("presence-probe").getAttribute("data-open")).toBe("false");
+    act(() => {
+      vi.advanceTimersByTime(getOverlayExitMs("modal") + 70);
+    });
+    expect(screen.queryByTestId("presence-probe")).toBeNull();
+  });
+
+  it("supports passive MoteOverlayPortal without stealing focus, intercepting Escape, or counting as active modal", () => {
+    const onClose = vi.fn();
+    render(
+      <MoteOverlayPortal open onClose={onClose} ariaLabel="拖拽提示" passive testId="passive-layer">
+        <div>拖拽投放</div>
+      </MoteOverlayPortal>,
+    );
+    const layer = screen.getByTestId("passive-layer");
+    expect(layer.className).toContain("pointer-events-none");
+    expect(layer.getAttribute("aria-modal")).toBeNull();
+    expect(checkMoteOverlayExist()).toBe(false);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps imperative drawer entry alive until drawerExitMs rather than modalExitMs", () => {
+    vi.useFakeTimers();
+    act(() => {
+      void showMoteDialog({
+        tag: "imp-drawer-exit",
+        title: "侧边抽屉",
+        motion: "drawer-right",
+        render: () => <div>drawer content</div>,
+      });
+    });
+    expect(imperativeOverlayStore.getState().entries).toHaveLength(1);
+
+    act(() => {
+      void dismissMoteDialog({ tag: "imp-drawer-exit" });
+    });
+    expect(imperativeOverlayStore.getState().entries[0]?.open).toBe(false);
+
+    // 超过 modalExitMs + 60 后，drawer 仍在退场缓冲期内不得提前卸载
+    act(() => {
+      vi.advanceTimersByTime(getOverlayExitMs("modal") + 65);
+    });
+    expect(imperativeOverlayStore.getState().entries).toHaveLength(1);
+
+    // 等足 drawerExitMs + 60 后彻底移除
+    act(() => {
+      vi.advanceTimersByTime(getOverlayExitMs("drawer-right") - getOverlayExitMs("modal") + 10);
+    });
+    expect(imperativeOverlayStore.getState().entries).toHaveLength(0);
   });
 });

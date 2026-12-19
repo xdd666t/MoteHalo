@@ -79,8 +79,6 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
     { key: "antigravity_ide", label: "Antigravity IDE" },
     { key: "antigravity_cli", label: "Antigravity CLI (agy)" },
   ],
-  getDetailTitle: (section) =>
-    section === "models" ? "Antigravity 模型配额列表" : "Antigravity 全量模型与配额详情",
   order: 20,
   defaultPinned: true,
   renderIcon: (props) => <AntigravityIcon {...props} />,

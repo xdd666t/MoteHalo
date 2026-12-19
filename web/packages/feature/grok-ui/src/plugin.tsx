@@ -36,7 +36,6 @@ export const grokAIPlugin: AIPlatformClientPlugin<GrokPayload, GrokQuota, GrokSe
   refreshSkipRuleDesc: "自动跳过 API Key 模式账号与需重新授权的账号。",
   autoGuardSwitchDesc: "自动跳过 API Key 与需重登账号，挑选周期剩余额度比例最高账号接管",
   clientPathEntries: [{ key: "grok", label: "Grok CLI" }],
-  getDetailTitle: () => "Grok CLI 配额与凭据详情",
   order: 95,
   defaultPinned: false,
   renderIcon: (props) => <GrokIcon {...props} />,

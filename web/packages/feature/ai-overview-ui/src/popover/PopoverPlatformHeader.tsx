@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, RefreshCw, X } from "lucide-react";
 import { PlatformBrandIcon, getAIPlatformPlugin, type PlatformDescriptor } from "@mote/ai-sdk";
+import { useRetainedPresence } from "@mote/core-design-system";
 import { PopoverPlatformOverflowPanel } from "./PopoverPlatformOverflowPanel";
 
 export interface PopoverPlatformHeaderProps {
@@ -161,6 +162,7 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
   const resolveAccent = (pid: string) =>
     getAIPlatformPlugin(pid)?.brandColorLight ?? descById.get(pid)?.brandColorLight ?? "var(--mote-accent)";
   const activeLabel = resolveLabel(activePlatform);
+  const menuPresence = useRetainedPresence(menuOpen ? true : null, "popover");
 
   return (
     <div
@@ -309,8 +311,9 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
         </button>
       </div>
 
-      {menuOpen && (
+      {menuPresence.present && (
         <PopoverPlatformOverflowPanel
+          open={menuPresence.open}
           panelRef={panelRef}
           allPlatformIds={allPlatformIds}
           descById={descById}

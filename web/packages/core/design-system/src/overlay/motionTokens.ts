@@ -1,22 +1,62 @@
-export type MoteOverlayMotion = "modal" | "palette" | "drawer-right" | "drawer-left" | "lightbox";
+export type MoteOverlayMotion =
+  | "modal"
+  | "palette"
+  | "drawer-right"
+  | "drawer-left"
+  | "lightbox"
+  | "popover";
 
 export const MOTE_MOTION = {
-  modalEnterMs: 220,
-  modalExitMs: 165,
-  paletteEnterMs: 190,
-  paletteExitMs: 150,
-  drawerEnterMs: 240,
-  drawerExitMs: 185,
-  lightboxEnterMs: 200,
-  lightboxExitMs: 165,
+  modalEnterMs: 260,
+  modalExitMs: 200,
+  paletteEnterMs: 220,
+  paletteExitMs: 170,
+  drawerEnterMs: 280,
+  drawerExitMs: 220,
+  lightboxEnterMs: 250,
+  lightboxExitMs: 190,
+  popoverEnterMs: 180,
+  popoverExitMs: 140,
   nudgeMs: 220,
   easingEnter: "cubic-bezier(0.16, 1, 0.3, 1)",
-  easingExit: "cubic-bezier(0.4, 0, 1, 1)",
+  easingExit: "cubic-bezier(0.4, 0, 0.2, 1)",
   backdropLight: "rgba(14, 18, 27, 0.46)",
   backdropDark: "rgba(6, 10, 18, 0.64)",
   backdropLightboxLight: "rgba(8, 11, 18, 0.82)",
   backdropLightboxDark: "rgba(4, 6, 12, 0.86)",
 } as const;
+
+export function getOverlayEnterMs(motion: MoteOverlayMotion = "modal"): number {
+  switch (motion) {
+    case "palette":
+      return MOTE_MOTION.paletteEnterMs;
+    case "drawer-right":
+    case "drawer-left":
+      return MOTE_MOTION.drawerEnterMs;
+    case "lightbox":
+      return MOTE_MOTION.lightboxEnterMs;
+    case "popover":
+      return MOTE_MOTION.popoverEnterMs;
+    default:
+      return MOTE_MOTION.modalEnterMs;
+  }
+}
+
+export function getOverlayExitMs(motion: MoteOverlayMotion = "modal"): number {
+  switch (motion) {
+    case "palette":
+      return MOTE_MOTION.paletteExitMs;
+    case "drawer-right":
+    case "drawer-left":
+      return MOTE_MOTION.drawerExitMs;
+    case "lightbox":
+      return MOTE_MOTION.lightboxExitMs;
+    case "popover":
+      return MOTE_MOTION.popoverExitMs;
+    default:
+      return MOTE_MOTION.modalExitMs;
+  }
+}
 
 export function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;

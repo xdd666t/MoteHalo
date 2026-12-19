@@ -62,7 +62,6 @@ export const codebuddyAIPlugin: AIPlatformClientPlugin<CodeBuddyPayload, CodeBud
     { key: "codebuddy", label: "CodeBuddy 国际版" },
     { key: "codebuddy_cli", label: "CodeBuddy Code CLI (cbc)" },
   ],
-  getDetailTitle: () => "CodeBuddy 分区与积分详情",
   order: 100,
   defaultPinned: false,
   renderIcon: (props) => <CodeBuddyIcon {...props} />,

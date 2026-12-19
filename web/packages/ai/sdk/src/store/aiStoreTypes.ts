@@ -35,7 +35,6 @@ export type AIDialogRequest =
       readonly kind: "detail";
       readonly platform: string;
       readonly accountId: string;
-      readonly section?: "all" | "models";
       readonly initialTab?: AccountDetailTab;
     }
   | { readonly kind: "meta"; readonly platform: string; readonly accountId: string }

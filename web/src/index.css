@@ -332,44 +332,44 @@ input[type="range"] {
   to { opacity: 0; }
 }
 @keyframes moteScaleIn {
-  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.975); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.968); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes moteScaleOut {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.978); }
+  to { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.972); }
 }
 @keyframes motePaletteIn {
-  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.985); }
+  from { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.976); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes motePaletteOut {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.985); }
+  to { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.98); }
 }
 @keyframes moteSlideRight {
-  from { opacity: 0; transform: translate3d(28px, 0, 0); }
+  from { opacity: 0; transform: translate3d(36px, 0, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes moteSlideRightOut {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(28px, 0, 0); }
+  to { opacity: 0; transform: translate3d(36px, 0, 0); }
 }
 @keyframes moteSlideLeft {
-  from { opacity: 0; transform: translate3d(-28px, 0, 0); }
+  from { opacity: 0; transform: translate3d(-36px, 0, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes moteSlideLeftOut {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(-28px, 0, 0); }
+  to { opacity: 0; transform: translate3d(-36px, 0, 0); }
 }
 @keyframes moteLightboxIn {
-  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.985); }
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.972); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes moteLightboxOut {
   from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.985); }
+  to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.976); }
 }
 @keyframes motePresenceHoldIn {
   from { opacity: 0.999; }
@@ -378,6 +378,39 @@ input[type="range"] {
 @keyframes motePresenceHoldOut {
   from { opacity: 1; }
   to { opacity: 0.999; }
+}
+
+@keyframes motePopoverInBottom {
+  from { opacity: 0; transform: translate3d(0, -5px, 0) scale(0.965); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes motePopoverOutBottom {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); }
+}
+@keyframes motePopoverInTop {
+  from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.965); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes motePopoverOutTop {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.97); }
+}
+@keyframes motePopoverInLeft {
+  from { opacity: 0; transform: translate3d(5px, 0, 0) scale(0.965); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes motePopoverOutLeft {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(4px, 0, 0) scale(0.97); }
+}
+@keyframes motePopoverInRight {
+  from { opacity: 0; transform: translate3d(-5px, 0, 0) scale(0.965); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes motePopoverOutRight {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(-4px, 0, 0) scale(0.97); }
 }
 
 @keyframes motePopoverStageIn {
@@ -431,16 +464,33 @@ input[type="range"] {
   animation: moteShimmerSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* 统一顶层弹层双程 Presence 动画（播完退场再卸载 DOM，零波及底页） */
+/* 统一顶层弹层双程 Presence 动画（单一变量源同步幕布、面板与卸载时钟，零波及底页） */
 .mote-overlay-layer {
   isolation: isolate;
+  --mote-overlay-enter-ms: 260ms;
+  --mote-overlay-exit-ms: 200ms;
+  --mote-overlay-ease-in: cubic-bezier(0.16, 1, 0.3, 1);
+  --mote-overlay-ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mote-overlay-layer[data-overlay-motion="palette"] {
+  --mote-overlay-enter-ms: 220ms;
+  --mote-overlay-exit-ms: 170ms;
+}
+.mote-overlay-layer[data-overlay-motion="drawer-right"],
+.mote-overlay-layer[data-overlay-motion="drawer-left"] {
+  --mote-overlay-enter-ms: 280ms;
+  --mote-overlay-exit-ms: 220ms;
+}
+.mote-overlay-layer[data-overlay-motion="lightbox"] {
+  --mote-overlay-enter-ms: 250ms;
+  --mote-overlay-exit-ms: 190ms;
 }
 .mote-overlay-layer[data-state="open"] {
-  animation: motePresenceHoldIn 240ms linear;
+  animation: motePresenceHoldIn var(--mote-overlay-enter-ms) linear;
 }
 .mote-overlay-layer[data-state="closed"] {
   pointer-events: none;
-  animation: motePresenceHoldOut 195ms linear forwards;
+  animation: motePresenceHoldOut var(--mote-overlay-exit-ms) linear forwards;
 }
 .mote-overlay-backdrop {
   will-change: opacity;
@@ -448,45 +498,80 @@ input[type="range"] {
   contain: strict;
 }
 .mote-overlay-layer[data-state="open"] > .mote-overlay-backdrop {
-  animation: moteFadeIn 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: moteFadeIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
 }
 .mote-overlay-layer[data-state="closed"] > .mote-overlay-backdrop {
-  animation: moteFadeOut 175ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: moteFadeOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
 }
 .mote-overlay-surface {
   will-change: transform, opacity;
   backface-visibility: hidden;
-  contain: layout style paint;
+  contain: layout style;
 }
 .mote-overlay-layer[data-overlay-motion="modal"][data-state="open"] .mote-overlay-surface {
-  animation: moteScaleIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: moteScaleIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
 }
 .mote-overlay-layer[data-overlay-motion="modal"][data-state="closed"] .mote-overlay-surface {
-  animation: moteScaleOut 165ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: moteScaleOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
 }
 .mote-overlay-layer[data-overlay-motion="palette"][data-state="open"] .mote-overlay-surface {
-  animation: motePaletteIn 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: motePaletteIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
 }
 .mote-overlay-layer[data-overlay-motion="palette"][data-state="closed"] .mote-overlay-surface {
-  animation: motePaletteOut 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: motePaletteOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
 }
 .mote-overlay-layer[data-overlay-motion="drawer-right"][data-state="open"] .mote-overlay-surface {
-  animation: moteSlideRight 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: moteSlideRight var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
 }
 .mote-overlay-layer[data-overlay-motion="drawer-right"][data-state="closed"] .mote-overlay-surface {
-  animation: moteSlideRightOut 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: moteSlideRightOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
 }
 .mote-overlay-layer[data-overlay-motion="drawer-left"][data-state="open"] .mote-overlay-surface {
-  animation: moteSlideLeft 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: moteSlideLeft var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
 }
 .mote-overlay-layer[data-overlay-motion="drawer-left"][data-state="closed"] .mote-overlay-surface {
-  animation: moteSlideLeftOut 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: moteSlideLeftOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
 }
 .mote-overlay-layer[data-overlay-motion="lightbox"][data-state="open"] .mote-overlay-surface {
-  animation: moteLightboxIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: moteLightboxIn var(--mote-overlay-enter-ms) var(--mote-overlay-ease-in) both;
 }
 .mote-overlay-layer[data-overlay-motion="lightbox"][data-state="closed"] .mote-overlay-surface {
-  animation: moteLightboxOut 165ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: moteLightboxOut var(--mote-overlay-exit-ms) var(--mote-overlay-ease-out) forwards;
+}
+
+/* 统一浮层（Popover / DropdownMenu / ContextMenu / Select / 锚点菜单）双程方向动效 */
+.mote-popover-surface {
+  --mote-popover-enter-ms: 180ms;
+  --mote-popover-exit-ms: 140ms;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+.mote-popover-surface[data-state="closed"] {
+  pointer-events: none;
+}
+.mote-popover-surface[data-state="open"] {
+  animation: motePopoverInBottom var(--mote-popover-enter-ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.mote-popover-surface[data-state="closed"] {
+  animation: motePopoverOutBottom var(--mote-popover-exit-ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.mote-popover-surface[data-side="top"][data-state="open"] {
+  animation-name: motePopoverInTop;
+}
+.mote-popover-surface[data-side="top"][data-state="closed"] {
+  animation-name: motePopoverOutTop;
+}
+.mote-popover-surface[data-side="left"][data-state="open"] {
+  animation-name: motePopoverInLeft;
+}
+.mote-popover-surface[data-side="left"][data-state="closed"] {
+  animation-name: motePopoverOutLeft;
+}
+.mote-popover-surface[data-side="right"][data-state="open"] {
+  animation-name: motePopoverInRight;
+}
+.mote-popover-surface[data-side="right"][data-state="closed"] {
+  animation-name: motePopoverOutRight;
 }
 
 @keyframes moteTooltipInTop {
@@ -622,6 +707,12 @@ input[type="range"] {
   .mote-overlay-layer[data-state="closed"] > .mote-overlay-backdrop,
   .mote-overlay-layer[data-state="open"] .mote-overlay-surface,
   .mote-overlay-layer[data-state="closed"] .mote-overlay-surface,
+  .mote-popover-surface[data-state="open"],
+  .mote-popover-surface[data-state="closed"],
+  .mote-animate-fade,
+  .mote-animate-panel,
+  .mote-animate-drawer,
+  .mote-popover-stage,
   .mote-tooltip-enter[data-placement="top"],
   .mote-tooltip-enter[data-placement="bottom"],
   .mote-shimmer,

@@ -33,7 +33,6 @@ export const zedAIPlugin: AIPlatformClientPlugin<ZedPayload, ZedQuota, ZedSettin
   refreshSkipRuleDesc: "自动跳过需重新授权或已停用的账号。",
   autoGuardSwitchDesc: "自动跳过需重登账号，挑选剩余额度比例最高账号接管",
   clientPathEntries: [{ key: "zed", label: "Zed" }],
-  getDetailTitle: () => "Zed 配额与凭据详情",
   order: 90,
   defaultPinned: false,
   renderIcon: (props) => <ZedIcon {...props} />,

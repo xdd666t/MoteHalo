@@ -39,7 +39,6 @@ export const AntigravityAccountCard: React.FC<{
   const nowMs = ctx.nowMs ?? Date.now();
   const tier = formatAntigravityTier(q?.subscriptionTier);
   const eff = getEffectiveAntigravityQuota(q?.buckets, nowMs, { isForbidden: q?.isForbidden });
-  const models = q?.models ?? [];
   const credits = q?.credits ?? [];
   const rawIdentity = account.identity || account.displayName || account.id;
   const title = maskIdentity(rawIdentity, ctx.privacyMode);
@@ -221,7 +220,7 @@ export const AntigravityAccountCard: React.FC<{
           message={alertMessage}
           detail={alertDetail}
           testId={`ag-alert-banner-${account.id}`}
-          onOpenRiskTimeline={() => ctx.onOpenDetail("all", "risk")}
+          onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
           actions={
             <>
               {validationUrl && (
@@ -318,10 +317,8 @@ export const AntigravityAccountCard: React.FC<{
         selected={ctx.isSelected}
         selectTestId={`ag-select-${account.id}`}
         onToggleSelect={ctx.onToggleSelect}
-        modelsCount={models.length}
-        modelsTestId={`ag-models-${account.id}`}
-        onOpenModels={() => ctx.onOpenDetail("models")}
-        onOpenDetail={() => ctx.onOpenDetail("all")}
+        detailTestId={`ag-detail-${account.id}`}
+        onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}
       />

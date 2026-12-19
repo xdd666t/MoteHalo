@@ -67,7 +67,6 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
     "经本机官方 Codex CLI app-server 隔离会话读取 5h / 7d、Code Review 与重置券余量，结合本地会话实现实时扣减推算。",
   refreshSkipRuleDesc: "自动跳过 API Key 账号、已撤销令牌及触发设备数量限制的账号。",
   clientPathEntries: [{ key: "codex", label: "Codex" }],
-  getDetailTitle: () => "Codex 账号详情",
   getAccountMetaTitle: (acc) =>
     acc.payload?.authMode === "apikey" ? "编辑 Codex API Key" : undefined,
   order: 10,

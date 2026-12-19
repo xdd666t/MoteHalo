@@ -44,7 +44,7 @@ export interface PlatformCardRenderContext<
   readonly onRefresh: () => void;
   readonly onReauth?: () => void;
   readonly onDelete: (label?: string) => void;
-  readonly onOpenDetail: (section?: "all" | "models", initialTab?: AccountDetailTab) => void;
+  readonly onOpenDetail: (initialTab?: AccountDetailTab) => void;
   readonly onOpenMeta: () => void;
   readonly onOpenLaunch: (label?: string) => void;
   readonly onExport?: (label: string) => void;
@@ -72,7 +72,6 @@ export interface PlatformDetailRenderContext<
   TQuota = Record<string, unknown>,
 > {
   readonly account: PublicAccountEnvelope<TPayload, TQuota>;
-  readonly section: "all" | "models";
   readonly privacyMode: boolean;
   readonly nowMs: number;
   readonly onCopyText?: (text: string, label?: string) => void;
@@ -252,7 +251,6 @@ export interface AIPlatformClientPlugin<
   readonly checkinTabLabel?: string;
   readonly autoGuardSwitchDesc?: string;
   readonly clientPathEntries?: readonly { readonly key: string; readonly label: string }[];
-  readonly getDetailTitle?: (section: "all" | "models") => string;
   readonly getAccountMetaTitle?: (acc: PublicAccountEnvelope<TPayload, TQuota>) => string | undefined;
   readonly order: number;
   readonly defaultPinned?: boolean;

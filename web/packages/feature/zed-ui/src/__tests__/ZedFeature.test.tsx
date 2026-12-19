@@ -123,7 +123,6 @@ describe("@mote/feature-zed-ui", () => {
   it("renders ZedDetailBody overdue badge and formatted usage breakdowns", () => {
     const detailCtx: PlatformDetailRenderContext<ZedPayload, ZedQuota> = {
       account: makeZedCtx().account,
-      section: "all",
       privacyMode: false,
       nowMs: 1_700_000_000_000,
     };
