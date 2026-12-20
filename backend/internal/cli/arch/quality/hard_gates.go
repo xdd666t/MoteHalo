@@ -199,6 +199,14 @@ func checkWebEscapesAndCycles(tsRep TSQualityReport) []report.Violation {
 			Remediation: i18n.T("cliArch.quality.webTsSuppressFix"),
 		})
 	}
+	for _, hit := range tsRep.I18nHardcoded {
+		out = append(out, report.Violation{
+			Rule:        "web-i18n-hardcoded",
+			Location:    fmt.Sprintf("%s:%d", hit.File, hit.Line),
+			Message:     i18n.T("cliArch.i18n.hardcodedWebAST", hit.File, hit.Line, hit.Text),
+			Remediation: i18n.T("cliArch.i18n.hardcodedWebFix"),
+		})
+	}
 	for _, cyc := range tsRep.Cycles {
 		out = append(out, report.Violation{
 			Rule:        "web-import-cycle",

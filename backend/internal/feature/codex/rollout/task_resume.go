@@ -295,7 +295,7 @@ func (r *TaskResumer) runHandoffRelay(
 		msg = i18n.T("codex.resumeHandoffScopedOk")
 	}
 	if detail != "" {
-		msg += "（" + detail + "）"
+		msg += i18n.WrapParens(detail)
 	}
 	return spi.TaskResumeResult{
 		Attempted: true, Succeeded: true, Mode: "handoff_relay",

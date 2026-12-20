@@ -207,7 +207,7 @@ func FormatExternalSharedSummary(procs []ExternalSharedProcess) string {
 			parts = append(parts, label)
 		}
 	}
-	return strings.Join(parts, "、")
+	return i18n.JoinList(parts)
 }
 
 // StopOrphanAntigravityServers 在主客户端退出后清零任何残留孤儿 language_server / agy --hub 及外部 ACP/CLI 进程树。

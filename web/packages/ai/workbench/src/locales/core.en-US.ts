@@ -2,6 +2,9 @@ export const workbenchCoreEnUS = {
   common: {
     content: "content",
     detailParen: " ({{text}})",
+    listSep: ", ",
+    semiSep: "; ",
+    commaSep: ", ",
     accountId: "account ID",
     copiedLabel: "Copied {{label}}",
     copyFailed: "Copy failed",

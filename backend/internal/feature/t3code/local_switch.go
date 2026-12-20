@@ -296,7 +296,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	warnText := strings.Join(warns, "；")
+	warnText := i18n.JoinSemi(warns)
 	return spi.SwitchResult{
 		Platform:      PlatformID,
 		AccountID:     acc.ID,

@@ -274,7 +274,7 @@ func (p *Plugin) revproxyDeps() revproxy.Deps {
 				},
 				func(c context.Context) string {
 					_, w := p.restartClientAfterSwitch(c, req.TaskID, label, 0)
-					return strings.Join(w, "；")
+					return i18n.JoinSemi(w)
 				})
 		},
 		RestoreCodexOfficial: func(ctx context.Context, req revproxy.RestoreOfficialRequest) (string, error) {

@@ -55,7 +55,7 @@
     "featureDrift": "模块 %s 的 OpenAPI 3.1 契约已漂移，请运行 `go -C backend run ./cmd/motehalo-cli arch gen-contracts --feature %s`"
   },
   "scope": {
-    "readGitChangesFailed": "读取 Git 变更列表失败（无法校验 --scope ",
+    "readGitChangesFailed": "读取 Git 变更列表失败（无法校验 --scope %s）: %s",
     "outOfScope": "越界改动 [--scope %s]: 禁止修改非所属模块文件 %s",
     "gitDiffFailed": "git diff --base %s 失败",
     "missingModuleID": "[arch test-feature] 缺少模块 ID，示例: motehalo-cli arch test-feature codex 或 ai-core",
@@ -109,8 +109,13 @@
     "featureNoCross": "禁止前端 feature 跨包直连 (%s -> %s)"
   },
   "i18n": {
-    "hardcodedGo": "i18n 硬编码中文门禁: backend/%s:%d 存在未抽离中文 %q（请接入 core/i18n 或加 // @i18n-ignore: 原因）",
-    "hardcodedWeb": "i18n 硬编码中文门禁: web/packages/%s:%d 存在未抽离中文 %q（请接入 @motehalo/core-i18n 或加 // @i18n-ignore: 原因）"
+    "hardcodedGo": "i18n 硬编码中文/全角标点门禁: backend/%s:%d 存在未抽离字面量 %q（请接入 core/i18n 或加 // @i18n-ignore: 原因）",
+    "hardcodedWeb": "i18n 硬编码中文门禁: web/packages/%s:%d 存在未抽离中文 %q（请接入 @motehalo/core-i18n 或加 // @i18n-ignore: 原因）",
+    "hardcodedWebAST": "i18n 硬编码中文/全角标点门禁: %s:%d 存在未抽离字面量 %q",
+    "hardcodedWebFix": "请抽离至本包 src/locales/{zh-CN,en-US}.ts 并经 @motehalo/core-i18n 的 t() 读取；若确属协议常量/双语搜索词，请加 // @i18n-ignore: <原因>",
+    "missingLocalePair": "i18n 词典缺失配对文件: %s 缺少同级 %s",
+    "localeParity": "i18n 词典一致性门禁: %s -> %s",
+    "localeParseFailed": "i18n 词典解析失败: %s -> %v"
   },
   "tasks": {
     "violationsFound": "[motehalo-cli arch check] 发现 %d 项架构违规:\n",

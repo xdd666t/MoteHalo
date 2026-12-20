@@ -225,7 +225,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
   const chosenCount = preview
     ? (preview.platforms ?? []).reduce((sum, p) => (selectedPlatforms[p.platform] ? sum + p.count : sum), 0)
     : 0;
-  const registeredNames = plugins.map((p) => p.displayName).filter(Boolean).join("、");
+  const registeredNames = plugins.map((p) => p.displayName).filter(Boolean).join(t("aiWorkbench:common.listSep"));
 
   return (
     <MoteHaloDialogFrame

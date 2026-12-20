@@ -45,7 +45,7 @@ export const ClientSyncWarningBanner: React.FC<ClientSyncWarningBannerProps> = (
 
   const detailLines = [syncWarning, externalDrift?.detail && !syncWarning.includes(externalDrift.detail) ? externalDrift.detail : ""]
     .filter(Boolean)
-    .join("；");
+    .join(t("aiWorkbench:common.semiSep"));
 
   const effectiveAlignId = externalDrift?.rebounded && externalDrift.fromAccountId
     ? externalDrift.fromAccountId

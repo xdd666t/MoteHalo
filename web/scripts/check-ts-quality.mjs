@@ -32,6 +32,8 @@ const IGNORED_DIRS = new Set([
 
 const HOC_CALLEES = new Set(["memo", "forwardRef", "observer", "lazy"]);
 const TS_SUPPRESS_RE = /@ts-(?:ignore|nocheck|expect-error)\b/g;
+const I18N_CJK_RE = /[\p{Script=Han}，。！？；：（）【】、]/u;
+const I18N_IGNORE_REASON_RE = /@i18n-ignore:\s*\S/;
 const RESOLVE_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
 function parseArgs(argv) {
@@ -468,6 +470,45 @@ function extractRuntimeImportSpec(ts, node) {
   return null;
 }
 
+function truncateI18nPreview(s) {
+  const clean = s.replace(/\s+/g, " ").trim();
+  return clean.length <= 32 ? clean : clean.slice(0, 32) + "…";
+}
+
+function hasI18nIgnoreWithReason(lines, line1Based) {
+  if (line1Based >= 1 && line1Based <= lines.length && I18N_IGNORE_REASON_RE.test(lines[line1Based - 1])) {
+    return true;
+  }
+  if (line1Based >= 2 && I18N_IGNORE_REASON_RE.test(lines[line1Based - 2])) {
+    return true;
+  }
+  return false;
+}
+
+function isI18nExemptFile(relFromRepo) {
+  const posix = relFromRepo.replace(/\\/g, "/");
+  return (
+    posix.includes("/locales/") ||
+    posix.includes("/src/generated/") ||
+    posix.includes("/__tests__/") ||
+    posix.endsWith(".d.ts")
+  );
+}
+
+function extractI18nLiteralText(ts, node) {
+  if (
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddle(node) ||
+    ts.isTemplateTail(node) ||
+    ts.isJsxText(node)
+  ) {
+    return node.text || "";
+  }
+  return null;
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const ts = loadTypeScript();
@@ -491,12 +532,16 @@ function main() {
     nesting: Object.create(null),
     locations: Object.create(null),
     tsSuppress: [],
+    i18nHardcoded: [],
     cycles: [],
     nestingWatch: [],
   };
 
   for (const { absFile, relFromRepo } of fileEntries) {
     const raw = fs.readFileSync(absFile, "utf8");
+    const rawLines = raw.replace(/\r\n/g, "\n").split("\n");
+    const skipI18nScan = isI18nExemptFile(relFromRepo);
+    const seenI18nLines = new Set();
     const isTsx = absFile.endsWith(".tsx");
     const sf = ts.createSourceFile(
       absFile,
@@ -528,6 +573,21 @@ function main() {
       if (spec) {
         const target = resolveImportTarget(relFromRepo, spec, knownFiles, workspaceEntries);
         if (target) edges.push({ target, line: nodeStartLine(sf, node), specifier: spec });
+      }
+
+      if (!skipI18nScan) {
+        const litText = extractI18nLiteralText(ts, node);
+        if (litText && I18N_CJK_RE.test(litText)) {
+          const ln = nodeStartLine(sf, node);
+          if (!seenI18nLines.has(ln) && !hasI18nIgnoreWithReason(rawLines, ln)) {
+            seenI18nLines.add(ln);
+            out.i18nHardcoded.push({
+              file: relFromRepo,
+              line: ln,
+              text: truncateI18nPreview(litText),
+            });
+          }
+        }
       }
 
       if (depth === 0) inspectTopLevelDecls(ctx, node);

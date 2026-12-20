@@ -129,6 +129,7 @@ func splitThresholds(raw string) []string {
 	if clean == "" {
 		return []string{}
 	}
+	// @i18n-ignore: AIHOT Chinese feed delimiter normalization
 	repl := strings.NewReplacer("、", ",", "，", ",", ";", ",", "；", ",")
 	parts := strings.Split(repl.Replace(clean), ",")
 	out := make([]string, 0, len(parts))
@@ -163,8 +164,9 @@ func mapSectionToCategory(heading string) string {
 
 func applyAihotField(cur *OfferItem, line string) {
 	body := strings.TrimPrefix(line, "- ")
+	// @i18n-ignore: AIHOT Chinese feed key-value colon separator
 	idx := strings.Index(body, "：")
-	sepLen := len("：")
+	sepLen := len("：") // @i18n-ignore: AIHOT Chinese feed key-value colon separator
 	if idx < 0 {
 		idx = strings.Index(body, ":")
 		sepLen = 1

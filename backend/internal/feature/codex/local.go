@@ -287,7 +287,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		warns = append(warns, rWarns...)
 	}
 
-	warnText := strings.Join(warns, "；")
+	warnText := i18n.JoinSemi(warns)
 	writtenStr := strings.Join(writtenTargets, " | ")
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label,

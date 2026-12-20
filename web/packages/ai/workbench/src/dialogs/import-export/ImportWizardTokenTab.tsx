@@ -70,13 +70,13 @@ function formatImportToast(res: ImportCommitResult, summaries: readonly ImportPl
     const parts: string[] = [];
     if (s.newCount > 0) parts.push(t("aiWorkbench:tokenImport.toastAdded", { count: s.newCount }));
     if (s.mergeCount > 0) parts.push(t("aiWorkbench:tokenImport.toastUpdated", { count: s.mergeCount }));
-    const detail = parts.length > 0 ? parts.join("，") : t("aiWorkbench:tokenImport.toastSingleCount", { count: s.count || total });
+    const detail = parts.length > 0 ? parts.join(t("aiWorkbench:common.commaSep")) : t("aiWorkbench:tokenImport.toastSingleCount", { count: s.count || total });
     return t("aiWorkbench:tokenImport.toastSingle", { name, detail });
   }
   if (summaries.length > 1) {
     const names = summaries
       .map((s) => `${getAIPlatformPlugin(s.platform)?.displayName ?? s.label ?? s.platform} ${s.count}`)
-      .join("、");
+      .join(t("aiWorkbench:common.listSep"));
     return t("aiWorkbench:tokenImport.toastMulti", { platforms: summaries.length, total, names });
   }
   return t("aiWorkbench:tokenImport.toastFallback", { imported: res.importedCount ?? 0, updated: res.updatedCount ?? 0 });

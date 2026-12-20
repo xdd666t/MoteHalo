@@ -120,6 +120,6 @@ func (p *Plugin) RepairSessionProviders(ctx context.Context, in RepairSessionPro
 		Result:          res,
 		ClientRunning:   stillRunning,
 		ClientRestarted: restarted,
-		Warning:         strings.Join(warns, "；"),
+		Warning:         i18n.JoinSemi(warns),
 	}, nil
 }

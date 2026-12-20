@@ -168,7 +168,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	target := strings.ToLower(strings.TrimSpace(opts.Target))
 	plan, stopWarns := p.stopTargetsForSwitch(ctx, taskID, acc.Identity, target, cfg, opts, dbPaths, restartClient)
 	if len(stopWarns) > 0 {
-		return spi.SwitchResult{SnapshotID: snapID}, errors.New(i18n.T("antigravity.closeClientFailed", strings.Join(stopWarns, "；")))
+		return spi.SwitchResult{SnapshotID: snapID}, errors.New(i18n.T("antigravity.closeClientFailed", i18n.JoinSemi(stopWarns)))
 	}
 
 	p.emitSwitchPhase(taskID, "write_creds", acc.Identity, i18n.T("antigravity.stageSyncCreds"))
@@ -197,7 +197,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	restarted, restartWarns := p.restartTargetsAfterSwitch(ctx, taskID, acc.Identity, target, opts.WorkDir, plan, restartClient)
 	warns = append(warns, restartWarns...)
 
-	warnText := strings.Join(warns, "；")
+	warnText := i18n.JoinSemi(warns)
 	writtenStr := strings.Join(writtenTargets, " | ")
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: acc.Identity,

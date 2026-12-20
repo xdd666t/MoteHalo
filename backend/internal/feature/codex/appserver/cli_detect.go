@@ -111,7 +111,7 @@ func (m *Manager) DetectCLI(ctx context.Context) proto.CodexCLIStatus {
 	if best == nil {
 		msg := i18n.T("codex.cliCandidateCantRunVersion")
 		if lastErr != "" {
-			msg += "（" + lastErr + "）"
+			msg += i18n.WrapParens(lastErr)
 		}
 		return proto.CodexCLIStatus{
 			Available: false, Compatible: false, CanUpgrade: codexNpmPlatformSuffix() != "", Message: msg,

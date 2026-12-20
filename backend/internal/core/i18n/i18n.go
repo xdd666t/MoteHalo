@@ -234,6 +234,30 @@ func AuditParity() []ParityIssue {
 	return defaultRegistry.AuditParity()
 }
 
+// JoinSemi 按当前语言使用分号分隔连接文本列表（zh-CN: "；"，en-US: "; "）。
+func JoinSemi(items []string) string {
+	if CurrentLocale() == LocaleEnUS {
+		return strings.Join(items, "; ")
+	}
+	return strings.Join(items, "；") // @i18n-ignore: core/i18n localized separator definition
+}
+
+// JoinList 按当前语言使用列举分隔符连接文本列表（zh-CN: "、"，en-US: ", "）。
+func JoinList(items []string) string {
+	if CurrentLocale() == LocaleEnUS {
+		return strings.Join(items, ", ")
+	}
+	return strings.Join(items, "、") // @i18n-ignore: core/i18n localized separator definition
+}
+
+// WrapParens 按当前语言为补充说明文本加上括号（zh-CN: "（...）"，en-US: " (...)"）。
+func WrapParens(s string) string {
+	if CurrentLocale() == LocaleEnUS {
+		return " (" + s + ")"
+	}
+	return "（" + s + "）" // @i18n-ignore: core/i18n localized parenthesis wrapper
+}
+
 func formatTemplate(tpl string, args ...any) string {
 	if len(args) == 0 {
 		return tpl

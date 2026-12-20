@@ -21,6 +21,13 @@ type TSSuppressHit struct {
 	Directive string `json:"directive"`
 }
 
+// I18nHardcodedHit 描述生产 TS/TSX AST 中未抽离的中文或全角中文标点字面量。
+type I18nHardcodedHit struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
 // WebImportCycle 描述文件级运行时循环依赖环路。
 type WebImportCycle struct {
 	EntryFile string   `json:"entryFile"`
@@ -37,9 +44,10 @@ type TSQualityReport struct {
 	AsUnknown    map[string]int   `json:"asUnknown"`
 	AsAny        map[string]int   `json:"asAny"`
 	Locations    map[string]int   `json:"locations"`
-	TSSuppress   []TSSuppressHit  `json:"tsSuppress"`
-	Cycles       []WebImportCycle `json:"cycles"`
-	NestingWatch []NestingEntry   `json:"nestingWatch"`
+	TSSuppress    []TSSuppressHit    `json:"tsSuppress"`
+	I18nHardcoded []I18nHardcodedHit `json:"i18nHardcoded"`
+	Cycles        []WebImportCycle   `json:"cycles"`
+	NestingWatch  []NestingEntry     `json:"nestingWatch"`
 }
 
 func emptyTSQualityReport() TSQualityReport {

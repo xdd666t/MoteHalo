@@ -197,6 +197,8 @@ export const settingsZhCN = {
     statusReady: "已就绪",
     disabledDesc: "开启后可接入坚果云、Nextcloud、自建局域网 NAS 等 WebDAV 服务（自动复用系统代理），全量同步外观与行为设置、任务栏监控配置、AI 全平台账号/策略/代理池/设备指纹/多开实例/签到计划、Hosts 方案与全部操作路径现场记忆（全程 PBKDF2 + AES-256-GCM 密文上云，支持 24h 指纹去重自动备份与差异预览恢复）。",
     noticePrefix: "检测到其他设备上传的较新云端快照 ",
+    noticeOpenParen: "（",
+    noticeCloseParen: "）",
     previewMergeBtn: "预览合并",
     dismissNoticeAria: "忽略本次远端快照提醒",
     e2eeReady: "全量端到端加密已就绪：PBKDF2-SHA256 + AES-256-GCM 密文上云，凭据由本机 SecretVault 托管",

@@ -354,7 +354,7 @@ func buildEncryptedContentWarning(byProvider map[string]int, target string) (int
 		return 0, ""
 	}
 	sort.Strings(providers)
-	return total, i18n.T("codex.sfixEncryptedWarning", total, strings.Join(providers, "、"))
+	return total, i18n.T("codex.sfixEncryptedWarning", total, i18n.JoinList(providers))
 }
 
 func pruneOldSessionBackups(backupRoot string, keep int) {

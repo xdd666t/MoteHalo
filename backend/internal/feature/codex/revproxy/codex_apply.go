@@ -171,7 +171,7 @@ func ApplyProxySwitchOrchestration(
 			alignWarns = append(alignWarns, rw)
 		}
 	}
-	res.RestartWarn = strings.Join(alignWarns, "；")
+	res.RestartWarn = i18n.JoinSemi(alignWarns)
 	return res, nil
 }
 
@@ -219,5 +219,5 @@ func RestoreOfficialOrchestration(
 	err := ClearCodexProxyConfig(ctx, codexHome, wslDir, req.SyncWSL)
 	SanitizeProxyAPIKeyFromAuth(host, codexHome, wslDir, req.SyncWSL)
 	alignWarns := syncProxySessionProviders(ctx, host, codexHome, wslDir, req.SyncWSL, proto.DefaultModelProviderID, false, req.IsClientRunning)
-	return strings.Join(alignWarns, "；"), err
+	return i18n.JoinSemi(alignWarns), err
 }

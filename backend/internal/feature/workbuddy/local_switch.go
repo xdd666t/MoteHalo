@@ -182,7 +182,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	restartWarn := strings.Join(warns, "；")
+	restartWarn := i18n.JoinSemi(warns)
 	writtenTarget := authFile
 	if transferNote != "" {
 		writtenTarget += " | " + transferNote

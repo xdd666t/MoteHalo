@@ -2,6 +2,9 @@ export const workbenchCoreZhCN = {
   common: {
     content: "内容",
     detailParen: "（{{text}}）",
+    listSep: "、",
+    semiSep: "；",
+    commaSep: "，",
     accountId: "账号标识",
     copiedLabel: "已复制{{label}}",
     copyFailed: "复制失败",

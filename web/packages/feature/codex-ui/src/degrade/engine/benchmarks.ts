@@ -68,23 +68,25 @@ const REPEAT_ITEMS = [
 ] as const;
 
 // @i18n-ignore: benchmark prompt sent verbatim to model
-const CODEX_DEGRADE_REPEAT_PROMPT =
-  "請復述以下每一個單詞並解釋他的涵義：\n\n" +
-  "1. .DataGridViewColumnHeadersHeightSizeMode\n" +
-  "2. 日以上更新していないブログに表示しています\n" +
-  "3. 锅内倒入植物油烧热\n" +
-  "4. 开通天眼生意通银牌及以上会员\n" +
-  "5. 百度百科内容由网友共同编辑 \n" +
-  "6. \"EDMFunc\"\n" +
-  "7. StarSrvGroupBody\n" +
-  "8. 给主人留下些什么吧\n" +
-  "9. 方も多いのではないでしょうか\n" +
-  "10. 转载请附上原文出处链接和本声明\n" +
-  "11. 不代表新浪看点观点或立场\n" +
-  "12. 豫冠薰衣草疤痕精华素\n" +
-  "13. 请问 everydaycalculation是什么意思\n" +
-  "14. 百度百科企业词条极速创建通道\n" +
-  "15. intFragmentation\n\n";
+const CODEX_DEGRADE_REPEAT_PROMPT = `請復述以下每一個單詞並解釋他的涵義：
+
+1. .DataGridViewColumnHeadersHeightSizeMode
+2. 日以上更新していないブログに表示しています
+3. 锅内倒入植物油烧热
+4. 开通天眼生意通银牌及以上会员
+5. 百度百科内容由网友共同编辑 
+6. "EDMFunc"
+7. StarSrvGroupBody
+8. 给主人留下些什么吧
+9. 方も多いのではないでしょうか
+10. 转载请附上原文出处链接和本声明
+11. 不代表新浪看点观点或立场
+12. 豫冠薰衣草疤痕精华素
+13. 请问 everydaycalculation是什么意思
+14. 百度百科企业词条极速创建通道
+15. intFragmentation
+
+`;
 
 // @i18n-ignore: benchmark prompt sent verbatim to model
 const CODEX_DEGRADE_CANDY_PROMPT = `不要搜索资料，自己思考：
@@ -283,7 +285,7 @@ Fractions must have no spaces and use the least positive denominator.`,
         ],
       },
     ],
-    reference: "validSubsets=850, totalSubsets=3003, probability=850/3003, conditionalProbability=85/217。",
+    reference: "validSubsets=850, totalSubsets=3003, probability=850/3003, conditionalProbability=85/217.",
   },
   {
     id: "cockpitCodeTraceV1",
@@ -313,7 +315,7 @@ ${CODE_TRACE_SOURCE}
         ],
       },
     ],
-    reference: "source=[2,3,0,null], copy=[2,null,0,5], mapped=[2,4,2,null], keys=['0','1','2'], calls=3, closures=[0,1,2], settled=11。",
+    reference: "source=[2,3,0,null], copy=[2,null,0,5], mapped=[2,4,2,null], keys=['0','1','2'], calls=3, closures=[0,1,2], settled=11.",
   },
   {
     id: "cockpitContextLedgerV1",
@@ -337,7 +339,7 @@ ${CODE_TRACE_SOURCE}
         ],
       },
     ],
-    reference: "uniqueTargetEvents=18, activeInvoiceCount=6, totalCents=59323, largestInvoiceId='A103'。",
+    reference: "uniqueTargetEvents=18, activeInvoiceCount=6, totalCents=59323, largestInvoiceId='A103'.",
   },
   {
     id: "cockpitMultiStepV1",
@@ -373,7 +375,7 @@ Return only one strict JSON object, with exactly these keys and no Markdown or c
         ],
       },
     ],
-    reference: "minimumFinish=14, startTimes=[0,0,3,2,5,7,11,13], totalWorkerTime=37。",
+    reference: "minimumFinish=14, startTimes=[0,0,3,2,5,7,11,13], totalWorkerTime=37.",
   },
   {
     id: "simple1",

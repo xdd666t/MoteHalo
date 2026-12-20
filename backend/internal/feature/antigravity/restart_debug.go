@@ -143,7 +143,7 @@ func (p *Plugin) cleanupOrphanAndExternalProcesses(ctx context.Context, taskID, 
 	if stopped > 0 {
 		detail := i18n.T("antigravity.cleanedOrphans", stopped)
 		if summary != "" {
-			detail += "（" + summary + "）"
+			detail += i18n.WrapParens(summary)
 		}
 		p.emitSwitchPhase(taskID, "stop_client", identity, detail)
 	}

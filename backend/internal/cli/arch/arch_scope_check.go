@@ -21,7 +21,7 @@ func CheckScopeBoundaries(repoRoot, scope, baseRef string) []string {
 	}
 	changed, err := listGitChangedPaths(repoRoot, baseRef)
 	if err != nil {
-		return []string{i18n.T("cliArch.scope.readGitChangesFailed") + scope + "）: " + err.Error()}
+		return []string{i18n.T("cliArch.scope.readGitChangesFailed", scope, err.Error())}
 	}
 	return CheckScopeForPaths(scope, changed)
 }

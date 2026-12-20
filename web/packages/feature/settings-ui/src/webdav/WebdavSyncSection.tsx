@@ -79,8 +79,10 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
                 <CloudDownload size={15} style={{ color: "var(--motehalo-accent)" }} className="shrink-0" />
                 <span className="truncate">
                   {t("settings:webdav.noticePrefix")}
-                  <strong className="font-mono">{notice.fileName}</strong>（
-                  {formatWebdavDateTime(notice.createdAt)} · {formatBytes(notice.sizeBytes)}）
+                  <strong className="font-mono">{notice.fileName}</strong>
+                  {t("settings:webdav.noticeOpenParen")}
+                  {formatWebdavDateTime(notice.createdAt)} · {formatBytes(notice.sizeBytes)}
+                  {t("settings:webdav.noticeCloseParen")}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">

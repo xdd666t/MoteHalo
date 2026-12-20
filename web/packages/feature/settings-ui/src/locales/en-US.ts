@@ -195,6 +195,8 @@ export const settingsEnUS = {
     statusReady: "Ready",
     disabledDesc: "Connect Jianguoyun, Nextcloud, or self-hosted NAS over WebDAV (reuses system proxy) to sync appearance & behavior settings, taskbar config, AI accounts/policies/proxies/fingerprints/instances/check-ins, Hosts profiles, and portable trace state with PBKDF2 + AES-256-GCM end-to-end encryption.",
     noticePrefix: "Newer cloud snapshot uploaded from another device: ",
+    noticeOpenParen: " (",
+    noticeCloseParen: ")",
     previewMergeBtn: "Preview merge",
     dismissNoticeAria: "Dismiss remote snapshot notice",
     e2eeReady: "End-to-end encryption ready: PBKDF2-SHA256 + AES-256-GCM before upload, keys sealed in SecretVault.",

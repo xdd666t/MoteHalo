@@ -55,7 +55,7 @@
     "featureDrift": "OpenAPI 3.1 contract for module %s drifted; run `go -C backend run ./cmd/motehalo-cli arch gen-contracts --feature %s`"
   },
   "scope": {
-    "readGitChangesFailed": "Failed to read Git change list (cannot verify --scope ",
+    "readGitChangesFailed": "Failed to read Git change list (cannot verify --scope %s): %s",
     "outOfScope": "Out-of-scope change [--scope %s]: forbidden modification to %s",
     "gitDiffFailed": "git diff --base %s failed",
     "missingModuleID": "[arch test-feature] Missing module ID, e.g. motehalo-cli arch test-feature codex or ai-core",
@@ -109,8 +109,13 @@
     "featureNoCross": "Cross-feature frontend import forbidden (%s -> %s)"
   },
   "i18n": {
-    "hardcodedGo": "i18n hardcoded Chinese gate: backend/%s:%d contains untranslated literal %q (use core/i18n or add // @i18n-ignore: reason)",
-    "hardcodedWeb": "i18n hardcoded Chinese gate: web/packages/%s:%d contains untranslated literal %q (use @motehalo/core-i18n or add // @i18n-ignore: reason)"
+    "hardcodedGo": "i18n hardcoded Chinese/CJK-punctuation gate: backend/%s:%d contains untranslated literal %q (use core/i18n or add // @i18n-ignore: reason)",
+    "hardcodedWeb": "i18n hardcoded Chinese gate: web/packages/%s:%d contains untranslated literal %q (use @motehalo/core-i18n or add // @i18n-ignore: reason)",
+    "hardcodedWebAST": "i18n hardcoded Chinese/CJK-punctuation gate: %s:%d contains untranslated literal %q",
+    "hardcodedWebFix": "Move text to src/locales/{zh-CN,en-US}.ts and read via t() from @motehalo/core-i18n; for protocol literals or bilingual search keywords add // @i18n-ignore: <reason>",
+    "missingLocalePair": "i18n missing locale pair: %s is missing sibling %s",
+    "localeParity": "i18n locale parity gate: %s -> %s",
+    "localeParseFailed": "i18n locale parse failed: %s -> %v"
   },
   "tasks": {
     "violationsFound": "[motehalo-cli arch check] Found %d architecture violation(s):\n",

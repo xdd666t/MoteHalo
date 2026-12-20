@@ -382,7 +382,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			restarted = true
 		}
 	}
-	warn := strings.Join(warnParts, "；")
+	warn := i18n.JoinSemi(warnParts)
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
 		WrittenTarget: i18n.T("cursor.atomicWrote"), Restarted: restarted, RestartWarn: warn,

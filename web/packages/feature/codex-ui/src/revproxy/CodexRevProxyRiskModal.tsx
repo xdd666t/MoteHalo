@@ -117,10 +117,10 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
               {t("codex:revproxy.risk.item2Pre")}<code>auth.json</code>{t("codex:revproxy.risk.item2Mid")}
               {boundOAuthEmail ? (
                 <>
-                  （<code>{maskIdentity(boundOAuthEmail, privacyMode)}</code>）
+                  {t("codex:revproxy.risk.item2OpenParen")}<code>{maskIdentity(boundOAuthEmail, privacyMode)}</code>{t("codex:revproxy.risk.item2CloseParen")}
                 </>
               ) : null}
-              ，<code>config.toml</code>{t("codex:revproxy.risk.item2Post")}
+              {t("codex:revproxy.risk.item2Sep")}<code>config.toml</code>{t("codex:revproxy.risk.item2Post")}
             </li>
           )}
           <li>

@@ -200,13 +200,13 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
 
           {preview.skippedPlatforms && preview.skippedPlatforms.length > 0 && (
             <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}>
-              {t("aiWorkbench:importWizard.skippedPlatforms", { list: preview.skippedPlatforms.map((s) => `${s.platform} (${s.count})`).join("、") })}
+              {t("aiWorkbench:importWizard.skippedPlatforms", { list: preview.skippedPlatforms.map((s) => `${s.platform} (${s.count})`).join(t("aiWorkbench:common.listSep")) })}
             </div>
           )}
 
           {preview.warnings && preview.warnings.length > 0 && (
             <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}>
-              {preview.warnings.join("；")}
+              {preview.warnings.join(t("aiWorkbench:common.semiSep"))}
             </div>
           )}
 

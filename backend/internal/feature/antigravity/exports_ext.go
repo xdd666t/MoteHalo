@@ -214,7 +214,7 @@ func (p *Plugin) reconcileClientTargets(ctx context.Context, accs []spi.StoredAc
 		InstalledVersion: hub.ResolveInstalledDesktopVersion(spi.NonEmptyOr(deskExe.ExePath, ideExe.ExePath)),
 		ActiveAccountID:  effectiveActive,
 		DiskMatched:      matchedID != "",
-		SyncWarning:      strings.Join(warnings, "；"),
+		SyncWarning:      i18n.JoinSemi(warnings),
 		Detail:           detail,
 		Targets: []spi.ClientTargetStatus{
 			{
