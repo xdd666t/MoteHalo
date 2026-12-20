@@ -30,7 +30,7 @@ func GetContextMenuStatus() ContextMenuStatus {
 }
 
 func SetContextMenuEnabled(_ bool) (ContextMenuStatus, error) {
-	return GetContextMenuStatus(), fmt.Errorf(i18n.T("systools.ctxMenuWinOnly"))
+	return GetContextMenuStatus(), fmt.Errorf("%s", i18n.T("systools.ctxMenuWinOnly"))
 }
 
 func readPlatformDualEnv() (userPathRaw, sysPathRaw string, userVars, sysVars []EnvVarItem, supported bool) {
